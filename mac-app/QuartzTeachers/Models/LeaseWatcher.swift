@@ -141,6 +141,19 @@ final class LeaseWatcher {
         )
     }
 
+    /// The kinds of work other programs are doing on one section (#1089):
+    /// only leases that NAME it. Work on the whole course names no section
+    /// and is not any one section's.
+    func kindsNaming(section: Int, ofCourse courseCode: String) -> Set<String> {
+        var kinds: Set<String> = []
+        for holding in holdingElsewhere[courseCode.uppercased()] ?? [] {
+            if holding.entry(forSection: section) != nil {
+                kinds.insert(holding.kind.lowercased())
+            }
+        }
+        return kinds
+    }
+
     /// Whether another program is deploying the course (#1152): one of its
     /// `publish` leases holds it. A `build` or a `preview` lease alone is no
     /// deploy. `section` as in `holding(forCourse:section:)`: nil asks about
@@ -149,6 +162,18 @@ final class LeaseWatcher {
         return WorkLeaseFiles.aDeployIsRunning(
             among: holdingElsewhere[courseCode.uppercased()] ?? [], section: WorkLeaseRegistry.sectionAsked(section)
         )
+    }
+
+    /// Whether the section's own scheduled deploy is running (#836): another
+    /// program's publish lease on it that says so. Held from before the run
+    /// touches anything until after its script ends.
+    func aScheduledDeployIsRunning(forCourse courseCode: String, section: Int) -> Bool {
+        for holding in holdingElsewhere[courseCode.uppercased()] ?? [] {
+            if holding.isAScheduledDeploy && holding.holds(section: WorkLeaseRegistry.sectionAsked(section)) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Begin watching. Calling it again does nothing.

@@ -289,10 +289,7 @@ final class CloudflareDeployTests: XCTestCase {
             configuration: cloudflare, cloudflareAccountID: ""
         )
         let text: String = try XCTUnwrap(refusal)
-        XCTAssertTrue(text.contains("Paste your Cloudflare Account ID."))
-        // The Account ID lives in Settings, not in the course (#457, #534):
-        // the refusal names where it is, as the launchers do (#490).
-        XCTAssertTrue(text.contains("Plantoir ▸ Settings ▸ Deploying"), text)
+        XCTAssertEqual(text, "Plantoir needs your Cloudflare Account ID to deploy. Add it in Settings.")
         XCTAssertFalse(text.contains("this course’s settings"), text)
 
         XCTAssertNil(SectionDetailView.deployRefusalReason(
@@ -305,16 +302,11 @@ final class CloudflareDeployTests: XCTestCase {
         let held: HeldPublishingChoice = HeldPublishingChoice()
         held.deployTarget = "cloudflare_pages"
 
-        XCTAssertNotNil(held.view.problem)
-        XCTAssertNil(held.view.folderProblem, "The folder is irrelevant while Cloudflare is chosen")
-
-        held.cloudflareAccountID = "0123456789abcdef0123456789abcdef"
-        XCTAssertNil(held.view.problem)
+        XCTAssertNil(held.view.problem, "a missing account is not this course's to put right (#1129)")
 
         // And the folder's own check still applies when it is the choice.
         held.deployTarget = "local_folder"
         XCTAssertNotNil(held.view.problem)
-        XCTAssertNil(held.view.accountProblem, "The account is irrelevant while a folder is chosen")
 
         held.deployFolderPath = NSTemporaryDirectory()
         XCTAssertNil(held.view.problem)
@@ -332,7 +324,6 @@ final class HeldPublishingChoice {
 
     var deployTarget: String = "netlify"
     var deployFolderPath: String = ""
-    var cloudflareAccountID: String = ""
     var additionalDeployTargets: [CourseConfiguration.AdditionalDeployTarget] = []
 
     // MARK: - Computed properties
@@ -347,11 +338,11 @@ final class HeldPublishingChoice {
                 get: { self.deployFolderPath },
                 set: { newValue in self.deployFolderPath = newValue }
             ),
-            cloudflareAccountID: self.cloudflareAccountID,
             additionalDeployTargets: Binding(
                 get: { self.additionalDeployTargets },
                 set: { newValue in self.additionalDeployTargets = newValue }
-            )
+            ),
+            showsTheAccountRow: true
         )
     }
 }

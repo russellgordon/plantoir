@@ -124,10 +124,20 @@ enum FolderActions {
             if FileManager.default.fileExists(atPath: file.path) {
                 there.append(file)
             } else {
-                gone.append(file.lastPathComponent)
+                gone.append(FolderActions.nameToSay(of: file))
             }
         }
         return (there: there, gone: gone)
+    }
+
+    /// The name a teacher reads for a kept file: a page's without its `.md`,
+    /// as the alert that told of it said (`class-planning.json` →
+    /// `todaysClassOnTheFrontPage.fill`, #1068); any other file's whole.
+    private static func nameToSay(of file: URL) -> String {
+        if file.pathExtension == "md" {
+            return file.deletingPathExtension().lastPathComponent
+        }
+        return file.lastPathComponent
     }
 
     #if DEBUG

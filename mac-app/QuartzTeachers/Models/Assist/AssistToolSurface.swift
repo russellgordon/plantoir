@@ -692,6 +692,12 @@ extension AssistToolRunner {
                            + "otherwise — any other text counts as a rollover and asks the teacher "
                            + "which website they want, which an ordinary re-dating must never do."
             ),
+            RollOverAddressWord.argument: AssistSchemaProperty(
+                kind: .string,
+                description: "Only with website \"new\", and only after this tool has asked for it: the "
+                           + "short word the teacher chose to tell the new website's address from the "
+                           + "old one, letters and digits, at most 12. Never choose it for them."
+            ),
         ],
         required: ["course", "section"],
         readOnly: false,

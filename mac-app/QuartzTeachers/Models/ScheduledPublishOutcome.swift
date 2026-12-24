@@ -196,6 +196,15 @@ nonisolated enum ScheduledPublishOutcome {
         let kind: Kind
         let destination: String
         let when: Date
+
+        /// For a run that got through: how many seconds longer it took
+        /// because Plantoir had been updated, as the run measured it (#836).
+        /// Nil when it took no longer.
+        var secondsLonger: Int? = nil
+
+        /// For a build that stopped at a folder Plantoir could not open
+        /// (#870): the folder's place in the course.
+        var folderNotOpened: String? = nil
     }
 
     // MARK: - Stored properties
@@ -208,6 +217,14 @@ nonisolated enum ScheduledPublishOutcome {
     /// writes the trail line itself the moment it returns. The record exists
     /// because the APP the teacher opens is a different process, days later.
     static let recordSeparator: String = "\n"
+
+    /// What a success's third line starts with, when the run took longer
+    /// because Plantoir had been updated (#836).
+    static let secondsLongerPrefix: String = "longer "
+
+    /// What a third line starts with when the build stopped at a folder
+    /// Plantoir could not open (#870), the folder's place after it.
+    static let folderPrefix: String = "folder "
 
     /// What the record calls the build, when the BUILD is what stopped.
     ///
@@ -424,7 +441,95 @@ nonisolated enum ScheduledPublishOutcome {
         let attributes: [FileAttributeKey: Any]? =
             try? FileManager.default.attributesOfItem(atPath: url.path)
         let when: Date = (attributes?[.modificationDate] as? Date) ?? Date()
-        return Stopped(kind: kind, destination: lines[1], when: when)
+        var secondsLonger: Int?
+        if kind == .succeeded, lines.count >= 3, lines[2].hasPrefix(secondsLongerPrefix) {
+            secondsLonger = Int(lines[2].dropFirst(secondsLongerPrefix.count))
+        }
+        var folder: String?
+        if kind == .buildDidNotFinish, lines.count >= 3, lines[2].hasPrefix(folderPrefix) {
+            folder = String(lines[2].dropFirst(folderPrefix.count))
+        }
+        return Stopped(
+            kind: kind, destination: lines[1], when: when, secondsLonger: secondsLonger, folderNotOpened: folder
+        )
+    }
+
+    /// Adds the folder this run's build could not open (#870), read from the
+    /// run's own log, to the record its wrapper has just written, so the
+    /// sentence can say which one. Called by the RUN, as `addSecondsLonger` is.
+    @discardableResult
+    static func addFolderNotOpened(
+        log: String,
+        writtenSince runStarted: Date,
+        inHomeFolder home: URL,
+        course: String,
+        section: Int,
+        folderID: String
+    ) -> Bool {
+        guard let found = CourseFolderNotOpened.reading(log) else {
+            return false
+        }
+        return addThirdLine(
+            folderPrefix + found.folder, to: .buildDidNotFinish, writtenSince: runStarted,
+            inHomeFolder: home, course: course, section: section, folderID: folderID
+        )
+    }
+
+    /// Adds how much longer this run took to the record its wrapper has just
+    /// written (#836), as a third line. Called by the RUN, never by the app
+    /// that reads the record. Returns whether it was added.
+    @discardableResult
+    static func addSecondsLonger(
+        _ seconds: Double,
+        writtenSince runStarted: Date,
+        inHomeFolder home: URL,
+        course: String,
+        section: Int,
+        folderID: String
+    ) -> Bool {
+        if seconds < LongerScheduledDeploy.leastSecondsWorthSaying {
+            return false
+        }
+        return addThirdLine(
+            secondsLongerPrefix + String(Int(seconds)), to: .succeeded, writtenSince: runStarted,
+            inHomeFolder: home, course: course, section: section, folderID: folderID
+        )
+    }
+
+    /// Only to a record of `kind` written since the run started: anything else
+    /// there is another run's word. The record's moment is kept, and the file
+    /// is moved into place whole, as the wrapper does it.
+    private static func addThirdLine(
+        _ line: String,
+        to kind: Kind,
+        writtenSince runStarted: Date,
+        inHomeFolder home: URL,
+        course: String,
+        section: Int,
+        folderID: String
+    ) -> Bool {
+        let url: URL = recordURL(inHomeFolder: home, course: course, section: section, folderID: folderID)
+        // The file system keeps the moment to its own precision, so a record
+        // of the very second the run started counts as this run's.
+        guard let outcome = record(at: url), outcome.kind == kind,
+              outcome.when.timeIntervalSince(runStarted) > -1 else {
+            return false
+        }
+        let body: String = outcome.kind.rawValue + recordSeparator + outcome.destination
+            + recordSeparator + line + recordSeparator
+        let partial: URL = partialRecordURL(inHomeFolder: home, course: course, section: section, folderID: folderID)
+        do {
+            try body.write(to: partial, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: outcome.when], ofItemAtPath: partial.path)
+            // The wrapper's own move: rename(2), whole or not at all.
+            if rename(partial.path, url.path) != 0 {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return true
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            return false
+        }
     }
 
     /// Forget a stopped run.
@@ -590,6 +695,14 @@ nonisolated enum ScheduledPublishOutcome {
                  + "there to give. Preview this section once yourself, answer the question, and "
                  + "it can deploy on its own after that."
         case .buildDidNotFinish:
+            // A folder that could not be opened is said as itself, in a
+            // deploy's words (#870, `folderNotOpened.scheduled`).
+            if let folder = stopped.folderNotOpened {
+                let found: CourseFolderNotOpened = CourseFolderNotOpened(
+                    purpose: .deploy, course: course, section: section, folder: folder
+                )
+                return found.answer(course: course, section: String(section))
+            }
             // No destination, on purpose: none was reached (#137). It sends
             // the teacher to PREVIEW, which rebuilds the pages and shows why
             // they would not build; the last clause echoes

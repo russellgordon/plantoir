@@ -67,6 +67,10 @@ final class PlanShareRunner {
     private var lastIncludeAnswerKeys: Bool = false
     private var lastAccountID: String = ""
 
+    /// Whether Plantoir started what runs by itself (`PlanShareLaterTries`):
+    /// a quit neither asks about it nor waits for it (ruling 209.11).
+    private(set) var isALaterTry: Bool = false
+
     /// Whether a run has started whose end `finished` has not settled yet,
     /// so an end is settled once, whoever notices it first.
     private var owesAnEnd: Bool = false
@@ -120,10 +124,29 @@ final class PlanShareRunner {
         return isAShare && runner.isRunning && PlanShareStep.isPuttingBack(runner.planShareSteps)
     }
 
+    /// The shares under way that the teacher started. A later try is none of
+    /// a quit's business (ruling 209.11): it is not asked about or waited
+    /// for, and the next opening finishes it.
+    private static var sharesAQuitMeets: [PlanShareRunner] {
+        var met: [PlanShareRunner] = []
+        for share in sharesUnderWay {
+            if !share.isALaterTry {
+                met.append(share)
+            }
+        }
+        return met
+    }
+
+    /// The question Cancel asks first now; nil for a Stop Sharing or a Change
+    /// Password, which it puts back at once (ruling 209.13).
+    var questionBeforeStopping: StopQuestion? {
+        return StopQuestion.beforeStopping(choice)
+    }
+
     /// Whether any share is past its point of no return: a quit leaves it for
     /// the next opening to finish.
     static var anyShareIsPastTakingBack: Bool {
-        for share in sharesUnderWay {
+        for share in sharesAQuitMeets {
             if share.isPastTakingBack {
                 return true
             }
@@ -205,7 +228,7 @@ final class PlanShareRunner {
         // notice and give the cause (`TaskProgressView`).
         return PlanSharing.notPutBackNotice(
             askedForProtection: stoppedShareAskedForProtection, inTheSheet: true,
-            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil
+            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil && !runner.planShareIsStillInUse
         )
     }
 
@@ -229,7 +252,7 @@ final class PlanShareRunner {
         lastFolder = folder
         lastIncludeAnswerKeys = includeAnswerKeys
         lastAccountID = cloudflareAccountID
-        if !holdTheCourse(course, folder: folder, work: CourseActivity.PlanWork.of(choice)) {
+        if !holdTheCourse(course, folder: folder, work: CourseActivity.PlanWork.of(choice), isALaterTry: false) {
             return
         }
         stopping = .no
@@ -360,7 +383,7 @@ final class PlanShareRunner {
         if reason == .theMacIsLoggingOutOrShuttingDown {
             return false
         }
-        for share in sharesUnderWay {
+        for share in sharesAQuitMeets {
             if !share.isPastTakingBack {
                 return true
             }
@@ -369,11 +392,11 @@ final class PlanShareRunner {
     }
 
     /// Quit Anyway (#992, ruling 191): every share under way is ended and put
-    /// back, all at once, before Plantoir goes. One that cannot be is left
-    /// for the next opening.
+    /// back, all at once, before Plantoir goes. One that cannot be, and one
+    /// Plantoir was putting back by itself, is left for the next opening.
     static func putBackEveryShareForAQuit() async {
         var puttingBack: [Task<Void, Never>] = []
-        for share in sharesUnderWay {
+        for share in sharesAQuitMeets {
             puttingBack.append(Task { @MainActor in
                 await share.putBackForAQuit()
             })
@@ -416,7 +439,7 @@ final class PlanShareRunner {
         if runner.isRunning {
             return false
         }
-        if !holdTheCourse(course, folder: folder, work: .sharing) {
+        if !holdTheCourse(course, folder: folder, work: .sharing, isALaterTry: !showsTheSheet) {
             if !showsTheSheet {
                 couldNotStart = nil
             }
@@ -529,7 +552,9 @@ final class PlanShareRunner {
 
     /// Holds the course for this run's work; false, and why, when another
     /// program has it.
-    private func holdTheCourse(_ course: Course, folder: URL, work: CourseActivity.PlanWork) -> Bool {
+    private func holdTheCourse(
+        _ course: Course, folder: URL, work: CourseActivity.PlanWork, isALaterTry: Bool
+    ) -> Bool {
         let holding = WorkLeaseRegistry.claimAPublish(
             folderPath: folder.path, courseCode: course.code, sectionNumber: PlanSharing.leaseSection
         )
@@ -541,7 +566,10 @@ final class PlanShareRunner {
         heldFolderPath = folder.path
         // What this run is doing, for the quit question (#863): the lease
         // alone cannot tell a share from a Change Password or a Stop Sharing.
-        CourseActivity.beginPlanWork(folderPath: folder.path, courseCode: course.code, work: work)
+        CourseActivity.beginPlanWork(
+            folderPath: folder.path, courseCode: course.code, work: work, isALaterTry: isALaterTry
+        )
+        self.isALaterTry = isALaterTry
         if work == .sharing {
             PlanShareRunner.sharesUnderWay.append(self)
         }

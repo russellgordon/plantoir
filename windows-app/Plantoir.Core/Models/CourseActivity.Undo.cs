@@ -39,8 +39,8 @@ public static partial class CourseActivity
     /// <summary>
     /// An Undo or Redo begins holding its step's lease (the mac's
     /// <c>beginUndoMove</c>): recorded here for this copy's own questions,
-    /// and written as a build lease of the course for other programs (a
-    /// Windows lease names no sections, #868). End it with
+    /// and written as a build lease of the course for other programs
+    /// (naming no section: it holds the whole course, #868). End it with
     /// <see cref="EndUndoMove"/> on every exit. One that throws holds nothing.
     /// </summary>
     internal static void BeginUndoMove(UndoStepLease lease)

@@ -11,7 +11,7 @@ import SwiftUI
 /// EDITED inside one course's settings, so changing it in one course
 /// silently changed it for every other — a setting in the wrong place. A
 /// course's Deploying section, and the new-course wizard, now show it
-/// read-only with an Open Settings… button (`CloudflareDetailFields`).
+/// only whether it is set up, with an Open Settings… button (`CloudflareDetailFields`).
 ///
 /// No data moved: the stored key is the one it always was, so nothing was
 /// migrated (the plan's "first non-empty course value wins" found no
@@ -19,11 +19,11 @@ import SwiftUI
 ///
 /// **The tokens (#696).** Each destination also shows its saved token:
 /// whether one is saved and accepted, when it ends where the service says,
-/// Change Token… (checked before it is saved, against this folder's class
+/// Add Token… or Change Token… (checked before it is saved, against this folder's class
 /// websites too) and Remove Token. `DeployTokenRows` draws them and
 /// `DeployTokenPanel` asks `deploy.sh --token`; the app never reads the
-/// token itself. Netlify gets a section of its own above Cloudflare's
-/// (Russell, 2026-10-27).
+/// token itself. Cloudflare comes first, the one Plantoir recommends, then
+/// Netlify (#1129).
 ///
 /// **Stopping (#988).** Above them, whether stopping a running deploy or a
 /// share of unit plans asks first (`StopQuestionSettingsSection`).
@@ -51,6 +51,14 @@ struct DeployingSettingsView: View {
 
     // MARK: - Computed properties
 
+    /// What is said of the ID in the box now: while the teacher is still in
+    /// it, only what can never be right (`deployTokens.accountIDBox`).
+    var accountIDProblem: String? {
+        return DeployingSettingsView.problem(
+            with: AppSettings.shared.cloudflareAccountID, editHasEnded: !accountFieldIsFocused
+        )
+    }
+
     var body: some View {
         @Bindable var settings = AppSettings.shared
         Form {
@@ -59,16 +67,10 @@ struct DeployingSettingsView: View {
             StopQuestionSettingsSection(settings: settings)
 
             Section {
-                DeployTokenRows(panel: netlifyToken)
-            } header: {
-                Text(DeployTokenWording.sectionHeaderNetlify)
-            }
-
-            Section {
-                LabeledContent("Cloudflare Account ID") {
+                LabeledContent("Account ID") {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
-                        .refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))
+                        .refusedEntry(accountIDProblem)
                         .accessibilityIdentifier("cloudflareAccountField")
                         .focused($accountFieldIsFocused)
                         .onSubmit {
@@ -92,7 +94,7 @@ struct DeployingSettingsView: View {
                 // an EMPTY ID here: a teacher who never deploys to
                 // Cloudflare has no reason to fill it in, and the course
                 // that needs one says so itself.
-                if let problem = DeployingSettingsView.problem(with: settings.cloudflareAccountID) {
+                if let problem = accountIDProblem {
                     RefusedEntry.sentence(problem)
                         .font(.caption)
                         .accessibilityIdentifier("cloudflareAccountProblem")
@@ -101,10 +103,12 @@ struct DeployingSettingsView: View {
                 DeployTokenRows(panel: cloudflareToken)
             } header: {
                 Text("Cloudflare Pages")
-            } footer: {
-                Text("Every course that deploys to Cloudflare Pages uses this one account. Each course chooses where it deploys in its own settings.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                DeployTokenRows(panel: netlifyToken)
+            } header: {
+                Text(DeployTokenWording.sectionHeaderNetlify)
             }
         }
         .formStyle(.grouped)
@@ -126,8 +130,7 @@ struct DeployingSettingsView: View {
         // Each token is checked when the pane opens: two small requests, and
         // the pane is opened on purpose. Never cleared from here.
         .task {
-            await netlifyToken.check()
-            await cloudflareToken.check()
+            await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])
         }
         .onDisappear {
             commitTheAccountID()
@@ -155,11 +158,27 @@ struct DeployingSettingsView: View {
 
     /// The problem with a typed ID, or nil — nil for an empty one, which is
     /// not wrong on this pane (see the body).
-    static func problem(with accountID: String) -> String? {
-        if accountID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+    static func problem(with accountID: String, editHasEnded: Bool) -> String? {
+        let typed: String = accountID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty || CourseConfiguration.cloudflareAccountProblem(forID: typed) == nil {
             return nil
         }
-        return CourseConfiguration.cloudflareAccountProblem(forID: accountID)
+        if editHasEnded || hasACharacterNoAccountIDHas(typed) {
+            return accountIDSentence
+        }
+        return nil
+    }
+
+    static let accountIDSentence: String = "An Account ID is 32 letters and digits."
+
+    /// Whether anything in it is neither a letter nor a digit.
+    private static func hasACharacterNoAccountIDHas(_ typed: String) -> Bool {
+        for character in typed {
+            if !character.isASCII || !(character.isLetter || character.isNumber) {
+                return true
+            }
+        }
+        return false
     }
 
     /// The trail line for a change made on this pane, or nil when nothing
@@ -191,6 +210,18 @@ struct DeployingSettingsView: View {
             // The token's check asks about the account, so it is asked again.
             Task { @MainActor in
                 await cloudflareToken.check()
+            }
+        }
+    }
+
+    /// Checks every token beside the others, not one after another: offline,
+    /// one may take many seconds.
+    static func checkAtOnce(_ panels: [DeployTokenPanel]) async {
+        await withTaskGroup(of: Void.self) { (checks: inout TaskGroup<Void>) in
+            for panel in panels {
+                checks.addTask {
+                    await panel.check()
+                }
             }
         }
     }

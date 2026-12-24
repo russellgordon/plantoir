@@ -1,4 +1,5 @@
 using System.Text;
+using Plantoir.Core.Models;
 using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Tests;
@@ -40,6 +41,38 @@ public sealed class SharedMediaFilesTests : IDisposable
 
         Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             SharedMediaFiles.Checksum(file));
+    }
+
+    /// <summary>
+    /// #1043: a picture another program is writing is waited for, whether or not
+    /// that program lets it be deleted meanwhile; one that stays held is given
+    /// up after the pauses, and one that is not there is not waited for.
+    /// </summary>
+    [Theory]
+    [InlineData(FileShare.Read)]
+    [InlineData(FileShare.Read | FileShare.Delete)]
+    public void APictureBeingWrittenIsWaitedFor(FileShare shared)
+    {
+        string file = Path.Combine(_root, "abc.png");
+        File.WriteAllBytes(file, Encoding.ASCII.GetBytes("abc"));
+        int pauses = 0;
+
+        var writing = new FileStream(file, FileMode.Open, FileAccess.Write, shared);
+        using (HeldFiles.PausingWith(_ => { pauses++; writing.Dispose(); }))
+            Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                         SharedMediaFiles.ChecksumWaitingForAHold(file));
+        Assert.Equal(1, pauses);
+
+        pauses = 0;
+        using (new FileStream(file, FileMode.Open, FileAccess.Write, shared))
+        using (HeldFiles.PausingWith(_ => pauses++))
+            Assert.Null(SharedMediaFiles.ChecksumWaitingForAHold(file));
+        Assert.Equal(HeldFiles.Pauses.Count, pauses);
+
+        pauses = 0;
+        using (HeldFiles.PausingWith(_ => pauses++))
+            Assert.Null(SharedMediaFiles.ChecksumWaitingForAHold(Path.Combine(_root, "not-there.png")));
+        Assert.Equal(0, pauses);
     }
 
     [Fact]

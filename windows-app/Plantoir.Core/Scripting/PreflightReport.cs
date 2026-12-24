@@ -104,6 +104,7 @@ public sealed class PreflightReport
                                                    UndoForThisProcess? undo, UndoDoor? door, bool holdsForADeploy = false)
     {
         BuildOutputLocation.DiscardLeftoverReportFiles(buildsRoot, NamesInUse());
+        _ = BuildOutputLocation.DiscardWhatWasSetAside(buildsRoot);
         string name = FilePrefix + Guid.NewGuid().ToString("D") + ".json";
         lock (NamesGate) NamesNamedNow.Add(name);
         return new PreflightReport(Path.Combine(buildsRoot, name), course, maker, undo, door, holdsForADeploy);

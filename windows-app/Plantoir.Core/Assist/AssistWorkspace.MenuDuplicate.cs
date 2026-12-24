@@ -147,7 +147,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, request.Section, progress); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            throw new AssistRefusal($"{course.Code} couldn’t be backed up, so nothing was copied: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingCopied, error);
         }
 
         // ONE step through the door (#899 W7b2-3; the mac's

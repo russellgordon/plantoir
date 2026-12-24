@@ -17,6 +17,10 @@ struct FailureExplainer {
         if let reason = keptForReferenceExplanation(in: output) {
             return reason
         }
+        // A folder the build could not open (#870).
+        if let reason = CourseFolderNotOpened.explanation(in: output) {
+            return reason
+        }
         if let reason = keptDownloadsStopExplanation(in: output) {
             return reason
         }
@@ -57,6 +61,9 @@ struct FailureExplainer {
         }
         if let trouble = BuilderTrouble.reading(output) {
             return trouble.explanation(for: .other)
+        }
+        if let reason = accountMissingPartWayExplanation(in: output) {
+            return reason
         }
         if let reason = tokenRefusedExplanation(in: output) {
             return reason
@@ -266,7 +273,7 @@ struct FailureExplainer {
     /// contract's `crossArrivesAs` cases. Every lifted line starts with a
     /// course code, so the first letter or digit is where the sentence
     /// begins whatever arrived in front of it.
-    static func liftedSentence(from line: Substring) -> String {
+    nonisolated static func liftedSentence(from line: Substring) -> String {
         var sentence: Substring = line
         while let first = sentence.first, !first.isASCII || !(first.isLetter || first.isNumber) {
             sentence.removeFirst()
@@ -591,18 +598,28 @@ struct FailureExplainer {
     /// because the service did not answer, and the token was kept (#716).
     static let savedTokenUnheardMarker: String = "to check the saved token, so this section was not deployed there"
 
+    /// A deploy the app started stopped because a token or the Account ID is
+    /// not there (#1129): the launcher's two lines, lifted and joined
+    /// (`deployTokens.partWay`).
+    static func accountMissingPartWayExplanation(in output: String) -> String? {
+        for need in ["Netlify token", "Cloudflare token", "Cloudflare Account ID"] {
+            let firstLine: String = DeployTokenWording.filled(DeployAccountWording.partWayLines[0], ["need": need])
+            if let sentence = liftedAndJoinedSentence(startingWith: firstLine, in: output) {
+                return sentence
+            }
+        }
+        return nil
+    }
+
     /// Cloudflare refused the token the teacher pasted. LIFTED, as the
     /// "cannot tell" refusal is: the launcher's two lines already are the
     /// sentence a teacher acts on, so they are joined rather than reworded,
     /// and `scripts/test_deploy_token_refusal.py` pins both launchers' lines
     /// to the contract's expect.
     ///
-    /// Asked after `connectionExplanation`, though nothing depends on that
-    /// today: the paste check throws curl's own errors away, so an offline
-    /// Mac prints this refusal and none of the connection signs, and is told
-    /// to check the permission. That is a known limit of the paste check,
-    /// recorded in documentation/07-deployment.md, not something this order
-    /// can fix. The contract's case is the whole transcript Russell met, so
+    /// Asked after `connectionExplanation`, though nothing depends on that:
+    /// an offline Mac prints `tokenNotChecked`'s lines, not these (#923). The
+    /// contract's case is the whole transcript Russell met, so
     /// it also pins that nothing earlier in it answers first.
     static func tokenRefusedExplanation(in output: String) -> String? {
         return liftedAndJoinedSentence(startingWith: tokenRefusedMarker, in: output)

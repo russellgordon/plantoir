@@ -37,10 +37,7 @@ public static class StopQuestionWording
     public const string DeploySettingLabel = "Ask before stopping a deploy";
 
     public const string ShareTitle = "Stop this share?";
-    /// <summary>
-    /// True of all three things a stop can meet: a share, a Stop Sharing and a
-    /// Change Password are each put back as they were (#992, #1153, ruling 205).
-    /// </summary>
+    /// <summary>A cancelled share is put back as it was (#992, ruling 191).</summary>
     public const string ShareMessage = "The unit plans stay as they were before this share began.";
     public const string ShareStopButton = "Stop Share";
     public const string ShareSettingLabel = "Ask before stopping a share of unit plans";
@@ -59,6 +56,14 @@ public static class StopQuestionWording
     /// Windows has no Command-Period, so it names Escape alone.
     /// </summary>
     public const string Footer = "When one is off, Cancel stops that task at once, and so does the Escape key.";
+
+    /// <summary>
+    /// What Cancel asks first in the dialog of the unit plans' launcher
+    /// (<c>stopQuestions.planWork</c>): only a share asks. A Stop Sharing and a
+    /// Change Password are put back at once (#1153, ruling 209.13).
+    /// </summary>
+    public static StopQuestion? ForPlanWork(PlanShareChoice choice) =>
+        PlanSharing.WorkOf(choice) == PlanWork.Sharing ? StopQuestion.Share : null;
 
     public static string Title(StopQuestion question) => question == StopQuestion.Deploy ? DeployTitle : ShareTitle;
     public static string Message(StopQuestion question) => question == StopQuestion.Deploy ? DeployMessage : ShareMessage;

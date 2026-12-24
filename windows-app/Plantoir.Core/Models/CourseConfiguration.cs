@@ -1290,8 +1290,28 @@ public sealed class CourseConfiguration
     /// <see cref="AllDeployDestinations"/> of the settings as last read or
     /// written, not as edited: what a deploy pressed now would use (#986).
     /// </summary>
-    public List<DeployDestination> SavedDeployDestinations =>
-        LastReadOrWritten() is { } saved ? FromDictionary(saved).AllDeployDestinations : AllDeployDestinations;
+    public List<DeployDestination> SavedDeployDestinations => AsSavedToRead().AllDeployDestinations;
+
+    /// <summary>
+    /// These settings as last read or written, TO READ ONLY: made once for each
+    /// read or write, since a section's page asks each time it is drawn
+    /// (#1129). <see cref="AsLastSaved"/> is the copy a caller may change. This
+    /// copy itself when what was last saved is unknown.
+    /// </summary>
+    public CourseConfiguration AsSavedToRead()
+    {
+        byte[] data = _lastSavedData;
+        if (_savedToRead is { } made && ReferenceEquals(made.Data, data)) return made.Saved;
+        if (LastReadOrWritten() is not { } saved) return this;
+        var copy = FromDictionary(saved);
+        _savedToRead = new SavedToRead(data, copy);
+        return copy;
+    }
+
+    private sealed record SavedToRead(byte[] Data, CourseConfiguration Saved);
+
+    /// <summary>Replaced whole, so a reader on another thread meets the old one or the new one.</summary>
+    private volatile SavedToRead? _savedToRead;
 
     /// <summary>
     /// The folder local-folder publishes land in; each section gets its own
@@ -2261,6 +2281,17 @@ public sealed class CourseConfiguration
     /// </summary>
     public static bool CanBeAnAddress(string domain) =>
         domain.Length == 0 || (!domain.Contains(' ') && domain.Contains('.'));
+
+    /// <summary>Whether a custom domain this section has for a website the course deploys to cannot be an address (ruling 209.4).</summary>
+    public bool HasACustomDomainThatCannotBeAnAddress(int section)
+    {
+        foreach (DeployDestination destination in AllDeployDestinations)
+        {
+            if (destination.Type != "local_folder"
+                && CustomDomainEntry.MarksTheBox(CustomDomain(section, destination.Type), editHasEnded: true)) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// Puts a typed setting right as its edit ends, saying nothing (#986):

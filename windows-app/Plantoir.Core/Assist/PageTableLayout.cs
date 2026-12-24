@@ -95,12 +95,16 @@ public static class PageTableLayout
     /// <summary>A date column holds "2026-09-08", or its header with the sort's arrow.</summary>
     public const double ReDatePageAtBase = 170, ReDateDate = 88, ReDateWhyMost = 320;
 
-    /// <summary>The re-date table's four columns at a dialog width: the two dates fixed, Page and Why sharing the rest.</summary>
-    public static (double Page, double Date, double Why) ReDateColumns(double dialogWidth)
+    /// <summary>Make Room's Page column (#1151): narrower, so What changes has 254 at the smallest dialog and "new, and unpublished until you write it" (about 236) is whole.</summary>
+    public const double MakeRoomPageAtBase = 140;
+
+    /// <summary>The re-date table's four columns at a dialog width: the two dates fixed, Page and Why (What changes, for Make Room) sharing the rest.</summary>
+    public static (double Page, double Date, double Why) ReDateColumns(double dialogWidth, bool saysWhatChanges = false)
     {
+        double pageAtBase = saysWhatChanges ? MakeRoomPageAtBase : ReDatePageAtBase;
         double fixedPart = 2 * ReDateDate + 3 * ColumnSpacing;
-        var (page, why) = Share(CellsWidth(dialogWidth) - fixedPart, ReDatePageAtBase,
-                                CellsWidth(PageSheetWidth) - fixedPart - ReDatePageAtBase, ReDateWhyMost);
+        var (page, why) = Share(CellsWidth(dialogWidth) - fixedPart, pageAtBase,
+                                CellsWidth(PageSheetWidth) - fixedPart - pageAtBase, ReDateWhyMost);
         return (page, ReDateDate, why);
     }
 

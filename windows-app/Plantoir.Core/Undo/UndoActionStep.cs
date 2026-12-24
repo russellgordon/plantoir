@@ -312,6 +312,17 @@ internal sealed class UndoActionStep
         }
     }
 
+    /// <summary>
+    /// Set by an action that can say what became of another program's change
+    /// to its one file (<c>undo.rule.aRaceOnOneFileActs</c>, #1068): such a
+    /// race is then settled by the door, the step is made, and
+    /// <see cref="RaceLanding"/> says how it went.
+    /// </summary>
+    internal bool SettlesARace { get; set; }
+
+    /// <summary>What became of another program's version of the step's one file; null when there was no race (<see cref="SettlesARace"/>).</summary>
+    internal UndoRaceLanding? RaceLanding { get; private set; }
+
     /// <summary>Whether anything is planned that differs from what its file held.</summary>
     internal bool ChangesAnything
     {
@@ -941,9 +952,11 @@ internal sealed class UndoActionStep
             Holds = _holds,
             Changes = changes,
             Recomputes = recomputes,
+            SettlesARace = SettlesARace,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
+        RaceLanding = outcome.RaceLanding;
         Answer(outcome, keptBefore);
     }
 

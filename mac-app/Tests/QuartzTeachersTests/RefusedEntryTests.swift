@@ -47,6 +47,7 @@ final class RefusedEntryTests: XCTestCase {
             NamedBox(name: "Course Settings: a section's custom domain", file: "CourseSettings/CustomDomainField.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "Course Settings: a folder's new name", file: "CourseSettings/StringListEditorView.swift", mark: ".refusedEntry(nameProblem)", times: 1),
             NamedBox(name: "Course Settings: the new word for a unit", file: "CourseSettings/UnitWordRenameSheet.swift", mark: ".refusedEntry(failure == nil && !isRenaming ? problem : nil)", times: 1),
+            NamedBox(name: "Roll Over: the short word for a new address", file: "Section/RollOverAddressWordField.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "Roll Over: the changed custom domain", file: "Section/RollOverDomainStep.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "New Course: course code", file: "Wizard/CourseCodePickerView.swift", mark: ".refusedEntry(problem, trailingSpace: 24)", times: 1),
             NamedBox(name: "New Course: timetable section numbers", file: "Wizard/NewCourseWizardView.swift", mark: ".refusedEntry(sectionNumbersProblem)", times: 1),
@@ -57,7 +58,7 @@ final class RefusedEntryTests: XCTestCase {
             NamedBox(name: "Keep a Copy for Reference: folder name", file: "Wizard/KeepACopyForReferenceSheet.swift", mark: ".refusedEntry(whyNotWhateverItsName == nil ? entryProblem : nil)", times: 1),
             NamedBox(name: "A group of reference courses: its name", file: "Wizard/ReferenceGroupNameSheet.swift", mark: ".refusedEntry(refusedName)", times: 1),
             NamedBox(name: "Pasting a token, and the other answers that sheet asks for", file: "Console/CredentialRequestSheet.swift", mark: ".refusedEntry(refusedAnswer)", times: 2),
-            NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))", times: 1),
+            NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(accountIDProblem)", times: 1),
         ]
         var namesHere: [String] = []
         var marksHere: Int = 0

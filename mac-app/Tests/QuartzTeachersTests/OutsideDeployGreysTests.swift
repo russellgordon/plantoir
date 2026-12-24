@@ -94,6 +94,54 @@ final class OutsideDeployGreysTests: XCTestCase {
         XCTAssertTrue(sidebar.contains("return CourseActivity.courseIsBeingDeployed("))
     }
 
+    /// Rename and Add Section… wait for another program's deploy of any
+    /// section, in the row's menu, the menu bar, at the Return key and at the
+    /// press; Rebuild Preview waits for a deploy of its own section only
+    /// (ruling 209.19). MUST FAIL with only this app's own deploys asked about.
+    func testRenameAndAddSectionWaitForAnyDeployAndRebuildPreviewForItsOwn() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRichSection(for: self)
+        let path: String = made.root.path
+        let workspace: WorkspaceModel = aWorkspace(on: made.root)
+        workspace.selection = .course("ICS3U")
+        LeaseWatchers.shared.follow([made.root])
+        let watcher: LeaseWatcher = try XCTUnwrap(LeaseWatchers.shared.watcher(forFolder: made.root))
+
+        func check(waits: Bool, _ name: String) {
+            let reason: String? = waits ? CourseActivity.availableOnceDeployCompleted : nil
+            XCTAssertEqual(
+                CourseActivity.structuralHoldReason(folderPath: path, courseCode: "ICS3U", revisedElsewhere: false), reason, name
+            )
+            XCTAssertEqual(workspace.renameIsUnavailableReason, reason, name)
+            let refusal: String? = workspace.structuralRefusal(
+                courseCode: "ICS3U", act: "rename", whenBusy: "busy", waitsForAnyDeploy: true
+            )
+            XCTAssertEqual(refusal, waits ? "busy" : nil, name)
+        }
+
+        check(waits: false, "nothing under way")
+        let sibling: URL = try writeALease(kind: WorkLeaseFiles.publishKind, sections: [2], in: made.root)
+        watcher.reread()
+        check(waits: true, "a sibling section's deploy")
+        XCTAssertFalse(CourseActivity.sectionIsBeingDeployed(folderPath: path, courseCode: "ICS3U", sectionNumber: 1))
+        XCTAssertTrue(CourseActivity.sectionIsBeingDeployed(folderPath: path, courseCode: "ICS3U", sectionNumber: 2))
+        try FileManager.default.removeItem(at: sibling)
+        watcher.reread()
+        check(waits: false, "that deploy has ended")
+
+        CourseActivity.beginPublish(folderPath: path, courseCode: "ICS3U", sectionNumber: 1)
+        XCTAssertTrue(CourseActivity.sectionIsBeingDeployed(folderPath: path, courseCode: "ICS3U", sectionNumber: 1))
+        XCTAssertFalse(CourseActivity.sectionIsBeingDeployed(folderPath: path, courseCode: "ICS3U", sectionNumber: 2))
+        CourseActivity.endPublish(folderPath: path, courseCode: "ICS3U", sectionNumber: 1)
+
+        // From the source: both presses ask it, and the sidebar tells the menu bar.
+        let tests: SectionProblemsTests = SectionProblemsTests()
+        let sidebar: String = try tests.readSource("QuartzTeachers/Views/SidebarView.swift")
+        XCTAssertTrue(sidebar.contains("situation.sectionDeploying = CourseActivity.sectionIsBeingDeployed("))
+        XCTAssertTrue(SheetConventionScanTests.functionBody(named: "addSection", in: sidebar).contains("waitsForAnyDeploy: true"))
+        let model: String = try tests.readSource("QuartzTeachers/Models/WorkspaceModel.swift")
+        XCTAssertTrue(SheetConventionScanTests.functionBody(named: "rename", in: model).contains("waitsForAnyDeploy: true"))
+    }
+
     private func expect(_ workspace: WorkspaceModel, in root: URL, waits: Bool, _ name: String) {
         XCTAssertEqual(workspace.startOfYearGroupWaits("ICS3U"), waits, name)
         XCTAssertEqual(workspace.sectionFunctionsWait("ICS3U", section: 1), waits, name)

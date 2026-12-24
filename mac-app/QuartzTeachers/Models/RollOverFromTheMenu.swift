@@ -21,7 +21,8 @@ nonisolated enum RollOverFromTheMenu {
     enum Website: String, CaseIterable, Sendable {
         /// A marker for the section, of a host the course deploys to now, is
         /// on disk (an unreadable one included; #960): the question,
-        /// with nothing chosen.
+        /// with nothing chosen. Also when no marker is there but the next
+        /// deploy would go on with an old Cloudflare website by its name.
         case asked
         /// No marker, and the course deploys to a web host: there is no
         /// website yet. No question; the call sends "new".
@@ -29,24 +30,15 @@ nonisolated enum RollOverFromTheMenu {
         /// No marker, and the course deploys only to a folder: there is no
         /// address to keep or replace. No question; the call sends "same".
         case deploysToAFolder
-        /// The course deploys to Cloudflare, and a record this section keeps
-        /// there (its own, or one set aside by an earlier rollover) already
-        /// holds the name a new website started now would get. A Cloudflare
-        /// website is named for the course, the section and the CALENDAR
-        /// year, and deploying reuses a website of that name, so a "new"
-        /// website in September onto a section first deployed in February
-        /// would replace February's (the implementation review's W1). The
-        /// deploy path's fix is GitHub #915; until then the sheet does not
-        /// offer a new website it cannot start. No question; the call sends
-        /// "same", and the sheet, the plan and the finished line say why
-        /// (`wording.menuRollOverANewWebsiteWouldReuseItsAddress`).
-        case aNewWebsiteWouldReuseItsAddress
     }
 
     /// The teacher's answer to the question, as the call spells it.
     enum Answer: String, CaseIterable, Sendable {
         case keepTheSameWebsite = "same"
         case startANewWebsite = "new"
+
+        /// The order the sheet shows them in.
+        static let newThenSame: [Answer] = [.startANewWebsite, .keepTheSameWebsite]
     }
 
     /// What the sheet holds while the teacher chooses: the website rule's
@@ -62,6 +54,10 @@ nonisolated enum RollOverFromTheMenu {
         /// The first and last class dates on file; empty when there are none.
         var classDates: String = ""
         var datesAreOld: Bool = false
+
+        /// The word for a new address (#915); nil when the new website's
+        /// address would be its own without one.
+        var word: RollOverAddressWord.Question? = nil
 
         /// The section's custom domains, one step each (#957).
         var domains: [RollOverCustomDomain.Question] = []
@@ -103,7 +99,21 @@ nonisolated enum RollOverFromTheMenu {
             if let domainShowing, let question = question(forService: domainShowing) {
                 return question.goesOn
             }
+            if asksForAWord, let word, !word.goesOn {
+                return false
+            }
             return websiteSent != nil
+        }
+
+        /// Whether the word's box is showing: under A new address, when that
+        /// address would otherwise be used twice.
+        var asksForAWord: Bool {
+            return website == .asked && answer == .startANewWebsite && word != nil
+        }
+
+        /// The word, as the call carries it; nil when none is asked for.
+        var wordSent: String? {
+            return asksForAWord ? word?.word : nil
         }
 
         /// The answers, as the call carries them.
@@ -200,6 +210,22 @@ nonisolated enum RollOverFromTheMenu {
             return false
         }
 
+        /// Whether the teacher must look at the first step again, because the
+        /// section was deployed or its records changed under the sheet: `now`
+        /// is what they say. What was typed is kept.
+        mutating func theAddressChanged(now: Choice) -> Bool {
+            let typed: String = word?.word ?? ""
+            let websiteChanged: Bool = website != now.website
+            website = now.website
+            word = now.word
+            word?.word = typed
+            if websiteChanged || (asksForAWord && word?.goesOn == false) {
+                domainShowing = nil
+                return true
+            }
+            return false
+        }
+
         /// Back: one step, every choice kept.
         mutating func goBack() {
             guard domainShowing != nil else {
@@ -229,23 +255,25 @@ nonisolated enum RollOverFromTheMenu {
         return []
     }
 
-    /// The rule, over its three facts. A website that a new one would
-    /// replace comes first: no answer to the question would be true then.
+    /// The rule, over its four facts. With no marker, a new website whose name
+    /// is taken and no other name waiting would be an old website after all,
+    /// so the question is asked there too (#915).
     static func website(
         sectionIsPinned: Bool,
         hasAHostedDestination: Bool,
-        aNewWebsiteWouldReuseItsAddress: Bool
+        aNewWebsiteWouldReuseItsAddress: Bool,
+        aNewNameIsWaiting: Bool
     ) -> Website {
-        if aNewWebsiteWouldReuseItsAddress {
-            return .aNewWebsiteWouldReuseItsAddress
-        }
         if sectionIsPinned {
             return .asked
         }
-        if hasAHostedDestination {
-            return .notDeployedYet
+        if !hasAHostedDestination {
+            return .deploysToAFolder
         }
-        return .deploysToAFolder
+        if aNewWebsiteWouldReuseItsAddress && !aNewNameIsWaiting {
+            return .asked
+        }
+        return .notDeployedYet
     }
 
     /// The rule, read from the disk and the course's settings: the markers
@@ -255,26 +283,46 @@ nonisolated enum RollOverFromTheMenu {
     @MainActor
     static func website(forSection sectionNumber: Int, in course: Course, today: CalendarDay) -> Website {
         var hosted: Bool = false
-        var onCloudflare: Bool = false
         for destination in course.configuration.allDeployDestinations where destination.type != "local_folder" {
             hosted = true
-            if destination.type == "cloudflare_pages" {
-                onCloudflare = true
-            }
-        }
-        var wouldReuse: Bool = false
-        if onCloudflare {
-            wouldReuse = aNewWebsiteWouldReuseItsAddress(
-                keptNames: cloudflareNamesKept(forSection: sectionNumber, in: course),
-                courseCode: course.code,
-                section: sectionNumber,
-                year: today.year
-            )
         }
         return website(
             sectionIsPinned: DeployCommand.sectionIsPinned(forSection: sectionNumber, in: course),
             hasAHostedDestination: hosted,
-            aNewWebsiteWouldReuseItsAddress: wouldReuse
+            aNewWebsiteWouldReuseItsAddress: wordQuestion(forSection: sectionNumber, in: course, today: today) != nil,
+            aNewNameIsWaiting: RollOverAddressWord.aNewNameIsWaiting(
+                forSection: sectionNumber, in: course.directoryURL,
+                kept: cloudflareRecordsKept(forSection: sectionNumber, in: course)
+            )
+        )
+    }
+
+    /// The word asked for under A new address (#915): only on Cloudflare, and
+    /// only when the new website would otherwise have an old one's address.
+    @MainActor
+    static func wordQuestion(
+        forSection sectionNumber: Int, in course: Course, today: CalendarDay
+    ) -> RollOverAddressWord.Question? {
+        var onCloudflare: Bool = false
+        for destination in course.configuration.allDeployDestinations where destination.type == "cloudflare_pages" {
+            onCloudflare = true
+        }
+        if !onCloudflare {
+            return nil
+        }
+        let kept: [RollOverAddressWord.Kept] = cloudflareRecordsKept(forSection: sectionNumber, in: course)
+        var names: [String] = []
+        for record in kept {
+            names.append(record.name)
+        }
+        let wouldReuse: Bool = aNewWebsiteWouldReuseItsAddress(
+            keptNames: names, courseCode: course.code, section: sectionNumber, year: today.year
+        )
+        if !wouldReuse {
+            return nil
+        }
+        return RollOverAddressWord.Question(
+            kept: kept, stem: cloudflareNameStem(courseCode: course.code, section: sectionNumber, year: today.year)
         )
     }
 
@@ -334,8 +382,7 @@ nonisolated enum RollOverFromTheMenu {
     /// name one of `keptNames` already holds: the stem itself, or the stem
     /// and a surname. (A surname is the one part of the name the app does not
     /// keep, so any surname counts; a teacher whose surname changed during
-    /// the year is told the website is kept when a new one could have been
-    /// made, which errs toward the website students already use.)
+    /// the year is asked for a word that was not strictly needed.)
     static func aNewWebsiteWouldReuseItsAddress(
         keptNames: [String], courseCode: String, section: Int, year: Int
     ) -> Bool {
@@ -348,31 +395,31 @@ nonisolated enum RollOverFromTheMenu {
         return false
     }
 
-    /// The `name` in each of this section's Cloudflare records: the one
-    /// deploying reads (`.cloudflare_sites/section<N>.json`) and every one a
-    /// rollover set aside beside it (`section<N>.previous-<stamp>.json`).
-    /// A record that cannot be read gives no name.
-    static func cloudflareNamesKept(forSection sectionNumber: Int, in course: Course) -> [String] {
+    /// Each of this section's Cloudflare records that names a website: the
+    /// one deploying reads (`.cloudflare_sites/section<N>.json`), then every
+    /// one a rollover set aside beside it (`section<N>.previous-<stamp>.json`),
+    /// the newest first. A record that cannot be read is left out.
+    static func cloudflareRecordsKept(forSection sectionNumber: Int, in course: Course) -> [RollOverAddressWord.Kept] {
         let folder: URL = course.directoryURL.appendingPathComponent(".cloudflare_sites")
-        let entries: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        var entries: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        entries.sort(by: { (one: String, other: String) in return one > other })
         let current: String = "section\(sectionNumber).json"
         let setAsidePrefix: String = "section\(sectionNumber).previous-"
-        var names: [String] = []
-        for entry in entries {
-            let isCurrent: Bool = entry == current
-            let isSetAside: Bool = entry.hasPrefix(setAsidePrefix) && entry.hasSuffix(".json")
-            if !isCurrent && !isSetAside {
-                continue
-            }
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(entry)),
+        var places: [String] = [current]
+        for entry in entries where entry.hasPrefix(setAsidePrefix) && entry.hasSuffix(".json") {
+            places.append(entry)
+        }
+        var records: [RollOverAddressWord.Kept] = []
+        for place in places {
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent(place)),
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let name = object["name"] as? String,
                   !name.isEmpty else {
                 continue
             }
-            names.append(name)
+            records.append(RollOverAddressWord.Kept(name: name, word: object["word"] as? String ?? ""))
         }
-        return names
+        return records
     }
 
     /// The sheet's choice as it opens: the website rule, no answer, and the
@@ -382,6 +429,7 @@ nonisolated enum RollOverFromTheMenu {
     static func choice(forSection sectionNumber: Int, in course: Course, today: CalendarDay) -> Choice {
         var choice: Choice = Choice()
         choice.website = website(forSection: sectionNumber, in: course, today: today)
+        choice.word = wordQuestion(forSection: sectionNumber, in: course, today: today)
         choice.domains = RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
         let timetable: SectionTimetable? = try? SectionTimetableStore.read(forSection: sectionNumber, in: course, today: today)
         var dates: [CalendarDay] = timetable?.dates ?? []
@@ -408,7 +456,7 @@ nonisolated enum RollOverFromTheMenu {
             return answer?.rawValue
         case .notDeployedYet:
             return Answer.startANewWebsite.rawValue
-        case .deploysToAFolder, .aNewWebsiteWouldReuseItsAddress:
+        case .deploysToAFolder:
             return Answer.keepTheSameWebsite.rawValue
         }
     }
@@ -438,8 +486,6 @@ nonisolated enum RollOverFromTheMenu {
             return "website: not deployed yet"
         case .deploysToAFolder:
             return "website: deploys to a folder"
-        case .aNewWebsiteWouldReuseItsAddress:
-            return "website: kept, a new one would have the same address"
         }
     }
 }

@@ -51,7 +51,7 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -333,9 +333,24 @@ extension SectionDetailView {
         return .now
     }
 
-    /// An answer that waited for the window to be free, shown now that it is.
+    /// An answer that waited for the window to be free, shown now that it is:
+    /// a folder the last preview or deploy could not open first (#870), then
+    /// a function's own.
     func showAVerbResultIfWaiting() {
-        guard let waiting = pendingVerbResult, !somethingIsUpOnThisWindow else {
+        if somethingIsUpOnThisWindow {
+            return
+        }
+        if let folder = folderThePreviewCouldNotOpen {
+            folderThePreviewCouldNotOpen = nil
+            folderNotOpened = folder
+            return
+        }
+        if let folder = deployRun.folderNotOpenedToShow() {
+            deployRun.noteFolderNotOpenedShown()
+            folderNotOpened = folder
+            return
+        }
+        guard let waiting = pendingVerbResult else {
             return
         }
         pendingVerbResult = nil
@@ -368,9 +383,10 @@ extension SectionDetailView {
     }
 
     /// The plan twin, run with nothing written: the three page plans show its
-    /// rows (`planTable`, #524), Re-date and Roll Over theirs (`reDateTable`,
-    /// #1118), Make Room its card as the sheet's body, and Go then runs the write with the same arguments. A twin that
-    /// refuses, or finds nothing to do, ends the sheet with its sentence.
+    /// rows (`planTable`, #524), Re-date, Roll Over and Make Room theirs
+    /// (`reDateTable`, #1118, #1151), and Go then runs the write with the same
+    /// arguments. A twin that refuses, or finds nothing to do, ends the sheet
+    /// with its sentence.
     func planTheChoice(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs() else {
             return
@@ -396,6 +412,11 @@ extension SectionDetailView {
             planCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: true)
             model.pendingCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: false)
         case .rollOver:
+            if model.rollOver.theAddressChanged(
+                now: RollOverFromTheMenu.choice(forSection: sectionNumber, in: course, today: CalendarDay.today())
+            ) {
+                return
+            }
             if model.rollOver.mustLookAgain(
                 atThePlan: false, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
             ) {
@@ -411,10 +432,12 @@ extension SectionDetailView {
             }
             let domains: [String: [String: String]] = model.rollOver.domainsSent
             planCall = SectionVerbs.rollOver(
-                course: code, section: sectionNumber, website: website, domains: domains, planning: true
+                course: code, section: sectionNumber, website: website, word: model.rollOver.wordSent,
+                domains: domains, planning: true
             )
             model.pendingCall = SectionVerbs.rollOver(
-                course: code, section: sectionNumber, website: website, domains: domains, planning: false
+                course: code, section: sectionNumber, website: website, word: model.rollOver.wordSent,
+                domains: domains, planning: false
             )
         case .makeRoom:
             var unit: Int = 1
@@ -501,6 +524,12 @@ extension SectionDetailView {
     func goAhead(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
+            return
+        }
+        if model.kind == .rollOver && model.rollOver.theAddressChanged(
+            now: RollOverFromTheMenu.choice(forSection: sectionNumber, in: course, today: CalendarDay.today())
+        ) {
+            model.stage = .choosing
             return
         }
         if model.kind == .rollOver && model.rollOver.mustLookAgain(
@@ -630,7 +659,8 @@ extension SectionDetailView {
             course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
         )
         if uses.course == nil || uses.refusal != nil {
             return true

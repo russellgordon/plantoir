@@ -51,9 +51,10 @@ Under that, it says what quitting now could leave unfinished.
 alt: The question Plantoir asks when you quit during a deploy, with the buttons Cancel and Quit Anyway.
 
 {{assistant}}
-Work on unit plans is named together with deploys. For unit plans, the message names what each kind of work could leave:
+For unit plans, the message names what each kind of work could leave:
 
-- Sharing the plans: they stay as they were before the share began. Near the end of a share, it says that Plantoir finishes sharing them the next time it opens.
+- Sharing the plans: they stay as they were before the share began. Near the end of a share, the message is different:
+  {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.shareMessagePastTakingBack}}
 - Changing the password: the new password may not be saved yet. Nothing is sent, so the shared plans do not change.
 - Stopping the sharing: the plans' address could still be working. Stop the sharing again.
 
@@ -77,7 +78,7 @@ Under the words {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAre
 - A copy of a course being saved: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.copies.ifYouQuit}}
 
 {{assistant}}
-- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}} Near the end of a share, the row says that Plantoir finishes the share the next time it opens.
+- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}} Near the end of a share, the row says: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuitPastTakingBack}}
 - A password for the plans being changed: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.passwordChanges.ifYouQuit}}
 - The sharing being stopped: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.stops.ifYouQuit}}
 - An assistant's tool being set up: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.setUps.ifYouQuit}}
@@ -103,4 +104,6 @@ Neither button is chosen by pressing Return, so a question you have not read is 
 
 {{assistant}}
 An assistant working from another app is another program's work too, and Plantoir does not ask about it.
+
+Plantoir also does not ask while it is putting a stopped share of unit plans back by itself. It quits, and finishes putting the plans back the next time it opens.
 {{/assistant}}

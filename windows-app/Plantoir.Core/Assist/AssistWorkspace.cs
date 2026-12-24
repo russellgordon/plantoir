@@ -59,6 +59,24 @@ public sealed partial class AssistWorkspace
     internal static string CurrentCloudflareAccountId() =>
         CloudflareAccountIdOverrideForTests?.Invoke() ?? AppSettings.Load().CloudflareAccountId;
 
+    /// <summary>What is known of the saved deploy tokens (#1129). A test gives its own.</summary>
+    internal DeployTokenStates TokenStates { get; init; } = DeployTokenStates.Shared;
+
+    /// <summary>What the last read said, asking nobody.</summary>
+    internal SavedDeployTokens LastTokensRead => TokenStates.Tokens;
+
+    /// <summary>
+    /// Asks the token store before a deploy is refused or let through: there is
+    /// no window here whose opening read it. Not for a course that deploys only
+    /// to folders. Off this thread, which waits for it.
+    /// </summary>
+    private SavedDeployTokens ReadTheTokens(Course course)
+    {
+        if (DeployTokenStates.ServicesOf(course.Configuration.AllDeployDestinations) is { Count: > 0 } services)
+            Task.Run(() => TokenStates.ReadAsync(_folder, services)).GetAwaiter().GetResult();
+        return TokenStates.Tokens;
+    }
+
     // ---- One backup per conversation ---------------------------------------
 
     /// <summary>
@@ -165,6 +183,21 @@ public sealed partial class AssistWorkspace
         if (RecordsHeldBackups) HeldBackups.Record(_folder, course.Code, made);
         return made;
     }
+
+    /// <summary>
+    /// The one refusal of an action whose copy of the course could not be
+    /// saved first, so nothing was changed (#1043): the menu's window shows
+    /// its facts as the standard sheet, an assistant reads the same words.
+    /// </summary>
+    private AssistRefusal RefusalForACopyThatStopped(Course course, BackupStopped.NotDone notDone, Exception error)
+    {
+        if (error is AssistRefusal alreadySaid) return alreadySaid;
+        var stopped = BackupStopped.For(course, notDone, error, ProgramsOfATest);
+        return new AssistRefusal(stopped.AsText) { BackupStopped = stopped };
+    }
+
+    /// <summary>Who holds a file, said by a test; null in the product, where Windows is asked.</summary>
+    internal Plantoir.Core.Undo.IProgramUsingAFile? ProgramsOfATest { get; init; }
 
     /// <param name="lockedCourse">
     /// When given, the session can see and touch this course and nothing else.
@@ -1627,6 +1660,9 @@ public sealed partial class AssistWorkspace
         if (ReferenceCourse.IsKeptForReference(course))
             throw new AssistRefusal(AssistWording.DeployRefusedForAReferenceCourse(ReferenceCourse.ShownCode(course)));
         int section = Section(course, sectionNumber);
+        // Before anything asks whether the course is free, so nothing waits
+        // between that answer and the deploy (#1129).
+        SavedDeployTokens tokens = await Task.Run(() => ReadTheTokens(course), cancellation);
         // An OUTSIDE deploy goes ahead while a preview is only being served
         // (#436, Russell on mac #433: "if the teacher asks Claude or Codex to
         // deploy, it should be allowed to go ahead, even if a preview is
@@ -1654,17 +1690,17 @@ public sealed partial class AssistWorkspace
         //
         // The refusal is now the one every in-app door gives
         // (MultiDestinationDeployRunner.RefusalReason; publishingDestinations
-        // → deployWithoutAnAccountID), checked against EVERY destination up
-        // front: a missing or malformed ID, or a folder not chosen. No trail
+        // → deployTokens.deployGreyed), checked against EVERY destination up
+        // front: an account or a token that is short, or a folder not chosen. No trail
         // line here: the event "deploy refused for the Cloudflare Account ID"
         // is for a window that was open, and the contract's own `why` names
         // this path as writing none, as the mac's AssistSiteWork.deploy does.
         //
-        // Nothing left to answer headless: a missing saved token makes
-        // deploy.ps1 --non-interactive exit 3 (deployNeedsAnAnswer, below),
+        // Nothing left to answer headless: a token the store could not be
+        // asked about makes deploy.ps1 --non-interactive exit 3 (deployNeedsAnAnswer, below),
         // and a site never deployed there is refused just after this.
         string cloudflareAccount = CurrentCloudflareAccountId().Trim();
-        if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount) is { } destinationProblem)
+        if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount, tokens) is { } destinationProblem)
             throw new AssistRefusal(destinationProblem);
 
         // With no site marker, deploy.py asks what to call the website — a
@@ -1713,7 +1749,7 @@ public sealed partial class AssistWorkspace
         // page and a deploy set for later hold it (file-formats.json ->
         // workLease.kinds.publish): how Plantoir's windows know this build is a
         // deploy, and grey what waits for one (#991).
-        using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing);
+        using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing, section);
 
         // Built first only when something asks for it (#799, Russell's ruling
         // on #768: every way of deploying reuses the last build when nothing
@@ -1778,6 +1814,11 @@ public sealed partial class AssistWorkspace
                     AppendingFindings(course, section, ran,
                         MultiDestinationDeployRunner.RefusalAnswer(course.Code, section.ToString(), buildRefusal).Message),
                     null);
+            // A folder of the course that could not be opened (#870): title,
+            // reason and advice, in place of all of the sentence below.
+            if (!ran.Succeeded && ran.FolderNotOpened is { } folder)
+                return new AssistResult(false,
+                    AppendingFindings(course, section, ran, folder.Answer(course.Code, section.ToString())), null);
             if (!ran.Succeeded)
                 return new AssistResult(false,
                     // What the build said about the folders belongs HERE most of
@@ -1971,7 +2012,10 @@ public sealed partial class AssistWorkspace
                     "Look it over in Plantoir, and deploy it there when you're happy."), null)
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
-                    "Nothing was changed. " + PreviewDidNotBuildHere(course, section, build)), null);
+                    // A folder that could not be opened says exactly the ruled
+                    // words (#870): nothing goes in front of its title.
+                    (build.FolderNotOpened is null ? "Nothing was changed. " : "")
+                    + PreviewDidNotBuildHere(course, section, build)), null);
     }
 
     /// <summary>
@@ -1998,7 +2042,8 @@ public sealed partial class AssistWorkspace
             build = await _launcher.Run("preview",
                 PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true,
                                                   reportFile: report.FilePath),
-                _folder, progress, cancellation);
+                // #870: this run prints a deploy's words for a folder it cannot open.
+                _folder, CourseFolderNotOpened.InAPreviewsWords(progress), cancellation);
         }
         catch
         {
@@ -2079,8 +2124,7 @@ public sealed partial class AssistWorkspace
         catch (Exception error)
         {
             // No backup, no edits. This is the one step that has no fallback.
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
         // PAST TENSE, and "unpublished" rather than "hid". This clause is
@@ -2384,7 +2428,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, section); }
         catch (Exception error)
         {
-            throw new AssistRefusal($"{course.Code} couldn’t be backed up, so nothing was changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
         string verb = publishing ? "published" : "unpublished";
@@ -2524,13 +2568,18 @@ public sealed partial class AssistWorkspace
     /// <para>Never <c>wording.whereTheOutputIs</c> and never the raw log:
     /// this is said to a caller that has no window, and a log handed to a
     /// model gets restated line by line in its reply. The mac says the same
-    /// two sentences (#481, its <c>AssistSiteWork</c>). Accepted, as on the
-    /// mac: <c>Explanation</c> can lift a sentence written for a deploy ("…
-    /// then deploy again") into a preview build's answer.</para>
+    /// two sentences (#481, its <c>AssistSiteWork</c>).</para>
+    ///
+    /// <para>A folder of the course that could not be opened (#870) is asked
+    /// for first, and always said in a PREVIEW's words, whatever the build's
+    /// line was for: a rebuild is a <c>--build-only</c> run, which prints a
+    /// deploy's. Accepted, as on the mac, for the other reasons only:
+    /// <c>Explanation</c> can lift a sentence written for a deploy.</para>
     /// </remarks>
     private static string PreviewDidNotBuildHere(Course course, int section, LaunchOutcome build)
     {
         string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (build.FolderNotOpened is { } folder) return folder.ForAPreview().Answer(course.Code, number);
         return FailureExplainer.Explanation(build.Message) is { } reason
             ? AssistWording.PreviewDidNotBuildBecause(course.Code, number, reason)
             : AssistWording.PreviewDidNotBuildForACallerWithNoWindow(course.Code, number);
@@ -2778,7 +2827,7 @@ public sealed partial class AssistWorkspace
     private (WorkLease.Held? Held, string? DeclinedBy) ClaimTheBuild(Course course, int section, string asked,
                                                                      WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
-        var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building);
+        var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building, section);
         if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim) is not { } other)
             return (claim, null);
         claim.Dispose();
@@ -3159,7 +3208,7 @@ public sealed partial class AssistWorkspace
     /// website passes, those are the ONLY records planned: left in its place,
     /// one would send a deploy to last year's website, unasked, once a teacher
     /// adds that host back (on Cloudflare, within the same calendar year, the
-    /// name alone still does: #915). Cases: <c>rollOverSheet.recordsThatCount</c>.</para>
+    /// name alone still does, unless a rollover to a new address gave it a word: #915). Cases: <c>rollOverSheet.recordsThatCount</c>.</para>
     /// </summary>
     internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber, bool onlyHostsNotInUse = false)
     {
@@ -3186,7 +3235,7 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Exception said = StoppedAfterTheBringIn(error, broughtIn);
+            Exception said = StoppedAfterTheBringIn(error, broughtIn, course.Code, sectionNumber);
             if (ReferenceEquals(said, error)) throw;
             throw said;
         }
@@ -3404,25 +3453,27 @@ public sealed partial class AssistWorkspace
     /// the bring-in is put back, and <paramref name="error"/> itself is
     /// answered when everything went back, so "Nothing was changed" is true;
     /// otherwise a <see cref="RolloverStoppedAfterARecordMovedException"/>
-    /// saying what is still moved. Never for a step left part way or stopped
+    /// saying what stopped it, and where each record is now goes to the
+    /// activity record alone (ruling 211.26I). Never for a step left part way or stopped
     /// at a kill: the step's own before names the record where it is, and
     /// recovery settles the step from that.
     /// </summary>
-    private Exception StoppedAfterTheBringIn(Exception error, LegacyRecordsBroughtIn? broughtIn)
+    private Exception StoppedAfterTheBringIn(Exception error, LegacyRecordsBroughtIn? broughtIn, string courseCode, int section)
     {
         if (broughtIn is null || error is UndoStepLeftPartWayException or RolloverStoppedAfterARecordMovedException) return error;
         LegacyRecordsBroughtIn.NotPutBack stillMoved = broughtIn.PutBack();
         if (stillMoved.Records.Count == 0 && stillMoved.UnreadableStillAt is null) return error;
-        string said = ReasonItStopped(error);
+        var moved = new List<string>();
         foreach ((string legacy, string place) in stillMoved.Records)
         {
-            said += " " + (place == broughtIn.Current
+            moved.Add(place == broughtIn.Current
                 ? RolloverStillMovedWording.RecordStillMoved(NameForTeacher(legacy), NameForTeacher(place))
                 : RolloverStillMovedWording.LeftoverStillMoved(NameForTeacher(legacy), NameForTeacher(place)));
         }
         if (stillMoved.UnreadableStillAt is { } aside)
-            said += " " + RolloverStillMovedWording.UnreadableStillMoved(NameForTeacher(broughtIn.Current), NameForTeacher(aside));
-        return new RolloverStoppedAfterARecordMovedException(said, error);
+            moved.Add(RolloverStillMovedWording.UnreadableStillMoved(NameForTeacher(broughtIn.Current), NameForTeacher(aside)));
+        ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, RolloverStillMovedWording.Line(moved), courseCode, section);
+        return new RolloverStoppedAfterARecordMovedException(ReasonItStopped(error), error);
     }
 
     /// <summary>
@@ -3430,16 +3481,18 @@ public sealed partial class AssistWorkspace
     /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
     /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
     /// back; when it could not wholly be, "Nothing else was changed:" and what
-    /// is still moved. When everything is back and what stopped it was the old
+    /// stopped it. When everything is back and what stopped it was the old
     /// website's record of published pages, that sentence whole, with no
-    /// file's name (#958).
+    /// file's name (#958). <paramref name="pages"/> are those it would have
+    /// given a new date, none where no date changes.
     /// </summary>
-    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released)
+    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, string courseCode, int section, SiteRelease? released,
+                                                          IEnumerable<PlannedDate> pages)
     {
-        Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
+        Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(said, section);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -3466,7 +3519,7 @@ public sealed partial class AssistWorkspace
     internal sealed class OlderRecordNotBroughtInException()
         : IOException(AssistWording.RollOverStoppedAtTheOldWebsite + " " + AssistWording.RollOverMayBeUsingIt);
 
-    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what is said after "Nothing else was changed:".</summary>
+    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what stopped it, said after "Nothing else was changed:".</summary>
     internal sealed class RolloverStoppedAfterARecordMovedException(string said, Exception underlying) : IOException(said, underlying);
 
     /// <summary>
@@ -3726,6 +3779,12 @@ public sealed partial class AssistWorkspace
         /// <summary>What the teacher chose for each custom domain of the old website (#957), carried out in the same step.</summary>
         public IReadOnlyList<RollOverCustomDomain.Question> Domains { get; init; } = [];
 
+        /// <summary>The word that tells the new website's address from the old one's (#915); null when none is needed.</summary>
+        public RollOverAddressWord.Question? Word { get; init; }
+
+        /// <summary>The file naming the next new website, when the step writes or removes it: today's undo keeps it with the records.</summary>
+        internal string? AddressFile { get; set; }
+
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
 
@@ -3753,6 +3812,23 @@ public sealed partial class AssistWorkspace
     public enum RolloverScheduleOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
 
     /// <summary>
+    /// What a rollover onto a new website plans besides its records: the
+    /// custom domains' choices, carried out for a section on no website now
+    /// too, whose old one the question was about (#915,
+    /// <c>addressWord.domains</c>); and its deploys set for later off, only
+    /// when it is cut loose from a website (#949 S7b2b). Neither when nothing
+    /// was released because a record is still in place or could not be read:
+    /// the reply then says that no new website was started.
+    /// </summary>
+    private void PlanWhatGoesWithTheOldWebsite(UndoActionStep step, Course course, int section, WebsiteRelease? newWebsite, SiteRelease? released)
+    {
+        if (newWebsite is null || released is null || newWebsite.KeepsTheWebsite) return;
+        if (!released.ReleasedAnything && (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)) return;
+        PlanTheDomains(step, course, section, newWebsite);
+        if (released.ReleasedAnything) PlanScheduledPublishesOff(step, course, section, newWebsite);
+    }
+
+    /// <summary>
     /// The teacher's choice for each custom domain, planned into the
     /// rollover's step (#957; the mac's <c>planTheDomains</c>). Settings that
     /// cannot be read stop the rollover: the choice is never dropped in silence.
@@ -3774,6 +3850,36 @@ public sealed partial class AssistWorkspace
         {
             throw new IOException(error.Message, error);
         }
+    }
+
+    /// <summary>
+    /// The name the next new Cloudflare website gets, planned into the
+    /// rollover's step (#915; the mac's <c>planTheAddress</c>): the chosen
+    /// word's, or none, a word from an earlier rollover then going, unless it
+    /// is still waiting to be used. Planned before the records are, so that
+    /// what they say of the address is still what the teacher saw. A rollover
+    /// that keeps the website leaves the file while the course deploys to
+    /// Cloudflare. When it does not, the file goes with the old record, or a
+    /// deploy to Cloudflare added back in a later year would go on with the old
+    /// website by this name.
+    /// </summary>
+    private static void PlanTheAddress(UndoActionStep step, Course course, int section, WebsiteRelease release)
+    {
+        if (release.KeepsTheWebsite && RollOverFromTheMenu.DeploysToCloudflare(course)) return;
+        string path = RollOverAddressWord.WaitingPath(course.DirectoryPath, section);
+        string? before = step.ReadTextIfAny(path);
+        if (release.Word is { } chosen)
+        {
+            string after = RollOverAddressWord.WaitingText(chosen.Word, chosen.Name);
+            if (before == after) return;
+            step.Write(path, after);
+        }
+        else
+        {
+            if (before is null || RollOverFromTheMenu.WordQuestion(course, section, DateTime.Now.Year) is not null) return;
+            step.Remove(path);
+        }
+        release.AddressFile = path;
     }
 
     /// <summary>The deploys set for later of this working folder's section.</summary>
@@ -3897,13 +4003,12 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Record? stoppedAt = isARollover ? RollOverLastStep.RecordThatStopped(error, section) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
                 throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
 
         // Named again once the classes it wrote are counted.
@@ -3976,15 +4081,12 @@ public sealed partial class AssistWorkspace
                 // rollOverOntoANewWebsite orders them (#949 S7b2a).
                 // Keeping the website, only those of hosts not in use (#960).
                 if (isARollover && newWebsite is not null)
-                    released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
-                StopWhenAnOlderRecordStays(released);
-                // Its deploys set for later off in the same step, when the
-                // section is cut loose from a website (#949 S7b2b).
-                if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
                 {
-                    PlanTheDomains(step, course, section, newWebsite);
-                    PlanScheduledPublishesOff(step, course, section, newWebsite);
+                    PlanTheAddress(step, course, section, newWebsite);
+                    released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
                 }
+                StopWhenAnOlderRecordStays(released);
+                PlanWhatGoesWithTheOldWebsite(step, course, section, newWebsite, released);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -4020,7 +4122,7 @@ public sealed partial class AssistWorkspace
             if (error is UndoStepAnotherChangeException another && !isARollover)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // A rollover puts its bring-in back first (#949 S7b3b).
-            throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released);
+            throw RefusalForARolloverThatStopped(error, "the section's class dates", course.Code, section, released, plan.Changing);
         }
 
         // Onto a new website from the window, today's undo keeps the mac's
@@ -4033,7 +4135,7 @@ public sealed partial class AssistWorkspace
         if (isARollover && SpeaksFromTheMenu)
             DoneAsTheMenusRollover(recording);
         else if (isARollover && newWebsite is not null)
-            recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released));
+            recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         else
             recording.Done();
 
@@ -4080,7 +4182,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(error, section);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
@@ -4184,8 +4286,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
 
         using var recording = UndoHistory.Record(_undo,
@@ -4411,7 +4512,7 @@ public sealed partial class AssistWorkspace
         // always refused with "Paste your Cloudflare Account ID" even when
         // one was correctly configured, because this check never saw it.
         string cloudflareAccountId = CurrentCloudflareAccountId();
-        if (ScheduledDeploy.Problem(course, section, when, DateTime.Now, cloudflareAccountId) is { } problem)
+        if (ScheduledDeploy.Problem(course, section, when, DateTime.Now, cloudflareAccountId, ReadTheTokens(course)) is { } problem)
             throw new AssistRefusal(problem);
 
         // Only the classes the caller NAMED, each said as published or not
@@ -4578,7 +4679,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal($"{course.Code} couldn’t be backed up, so the page was not changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.PageNotChanged, error);
         }
 
         // BEGIN and END are a pair, and the END is the half that was missing
@@ -4774,7 +4875,7 @@ public sealed partial class AssistWorkspace
         foreach (var moving in shifted.Where(c => c.Unit == unit).OrderByDescending(c => c.Day))
         {
             string to = naming.Title(unit, moving.Day + count);
-            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md")));
+            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md"), moving.Date));
         }
 
         // Dates: the new classes take the first slots, then everything shifted
@@ -4787,7 +4888,7 @@ public sealed partial class AssistWorkspace
             if (moving.Date == to) continue;
 
             string name = moving.Unit == unit ? naming.Title(unit, moving.Day + count) : moving.Title;
-            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date ?? to, to));
+            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date, to));
         }
 
         return new InsertPlan
@@ -4877,7 +4978,7 @@ public sealed partial class AssistWorkspace
         {
             if (page.Day >= firstClear) break;
             string to = naming.Title(1, firstClear);
-            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md")));
+            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md"), page.Date));
             newNames[page.Title] = to;
             firstClear++;
         }
@@ -5000,8 +5101,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was moved: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingMoved, error);
         }
 
         var step = NewUndoStep("makeRoomForClasses", course.Code, section);
@@ -5353,8 +5453,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.Insertion.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was moved: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingMoved, error);
         }
 
         var step = NewUndoStep("duplicateClass", course.Code, section);
@@ -5692,8 +5791,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no pages were created: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoPagesCreated, error);
         }
 
         // Undoable, and the END is what makes that true. `Save` records each
@@ -6231,11 +6329,14 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
     public string ForTheTeacher { get; } = forTheTeacher ?? message;
 
     /// <summary>
-    /// The record a rollover stopped at with nothing changed (#958), which the
+    /// What a rollover stopped at with nothing changed (#958), which the
     /// menu's sheet names (<see cref="RollOverLastStep.Sentence"/>); null for
     /// any other refusal.
     /// </summary>
-    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+    public RollOverLastStep.Stop? RollOverStoppedAt { get; init; }
+
+    /// <summary>The facts of a copy that could not be saved before a change (#1043), which the menu's sheet shows; null for any other refusal.</summary>
+    public BackupStopped? BackupStopped { get; init; }
 }
 
 /// <summary>How an operation ended, and where the backup went.</summary>
@@ -6278,8 +6379,11 @@ public readonly record struct LaunchOutcome(
     LinksChecklistMarker? LinksChecklist = null,
     string? PreflightChangesLine = null,
     IReadOnlyList<string>? HeldStepTrailLines = null,
-    IReadOnlyList<string>? DeployReplacedLines = null)
+    IReadOnlyList<string>? DeployReplacedLines = null,
+    CourseFolderNotOpened? FolderNotOpened = null)
 {
+    // FolderNotOpened: the course's folder the run's build could not open
+    // (#870); null when it opened every one, or failed another way.
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over
     // once the run has ended; null when the build printed none.

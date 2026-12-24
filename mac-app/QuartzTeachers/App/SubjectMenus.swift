@@ -68,6 +68,13 @@ struct CourseMenu: Commands {
 
             Divider()
 
+            // On the group whose own row is selected in the sidebar, never on
+            // the group of a selected course (#1014, ruling 210).
+            item(ReferenceGroupWording.renameGroupMenuItem, .renameGroup, enabled)
+            item(ReferenceGroupWording.removeGroupMenuItem, .removeGroup, enabled)
+
+            Divider()
+
             item("Back Up Now", .backUpNow, enabled)
             // Not "Restore…": File ▸ Restore from Archive restores an
             // archived row, and two items saying the same words is what
@@ -334,7 +341,7 @@ struct SectionMenu: Commands {
             return nil
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive,
              .reloadCourses, .addSection, .copyAPage, .rename,
-             .setSchoolYear, .moveToGroup, .keepACopyForReference, .backUpNow, .restoreFromBackup,
+             .setSchoolYear, .moveToGroup, .keepACopyForReference, .renameGroup, .removeGroup, .backUpNow, .restoreFromBackup,
              .courseReviseWithClaude, .courseReviseWithCodex, .courseReviseWithCopilot,
              .courseReviseWithLocalAssistant, .courseOpenInObsidian, .courseShowInFinder,
              .courseNewTerminalAtFolder, .deleteBackup, .deleteArchive, .removeCourse,

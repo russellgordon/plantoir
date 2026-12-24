@@ -42,7 +42,8 @@ public sealed partial class SidebarPane
     private void ReconcileReference()
     {
         var kept = Workspace.FilteredCourses.Where(ReferenceCourse.IsKeptForReference).ToList();
-        ReferenceShelf.Arrangement arrangement = ShelfNow().Arrangement;
+        ReferenceShelf.Reading shelf = ShelfNow();
+        ReferenceShelf.Arrangement arrangement = shelf.Arrangement;
         var groups = ReferenceGroupActions.GroupsToDraw(kept, arrangement, Workspace.FilterText, Today);
         if (groups.Count == 0)
         {
@@ -69,7 +70,8 @@ public sealed partial class SidebarPane
         {
             string key = ReferenceGroupActions.FoldKey(group.Place);
             existingGroups.TryGetValue(key, out var before);
-            // A renamed group's row is made again: a row's title is fixed.
+            // A renamed group's row is made again: a row's title is fixed. It
+            // is the same selection, highlighted again as Refresh ends.
             var groupRow = before is not null && before.Title == group.Title ? before : new SidebarRow
             {
                 Title = group.Title,
@@ -77,8 +79,9 @@ public sealed partial class SidebarPane
                 IsExpanded = Workspace.IsCourseExpanded(key),
                 FoldKey = key,
                 AutomationId = ReferenceGroupActions.RowId(group.Place),
+                Selection = new SidebarSelection.ReferenceGroup(ReferenceGroupActions.SelectionId(group.Place)),
             };
-            groupRow.Menu = ReferenceGroupMenu(group);
+            groupRow.Menu = ReferenceGroupMenu(group, shelf);
             var existingCourses = (before?.Children.AsEnumerable() ?? []).ToDictionary(row => row.AutomationId);
             var desiredCourses = new List<SidebarRow>();
             var here = kept.Where(course => group.FolderNames.Contains(course.Code));
@@ -103,6 +106,7 @@ public sealed partial class SidebarPane
                     };
                 row.Menu = ReferenceCourseMenu(course);
                 ReconcileSections(row, course);
+                row.WorkUnderWay = SectionsWork(row);
                 desiredCourses.Add(row);
             }
             ApplyDesiredOrder(groupRow.Children, desiredCourses);
@@ -127,10 +131,16 @@ public sealed partial class SidebarPane
         menu.Items.Add(ObsidianItem(course, null, row));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course))));
-        menu.Items.Add(MoveToGroupItem(course, row));
+        var moveTo = MoveToGroupItem(course, row);
+        menu.Items.Add(moveTo);
+        ReadsAgainWhileOpen(menu, () => moveTo.IsEnabled = ShelfNow().Refusal is null);
         // Copy a Page only READS this course (#247): offered on every row.
-        menu.Items.Add(MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course))));
-        menu.Items.Add(MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course))));
+        var ruled = new List<RuledItem>();
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.CopyAPage,
+            MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
+            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
+        ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
@@ -450,7 +460,7 @@ public sealed partial class SidebarPane
                 {
                     // Before the copy is made, so nobody waits for one that would then be refused.
                     var inTheWayNow = await InTheWayNow();
-                    string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world));
+                    string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(shown, chosen, inTheWayNow, coursesDirectory, world));
                     if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
                     if (refused is not null) { SayWhyItWasNotReplaced(refused); continue; }
                 }
@@ -743,7 +753,7 @@ public sealed partial class SidebarPane
             if (answer is not ReferenceReplacer.Answer.Replace replace) break;
             // Before the import starts, so nobody waits for one that would then be refused.
             var inTheWayNow = await InTheWayNow();
-            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world));
+            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(CourseCodeValidator.Normalize(only.Course.CourseCode), replace, inTheWayNow, coursesDirectory, world));
             if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (notReplaced is null) break;
             Validate();

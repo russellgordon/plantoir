@@ -134,7 +134,16 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
     name of only spaces becomes no name; a custom domain that cannot be an
     address goes back to the last good one, while its box keeps what was typed,
-    marked (`CustomDomainEntry`, #1154).
+    marked (`CustomDomainEntry`, #1154). One that was already wrong in the file
+    is marked from the start and nothing is written for it (ruling 209.4).
+    So that it is seen, Advanced opens by itself for such a section, once for
+    each time the section is chosen (`ChosenSection.OpensAdvanced`;
+    `advancedOpens`), and the custom domain banner's button chooses its own
+    section (`MainWindow.OpenCourseSettings`) and brings the marked box into
+    view, once, as it is loaded (`BringIntoViewOnceLoaded`). From the sidebar
+    the page starts at its top.
+    Closing Advanced ends each domain's edit and drops what was refused
+    (`DropWhatIsHalfTypedInTheDomains`, ruling 209.24D).
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
     from the window's Closing, from its Deactivated, and from
     `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
@@ -1029,7 +1038,19 @@ return of focus** (a dialog of the window's own closing raises it): the
 deactivated state is ignored, as before, and the read is throttled to once in
 three seconds (`MainWindow.ReadTheProblems(throttled: true)`).
 
-**The sidebar.** ONE warning `FontIcon` per row, as on the mac: shown for a
+**The sidebar.** ONE mark per section row (#1089, `app-rules.json` →
+`sidebarRowMarks`): a `ProgressRing`, or a Fluent glyph (checkmark, warning,
+glasses, clock), in a 20 by 20 place that is always kept. Which one is
+`SectionRowMarks.For`'s to say, from the row's own facts and
+`SectionRowFactsReader` (this app's deploys, preview builds and preview leases;
+other programs' leases that name the section; the section's stamp;
+`SectionVisits`, the deploys already seen, in `section-visits.json` of the
+app's state folder). Nothing is remembered: `SidebarPane.RefreshRowMarks` reads
+it again at each notice `MainWindow` hears. So that another program's work can
+be told by section, a build, preview or publish lease of ours names its section
+on its sixth line; what a lease declines is still the whole course (#868).
+
+The warning is shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
 reconcile and on `Changed` through `SidebarPane.RefreshProblemMarkers`); its
 tooltip, its Name and the ROW's `HelpText` say each sentence that applies
@@ -1174,6 +1195,18 @@ notification).
 - **Preview** is greyed by it with "Available once deploy completed"
   (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
   section of the course until a Windows lease names its sections (#868).
+- **Deploy** is greyed by whatever would have its press refused (#828): another
+  program's build, deploy, preview or copy of the course (`DeployHolds.Of`, over the
+  press's own rule, `WorkLease.FirstInTheWay`). The watcher keeps the leases its last
+  look read, off the window's thread, and `LeaseWatcher.HoldOn` answers from them, for
+  the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
+  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
+  for the whole course until #868. This app's own assistant keeps "Available in a
+  moment"; a copy being saved adds no reason. The pointer reaching the button, or a menu
+  opening, has the leases looked at again. Every lease carries its holder's start on
+  line 4 (`WorkLease.FirstFourLines`), so one left by a program that crashed does not
+  grey Deploy when Windows gives its id to another of the same name. A press that meets a lease taken since the last look is
+  still refused in words.
 - **Two buttons read Dismiss.** Narrator's name for each is that word and its line
   (`SectionProblemsWording.DismissNamed`).
 - **Dismiss** on that line is one Undo step, `dismissHiddenPagesLine`; its Undo and
@@ -1515,8 +1548,8 @@ Claude and Codex doors do since #884's first part (2026-11-13: the config's
 `env`, and a sixth `-c` pair; `AssistWorkspace.DoorAssistantVariable`), and
 `plantoir-mcp` does not read it yet — and `plantoir-mcp` owes the key as its `assist` lease's fifth line
 (`file-formats.json` → `workLease.lines`), writing line 4 first (the start, or
-an empty line): its assist lease has three lines today, and a key appended
-would be read as the start and the hold as gone (`workLease.bodyCases`); until then a Windows hold names
+an empty line): its assist lease has those four lines since #828, so the key
+follows them (`workLease.bodyCases`); until then a Windows hold names
 none and the mac's sentences list all three, which is still true. (Windows
 keeps its older "Claude or Codex" words until then, held by name: see
 "After the mac's #783, #850 and #865" below.) What it owes, and the windows issue for #783 lists:
@@ -1730,6 +1763,9 @@ harness's `cmd.exe /c "<runner>.cmd"`.
 **A section's custom domain (#955).** The Windows reader of a section's custom domain, `CourseConfiguration.CustomDomain(section, destinationType)`, now runs `contracts/file-formats.json` → `customDomainReading`'s cases (`CourseConfigurationTests.ACustomDomainIsReadTheContractsWay`), as the Mac's `customDomain(forSection:destinationType:)` and the shared Python's `custom_domains.for_destination` do: a map gives the destination type's own string; the older bare string is the primary's only (`DeployTarget`, Netlify when `deploy_target` is absent or empty); a type outside `CourseConfiguration.DestinationTypesWithAnAddress` (today `local_folder`) never has a domain, whatever is stored; any other shape is no domain, never an exception (#955, after the Mac's #904).
 
 ### A new course starts on Cloudflare Pages (#739)
+
+*Since #1129 what this says about a missing Account ID in the new-course window
+and in the deploy's dialog is history: "Deploy accounts: Settings only" below.*
 
 The Windows half of the mac's #668, items 1 to 6 of #739; the why, the dated
 figures and what was rejected are in [07](07-deployment.md) → "Choosing a
@@ -2717,7 +2753,7 @@ situation keys `deployedFolderReady` and `deployedFolderShown`. #885 (4):
 
 **Why the nine sentences are held rather than filled.** Filling `{assistant}`
 by `doorCourseHold.naming` needs the hold's door, which only the assist
-lease's fifth line carries, and Windows writes three lines (#884 item 7, with
+lease's fifth line carries, and Windows writes four (#884 item 7, with
 `WorkLease`, deliberately not touched here). With no line 5 every Windows
 hold names none, and the contract's `anyAssistant` for that is "Claude, Codex
 or GitHub Copilot": a sentence naming a door a Windows teacher cannot open.
@@ -2807,6 +2843,20 @@ app cannot record yet is held instead: `QuitKindsNotRecordedHere` (`shares`,
 `passwordChanges`, `stops` for #824; `setUps` for #903), checked against the
 source that fills `UnderWay`. The updater's own trail line keeps
 `WhatIsUnderWay` ("a deploy").
+
+**A share past taking back, a later try, and Cancel (#992, #1153, rulings
+209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row
+each at every moment: a share past its point of no return says that Plantoir
+finishes it the next time it opens, and alone it has a sentence of its own. A
+later try is in `UnderWay.LaterTries` and nowhere else, so a quit neither asks
+about it nor waits for it (`PlanShareRunner.IsALaterTry`); the updater still
+counts it. In the dialog Cancel asks only about a share
+(`PlanShareRunner.QuestionBeforeStopping`); a Stop Sharing and a Change Password
+are put back at once. When a program of the run would not end
+(`ScriptRunner.ItsTreeHasGone`), `WhyItIsNotPutBack` is `StillInUse` and the
+dialog says to restart the PC rather than to check that it is online. Try
+Again's own programs end as they should, so `share_plan.py` says when the old
+one is still in the way (`cause:stillInUse`, `PlanShareProgress.SaysItIsStillInUse`).
 
 **Proved** by mutation over the five hooked tests (17 tests, about 7 s a
 round), restoring each file by writing its bytes back. Entries for things
@@ -3314,6 +3364,9 @@ what `dev` brought:
   of the stop: until #901 lands, a stopped build shows its raw output, which
   is the contract's honest fallback. #901 is open on v2.0.0, and this brief
   left it alone.
+  Built since, by #1157 (2026-12-24): `SiteFilesReport`, read through
+  `BuildMachineLines.Record`, and `FailureExplainer.FollowLimitStopExplanation`;
+  the three entries are gone.
 - **#921 (1).** `netlifyToken` (`CredentialRequestsSaidDifferently`). #952
   corrected the Netlify token's TTL step on the mac, which now says that the
   next deploy names a token that no longer works and that Settings shows
@@ -6667,6 +6720,18 @@ Progress: the trail line and the two readers (#599)" below). (This said a
 wrapper "keeps its old scan until its schedule is set again" until
 2026-10-23, which has not been true of a task set since bundle 3.)
 
+Two more markers go through that dispatch since #936. `PLANTOIR_DOWNLOADED:`
+(`KeptDownloadsReport`, `keptDownloads.marker`) says what a build downloaded
+the first time its pages used it, or why it stopped without it.
+`PLANTOIR_SITE_FILES:` (`SiteFilesReport`, `siteFiles.marker`, #901) says how
+many of the course's files the site leaves off, and is written only when
+`writtenWhen` says so. `FailureExplainer` explains both stops. The downloads
+are in `.downloaded` in the working folder's builds folder. Windows needs no
+exception for it: it has no sweep for courses that are gone (a course's builds
+go when the course does, by its code), and the sweeps it has touch only report
+files, take only what a rename set aside (`.discarded-…`, #1156), or take the
+whole builds folder of a working folder that is gone.
+
 The build prints the line from the contract's own prefix
 (`build_site.announce_coverage_maps` reads `coverageMapsBuilt.marker.prefix`
 through `contracts.section`), which is why a search of `scripts/` for the
@@ -7057,6 +7122,14 @@ Replace. It takes the new course already staged and claimed.
   the same one) and its dates (a copy can carry them). `ReferenceReplacer.Replace`
   asks it once more before the backup and before the swap, since the wizard's
   setup takes minutes; the mac's act asks the name alone there.
+- **A file open in another program is named** (ruling 209.14, `openFile`). Only
+  when the swap is refused as in use, `OpenFilesIn` opens each file of the old
+  course for reading with no sharing: a sharing violation is an open file.
+  `HeldFiles.IsHeld` would find none, since it asks for delete access and the
+  reference lock refuses that. A file Windows hides by its attribute
+  (`Thumbs.db`) is "a file in it"; `.merged_output` and the staged copy are not
+  looked in. With no open file found, `couldNotReplace` stays.
+  The trail's lines never carry the file's name (`NotReplaced.ForTheTrail`).
 - **Stop works until the swap.** `Replace` asks once more after the backup and its
   checks, the last moment at which nothing of the old course has been touched.
 - **The import's summary names the group the question named**, a teacher's own
@@ -7118,8 +7191,11 @@ tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
   the whole app, so the row's menu and the Course menu would clear each other.
 - **Fold state** keeps the keys a year had before groups (`|reference|2025`);
   a made group's is by its id, so a rename keeps it.
-- **Remove Group asks nothing**, because Undo brings it back. It is greyed while
-  one of its courses is busy or open in Obsidian, and Redo Remove Group is
+- **A group's row is selected like any other** (rulings 210 and 211.1; "Selecting
+  a row: the highlight is the selection" below).
+- **Remove Group asks nothing**, because Undo brings it back. It is grey in the
+  Course menu, and left out of the group's own, while one of its courses is
+  busy or open in Obsidian, and Redo Remove Group is
   greyed the same way. Busy is `ReferenceGroupActions.IsBusy`, not Remove
   Course's rule, which here looks only at a copy.
 - **The caller of `RemoveReferenceGroup` looks at what is busy, and the removal
@@ -7133,6 +7209,44 @@ tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
 - **Restore from Backup when its course is gone** clears a placement left
   behind in the same step (`UndoRestoreBackupStep.PlanTheShelf`).
 - **Still owed:** the replacing doors, #826.
+
+### Selecting a row: the highlight is the selection (#1014, #1152)
+
+**Written, not built** on 2026-12-24. Every command acts on exactly the row the
+teacher sees selected or right-clicked, and one that cannot act on it is grey
+in the menu bar and left out of the row's own menu.
+
+- **The selection follows the tree for every kind of row**
+  (`Tree_SelectionChanged`). The arrow keys and a screen reader move
+  `TreeView.SelectedItem` without raising `ItemInvoked`. Following it for groups
+  only would leave a group selected under a highlighted course, and Remove
+  Group would act on a row nobody sees highlighted.
+- **A heading ("Backups", "Archived") is not a selection**, as on the mac: the
+  open page and its preview stay. A click on one gives the highlight back to
+  the selected row. The arrow keys leave it on the heading, because putting it
+  back would stop them there, and while it is there no command of the menus acts
+  (`AHeadingIsHighlighted`).
+- **The other way round** is `HighlightTheSelection`: after each `Refresh`, and
+  when the selection changes elsewhere. A renamed group's row is made again (a
+  row's title is fixed), and a selection restored at launch was never clicked.
+  It never unfolds or scrolls.
+- **A group nobody can see is no group** (`ReferenceGroupActions.OnScreen`):
+  under a folded heading, narrowed away by the filter, or gone. The window then
+  shows, as for any selected group, what it shows with nothing selected.
+- **Row menus leave out what cannot be used** (`LeaveOutWhatCannotBeUsed`), once,
+  as the menu opens, with the separators that would stand alone. While it is
+  open an item only greys or comes back: one that vanished would move the next
+  one under the pointer. A menu with nothing left stays greyed, not an empty
+  box. The items are ruled by `SubjectMenuRules` for that row
+  (`ReadsTheRuleWhileOpen`), and no grey line gives a reason.
+- **`SectionIsBeingDeployed` is course-wide for another program.** A lease here
+  names no section, and a build would be declined for the whole course, so
+  Rebuild Preview waits as the Preview button does.
+- **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
+  list from the disk, and the menus are ruled often.
+
+**Pinned** by `ReferenceGroupRowTests`, `SubjectMenusContractTests`,
+`SidebarDeleteKeyContractTests` and, in a real window, `ReferenceGroupsUiTests`.
 
 ## Copy a Page on Windows: exclusive creates, accent twins, and a Python oracle (#247, #384)
 
@@ -7579,6 +7693,8 @@ the Recycle Bin). Both ask one question, `BackupHolds.HeldPaths`, and act on
 the answer inside one lock, `BackupHolds.Gate`. Anything that starts to need a
 backup must take its hold through `BackupHolds.Hold`, before it leaves the
 window's thread. When the question cannot be answered, nothing is removed.
+The five say so on the trail ("older backups kept", ruling 209.24N), once for a
+working folder until it can be answered again, since a saved copy prunes twice.
 Only the app removes: `plantoir-mcp` saves copies and deletes none, so the app
 starts a pass when a call to its own server ends, and prunes every course when
 a window opens a folder. Settings ▸ Backups (`BackupsSettingsPane`) is the only
@@ -8705,7 +8821,7 @@ when they land.
 | Menu | Items (Windows key) |
 |---|---|
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
-| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
+| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Move to Group ▸, Keep a Copy for Reference… · Rename Group…, Remove Group (since #1014, on the selected group) · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
@@ -8803,7 +8919,8 @@ the rename dialog and let it explain the refusal; do not restore that route:
 the reason is in the row's own context menu, under Add Section… (until #990
 it was also a grey line under Course ▸ Rename, which the mac's ruling Q14 took
 out of the menu bar), and a key that opens a dialog the menu says cannot be
-used is the disagreement the one rule exists to prevent.
+used is the disagreement the one rule exists to prevent. (Since #1014 the row's
+menu says no reason either: it leaves Rename out.)
 
 **Ctrl+Shift+O sits on ONE Open in Obsidian item** — Course's unless a section
 row is selected, then Section's; `ApplyMenuEnablement` moves the accelerator
@@ -8905,9 +9022,8 @@ here where Windows has the same thing:
   own, had no Windows counterpart until #889 built those items (2026-11-21: Open in Browser and
 Stop Showing Deployed Folder, a group of their own in the section row's menu).
 - **No grey text rows in the Course or Section menu** (Q14): Course ▸
-  Rename's reason line (`courseRenameReason`) is gone. The row's context
-  menus keep their lines (the ruling named the two menus): the busy note under
-  Add Section… and the Revise hold under Revise With ▸. Windows never drew the
+  Rename's reason line (`courseRenameReason`) is gone. The rows' context
+  menus kept theirs until #1014, which took them out. Windows never drew the
   mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
 - **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
@@ -9016,13 +9132,17 @@ section row.
 
 Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuCopyUndoEntries`). Since #899 W7b2-3 (2026-11-26) the copy is the journal step U3a defines, `duplicateAsTheNextClass`: its one new page is written through the door, no longer by an exclusive create. Edit ▸ Undo offering that step is W11b's.
 
-**Classes ▸ Roll Over… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's three facts (`subjectMenus.rollOverSheet`), read when the dialog opens and again by the menu's server at the plan and at the write, so a deploy in between (a "new" that now would reuse a Cloudflare address) is answered as the mac answers it: kept, with the reason. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). The dialog is the page dialogs' width at every step (680 epx at the smallest window), as the last step has a table. In a club the website question and the line under The same address are about the new club (`RollOverWords.WebsiteQuestion`, `KeepWebsiteLine`), and an assistant's teacher reads that question too while the model's copy stays the class form (`PlantoirTools.ForTheTeacher`; `ClubNounTests.ARolloverAsksAboutTheNewClub`).
+**Classes ▸ Roll Over… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's four facts (`subjectMenus.rollOverSheet`), read when the dialog opens, again at each button that goes on (`RollOverSteps.TheAddressChanged`), and by the menu's server at the plan and at the write, so a deploy in between shows the first step again or is refused. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). The dialog is the page dialogs' width at every step (680 epx at the smallest window), as the last step has a table. In a club the website question and the line under The same address are about the new club (`RollOverWords.WebsiteQuestion`, `KeepWebsiteLine`), and an assistant's teacher reads that question too while the model's copy stays the class form (`PlantoirTools.ForTheTeacher`; `ClubNounTests.ARolloverAsksAboutTheNewClub`).
+
+**A new address in the same calendar year asks for a short word (#915).** `RollOverAddressWord` settles the word, makes the whole name and judges a used one, by the contract's `addressWord`; `RollOverFromTheMenu.WordQuestion` says when one is needed. The box (`SectionVerbDialog.AddressWordEntry`, `FormBuilders.AddressWordBox`) is under A new address, and the first step is drawn afresh each time it is shown. The name is written or removed in the rollover's one step (`AssistWorkspace.PlanTheAddress`), at `.cloudflare_sites/section<N>.address.json`, where the shared `deploy.py` reads it; `deploy.ps1` passes nothing. `address_word` is declared on `re_date_classes`, on its plan (the binder drops what is not declared) and on `roll_over_section`, which is Windows' own; without a usable word an assistant asks in the three sentences of ruling 209.5 (`rolloverNeedsAWord`, `rolloverSayTheWord`, `rolloverUntilAWordIsChosen`), with an example that is not used, and starts nothing; once it has one, its reply is the menu's, since nothing will ask for a name. A closing "please" is never the word. A full box refuses a letter where it is typed. The file goes with the old record when the address is kept and the course no longer deploys to Cloudflare. What was chosen for a custom domain is carried out for a section on no website too, and the trail says that a word is in the address, never the word. A copy kept for reference has the file removed. The known limits are the mac's (`09-mac-app.md`). Tests: `RollOverAddressWordTests`.
 
 **Which records a rollover counts and sets aside (#960), and a record of published pages it cannot update (#958).** Only a website record of a host the course deploys to now counts (`AssistWorkspace.SectionIsPinned`), and one of a host no longer used is set aside on either answer. The website rule is read once, before the step, and travels with the release (`WebsiteRelease.Rule`, `KeepsTheWebsite`): the step changes what is on disk, so asking again after it would answer another question. "Same" plans only the records of hosts not in use (`PlanSiteRelease(onlyHostsNotInUse:)`), leaves a deploy set for later on, and in the window's and an outside assistant's undo is the rollover's second change. One that cannot be read or brought in is left and not mentioned; one another program holds refuses the step, with nothing changed. When what cannot be changed is the old website's record of published pages, the whole reply is `rolloverCouldNotUpdateThePublishedPagesRecord` (`LinksChecklist.TheRecordCouldNotBeUpdated`, asked after an older record brought in is put back). Differs from the mac: a file of that record that cannot be READ stops the rollover here too, where the mac skips it, because on Windows that is usually another program holding it for a moment; where a copy of the course is made first, the copy meets that file first and the reply is the same sentence. Tests: `RollOverRecordsTests`.
 
 **The last step of Roll Over…, and Re-date's table (#957, #1118, ruling 200).** The menu's server builds the re-date table from the plan (`ReDatePlan.Tabulate`, `ReDateTable`) and a rollover's other changes from what is on disk now (`AssistWorkspace.FactsOfTheLastStep`, `RollOverLastStep.Rows`), and sends both in the answer's `_meta` beside the card, as #548's page plan does; the window never reads them out of the card's text, and an assistant's answer carries neither. `SectionVerbDialog.ShowEveryChange` draws them. A step too tall for the window scrolls whole, so no change is out of reach. Back lets the plan go and shows the step last shown. The Scheduled deploy row asks what the step itself asks (is there a website's record to set aside?), never the schedule alone.
 
-**A rollover that cannot finish (#958, choice 10a).** The refusal carries the record it stopped at (`AssistRefusal.RollOverStoppedAt`, `RollOverLastStep.RecordThatStopped`), read from the path the step or the copy of the course names, never from words; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The last three kinds in the first list have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
+**Make Room for Classes… as a table (#1151, rulings 200, 209.9 and 209.10).** The same table (`ReDateTable` with `SaysWhatChanges`, so its last column is headed What changes, and is wide enough at the smallest window for "new, and unpublished until you write it": `PageTableLayout.ReDateColumns`), built by `InsertPlan.Tabulate` and sent and drawn the same way, from the menu only. One row for each page that would be added, renamed or given another day, under the name it has now; a renamed page that also moves is one row, joined by the name it will have (`DateMove.Title` is `Rename.To`). The sentences above are the plan's own, the line about links is under it, and there is none when no link would change. `Rename` carries the page's date for a page that is renamed and keeps its day. `DateMove.From` is null for a page with no date; it held the new date before, so the card said such a page moved from the day it was moving to. Pinned by `MakeRoomTableTests` on `class-planning.json` → `insertion.table`.
+
+**A rollover that cannot finish (#958, choice 10a).** The refusal carries what it stopped at (`AssistRefusal.RollOverStoppedAt`, a `RollOverLastStep.Stop`, from `RollOverLastStep.WhatStopped`), read from the path the step or the copy of the course names, never from words, and a page's title from the plan (#1160, ruling 209.7), so a page the rollover would not have changed is never named; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The settings and the remembered class dates have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
 
 Seams left for W7: the rollover from the menu records the window's entries (see the #954 entry in `windows-app/PROGRESS.md`); `SettleTheWebsiteFromTheMenu` in `PlantoirTools.cs` is the one place the menu's website half is carried out, and `ApplyReDate(isARollover: true)` the dates half.
 
@@ -9529,9 +9649,9 @@ shapes), a read-only table with one row for EVERY page the plan is about —
 the changes, the pages an unpublish keeps with their reason, the classes a
 publish left as they are, the pages with no room for a key, the pages already
 right — and the card's other sentences under it. The card listed 15 changes
-and then "…and N more"; the table lists all of them. Re-date Classes… and
-Make Room for Classes… keep the text card, and so does the assistant's
-Go/Cancel card. Nothing changed in what Publish does, in the model's text, or
+and then "…and N more"; the table lists all of them. Re-date Classes… (#957)
+and Make Room for Classes… (#1151) have a table of dates of their own; the
+assistant's Go/Cancel card keeps the text. Nothing changed in what Publish does, in the model's text, or
 on the trail (`ranFromAMenu`: the mac's reasoning, and its rejected count of
 pages that would change, hold here too).
 
@@ -9950,7 +10070,63 @@ REJECTED, with the reason:
 - **Comparing the success record with `World.Now`**: tests pin it to a morning
   that is not the file's clock, and a real run's two clocks agree anyway.
 
+## Deploy accounts: Settings only, a greyed Deploy and a banner (#1129, #921; 3d-4 and 3d-5)
+
+Written 2026-12-24 to the contract (`shared-rules.json` → `deployTokens`) and
+the mac's 3d-1 to 3d-3; not yet built when this was written. It replaces what
+the next section and "A new course starts on Cloudflare Pages (#739)" say
+about the Account ID in a course's settings, in the new-course window and in
+the deploy's own dialog.
+
+- **Settings ▸ Deploying** holds the Account ID and both tokens
+  (`DeployingSettingsPane`, `DeployTokenRows`, the rules in
+  `DeployTokenPanel`). The app never reads or writes Credential Manager: it
+  runs the working folder's `deploy.ps1 --token` (`DeployTokenLauncher`) and
+  reads one line of JSON. A pasted token goes to the launcher's standard input
+  and nowhere else. One dialog at a time: a question about the class websites
+  takes the paste window's place, and the window comes back with what was
+  pasted.
+- **One rule**, `DeployAccountNeed.First`, for the Deploy button, a deploy set
+  for later and an assistant's deploy; `EveryWayToDeployRefusesWithTheOneText`
+  holds them together. It reads `DeployTokenStates`, the last answers kept in
+  memory: read with `--token saved` (the store alone, no network) as a folder
+  opens, before and after a deploy and as Schedule Deploy opens. A state that
+  is not known greys nothing.
+- **Deploy reads the store before its first "is the course free?"**, so nothing
+  waits between that answer and its claim. It asks about the services the
+  course uses, together, since each starts PowerShell, and a ring takes the
+  icon's place in the button meanwhile. An answer to an older question never
+  replaces a newer one. The end date is kept with when it was read
+  (`AppSettings.CloudflareTokenEndReadAt`), so a night's record opened late
+  does not take away a newer token's date. `plantoir-mcp` is a program of its
+  own and reads the store itself.
+- **Nothing pops up for an account.** Deploy is greyed and an `InfoBar` says
+  what is needed, with Open Settings…. A folder's refusal keeps its dialog.
+- **`--accounts-from-settings`** goes with a deploy the window runs, so a token
+  refused part-way stops the deploy with the contract's two lines and is not
+  asked for; a deploy that runs by itself keeps `--non-interactive`.
+- **The Account row** in Course Settings, under Cloudflare Pages and under
+  Netlify, says whether that service's account is set up, never the ID, with
+  nothing said while a token's state is not known (ruling 154).
+- **The custom domain banner** is worked out, not remembered: the saved domain
+  cannot be an address and the section has been deployed there. So it stays
+  until the domain is corrected or removed, across a quit too.
+- **Rejected:** checking the token with its service before every deploy (a
+  network wait, and the launcher checks anyway); keeping
+  every state on disk (a token removed in Credential Manager would still read
+  as saved). Only that a token is known NOT to work is kept (ruling 209):
+  `refused` or `cannotUseAccount`, in `settings.json` as
+  `CloudflareTokenNotWorking` and `NetlifyTokenNotWorking`, never the token.
+  `KeptTokenStates` writes it on the thread the app changes its settings on;
+  `Plantoir.Mcp` reads the file afresh before each reading and never writes it,
+  because its copy would be saved over what the app has changed since.
+  `AppSettings.CloudflareAccountIdStored` (a commit, an Undo, a Redo; not
+  typing) ends `cannotUseAccount`.
+
 ## The Settings window, Plantoir Help and the Account ID's refusals (#491 part A, #490)
+
+*Since #1129 the read-only displays, the wizard's refusal and the refusals'
+wording described here are gone: see the section above.*
 
 Batch 3A of the catch-up to mac 1.7.1 (2026-10-15). What landed, and why.
 
@@ -12495,7 +12671,8 @@ own content. It applies after Choose (and applied after Publish Pages…'s
 question about classes dated later, until #726 removed that question)
 (grow-only Working, as the mac; the test asserts the picker's
 417 held at Working as well as the plan's), and to the three page items only
-(gated as `SizeTheHost` is), so Re-date and Make Room are untouched. The hold
+(gated as `SizeTheHost` is; since #957 and #1151 `SizeTheHost` itself takes in
+every item with a table, Make Room included). The hold
 is CLAMPED to what the window leaves room for — the window's height less what
 the box carries outside the host — when Working starts and again whenever the
 window changes size (`ApplyTheHold`), because `ContentDialogMaxHeight` is
@@ -16481,7 +16658,8 @@ already runs it on the real `help/` in the gate.
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
 The first of #828's two pieces (828a). The second, Deploy greying while
-another program holds the course, is 828b and is not described here yet.
+another program holds the course, is described with "Another program's deploy
+is followed live" (#1152), whose watcher it uses.
 
 ### What was built
 
@@ -18568,7 +18746,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 
 - **A course-level step.** `AssistWorkspace.NewCourseUndoStep(actionKey, courseCode)` is `NewUndoStep` without a section: the step's header carries `course` and `holds: "course"` and no `section`. The backup's stand-in section (the lowest) is still what the backup and the part-way sentence name; the step does not carry it.
 - **Start the How I Teach Page.** The exclusive create (`FileMode.CreateNew`) is replaced by a check at plan time plus the door's refusal: the page is planned new; if the step's before (read as it is planned) is not absent, the page that is there is opened and nothing is made; if one appears after that, the swap refuses it as `changedSince` and the page that appeared is opened. The row derives the working folder from the course folder (`<wf>\courses\<code>`); a course not inside one is written plainly in shadow, staged and swapped all or none, as every step does.
-- **Write How I Teach.** The step plans the page FIRST (its before read then), and only then checks the page against the plan (`movedOn`, after the backup), so the before the step holds is the page the plan read, or the swap refuses it. A `changedSince` refusal from the door says today's sentence (`howITeachChangedSincePlanned`), and so does any refusal of a NEW page when a page is now there (review 1, LOW 2: one that appears after the door's last check is refused by the rename itself, `replace: false`, which the door reads as "in use"; the tool tells the case apart by the plan having seen no page, as the row does, so no change outside this piece was needed). A step left part way says the bare `publishStoppedPartWay` sentence naming the kept file, with no way back, in every surface: the mac's `saidWhenTheStepStopped(..., aSectionsCopyPutsItBack: false)`, since the page sits at the top of the course and Restore Section puts back one section only (review 1, MEDIUM; before, Plantoir's own window added "Restore Section 1… puts the section back"). Any other failure is "Nothing was saved: …" (`AssistWorkspace.NothingWasSaved`), the mac's `nothing: "Nothing was saved"` for this tool and the opening of every How I Teach refusal (review 1, LOW 1). The same words again plan no change: no step, no write, no today's-undo entry, the same "saved" answer and the same trail line as before.
+- **Write How I Teach.** The step plans the page FIRST (its before read then), and only then checks the page against the plan (`movedOn`, after the backup), so the before the step holds is the page the plan read, or the swap refuses it. A `changedSince` refusal from the door says today's sentence (`howITeachChangedSincePlanned`), and so does any refusal of a NEW page when a page is now there (review 1, LOW 2: one that appears after the door's last check is refused by the rename itself, `replace: false`, which the door reads as "in use"; the tool tells the case apart by the plan having seen no page, as the row does, so no change outside this piece was needed). Another program's save in the same instant is settled by the door (#1068, below): the write succeeds and answers `howITeachAnotherChange`, plus `howITeachOtherVersionKept` when the versions differ; when the page holds neither version afterwards the answer is `howITeachChangedSincePlanned`. Any other failure is "Nothing was saved: …" (`AssistWorkspace.NothingWasSaved`), the mac's `nothing: "Nothing was saved"` for this tool and the opening of every How I Teach refusal (review 1, LOW 1). The same words again plan no change: no step, no write, no today's-undo entry, the same "saved" answer and the same trail line as before.
 - **What a teacher meets differently.** A page that cannot be written now answers "Nothing was saved: …" (the tool) or "The How I Teach page could not be made: nothing could be written beside “How I Teach.md” (…)" (the row), where before the tool threw the system's message and the row put the system's message after "could not be made:". A page that appears in the instant between the tool's last check and its write is no longer written over.
 
 - **Correction for `documentation/12-windows-app.md`, "The How I Teach row, and the CHECK items of #360" (about line 6405).** It still says "The row writes with `FileMode.CreateNew`". Replace that sentence with: "The row writes the page as ONE undo step (`startHowITeachPage`, made by `sheet`, held by the course) and opens THE PAGE (`FolderActions.OpenInObsidian` gained a `page` argument), never the vault. The exclusive create is a check at plan time plus the door's refusal: a page there when the step reads its before is opened and nothing is made; one that appears after that is refused by the swap (`changedSince`, or the rename's own `replace: false` in the last instant) and opened." The test sentence after it stands.
@@ -18592,31 +18770,18 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 
 ### What Windows has built: W7b2-6, Show on Front Page as one step (#899, #949)
 
-- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its sentence, "The front page could not be saved, so it still shows {shown}.", is true: all or none). A step the door left PART WAY (the page holds the new class, its earlier content kept beside it as `.index.md.plantoir-undo-*-orig`) is `ShownWithWhatItHeldKept`, never `CouldNotSave`. Its trail line is the mac's: `put today's class on the front page — {to} in place of {from}. What “index.md” held just before is kept beside it as the hidden file “{kept}”` (event `PutTodaysClassOnTheFrontPage`). Every other trail line is unchanged.
+- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its sentence, "The front page could not be saved, so it still shows {shown}.", is true: all or none). Another program's save in the same instant is `ShownOverAnotherChange` (#1068, below). A step the door left part way answers by what the page shows now: `Written` when it names the class, else `CouldNotSave`. Every other trail line is unchanged.
 - Today's in-memory undo (`UndoHistory`, Undo Last Change) was never told of this write and still is not: the step is made directly (`step.Make()`), not through `MakeTheUndoStep`, so Undo Last Change behaves as before.
-- Windows still does not read the page back after the write (the mac's `show` re-reads it and answers `couldNotSave` when the line does not name the class). Unchanged here: the brief keeps every outcome as it was.
+- Windows reads the page back only after a step left part way (the mac's `show` re-reads it after every write).
 
-### What Windows has built: W7b2-9, the kept-file alert for Show on Front Page (#899, #949)
+### What Windows has built: another program's save in the same instant (#1068; replaces the kept-file alert of W7b2-9)
 
-- **The kept-file alert (beside Show on Front Page as one step, above).** When Show on Front Page is left part way (`Outcome.ShownWithWhatItHeldKept`), the section window shows ONE alert: `TodaysClassOnTheFrontPage.KeptAlertFor` describes it in plain values (`AlertDescription`, `KeptAlert`), and `SectionDetailView.ShowAlertAsync` only renders that description, a `ContentDialog` shown through `ShowDialogSafelyAsync`:
-  - **Title:** `keptTitle`, filled with the class the page now shows (`TodaysClassOnTheFrontPage.KeptTitle`).
-  - **Message:** one `kept` sentence for each kept name, then the hidden-items sentence (`KeptMessage`).
-  - **Close button:** `OK`, which is also `DefaultButton = Close`. Enter and Escape both give OK.
-  - **Primary button:** `Open Folder` (`OpenKeptFolder`), a visible, labelled button on the left.
-- Open Folder (`KeptAlert.PressedAsync`) calls `TodaysClassOnTheFrontPage.OpenTheKeptFolderAsync(keptOriginals, sayGone, openFolder)`. This is the seam the tests can see:
-  - Any kept file that is no longer there is said first, with `keptGone`, one sentence per name, in a content-only alert with OK (`GoneAlert`).
-  - Then the FOLDER that holds the kept files still there is opened once, through the path bar's `FolderActions.OpenFolder`.
-  - The file itself is never selected or revealed. There is no Show in File Explorer button, and the file stays hidden (Russell's ruling of 2026-11-25 (a)).
-  - When the file is gone, nothing is opened.
-- This copies the Mac's `FolderActions.showInFinder(files:)`: its plan and its order, alert first, then Finder.
-- The words read the contract. `keptTitle` and `kept` are retyped as C# and pinned against `wording` by `TheSentencesAreTheContracts`, the house pattern; `keptGone` is Windows' own (below, ruling 9 of 2026-11-26). The app reads no contract at runtime. The three Windows words are new keys beside `wording`, not inside it:
-  - `keptOnWindows.hiddenItems`: "To see it, open View in File Explorer and turn on Hidden items." (true on Windows 10 and 11 alike; the director's wording, which Russell confirmed on 2026-11-26).
-  - `keptOnWindows.showKept`: "Open Folder". It is also pinned equal to `shared-rules.json` → `workingFolderPathBar`'s open action `windowsLabel`.
-  - `keptOnWindows.keptGone`: "“{kept}” is no longer there, so the folder was not opened." (Russell's ruling 9 of 2026-11-26). Said in place of `wording.keptGone` when a kept file is gone by the time Open Folder is pressed; `KeptGoneSentence` is pinned against it by `TheSentencesAreTheContracts`, and `TheGoneAlertSaysItsSentenceWithOkAlone`, `AKeptFileGoneByThePressIsSaidAndNothingIsOpened` and `OnlyOpenFolderOpensAndAGoneFileShowsTheGoneAlert` read it. `TheSentencesAreTheContracts` also pins `keptOnWindows`' key set (`hiddenItems`, `showKept`, `keptGone`, `why`). `wording.keptGone` stays in that test's accounted-for list, as `wording.showKept` does, because Windows replaces it with its own key.
-  - **Why beside `wording`:** the Mac's `TodaysClassOnTheFrontPageTests.testTheWordingIsTheContracts` compares the WHOLE `wording` dictionary with its own (`XCTAssertEqual(ours, wording)`). A Windows key inside it would turn the Mac red. The section's `fill` sentence said Windows' button "reads 'Show in File Explorer' … to be measured"; it now points at `keptOnWindows`.
-  - "File Explorer" is the name of Windows' program and is listed in `plainWordsExceptions`; `NoKeptAlertSentenceSaysATechnicalWord` checks the filled sentences with that name taken out.
-- The ledger no longer holds `keptTitle`, `kept`, `showKept` and `keptGone`: `Reason899W4cKeptAlert` and its `TodaysClassWording` row are gone.
-- The two corrections W7b2-9's notes listed (the start of the year's "in no contract" clause, and the straight apostrophe in the quoted held-timetable sentence) are made above, in the W7b2-5 and W7b2-11 sections, and in PROGRESS.
+- **The rule** is `shared-rules.json` → `undo.rule.aRaceOnOneFile`, for the two acts of `aRaceOnOneFileActs` (Show on Front Page, Write How I Teach). An act opts in with `UndoActionStep.SettlesARace`; every other act's part-way stop is as it was. `UndoSwap` hands the door the originals it could not put back (`UndoSwapResult.Refused.KeptOriginals`), and `UndoRaceOnOneFile.Settle` runs before the door answers:
+  - Only when the file holds exactly the step's new content. Otherwise nothing is touched and the step stays in flight for recovery.
+  - A kept original equal to the page, or to what Plantoir read, is removed. Any other loses its Hidden attribute and is renamed `<name> (kept by Undo).md`, then `(kept by Undo) 2` and on, never over anything, with the "undo kept a page under a visible name" trail line first.
+  - The step is closed `applied`: one step on Edit > Undo. `UndoActionStep.RaceLanding` says what was kept.
+- **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
+- **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
 
 ### What Windows has built: W7b2-7, a sheet's answer record as one step (#899, #949)
 
@@ -19242,3 +19407,34 @@ Section Settings"). What differs here:
   `CourseConfiguration.NameShown`, which the end of an edit writes too.
 
 **A step with no course (#1127)** that removes course folders (`removeTree` of `courses/<name>`) holds every one of them as a whole course, all or none: `UndoStepLease.Of` answers a list, and `UndoHeldLeases` takes it in one fixed order and lets each go once, in the move and in recovery alike. Its Undo locks every reference course it brings back before the leases go (`ReferenceCourseUpkeep.LockCoursesBroughtBack`).
+
+## A course folder that cannot be opened (#870, the mac's)
+
+The build stops and says which folder (docs 05, "A folder that cannot be opened
+stops the build"); the words are `shared-rules.json` → `folderNotOpened`. What
+Windows does with it, all from `CourseFolderNotOpened` (Core):
+
+- **One reader.** `BuildMachineLines.Record` reads the marker, writes the trail
+  line (never the folder's name) and hands the folder back; `ScriptRunner`,
+  plantoir-mcp's `OutputCapture` and, through it, `LaunchOutcome` keep it.
+- **The dialog** (`CourseFolderNotOpenedDialog`) waits for the window's one
+  dialog slot on the holding popup's `Closed` event (`DialogGate.WhenFreeAsync`).
+  A deploy's folder waits in the section's `SectionDeployRun`, so a teacher who
+  left the section still gets it and one window of two says it; a preview's is
+  read from the page's own runner.
+- **An assistant's rebuild** is a `--build-only` run, which prints a deploy's
+  words. `AssistWorkspace` knows what it asked for, so the answer is
+  `ForAPreview()` and the progress goes through `InAPreviewsWords`: an assistant
+  that reads "Then deploy again." may tell the teacher to deploy.
+- **The marker is the last line the run prints**, and the pseudo console can
+  hold a last line's end back, so `ScriptRunner.TakeInTheLastOutput` reads it
+  without one, as it does a deploy's replaced-website line.
+- **A deploy set for later.** The wrapper copies the marker's line, whole, as
+  the FIFTH line of the record it was about to write. Rejected: having the app
+  add it afterwards, because the watcher may already have shown the record, and
+  reading the JSON in the wrapper, because no JSON is read in shell.
+- **plantoir-mcp reads a launcher's output as UTF-8.** It named no encoding, so
+  a folder called "Médias" could reach the teacher garbled.
+
+Tests: `CourseFolderNotOpenedTests`, `ScheduledWrapperRunTests`,
+`BuildMachineLinesTests`, `CourseFolderNotOpenedUiTests`.

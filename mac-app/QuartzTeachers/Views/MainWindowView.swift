@@ -98,6 +98,13 @@ struct MainWindowView: View {
         // #1008: what follows its yes when Obsidian is slow to close, or its
         // list cannot be written.
         .modifier(ObsidianWaitingPresenter())
+        // Whether the two deploy tokens are saved (#1129), read once the
+        // folder's own launcher is in place. Asks no service.
+        .task(id: workspace.folderIsGettingReady ? nil : workspace.workspaceURL) {
+            if !workspace.folderIsGettingReady, let folder = workspace.workspaceURL {
+                await DeployTokenStates.shared.read(in: folder)
+            }
+        }
         // Unit plans whose address may still be open are looked at again
         // while this window has its folder (#1087, ruling 187), after a share
         // stopped part way has been put back (#992, ruling 191). Never in the
@@ -271,31 +278,42 @@ struct MainWindowView: View {
         case .allBackups:
             AllBackupsView()
                 .navigationTitle(noneSelectedTitle)
+        case .referenceGroup:
+            // No course or section is on screen, so it is what the window
+            // shows with none selected, as Mail shows for a mailbox with no
+            // message chosen (#1014, ruling 210).
+            noCourseSelectedView
         case nil:
-            // Telling someone to choose from an empty list is a dead end.
-            if workspace.courses.isEmpty {
-                ContentUnavailableView {
-                    Label("No Courses Yet", systemImage: "books.vertical")
-                } description: {
-                    Text("Add your first course, or start from the example course to see how everything fits together.")
-                } actions: {
-                    // File ▸ New Course…'s own name (#457, the HIG sweep):
-                    // one command, one name everywhere.
-                    Button("New Course…") {
-                        workspace.isShowingNewCourseWizard = true
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("emptyStateAddCourseButton")
+            noCourseSelectedView
+        }
+    }
+
+    /// What the window shows while no course or section is selected.
+    @ViewBuilder
+    var noCourseSelectedView: some View {
+        // Telling someone to choose from an empty list is a dead end.
+        if workspace.courses.isEmpty {
+            ContentUnavailableView {
+                Label("No Courses Yet", systemImage: "books.vertical")
+            } description: {
+                Text("Add your first course, or start from the example course to see how everything fits together.")
+            } actions: {
+                // File ▸ New Course…'s own name (#457, the HIG sweep):
+                // one command, one name everywhere.
+                Button("New Course…") {
+                    workspace.isShowingNewCourseWizard = true
                 }
-                .navigationTitle(noneSelectedTitle)
-            } else {
-                ContentUnavailableView(
-                    "Select a Course or Section",
-                    systemImage: "sidebar.left",
-                    description: Text("Choose a course to edit its settings, or a section to preview and deploy its website.")
-                )
-                .navigationTitle(noneSelectedTitle)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("emptyStateAddCourseButton")
             }
+            .navigationTitle(noneSelectedTitle)
+        } else {
+            ContentUnavailableView(
+                "Select a Course or Section",
+                systemImage: "sidebar.left",
+                description: Text("Choose a course to edit its settings, or a section to preview and deploy its website.")
+            )
+            .navigationTitle(noneSelectedTitle)
         }
     }
 

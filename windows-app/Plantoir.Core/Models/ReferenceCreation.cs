@@ -201,7 +201,7 @@ public static class ReferenceCreation
     {
         string folderName = answer.FolderName;
         if (!ReferenceReplacer.IsStillInTheWay(answer, ReferenceCourse.CourseInTheWay(code, PlaceFor(schoolYear, madeGroup), shelved)?.FolderName, coursesDirectory))
-            throw Refused(code, folderName, ReferenceReplaceWording.NotTheCourseInTheWay(folderName));
+            throw Refused(code, folderName, ReferenceReplaceWording.NotTheCourseInTheWay(code));
         var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, ReferenceReplaceWording.AlreadyBeingReplaced(folderName));
         if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw Refused(code, folderName, claim.Reason ?? "");
         if (claim.Outcome != ReferenceStaging.Outcome.Claimed) throw Refused(code, folderName, Say("couldNotBeMade", code));
@@ -272,7 +272,7 @@ public static class ReferenceCreation
             {
                 try
                 {
-                    ReferenceReplacer.Replace(new ReferenceReplacer.Asked(prepared.FolderName, ReplacementSource, MadeBy: "wizard", Folder: prepared.TakesThePlaceOf),
+                    ReferenceReplacer.Replace(new ReferenceReplacer.Asked(prepared.FolderName, prepared.ShownCode, ReplacementSource, MadeBy: "wizard", Folder: prepared.TakesThePlaceOf),
                         prepared.Staging, prepared.CoursesDirectory,
                         replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"), stopWasAsked);
                 }
@@ -283,7 +283,7 @@ public static class ReferenceCreation
                 catch (ReferenceReplacer.NotReplaced not)
                 {
                     // Its own line is written; this one says no course was made, in the same sentence.
-                    throw Refused(prepared.ShownCode, prepared.FolderName, not.Message);
+                    throw Refused(prepared.ShownCode, prepared.FolderName, not.Message, not.ForTheTrail);
                 }
             }
             ActivityTrail.Note(ActivityTrail.Event.CourseCreatedForReference, TrailLine(made, prepared.MadeGroup?.Name));
@@ -342,9 +342,9 @@ public static class ReferenceCreation
     public static string FailureTrailLine(string code, string? folderName, string reason) =>
         $"could not create {code} for reference{(folderName is null ? "" : $" as {folderName}")} — {reason}";
 
-    private static NotMade Refused(string code, string? folderName, string sentence)
+    private static NotMade Refused(string code, string? folderName, string sentence, string? forTheTrail = null)
     {
-        ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeCreatedForReference, FailureTrailLine(code, folderName, sentence));
+        ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeCreatedForReference, FailureTrailLine(code, folderName, forTheTrail ?? sentence));
         return new NotMade(sentence);
     }
 }

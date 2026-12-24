@@ -33,8 +33,8 @@ final class DeployFolderTests: XCTestCase {
                 PublishingChoiceView(
                     deployTarget: $page.configuration.deployTarget,
                     deployFolderPath: $page.configuration.deployFolderPath,
-                    cloudflareAccountID: "",
                     additionalDeployTargets: $page.configuration.additionalDeployTargets,
+                    showsTheAccountRow: true,
                     folderChoice: choice
                 )
             }
@@ -525,20 +525,6 @@ final class DeployFolderTests: XCTestCase {
         }
     }
 
-    func testAMissingAccountIDIsSaidOnlyInTheNewCourseWindow() {
-        let missing: String? = CourseConfiguration.cloudflareAccountProblem(forID: "")
-        let malformed: String? = CourseConfiguration.cloudflareAccountProblem(forID: "abc")
-        XCTAssertNil(CloudflareDetailFields(
-            cloudflareAccountID: "", accountProblem: missing, accountIDMayWait: false
-        ).saidProblem)
-        XCTAssertEqual(CloudflareDetailFields(
-            cloudflareAccountID: "", accountProblem: missing, accountIDMayWait: true
-        ).saidProblem, missing)
-        XCTAssertEqual(CloudflareDetailFields(
-            cloudflareAccountID: "abc", accountProblem: malformed, accountIDMayWait: false
-        ).saidProblem, malformed)
-    }
-
     // MARK: - Helpers
 
     private func makeFolder(_ name: String) throws -> URL {
@@ -590,8 +576,8 @@ final class DeployFolderTests: XCTestCase {
         return PublishingChoiceView(
             deployTarget: bindable.configuration.deployTarget,
             deployFolderPath: bindable.configuration.deployFolderPath,
-            cloudflareAccountID: "",
             additionalDeployTargets: bindable.configuration.additionalDeployTargets,
+            showsTheAccountRow: true,
             folderChoice: choice
         )
     }

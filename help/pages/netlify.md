@@ -50,7 +50,7 @@ A token lets Plantoir deploy to your Netlify account. You add it once, in Planto
 
 1. Open a working folder, if none is open.
 2. Choose {{menu:settings}} and open the {{control:plantoirSettingsDeployingPane}} pane.
-3. In the {{control:deployTokensNetlifySection}} part, press **Add Token…**. A sheet opens. It lists the steps for making an access token on Netlify's website, and has a link named {{control:connectToNetlifySheetLink}}.
+3. In the {{control:deployTokensNetlifySection}} part, press {{control:deployTokensAddToken}}. A sheet opens. It lists the steps for making an access token on Netlify's website, and has a link named {{control:connectToNetlifySheetLink}}.
 4. Follow the sheet's steps in your browser. One of them is about the token's expiry, and it matters months later. Netlify's tokens start with an expiry of 7 days. Set a date after the end of your school year, or choose no expiry if Netlify offers it. Once a token has expired, deploys stop until you change it.
 5. Netlify shows the token once. Copy it, and paste it into the {{control:connectToNetlifySheetTokenField}} field.
 6. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with Netlify. When Netlify accepts it, the token is saved securely on this {{machine}} and the sheet closes.
@@ -61,7 +61,7 @@ The pane then says that Plantoir is connected to Netlify. [See, change or remove
 
 1. In the sidebar, select the course. Its settings show.
 2. In the {{control:deployingPart}} part, open {{control:deployingPartDeployTo}} and choose {{control:deployToNetlify}}.
-3. Read the row named **Account** under it. It says that Netlify is connected. If it says {{control:deployingPartAccountIDNotSetYet}}, press {{control:openSettings}} beside it and add your token.
+3. Read the row named {{control:deployingPartAccountRow}} under it. It says that Netlify is connected. If it says {{control:deployingPartAccountIDNotSetYet}}, press {{control:openSettings}} beside it and add your token.
 
 ## Deploy for the first time
 

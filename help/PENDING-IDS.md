@@ -5,59 +5,13 @@ For whoever integrates Help. The ids below name things that are not on
 its registry when its branch has merged, then delete its row. Until then a page
 describes the thing in its own words, and `help/moving/` holds a line for it.
 
-## `batch/win-3d-5` (#1129, #923 to #926; holds `batch/mac-3d-1-2` whole)
+## Merged with `int/73-fourteenth-window`: two ids not added
 
-New ids for `controls.json`:
-
-| Id | Label | `mac` source |
-|---|---|---|
-| `deployTokensAddToken` | Add Token… | `shared-rules#deployTokens.words.addButton` |
-| `deployTokensTokenRow` | Token | `shared-rules#deployTokens.words.tokenLabel` |
-| `deployTokensTryAgain` | Try Again | `shared-rules#deployTokens.words.tryAgainButton` |
-| `deployingPartAccountRow` | Account | `shared-rules#deployTokens.accountRow.label` |
-| `deployingPartAccountConnected` | Cloudflare, connected | `shared-rules#deployTokens.accountRow.connected` |
-| `customAddressNotValidButton` | Course Settings | `shared-rules#deployTokens.customAddressNotValid.button` (its wording is proposed, not ruled) |
-
-Where batch 7 typed these labels by hand (8 places to swap for tokens once the
-ids are in; `help/moving/batch-7.md` lists them as HAND-TYPED):
-
-| Label typed | Id to use | Pages |
-|---|---|---|
-| Token | `deployTokensTokenRow` | `deploy-tokens` |
-| Add Token… | `deployTokensAddToken` | `deploy-tokens` (four places), `cloudflare`, `netlify` |
-| Try Again | `deployTokensTryAgain` | `deploy-tokens` |
-| Account | `deployingPartAccountRow` | `cloudflare`, `netlify`, `destinations` (four places) |
-
-`connectToCloudflareSheetTitle` and `connectToNetlifySheetTitle` are used by no
-page since batch 7. They are left in `controls.json` because that branch edits
-the entries beside them: remove both after it has merged.
-
-Labels that branch changes, with its own edits to `controls.json` (take them):
-
-| Id | Label now | Label then |
-|---|---|---|
-| `deployTokensCheckAndSave` | Check and Save | Save |
-| `deployingPartAccountIDNotSetYet` | Not set yet | Not set up |
-| `plantoirSettingsCloudflareAccountID` | Cloudflare Account ID | Account ID |
-
-`openSettings` was checked against the button in `SectionDetailView.swift`,
-which that branch takes away; it is now checked against the contract sentence,
-so it holds on both sides. The branch by itself still fails Help's check on it.
-
-Sentences that branch removes, so no page may cite them:
-`shared-rules#deployTokens.words.problemSitesNotChecked`,
-`app-rules#publishingDestinations.sentences.accountIDCanWait`.
-
-## `issue/915-a-new-address` (#915)
-
-| Id | Label | `mac` source |
-|---|---|---|
-| `rollOverAddressWord` | A short word to tell the new website from the old one | `assist-wording#wording.menuRollOverWordLabel` |
-
-Sentence that branch adds, citable with `{{say:}}` once merged:
-`assist-wording#wording.menuRollOverWordUsed`. (`menuRollOverStudentsWillOpen`
-holds a placeholder: describe it.) Sentence it removes, so no page may cite it:
-`assist-wording#wording.menuRollOverANewWebsiteWouldReuseItsAddress`.
+`deployingPartAccountConnected` (`shared-rules#deployTokens.accountRow.connected`)
+holds a placeholder for the service, so the pages describe it. `customAddressNotValidButton`
+(`shared-rules#deployTokens.customAddressNotValid.button`) is named by no page yet.
+`assist-wording#wording.menuRollOverWordUsed` can now be cited with `{{say:}}`;
+`menuRollOverStudentsWillOpen` holds a placeholder: describe it.
 
 ## `issue/1089-a-sidebar-row-marks` (#1089)
 
@@ -78,26 +32,10 @@ setting is ruled but not built. When #1070 lands, add an id for each to
 | Listed in full | `coverage`, `course-settings` |
 | Folded into a box | `coverage`, `course-settings` |
 
-## `issue/209-p7-menus` (#1014)
+## The restore issue (#1163, ruling 211.22)
 
-New ids for `menu-paths.json`, which that branch adds itself with the golden's two new lines:
-
-| Id | Path |
-|---|---|
-| `courseRenameGroup` | Course ▸ Rename Group… |
-| `courseRemoveGroup` | Course ▸ Remove Group |
-
-`reference-groups` names the two commands as "Open the Course menu and choose"
-with the row menu's control ids, which carry the same labels. That branch edits
-the same paragraphs of `reference-groups.md`: keep this branch's text and swap
-in the two ids.
-
-## `issue/209-p9-870` (#870) and the restore issue not yet opened (ruling 211.22)
-
-Labels the pages describe in their own words until these land:
+A label the page describes in its own words until it lands:
 
 | Label | Pages | Waits on |
 |---|---|---|
-| Show in Finder (the sheet for a folder Plantoir could not open) | `deploy-failed` | `issue/209-p9-870` |
-| Try Again (the sheet after tidying up fails; its other button is Done) | `backups` | new issue 3 of the ruling 211 work file |
-
+| Try Again (the sheet after tidying up fails; its other button is Done) | `backups` | #1163 |

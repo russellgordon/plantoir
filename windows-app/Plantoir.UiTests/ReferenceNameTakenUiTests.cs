@@ -199,7 +199,7 @@ public class ReferenceNameTakenUiTests
         PressKeepACopy(app);   // the dialog came back
         // Another folder of the same name, put there while the question is up: Replace makes nothing, and the dialog says so with its button live.
         SwapTheOldOneForAnother(app, () => Answer(app, "PrimaryButton", "ICS3U 2"));
-        Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.NotTheCourseInTheWay(Old)),
+        Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.NotTheCourseInTheWay("ICS3U")),
             "the dialog does not say the course is no longer in the way");
         Assert.Equal(2, CoursesHere(app));
         Assert.False(HasABackup(app));

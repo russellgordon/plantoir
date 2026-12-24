@@ -259,7 +259,7 @@ final class CourseRestoreGreysTests: XCTestCase {
         XCTAssertTrue(copyAPage.contains("if !workspace.longChangeIsUnderWay(course.code) &&"), copyAPage)
         let startOfYear: String = SheetConventionScanTests.functionBody(named: "startOfYearItems", in: sidebar)
         XCTAssertTrue(startOfYear.contains("workspace.startOfYearGroupWaits(course.code)"), startOfYear)
-        XCTAssertTrue(sidebar.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)"))
+        XCTAssertTrue(sidebar.contains("workspace.putTheHolds(of: course.code, into: &situation)"))
 
         let sectionView: String = try String(
             contentsOf: views.appendingPathComponent("Section/SectionDetailView.swift"), encoding: .utf8

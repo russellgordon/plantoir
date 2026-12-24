@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 using Plantoir.Mcp;
@@ -137,14 +138,15 @@ public sealed class RollOverLastStepTests : IDisposable
             int domainsSeen = 0;
             foreach (JsonNode? pair in row["rows"]!.AsArray())
             {
-                string value = Sentence(pair![1]!.ToString());
-                if (pair[0]!.ToString() == "rollOverDomainLabel")
+                string label = Sentence(pair![0]!.ToString()), value = Sentence(pair[1]!.ToString());
+                if (pair[0]!.ToString().StartsWith("rollOverDomainLabel", StringComparison.Ordinal))
                 {
                     var asked = domains[domainsSeen++];
                     value = value.Replace("{domain}", asked.Typed.Length > 0 ? asked.Typed : asked.Domain)
                                  .Replace("{service}", asked.Service).Replace("{address}", asked.Address);
+                    label = label.Replace("{service}", asked.Service);
                 }
-                expected.Add(new RollOverLastStep.Row(Sentence(pair[0]!.ToString()), value));
+                expected.Add(new RollOverLastStep.Row(label, value));
             }
             var noun = (bool)row["club"]! ? ClassNoun.Meeting : ClassNoun.Class;
             var rows = RollOverLastStep.Rows(facts, noun);
@@ -326,7 +328,9 @@ public sealed class RollOverLastStepTests : IDisposable
         AssistToolAnswer said;
         using (Holding(contractCase["held"]!.ToString())) said = RollOver("new", planning: false);
 
-        Assert.Equal(contractCase["record"]?.ToString(), said.RollOverStoppedAt is { } record ? RollOverLastStep.Spelled(record) : null);
+        Assert.NotNull(said.RollOverStoppedAt);
+        Assert.Equal(contractCase["record"]!.ToString(), RollOverLastStep.Spelled(said.RollOverStoppedAt!.At));
+        Assert.Equal(contractCase["held"]!.ToString() == "aClassPage" ? "Unit 1, Day 2" : null, said.RollOverStoppedAt!.Page);
         Assert.StartsWith("Nothing was changed", said.Summary);
         Assert.Equal(before, Everything());
 
@@ -356,7 +360,23 @@ public sealed class RollOverLastStepTests : IDisposable
         var before = Everything();
         AssistToolAnswer said;
         using (RollOverRecordsTests.HeldOpen(held, FileShare.None)) said = RollOver("new", planning: false);
-        Assert.Equal(expected, said.RollOverStoppedAt is { } record ? RollOverLastStep.Spelled(record) : null);
+        Assert.Equal(expected, said.RollOverStoppedAt is { } stop ? RollOverLastStep.Spelled(stop.At) : null);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>
+    /// A class page nobody may read is met by the copy of the course too: the
+    /// same sheet, by its title (#1160). MUST FAIL with the page not looked
+    /// for at the copy.
+    /// </summary>
+    [Fact]
+    public void AClassPageNobodyMayReadIsNamedAtTheCopy()
+    {
+        Lay(Netlify, LastYear);
+        var before = Everything();
+        AssistToolAnswer said;
+        using (RollOverRecordsTests.HeldOpen(Day2, FileShare.None)) said = RollOver("new", planning: false);
+        Assert.Equal(new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Unit 1, Day 2"), said.RollOverStoppedAt);
         Assert.Equal(before, Everything());
     }
 
@@ -378,7 +398,7 @@ public sealed class RollOverLastStepTests : IDisposable
         var before = Everything();
         AssistToolAnswer said;
         using (RollOverRecordsTests.HeldOpen(older, FileShare.Read)) said = RollOver("new", planning: false);
-        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, said.RollOverStoppedAt);
+        Assert.Equal(new RollOverLastStep.Stop(RollOverLastStep.Record.TheOldWebsite), said.RollOverStoppedAt);
         Assert.Equal(before, Everything());
         Assert.Equal(LastYear, File.ReadAllText(older));
     }
@@ -408,7 +428,7 @@ public sealed class RollOverLastStepTests : IDisposable
         var before = Everything();
         AssistToolAnswer said;
         using (RollOverRecordsTests.HeldOpen(older, FileShare.None)) said = RollOver("new", planning: false);
-        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, said.RollOverStoppedAt);
+        Assert.Equal(new RollOverLastStep.Stop(RollOverLastStep.Record.TheOldWebsite), said.RollOverStoppedAt);
         Assert.StartsWith("Nothing was changed", said.Summary);
         Assert.Equal(before, Everything());
         Assert.Equal(LastYear, File.ReadAllText(older));
@@ -429,7 +449,7 @@ public sealed class RollOverLastStepTests : IDisposable
         Lay(Older, LastYear);
         Directory.CreateDirectory(Netlify);   // a folder in the record's place: there, and never readable
         var before = Everything();
-        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, RollOver("new", planning: false).RollOverStoppedAt);
+        Assert.Equal(new RollOverLastStep.Stop(RollOverLastStep.Record.TheOldWebsite), RollOver("new", planning: false).RollOverStoppedAt);
         Assert.Equal(before, Everything());
     }
 
@@ -464,19 +484,32 @@ public sealed class RollOverLastStepTests : IDisposable
         foreach (var record in Enum.GetValues<RollOverLastStep.Record>())
         {
             JsonNode keys = sentences[RollOverLastStep.Spelled(record)]!;
-            Assert.Equal(Sentence(keys[0]!.ToString()), RollOverLastStep.Sentence(record, ClassNoun.Class));
+            string? page = record == RollOverLastStep.Record.APage ? "Unit 1, Day 3" : null;
+            var stop = new RollOverLastStep.Stop(record, page);
+            Assert.Equal(Sentence(keys[0]!.ToString()).Replace("{page}", page), RollOverLastStep.Sentence(stop, ClassNoun.Class));
             Assert.Equal(Sentence(keys[1]!.ToString()), RollOverLastStep.LikelyCause(record));
-            Assert.Equal(record, RollOverLastStep.RecordSpelled(JsonValue.Create(RollOverLastStep.Spelled(record))));
+            Assert.Equal(stop, RollOverLastStep.StopFromJson(JsonNode.Parse(RollOverLastStep.ToJson(stop).ToJsonString())));
         }
         Assert.Equal(Sentence("rollOverStoppedAtClassesKeptForAMeeting"),
-                     RollOverLastStep.Sentence(RollOverLastStep.Record.ClassesKeptPublished, ClassNoun.Meeting));
+                     RollOverLastStep.Sentence(new RollOverLastStep.Stop(RollOverLastStep.Record.ClassesKeptPublished), ClassNoun.Meeting));
+        Assert.Null(RollOverLastStep.StopFromJson(null));
+        Assert.Null(RollOverLastStep.StopFromJson(JsonNode.Parse("""{"record": "aPage"}""")));
     }
 
     /// <summary>Only this section's records, and never a step left part way, a full disk, or a record not put back.</summary>
     [Fact]
     public void WhichFailuresNameARecord()
     {
-        static RollOverLastStep.Record? Of(Exception error) => RollOverLastStep.RecordThatStopped(error, 1);
+        const string concept = "courses/ICS3U/Concepts/Variables.md";
+        var pages = new[] { new PlannedDate("Variables", concept, "created", null, new DateOnly(2026, 9, 8), 0) };
+        RollOverLastStep.Stop? WhatStopped(Exception error) => RollOverLastStep.WhatStopped(error, 1, pages);
+        RollOverLastStep.Record? Of(Exception error) => WhatStopped(error)?.At;
+        // A page a class brings is named too; one the rollover leaves alone, and a full disk, are not.
+        var variables = new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Variables");
+        Assert.Equal(variables, WhatStopped(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse, concept), "in use")));
+        Assert.Equal(variables, WhatStopped(new FileHeldOpenException(@"C:\Plantoir\courses\ICS3U\Concepts\Variables.md", new IOException("in use"))));
+        Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/ICS3U/Concepts/Loops.md"), "in use")));
+        Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, concept) { DiskIsFull = true }, "full")));
         const string site = "courses/ICS3U/.netlify_sites/section1.json";
         var refusal = new UndoRefusal(UndoRefusalKind.FileIsInUse, site);
         Assert.Equal(RollOverLastStep.Record.TheOldWebsite, Of(new UndoStepRefusedException(refusal, "in use")));
@@ -492,7 +525,37 @@ public sealed class RollOverLastStepTests : IDisposable
             Assert.Null(RollOverLastStep.RecordAt(other, 1));
     }
 
-    // ---- 5. Back and Try Again ------------------------------------------------------------------
+    // ---- 5. The activity record -----------------------------------------------------------------
+
+    /// <summary>
+    /// The lines about a rollover's website say "old", from the menu and from
+    /// an assistant (ruling 209.24F). MUST FAIL with "last year's website".
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.Menu)]
+    [InlineData(AssistSurface.LocalWindow)]
+    public void TheActivityRecordSaysOldAndNeverLastYears(AssistSurface surface)
+    {
+        JsonNode words = Sheet["activityRecord"]!;
+        Assert.Equal(words["keptTheWebsite"]!.ToString(), RollOverLastStep.TrailWords.KeptTheWebsite);
+        Assert.Equal(words["startedANewWebsite"]!.ToString().Replace("{places}", "a, b"), RollOverLastStep.TrailWords.StartedANewWebsite(["a", "b"]));
+        Assert.Equal(words["puttingTheRecordBack"]!.ToString(), RollOverLastStep.TrailWords.PuttingTheRecordBack);
+        string trail = Path.Combine(_buildRoot, "trail.txt");
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            Lay(Netlify, LastYear);
+            RollOver("same", planning: false, surface);
+            RollOver("new", planning: false, surface);
+            string written = File.ReadAllText(trail);
+            Assert.Contains(words["keptTheWebsite"]!.ToString(), written);
+            Assert.Contains(words["startedANewWebsite"]!.ToString().Replace("{places}", ""), written);
+            Assert.DoesNotContain("last year", written);
+        }
+        finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
+    }
+
+    // ---- 6. Back and Try Again ------------------------------------------------------------------
 
     /// <summary>Back from the last step is the step last shown, its choice kept: the plan moves no step on.</summary>
     [Fact]

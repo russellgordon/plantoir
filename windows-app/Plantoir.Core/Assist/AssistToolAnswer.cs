@@ -119,13 +119,24 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     public IReadOnlyList<RollOverLastStep.Row> OtherChanges { get; init; } = [];
 
     /// <summary>
-    /// The <c>_meta</c> key naming the record a rollover from the menu stopped
-    /// at with nothing changed (#958, <c>rollOverSheet.whenItCannotFinish</c>).
+    /// The <c>_meta</c> key naming what a rollover from the menu stopped at
+    /// with nothing changed (#958, <c>rollOverSheet.whenItCannotFinish</c>):
+    /// <see cref="RollOverLastStep.ToJson(RollOverLastStep.Stop)"/>.
     /// </summary>
     public const string RollOverStoppedAtKey = "plantoir.app/rollOverStoppedAt";
 
     /// <summary>What <see cref="RollOverStoppedAtKey"/> carried, or null.</summary>
-    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+    public RollOverLastStep.Stop? RollOverStoppedAt { get; init; }
+
+    /// <summary>
+    /// The <c>_meta</c> key carrying what stopped the copy saved before a
+    /// change from the menu (#1043): <see cref="Assist.BackupStopped.ToJson"/>.
+    /// From the menu's server only; the text says the same words.
+    /// </summary>
+    public const string BackupStoppedKey = "plantoir.app/backupStopped";
+
+    /// <summary>What <see cref="BackupStoppedKey"/> carried, or null.</summary>
+    public BackupStopped? BackupStopped { get; init; }
 
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
@@ -168,7 +179,8 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             NextClass = nextClass, PlanTable = planTable, ChangesToUndo = changesToUndo, Changed = changed,
             ReDateTable = Assist.ReDateTable.FromJson(meta?[ReDateTableKey]),
             OtherChanges = RollOverLastStep.RowsFromJson(meta?[OtherChangesKey]),
-            RollOverStoppedAt = RollOverLastStep.RecordSpelled(meta?[RollOverStoppedAtKey]),
+            RollOverStoppedAt = RollOverLastStep.StopFromJson(meta?[RollOverStoppedAtKey]),
+            BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
         };
     }
 }

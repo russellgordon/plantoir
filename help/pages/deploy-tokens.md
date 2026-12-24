@@ -40,9 +40,9 @@ A token is what lets Plantoir deploy to your Netlify or Cloudflare account. You 
 {{picture:deploy-tokens-1}}
 alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages part and the Netlify part each have a Token row and a status line.
 
-The pane has a {{control:deployToCloudflarePages}} part and a {{control:deployTokensNetlifySection}} part. Each has a row named **Token**.
+The pane has a {{control:deployToCloudflarePages}} part and a {{control:deployTokensNetlifySection}} part. Each has a row named {{control:deployTokensTokenRow}}.
 
-- **With no token saved**, the row says none is there yet, and the part has one button, **Add Token…**.
+- **With no token saved**, the row says none is there yet, and the part has one button, {{control:deployTokensAddToken}}.
 - **With a token saved**, the row shows dots in place of the token. The part has two buttons, {{control:deployTokensRemoveToken}} and {{control:deployTokensChangeToken}}. A status line under them says whether the token works.
 
 Plantoir never shows a saved token.
@@ -50,7 +50,7 @@ Plantoir never shows a saved token.
 ## Add a token
 
 1. Make a token on the service's website. [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how.
-2. In the {{control:plantoirSettingsDeployingPane}} pane, press **Add Token…** in that service's part. A sheet opens with the steps for making a token, and a field.
+2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensAddToken}} in that service's part. A sheet opens with the steps for making a token, and a field.
 3. Paste the token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. The sheet's Cancel button is greyed while it checks.
 4. When the token is accepted, it is saved and the sheet closes. The status line says the service is connected.
 
@@ -97,7 +97,7 @@ alt: The question asked when a new token cannot reach some class websites, with 
 
 Sometimes the service accepts the new token, but does not answer when Plantoir asks about one of your class websites. Plantoir then cannot tell whether the token reaches that website, and it asks what to do. The question's title says how many websites could not be checked, and the question lists them. It says that the service accepted the token. It also says that a token from a different account would make a new website at a new address at the next deploy.
 
-- **Try Again** checks the same token again. Pressing Return chooses it.
+- {{control:deployTokensTryAgain}} checks the same token again. Pressing Return chooses it.
 - **{{control:deployTokensUseTheNewToken}}** saves the token without the check. Choose it when you know the token is from the same account as before.
 - **{{control:deployTokensKeepMyOldToken}}** changes nothing.
 
@@ -118,7 +118,7 @@ Make a new token at Cloudflare, with an end date after the end of your school ye
 
 ## If it does not work
 
-- **Add Token… is greyed, and the status line says to open a working folder.** No window with a working folder is open. Open one, then press {{control:deployTokensCheckAgain}}.
+- **{{control:deployTokensAddToken}} is greyed, and the status line says to open a working folder.** No window with a working folder is open. Open one, then press {{control:deployTokensCheckAgain}}.
 - **The reason under the field says what was pasted has a space, a line break, or a character no token has.** More than the token was copied, or it was copied from a document that changed it. Copy the token again from the service's own page.
 - **Cloudflare did not accept the token.** Check that the token has the permission the sheet's steps name, and that the {{control:plantoirSettingsCloudflareAccountID}} above is your own.
 - **The reason says the Account ID is not a whole ID.** Correct the {{control:plantoirSettingsCloudflareAccountID}} first. See [Put your site online with Cloudflare Pages](page:cloudflare).

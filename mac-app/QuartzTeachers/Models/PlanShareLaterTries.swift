@@ -6,7 +6,8 @@ import Observation
 /// .laterTries): as a working folder opens, and then every three minutes with
 /// `PlanShareWatcher`'s rounds, each share still to be put back is put back,
 /// and one past its point of no return is finished. Nobody asked for these,
-/// so no sheet opens and nothing is said but what the Planning tab shows.
+/// so no sheet opens and nothing is said but what the Planning tab shows, and
+/// a quit leaves one to the next opening without a question (ruling 209.11).
 @MainActor
 @Observable
 final class PlanShareLaterTries {

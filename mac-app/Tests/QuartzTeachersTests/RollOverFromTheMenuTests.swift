@@ -48,7 +48,8 @@ final class RollOverFromTheMenuTests: XCTestCase {
             let website: RollOverFromTheMenu.Website = RollOverFromTheMenu.website(
                 sectionIsPinned: try XCTUnwrap(facts["sectionIsPinned"], why),
                 hasAHostedDestination: try XCTUnwrap(facts["hasAHostedDestination"], why),
-                aNewWebsiteWouldReuseItsAddress: try XCTUnwrap(facts["aNewWebsiteWouldReuseItsAddress"], why)
+                aNewWebsiteWouldReuseItsAddress: try XCTUnwrap(facts["aNewWebsiteWouldReuseItsAddress"], why),
+                aNewNameIsWaiting: try XCTUnwrap(facts["aNewNameIsWaiting"], why)
             )
             seen.insert(website.rawValue)
             XCTAssertEqual(website.rawValue, contractCase["website"] as? String, why)
@@ -505,77 +506,6 @@ final class RollOverFromTheMenuTests: XCTestCase {
             label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverSameAddressValue()
         ))
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(plan.forTheCard), plan.forTheCard)
-    }
-
-    // MARK: - A new website that would not be new (W1)
-
-    /// Deployed to Cloudflare in February 2026 and rolled over in September
-    /// 2026: a new website would be given February's name and replace it.
-    /// The sheet asks nothing and sends "same", the plan and the finished
-    /// line say why, and the marker stays where deploying reads it.
-    func testACloudflareSectionFromEarlierThisYearIsNotOfferedANewWebsite() async throws {
-        let made = try AssistFixture.makeSectionNeedingReDating(withMarker: false, surface: .menu, for: self)
-        defer {
-            try? FileManager.default.removeItem(at: made.root)
-        }
-        _ = RollOverFromTheMenuTests.countCopies(of: made)
-        let course: Course = try RollOverFromTheMenuTests.deployingTo("cloudflare_pages", made.course)
-        let marker: URL = try RollOverFromTheMenuTests.writeCloudflareMarker(
-            named: "ics3u-s1-2026-lastname", file: "section1.json", in: course
-        )
-        let september: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-08"))
-        let choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(forSection: 1, in: course, today: september)
-        XCTAssertEqual(choice.website, .aNewWebsiteWouldReuseItsAddress)
-        XCTAssertEqual(choice.websiteSent, "same")
-        XCTAssertEqual(
-            RollOverFromTheMenu.counts(choice.website, sent: "same"),
-            "website: kept, a new one would have the same address"
-        )
-
-        // A new calendar year names a new website: asked again.
-        let january: CalendarDay = try XCTUnwrap(CalendarDay(text: "2027-01-04"))
-        XCTAssertEqual(RollOverFromTheMenu.choice(forSection: 1, in: course, today: january).website, .asked)
-
-        let plan: AssistToolOutcome = await made.runner.run(
-            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: true)
-        )
-        XCTAssertEqual(plan.otherChanges.first, FactsQuestionRow(
-            label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverSameAddressValue()
-        ))
-
-        // Even a "new" (a deploy between opening the sheet and pressing Roll
-        // Over) does not move the marker onto a name the deploy would reuse.
-        let outcome: AssistToolOutcome = await made.runner.run(
-            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
-        )
-        XCTAssertTrue(outcome.summary.contains(AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress), outcome.summary)
-        XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverKeptTheSameWebsite), outcome.summary)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "the marker deploying reads stays")
-        XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(outcome.summary), outcome.summary)
-    }
-
-    /// Rolled onto a new website once this year and not deployed since: only
-    /// the set-aside record holds this year's name, and it still counts.
-    func testASetAsideRecordFromThisYearCountsToo() throws {
-        let made = try AssistFixture.makeRunner(hasDeployedBefore: false, surface: .menu)
-        defer {
-            try? FileManager.default.removeItem(at: made.root)
-        }
-        let course: Course = try RollOverFromTheMenuTests.deployingTo("cloudflare_pages", made.course)
-        try RollOverFromTheMenuTests.writeCloudflareMarker(
-            named: "ics3u-s1-2026-lastname", file: "section1.previous-20260901T120000Z.json", in: course
-        )
-        XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: course))
-        let today: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-08"))
-        XCTAssertEqual(RollOverFromTheMenu.choice(forSection: 1, in: course, today: today).website, .aNewWebsiteWouldReuseItsAddress)
-        // On Netlify the same record says nothing: its names are not by year.
-        let onNetlify: Course = try RollOverFromTheMenuTests.deployingTo("netlify", course)
-        XCTAssertEqual(RollOverFromTheMenu.choice(forSection: 1, in: onNetlify, today: today).website, .notDeployedYet)
-        // The reuse sentence's way forward: from January a new website is
-        // started again (wording.menuRollOverANewWebsiteWouldReuseItsAddress).
-        let january: CalendarDay = try XCTUnwrap(CalendarDay(text: "2027-01-04"))
-        XCTAssertEqual(RollOverFromTheMenu.choice(forSection: 1, in: course, today: january).website, .notDeployedYet)
-        XCTAssertEqual(RollOverFromTheMenu.choice(forSection: 1, in: course, today: january).websiteSent, "new")
     }
 
     // MARK: - "Not on a website at the moment" (W2)

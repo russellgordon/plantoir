@@ -97,14 +97,14 @@ public sealed class DeployFolderTests : IDisposable
     {
         Assert.Equal("Select a new folder to make it possible to deploy your site.", Gone);
         Assert.Equal(Gone, CourseSettingsWording.DeployFolderGone);
-        var greyed = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false,
+        var greyed = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false,
                                            copying: false, courseCode: "ICS3U", deployFoldersAreUsable: false);
         Assert.Equal(new SectionButtons.Look(false, Gone, Gone), greyed);
-        var usable = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false,
+        var usable = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false,
                                            copying: false, courseCode: "ICS3U", deployFoldersAreUsable: true);
         Assert.Equal(new SectionButtons.Look(true, SectionButtons.DeployOrdinaryHelp, ""), usable);
         // The folder's readiness is said first, as on the mac.
-        var notReady = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: false,
+        var notReady = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: "not ready", renamingAFolder: false,
                                              copying: false, courseCode: "ICS3U", deployFoldersAreUsable: false);
         Assert.Equal("not ready", notReady.Tip);
     }
@@ -252,21 +252,6 @@ public sealed class DeployFolderTests : IDisposable
         Assert.Equal(new[] { netlify, FolderCopy(_root) }, DeployFolderChoice.WithFolder(on, _root));
     }
 
-    // ---- The Account ID ------------------------------------------------------------------
-
-    [Fact]
-    public void AMissingAccountIdIsSaidOnlyInTheNewCourseWindow()
-    {
-        string missing = CourseConfiguration.CloudflareAccountProblem("")!;
-        string malformed = CourseConfiguration.CloudflareAccountProblem("abc")!;
-        static List<string> Said(string id, bool wizard) =>
-            PublishingDestinations.CloudflareNotice(id, wizard).Select(part => part.Text.TrimEnd()).ToList();
-        Assert.Equal(new[] { PublishingDestinations.CloudflareSizeNote }, Said("", wizard: false));
-        Assert.Equal(missing, Said("", wizard: true)[0]);
-        Assert.Equal(malformed, Said("abc", wizard: false)[0]);
-        Assert.Equal(malformed, Said("abc", wizard: true)[0]);
-    }
-
     // ---- What a view cannot be built here to show ---------------------------------------
 
     private static string App(params string[] path) => File.ReadAllText(Path.Combine(
@@ -318,7 +303,7 @@ public sealed class DeployFolderTests : IDisposable
     public void TheFolderChosenGoesToTheSettingsPageOnScreen()
     {
         Assert.Contains("_choice.Choose(slot, (chosenSlot, path) => _onScreen()?.Take(chosenSlot, path)", App("Views", "PublishingChoiceView.cs"));
-        Assert.Contains("onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice);", App("Views", "CourseSettingsView.xaml.cs"));
+        Assert.Contains("onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice,", App("Views", "CourseSettingsView.xaml.cs"));
         Assert.Contains("!IsClosed && DetailHost.Content is CourseSettingsView page\n        && string.Equals(page.Course.DirectoryPath, course.DirectoryPath",
                         App("MainWindow.xaml.cs"));
     }

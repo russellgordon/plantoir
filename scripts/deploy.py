@@ -860,6 +860,27 @@ def load_cloudflare_marker(course_dir: Path, section: str | int) -> dict | None:
             pass
     return None
 
+def load_name_for_a_new_website(course_dir: Path, section: str | int) -> tuple[str, str] | None:
+    """
+    The (name, word) Roll Over left for this section's next new website
+    (#915): `.cloudflare_sites/section<N>.address.json`, written when the
+    ordinary name is already an old website's. ensure_pages_project goes on
+    with a project of the name it is given, so without this a section rolled
+    over twice in one year would replace the old class's pages. Kept after the
+    deploy: the section's marker comes first from then on, and a first deploy
+    that is undone and made again gets the same name. None when there is none.
+    """
+    p = _cf_marker_dir(course_dir) / f"section{section}.address.json"
+    try:
+        waiting = json.loads(p.read_text(encoding="utf-8"))
+        name = str(waiting.get("name") or "").strip()
+        word = str(waiting.get("word") or "").strip()
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not name:
+        return None
+    return sanitize_pages_name(name), word
+
 def save_cloudflare_marker(course_dir: Path, section: str | int, project: dict):
     _cf_marker_dir(course_dir).mkdir(parents=True, exist_ok=True)
     p = _cf_marker_path(course_dir, section)
@@ -1168,12 +1189,15 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         if remade is not None:
             remade_now = True
             project_name = remade.get("name") or project_name
-            save_cloudflare_marker(course_dir, section, {
+            remade_marker = {
                 "name": project_name,
                 "id": remade.get("id"),
                 "subdomain": remade.get("subdomain"),
                 "account_id": account_id,
-            })
+            }
+            if marker.get("word"):
+                remade_marker["word"] = marker["word"]
+            save_cloudflare_marker(course_dir, section, remade_marker)
             host_now = remade.get("subdomain") or f"{project_name}.pages.dev"
             print(f"⚠️ The Cloudflare project {project_name} was not in this Cloudflare account, "
                   "so it has been made again. If the website had its own web address, add it "
@@ -1187,23 +1211,33 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     else:
         # Same rule as the Netlify path: the surname is asked for only when
         # a NEW project is being named, never on a repeat deploy.
-        if teacher_last_name is None:
-            try:
-                teacher_last_name = get_or_prompt_teacher_last_name()
-            except Exception:
-                teacher_last_name = None
-        project_name = suggest_pages_name(course_code, section, teacher_last_name)
+        # A name Roll Over chose needs no surname: the sheet showed it whole.
+        chosen = load_name_for_a_new_website(course_dir, section)
+        word = ""
+        if chosen:
+            project_name, word = chosen
+        else:
+            if teacher_last_name is None:
+                try:
+                    teacher_last_name = get_or_prompt_teacher_last_name()
+                except Exception:
+                    teacher_last_name = None
+            project_name = suggest_pages_name(course_code, section, teacher_last_name)
         try:
             project = ensure_pages_project(token, account_id, project_name)
         except CloudflareAccountFull as error:
             stop_for_a_full_account(error, course_code, section)
         project_name = project.get("name") or project_name
-        save_cloudflare_marker(course_dir, section, {
+        made_marker = {
             "name": project_name,
             "id": project.get("id"),
             "subdomain": project.get("subdomain"),
             "account_id": account_id,
-        })
+        }
+        if word:
+            # Roll Over reads it back, to tell the word from the surname.
+            made_marker["word"] = word
+        save_cloudflare_marker(course_dir, section, made_marker)
         made_now = True
         print(f" Cloudflare project ready: {project_name}")
 

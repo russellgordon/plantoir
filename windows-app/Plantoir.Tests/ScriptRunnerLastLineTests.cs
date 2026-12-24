@@ -134,6 +134,21 @@ public sealed class ScriptRunnerLastLineTests : IDisposable
         Assert.Equal(new[] { MarkerLine }, runner.DeployReplacedLines);
     }
 
+    /// <summary>The same for a build that could not open a folder (#870), whose marker is the last thing it prints; one cut short is not read.</summary>
+    [Fact]
+    public void AFolderThatCouldNotBeOpenedIsKeptWithoutItsLineEnd()
+    {
+        const string marker = "PLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"preview\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Handouts/Labs\"}";
+        foreach (var (printed, folder) in new (string, string?)[] { (marker, "Handouts/Labs"), (marker[..^4], null) })
+        {
+            var runner = new ScriptRunner();
+            runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "Building.\r\n" + printed);
+            Assert.Null(runner.FolderNotOpened);
+            runner.FinishRunNumber(runner.CurrentRunNumber, 1);
+            Assert.Equal(folder, Plantoir.Core.Models.CourseFolderNotOpened.Reading(runner)?.Folder);
+        }
+    }
+
     // ---- A stream whose end never comes ---------------------------------
 
     /// <summary>

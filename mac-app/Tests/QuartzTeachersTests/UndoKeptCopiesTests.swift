@@ -218,6 +218,21 @@ final class UndoKeptCopiesTests: XCTestCase {
         XCTAssertNotNil(allGone.alertSentence)
     }
 
+    /// A kept PAGE that is gone is named as the alert before it named it,
+    /// without its extension (`class-planning.json` →
+    /// `todaysClassOnTheFrontPage.fill`, the review of #1068, LOW 1); a file
+    /// that is no page keeps its whole name. MUST FAIL with the file's name
+    /// said as it is on the disk.
+    func testShowInFinderNamesAKeptPageThatIsGoneWithoutItsExtension() {
+        let folder: URL = root.appendingPathComponent(UndoKeptCopiesTests.pagePath).deletingLastPathComponent()
+        let page: URL = folder.appendingPathComponent("index (kept by Undo).md")
+        let otherFile: URL = folder.appendingPathComponent("section1.json")
+        let plan: FolderActions.ShowInFinderPlan = FolderActions.showInFinderPlan([page, otherFile])
+        XCTAssertEqual(plan.gone, ["index (kept by Undo)", "section1.json"])
+        XCTAssertEqual(plan.alertSentence, FrontPageWording.keptGone(["index (kept by Undo)", "section1.json"]))
+        XCTAssertEqual(plan.selected, [])
+    }
+
     /// The U4a sweep, LOW 1: the after content gone from the list and the
     /// list taking no new file, the Undo puts the page back FROM THE LIST,
     /// so the line never says it was put back "from what was kept beside

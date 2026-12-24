@@ -18,6 +18,7 @@ public sealed class RefusedEntryTests
             ["Course Settings: a section's custom domain"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(domainBox, fieldId + \"-problem\")"),
             ["Course Settings: a folder's new name"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameProblem\")"),
             ["Course Settings: the new word for a unit"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameUnitWordProblem\")"),
+            ["Roll Over: the short word for a new address"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverAddressWordUsed\")"),
             ["Roll Over: the changed custom domain"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverDomainNotPossible\")"),
             ["New Course: course code"] = ("NewCourseDialog.cs", "new RefusedEntry(_codeBox, \"newCourseCodeWarning\")"),
             ["New Course: timetable section numbers"] = ("NewCourseDialog.cs", "new RefusedEntry(_sectionsBox, \"newCourseSectionsProblem\")"),
@@ -28,6 +29,7 @@ public sealed class RefusedEntryTests
             ["Keep a Copy for Reference: folder name"] = ("SidebarPane.Reference.cs", "new RefusedEntry(nameBox, \"keepACopyNameProblem\")"),
             ["A group of reference courses: its name"] = ("SidebarPane.ReferenceGroups.cs", "new RefusedEntry(name, \"referenceGroupNameProblem\")"),
             ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
+            ["Pasting a token, and the other answers that sheet asks for"] = ("DeployTokenRows.cs", "new RefusedEntry(box, null)"),
         };
 
     private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
@@ -56,14 +58,35 @@ public sealed class RefusedEntryTests
         }
         foreach (string told in new[] { "_codeEntry.Show(problem);", "_sectionsEntry.Show(problem);", "_unitWordEntry.Show(ClassPageTerm.Problem(typed));", "_classFolderEntry.Show(ClubClassFolderProblem());" })
             Assert.Contains(told, Source("NewCourseDialog.cs"));
-        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
+        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text, editHasEnded))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
+        // An emptied number box is the contract's "" (entryProblems), never "0".
+        Assert.Contains("string entry = double.IsNaN(_numberBox.Value) ? \"\" : CurrentValue.ToString();", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
+        Assert.Contains("wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));
         Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
         Assert.Contains("entry.Show(SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
+    }
+
+    /// <summary>
+    /// A custom domain half typed when another app comes to the front is not
+    /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
+    /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.
+    /// </summary>
+    [Fact]
+    public void AnotherAppInFrontMarksNoHalfTypedDomain() =>
+        Assert.Contains("if (!GoesOnBeingTypedIn(box)) EndTheDomainsEdit(domain);", Source("CourseSettingsView.xaml.cs"));
+
+    /// <summary>The Account ID's box has no least width: in a narrow Settings its end, where the mark is, was cut off.</summary>
+    [Fact]
+    public void TheAccountIdsBoxIsNeverWiderThanItsPane()
+    {
+        string source = Source("DeployingSettingsPane.cs");
+        Assert.DoesNotContain("MinWidth", source);
+        Assert.Contains("_entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 420 });", source);
     }
 
     /// <summary>The sentence is announced and is the box's help text; the sign is not read.</summary>

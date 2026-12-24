@@ -339,6 +339,8 @@ class WorkspaceModel {
         }
         windowModels = remaining
         rememberOpenFolders()
+        // Closing the window is leaving the section it showed (#1089).
+        model.noteTheSectionSeen(model.selection)
         if let path = model.workspaceURL?.path {
             releaseFolderIfUnused(path)
         }
@@ -759,6 +761,12 @@ class WorkspaceModel {
             // DROPPED, never run the next time the section is shown (#457
             // batch B's review, note 7).
             dropAVerbRequestForAnotherRow()
+            // Going to a section, and leaving one, are when its finished
+            // deploy stops being news (#1089).
+            if oldValue != selection {
+                noteTheSectionSeen(oldValue)
+                noteTheSectionSeen(selection)
+            }
             // The third of the rulings' re-assertion points: SELECTING a
             // reference course. The other two are the folder being read and
             // the teacher previewing it or opening it in Obsidian.
@@ -775,6 +783,10 @@ class WorkspaceModel {
             ReferenceLock.ensureLockedInBackground(course)
         }
     }
+
+    /// The section a course's page opens on, asked for by the custom domain
+    /// banner (ruling 209.4), until that page takes it.
+    @ObservationIgnored private var sectionToOpenOn: (courseCode: String, section: Int)?
 
     /// True while the folder-picker sheet should be shown.
     var isChoosingWorkspace: Bool = false
@@ -1045,6 +1057,23 @@ class WorkspaceModel {
         return ReferenceShelfStore.shelved(referenceShelfEntries(on: day), in: arrangement)
     }
 
+    /// Opens Course Settings with this section chosen: the custom domain
+    /// banner's button (ruling 209.4).
+    func openCourseSettings(courseCode: String, section: Int) {
+        sectionToOpenOn = (courseCode: courseCode, section: section)
+        selection = SidebarSelection.course(courseCode)
+    }
+
+    /// The section the course's page now appearing was asked to open on, once.
+    func takeTheSectionToOpenOn(courseCode: String) -> Int? {
+        let asked: (courseCode: String, section: Int)? = sectionToOpenOn
+        sectionToOpenOn = nil
+        guard let asked, asked.courseCode == courseCode else {
+            return nil
+        }
+        return asked.section
+    }
+
     /// The course object matching the sidebar selection, if any.
     var selectedCourse: Course? {
         var selectedCode: String?
@@ -1060,6 +1089,9 @@ class WorkspaceModel {
             // A backup is a copy, not the live course itself.
             selectedCode = nil
         case .allBackups:
+            selectedCode = nil
+        case .referenceGroup:
+            // The group itself is selected, not a course in it (ruling 210).
             selectedCode = nil
         case nil:
             selectedCode = nil
@@ -2886,13 +2918,11 @@ class WorkspaceModel {
 
     /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
     /// functions on this course, by the questions the rows' right-click menus
-    /// ask (#1014). One difference, which is the contract's: while a Rename
-    /// Folder alone holds the course, `subjectMenus.cases` keeps the
-    /// functions live in the menu bar.
+    /// ask (#1014). What waits for a Rename Folder waits for every long
+    /// change, and for an Undo or Redo moving part of the course (#1067).
     func putTheHolds(of courseCode: String, into situation: inout SubjectMenuRules.Situation) {
         situation.copying = copyOrRemovalWaits(courseCode)
-        situation.functionsHeldByAChange = isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
-            || courseRenameTarget(courseCode) != nil
+        situation.folderRenameUnderWay = longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window
@@ -3035,8 +3065,13 @@ class WorkspaceModel {
     /// `whenTheUnitWordIsRenamed` is the act's own sentence for a Rename Unit
     /// Word of the course under way in any window (#899 u7-19d, Round 19
     /// number 1); nil for a caller that asks the rename itself, first.
+    ///
+    /// `waitsForAnyDeploy` is Rename's and Add Section's (#1152, ruling
+    /// 209.19): another program's deploy of the course refuses too, read from
+    /// disk now, for a deploy that began after the item was drawn.
     func structuralRefusal(
-        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil
+        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil,
+        waitsForAnyDeploy: Bool = false
     ) -> String? {
         guard let workspacePath = workspaceURL?.path else {
             return nil
@@ -3051,6 +3086,10 @@ class WorkspaceModel {
             return CourseActivity.folderRenameIsUnderWay(course: courseCode)
         }
         if CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode) {
+            return whenBusy
+        }
+        if waitsForAnyDeploy
+            && CourseActivity.courseIsBeingDeployedAtThePress(folderPath: workspacePath, courseCode: courseCode) {
             return whenBusy
         }
         let holder: String? = CourseActivity.revisingAssistant(folderPath: workspacePath, courseCode: courseCode)
@@ -3153,7 +3192,8 @@ class WorkspaceModel {
         if let refusal = structuralRefusal(
             courseCode: course.code,
             act: "rename",
-            whenBusy: "\(course.code) is previewing or deploying right now. Stop that first, then rename."
+            whenBusy: "\(course.code) is previewing or deploying right now. Stop that first, then rename.",
+            waitsForAnyDeploy: true
         ) {
             renamingCourseCode = nil
             renameProblem = refusal
@@ -3381,6 +3421,17 @@ class WorkspaceModel {
         }
     }
 
+    /// A teacher has gone to this row, or left it: a section's last deploy
+    /// is seen (#1089, `SectionVisits`). Any other row is nothing.
+    func noteTheSectionSeen(_ row: SidebarSelection?) {
+        guard let workspaceURL, case .section(let code, let sectionNumber) = row else {
+            return
+        }
+        for course in courses where course.code == code {
+            SectionVisits.shared.noteSeen(folder: workspaceURL, course: course, sectionNumber: sectionNumber)
+        }
+    }
+
     /// Keeps the sidebar pointing at what it was pointing at: the same row
     /// selected and the same disclosure triangle open, under the new code.
     ///
@@ -3388,6 +3439,13 @@ class WorkspaceModel {
     /// course appearing — the selection empties, the detail pane clears, and
     /// the sections the teacher had unfolded fold themselves back up.
     private func followRename(from previousCode: String, to newCode: String) {
+        if let workspaceURL {
+            for course in courses where course.code == previousCode {
+                SectionVisits.shared.followRename(
+                    folder: workspaceURL, from: previousCode, to: newCode, sectionNumbers: course.sectionNumbers
+                )
+            }
+        }
         if expandedCourseCodes.contains(previousCode) {
             expandedCourseCodes.remove(previousCode)
             expandedCourseCodes.insert(newCode)

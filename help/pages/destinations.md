@@ -41,7 +41,7 @@ A course's sections can deploy to Cloudflare Pages, to Netlify, or to a folder o
 1. In the sidebar, select the course. Its settings show.
 2. Find the {{control:deployingPart}} part, and open {{control:deployingPartDeployTo}}.
 3. Choose {{control:deployToCloudflarePages}}, {{control:deployToNetlify}} or {{control:deployToAFolderOnThisMac}}. What the choice needs appears under it:
-   - For Cloudflare Pages, a row named **Account**.
+   - For Cloudflare Pages, a row named {{control:deployingPartAccountRow}}.
    - For Netlify, the same row, and a note about its free plan.
    - For a folder, a window for choosing it, the first time. The folder's location then shows beside {{control:deployingPartFolderField}}, with a {{control:deployingPartChooseFolderButton}} button.
 
@@ -67,7 +67,7 @@ The {{control:newCourseOrClub}} sheet has the same choices of place, without the
 
 Under {{control:deployingPartAlsoDeployTo}} there is one switch for each place other than the one you chose above. Most teachers leave them off.
 
-1. Turn on a switch. What that place needs appears under it: the **Account** row for Cloudflare Pages or Netlify, or the folder.
+1. Turn on a switch. What that place needs appears under it: the {{control:deployingPartAccountRow}} row for Cloudflare Pages or Netlify, or the folder.
 2. For a folder, choose it.
 
 A deploy then sends the website to each place, one after another. If one of them cannot be reached, the others still receive it. The finished deploy lists each place that received the website.

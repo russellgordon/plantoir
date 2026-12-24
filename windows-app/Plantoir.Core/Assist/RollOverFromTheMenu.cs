@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Assist;
@@ -26,19 +25,13 @@ public static class RollOverFromTheMenu
     /// <summary>What the dialog says about the website (<c>rollOverSheet.websites</c>).</summary>
     public enum Website
     {
-        /// <summary>A marker of a host the course deploys to now is on disk (#960): the question, nothing chosen.</summary>
+        /// <summary>A marker of a host the course deploys to now is on disk (#960): the question, nothing
+        /// chosen. Also when no marker is there but the next deploy would go on with an old Cloudflare website by its name (#915).</summary>
         Asked,
         /// <summary>No marker, and a web host: no website yet. No question; "new".</summary>
         NotDeployedYet,
         /// <summary>No marker, and folders only: nothing to keep or replace. No question; "same".</summary>
         DeploysToAFolder,
-        /// <summary>
-        /// Cloudflare, and a record the section keeps there already holds the
-        /// name a new website started this calendar year would get (the mac's
-        /// implementation review's W1; the deploy path's fix is #915). No
-        /// question; "same", and the dialog, the plan and the finished line say why.
-        /// </summary>
-        ANewWebsiteWouldReuseItsAddress,
     }
 
     /// <summary>The answer that keeps last year's website, as the call spells it.</summary>
@@ -49,13 +42,17 @@ public static class RollOverFromTheMenu
 
     // ---- The rule ---------------------------------------------------------------
 
-    /// <summary>The rule, over its three facts. A website a new one would replace comes first.</summary>
-    public static Website WebsiteFor(bool sectionIsPinned, bool hasAHostedDestination, bool aNewWebsiteWouldReuseItsAddress)
+    /// <summary>
+    /// The rule, over its four facts. With no marker, a new website whose name
+    /// is taken and no other name waiting would be an old website after all, so
+    /// the question is asked there too (#915).
+    /// </summary>
+    public static Website WebsiteFor(bool sectionIsPinned, bool hasAHostedDestination, bool aNewWebsiteWouldReuseItsAddress, bool aNewNameIsWaiting)
     {
-        if (aNewWebsiteWouldReuseItsAddress) return Website.ANewWebsiteWouldReuseItsAddress;
         if (sectionIsPinned) return Website.Asked;
-        if (hasAHostedDestination) return Website.NotDeployedYet;
-        return Website.DeploysToAFolder;
+        if (!hasAHostedDestination) return Website.DeploysToAFolder;
+        if (aNewWebsiteWouldReuseItsAddress && !aNewNameIsWaiting) return Website.Asked;
+        return Website.NotDeployedYet;
     }
 
     /// <summary>
@@ -67,18 +64,11 @@ public static class RollOverFromTheMenu
     /// </summary>
     public static Website WebsiteFor(string workingFolder, Course course, int section, int year)
     {
-        bool hosted = false;
-        bool onCloudflare = false;
-        foreach (var destination in course.Configuration.AllDeployDestinations)
-        {
-            if (destination.Type == "local_folder") continue;
-            hosted = true;
-            if (destination.Type == "cloudflare_pages") onCloudflare = true;
-        }
-        bool wouldReuse = false;
-        if (onCloudflare)
-            wouldReuse = ANewWebsiteWouldReuseItsAddress(CloudflareNamesKept(course, section), course.Code, section, year);
-        return WebsiteFor(SectionIsPinned(workingFolder, course, section), hosted, wouldReuse);
+        return WebsiteFor(
+            SectionIsPinned(workingFolder, course, section),
+            hasAHostedDestination: !DeploysOnlyToAFolder(course),
+            aNewWebsiteWouldReuseItsAddress: WordQuestion(course, section, year) is not null,
+            aNewNameIsWaiting: RollOverAddressWord.ANewNameIsWaiting(course.DirectoryPath, section, CloudflareRecordsKept(course, section)));
     }
 
     /// <summary>
@@ -97,6 +87,16 @@ public static class RollOverFromTheMenu
             if (destination.Type != "local_folder") return false;
         }
         return true;
+    }
+
+    /// <summary>Whether one of the course's websites is on Cloudflare.</summary>
+    public static bool DeploysToCloudflare(Course course)
+    {
+        foreach (var destination in course.Configuration.AllDeployDestinations)
+        {
+            if (destination.Type == "cloudflare_pages") return true;
+        }
+        return false;
     }
 
     // ---- Cloudflare's name (cloudflareAddressReuse) -----------------------------
@@ -147,41 +147,50 @@ public static class RollOverFromTheMenu
     }
 
     /// <summary>
-    /// The <c>name</c> in each of this section's Cloudflare records: the one
-    /// deploying reads (<c>.cloudflare_sites/section&lt;N&gt;.json</c>) and
+    /// Each of this section's Cloudflare records that names a website: the one
+    /// deploying reads (<c>.cloudflare_sites/section&lt;N&gt;.json</c>), then
     /// every one a rollover set aside beside it
-    /// (<c>section&lt;N&gt;.previous-&lt;stamp&gt;.json</c>). A record that
-    /// cannot be read gives no name.
+    /// (<c>section&lt;N&gt;.previous-&lt;stamp&gt;.json</c>), the newest first.
+    /// A record that cannot be read is left out.
     /// </summary>
-    public static List<string> CloudflareNamesKept(Course course, int section)
+    public static List<RollOverAddressWord.Kept> CloudflareRecordsKept(Course course, int section)
     {
-        var names = new List<string>();
+        var records = new List<RollOverAddressWord.Kept>();
         string folder = Path.Combine(course.DirectoryPath, ".cloudflare_sites");
         string[] entries;
         try { entries = Directory.Exists(folder) ? Directory.GetFiles(folder) : Array.Empty<string>(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return names; }
-        string current = $"section{section}.json";
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return records; }
+        var setAside = new List<string>();
         string setAsidePrefix = $"section{section}.previous-";
         foreach (string entry in entries)
         {
             string fileName = Path.GetFileName(entry);
-            bool isCurrent = string.Equals(fileName, current, StringComparison.OrdinalIgnoreCase);
-            bool isSetAside = fileName.StartsWith(setAsidePrefix, StringComparison.OrdinalIgnoreCase)
-                              && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
-            if (!isCurrent && !isSetAside) continue;
-            try
-            {
-                if (JsonNode.Parse(File.ReadAllText(entry)) is JsonObject record
-                    && record["name"] is JsonValue value && value.TryGetValue(out string? name)
-                    && !string.IsNullOrEmpty(name))
-                    names.Add(name);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-            {
-                // A record that cannot be read gives no name.
-            }
+            if (fileName.StartsWith(setAsidePrefix, StringComparison.OrdinalIgnoreCase)
+                && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) setAside.Add(entry);
         }
-        return names;
+        // The stamp in the name is a date and a time, so the last by name is the newest.
+        setAside.Sort((one, other) => string.CompareOrdinal(Path.GetFileName(other), Path.GetFileName(one)));
+        setAside.Insert(0, Path.Combine(folder, $"section{section}.json"));
+        foreach (string place in setAside)
+        {
+            if (RollOverAddressWord.RecordAt(place) is { } record) records.Add(record);
+        }
+        return records;
+    }
+
+    /// <summary>
+    /// The word asked for under A new address (#915): only on Cloudflare, and
+    /// only when the new website would otherwise have an old one's address;
+    /// null when it needs none.
+    /// </summary>
+    public static RollOverAddressWord.Question? WordQuestion(Course course, int section, int year)
+    {
+        if (!DeploysToCloudflare(course)) return null;
+        var records = CloudflareRecordsKept(course, section);
+        var names = new List<string>();
+        foreach (var record in records) names.Add(record.Name);
+        if (!ANewWebsiteWouldReuseItsAddress(names, course.Code, section, year)) return null;
+        return new RollOverAddressWord.Question(records, CloudflareNameStem(course.Code, section, year));
     }
 
     // ---- What the dialog sends, says and leaves on the trail ---------------------
@@ -213,7 +222,6 @@ public static class RollOverFromTheMenu
     {
         Website.Asked => sent == StartANewWebsite ? "website: new" : "website: kept",
         Website.NotDeployedYet => "website: not deployed yet",
-        Website.DeploysToAFolder => "website: deploys to a folder",
-        _ => "website: kept, a new one would have the same address",
+        _ => "website: deploys to a folder",
     };
 }

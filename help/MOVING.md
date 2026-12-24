@@ -56,13 +56,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 |---|---|---|---|---|
 | `handouts-with-assistant` | opening | An outside assistant can make |  | 4 |
 
-## #870
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `deploy-failed` | A folder Plantoir could not open | A sheet says the section | rulings 209.23 and 211.3; on `issue/209-p9-870`; the Windows steps are in `drafts-windows/deploy-failed.md` | 211 |
-| `preview` | If it does not work | A sheet says the section | ruling 211.4: a preview stops too; not built yet | 211 |
-
 ## #884
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -146,8 +139,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `share-plan` | Stop a share that is still running | If you stop a share, |  | 4 |
-| `quitting` | Two or more kinds of work | (list item) Unit plans being shared: | ruling 211.2: near the end of a share its row says Plantoir finishes it the next time it opens; today the list is refused then | 211 |
-| `quitting` | One kind of work | (list item) Sharing the plans: they stay | ruling 209.12: Plantoir finishes sharing them the next time it opens; not in the contract on `int/71-twelfth-window` yet | 211 |
 
 ## #1001
 
@@ -166,20 +157,8 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
-| `right-click-menus` | An item that is missing | A row's menu works the |  | 2 |
-| `right-click-menus` | If it does not work | An item is not in |  | 2 |
-| `reference-groups` | Select a group | A group has a row | rulings 210 and 211.1; on `issue/209-p7-menus`, which edits this page too: keep this text, and swap the Course menu wording for `{{menu:courseRenameGroup}}` and `{{menu:courseRemoveGroup}}` (PENDING-IDS) | 211 |
-| `reference-groups` | Rename a group | (steps) In the sidebar, select the |  | 211 |
-| `reference-groups` | Remove a group | In the sidebar, select the |  | 211 |
-| `reference-groups` | If it does not work | Remove Group is greyed in | and the two items beside it: Move to Group, Rename Group | 211 |
-| `right-click-menus` | A course kept for reference | A group in Reference Courses | rulings 210 and 211.1; a group's row menu now leaves out what cannot be used | 211 |
-| `school-year` | If it does not work | Set School Year… is greyed. | ruling 211.1: greyed with a group selected | 211 |
 | `reference-groups` | Rename a group | (not written yet) | ruling 213.8: Return on a selected group opens Rename Group (F2 on Windows); write it when the code merges | 211 |
 | `reference-groups` | Remove a group | (not written yet) | ruling 213.9: the − button removes the selected group, as the menu does; write it when the code merges | 211 |
-| `right-click-menus` | An item that is missing | A row's menu works the | `issue/209-p7-menus-win`: no longer in a Mac run, since Windows row menus leave items out too and carry no reason lines; `drafts-windows/right-click-menus.md` | 211 |
-| `revise-with` | While the session is open | (list) In the menu bar, every | `issue/209-p7-menus` and `issue/209-p7-menus-win`, rulings 209.17 to 209.19: greyed in the menu bar with no reason line anywhere, left out of a row's menu; Rebuild Preview grey for the section while the assistant deploys it (on Windows a deploy by another program greys it for every section of the course: a line for a Windows draft) | 211 |
-| `revise-with` | If it does not work | The items are greyed. | `issue/209-p7-menus-win`: no menu shows a reason line | 211 |
-| `preview` | If it does not work | Rebuild Preview is greyed. | #1014 and #1152, ruling 209.19; `issue/209-p7-menus` edits this list too, with the same sentence | 211 |
 
 ## #1060
 
@@ -247,12 +226,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `schedule-deploy` | If it does not work | A sentence takes the place | batch/win-3d-5: a missing account or token refuses the schedule | 7 |
 | `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
 | `share-plan` | Before you start | Your Cloudflare Account ID. Choose |  | 4 |
-
-## #1151
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `make-room` | Steps | (steps 5 and 6) Press Continue. The sheet shows |  | 8 |
 
 ## #1153
 

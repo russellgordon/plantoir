@@ -257,6 +257,9 @@ public sealed partial class SectionDetailView : UserControl
         _course = course;
         _sectionNumber = sectionNumber;
         _leasesRedraw = new RedrawOnce(draw => DispatcherQueue?.TryEnqueue(() => draw()) ?? false, DrawWhatTheLeasesHold);
+        // #828: the pointer reaching Deploy has the leases looked at again. The
+        // frame's, since a greyed button hears no pointer.
+        DeployFrame.PointerEntered += (_, _) => LeaseWatcher.LookAgain();
         _folderThisSectionRegisteredIn = window.Workspace.WorkspacePath;
         // On the interface thread, so a run made here binds its runner to it.
         _deployRun = SectionRuns.Deploy(_folderThisSectionRegisteredIn, course.Code, sectionNumber);
@@ -326,6 +329,9 @@ public sealed partial class SectionDetailView : UserControl
                 ReadTheProblems();
                 ReadTheHiddenPages();
             }
+            // #870: a preview that stopped at a folder it could not open says which.
+            if (args.PropertyName == nameof(_previewRunner.IsRunning) && !_previewRunner.IsRunning)
+                _ = SayAFolderThatCouldNotBeOpenedAsync();
         };
         // The section's deploy run is SHARED (#728), so it is hooked on Loaded
         // and let go on Unloaded (OnLoaded / OnUnloaded): a view taken off
@@ -434,6 +440,12 @@ public sealed partial class SectionDetailView : UserControl
         // a drive coming or going has it looked at. Static, so let go on Unloaded.
         DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
         DeployFolders.Looks.Changed += OnDeployFoldersLookedAt;
+        // #1129: an account or a token given, changed or turned away greys or
+        // ungreys Deploy. Static, so let go on Unloaded.
+        DeployTokenStates.Shared.Changed -= OnDeployAccountsChanged;
+        DeployTokenStates.Shared.Changed += OnDeployAccountsChanged;
+        AppSettings.CloudflareAccountIdChanged -= OnDeployAccountsChanged;
+        AppSettings.CloudflareAccountIdChanged += OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
         Services.DriveChanges.Changed += LookAtTheDeployFolders;
         LookAtTheDeployFolders();
@@ -442,6 +454,7 @@ public sealed partial class SectionDetailView : UserControl
         ReadTheProblems();
         RefreshChrome();
         TakeAnythingTheScheduledDeployFound();
+        _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: a deploy that ended with nobody here
         ReadTheHiddenPages();
     }
 
@@ -479,6 +492,8 @@ public sealed partial class SectionDetailView : UserControl
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
+        DeployTokenStates.Shared.Changed -= OnDeployAccountsChanged;
+        AppSettings.CloudflareAccountIdChanged -= OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
@@ -505,6 +520,72 @@ public sealed partial class SectionDetailView : UserControl
         if (!_isTornDown) RefreshChrome();
     });
 
+    // ---- What a deploy needs from Settings (#1129) --------------------------
+
+    private void OnDeployAccountsChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!_isTornDown) RefreshChrome();
+    });
+
+    /// <summary>What a deploy pressed now would be short of: the one rule, on the SAVED destinations and the last answers kept.</summary>
+    private static DeployAccountNeed? AccountNeedOf(Course course, AppSettings settings) =>
+        DeployAccountNeed.First(course.Configuration.SavedDeployDestinations, settings.CloudflareAccountId, DeployTokenStates.Shared.Tokens);
+
+    private bool _isReadingTheTokens;
+
+    /// <summary>
+    /// Asks the token store what it holds. BEFORE a deploy asks whether the
+    /// course is free, never after: nothing may wait between that answer and
+    /// the deploy's claim. A course that deploys only to folders asks nothing.
+    /// </summary>
+    private async Task ReadTheTokenStoreAsync()
+    {
+        if (_window.Workspace.WorkspacePath is not { } folder) return;
+        if (DeployTokenStates.ServicesOf(_course.Configuration.SavedDeployDestinations) is { Count: > 0 } services)
+            await DeployTokenStates.Shared.ReadAsync(folder, services);
+    }
+
+    /// <summary>The three banners a deploy's account and address have.</summary>
+    private void ShowWhatADeployNeeds(DeployAccountNeed? need)
+    {
+        if (ReferenceCourse.IsKeptForReference(_course)) need = null;
+        DeployAccountOpenSettings.Content = DeployTokenEndOpenSettings.Content = DeployTokenWording.OpenSettingsButton;
+        CustomAddressOpenCourseSettings.Content = DeployAccountWording.CustomAddressButton;
+        ShowNotice(DeployAccountNotice, need?.Title, need?.Message);
+
+        // Not beside a banner that already asks for Cloudflare's token.
+        var saved = _course.Configuration.AsSavedToRead();
+        bool warns = !ReferenceCourse.IsKeptForReference(_course)
+                     && need?.Destination != DeployTokenDestination.Cloudflare
+                     && saved.AllDeployDestinations.Any(destination => destination.Type == "cloudflare_pages");
+        ShowNotice(DeployTokenEndNotice, null, warns
+            ? DeployTokenWording.DeployScreenWarning(_window.Workspace.Settings.CloudflareTokenEndsOn, DateTimeOffset.Now, TimeZoneInfo.Local)
+            : null);
+
+        bool wrongAddress = !ReferenceCourse.IsKeptForReference(_course)
+                            && DeployAccountWording.HasACustomAddressThatIsNotValid(saved, _course, _sectionNumber);
+        ShowNotice(CustomAddressNotice,
+            wrongAddress ? DeployAccountWording.CustomAddressTitleFor(ReferenceCourse.ShownCode(_course), _sectionNumber) : null,
+            wrongAddress ? DeployAccountWording.CustomAddressMessage : null);
+    }
+
+    /// <summary>Shown while there is something to say. Closed and opened again for new words, so a screen reader hears them.</summary>
+    private static void ShowNotice(InfoBar notice, string? title, string? message)
+    {
+        bool says = title is not null || message is not null;
+        if (notice.IsOpen == says && (!says || (notice.Title == (title ?? "") && notice.Message == (message ?? "")))) return;
+        notice.IsOpen = false;
+        if (!says) return;
+        notice.Title = title ?? "";
+        notice.Message = message ?? "";
+        notice.IsOpen = true;
+    }
+
+    private void OpenDeployingSettings_Click(object sender, RoutedEventArgs e) => SettingsWindow.Show(SettingsSection.Deploying);
+
+    private void CustomAddressOpenCourseSettings_Click(object sender, RoutedEventArgs e) =>
+        _window.OpenCourseSettings(_course.Code, _sectionNumber);
+
     // ---- The section's deploy, shared (#728) ------------------------------
 
     private void OnDeployRunnerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -528,6 +609,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             TakeWhatTheDeployLeft();
             ReadTheOfferAgain();   // #889 offeredWhen: a deploy ends
+            _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870
         }
         RefreshChrome();
     }
@@ -549,6 +631,58 @@ public sealed partial class SectionDetailView : UserControl
         ReadTheHiddenPages();
         ReadTheProblems();
         _deployRun.NoteEndingShown();
+    }
+
+    // ---- A folder of the course that could not be opened (#870) -----------
+
+    /// <summary>The start of the preview whose folder this view has put in front of the teacher.</summary>
+    private DateTime? _previewWhoseFolderWasSaid;
+
+    /// <summary>True while this view waits for the window's one dialog slot, or has the folder's dialog up in it.</summary>
+    private bool _isSayingAFolder;
+
+    /// <summary>The folder this view's last preview stopped at, until its dialog has been shown.</summary>
+    private CourseFolderNotOpened? ThePreviewsFolderToShow() =>
+        _previewRunner.StartedAt == _previewWhoseFolderWasSaid ? null : CourseFolderNotOpened.Reading(_previewRunner);
+
+    /// <summary>
+    /// Says which of the course's folders a preview or a deploy stopped at
+    /// (<c>folderNotOpened.sheet</c>): once each, when no other dialog holds
+    /// the window's one slot. A deploy's is kept by the section's run and
+    /// marked before it is shown, so of two windows on the section one says
+    /// it; a preview's is this view's own, as its runner is.
+    /// </summary>
+    private async Task SayAFolderThatCouldNotBeOpenedAsync()
+    {
+        if (_isSayingAFolder) return;
+        _isSayingAFolder = true;
+        try
+        {
+            while (!_isTornDown && (ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not null)
+            {
+                await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
+                if (_isTornDown || !IsLoaded) return;
+                // Read again: another window may have said it, or a new run begun, while this one waited.
+                bool isThePreviews = ThePreviewsFolderToShow() is not null;
+                if ((ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not { } found) return;
+                DateTime? saidBefore = _previewWhoseFolderWasSaid;
+                if (isThePreviews) _previewWhoseFolderWasSaid = _previewRunner.StartedAt;
+                else _deployRun.NoteFolderNotOpenedShown();
+
+                if (await ShowDialogSafelyAsync(CourseFolderNotOpenedDialog.Make(
+                        found, ReferenceCourse.ShownCode(_course), _course.DirectoryPath)) is not null) continue;
+
+                // Another dialog took the slot first: it waits its turn again,
+                // or, with nothing up, for the next time this page is asked.
+                if (isThePreviews) _previewWhoseFolderWasSaid = saidBefore;
+                else _deployRun.NoteFolderNotOpenedShown(shown: false);
+                if (!DialogGate.IsOpen(EffectiveXamlRoot)) return;
+            }
+        }
+        finally
+        {
+            _isSayingAFolder = false;
+        }
     }
 
     // ---- The " — Edited" marker -------------------------------------------
@@ -573,6 +707,7 @@ public sealed partial class SectionDetailView : UserControl
         // process is deploying the course (LeaseWatcher looks again too).
         ReadTheHiddenPages();
         RefreshReview();
+        _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: one that could not be shown before
     }
 
     /// <summary>
@@ -733,6 +868,11 @@ public sealed partial class SectionDetailView : UserControl
         // Another program's deploy greys Preview with its own reason (#1152).
         bool deployingElsewhere = _window.Workspace.WorkspacePath is { } deployedIn &&
                                   CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);
+        // Deploy greys for whatever would refuse its press (#828): another
+        // program's build, deploy, preview or copy, by the last look.
+        DeployHold heldElsewhere = _window.Workspace.WorkspacePath is { } heldIn
+                                       ? LeaseWatcher.HoldOn(heldIn, _course.Code)
+                                       : DeployHold.Nothing;
         // Deploying WHILE a preview runs is allowed (parity with the mac,
         // commit "Allow Deploy button to stop active preview before
         // publishing"): Deploy_Click stops the preview itself and waits for
@@ -758,8 +898,14 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,
-                                           DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations));
+        // A press is seen at once: asking the token store starts a program.
+        DeployRing.IsActive = _isReadingTheTokens;
+        DeployRing.Visibility = _isReadingTheTokens ? Visibility.Visible : Visibility.Collapsed;
+        DeployIcon.Visibility = _isReadingTheTokens ? Visibility.Collapsed : Visibility.Visible;
+        var accountNeed = AccountNeedOf(_course, _window.Workspace.Settings);
+        ShowWhatADeployNeeds(accountNeed);
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
+                                           DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployFrame, deploy.Tip);
 
@@ -1363,13 +1509,13 @@ public sealed partial class SectionDetailView : UserControl
                     Content = new TextBlock { Text = said, TextWrapping = TextWrapping.Wrap },
                     CloseButtonText = "OK",
                 });
-            if (outcome is TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept kept)
+            if (outcome is TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange landed)
             {
-                var alert = TodaysClassOnTheFrontPage.KeptAlertFor(offer, kept);
+                var alert = TodaysClassOnTheFrontPage.AnotherChangeAlertFor(offer, landed, noun, ReferenceCourse.ShownCode(_course), _sectionNumber);
                 await alert.PressedAsync(await ShowAlertAsync(alert.Shows), ShowAlertAsync, FolderActions.OpenFolder);
             }
             // The page shows the class either way.
-            return outcome is TodaysClassOnTheFrontPage.Outcome.Written or TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept;
+            return outcome is TodaysClassOnTheFrontPage.Outcome.Written or TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange;
         }
         catch (Exception ex) { App.LogDiagnostic($"Today's class: {ex.Message}"); return false; }
     }
@@ -2165,8 +2311,8 @@ public sealed partial class SectionDetailView : UserControl
         // so whatever this view still holds is let go of first (873-9d3f).
         _buildWork?.Dispose();
         _previewWork?.Dispose();
-        _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
-        _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing);
+        _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
+        _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing, _sectionNumber, ownLease.Port);
         declinedBy = DeclinedAfterTaking(workspacePath, _buildWork.Claim, asked);
         return declinedBy is null;
     }
@@ -2761,7 +2907,7 @@ public sealed partial class SectionDetailView : UserControl
         if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null) is not null) return true;
         if (SavedSettings.Read(_course) is not { } saved) return true;
         return MultiDestinationDeployRunner.RefusalReason(saved.Configuration.AllDeployDestinations,
-                   _window.Workspace.Settings.CloudflareAccountId.Trim()) is not null;
+                   _window.Workspace.Settings.CloudflareAccountId.Trim(), DeployTokenStates.Shared.Tokens) is not null;
     }
 
     // From the moment the question is put until it is answered, a second
@@ -2785,6 +2931,8 @@ public sealed partial class SectionDetailView : UserControl
     /// </summary>
     internal async Task<LaterClassesAtADeploy> AskAboutClassesDatedLaterForTheAssistantAsync()
     {
+        // Before the look below, so a token found missing refuses before the question.
+        await ReadTheTokenStoreAsync();
         if (_deployRun.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
         if (DeployWillBeRefused()) return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
         return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
@@ -2984,6 +3132,21 @@ public sealed partial class SectionDetailView : UserControl
         bool ranTheRunner = false;
         try
         {
+            // The token store first (#1129): nothing below waits between
+            // "is the course free?" and this deploy's claim on it. Deploy is
+            // greyed meanwhile, so a second press cannot begin another.
+            if (_isReadingTheTokens) return outcomeMessage;
+            string? askedIn = _window.Workspace.WorkspacePath;
+            _isReadingTheTokens = true;
+            RefreshChrome();
+            try { await ReadTheTokenStoreAsync(); }
+            finally
+            {
+                _isReadingTheTokens = false;
+                if (!_isTornDown) RefreshChrome();
+            }
+            // The window moved to another working folder while the store answered.
+            if (_window.Workspace.WorkspacePath != askedIn) return outcomeMessage;
             // A deploy on its way in ANY view or window of this app: preparing
             // (press → RunAsync, row 318a — a second click there would race
             // the first's stop-preview-then-deploy sequence), running, the
@@ -3063,35 +3226,34 @@ public sealed partial class SectionDetailView : UserControl
             var destinations = saved.Configuration.AllDeployDestinations;
             string cloudflareAccount = _window.Workspace.Settings.CloudflareAccountId.Trim();
 
+            var tokens = DeployTokenStates.Shared.Tokens;
+
             // Refuses up front, against EVERY configured destination, rather
             // than discovering a missing credential halfway through a
             // redundancy run — exactly the surprise redundancy exists to
             // prevent (row 305's RefusalReason).
-            if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount) is { } problem)
+            if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount, tokens) is { } problem)
             {
-                // #739 (the mac's #668): on the trail by KIND when it is the
-                // Account ID's, the refusal every new course meets at its first
-                // deploy now that Cloudflare Pages is the default; never the ID.
-                if (PublishingDestinations.AccountIdRefusalTrailLine(destinations, cloudflareAccount) is { } line)
-                    ActivityTrail.Note(ActivityTrail.Event.DeployRefusedForTheCloudflareAccountId, line,
-                                       _course.Code, _sectionNumber);
-                // The Account ID is put right in File ▸ Settings ▸ Deploying,
-                // so its refusal offers the way there; a folder's is put right
-                // in the course's own settings and does not. OK stays the
-                // default button. Settings is a window of its own, not a second
-                // dialog, and is opened from the answer after this one has
-                // closed, so nothing here outlives a rebuilt view.
-                bool opensSettings = PublishingDestinations.DeployRefusalOpensSettings(problem, cloudflareAccount);
-                var problemDialog = new ContentDialog
+                // An account or a token (#1129): nothing pops up. The banner
+                // says it, Deploy is greyed, and the assistant hears the text.
+                var need = DeployAccountNeed.First(destinations, cloudflareAccount, tokens);
+                if (need is not null && problem == need.AsText)
+                {
+                    // On the trail by KIND when it is the Account ID's (#739); never the ID.
+                    if (!need.IsAboutTheToken
+                        && PublishingDestinations.AccountIdRefusalTrailLine(destinations, cloudflareAccount) is { } line)
+                        ActivityTrail.Note(ActivityTrail.Event.DeployRefusedForTheCloudflareAccountId, line,
+                                           _course.Code, _sectionNumber);
+                    return problem;
+                }
+                // A folder's is put right in the course's own settings.
+                await ShowDialogSafelyAsync(new ContentDialog
                 {
                     Title = "This section can't be deployed yet",
                     Content = problem,
-                    PrimaryButtonText = opensSettings ? "Open Settings…" : "",
                     CloseButtonText = "OK",
                     DefaultButton = ContentDialogButton.Close,
-                };
-                if (await ShowDialogSafelyAsync(problemDialog) == ContentDialogResult.Primary)
-                    SettingsWindow.Show(SettingsSection.Deploying);
+                });
                 return outcomeMessage;
             }
 
@@ -3126,8 +3288,8 @@ public sealed partial class SectionDetailView : UserControl
             // so no other program may be told this course is free while it
             // runs. Its own fields, not _buildWork — the stop below releases
             // the PREVIEW's build claim, which lives there.
-            deployBuild = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
-            deployPublish = WorkLease.Take(workspacePath, _course.Code, WorkLease.Publishing);
+            deployBuild = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
+            deployPublish = WorkLease.Take(workspacePath, _course.Code, WorkLease.Publishing, _sectionNumber);
             if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, deployBuild.Claim) is { } other)
             {
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
@@ -3220,10 +3382,11 @@ public sealed partial class SectionDetailView : UserControl
             // anywhere, so "did not finish" would name the upload - and a
             // build refused while the section was still being deployed is
             // said as itself (#467 / mac #439).
-            outcomeMessage = (MultiDestinationDeployRunner.AnswerWhenTheBuildDidNotFinish(
+            var result = MultiDestinationDeployRunner.AnswerWhenTheBuildDidNotFinish(
                                   _course.Code, _sectionNumber.ToString(), run.Runner.Legs.FirstOrDefault())
                               ?? MultiDestinationDeployRunner.Result(
-                                  _course.Code, _sectionNumber.ToString(), destinations.Count, run.Runner.CurrentOutcome)).Message;
+                                  _course.Code, _sectionNumber.ToString(), destinations.Count, run.Runner.CurrentOutcome);
+            outcomeMessage = result.Message;
             run.EndPublish();
 
             // What the build said about this course's folders, taken from the
@@ -3238,6 +3401,9 @@ public sealed partial class SectionDetailView : UserControl
             // (#728). NOT awaited: the assistant awaits DeployAsync for its
             // answer, and it must not wait on a teacher reading a dialog.
             run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>());
+            // A token turned away while the deploy ran is gone from the store:
+            // read again, not waited for, so the banner follows.
+            _ = DeployTokenStates.Shared.ReadAsync(workspacePath, DeployTokenStates.ServicesOf(destinations));
         }
         catch (Exception ex)
         {
@@ -3512,13 +3678,14 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (ReferenceCourse.IsKeptForReference(course)) return true;
         bool underWay = SectionDeployRun.UnderWay(SectionRuns.Deploy(folder, course.Code, section), folder, course.Code, section);
-        bool building = CourseActivity.IsBuildingElsewhere(folder, course.Code);
+        DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code);
         string? notReady = ToolchainReadiness.Refusal(folder);
         string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
         bool copying = SidebarPane.IsZipping(folder, course.Code);
         bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
-        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held,
-                                     DeployFolders.AllUsable(course.Configuration.SavedDeployDestinations)).Enabled;
+        return !SectionButtons.Deploy(underWay, heldElsewhere, notReady, held is not null, copying || undoing, course.Code, held,
+                                     DeployFolders.AllUsable(course.Configuration.SavedDeployDestinations),
+                                     AccountNeedOf(course, App.Settings)).Enabled;
     }
 
     /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now; false when it was greyed (nothing pressed).</summary>

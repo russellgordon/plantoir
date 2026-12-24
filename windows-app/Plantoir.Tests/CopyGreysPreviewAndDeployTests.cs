@@ -34,7 +34,7 @@ public sealed class CopyGreysPreviewAndDeployTests
         Assert.Equal(SectionButtons.PreviewOrdinaryHelp, preview.Tip);
         Assert.Equal("", preview.HelpText);
 
-        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false, copying: true, courseCode: "ICS3U");
+        var deploy = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false, copying: true, courseCode: "ICS3U");
         Assert.False(deploy.Enabled);
         Assert.Equal(SectionButtons.DeployOrdinaryHelp, deploy.Tip);
         Assert.Equal("", deploy.HelpText);
@@ -55,12 +55,12 @@ public sealed class CopyGreysPreviewAndDeployTests
         var preview = SectionButtons.Preview(running: false, busy: false, building: false, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
         Assert.True(preview.Enabled);
         Assert.Equal(SectionButtons.PreviewOrdinaryHelp, preview.Tip);
-        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
+        var deploy = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
         Assert.True(deploy.Enabled);
         Assert.Equal(SectionButtons.DeployOrdinaryHelp, deploy.Tip);
 
         // The reasons that already said why still say it while copying.
-        var renaming = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: false, copying: true, courseCode: "ICS3U");
+        var renaming = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: "not ready", renamingAFolder: false, copying: true, courseCode: "ICS3U");
         Assert.Equal("not ready", renaming.Tip);
     }
 
@@ -71,7 +71,7 @@ public sealed class CopyGreysPreviewAndDeployTests
     {
         string body = MethodBody(ViewText, "private void RefreshChrome(");
         Assert.Contains("bool copying = CourseIsBeingCopied;", body);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,", body);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,", body);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere)", body);
         // The one fact: this program's own mark (9d1), the mac's isBeingCopied.
         Assert.Contains("private bool CourseIsBeingCopied =>", ViewText);

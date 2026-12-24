@@ -18,6 +18,16 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
         }
     }
 
+    /// The deploy target this service is, as a course's settings name it.
+    nonisolated var deployTargetType: String {
+        switch self {
+        case .netlify:
+            return "netlify"
+        case .cloudflare:
+            return "cloudflare_pages"
+        }
+    }
+
     /// What the launcher's `--target` is given.
     nonisolated var launcherTarget: String {
         return rawValue
@@ -46,11 +56,19 @@ nonisolated struct DeployTokenAnswer: Equatable, Decodable {
     var problem: String?
     var unreachable: [String]
 
+    /// The class websites that gave no usable answer, beside the problem
+    /// `sitesNotChecked` only (#925).
+    var unchecked: [String] = []
+
     /// The answer word the app gives a launcher that could not be run, or
     /// answered in another shape (`answerShape.fields.answer`). The launcher
     /// never prints it; it has its own sentences, because nothing is known
     /// about the token then (review M2).
     nonisolated static let notAnsweredWord: String = "notAnswered"
+
+    /// The answer of `--token saved` when there is one (#1129): nobody was
+    /// asked whether it works.
+    nonisolated static let notCheckedWord: String = "notChecked"
 
     /// What such a launcher is read as: not answered, nothing saved.
     nonisolated static let notAnswered: DeployTokenAnswer = DeployTokenAnswer(
@@ -167,11 +185,18 @@ nonisolated enum DeployTokenEndReport {
 
     // MARK: - Functions
 
-    /// The last report in a stretch of output: `.some(nil)` for a token with
-    /// no end date, `.some(date)` for one, and nil when the output says
-    /// nothing in the marker's exact shape.
-    nonisolated static func endsOn(in text: String) -> String?? {
-        var found: String?? = nil
+    /// What a deploy's output said about the token's end date.
+    enum Said: Equatable {
+        /// The token ends then, or has no end date (nil).
+        case endsOn(String?)
+        /// The saved token was refused and cleared (#926).
+        case cleared
+    }
+
+    /// The last report in a stretch of output, or nil when it says nothing
+    /// in the marker's exact shape.
+    nonisolated static func said(in text: String) -> Said? {
+        var found: Said? = nil
         for line in text.split(separator: "\n") {
             guard let prefixRange = line.range(of: markerPrefix) else {
                 continue
@@ -184,11 +209,11 @@ nonisolated enum DeployTokenEndReport {
                 continue
             }
             if words[1] == "none" {
-                found = .some(nil)
-                continue
-            }
-            if DeployTokenEndDate.instant(from: words[1]) != nil {
-                found = .some(words[1])
+                found = .endsOn(nil)
+            } else if words[1] == "cleared" {
+                found = .cleared
+            } else if DeployTokenEndDate.instant(from: words[1]) != nil {
+                found = .endsOn(words[1])
             }
         }
         return found
@@ -197,11 +222,23 @@ nonisolated enum DeployTokenEndReport {
     /// Keeps what a stretch of a deploy's output said, if it said anything.
     /// `source` says which kind of deploy, for the trail.
     nonisolated static func remember(from text: String, source: Source) {
-        guard let said = endsOn(in: text) else {
+        guard let said = said(in: text) else {
             return
         }
         Task { @MainActor in
-            keep(endsOn: said, source: source, in: AppSettings.shared)
+            keep(said, source: source, in: AppSettings.shared)
+        }
+    }
+
+    /// Keeps a report. A cleared token takes its date with it, with no trail
+    /// line: there is no token left to have an end date (#926).
+    @MainActor
+    static func keep(_ said: Said, source: Source, in settings: AppSettings) {
+        switch said {
+        case .endsOn(let endsOn):
+            keep(endsOn: endsOn, source: source, in: settings)
+        case .cleared:
+            settings.cloudflareTokenEndsOn = ""
         }
     }
 

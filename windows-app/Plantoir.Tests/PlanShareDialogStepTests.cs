@@ -42,6 +42,18 @@ public sealed class PlanShareDialogStepTests
         Assert.Equal(PlanShareDialogStep.Closed, (Over with { Ending = PlanShareEnding.NotPutBack, HasNothingToTell = true }).Step);
     }
 
+    /// <summary>
+    /// Cancel asks only about a share (ruling 209.13), by the work the dialog
+    /// shows now; and what it says of one not put back follows the cause (209.24I).
+    /// </summary>
+    [Fact]
+    public void CancelAsksOnlyAboutAShare()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.Contains("if (_share.QuestionBeforeStopping is null || _stopAsking.PressCancel(", dialog);
+        Assert.Contains("cause: _share.WhyItIsNotPutBack)", dialog);
+    }
+
     /// <summary>The quit question takes a share's dialog down before it shows, and gives it back when the teacher keeps working.</summary>
     [Fact]
     public void TheShareGivesWayToTheQuitQuestion()
@@ -91,7 +103,7 @@ public sealed class PlanShareDialogStepTests
     public void ACoursesRowWearsTheWarningOfPlansStillOpen()
     {
         string pane = AppSource("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible", pane);
+        Assert.Contains("WarningVisibility => PlansStillOpen is not null ? Visibility.Visible", pane);
         Assert.Equal(2, Regex.Matches(pane, @"row\.PlansStillOpen = ").Count);
         Assert.Contains("PlanShareWatcher.Shared.Changed += RowWorkChanged;", AppSource("MainWindow.xaml.cs"));
         Assert.Contains("PlanShareWatcher.Shared.Changed -= RowWorkChanged;", AppSource("MainWindow.xaml.cs"));

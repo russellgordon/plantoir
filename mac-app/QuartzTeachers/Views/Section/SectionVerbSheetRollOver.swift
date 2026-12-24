@@ -57,23 +57,20 @@ extension SectionVerbSheet {
             Text(AssistWording.rolloverWebsiteQuestion(for: model.noun))
                 .fixedSize(horizontal: false, vertical: true)
             // In the question's own order: a new website, or the same one.
-            Picker("", selection: Binding(
-                get: { return model.rollOver.answer },
-                set: { chosen in model.rollOver.answer = chosen }
-            )) {
-                RollOverDomainStep.choice(
-                    AssistWording.menuRollOverNewWebsite, line: AssistWording.menuRollOverNewWebsiteLine
-                )
-                    .tag(Optional(RollOverFromTheMenu.Answer.startANewWebsite))
-                RollOverDomainStep.choice(
-                    AssistWording.menuRollOverKeepWebsite, line: AssistWording.menuRollOverKeepWebsiteLine(noun: model.noun)
-                )
-                    .tag(Optional(RollOverFromTheMenu.Answer.keepTheSameWebsite))
+            // The word's box sits under the choice it belongs to, so where a
+            // word is needed the choices are two groups of one.
+            if model.rollOver.word == nil {
+                rollOverChoices(RollOverFromTheMenu.Answer.newThenSame, identifier: "sectionVerbSheetRollOverWebsite")
+            } else {
+                rollOverChoices([.startANewWebsite], identifier: "sectionVerbSheetRollOverWebsite")
+                if model.rollOver.asksForAWord, let question = model.rollOver.word {
+                    RollOverAddressWordField(question: Binding(
+                        get: { return model.rollOver.word ?? question },
+                        set: { changed in model.rollOver.word = changed }
+                    ))
+                }
+                rollOverChoices([.keepTheSameWebsite], identifier: "sectionVerbSheetRollOverSameWebsite")
             }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-            .accessibilityLabel(Text(AccessibilityNames.rollOverWebsite))
-            .accessibilityIdentifier("sectionVerbSheetRollOverWebsite")
         case .notDeployedYet:
             Text(AssistWording.menuRollOverNotDeployedYet)
                 .foregroundStyle(.secondary)
@@ -84,11 +81,40 @@ extension SectionVerbSheet {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sectionVerbSheetRollOverNoQuestion")
-        case .aNewWebsiteWouldReuseItsAddress:
-            Text(AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetRollOverNoQuestion")
+        }
+    }
+
+    // MARK: - Functions
+
+    /// The website question's answers, as one radio group.
+    private func rollOverChoices(_ answers: [RollOverFromTheMenu.Answer], identifier: String) -> some View {
+        return Picker("", selection: Binding(
+            get: { return model.rollOver.answer },
+            set: { chosen in model.rollOver.answer = chosen }
+        )) {
+            ForEach(answers, id: \.self) { (answer: RollOverFromTheMenu.Answer) in
+                rollOverChoice(answer).tag(Optional(answer))
+            }
+        }
+        .pickerStyle(.radioGroup)
+        .labelsHidden()
+        // A group of one button is otherwise given one line, and loses its
+        // grey one.
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(Text(AccessibilityNames.rollOverWebsite))
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func rollOverChoice(_ answer: RollOverFromTheMenu.Answer) -> Text {
+        switch answer {
+        case .startANewWebsite:
+            return RollOverDomainStep.choice(
+                AssistWording.menuRollOverNewWebsite, line: AssistWording.menuRollOverNewWebsiteLine
+            )
+        case .keepTheSameWebsite:
+            return RollOverDomainStep.choice(
+                AssistWording.menuRollOverKeepWebsite, line: AssistWording.menuRollOverKeepWebsiteLine(noun: model.noun)
+            )
         }
     }
 }

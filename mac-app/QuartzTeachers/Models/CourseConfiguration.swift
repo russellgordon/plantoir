@@ -19,6 +19,10 @@ class CourseConfiguration {
     /// write merges against.
     private(set) var lastSavedData: Data
 
+    /// `lastSavedData` as last decoded for `savedCopy`, so a section's screen
+    /// asks for it at every redraw and it is decoded once per change (#1129).
+    @ObservationIgnored private var decodedCopy: (data: Data, copy: CourseConfiguration?)?
+
     // MARK: - Computed properties
 
     var courseCode: String {
@@ -1432,6 +1436,23 @@ class CourseConfiguration {
         return !domain.contains(" ") && domain.contains(".")
     }
 
+    /// Whether a custom domain this section has for a website the course
+    /// deploys to cannot be an address (ruling 209.4).
+    func hasACustomDomainThatCannotBeAnAddress(forSection sectionNumber: Int) -> Bool {
+        return firstDestinationWithAnImpossibleDomain(forSection: sectionNumber) != nil
+    }
+
+    /// The type of the first website whose custom domain cannot be an address.
+    func firstDestinationWithAnImpossibleDomain(forSection sectionNumber: Int) -> String? {
+        for destination in allDeployDestinations where destination.type != "local_folder" {
+            let domain: String = customDomain(forSection: sectionNumber, destinationType: destination.type)
+            if CourseConfiguration.customDomainIsMarked(typed: domain, editHasEnded: true) {
+                return destination.type
+            }
+        }
+        return nil
+    }
+
     /// Whether the custom domain box is marked with this in it: once the edit
     /// has ended, whatever cannot be an address; while typing, only a space,
     /// which no address has (`customDomainAtTheEndOfAnEdit.markedCases`).
@@ -2221,11 +2242,23 @@ class CourseConfiguration {
     /// Where the course publishes as this copy last read or wrote the file,
     /// or nil when there is no such file content (a copy made in memory).
     var savedDeployDestinations: [DeployDestination]? {
-        guard let saved = CourseConfiguration.decodedDictionary(lastSavedData) else {
-            return nil
+        return savedCopy?.allDeployDestinations
+    }
+
+    /// The settings file as this copy last read or wrote it, to be read and
+    /// never changed; nil when there is no such file content. The same object
+    /// until `lastSavedData` changes.
+    var savedCopy: CourseConfiguration? {
+        let data: Data = lastSavedData
+        if let decodedCopy, decodedCopy.data == data {
+            return decodedCopy.copy
         }
-        let savedCopy: CourseConfiguration = CourseConfiguration(values: saved, lastSavedData: lastSavedData)
-        return savedCopy.allDeployDestinations
+        var copy: CourseConfiguration? = nil
+        if let saved = CourseConfiguration.decodedDictionary(data) {
+            copy = CourseConfiguration(values: saved, lastSavedData: data)
+        }
+        decodedCopy = (data: data, copy: copy)
+        return copy
     }
 
     /// True when the in-memory values differ from what was last saved.

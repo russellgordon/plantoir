@@ -913,10 +913,7 @@ final class ScheduledDeployTests: XCTestCase {
             cloudflareAccountID: ""
         )
         let text: String = try XCTUnwrap(problem)
-        XCTAssertTrue(text.contains("Cloudflare Pages"))
-        XCTAssertTrue(text.contains("Account ID"))
-        XCTAssertTrue(text.contains("Plantoir ▸ Settings ▸ Deploying"), text)
-        XCTAssertFalse(text.contains("this course’s settings"), text)
+        XCTAssertEqual(text, "Plantoir needs your Cloudflare Account ID to deploy. Add it in Settings.")
     }
 
     /// #534: both Cloudflare refusals name Settings, where the Account ID is
@@ -928,9 +925,9 @@ final class ScheduledDeployTests: XCTestCase {
         try prepare()
         let course: Course = try makeCourse(deployTarget: "cloudflare_pages")
         let additional: String = ScheduledDeployRefusal
-            .additionalCloudflareAccountMissing(problem: "Paste your Cloudflare Account ID.")
+            .additionalCloudflareAccountMissing(need: DeployAccountNeed(kind: .accountIDMissing, destination: .cloudflare))
             .sentence(course: course, section: 1)
-        XCTAssertTrue(additional.contains("Plantoir ▸ Settings ▸ Deploying"), additional)
+        XCTAssertTrue(additional.contains("Add it in Settings."), additional)
         XCTAssertFalse(additional.contains("this course’s settings"), additional)
 
         let folderClause: String = ScheduledDeployRefusal.deployFolderNeedsAttention(problem: "x").reasonClause

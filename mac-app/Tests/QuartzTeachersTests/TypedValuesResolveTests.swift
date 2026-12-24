@@ -132,14 +132,19 @@ final class TypedValuesResolveTests: XCTestCase {
     }
 
     func shown<Page: View>(_ page: Page) -> NSWindow {
-        let size: NSSize = NSSize(width: 900, height: 5000)
+        return window(showing: page.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+    }
+
+    /// The page as it is, its Advanced opened and closed as the app does.
+    func window<Page: View>(showing page: Page, height: CGFloat = 5000) -> NSWindow {
+        let size: NSSize = NSSize(width: 900, height: height)
         let window: NSWindow = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
             backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
-        window.contentView = NSHostingView(rootView: page.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+        window.contentView = NSHostingView(rootView: page)
         window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
         window.orderFrontRegardless()
         return window
@@ -378,16 +383,270 @@ final class TypedValuesResolveTests: XCTestCase {
         let cases: [[String: Any]] = try XCTUnwrap(try domainRule()["markedCases"] as? [[String: Any]])
         XCTAssertFalse(cases.isEmpty)
         for one in cases {
-            let typed: String = try XCTUnwrap(one["typed"] as? String)
-            XCTAssertEqual(
-                CourseConfiguration.customDomainIsMarked(
-                    typed: typed, editHasEnded: try XCTUnwrap(one["editHasEnded"] as? Bool)
-                ),
-                try XCTUnwrap(one["marked"] as? Bool), typed
-            )
+            let found: String = one["found"] as? String ?? "old.school.ca"
+            var box: CustomDomainEntry = CustomDomainEntry()
+            var inTheBox: String = found
+            if let typed = one["typed"] as? String {
+                box.take(typed, setting: found)
+                inTheBox = typed
+            }
+            if try XCTUnwrap(one["editHasEnded"] as? Bool) {
+                box.editEnded()
+            }
+            let isMarked: Bool = try XCTUnwrap(one["marked"] as? Bool)
+            XCTAssertEqual(box.isMarked(setting: found), isMarked, "\(one)")
+            if isMarked {
+                XCTAssertEqual(box.shown(setting: found), inTheBox, "\(one)")
+            }
         }
         let wording: [String: Any] = try XCTUnwrap(try contract("shared-rules.json")["courseSettingsWording"] as? [String: Any])
         XCTAssertEqual(CourseSettingsWording.customDomainNotPossible, wording["customDomainNotPossible"] as? String)
+    }
+
+    /// Changed to another that cannot be an address, a found one is emptied,
+    /// so the same words typed again are typed, not found: they stay.
+    func testAFoundDomainTypedAgainAfterItWasEmptiedStaysMarked() {
+        var box: CustomDomainEntry = CustomDomainEntry()
+        box.take("my site", setting: "ics3u")
+        box.editEnded()
+        box.take("ics3u", setting: "")
+        box.editEnded()
+        XCTAssertEqual(box.shown(setting: ""), "ics3u")
+        XCTAssertTrue(box.isMarked(setting: ""))
+    }
+
+    /// When Advanced opens by itself for a stored domain that cannot be an
+    /// address, and that one the teacher closed is not opened again.
+    func testWhenAdvancedOpensByItself() throws {
+        let rule: [String: Any] = try XCTUnwrap(try domainRule()["advancedOpens"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for one in cases {
+            startAfresh()
+            let name: String = try XCTUnwrap(one["name"] as? String)
+            var sections: [String: Any] = [:]
+            for (section, domain) in try XCTUnwrap(one["domains"] as? [String: String]) {
+                sections["section" + section] = ["netlify": domain]
+            }
+            let course: Course = try makeCourse(with: ["deploy_target": "netlify", "custom_domains": ["sections": sections]])
+            for step in try XCTUnwrap(one["steps"] as? [[String: Any]]) {
+                if let section = step["shows"] as? Int {
+                    session.sectionIsShown(section, of: course.configuration)
+                } else {
+                    session.showsAdvancedSectionSettings = false
+                }
+                XCTAssertEqual(session.showsAdvancedSectionSettings, try XCTUnwrap(step["open"] as? Bool), "\(name): \(step)")
+            }
+        }
+    }
+
+    /// Ruling 209.4: Course Settings opened from the sidebar shows the mark
+    /// with nothing opened by the teacher, and Advanced closed stays closed
+    /// when the form is drawn again.
+    func testTheMarkIsSeenAsCourseSettingsOpens() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u"]]], "course_name": "Robotics",
+        ])
+        for isClosedByTheTeacher in [false, true] {
+            let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+            defer {
+                window.orderOut(nil)
+                window.close()
+            }
+            if isClosedByTheTeacher {
+                try await wait("the form is drawn", until: { return textField(holding: "Robotics", in: window) != nil })
+                XCTAssertFalse(session.showsAdvancedSectionSettings, "opened again over the teacher")
+                XCTAssertFalse(isMarked(in: window))
+            } else {
+                try await wait("the box is there", until: { return textField(holding: "ics3u", in: window) != nil })
+                try await wait("it is marked", until: { return isMarked(in: window) })
+                session.showsAdvancedSectionSettings = false
+                try await wait("Advanced closes", until: { return textField(holding: "ics3u", in: window) == nil })
+            }
+        }
+    }
+
+    /// Ruling 209.4: the banner's button opens Course Settings on its own
+    /// section, with the mark there. Going to the course later by the sidebar
+    /// is not sent to that section again.
+    func testTheBannersButtonOpensTheSectionItIsAbout() async throws {
+        _ = try makeCourse(with: [
+            "course_name": "Robotics", "deploy_target": "netlify", "section_numbers": [1, 2],
+            "custom_domains": ["sections": ["section2": ["netlify": "my-site"]]],
+        ])
+        try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.workspaceURL = root
+        model.reloadCourses()
+        let course: Course = try XCTUnwrap(model.courses.first)
+        XCTAssertEqual(course.configuration.sectionNumbers, [1, 2], "the premise")
+
+        model.openCourseSettings(courseCode: course.code, section: 2)
+        XCTAssertEqual(model.selection, SidebarSelection.course(course.code))
+        let window: NSWindow = window(showing: CourseDetailView(course: course).environment(model))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("section 2's box is there", until: { return textField(holding: "my-site", in: window) != nil })
+        try await wait("it is marked", until: { return isMarked(in: window) })
+        XCTAssertNil(model.takeTheSectionToOpenOn(courseCode: course.code), "kept for the next time")
+
+        let banner: String = try String(
+            contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(banner.contains("workspace.openCourseSettings(courseCode: course.code, section: sectionNumber)"))
+    }
+
+    /// Whether all of a real field is where the teacher can see it.
+    func isInView(_ field: NSTextField?, in window: NSWindow) -> Bool {
+        guard let field, let content = window.contentView else {
+            return false
+        }
+        let frame: NSRect = field.convert(field.bounds, to: content)
+        return field.visibleRect.height >= field.bounds.height && content.bounds.contains(frame)
+    }
+
+    func layOutAgain(_ window: NSWindow, height: CGFloat) {
+        window.setContentSize(NSSize(width: 900, height: height))
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+
+    /// The scroll view the settings form is in.
+    func formScroller(of field: NSTextField?) throws -> NSScrollView {
+        return try XCTUnwrap(field?.enclosingScrollView, "the form does not scroll")
+    }
+
+    /// Ruling 209.4, in a window of the ordinary height: opened by the banner,
+    /// the marked box is in view with nothing scrolled by the teacher; scrolled
+    /// away, it is never brought back. Opened from the sidebar, the page
+    /// starts at its top.
+    func testOnlyTheBannerBringsTheMarkedBoxIntoViewAndOnlyOnce() async throws {
+        for section in [1, 2] {
+            for isTheBanner in [true, false] {
+                startAfresh()
+                let what: String = "section \(section), by the " + (isTheBanner ? "banner" : "sidebar")
+                _ = try makeCourse(with: [
+                    "course_name": "Robotics", "deploy_target": "netlify", "section_numbers": [1, 2],
+                    "custom_domains": ["sections": ["section\(section)": ["netlify": "my-site"]]],
+                ])
+                try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+                let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+                model.workspaceURL = root
+                model.reloadCourses()
+                let course: Course = try XCTUnwrap(model.courses.first)
+                if isTheBanner {
+                    model.openCourseSettings(courseCode: course.code, section: section)
+                } else {
+                    model.selection = SidebarSelection.course(course.code)
+                }
+                let window: NSWindow = window(showing: CourseDetailView(course: course).environment(model), height: 720)
+                defer {
+                    window.orderOut(nil)
+                    window.close()
+                }
+                try await wait(what + ": the form is drawn", until: { return textField(holding: "Robotics", in: window) != nil })
+                if isTheBanner {
+                    try await wait(what + ": the marked box is in view", until: {
+                        return isInView(textField(holding: "my-site", in: window), in: window)
+                    })
+                    XCTAssertFalse(isInView(textField(holding: "Robotics", in: window), in: window), what + ": the premise, a page longer than the window")
+                    let scroller: NSScrollView = try formScroller(of: textField(holding: "my-site", in: window))
+                    scroller.contentView.scroll(to: .zero)
+                    scroller.reflectScrolledClipView(scroller.contentView)
+                }
+                // Laid out again, more than once, as a teacher at work would.
+                for height: CGFloat in [700, 740, 720] {
+                    layOutAgain(window, height: height)
+                }
+                XCTAssertTrue(isInView(textField(holding: "Robotics", in: window), in: window), what + ": the page was scrolled")
+            }
+        }
+    }
+
+    /// A found one changed, then another app chosen: the setting is emptied
+    /// with the keyboard still in the box. The first words typed again stay.
+    func testAFoundDomainEmptiedByLeavingPlantoirStaysWhenTypedAgain() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u"]]],
+        ])
+        let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try await type(
+            "my site", over: "ics3u", key: "custom_domains", in: window, autosave: session.autosave(for: course)
+        )
+        try await wait("the form has it", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "my site"
+        })
+        AppDelegate().applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification))
+        try await wait("the setting is emptied", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify").isEmpty
+        })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        editor.selectAll(nil)
+        editor.insertText("ics3u", replacementRange: editor.selectedRange())
+        try await wait("the form has the first words", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u"
+        })
+        window.makeFirstResponder(nil)
+        try await wait("the setting is empty again", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify").isEmpty
+        })
+        try await wait("the box is marked", until: { return isMarked(in: window) })
+        XCTAssertNotNil(textField(holding: "ics3u", in: window), "what was typed is gone")
+    }
+
+    /// Ruling 209.24D: a domain left half typed goes when Advanced is
+    /// closed, whether its edit had ended or not, with nothing written;
+    /// opened again, the box shows the setting.
+    func testClosingAdvancedDropsADomainLeftHalfTyped() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u.school.ca"]]],
+        ])
+        let bytesBefore: Data = try Data(contentsOf: course.configFileURL)
+        session.showsAdvancedSectionSettings = true
+        let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        for pressesReturn in [false, true] {
+            let editor: NSTextView = try await type(
+                "nowhere", over: "ics3u.school.ca", key: "custom_domains", in: window, autosave: autosave
+            )
+            try await wait("the form has it", until: {
+                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "nowhere"
+            })
+            if pressesReturn {
+                editor.insertNewline(nil)
+                try await wait("the box is marked", until: { return isMarked(in: window) })
+            }
+            session.showsAdvancedSectionSettings = false
+            try await wait("the box goes", until: { return textField(holding: "nowhere", in: window) == nil })
+            try await wait("its edit has ended", until: { return autosave.keysBeingTyped.isEmpty })
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "ics3u.school.ca")
+
+            session.showsAdvancedSectionSettings = true
+            try await wait("the box shows the setting", until: {
+                return textField(holding: "ics3u.school.ca", in: window) != nil
+            })
+            XCTAssertNil(textField(holding: "nowhere", in: window), "what was half typed came back")
+            XCTAssertFalse(isMarked(in: window))
+            XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore)
+            XCTAssertEqual(try stepCount(), 0)
+        }
     }
 
     /// The real domain field: what cannot be an address stays in the box,
@@ -441,8 +700,8 @@ final class TypedValuesResolveTests: XCTestCase {
     }
 
     /// A domain that cannot be an address, saved by a released version: the
-    /// real field shows it and opening the page, or going through the field,
-    /// writes nothing. Something impossible typed over it leaves the
+    /// real field shows it, marked from the start (ruling 209.4), and opening
+    /// the page, or going through the field, writes nothing and leaves it marked. Something impossible typed over it leaves the
     /// setting empty, never with the stored one back.
     func testAStoredImpossibleDomainIsNeverTheLastGoodOne() async throws {
         let course: Course = try makeCourse(with: [
@@ -457,6 +716,7 @@ final class TypedValuesResolveTests: XCTestCase {
         }
         let autosave: SettingsAutosave = session.autosave(for: course)
         try await wait("the field shows it", until: { return textField(holding: "ics3u", in: window) != nil })
+        try await wait("it is marked from the start", until: { return isMarked(in: window) })
         let field: NSTextField = try XCTUnwrap(textField(holding: "ics3u", in: window))
         XCTAssertTrue(window.makeFirstResponder(field))
         try await wait("the field has the keyboard", until: { return autosave.keysBeingTyped == ["custom_domains"] })
@@ -464,6 +724,7 @@ final class TypedValuesResolveTests: XCTestCase {
         try await wait("the field was left", until: { return autosave.keysBeingTyped.isEmpty })
         await autosave.untilEverythingIsWritten()
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore, "nothing was typed")
+        XCTAssertTrue(isMarked(in: window), "left as it was found, it is no longer marked")
         XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "ics3u")
 
         _ = try await type("my site", over: "ics3u", key: "custom_domains", in: window, autosave: autosave)

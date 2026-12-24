@@ -35,15 +35,19 @@ public static class BuildMachineLines
     /// to hand to <see cref="SectionProblems.NoteMarker"/>. Written on the
     /// trail by nobody here — the store writes "problems changed" when it
     /// reads the record the marker points at.</param>
+    /// <param name="FolderNotOpened">The course's folder the build stopped at
+    /// because it could not be opened (<c>PLANTOIR_FOLDER_NOT_OPENED:</c>, #870),
+    /// for the caller to keep: its words are said once the run has ended.</param>
     public sealed record Read(LinksChecklistMarker? Checklist, SiteHealthFinding? Finding, bool WasMachineLine,
-                              SectionProblemsMarker? Problems = null);
+                              SectionProblemsMarker? Problems = null, CourseFolderNotOpened? FolderNotOpened = null);
 
     /// <summary>The markers this helper writes on the trail itself, in the order it tries them.</summary>
     public static readonly IReadOnlyList<string> TrailMarkers = new[]
     {
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
         PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker,
-        BuildRepairReport.Marker, CloudflareProjectRemade.Marker,
+        BuildRepairReport.Marker, KeptDownloadsReport.Marker, SiteFilesReport.Marker,
+        CourseFolderNotOpened.Marker, CloudflareProjectRemade.Marker,
     };
 
     /// <summary>
@@ -122,12 +126,37 @@ public static class BuildMachineLines
             return new Read(null, null, true);
         }
 
+        // PLANTOIR_DOWNLOADED: (#936, the mac's #674): what the build's pages
+        // needed downloading for the first time, or why it stopped without it.
+        if (KeptDownloadsReport.Parse(line) is { } downloads)
+        {
+            downloads.Record(moment);
+            return new Read(null, null, true);
+        }
+
         // deploy.py's PLANTOIR_CLOUDFLARE_REMADE: (#395): a section's
         // Cloudflare project was gone and was made again.
         if (CloudflareProjectRemade.Parse(line) is { } remade)
         {
             ActivityTrail.Note(ActivityTrail.Event.CloudflareProjectMadeAgain, remade.TrailSentence, remade.Course, remade.Section, moment);
             return new Read(null, null, true);
+        }
+
+        // PLANTOIR_SITE_FILES: (#901, Windows #1157): how many course files the
+        // site leaves off, or a build stopped at the follow limit; written
+        // only when it is worth writing (siteFiles.marker.writtenWhen).
+        if (SiteFilesReport.Parse(line) is { } siteFiles)
+        {
+            siteFiles.Record(moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_FOLDER_NOT_OPENED: (#870): the build stopped, before it
+        // changed anything, at a folder of the course it could not open.
+        if (CourseFolderNotOpened.Parse(line) is { } folder)
+        {
+            folder.Record(moment);
+            return new Read(null, null, true, FolderNotOpened: folder);
         }
 
         if (SiteHealthFinding.Parse(line) is { } finding)

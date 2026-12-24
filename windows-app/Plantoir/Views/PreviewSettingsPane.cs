@@ -62,7 +62,7 @@ public sealed class PreviewSettingsPane
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 20, 0),   // the scrollbar's gutter, as the other sections have
+            Padding = SettingsWindow.PanePadding,
         };
     }
 

@@ -129,15 +129,18 @@ public class SectionVerbsUiTests
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
-    private static DrivenApp ACourseWithTwoClasses()
+    /// <param name="more">Anything more in the course's own settings.</param>
+    /// <param name="secondClassOn">The second class's date; the second date on file by default, so that nothing would move.</param>
+    private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null,
+                                                   string secondClassOn = "2026-09-10")
     {
         var app = new DrivenApp(courses =>
         {
-            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" });
+            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" }, more);
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
                                "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
-                               "title: Unit 1, Day 2\npublish: false\ncreated: 2026-09-10T07:00:00.000-0400", "The second lesson.");
+                               $"title: Unit 1, Day 2\npublish: false\ncreated: {secondClassOn}T07:00:00.000-0400", "The second lesson.");
         });
         var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 14), new DateOnly(2026, 9, 16) };
         Assert.True(Plantoir.Core.Assist.TimetableMemory.Write(app.WorkspacePath, Code, 1, dates, "test", new DateOnly(2026, 9, 1)));
@@ -179,6 +182,35 @@ public class SectionVerbsUiTests
         Assert.Empty(MenuCopies(app));
         Assert.Contains($"{Code}/1 · the Classes menu backed up the course as ", MenuBar.Trail(app));
         Assert.Contains($"{Code}/1 · Classes ▸ Add Class… — carried out, the next class in this unit", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #1043, end to end: a file of the course held by another program stops
+    /// the copy saved first. The sheet names the file under its own title, and
+    /// with the file let go Try Again adds the class. MUST FAIL with the
+    /// ordinary result.
+    /// </summary>
+    [UiFact]
+    public void AddClassStoppedByAHeldFileNamesItAndOffersTryAgain()
+    {
+        using var app = ACourseWithTwoClasses();
+        string handout = Path.Combine(app.WorkspacePath, "courses", Code, "Unit 2 Handout.docx");
+        File.WriteAllText(handout, "A handout.");
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
+        WaitFor(app, "sectionVerbAddClassWay-nextInThisUnit", "the first way");
+        using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Press(app, "PrimaryButton", "Add Class… (Add)");
+            Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, WaitFor(app, "sectionVerbBackupStoppedMessage", "what to do").Name);
+            Assert.StartsWith("In use, Unit 2 Handout.docx", WaitFor(app, "sectionVerbBackupStoppedRow0", "the file").Name);
+            Assert.NotNull(MenuBar.Dialog(app, "the backup that stopped").FindFirstDescendant(cf => cf.ByName($"{Code} could not be backed up, so no pages were created.")));
+            Assert.False(File.Exists(Page(app, "Unit 1, Day 3")), "a page was made with no copy saved");
+            CaptureTheWindowIfAsked(app, "windows-backup-stopped.png");
+        }
+        Press(app, "PrimaryButton", "Try Again");
+        WaitFor(app, "sectionVerbResult", "what Add Class… did");
+        MenuBar.CloseDialog(app);
+        Assert.True(File.Exists(Page(app, "Unit 1, Day 3")), "Try Again did not add the class");
     }
 
     /// <summary>
@@ -231,7 +263,8 @@ public class SectionVerbsUiTests
     [UiFact]
     public void RollOverAsksAboutTheWebsiteWithNothingChosen_ThenKeepsIt()
     {
-        using var app = ACourseWithTwoClasses();
+        // A day off its date on file, so there is a page to move and a table to show it in.
+        using var app = ACourseWithTwoClasses(secondClassOn: "2026-09-11");
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
         File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
@@ -253,7 +286,7 @@ public class SectionVerbsUiTests
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Assert.Contains(" run from ", plan.Name);
-        WaitFor(app, "sectionVerbReDateRow0", "the first page that would move");
+        Assert.Equal("Unit 1, Day 2, 2026-09-11, 2026-09-10", WaitFor(app, "sectionVerbReDateRow0", "the first page that would move").Name);
         Assert.Equal("Website: " + Plantoir.Core.Assist.AssistWording.MenuRollOverSameAddressValue,
                      WaitFor(app, "sectionVerbPlanChange0", "what happens to the website").Name);
         WaitFor(app, "sectionVerbReDateSortPage", "the Page header").AsButton().Invoke();
@@ -271,12 +304,48 @@ public class SectionVerbsUiTests
         Assert.Contains(Plantoir.Core.Assist.AssistWording.RolloverKeptTheSameWebsite, result.Name);
         MenuBar.CloseDialog(app);
 
+        Assert.Contains("2026-09-10", File.ReadAllText(Page(app, "Unit 1, Day 2")));
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
         Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         string trail = MenuBar.Trail(app);
         Assert.Contains($"{Code}/1 · Classes ▸ Roll Over… — ", trail);
         Assert.Contains("website: kept", trail);
+    }
+
+    /// <summary>
+    /// #1151, end to end: Make Room for Classes… shows its plan as rows, each
+    /// page under the name it has now, sorted by its headers, and Make Room
+    /// does what the rows say. MUST FAIL with the text card shown.
+    /// </summary>
+    [UiFact]
+    public void MakeRoomShowsItsPlanAsATable_ThenDoesIt()
+    {
+        using var app = ACourseWithTwoClasses();
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesMakeRoomForClasses");
+        var classes = WaitFor(app, "sectionVerbClass", "the classes").AsComboBox();
+        classes.Select("Unit 1, Day 2");
+        Press(app, "PrimaryButton", "Make Room… (Continue)");
+        Assert.StartsWith("Make room for one new class at Unit 1, Day 2 in ", WaitFor(app, "sectionVerbPlan", "the sentence above the table").Name);
+        Assert.Equal("Unit 1, Day 2, 2026-09-10, " + Plantoir.Core.Assist.AssistWording.MenuMakeRoomNewPage,
+                     WaitFor(app, "sectionVerbReDateRow0", "the new page").Name);
+        Assert.Equal("Unit 1, Day 2, 2026-09-10, 2026-09-14, " + Plantoir.Core.Assist.AssistWording.MenuMakeRoomBecomes("Unit 1, Day 3"),
+                     WaitFor(app, "sectionVerbReDateRow1", "the page that is renamed").Name);
+        var last = WaitFor(app, "sectionVerbReDateSortWhy", "the last header");
+        Assert.Equal("Sort by What changes", last.Name);
+        last.AsButton().Invoke();
+        Assert.Equal("Sort by What changes, sorted ascending", WaitFor(app, "sectionVerbReDateSortWhy", "the last header").Name);
+        var dialog = MenuBar.Dialog(app, "Make Room… (plan)");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuMakeRoomButton,
+                     dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
+        Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbPlanNote0")));
+        CaptureTheWindowIfAsked(app, "windows-make-room-plan.png");
+        Press(app, "PrimaryButton", "Make Room… (Make Room)");
+        WaitFor(app, "sectionVerbResult", "what Make Room did");
+        MenuBar.CloseDialog(app);
+        Assert.Contains("2026-09-10", File.ReadAllText(Page(app, "Unit 1, Day 2")));
+        Assert.Contains("The second lesson.", File.ReadAllText(Page(app, "Unit 1, Day 3")));
+        Assert.Contains("2026-09-14", File.ReadAllText(Page(app, "Unit 1, Day 3")));
     }
 
     /// <summary>
@@ -309,7 +378,7 @@ public class SectionVerbsUiTests
         CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
-        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
@@ -329,7 +398,8 @@ public class SectionVerbsUiTests
         Assert.Equal(notPossible, box.Properties.HelpText.ValueOrDefault);
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over what cannot be a domain");
         box.AsTextBox().Text = another;
-        Assert.True(app.WaitAnsweringDialogs(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10)), "a good domain stayed marked");
+        // Not WaitAnsweringDialogs: the dialog it would answer, with Cancel, is this sheet.
+        Assert.True(Retry.WhileFalse(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10), ignoreException: true).Result, "a good domain stayed marked");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
@@ -344,6 +414,66 @@ public class SectionVerbsUiTests
         MenuBar.CloseDialog(app);
         Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #915, end to end: a new address that would be a website's of this year
+    /// already asks for a short word under its own choice, the cursor in the
+    /// box and Continue dimmed; letters and digits only; a used word wears the
+    /// one mark at once; the address it makes is the name left for the deploy.
+    /// MUST FAIL with Continue live before there is a word that is not used.
+    /// </summary>
+    [UiFact]
+    public void RollOverOntoANewAddressInTheSameYearAsksForAShortWord()
+    {
+        using var app = ACourseWithTwoClasses(config => config["deploy_target"] = "cloudflare_pages");
+        string sites = Path.Combine(app.WorkspacePath, "courses", Code, ".cloudflare_sites");
+        Directory.CreateDirectory(sites);
+        string name = Plantoir.Core.Assist.RollOverFromTheMenu.CloudflareNameStem(Code, 1, DateTime.Now.Year) + "-lastname";
+        File.WriteAllText(Path.Combine(sites, "section1.json"), $$"""{"name": "{{name}}"}""");
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        var box = WaitFor(app, "rollOverAddressWord", "the word's box");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverWordLabel, box.Name);
+        // Not WaitAnsweringDialogs, here or below: the dialog it would answer, with Cancel, is this sheet.
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
+        bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
+        Assert.False(GoesOn(), "Continue was live before there was a word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
+        box.AsTextBox().Text = "lastname";
+        string used = Plantoir.Core.Assist.AssistWording.MenuRollOverWordUsed;
+        Assert.Equal(used, WaitFor(app, "rollOverAddressWordUsed", "that the word is used").Name);
+        Assert.Equal(used, box.Properties.HelpText.ValueOrDefault);
+        Assert.False(GoesOn(), "Continue was live over a used word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-used.png");
+        // Full: a letter typed after the third is refused there, the caret stays and the end is not
+        // cut, so taking the third out and typing it again puts it between the second and the fourth.
+        box.AsTextBox().Text = "abcdefghijkl";
+        box.Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.HOME);
+        for (int place = 0; place < 3; place++) FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RIGHT);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10), ignoreException: true).Result, "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
+        box.AsTextBox().Text = "Fall 2!";
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10), ignoreException: true).Result, "the box kept more than letters and digits");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),
+                     WaitFor(app, "rollOverAddress", "the address it makes").Name);
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        Assert.Equal("fall2", WaitFor(app, "rollOverAddressWord", "the word's box again").AsTextBox().Text);
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan again");
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+
+        Assert.False(File.Exists(Path.Combine(sites, "section1.json")), "the old record was not set aside");
+        Assert.Contains($"{name}-fall2", File.ReadAllText(Path.Combine(sites, "section1.address.json")));
     }
 
     /// <summary>
@@ -375,6 +505,33 @@ public class SectionVerbsUiTests
         WaitFor(app, "sectionVerbResult", "what the rollover did");
         MenuBar.CloseDialog(app);
         Assert.False(File.Exists(marker), "the old record was not set aside");
+    }
+
+    /// <summary>
+    /// The same when the file held is a class page (#1160, ruling 209.7): the
+    /// sheet names it, and Try Again is there. MUST FAIL with the ordinary
+    /// result.
+    /// </summary>
+    [UiFact]
+    public void RollOverStoppedByAPageInUseNamesThePage()
+    {
+        using var app = ACourseWithTwoClasses();
+        string page = Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Unit 1, Day 2.md");
+        File.WriteAllText(page, File.ReadAllText(page).Replace("2026-09-10", "2025-09-10"));
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        using (new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtAPage("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
+            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-page.png");
+        }
+        Press(app, "PrimaryButton", "Roll Over… (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
     }
 
     [UiFact]

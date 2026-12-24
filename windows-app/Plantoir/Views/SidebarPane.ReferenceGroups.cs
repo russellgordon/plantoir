@@ -84,27 +84,38 @@ public sealed partial class SidebarPane
 
     // ---- A group's row -------------------------------------------------------------
 
-    /// <summary>Rename Group… on a made group and the no-year group; Remove Group on a made one. A year group offers nothing, so has no menu.</summary>
-    private MenuFlyout? ReferenceGroupMenu(ReferenceShelf.Group group)
+    /// <summary>
+    /// Rename Group… on a made group and the no-year group; Remove Group on a
+    /// made one. No menu where neither can be used: a year group, and every
+    /// group while the groups cannot be changed. Each selects its row, then
+    /// runs the Course menu's own item on it (ruling 210).
+    /// </summary>
+    private MenuFlyout? ReferenceGroupMenu(ReferenceShelf.Group group, ReferenceShelf.Reading shelf)
     {
-        if (!ReferenceGroupActions.MayBeRenamed(group.Place)) return null;
+        if (!ReferenceGroupActions.MayBeRenamed(group.Place) || shelf.Refusal is not null) return null;
+        var row = new SidebarSelection.ReferenceGroup(ReferenceGroupActions.SelectionId(group.Place));
         var menu = new MenuFlyout();
-        var rename = MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, () => _ = AskForAGroupsName(group, moving: null));
-        menu.Items.Add(rename);
-        MenuFlyoutItem? remove = null;
-        if (group.Place is ReferenceShelf.Place.Made made)
-        {
-            remove = MenuItem(Said("removeGroupMenuItem"), Glyphs.Remove, () => _ = RemoveReferenceGroup(made.Id, group.Title));
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(remove);
-        }
-        ReadsAgainWhileOpen(menu, () =>
-        {
-            rename.IsEnabled = ShelfNow().Refusal is null;
-            if (remove is not null && group.Place is ReferenceShelf.Place.Made here) remove.IsEnabled = MayRemoveGroup(here.Id);
-        });
+        var ruled = new List<RuledItem>();
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.RenameGroup,
+            MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup)))));
+        ReadsTheRuleWhileOpen(menu, row, ruled);
+        if (group.Place is ReferenceShelf.Place.Made)
+            AddRemoval(menu, row, SubjectMenuRules.Item.RemoveGroup, Said("removeGroupMenuItem"));
         return menu;
     }
+
+    /// <summary>The group <paramref name="selection"/> names, as the shelf has it now, narrowed by the filter; null when it names none.</summary>
+    internal ReferenceShelf.Group? ReferenceGroupNamed(SidebarSelection? selection) =>
+        selection is SidebarSelection.ReferenceGroup ? ReferenceGroupActions.Named(selection, GroupsDrawnNow()) : null;
+
+    /// <summary>The group a command would act on for <paramref name="selection"/>: null too while the shelf's heading is folded over it.</summary>
+    internal ReferenceShelf.Group? ReferenceGroupOnScreen(SidebarSelection? selection) =>
+        selection is SidebarSelection.ReferenceGroup
+            ? ReferenceGroupActions.OnScreen(selection, GroupsDrawnNow(), headingIsOpen: _referenceGroup is { IsExpanded: true })
+            : null;
+
+    private List<ReferenceShelf.Group> GroupsDrawnNow() =>
+        ReferenceGroupActions.GroupsToDraw(Workspace.FilteredCourses.Where(ReferenceCourse.IsKeptForReference), ShelfNow().Arrangement, Workspace.FilterText, Today);
 
     /// <summary>
     /// New Group… (<paramref name="renaming"/> null) or Rename Group…: one
@@ -235,7 +246,7 @@ public sealed partial class SidebarPane
     // ---- Remove Group --------------------------------------------------------------
 
     /// <summary>Each course must be one Remove Course could take now; and none may be open in Obsidian (greyed, never asked).</summary>
-    private bool MayRemoveGroup(string groupId)
+    internal bool MayRemoveGroup(string groupId)
     {
         if (Workspace.WorkspacePath is not { } folder) return false;
         ReferenceShelf.Reading shelf = ShelfNow();
@@ -270,6 +281,9 @@ public sealed partial class SidebarPane
             await ShowError(Said("couldNotRemoveTitle").Replace("{group}", title), refusal);
             return;
         }
+        // The group is gone: nothing is selected, unless another row was chosen meanwhile.
+        var gone = new SidebarSelection.ReferenceGroup(ReferenceGroupActions.SelectionId(new ReferenceShelf.Place.Made(groupId)));
+        if (Equals(Workspace.Selection, gone)) Workspace.Selection = null;
         foreach (Course course in leaving)
         {
             // One band for each course that had a deploy set for later.

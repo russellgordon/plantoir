@@ -97,6 +97,63 @@ public sealed class DrivenApp : IDisposable
         FlaUI.Core.Input.Mouse.Click(MiddleOf(element, (inWindow ?? Window).BoundingRectangle));
     }
 
+    /// <summary>
+    /// Scrolls Course Settings, as a teacher does, until the element can be
+    /// seen, and gives it back standing still, ready for a real click. The
+    /// form's own Scroll pattern: a button in it offers no ScrollItem, and
+    /// giving it the keyboard instead would end an edit in progress. A page at
+    /// a time, not by percentage (measured, <c>CourseSettingsCaptionUiTests</c>).
+    /// </summary>
+    public AutomationElement ShowInCourseSettings(string automationId, string describedAs)
+    {
+        AutomationElement form = Find("courseSettingsForm", "the Course Settings form");
+        var scroll = form.Patterns.Scroll.Pattern;
+        double At() => scroll.VerticalScrollPercent.Value;
+        // Taking the keyboard scrolls too, and slides: looked at only once it stands still.
+        void StandsStill()
+        {
+            double last = double.NaN;
+            Retry.WhileFalse(() =>
+            {
+                double now = At();
+                bool still = now == last;
+                last = now;
+                return still;
+            }, Patience, TimeSpan.FromMilliseconds(150));
+        }
+        void Move(Action how)
+        {
+            double before = At();
+            how();
+            Retry.WhileFalse(() => At() != before, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50));
+            StandsStill();
+        }
+
+        StandsStill();
+        bool fromTheTop = false;
+        for (int step = 0; step < 100; step++)
+        {
+            AutomationElement element = Find(automationId, describedAs);
+            System.Drawing.Rectangle box = element.BoundingRectangle, view = form.BoundingRectangle;
+            bool isSeen = !element.IsOffscreen && box.Width > 0 && box.Height > 0
+                          && view.Contains(new System.Drawing.Point(box.Left + box.Width / 2, box.Top + box.Height / 2));
+            bool isCutOff = isSeen && box.Bottom >= view.Bottom;
+            if (isSeen && !isCutOff) return element;
+            if (!scroll.VerticallyScrollable.Value) break;
+            if (At() >= 99.9)
+            {
+                if (isSeen) return element;
+                if (fromTheTop) break;
+                fromTheTop = true;
+                Move(() => scroll.SetScrollPercent(-1, 0));
+                continue;
+            }
+            var by = isCutOff ? FlaUI.Core.Definitions.ScrollAmount.SmallIncrement : FlaUI.Core.Definitions.ScrollAmount.LargeIncrement;
+            Move(() => scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount, by));
+        }
+        throw new InvalidOperationException($"Course Settings never scrolled to {describedAs} (automation id '{automationId}').");
+    }
+
     /// <summary>The right-click twin of <see cref="ClickMiddleOf"/> (#428 item 4), for a row's menu.</summary>
     public void RightClickMiddleOf(AutomationElement element)
     {
@@ -211,6 +268,9 @@ public sealed class DrivenApp : IDisposable
     /// cold first launch loads the Windows App SDK, and a machine under load
     /// is slow rather than broken.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a launch may take to show a window: past 30 s was seen in a VM beside two others at work (2026-12-24).</summary>
+    private static readonly TimeSpan LaunchPatience = TimeSpan.FromSeconds(90);
 
     public static string ExecutablePath
     {
@@ -383,8 +443,8 @@ public sealed class DrivenApp : IDisposable
         // which is the expensive kind of failure.
         try
         {
-            Window = Retry.WhileNull(() => _app.GetMainWindow(_automation, TimeSpan.FromSeconds(2)),
-                                     Patience, TimeSpan.FromMilliseconds(400)).Result
+            Window = Retry.WhileNull(() => Once("the main window", () => _app.GetMainWindow(_automation, TimeSpan.FromSeconds(2))),
+                                     LaunchPatience, TimeSpan.FromMilliseconds(400)).Result
                      ?? throw new InvalidOperationException("Plantoir never showed its window.");
 
             // Proof the workspace was ACCEPTED — without it the app is sitting
@@ -557,10 +617,25 @@ public sealed class DrivenApp : IDisposable
     /// dialog) counts as "not yet" and is asked again by the caller's retry,
     /// rather than failing a test with a sentence about COM.
     /// </summary>
-    private AutomationElement? FirstOrNullOnce(string automationId)
+    private AutomationElement? FirstOrNullOnce(string automationId) =>
+        Once(automationId, () => Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)));
+
+    /// <summary>
+    /// The one look, for a query of any kind: null when the tree did not
+    /// answer in time, however UI Automation words that, for the caller to ask
+    /// again. How long it was kept waiting is printed, so a window that really
+    /// stops answering is seen in the run's output and never passed over.
+    /// </summary>
+    public static T? Once<T>(string lookedFor, Func<T?> look) where T : class
     {
-        try { return Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)); }
-        catch (System.Runtime.InteropServices.COMException) { return null; }
+        var asked = Stopwatch.StartNew();
+        try { return look(); }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or TimeoutException
+                                          or System.ComponentModel.Win32Exception)
+        {
+            Console.WriteLine($"UI Automation did not answer in {asked.Elapsed.TotalSeconds:0.0} s, looking for {lookedFor}: {error.Message}");
+            return null;
+        }
     }
 
     /// <summary>Select a course in the sidebar, which is what opens its
@@ -580,7 +655,7 @@ public sealed class DrivenApp : IDisposable
         {
             ClickMiddleOf(node);
             var arrived = Retry.WhileNull(
-                () => Window.FindFirstDescendant(cf => cf.ByAutomationId("openFoldersHelpButton")),
+                () => FirstOrNullOnce("openFoldersHelpButton"),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
             if (arrived is not null) return;
         }
@@ -682,7 +757,7 @@ public sealed class DrivenApp : IDisposable
         {
             ClickMiddleOf(node);
             var arrived = Retry.WhileFalse(
-                () => (Window.FindFirstDescendant(cf => cf.ByAutomationId("SectionTitle"))?.Name ?? "").StartsWith(title, StringComparison.Ordinal),
+                () => (Once("SectionTitle", () => Window.FindFirstDescendant(cf => cf.ByAutomationId("SectionTitle"))?.Name) ?? "").StartsWith(title, StringComparison.Ordinal),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
             if (arrived) return;
         }

@@ -8097,10 +8097,33 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 
     #1128: `![words|400](Media/clip.mp4)` the same way. Quartz turns that
     picture into a video in a step of its own, with the words in its `alt`.
+
+    #940 (ruling 209.24L): a screen reader hears the words typed, without the
+    size, or the file's name when none were typed. Quartz named neither.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
-        (('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+        (('''const videoExtensionRegex = new RegExp(/\\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+''',
+          r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+
+// Plantoir (#940): what a screen reader calls a video of the teacher's own,
+// safe inside a double-quoted attribute. The words typed, without a size, or
+// the file's name when there are none.
+const plantoirVideoLabel = (typed: string | null | undefined, file: string): string => {
+  let label = (typed ?? "").replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
+  if (label === "") {
+    label = file.slice(file.lastIndexOf("/") + 1)
+    try {
+      label = decodeURIComponent(label)
+    } catch {
+      // A "%" that is only a "%" in the file's name.
+    }
+  }
+  return label.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+'''),
+         ('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
                     return {
                       type: "html",
                       value: `<video src="${url}" controls></video>`,
@@ -8116,7 +8139,7 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                       : ""
                     return {
                       type: "html",
-                      value: `<video src="${url}"${sized} controls></video>`,
+                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls></video>`,
                     }
 '''),
          ('''                const newNode: Html = {
@@ -8132,10 +8155,10 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                   : ""
                 const newNode: Html = {
                   type: "html",
-                  value: `<video controls src="${node.url}"${sized}></video>`,
+                  value: `<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}></video>`,
                 }
 ''')),
-        "a video of the teacher's own keeps the full width whatever size is typed")
+        "a video of the teacher's own keeps the full width whatever size is typed, and has no name for a screen reader")
 
 
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"
@@ -8798,7 +8821,7 @@ def discover_shared_items(course_dir: Path) -> tuple[list[str], list[str]]:
                     continue
                 # The teacher's How I Teach page is never on the website
                 # (#209, shared-rules.json -> howITeachPage): never listed.
-                if how_i_teach.is_the_how_i_teach_page(name):
+                if how_i_teach.is_kept_off_the_website(name):
                     continue
                 found_files.append(name)
     except Exception as e:
@@ -8824,7 +8847,7 @@ def discover_section_items(section_dir: Path) -> tuple[list[str], list[str]]:
                 # A section's top-level files land at the top of the site
                 # exactly as the course's do, so the same name is kept off
                 # here too (#209).
-                if how_i_teach.is_the_how_i_teach_page(name):
+                if how_i_teach.is_kept_off_the_website(name):
                     continue
                 found_files.append(name)
     except Exception as e:
@@ -9264,7 +9287,7 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     # back without it, the way an excluded name is dropped above.
     for scope_label, copy_list in (("shared", shared_files), ("per-section", per_section_files)):
         for name in list(copy_list):
-            if how_i_teach.is_the_how_i_teach_page(str(name)):
+            if how_i_teach.is_kept_off_the_website(str(name)):
                 copy_list.remove(name)
                 reconciled_changed = True
                 print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "
@@ -11581,6 +11604,78 @@ def ensure_node_dependencies(output_dir: Path, force_npm_install: bool) -> None:
             print(f"🔗 Added {len(added)} library file(s) beside the native modules in the dependencies.")
 
 
+FOLDER_NOT_OPENED_MARKER = "PLANTOIR_FOLDER_NOT_OPENED:"
+
+
+def folder_that_cannot_be_opened(course_dir: Path, section_number: int, excluded_items: dict) -> str | None:
+    """
+    The place in the course, with "/" between names, of the first folder this
+    section's website is made from that cannot be opened, or None
+    (contracts/shared-rules.json -> folderNotOpened.whichFolders, #870).
+
+    Asked of the course folder rather than of the settings' lists: a folder
+    just copied in, which is how one arrives with somebody else's permissions,
+    is in no list yet, and the preflight cannot discover it either.
+    """
+    section_name = f"section{section_number}"
+    left_out = {"": set(excluded_items.get("shared") or []) | {"node_modules", "merged_output"},
+                section_name: set(excluded_items.get("per_section") or [])}
+    waiting = [""]
+    while waiting:
+        place = waiting.pop()
+        folders = []
+        try:
+            with os.scandir(course_dir / place) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        folders.append(entry.name)
+        except OSError:
+            if _its_parent_still_lists(course_dir / place):
+                return place
+            continue
+        inside = []
+        for name in sorted(folders):
+            if _is_hidden(name) or name in left_out.get(place, ()):
+                continue
+            if place == "" and _is_section_folder(name) and name != section_name:
+                continue
+            inside.append(f"{place}/{name}" if place else name)
+        # The next one taken is the last one added.
+        waiting.extend(reversed(inside))
+    return None
+
+
+def _its_parent_still_lists(folder: Path) -> bool:
+    """Whether a folder that could not be opened is there. The error does not
+    say: inside the mac's website builder a closed folder answers "No such
+    file or directory" as often as "Permission denied" (measured, #870)."""
+    try:
+        return folder.name in os.listdir(folder.parent)
+    except OSError:
+        return True
+
+
+def _stop_when_a_folder_cannot_be_opened(course_dir: Path, course_code: str, section_number: int,
+                                         excluded_items: dict, host_os: str, for_a_preview: bool) -> None:
+    """No build goes further with a folder it cannot open: copying passes over
+    one without a word, so a deploy would take its pages off the website and a
+    preview would open without them (#870, rulings 209.23 and 211.4)."""
+    place = folder_that_cannot_be_opened(course_dir, section_number, excluded_items)
+    if place is None:
+        return
+    words = contracts.section("shared-rules", "folderNotOpened", "words")
+    if for_a_preview:
+        words = words["preview"]
+    print("\n❌ " + words["reason"].replace("{folder}", place.split("/")[-1]))
+    advice = words["advice"].get(host_os)
+    if advice:
+        print("   " + advice)
+    print(machine_line.text(FOLDER_NOT_OPENED_MARKER,
+                            {"for": "preview" if for_a_preview else "deploy",
+                             "course": course_code, "section": section_number, "folder": place}), flush=True)
+    sys.exit(1)
+
+
 def build_section_site(
     course_code: str,
     section_number: int,
@@ -11591,6 +11686,7 @@ def build_section_site(
 
     port: int = 8081,
     report_preflight_changes: str | None = None,
+    host_os: str = "unknown",
 ):
     # A serving run claims its address before it builds anything, and stops
     # in words if another live preview holds it (#835). In the builder only:
@@ -11664,10 +11760,6 @@ def build_section_site(
     if not course_dir.exists():
         print(f"❌ Course folder '{course_code}' not found in {base_dir}")
         return
-    if not (course_dir / section_name).exists():
-        print(f"❌ Section folder '{section_name}' not found in {course_dir}")
-        print("   Tip: run setup.sh again and include this section number in your timetable sections.")
-        return
     if not config_file.exists():
         print(f"❌ course_config.json not found in {course_dir}")
         return
@@ -11679,6 +11771,18 @@ def build_section_site(
     # file: a Save landing mid-build must not give one site two settings.
     build_settings = BuildSettings.read_from(config_file)
     config = build_settings.config
+
+    # Before the section's folder is asked for, which a closed one may answer
+    # as not there, and before the preflight changes anything in the course.
+    # Every --build-only run is said as a deploy, not only one marked
+    # --for-deploy: a deploy set for later and the deploys' own rebuilds carry
+    # no mark. An app that rebuilds a preview this way has words of its own.
+    _stop_when_a_folder_cannot_be_opened(course_dir, course_code, section_number,
+                                         config.get("excluded_items") or {}, host_os, not build_only)
+    if not (course_dir / section_name).exists():
+        print(f"❌ Section folder '{section_name}' not found in {course_dir}")
+        print("   Tip: run setup.sh again and include this section number in your timetable sections.")
+        return
 
     # Validate the requested section number against timetable sections
     allowed_sections = get_allowed_section_numbers(config)
@@ -12597,6 +12701,7 @@ def main():
             build_only=args.build_only,
             port=args.port,
             report_preflight_changes=args.report_preflight_changes,
+            host_os=args.host_os,
         )
     except KeyboardInterrupt:
         # Stop in the app (the ^C it types into the console) and Ctrl-C at a

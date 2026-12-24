@@ -39,7 +39,7 @@ let heldBySpace: HTMLImageElement | null = null
 // (page_features.write_picture_enlarger_words). Without them no picture is
 // offered, rather than a button with no name.
 const words = read.words as Record<string, string>
-const hasItsWords = Boolean(words.close) && Boolean(words.noDescription)
+const hasItsWords = Boolean(words.close) && Boolean(words.enlarge) && Boolean(words.noDescription)
 
 // Whether a picture is worth a press. Each one offered is a stop for the Tab
 // key, so there must be something to gain: at least a fifth larger, or the eye
@@ -49,11 +49,12 @@ const hasItsWords = Boolean(words.close) && Boolean(words.noDescription)
 const WORTH_ENLARGING = 1.2
 const ICON_SIZE = 48
 
-// What a screen reader calls the picture: its own description, or a plain
-// fixed word when the teacher typed the short form, which carries none. Never
-// the file's name, which describes nothing (WCAG failure F30).
-function describe(picture: HTMLImageElement): string {
-  return picture.alt.trim() || words.noDescription
+// What a screen reader calls the picture: its own description, always, or a
+// plain fixed word when the teacher typed none: one on the page, where it is a
+// button, and another for the open view (ruling 209.20). Never the file's
+// name, which describes nothing (WCAG failure F30).
+function describe(picture: HTMLImageElement, whenNoneWasTyped: string): string {
+  return picture.alt.trim() || whenNoneWasTyped
 }
 
 function isWorthEnlarging(picture: HTMLImageElement): boolean {
@@ -81,7 +82,7 @@ function mark(picture: HTMLImageElement) {
     picture.setAttribute("role", "button")
     picture.setAttribute("tabindex", "0")
     picture.setAttribute("aria-haspopup", "dialog")
-    picture.setAttribute("aria-label", describe(picture))
+    picture.setAttribute("aria-label", describe(picture, words.enlarge))
   } else {
     for (const name of ["data-pl-enlarges", "role", "tabindex", "aria-haspopup", "aria-label"]) {
       picture.removeAttribute(name)
@@ -95,7 +96,7 @@ function enlarge(picture: HTMLImageElement) {
   }
   const view = document.createElement("dialog")
   view.className = "plantoir-picture-view"
-  view.setAttribute("aria-label", describe(picture))
+  view.setAttribute("aria-label", describe(picture, words.noDescription))
 
   const sheet = document.createElement("div")
   sheet.className = "plantoir-picture-view-sheet"

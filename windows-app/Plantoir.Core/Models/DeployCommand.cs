@@ -70,10 +70,14 @@ public static class DeployCommand
         string cloudflareAccountID = "",
         bool unattended = false,
         string? keepReplacedIn = null,
-        string? reportFile = null)
+        string? reportFile = null,
+        bool accountsFromSettings = false)
     {
         var args = new List<string> { courseCode, sectionNumber.ToString() };
         if (unattended) args.Add("--non-interactive");
+        // Somebody is watching, and a token is still never asked for part-way
+        // (deployTokens.partWay, #1129). A folder has no token.
+        if (accountsFromSettings && destination.Type != "local_folder") args.Add(DeployAccountWording.PartWayFlag);
         // Where a rebuild the deploy makes for itself writes what it would
         // have changed in the course, instead of writing it there, so it lands
         // in the deploy's step (#1097; the mac's DeployCommand.arguments(reportFile:)).

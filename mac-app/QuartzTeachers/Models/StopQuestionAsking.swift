@@ -18,8 +18,10 @@ final class StopQuestionAsking {
     // MARK: - Stored properties
 
     /// The question this panel asks before stopping its task; `nil` for a
-    /// preview, which stops at once.
-    let question: StopQuestion?
+    /// preview, which stops at once. The sheet of a plan share can go on from
+    /// a Change Password, which asks nothing, to a share, which does, so the
+    /// panel sets it as Cancel is pressed.
+    var question: StopQuestion?
 
     /// Where whether the question is still asked is read and remembered.
     let settings: AppSettings

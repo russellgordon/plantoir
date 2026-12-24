@@ -988,7 +988,7 @@ struct ImportCoursesForReferenceSheet: View {
             // Before the import starts, so a teacher is not kept waiting for
             // a course that would then be refused.
             if let refusal = ReferenceReplacer.refusal(
-                toReplace: folderName, folderNumber: folderNumber,
+                toReplace: folderName, course: requests.first?.course.courseCode ?? folderName, folderNumber: folderNumber,
                 inTheWayNow: takenName(in: coursesDirectoryURL),
                 coursesDirectoryURL: coursesDirectoryURL, world: world
             ) {

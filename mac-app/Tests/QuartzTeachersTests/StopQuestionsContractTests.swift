@@ -73,6 +73,25 @@ final class StopQuestionsContractTests: XCTestCase {
         return written
     }
 
+    // MARK: - Tests: the unit plans' launcher
+
+    /// `stopQuestions.planWork`: only a share asks before it is stopped. A
+    /// Stop Sharing and a Change Password are put back at once (ruling 209.13).
+    func testOnlyAShareOfUnitPlansAsksBeforeItIsStopped() throws {
+        let planWork: [String: Any] = try XCTUnwrap(try StopQuestionsContractTests.stopQuestions()["planWork"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(planWork["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, PlanSharing.Choice.allCases.count)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["choice"] as? String)
+            let choice: PlanSharing.Choice = try XCTUnwrap(PlanSharing.Choice(rawValue: name), name)
+            var expected: StopQuestion? = nil
+            if let questionName = testCase["question"] as? String {
+                expected = try question(named: questionName)
+            }
+            XCTAssertEqual(StopQuestion.beforeStopping(choice), expected, name)
+        }
+    }
+
     // MARK: - Tests: the words
 
     /// Each question's title, message and buttons, and its Settings row, are

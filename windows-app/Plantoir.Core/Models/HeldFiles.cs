@@ -58,6 +58,21 @@ public static class HeldFiles
         public void Dispose() => undo();
     }
 
+    /// <summary>
+    /// Waits before try <paramref name="attempt"/> is made again; false, at
+    /// once, when the bound is spent. For a caller whose own loop reads the file.
+    /// </summary>
+    internal static bool WaitBeforeTryingAgain(int attempt)
+    {
+        if (attempt >= Pauses.Count) return false;
+        PauseFor(null, Pauses[attempt]);
+        return true;
+    }
+
+    /// <summary>Whether <paramref name="error"/> is a hold met as a file was opened, before any of it was read.</summary>
+    internal static bool IsMetAtOpening(Exception error) =>
+        IsSharingViolation(error) && (error.HResult & 0xFFFF) == SharingViolation;
+
     private static void PauseFor(Action<int>? pause, int milliseconds) =>
         (pause ?? PauseInThisFlow.Value ?? Sleep)(milliseconds);
 

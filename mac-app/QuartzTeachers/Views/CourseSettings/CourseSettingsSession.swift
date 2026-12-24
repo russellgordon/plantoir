@@ -24,12 +24,24 @@ import Observation
 /// - `chosenSection`: the section whose settings are shown (#986), so a look
 ///   at the plan and back keeps it.
 /// - `showsAdvancedSectionSettings`: whether that group's Advanced part is
-///   open, so choosing another section does not close it.
+///   open, so choosing another section does not close it. It opens by itself
+///   for a section with a custom domain that cannot be an address (209.4).
 ///
 /// It starts afresh for each course: the page is rebuilt per course
 /// (`.id(code)` in `MainWindowView`), and so is this.
 @Observable
 final class CourseSettingsSession {
+
+    // MARK: - Types
+
+    /// One section's custom domain for one website.
+    struct MarkedDomain: Equatable {
+
+        // MARK: - Stored properties
+
+        let sectionNumber: Int
+        let destinationType: String
+    }
 
     // MARK: - Stored properties
 
@@ -63,7 +75,31 @@ final class CourseSettingsSession {
 
     var showsAdvancedSectionSettings: Bool = false
 
+    /// The section Advanced was last opened for, or found not to need it:
+    /// asked once for each time a section is chosen, so one the teacher
+    /// closed stays closed when the form is drawn again.
+    @ObservationIgnored private var sectionAskedAboutAdvanced: Int? = nil
+
+    /// The marked custom domain the banner sent the teacher to, until its box
+    /// has been in view once.
+    private(set) var domainToBringIntoView: MarkedDomain? = nil
+
     // MARK: - Functions
+
+    /// The custom domain banner opened the page (ruling 209.4): its section is
+    /// chosen, and its marked box comes into view once it is laid out.
+    func openOnTheMark(ofSection sectionNumber: Int, of configuration: CourseConfiguration) {
+        chosenSection = sectionNumber
+        if let destinationType = configuration.firstDestinationWithAnImpossibleDomain(forSection: sectionNumber) {
+            domainToBringIntoView = MarkedDomain(sectionNumber: sectionNumber, destinationType: destinationType)
+        }
+    }
+
+    /// The box has been in view, or the teacher chose a section: from here on
+    /// the page is never scrolled for them.
+    func nothingToBringIntoView() {
+        domainToBringIntoView = nil
+    }
 
     /// The bottom row of the form, with Try Again: `sentence` until the
     /// change it is about is written.
@@ -132,6 +168,19 @@ final class CourseSettingsSession {
         let settled: Int? = sectionToShow(among: sectionNumbers)
         if chosenSection != settled {
             chosenSection = settled
+        }
+    }
+
+    /// A section is shown: Advanced opens by itself when it holds a custom
+    /// domain that cannot be an address, so its mark is seen (ruling 209.4;
+    /// `savingSettings.customDomainAtTheEndOfAnEdit.advancedOpens`).
+    func sectionIsShown(_ sectionNumber: Int, of configuration: CourseConfiguration) {
+        if sectionAskedAboutAdvanced == sectionNumber {
+            return
+        }
+        sectionAskedAboutAdvanced = sectionNumber
+        if configuration.hasACustomDomainThatCannotBeAnAddress(forSection: sectionNumber) {
+            showsAdvancedSectionSettings = true
         }
     }
 

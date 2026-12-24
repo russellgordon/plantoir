@@ -117,7 +117,7 @@
     "launcher" : "setup.sh --prepare-builder, run from ~/Library/Application Support/Plantoir/getting-ready, which holds that launcher and a mirror of the recipe made by the same function that mirrors a working folder's .toolchain, so the image built is the one every working folder's launchers look for (its tag is a hash of the recipe). It installs what the builder needs, starts it and builds it, then stops: no courses folder, no workspace, no builds folder. `setup.sh --builder-tag` prints BUILDER_TAG=<name> for the same recipe and starts nothing.",
     "note" : "Getting the website builder ready in the background at first launch, and at the first launch of each new version, so the first preview is fast (bundle B; Russell's change of 2026-09-26, which replaced a 'decision' issue). The mac only, permanently: Windows carries its runtime and builds natively, with nothing to download or build first (appliesOn).",
     "readyLine" : "BUILDER_READY=",
-    "record" : "getting-ready/ready-for.txt holds the builder's name ('teaching-quartz:src-55e586fe') from the BUILDER_READY= line of the last run that printed it. A run that did not is not recorded, so the next launch tries again. At launch the app asks `setup.sh --builder-tag` (which starts nothing) for the name the recipe it carries would have, and warms up only when the two differ.",
+    "record" : "getting-ready/ready-for.txt holds the builder's name ('teaching-quartz:src-55e586fe') that is on this Mac. Every launcher writes it, once it has found that builder or built it (#836), so a preview, a deploy, the assistant's server and a scheduled run count as the background run does. A run that got no builder ready writes nothing, so the next launch tries again. At launch the app asks `setup.sh --builder-tag` (which starts nothing) for the name the recipe it carries would have, and warms up only when the two differ.",
     "rejected" : [
       "Waiting in the app: a preview started from the command line, the assistant's server or a scheduled publish would not wait, and 'the app remembers to' is the kind of rule that is forgotten at the next new entry point. The launchers are where every path meets.",
       "A status window or a progress bar: background work the teacher did not ask for gets one plain line.",
@@ -1076,7 +1076,7 @@
       ],
       "howToRead" : "line is what shows under the trail: null for the usual caption, deployFolderGone for shared-rules.json → courseSettingsWording.deployFolderGone, expectProblem for that input's own sentence in deployFolder above. It is drawn as plain text, neither red nor with a symbol. trail is plain, questioned (the last crumb is a folder with a question mark) or none. The same cases hold for the primary folder and for an additional one.",
       "rule" : "A deploy folder is only ever set by the system's folder chooser; no text field takes one, in Course Settings, for an additional destination or in the new-course window (Russell, 2026-12-22, Round 42 items 8, 21, 31, 40 and 42). Its location is drawn by the SAME control as the working folder's trail at the bottom of the main window, with Choose… beside it. Choosing the folder destination in the Deploy to menu, or switching on the additional copy to a folder, while no folder is set opens the chooser at once: the menu or switch shows the new choice while the chooser is open, Cancel puts it back with nothing changed and nothing recorded, and a folder chosen sets the destination and the folder together, as ONE change. The chooser greys only a folder that cannot be opened, because a greyed folder cannot be gone through to a usable one inside it. A folder that opens but cannot be written to is refused when Choose is pressed, in the chooser, which stays open, with that folder's own sentence from deployFolder above.",
-      "whenDeployIsGreyed" : "deployAvailable: the section's Deploy button and Section ▸ Deploy… are greyed while ANY folder this course's SAVED settings deploy to is not usable, and the button's help is courseSettingsWording.deployFolderGone. Looked at again when the window becomes the one in front and when a drive is connected or disconnected, never on a timer. Preview is never greyed by it, and neither is Deploy by a missing Cloudflare Account ID. The refusal in deployFolder's own sentences stays for the assistants and scheduled deploys, which have no button to grey."
+      "whenDeployIsGreyed" : "deployAvailable: the section's Deploy button and Section ▸ Deploy… are greyed while ANY folder this course's SAVED settings deploy to is not usable, and the button's help is courseSettingsWording.deployFolderGone. Looked at again when the window becomes the one in front and when a drive is connected or disconnected, never on a timer. Preview is never greyed by it. A missing Cloudflare Account ID, and an account or a token that is short, grey Deploy by their own rule, with a banner (shared-rules.json -> deployTokens.deployGreyed; #1129, rulings 154 and 209.2); when a folder is gone as well, the button's help says the folder (deployTokens.deployGreyed.helpOrder). The refusal in deployFolder's own sentences stays for the assistants and scheduled deploys, which have no button to grey."
     },
     "note" : "What a teacher is told about what they typed. Both apps ask the same questions and must give the same answers; the exact sentences are the product's, so they are asserted by equality rather than by 'contains'."
   },
@@ -9019,74 +9019,6 @@
     }
   },
   "publishingDestinations" : {
-    "deployWithoutAnAccountID" : {
-      "cases" : [
-        {
-          "accountID" : "",
-          "destinations" : [
-            "cloudflare_pages"
-          ],
-          "expectOpenSettings" : true,
-          "expectRefusalStartsWith" : "Paste your Cloudflare Account ID.",
-          "expectTrailLine" : "deploy refused: no Cloudflare Account ID is saved in Settings",
-          "name" : "A new course on the default destination, made with no Account ID, is refused at its first deploy"
-        },
-        {
-          "accountID" : "",
-          "destinations" : [
-            "netlify",
-            "cloudflare_pages"
-          ],
-          "expectOpenSettings" : true,
-          "expectRefusalStartsWith" : "Paste your Cloudflare Account ID.",
-          "expectTrailLine" : "deploy refused: no Cloudflare Account ID is saved in Settings",
-          "name" : "Cloudflare as an additional destination is refused the same way"
-        },
-        {
-          "accountID" : "abc",
-          "destinations" : [
-            "cloudflare_pages"
-          ],
-          "expectOpenSettings" : true,
-          "expectRefusalStartsWith" : "That doesn’t look like an Account ID — it’s 32 letters and digits.",
-          "expectTrailLine" : "deploy refused: the Cloudflare Account ID in Settings is not a whole ID",
-          "name" : "An Account ID that cannot be one is refused, and the trail says which"
-        },
-        {
-          "accountID" : "",
-          "destinations" : [
-            "local_folder",
-            "cloudflare_pages"
-          ],
-          "expectOpenSettings" : false,
-          "expectRefusalStartsWith" : "Choose the folder this course deploys into.",
-          "expectTrailLine" : null,
-          "name" : "A folder with no folder chosen is refused first, in the course's own settings",
-          "why" : "Destinations are checked in order and the first problem is the one said. The folder is put right in Course Settings, not in Plantoir ▸ Settings, so the alert offers no Open Settings…, and the line is not this event's."
-        },
-        {
-          "accountID" : "",
-          "destinations" : [
-            "netlify"
-          ],
-          "expectOpenSettings" : false,
-          "expectRefusalStartsWith" : null,
-          "expectTrailLine" : null,
-          "name" : "Netlify needs no Account ID"
-        },
-        {
-          "accountID" : "0123456789abcdef0123456789abcdef",
-          "destinations" : [
-            "cloudflare_pages"
-          ],
-          "expectOpenSettings" : false,
-          "expectRefusalStartsWith" : null,
-          "expectTrailLine" : null,
-          "name" : "With the ID in Settings, the deploy goes ahead"
-        }
-      ],
-      "why" : "The other half of wizardAccountID, and why the wizard can let Create go ahead. Nothing about WHEN the deploy-time refusal happens changed with #668: the deploy (the Deploy button, the assistant, an MCP client), scheduling a deploy, and saving Course Settings with a changed destination all still refuse a Cloudflare destination with no Account ID, before the launcher is started, and the refusal names Plantoir ▸ Settings ▸ Deploying (File ▸ Settings ▸ Deploying on Windows) — which is why the cases pin only the start of the sentence, the cloudflareAccountProblem half both apps share. What #668 added: the Deploy button's 'Cannot Deploy Yet' alert offers Open Settings… beside OK when its sentence is the Account ID's (expectOpenSettings), and the refusal is written on the trail by kind (expectTrailLine; shared-rules.json -> activityTrail.mustRecord, 'deploy refused for the Cloudflare Account ID'), because it is now the path every new teacher meets. The launcher's own prompt for the ID is never reached from the app: the app refuses first, and a launcher's answer would go to the Keychain rather than to the app's settings, so every app-side check would still fail after it. That is why the first deploy is the moment a teacher is asked, and why the measurement the plan proposed (does the launcher's dialog appear?) was not needed."
-    },
     "netlifyNoteCases" : [
       {
         "additional" : [
@@ -9162,7 +9094,6 @@
       "local_folder"
     ],
     "sentences" : {
-      "accountIDCanWait" : "You can create the course without it and preview it as usual. It is needed before the first deploy.",
       "cloudflareCaption" : "Recommended. Free, with no limit on visitors.",
       "cloudflareSizeNote" : "One thing to know: Cloudflare won’t accept any single file larger than 25 MB. Documents, images, and slide decks are almost always comfortably under that — a long video usually isn’t. Most teachers embed video from YouTube or Vimeo rather than uploading it, which avoids the limit entirely.",
       "netlifyNote" : "A note about Netlify’s free plan: Netlify accounts made since September 2025 get a fixed monthly allowance, and every deploy of every section uses part of it. When the allowance runs out, Netlify pauses every site on the account until the next month. Cloudflare Pages’ free plan has no limit on visitors, which is why Plantoir suggests it. If your Netlify account is older than that, or you deploy only now and then, Netlify works well.",
@@ -9170,41 +9101,7 @@
       "wizardCaption" : "Cloudflare Pages is the usual choice — change it any time in Course Settings"
     },
     "whenTheKeyIsAbsent" : "netlify",
-    "whyTheyDiffer" : "The new-course default and the meaning of a MISSING deploy_target are different on purpose. Every course written before the other destinations existed has no deploy_target and deploys to Netlify today; reading an absent key as Cloudflare would move a working class site to a host the teacher has no account with, at its next deploy, with nothing to say so. So the fallback stays Netlify everywhere it is read (CourseConfiguration.deployTarget, deploy.py --target, deploy.sh and deploy.ps1, build_site's domain resolution), and both apps' new-course windows WRITE deploy_target for every course they make, so the fallback only ever applies to a file that predates them. setup_course.py writes newCourseDefault for a course it makes with no saved file (since Russell's ruling of 2026-11-01), keeps a saved deploy_target when it is run again, and writes NONE over a saved file that names none — that course predates the other destinations and keeps deploying to Netlify. And a deploy typed at the command line goes where the course's settings say (Russell, 2026-11-01): deploy.sh, given neither --target nor --to-folder, reads deploy_target — absent still meaning Netlify — and deploys each additional destination as a leg of its own; a typed --target still wins. Since then the app names every leg it runs (deployArguments: --target netlify included). deploy.ps1 matching it is Windows' obligation.",
-    "wizardAccountID" : {
-      "cases" : [
-        {
-          "accountID" : "",
-          "expectAccountIDCanWait" : true,
-          "expectCreateRefusal" : null,
-          "expectWarning" : "Paste your Cloudflare Account ID.",
-          "name" : "No Account ID yet: Create goes ahead, and the window says so"
-        },
-        {
-          "accountID" : "   ",
-          "expectAccountIDCanWait" : true,
-          "expectCreateRefusal" : null,
-          "expectWarning" : "Paste your Cloudflare Account ID.",
-          "name" : "Only spaces is no Account ID"
-        },
-        {
-          "accountID" : "abc",
-          "expectAccountIDCanWait" : false,
-          "expectCreateRefusal" : "That doesn’t look like an Account ID — it’s 32 letters and digits.",
-          "expectWarning" : "That doesn’t look like an Account ID — it’s 32 letters and digits.",
-          "name" : "An Account ID that cannot be one still refuses Create",
-          "why" : "Something is saved, and it is wrong: the teacher has tried and made a mistake, and Open Settings… beside the sentence is where it is put right. Only an EMPTY ID is the step that can wait."
-        },
-        {
-          "accountID" : "0123456789abcdef0123456789abcdef",
-          "expectAccountIDCanWait" : false,
-          "expectCreateRefusal" : null,
-          "expectWarning" : null,
-          "name" : "A good Account ID: nothing to say"
-        }
-      ],
-      "why" : "Each case holds whether Cloudflare Pages is the primary destination or an additional one; with Netlify or a folder alone the Account ID is not asked about at all. Before #668 the window refused Create with no Account ID; with Cloudflare the default that would stop every new teacher at their first course, before they had seen a page. The sentence stays on screen, orange, beside Open Settings…, with accountIDCanWait under it. Rejected: defaulting to Cloudflare only when Settings already has an ID — a first-time teacher has none, so that gives Netlify to exactly the teachers #668 is for, and it makes the default depend on the state of the machine the tests run on."
-    }
+    "whyTheyDiffer" : "The new-course default and the meaning of a MISSING deploy_target are different on purpose. Every course written before the other destinations existed has no deploy_target and deploys to Netlify today; reading an absent key as Cloudflare would move a working class site to a host the teacher has no account with, at its next deploy, with nothing to say so. So the fallback stays Netlify everywhere it is read (CourseConfiguration.deployTarget, deploy.py --target, deploy.sh and deploy.ps1, build_site's domain resolution), and both apps' new-course windows WRITE deploy_target for every course they make, so the fallback only ever applies to a file that predates them. setup_course.py writes newCourseDefault for a course it makes with no saved file (since Russell's ruling of 2026-11-01), keeps a saved deploy_target when it is run again, and writes NONE over a saved file that names none — that course predates the other destinations and keeps deploying to Netlify. And a deploy typed at the command line goes where the course's settings say (Russell, 2026-11-01): deploy.sh, given neither --target nor --to-folder, reads deploy_target — absent still meaning Netlify — and deploys each additional destination as a leg of its own; a typed --target still wins. Since then the app names every leg it runs (deployArguments: --target netlify included). deploy.ps1 matching it is Windows' obligation."
   },
   "savedDestinations" : {
     "cases" : [
@@ -9833,6 +9730,496 @@
         "refusedWhenTheBodyMatches" : "\"code\":[ \t]*4[0-9][0-9]",
         "url" : "https://api.netlify.com/api/v1/user"
       }
+    }
+  },
+  "sidebarRowMarks" : {
+    "appliesOn" : [
+      "mac",
+      "windows"
+    ],
+    "rule" : "A section's row in the sidebar shows ONE mark at a time (#1089; ruling 127, the accepted drawings c1 to c6): the first in `order` that is true, or none. `deployed` and `deployStopped` are one place in the order: the newer of the two shows, and the warning when they are the same moment. A mark that gave way comes back by itself when the one before it goes. The mark is worked out each time from what is happening to that section, never from which window started it and never from a flag something must clear.",
+    "order" : [
+      "deploying",
+      "buildingThePreview",
+      "deployed or deployStopped, the newer",
+      "previewOpen",
+      "problems",
+      "setForLater"
+    ],
+    "facts" : {
+      "deploying" : "A deploy of this section is running: by this copy of the app from any window or its assistant, or by another program whose live `publish` lease NAMES this section (an outside assistant, a deploy set for later, another copy of Plantoir). It ends when the deploy ends, finished, failed or stopped.",
+      "buildingThePreview" : "A preview of this section is being built, from the press until its page first answers (previewPorts.theSiteHasLanded) or its run ends; or another program's live `build` lease names this section and no `publish` lease of that section does.",
+      "previewOpen" : "A preview of this section is held open and is no longer being built: this app's own preview lease, or another program's live `preview` lease that names this section.",
+      "deployedAt" : "publishedAt of the section's stamp, .publish_state/section<N>.json (publishedFreshness): written only when every destination succeeded, whoever deployed. So a deploy that failed or was stopped leaves no new time and earns no checkmark, and a deploy set for later earns one when it runs (drawing c6). NOT read for a course kept for reference (`keptForReference` in the cases): it is never deployed, and the stamp in its folder is the original course's, copied with it.",
+      "seenDeployAt" : "The publishedAt the section's stamp had when a teacher last went to the section or left it, in any window; or, when that is later, the moment this app first kept such times on this computer, so nothing deployed before the feature arrived wears a checkmark. The checkmark shows while deployedAt is LATER than this. Kept between launches, for each working folder, course and section; a renamed course keeps its times.",
+      "deployStoppedAt" : "The time of the section's record of a scheduled deploy that needs attention (the stopped-deploy warning's own record), until its notice is dismissed.",
+      "problems" : "shared-rules.json -> sectionProblems.sectionMarker.",
+      "setForLater" : "When a deploy set for later will run."
+    },
+    "marks" : {
+      "deploying" : {
+        "looks" : "a small spinner, the platform's own",
+        "macSymbol" : null
+      },
+      "buildingThePreview" : {
+        "looks" : "the same small spinner",
+        "macSymbol" : null
+      },
+      "deployed" : {
+        "looks" : "a checkmark",
+        "macSymbol" : "checkmark"
+      },
+      "deployStopped" : {
+        "looks" : "the warning triangle",
+        "macSymbol" : "exclamationmark.triangle.fill"
+      },
+      "previewOpen" : {
+        "looks" : "glasses",
+        "macSymbol" : "eyeglasses"
+      },
+      "problems" : {
+        "looks" : "the same warning triangle",
+        "macSymbol" : "exclamationmark.triangle.fill"
+      },
+      "setForLater" : {
+        "looks" : "a clock",
+        "macSymbol" : "clock"
+      }
+    },
+    "layout" : "The mark sits at the row's trailing edge in a place of one size, kept whether a mark shows or not, so the row's height and the room its name has never change.",
+    "words" : {
+      "note" : "What the pointer resting on the mark, and a screen reader, say: the same phrase. The warning's and the clock's sentences are as before; the warning says every sentence that applies (sectionProblems.sectionMarker).",
+      "deploying" : "Deploying",
+      "buildingThePreview" : "Building the preview",
+      "previewOpen" : "Preview is open",
+      "deployedToday" : "Deployed at {time}",
+      "deployedOnAnotherDay" : "Deployed on {day} at {time}",
+      "slots" : "{time} is the short time and {day} the month and day, each as the computer writes them.",
+      "deployedCases" : [
+        {
+          "name" : "today",
+          "deployed" : "2026-12-22T14:14",
+          "now" : "2026-12-22T18:00",
+          "inEnglish" : "Deployed at 2:14 PM"
+        },
+        {
+          "name" : "on a later day",
+          "deployed" : "2026-12-22T14:14",
+          "now" : "2026-12-23T08:00",
+          "inEnglish" : "Deployed on December 22 at 2:14 PM"
+        },
+        {
+          "name" : "just past midnight",
+          "deployed" : "2026-12-22T23:59",
+          "now" : "2026-12-23T00:01",
+          "inEnglish" : "Deployed on December 22 at 11:59 PM"
+        }
+      ]
+    },
+    "cases" : [
+      {
+        "name" : "nothing is happening",
+        "facts" : {},
+        "expect" : "none"
+      },
+      {
+        "name" : "its deploy is running",
+        "facts" : {
+          "deploying" : true
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "its preview is being built",
+        "facts" : {
+          "buildingThePreview" : true
+        },
+        "expect" : "buildingThePreview"
+      },
+      {
+        "name" : "a deploy that is stopping the section's preview",
+        "facts" : {
+          "deploying" : true,
+          "buildingThePreview" : true,
+          "previewOpen" : true
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "the preview is still being built, its port already taken",
+        "facts" : {
+          "buildingThePreview" : true,
+          "previewOpen" : true
+        },
+        "expect" : "buildingThePreview"
+      },
+      {
+        "name" : "its preview is being built, and a finished deploy nobody has seen",
+        "facts" : {
+          "buildingThePreview" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "buildingThePreview"
+      },
+      {
+        "name" : "the preview is built and open",
+        "facts" : {
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "a deploy finished and nobody has been back",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "a deploy finished after the last visit's deploy",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "a course kept for reference, copied with the original's deploy stamp",
+        "facts" : {
+          "keptForReference" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
+      },
+      {
+        "name" : "a deploy that has been seen",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
+      },
+      {
+        "name" : "Undo put back an earlier deploy's record",
+        "facts" : {
+          "deployedAt" : "2026-12-22T06:30:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
+      },
+      {
+        "name" : "a deploy finishes while the preview is open",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "deployed",
+        "why" : "Ruling 127, drawing c3: the checkmark is news."
+      },
+      {
+        "name" : "the same, once seen: the glasses are back",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "another deploy starts before the last was seen",
+        "facts" : {
+          "deploying" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "a deploy set for later did not get through",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "it did not get through after an earlier deploy nobody has seen",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-23T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped",
+        "why" : "The newer news. A failed deploy never wears a checkmark."
+      },
+      {
+        "name" : "the same moment on both",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T14:14:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "a deploy finished after one that did not get through",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "the same, once seen: the warning is back until its notice is dismissed",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "a deploy did not get through, and the preview is open",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "problems in the last build",
+        "facts" : {
+          "problems" : true
+        },
+        "expect" : "problems"
+      },
+      {
+        "name" : "problems, and the preview is open",
+        "facts" : {
+          "problems" : true,
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen",
+        "why" : "The glasses go when the preview ends; the problems are still there then."
+      },
+      {
+        "name" : "problems, and a finished deploy nobody has seen",
+        "facts" : {
+          "problems" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "problems, and a deploy set for later",
+        "facts" : {
+          "problems" : true,
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "problems"
+      },
+      {
+        "name" : "a deploy is set for later",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "setForLater"
+      },
+      {
+        "name" : "set for later, and the preview is open",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "set for later, and a deploy finished that nobody has seen",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "everything at once",
+        "facts" : {
+          "deploying" : true,
+          "buildingThePreview" : true,
+          "previewOpen" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "deployStoppedAt" : "2026-12-23T06:30:00Z",
+          "problems" : true,
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "deploying"
+      }
+    ],
+    "seen" : {
+      "how" : "One section, never deployed, with the app keeping times since before the first step. `goTo` selects the section in a window, `leave` selects something else; `deployFinishes` writes the stamp with that time; `deployFails` writes nothing; `relaunch` starts the app again. `checkmark` is whether the checkmark shows after the step.",
+      "sequences" : [
+        {
+          "name" : "finished while the teacher was elsewhere",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "finished while the teacher was on the section",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "left while it was still deploying",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            }
+          ]
+        },
+        {
+          "name" : "a failed deploy",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFails",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "a second deploy is news again",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T14:14:00Z",
+              "checkmark" : true
+            }
+          ]
+        },
+        {
+          "name" : "kept between launches",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "relaunch",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "relaunch",
+              "checkmark" : false
+            }
+          ]
+        }
+      ],
+      "beforeTheFeature" : "A stamp older than the moment the app first kept these times shows no checkmark."
+    },
+    "courseRow" : {
+      "rule" : "While a course's sections are folded away, the course's own row shows the spinner while any of them is deploying or having its preview built, with that section's phrase (`deploying` first when both). Unfolded, the sections' own rows say it. It never takes the glasses or the checkmark (drawing c5). Work on the whole course that already has a spinner there keeps it and its own words.",
+      "cases" : [
+        {
+          "name" : "folded, one building",
+          "folded" : true,
+          "sections" : [
+            "none",
+            "buildingThePreview"
+          ],
+          "expect" : "buildingThePreview"
+        },
+        {
+          "name" : "folded, one building and one deploying",
+          "folded" : true,
+          "sections" : [
+            "buildingThePreview",
+            "deploying"
+          ],
+          "expect" : "deploying"
+        },
+        {
+          "name" : "folded, a preview open and a deploy finished",
+          "folded" : true,
+          "sections" : [
+            "previewOpen",
+            "deployed"
+          ],
+          "expect" : "none"
+        },
+        {
+          "name" : "unfolded",
+          "folded" : false,
+          "sections" : [
+            "deploying"
+          ],
+          "expect" : "none"
+        }
+      ]
     }
   }
 }

@@ -16,7 +16,7 @@
                       AutomationProperties.AutomationId="coursesSidebar">
                 <TreeView.ItemTemplate>
                     <DataTemplate x:DataType="views:SidebarRow">
-                        <!-- Menu and the clock badge both need Mode=OneWay: rows are
+                        <!-- Menu and the mark both need Mode=OneWay: rows are
                              RECONCILED, not recreated (row 172's own comment), so
                              Menu is reassigned and ScheduledDeploy re-read on every
                              Refresh() pass without this row's container ever being
@@ -34,12 +34,13 @@
                                  ran past the column's edge, clipped with no ellipsis and
                                  its badges out of sight. Here the text takes what is left
                                  after the icon and badges and trims with an ellipsis; left
-                                 aligned, so the badges still sit just after a short title.
+                                 aligned, so a course's badges sit just after a short title. A
+                                 section's row is filled, and its mark is at the trailing edge.
                                  Margins, not ColumnSpacing: spacing stays between columns
                                  whose badge is collapsed and would take room from the text.
                                  A course's code cut short carries the whole code as its own
                                  tooltip (TitleTooltip, the mac's #997 D44). -->
-                            <Grid HorizontalAlignment="Left" ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}">
+                            <Grid HorizontalAlignment="{x:Bind ContentAlignment}" ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -55,27 +56,38 @@
                                            ToolTipService.ToolTip="{x:Bind TitleTooltip, Mode=OneWay}"
                                            AutomationProperties.HelpText="{x:Bind TitleHelpText, Mode=OneWay}"
                                            AutomationProperties.AutomationId="{x:Bind TitleId}" />
-                                <!-- A clock, only on a section with a deploy waiting to fire.
-                                     Its own tooltip says when: the row's tooltip is about the
-                                     section, and "at 6:30 tomorrow" belongs to the clock. -->
-                                <FontIcon Grid.Column="2" Margin="8,0,0,0" Glyph="{x:Bind BadgeGlyph}" FontSize="12" Opacity="0.75"
-                                          Visibility="{x:Bind BadgeVisibility, Mode=OneWay}"
-                                          ToolTipService.ToolTip="{x:Bind BadgeTooltip, Mode=OneWay}" />
-                                <!-- A warning, on a section whose scheduled deploy did not
-                                     get through OR whose own last build found problems
-                                     (#734): ONE glyph for both, saying each sentence that
-                                     applies (sectionProblems.sectionMarker; a second
-                                     triangle was rejected on the mac, #717 MED 7). A SECOND
-                                     icon beside the clock rather than a second meaning for
-                                     the clock's: Glyph above is OneTime (it is a constant, so
-                                     that is right for it), and rows are RECONCILED rather
-                                     than recreated — so a slot that changed from clock to
-                                     warning after first render would keep the clock's
-                                     picture and take the warning's tooltip. A successful
-                                     scheduled deploy gets NO badge. Its words are the ROW's
-                                     help text too: Narrator reads the row, not a tooltip on
-                                     a child icon. Its id names the course and the section,
-                                     so it is unique across the window (review change 3). -->
+                                <!-- The ONE mark of a section's row (#1089, app-rules.json's
+                                     sidebarRowMarks): which one is SectionRowMarks.For's to
+                                     say. Its place is one size and is kept with no mark in
+                                     it, so neither the row's height nor its name's room
+                                     changes; 20 x 20 is the smallest a ProgressRing draws
+                                     (Microsoft Learn, "Progress controls"). The glyph is
+                                     OneWay, as the words are: rows are reconciled, not
+                                     recreated. The words are the ROW's help text too:
+                                     Narrator reads the row, not a tooltip on a child. -->
+                                <Grid Grid.Column="2" Margin="8,0,0,0" Width="20" Height="20" Background="Transparent"
+                                      Visibility="{x:Bind MarkPlaceVisibility}"
+                                      ToolTipService.ToolTip="{x:Bind MarkTooltip, Mode=OneWay}">
+                                    <FontIcon Glyph="{x:Bind MarkGlyph, Mode=OneWay}" FontSize="12"
+                                              Visibility="{x:Bind MarkGlyphVisibility, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
+                                    <!-- Glasses, drawn: Segoe Fluent Icons has them (U+EB25) and
+                                         Windows 10's Segoe MDL2 Assets does not. In a 12 by 12
+                                         box, as its neighbours' font size is. -->
+                                    <PathIcon Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Data="F1 M0.00,7.6 A2.6,2.6 0 1 1 5.20,7.6 A2.6,2.6 0 1 1 0.00,7.6 Z M1.00,7.6 A1.6,1.6 0 1 0 4.20,7.6 A1.6,1.6 0 1 0 1.00,7.6 Z M6.80,7.6 A2.6,2.6 0 1 1 12.00,7.6 A2.6,2.6 0 1 1 6.80,7.6 Z M7.80,7.6 A1.6,1.6 0 1 0 11.00,7.6 A1.6,1.6 0 1 0 7.80,7.6 Z M5.26,7.00 C5.60,6.55 6.40,6.55 6.74,7.00 L6.79,7.95 C6.40,7.40 5.60,7.40 5.21,7.95 Z M0.18,6.80 L1.45,3.35 C1.65,2.85 2.00,2.60 2.50,2.60 L3.40,2.60 L3.40,3.50 L2.70,3.50 C2.45,3.50 2.35,3.60 2.25,3.85 L1.75,5.25 Z M10.25,5.25 L9.75,3.85 C9.65,3.60 9.55,3.50 9.30,3.50 L8.60,3.50 L8.60,2.60 L9.50,2.60 C10.00,2.60 10.35,2.85 10.55,3.35 L11.82,6.80 Z"
+                                              Visibility="{x:Bind MarkGlassesVisibility, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
+                                    <ProgressRing Width="20" Height="20" Value="25"
+                                                  IsIndeterminate="{x:Bind RingTurns, Mode=OneWay}"
+                                                  IsActive="{x:Bind MarkIsARing, Mode=OneWay}"
+                                                  Visibility="{x:Bind MarkRingVisibility, Mode=OneWay}"
+                                                  AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
+                                                  AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
+                                </Grid>
+                                <!-- A course's row: its unit plans may still be open (#1087). -->
                                 <FontIcon Grid.Column="3" Margin="8,0,0,0" Glyph="{x:Bind WarningGlyph}" FontSize="12"
                                           Visibility="{x:Bind WarningVisibility, Mode=OneWay}"
                                           ToolTipService.ToolTip="{x:Bind WarningTooltip, Mode=OneWay}"
@@ -85,11 +97,12 @@
                                      SidebarView: a small spinner after the code, its
                                      label and help the work's words): a real
                                      indeterminate ProgressRing, shown only while the
-                                     work runs. A course row carries no clock or warning,
-                                     so it sits straight after the code. 20 x 20 is the
+                                     work runs: the course's own, or a section's while its
+                                     sections are folded away (#1089). 20 x 20 is the
                                      smallest a ProgressRing draws (Microsoft Learn,
                                      "Progress controls"). -->
                                 <ProgressRing Grid.Column="4" Margin="8,0,0,0" Width="20" Height="20"
+                                              Value="25" IsIndeterminate="{x:Bind RingTurns, Mode=OneWay}"
                                               IsActive="{x:Bind WorkUnderWayIsShown, Mode=OneWay}"
                                               Visibility="{x:Bind WorkUnderWayVisibility, Mode=OneWay}"
                                               ToolTipService.ToolTip="{x:Bind WorkUnderWay, Mode=OneWay}"

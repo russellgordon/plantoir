@@ -57,7 +57,7 @@ The {{control:plantoirSettingsWhereDoIFindThis}} button opens a sheet titled {{c
 
 ## Add your token
 
-1. In the same part of the pane, press **Add Token…**. A sheet opens. It lists the steps for making a token on Cloudflare's website, and has a link named {{control:connectToCloudflareSheetLink}}.
+1. In the same part of the pane, press {{control:deployTokensAddToken}}. A sheet opens. It lists the steps for making a token on Cloudflare's website, and has a link named {{control:connectToCloudflareSheetLink}}.
 2. Follow the sheet's steps in your browser. Two of them decide whether the token works:
    {{say:app-rules#credentialRequests.requests[1].steps[3] ~ Give it one permission, chosen}}
    {{say:app-rules#credentialRequests.requests[1].steps[4] ~ Under “Account Resources”, choose “Include”}}
@@ -73,7 +73,7 @@ The pane then says that Plantoir is connected to Cloudflare. [See, change or rem
 
 1. In the sidebar, select the course. Its settings show.
 2. In the {{control:deployingPart}} part, look at {{control:deployingPartDeployTo}}. A new course already says {{control:deployToCloudflarePages}}. If yours does not, choose it.
-3. Read the row named **Account** under it. It says that Cloudflare is connected. If it says {{control:deployingPartAccountIDNotSetYet}}, press {{control:openSettings}} beside it and finish the two parts above.
+3. Read the row named {{control:deployingPartAccountRow}} under it. It says that Cloudflare is connected. If it says {{control:deployingPartAccountIDNotSetYet}}, press {{control:openSettings}} beside it and finish the two parts above.
 
 {{picture:cloudflare-2}}
 alt: The Deploying part of a course's settings, with Deploy to set to Cloudflare Pages and the Account row under it.

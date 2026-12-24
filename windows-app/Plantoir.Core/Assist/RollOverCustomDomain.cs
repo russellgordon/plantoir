@@ -135,8 +135,7 @@ public static class RollOverCustomDomain
     /// </summary>
     public static bool AnAssistantNeedsTheMenu(RollOverFromTheMenu.Website website, string? answer, bool hasADomain)
     {
-        bool isOnAWebsite = website is RollOverFromTheMenu.Website.Asked or RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress;
-        return isOnAWebsite && hasADomain && !string.Equals(answer, RollOverFromTheMenu.KeepTheSameWebsite, StringComparison.OrdinalIgnoreCase);
+        return website == RollOverFromTheMenu.Website.Asked && hasADomain && !string.Equals(answer, RollOverFromTheMenu.KeepTheSameWebsite, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -235,14 +234,19 @@ public sealed class RollOverSteps
 {
     // ---- Stored properties -----------------------------------------------------------
 
-    public RollOverSteps(RollOverFromTheMenu.Website website, IReadOnlyList<RollOverCustomDomain.Question> domains)
+    public RollOverSteps(RollOverFromTheMenu.Website website, IReadOnlyList<RollOverCustomDomain.Question> domains,
+                         RollOverAddressWord.Question? word = null)
     {
         Website = website;
         Domains = [.. domains];
+        Word = word;
     }
 
-    /// <summary>The website rule's answer, read when the dialog opened.</summary>
-    public RollOverFromTheMenu.Website Website { get; }
+    /// <summary>The website rule's answer, read when the dialog opened and again at each button that goes on.</summary>
+    public RollOverFromTheMenu.Website Website { get; private set; }
+
+    /// <summary>The word for a new address (#915); null when the new website's address would be its own without one.</summary>
+    public RollOverAddressWord.Question? Word { get; private set; }
 
     /// <summary>The answer to the website question; null while nothing is chosen.</summary>
     public string? Answer { get; set; }
@@ -268,7 +272,14 @@ public sealed class RollOverSteps
     public bool AnotherDomainFollows => NextService() is not null;
 
     /// <summary>Whether Continue can be pressed on the step showing.</summary>
-    public bool GoesOn => QuestionShowing is { } question ? question.GoesOn : WebsiteSent is not null;
+    public bool GoesOn => QuestionShowing is { } question ? question.GoesOn
+        : WebsiteSent is not null && (!AsksForAWord || Word!.GoesOn);
+
+    /// <summary>Whether the word's box is showing: under A new address, when that address would otherwise be used twice.</summary>
+    public bool AsksForAWord => Website == RollOverFromTheMenu.Website.Asked && Answer == RollOverFromTheMenu.StartANewWebsite && Word is not null;
+
+    /// <summary>The word as the call carries it; null when none is asked for.</summary>
+    public string? WordSent => AsksForAWord ? Word!.Word : null;
 
     // ---- Functions ----------------------------------------------------------------------
 
@@ -303,6 +314,29 @@ public sealed class RollOverSteps
             if (Domains[index].Destination == changed.Destination && Domains[index].Domain == changed.Domain)
                 Domains[index] = changed with { IsAnswered = Domains[index].IsAnswered };
         }
+    }
+
+    /// <summary>What was typed in the word's box.</summary>
+    public void TakeTheWord(string typed)
+    {
+        if (Word is { } question) Word = question with { Word = RollOverAddressWord.Settled(typed) };
+    }
+
+    /// <summary>
+    /// Whether the teacher must look at the first step again, because the
+    /// section was deployed or its records changed under the dialog:
+    /// <paramref name="website"/> and <paramref name="word"/> are what they
+    /// say now. What was typed is kept.
+    /// </summary>
+    public bool TheAddressChanged(RollOverFromTheMenu.Website website, RollOverAddressWord.Question? word)
+    {
+        string typed = Word?.Word ?? "";
+        bool websiteChanged = Website != website;
+        Website = website;
+        Word = word is null ? null : word with { Word = typed };
+        if (!websiteChanged && (!AsksForAWord || Word!.GoesOn)) return false;
+        DomainShowing = null;
+        return true;
     }
 
     /// <summary>Continue, while another domain's step follows.</summary>

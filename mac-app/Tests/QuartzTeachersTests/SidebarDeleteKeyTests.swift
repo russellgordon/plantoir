@@ -86,7 +86,7 @@ final class SidebarMinusButtonTests: XCTestCase {
         situation.copying = false
         situation.sheetIsUp = true
         XCTAssertFalse(SubjectMenuRules.minusButtonIsEnabled(situation), "not under a sheet")
-        for row in [SubjectMenuRules.Row.backup, .archived, .allBackups, .none] {
+        for row in [SubjectMenuRules.Row.backup, .archived, .allBackups, .referenceGroup, .none] {
             situation.sheetIsUp = false
             situation.row = row
             XCTAssertNil(SubjectMenuRules.minusButtonItem(for: row))

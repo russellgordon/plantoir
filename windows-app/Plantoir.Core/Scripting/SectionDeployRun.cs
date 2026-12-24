@@ -154,6 +154,22 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
         if (Endings > 0) EndingShown = Endings;
     }
 
+    /// <summary>The ending whose folder some view has put in front of the teacher (#870).</summary>
+    private int? _folderShownAtEnding;
+
+    /// <summary>
+    /// The folder this deploy stopped at because it could not be opened (#870),
+    /// until a view has put its dialog in front of the teacher. It waits here,
+    /// not in the view, so a teacher who leaves the section still gets it.
+    /// </summary>
+    public CourseFolderNotOpened? FolderNotOpenedToShow() =>
+        IsUnderWayHere || Endings == 0 || _folderShownAtEnding == Endings
+            ? null
+            : CourseFolderNotOpened.Reading(Runner.ActiveRunner);
+
+    /// <summary>A view is putting up the dialog about this ending's folder, or, with <paramref name="shown"/> false, could not.</summary>
+    public void NoteFolderNotOpenedShown(bool shown = true) => _folderShownAtEnding = shown ? Endings : null;
+
     /// <summary>
     /// Asked by a view as it APPEARS, before it takes anything: the current
     /// ending, when some view has already shown it — so this view hides it.

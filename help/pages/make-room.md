@@ -34,7 +34,7 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
 5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
-6. Read the plan. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
+6. Read the plan. Click a column's heading to sort by it. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
 
 {{picture:make-room-2}}
 alt: The plan for making room, as a table of pages with their dates and what changes, and the Make Room button.

@@ -106,6 +106,32 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
         CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
 
         XCTAssertTrue(isThere(oldest))
+        XCTAssertEqual(try timesRecorded(), 1)
+    }
+
+    /// Ruling 209.24N: with nothing past the five nothing is written, and
+    /// once it could be told in between it is written again.
+    func testKeepingEveryOlderBackupIsRecordedOnlyWhenOneWouldHaveGone() async throws {
+        for day in 1...5 {
+            _ = try makeAssistants(day: day, megabytes: 0)
+        }
+        let letGo: () async throws -> Void = try othersRecord(saying: "")
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
+        XCTAssertEqual(try timesRecorded(), 0)
+
+        _ = try makeAssistants(day: 6, megabytes: 0)
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
+        XCTAssertEqual(try timesRecorded(), 1, "a saved copy prunes twice")
+
+        try await letGo()
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
+        XCTAssertEqual(try backupNames().count, 5)
+        _ = try makeAssistants(day: 7, megabytes: 0)
+        let letGoAgain: () async throws -> Void = try othersRecord(saying: "")
+        CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
+        XCTAssertEqual(try timesRecorded(), 2)
+        try await letGoAgain()
     }
 
     // MARK: - Copies an outside assistant made
@@ -223,8 +249,11 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
             let letGo: () async throws -> Void = try hold(
                 heldBackup, by: heldBy, sessionBegan: each["sessionBegan"] as? String, caseName: name
             )
+            let recordedBefore: Int = try timesRecorded()
             CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
             XCTAssertEqual(try backupNames(), names(existing, without: expectDeleted), name)
+            let isRecorded: Bool = each["expectRecorded"] as? String == "older backups kept"
+            XCTAssertEqual(try timesRecorded() - recordedBefore, isRecorded ? 1 : 0, "\(name): on the trail")
 
             try await letGo()
             if let onceFree = each["expectDeletedOnceFree"] as? [String] {
@@ -330,6 +359,25 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
             left.append(name)
         }
         return left.sorted()
+    }
+
+    /// How often the trail says the older backups were kept, in the
+    /// contract's own words.
+    private func timesRecorded() throws -> Int {
+        let events: [[String: Any]] = try XCTUnwrap(
+            try SharedRulesContractTests.section("activityTrail")["mustRecord"] as? [[String: Any]]
+        )
+        var line: String?
+        for event in events where event["event"] as? String == ActivityTrail.Event.olderBackupsKept.rawValue {
+            line = event["line"] as? String
+        }
+        let wanted: String = "· " + (try XCTUnwrap(line))
+        var times: Int = 0
+        for written in ActivityTrail.store.activityText(includingPrompts: true).components(separatedBy: "\n")
+        where written.hasSuffix(wanted) {
+            times += 1
+        }
+        return times
     }
 
     private func backupNames() throws -> [String] {

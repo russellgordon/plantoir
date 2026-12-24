@@ -629,7 +629,8 @@ class PictureEnlargerWordsTests(unittest.TestCase):
         words = dict(contracts.section("shared-rules", "pictureEnlarger")["words"])
         words.pop("note")
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), {"words": words})
-        self.assertTrue(words["close"] and words["noDescription"])
+        self.assertEqual(sorted(words), ["close", "enlarge", "noDescription"])
+        self.assertTrue(all(words.values()))
         self.assertFalse(page_features.write_picture_enlarger_words(self.folder))
 
 

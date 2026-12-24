@@ -276,6 +276,117 @@ public class CourseSettingsAutosaveUiTests
         Assert.Null(app.OpenDialog());
     }
 
+    /// <summary>The course with <paramref name="domain"/> in its file as section 1's custom domain.</summary>
+    private static void WriteWithDomain(string coursesDir, string domain)
+    {
+        CourseFixtures.WriteBothAndAClub(coursesDir);
+        string path = Path.Combine(coursesDir, Code, "course_config.json");
+        var config = JsonNode.Parse(File.ReadAllText(path))!;
+        config["custom_domains"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = new JsonObject { ["netlify"] = domain } } };
+        File.WriteAllText(path, config.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>Ruling 209.4: a domain a released version stored that cannot be an address is marked before anything is typed, stays so when it is gone through, and nothing is written.</summary>
+    [UiFact]
+    public void AStoredDomainThatCannotBeAnAddressIsMarkedFromTheStart()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "ics3u"));
+        string path = ConfigPath(app), opened = Bytes(path);
+        app.SelectCourse(Code);
+        // Advanced is not opened here: it opened by itself.
+        Assert.Equal("ics3u", Shown(app, field));
+        IsMarked(app, field, true, "as the page opens");
+
+        app.Find(field, field).Focus();
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field never took the keyboard");
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Assert.True(Retry.WhileFalse(() => !app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "Tab did not leave the field");
+        IsMarked(app, field, true, "left as it was found");
+        Assert.Equal("ics3u", Shown(app, field));
+        Assert.Equal(opened, Bytes(path));
+
+        TypeIn(app, field, "cs.school.ca");
+        IsMarked(app, field, false, "with a good one");
+    }
+
+    /// <summary>Ruling 209.4: the custom domain banner's button opens Course Settings on the section it is about, its Advanced open and its marked box in view, once; from the sidebar the page starts at its top.</summary>
+    [UiFact]
+    public void TheCustomDomainBannerOpensItsOwnSectionWithTheMark()
+    {
+        const string field = "customDomainField-section2-netlify";
+        using var app = new DrivenApp(coursesDir =>
+        {
+            WriteWithDomain(coursesDir, "cs.school.ca");
+            string path = Path.Combine(coursesDir, Code, "course_config.json");
+            var config = JsonNode.Parse(File.ReadAllText(path))!;
+            config["section_numbers"] = new JsonArray(1, 2);
+            config["custom_domains"]!["sections"]!["section2"] = new JsonObject { ["netlify"] = "ics3u" };
+            File.WriteAllText(path, config.ToJsonString());
+            string sites = Path.Combine(coursesDir, Code, ".netlify_sites");
+            Directory.CreateDirectory(sites);
+            File.WriteAllText(Path.Combine(sites, "section2.json"), "{}");
+        });
+        app.SelectSection(Code, 2);
+        app.Find("customAddressOpenCourseSettings", "Open Course Settings").AsButton().Invoke();
+        Assert.Equal("ics3u", Shown(app, field));
+        IsMarked(app, field, true, "as the banner opens it");
+        Assert.True(Retry.WhileFalse(() => IsInTheFormsView(app, field), Patience).Result, "the marked box is out of view");
+
+        // The teacher scrolls away, and the page stays there.
+        app.Find("courseSettingsForm", "the form").Patterns.Scroll.Pattern.SetScrollPercent(-1, 0);
+        Assert.True(Retry.WhileFalse(() => !IsInTheFormsView(app, field), Patience).Result, "the premise: the form is longer than its view");
+        Assert.False(Retry.WhileFalse(() => IsInTheFormsView(app, field), TimeSpan.FromSeconds(2)).Result, "the box was brought into view again");
+    }
+
+    /// <summary>Ruling 209.4: opened from the sidebar, Course Settings starts at its top, though the first section's domain is marked further down.</summary>
+    [UiFact]
+    public void FromTheSidebarThePageStartsAtItsTopThoughADomainIsMarked()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "ics3u"));
+        app.SelectCourse(Code);
+        IsMarked(app, field, true, "as the page opens");
+        Assert.False(Retry.WhileFalse(() => IsInTheFormsView(app, field), TimeSpan.FromSeconds(2)).Result, "the page was scrolled");
+    }
+
+    /// <summary>Whether all of a field is inside the form's own view, where the teacher sees it: being found is not enough.</summary>
+    private static bool IsInTheFormsView(DrivenApp app, string field)
+    {
+        var box = app.Find(field, field);
+        return !box.IsOffscreen && !box.BoundingRectangle.IsEmpty
+               && app.Find("courseSettingsForm", "the form").BoundingRectangle.Contains(box.BoundingRectangle);
+    }
+
+    /// <summary>Ruling 209.24D: closing Advanced drops a domain left half typed, with nothing said and nothing written; opened again, the box shows the setting.</summary>
+    [UiFact]
+    public void ClosingAdvancedDropsADomainLeftHalfTyped()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "cs.school.ca"));
+        string path = ConfigPath(app), opened = Bytes(path);
+        app.SelectCourse(Code);
+        var advanced = app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern;
+        foreach (bool pressesReturn in new[] { false, true })
+        {
+            advanced.Expand();
+            TypeIn(app, field, "nowhere");
+            if (pressesReturn)
+            {
+                Keyboard.Type(VirtualKeyShort.RETURN);
+                IsMarked(app, field, true, "after Enter");
+            }
+            advanced.Collapse();
+            Assert.True(Retry.WhileFalse(() => advanced.ExpandCollapseState.ValueOrDefault == FlaUI.Core.Definitions.ExpandCollapseState.Collapsed, Patience).Result, "Advanced never closed");
+            Assert.Null(app.OpenDialog());
+            advanced.Expand();
+            Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, $"opened again, the box reads \"{Shown(app, field)}\"");
+            IsMarked(app, field, false, "opened again");
+            Assert.Equal(opened, Bytes(path));
+            advanced.Collapse();
+        }
+    }
+
     /// <summary>#986 d: the edit also ends when Plantoir leaves the front, when the page goes and when the window closes, and a value that cannot be kept reaches the file at none of them.</summary>
     [UiFact]
     public void ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds()
@@ -603,32 +714,44 @@ public class CourseSettingsAutosaveUiTests
         }
     }
 
-    /// <summary>#1131: the same when only this window closes, Plantoir going on in another.</summary>
-    [UiFact]
-    public void ClosingOneWindowAfterAnUndoInABoxKeepsWhatItShowed()
+    /// <summary>
+    /// #1131: the same when only this window closes, Plantoir going on in
+    /// another. A test for each box: four launches and four second windows in
+    /// one test ran past the five minutes a run allows a test to say nothing.
+    /// </summary>
+    private static void ClosingOneWindowKeeps((string Box, string Stored, string[] InTheFile) typed)
     {
-        foreach (var typed in TypedBoxes)
-        {
-            using var app = new DrivenApp(WriteWithEveryBoxFilled);
-            string path = ConfigPath(app);
-            app.BringToFront();
-            Control(VirtualKeyShort.KEY_N);   // File > New Window
-            IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
-            Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
-                            .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
-                                        && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
-                        TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
-            app.BringToFront();
-            ShowTheCourse(app);
-            TypeInTwoSteps(app, typed.Box, "a", "b");
-            Control(VirtualKeyShort.KEY_Z);
-            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
-            app.Window.Close();
-            Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
-                        $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
-            Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
-        }
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        app.BringToFront();
+        Control(VirtualKeyShort.KEY_N);   // File > New Window
+        IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
+        Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
+                        .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
+                                    && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
+                    TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
+        app.BringToFront();
+        ShowTheCourse(app);
+        TypeInTwoSteps(app, typed.Box, "a", "b");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+        app.Window.Close();
+        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
+                    $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
+        Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
     }
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInCourseNameKeepsWhatItShowed() => ClosingOneWindowKeeps(CourseName);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInTheSchoolsNameKeepsWhatItShowed() => ClosingOneWindowKeeps(TypedBoxes[1]);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInAWebAddressKeepsWhatItShowed() => ClosingOneWindowKeeps(TypedBoxes[2]);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInTheFooterKeepsWhatItShowed() => ClosingOneWindowKeeps(Footer);
 
     private static void IsWritten(string path, (string Box, string Stored, string[] InTheFile) typed, string text, string when) =>
         Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == text, Patience).Result,

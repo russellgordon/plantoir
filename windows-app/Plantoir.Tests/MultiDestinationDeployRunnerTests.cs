@@ -24,10 +24,8 @@ public class MultiDestinationDeployRunnerTests
     {
         string? refusal = MultiDestinationDeployRunner.RefusalReason(
             new[] { Netlify, Cloudflare }, cloudflareAccountID: "");
-        Assert.NotNull(refusal);
-        Assert.Contains("Account ID", refusal);
-        // The ID is the teacher's, edited in Settings since #491 — never a course's settings.
-        Assert.EndsWith("Add it in File ▸ Settings ▸ Deploying, then deploy again.", refusal);
+        // The banner's two sentences (#1129): every way to deploy says the same.
+        Assert.Equal(new DeployAccountNeed(DeployAccountNeed.Kind.AccountIDMissing, DeployTokenDestination.Cloudflare).AsText, refusal);
     }
 
     [Fact]
@@ -48,7 +46,7 @@ public class MultiDestinationDeployRunnerTests
     }
 
     [Fact]
-    public void NetlifyNeedsNoCredentialAsEitherPrimaryOrAdditional()
+    public void NetlifyNeedsNoAccountIdAsEitherPrimaryOrAdditional()
     {
         Assert.Null(MultiDestinationDeployRunner.RefusalReason(new[] { Netlify }, ""));
         Assert.Null(MultiDestinationDeployRunner.RefusalReason(new[] { Cloudflare, Netlify }, "0123456789abcdef0123456789abcdef"));

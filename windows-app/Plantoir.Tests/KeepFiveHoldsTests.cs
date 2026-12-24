@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Tests;
 
@@ -10,7 +11,23 @@ public sealed class KeepFiveHoldsTests : IDisposable
 {
     private readonly BackupSpaceFixture _fixture = new();
 
-    public void Dispose() => _fixture.Dispose();
+    private string TrailPath => Path.Combine(_fixture.Folder, "activity.txt");
+
+    public KeepFiveHoldsTests() => ActivityTrail.SetCustomLogPathForTesting(TrailPath);
+
+    public void Dispose()
+    {
+        _fixture.Dispose();
+        ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+    }
+
+    /// <summary>How often the trail says the older backups were kept (<c>activityTrail</c>, "older backups kept").</summary>
+    private int TimesRecorded()
+    {
+        string line = (string)ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .Single(each => (string?)each!["event"] == "older backups kept")!["line"]!;
+        return File.Exists(TrailPath) ? File.ReadAllLines(TrailPath).Count(each => each.EndsWith("· " + line, StringComparison.Ordinal)) : 0;
+    }
 
     public static IEnumerable<object[]> CaseNames() =>
         BackupSpaceFixture.Contract["pruneHolds"]!["cases"]!.AsArray().Select(each => new object[] { (string)each!["name"]! });
@@ -28,6 +45,9 @@ public sealed class KeepFiveHoldsTests : IDisposable
         Prune();
         var gone = Strings(row["expectDeleted"]).ToList();
         AssertGone(existing, gone, "with the hold in force");
+        // Ruling 209.24N: said once however often it is asked, and only when it could not be told.
+        Prune();
+        Assert.Equal((string?)row["expectRecorded"] == "older backups kept" ? 1 : 0, TimesRecorded());
 
         hold.Dispose();
         if (row["expectDeletedOnceFree"] is not { } onceFree) return;
@@ -36,6 +56,30 @@ public sealed class KeepFiveHoldsTests : IDisposable
         AssertGone(existing, gone, "once it was free");
 
         void Prune() => CourseArchiver.PruneBackups((string)row["course"]!, _fixture.Courses, BackupSpaceFixture.Now, _fixture.Journal);
+    }
+
+    /// <summary>Ruling 209.24N: nothing is written with nothing past the five, and it is written again once it could be told in between. MUST FAIL with the line written whenever it cannot be told.</summary>
+    [Fact]
+    public void KeepingEveryOlderBackupIsRecordedOnlyWhenOneWouldHaveGone()
+    {
+        for (int day = 1; day <= 5; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        IDisposable hold = _fixture.TakeHold("cannotTell", null, null);
+        Prune();
+        Assert.Equal(0, TimesRecorded());
+
+        _fixture.Make(BackupSpaceFixture.Assistants(6));
+        Prune();
+        Prune();
+        Assert.Equal(1, TimesRecorded());
+
+        hold.Dispose();
+        Prune();
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
+        _fixture.Make(BackupSpaceFixture.Assistants(7));
+        using (_fixture.TakeHold("cannotTell", null, null)) Prune();
+        Assert.Equal(2, TimesRecorded());
+
+        void Prune() => CourseArchiver.PruneBackups(BackupSpaceFixture.Code, _fixture.Courses, BackupSpaceFixture.Now);
     }
 
     /// <summary>Copies an outside assistant made come back to five when a window opens the folder, in every course. MUST FAIL with the opening's pruning gone.</summary>

@@ -43,7 +43,7 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
     private static string Squeezed(string text) =>
         System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
-    /// <summary>A: Get Ready, then the links checklist, then the one reason line beneath the two (Get Ready's own Undo left in #949 E10).</summary>
+    /// <summary>A: Get Ready, then the links checklist (Get Ready's own Undo left in #949 E10, the reason line beneath the two in #1014).</summary>
     [Fact]
     public void TheSectionMenuListsGetReadyThenTheLinksChecklist()
     {
@@ -54,13 +54,11 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         Assert.True(menuEnd > menuStart, "the section menu's end was not found");
         string sectionMenu = sidebar.Substring(menuStart, menuEnd - menuStart);
 
-        int getReady = sectionMenu.IndexOf("menu.Items.Add(getReadyItem);", StringComparison.Ordinal);
-        int links = sectionMenu.IndexOf("menu.Items.Add(linksItem);", StringComparison.Ordinal);
-        int note = sectionMenu.IndexOf("menu.Items.Add(startOfYearNote);", StringComparison.Ordinal);
-        Assert.True(getReady >= 0 && links >= 0 && note >= 0, "an item of the start-of-year group is no longer added");
+        int getReady = sectionMenu.IndexOf("Item.GetReadyForTheStartOfTheYear, getReadyItem)", StringComparison.Ordinal);
+        int links = sectionMenu.IndexOf("Item.PublishPagesLinksLeadTo, linksItem)", StringComparison.Ordinal);
+        Assert.True(getReady >= 0 && links >= 0, "an item of the start-of-year group is no longer added");
         Assert.DoesNotContain("undoItem", sectionMenu);
         Assert.True(getReady < links, "the links checklist is not listed after Get Ready");
-        Assert.True(links < note, "the reason line is not beneath the two");
     }
 
     /// <summary>B: a deploy from this app beginning, then ending, raises the event once each, outside the gate; a second end raises nothing.</summary>
@@ -207,8 +205,11 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         string menus = Source("Plantoir", "Views", "SidebarPane.Menus.cs");
         const string Helper = "ReadsAgainWhileOpen(menu, () =>";
 
-        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout SectionMenu(Course course, int number)", "return menu;"));
-        Assert.Contains(Helper, Method(sidebar, "private MenuFlyout CourseMenu(Course course)", "return menu;"));
+        const string RuledHelper = "ReadsTheRuleWhileOpen(menu, row, ruled);";
+        Assert.Contains(RuledHelper, Method(sidebar, "private MenuFlyout SectionMenu(Course course, int number)", "return menu;"));
+        Assert.Contains(RuledHelper, Method(sidebar, "private MenuFlyout CourseMenu(Course course)", "return menu;"));
+        Assert.Contains(Helper + " { try { var live = SubjectMenuRules.Enabled(_window.SituationFor(row)); foreach (var one in ruled) one.Shown.IsEnabled = live.Contains(one.Item); }",
+                        Method(menus, "private void ReadsTheRuleWhileOpen(", "private static bool"));
         Assert.Contains(Helper + " restoreItem.IsEnabled = !RestoreWaits(item.CourseCode)", Method(sidebar, "private MenuFlyout BackupMenu(BackupItem item)", "return menu;"));
         Assert.Contains(Helper + " restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode)", Method(sidebar, "private MenuFlyout ArchivedMenu(ArchivedItem item)", "return menu;"));
         Assert.Contains(Helper + " { int count = list.SelectedItems.Count; restoreItem.IsEnabled = Chosen() is [var one]", sidebar);
@@ -247,10 +248,13 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         int subscribed = whenOpened.IndexOf("CourseActivity.PreviewChanged += Changed;", StringComparison.Ordinal);
         int read = whenOpened.IndexOf("readState();", StringComparison.Ordinal);
         Assert.True(subscribed >= 0 && read > subscribed, "Opening reads the state before it listens: " + whenOpened);
+        // What cannot be used is left out once, after the read; a later read only greys (#1014).
+        Assert.True(whenOpened.IndexOf("LeaveOutWhatCannotBeUsed(menu.Items);", StringComparison.Ordinal) > read, "Opening does not leave out what cannot be used: " + whenOpened);
+        Assert.Equal(2, helper.Split("LeaveOutWhatCannotBeUsed(").Length);
         Assert.Contains("listening = true;", whenOpened);
         Assert.Contains("CourseActivity.FolderRenameChanged += Changed;", whenOpened);
         Assert.Contains("CourseActivity.PublishChanged += Changed;", whenOpened);
-        Assert.Contains("_openMenusStopListening[menu] = StopListening;", whenOpened);
+        Assert.Contains("_openMenusStopListening[menu] = _openMenusStopListening.GetValueOrDefault(menu) + StopListening;", whenOpened);
         Assert.DoesNotContain("-=", whenOpened);
         Assert.Contains("menu.Closed += (_, _) => StopListening();", helper);
 
@@ -268,7 +272,7 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
 
     /// <summary>
     /// #1152: a section row's Publish Pages…, Hide Pages…, Publish Class for a
-    /// Date… and Add Class… are greyed by the menu bar's rule for that row, read
+    /// Date… and Add Class… are offered by the menu bar's rule for that row, read
     /// as the menu opens and while it is open, another program's deploy included.
     /// </summary>
     [Fact]
@@ -278,9 +282,8 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         foreach (string item in new[] { "PublishPages", "HidePages", "PublishClassForADate", "AddClass" })
             Assert.Contains("AddFunction(SubjectMenuRules.Item." + item + ", ", menu);
         Assert.Equal(2, menu.Split("RunSectionVerbFromARow(").Length);
-        string whenItOpens = menu.Substring(menu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal));
-        Assert.Contains("SubjectMenuRules.Enabled(_window.SituationFor(row))", whenItOpens);
-        Assert.Contains("foreach (var (item, shown) in functions) shown.IsEnabled = live.Contains(item);", whenItOpens);
+        Assert.Contains("menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)))));", menu);
+        Assert.Contains("ReadsTheRuleWhileOpen(menu, row, ruled);", menu);
 
         string helper = Method(Source("Plantoir", "Views", "SidebarPane.Menus.cs"), "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
         Assert.Contains("LeaseWatcher.Changed += Changed;", BodyAt(helper, helper.IndexOf("menu.Opening +=", StringComparison.Ordinal)));

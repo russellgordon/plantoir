@@ -272,7 +272,9 @@ public sealed class RollOverCustomDomainTests : IDisposable
         JsonObject chosen = Chosen(Choice.Remove, was: "a.example-school.ca");
         chosen[Cloudflare] = new Question(Cloudflare, "b.example-school.ca") { Choice = Choice.Change, Typed = "https://new.example-school.ca/" }.Sent();
         CallToolResult plan = Tools(AssistSurface.Menu, chosen).PlanReDateClasses("ICS3U", 1, website: "new", rollover: "yes").GetAwaiter().GetResult();
-        var domains = AssistToolAnswer.FromResult(Body(plan), plan.Meta).OtherChanges.Where(row => row.Label == Sentence("rollOverDomainLabel"));
+        var domains = AssistToolAnswer.FromResult(Body(plan), plan.Meta).OtherChanges
+            .Where(row => row.Label.StartsWith(Sentence("rollOverDomainLabel"), StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "Custom domain on Netlify", "Custom domain on Cloudflare" }, domains.Select(row => row.Label));
         Assert.Equal(new[] { "Removed. Links to the new website use its Netlify address", "new.example-school.ca, which you set up in Cloudflare" },
                      domains.Select(row => row.Value));
         Assert.Equal(before, EveryFile());

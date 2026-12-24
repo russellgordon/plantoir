@@ -704,7 +704,7 @@ usage() {
   cat <<USAGE
 🧰 Usage:
   ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
-  ${SELF_CMD} --token status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
+  ${SELF_CMD} --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
   ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
 
 Examples:
@@ -852,13 +852,20 @@ delete_token_keychain() {
 }
 # Does Netlify take this pasted token? Through http_answer (below), so the
 # token reaches curl on its standard input, never in its arguments, where
-# `ps` shows it to every program on the Mac (#696, review W3). A yes is any
-# 2xx, as curl -f's was.
+# `ps` shows it to every program on the Mac (#696, review W3).
+# Whether Netlify takes a token, through token_answer_word, the one classifier
+# (#716, #923): 0 when it says yes, 1 when it says no, 2 when it could not be
+# asked (no connection, or a network's own sign-in page answering 200).
 validate_token() {
-  local answer code
-  answer="$(http_answer "https://api.netlify.com/api/v1/user" "${1:-}")"
+  local answer code body
+  answer="$(http_answer "$NETLIFY_TOKEN_CHECK_URL" "${1:-}")"
   code="${answer##*$'\n'}"
-  [[ "$code" =~ ^2[0-9][0-9]$ ]]
+  body="${answer%$'\n'*}"
+  case "$(token_answer_word "$code" "$body" "$NETLIFY_TOKEN_ACCEPTED" "$NETLIFY_TOKEN_REFUSED")" in
+    accepted) return 0 ;;
+    refused) return 1 ;;
+  esac
+  return 2
 }
 
 # ---- Cloudflare credentials ------------------------------------------
@@ -869,6 +876,20 @@ validate_token() {
 CF_KEYCHAIN_SERVICE="containerized-quartz-cloudflare"
 CF_ACCOUNT_KEYCHAIN_SERVICE="containerized-quartz-cloudflare-account"
 
+# Whether a token is saved, answered from the store alone (#1129): no request
+# to the service, and the secret is never read (no -w), so nothing is asked
+# for a password. Prints saved, notSaved, or unheard when the store itself
+# did not answer. 44 is the store tool's "could not be found".
+token_store_answer() {
+  local service="$KEYCHAIN_SERVICE" status=0
+  if [[ "$1" == "cloudflare" ]]; then service="$CF_KEYCHAIN_SERVICE"; fi
+  /usr/bin/security find-generic-password -s "$service" -a "$USER" >/dev/null 2>&1 || status=$?
+  case "$status" in
+    0) echo "saved" ;;
+    44) echo "notSaved" ;;
+    *) echo "unheard" ;;
+  esac
+}
 get_cf_token_keychain() {
   /usr/bin/security find-generic-password -s "$CF_KEYCHAIN_SERVICE" -a "$USER" -w 2>/dev/null || true
 }
@@ -898,14 +919,23 @@ delete_cf_account_keychain() {
 # call sites, so the variable survives.
 PASTED_TOKEN_ENDS=""
 validate_cf_token() {
+  # 0, 1 and 2 as validate_token's (#923).
   local answer code body ends
   PASTED_TOKEN_ENDS=""
   [[ -n "${1:-}" ]] || return 1
-  answer="$(http_answer "https://api.cloudflare.com/client/v4/user/tokens/verify" "$1")"
+  answer="$(http_answer "$CLOUDFLARE_TOKEN_CHECK_URL" "$1")"
   code="${answer##*$'\n'}"
   body="${answer%$'\n'*}"
-  [[ "$code" =~ ^2[0-9][0-9]$ ]] || return 1
-  printf '%s' "$body" | grep -q '"success":[[:space:]]*true' || return 1
+  case "$(token_answer_word "$code" "$body" "$CLOUDFLARE_TOKEN_ACCEPTED" "$CLOUDFLARE_TOKEN_REFUSED")" in
+    accepted) ;;
+    refused) return 1 ;;
+    *) return 2 ;;
+  esac
+  # Accepted, and Cloudflare's own status says it has ended or is turned off:
+  # refused, as Settings refuses it (token_settings_check).
+  case "$(cloudflare_token_status_word "$body")" in
+    expired|disabled) return 1 ;;
+  esac
   ends="$(cloudflare_token_end "$body")"
   PASTED_TOKEN_ENDS="${ends:-none}"
   return 0
@@ -932,8 +962,8 @@ validate_cf_token() {
 # 1000 "Invalid API Token"), and a saved token that can never be accepted must
 # not be kept for ever behind a sentence about the connection.
 #
-# The PASTE checks are deliberately simpler: a paste that is refused is not
-# saved, so it costs nothing beyond being asked again on the next deploy.
+# The paste checks read the same classifier since #923 (validate_token,
+# validate_cf_token): a paste nobody answered about is never called refused.
 # Since #696 a paste is tidied first (tidy_pasted_token) and, for a section
 # that has deployed before, checked against that section's own website
 # before it is saved (site_reachability).
@@ -1044,20 +1074,40 @@ p = pathlib.Path(sys.argv[1])
 try:
     data = json.loads(p.read_text(encoding="utf-8"))
     tokens = data.get("tokens") or {}
-    if "netlify" in tokens:
-        tokens.pop("netlify", None)
-        if tokens:
-            data["tokens"] = tokens
-            p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        else:
-            p.unlink()
+    changed = "netlify" in tokens
+    tokens.pop("netlify", None)
+
+    # The plain form too: every key read_legacy_token_plain would read, or a
+    # removed token would still be the one the next deploy uses.
+    def without_plain_tokens(value):
+        global changed
+        if isinstance(value, list):
+            return [without_plain_tokens(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        kept = {}
+        for key, item in value.items():
+            named = "netlify" in key.lower() or key in ("NETLIFY_AUTH_TOKEN", "netlify_token", "token")
+            if named and isinstance(item, str):
+                changed = True
+            else:
+                kept[key] = without_plain_tokens(item)
+        return kept
+
+    data = without_plain_tokens(data)
+    if not data.get("tokens"):
+        data.pop("tokens", None)
+    if changed and data:
+        p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    elif changed:
+        p.unlink()
 except Exception:
     pass
 PY
 }
 
 # -------------------- Deploy tokens from Settings (#696) ---------------
-# `deploy.sh --token status|save|remove --target netlify|cloudflare
+# `deploy.sh --token saved|status|save|remove --target netlify|cloudflare
 # [--account <ID>] [--use-anyway]` looks after the teacher's saved token
 # without a course or a section: Plantoir ▸ Settings ▸ Deploying runs it to
 # say whether a token is saved and accepted and when it ends, to change it
@@ -1394,12 +1444,13 @@ this_deploy_has_a_marker() {
 }
 
 token_mode_answer() {
-  # $1 saved, $2 answer, $3 problem or -, $4 endsOn or -, $5 unreachable list
+  # $1 saved, $2 answer, $3 problem or -, $4 endsOn or -, $5 unreachable list,
+  # $6 the list that gave no usable answer (#925)
   local problem="null" ends="null"
   [[ "${3:--}" == "-" ]] || problem="\"$3\""
   [[ "${4:--}" == "-" ]] || ends="\"$4\""
-  printf '{"saved":%s,"answer":"%s","endsOn":%s,"problem":%s,"unreachable":[%s]}\n' \
-    "$1" "$2" "$ends" "$problem" "${5:-}"
+  printf '{"saved":%s,"answer":"%s","endsOn":%s,"problem":%s,"unreachable":[%s],"unchecked":[%s]}\n' \
+    "$1" "$2" "$ends" "$problem" "${5:-}" "${6:-}"
 }
 
 # The one question token mode asks, on a terminal only (a piped token is
@@ -1412,6 +1463,49 @@ ask_for_the_token_on_the_terminal() {
   read -rsp "Paste the token: " TOKEN_TYPED_ON_THE_TERMINAL; echo >&2
 }
 
+# Try to decode the XOR+base64 obfuscated token using the per-user key file
+read_legacy_token_xor() {
+  [[ -f "$TOKENS_FILE" && -f "$KEY_FILE" ]] || return 1
+  python3 - "$TOKENS_FILE" "$KEY_FILE" <<'PY'
+import sys, json, base64, pathlib
+tokens_path = pathlib.Path(sys.argv[1])
+key_path    = pathlib.Path(sys.argv[2])
+try:
+    data = json.loads(tokens_path.read_text(encoding="utf-8"))
+    entry = (data.get("tokens") or {}).get("netlify") or {}
+    obf = entry.get("obf")
+    if not obf:
+        sys.exit(2)
+    key = key_path.read_bytes()
+    raw = base64.b64decode(obf)
+    plain = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw)).decode("utf-8")
+    print(plain, end="")
+except Exception:
+    sys.exit(1)
+PY
+}
+
+# Simple/older formats: pick any value under a key that mentions netlify/token
+read_legacy_token_plain() {
+  [[ -f "$TOKENS_FILE" ]] || return 1
+  local line
+  line="$(grep -Eoi '"[^"]*netlify[^"]*"[[:space:]]*:[[:space:]]*"[^"]+"' "$TOKENS_FILE" | head -n1 || true)"
+  if [[ -z "$line" ]]; then
+    line="$(grep -Eo '"(NETLIFY_AUTH_TOKEN|netlify_token|token)"[[:space:]]*:[[:space:]]*"[^"]+"' "$TOKENS_FILE" | head -n1 || true)"
+  fi
+  [[ -n "$line" ]] || return 1
+  echo "$line" | sed -E 's/.*:[[:space:]]*"([^"]*)".*/\1/'
+}
+
+# The token a folder's old tokens file still holds, or nothing (#926): the
+# one the next deploy to Netlify moves into the store and deploys with.
+old_tokens_file_token() {
+  local found
+  found="$(read_legacy_token_xor || true)"
+  if [[ -z "$found" ]]; then found="$(read_legacy_token_plain || true)"; fi
+  printf '%s' "$found"
+}
+
 run_token_mode() {
   local action="" target="" account="" use_anyway="false"
   # Token mode is dispatched before the deploy's own flags are read, so it
@@ -1422,7 +1516,7 @@ run_token_mode() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --non-interactive) NON_INTERACTIVE="true" ;;
-      status|save|remove) [[ -z "$action" ]] || { echo "❌ --token takes one of status, save or remove."; exit 1; }; action="$1" ;;
+      saved|status|save|remove) [[ -z "$action" ]] || { echo "❌ --token takes one of saved, status, save or remove."; exit 1; }; action="$1" ;;
       --target) [[ $# -ge 2 ]] || { echo "❌ Missing value for --target"; exit 1; }; target="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift ;;
       --target=*) target="$(printf '%s' "${1#*=}" | tr '[:upper:]' '[:lower:]')" ;;
       --account) [[ $# -ge 2 ]] || { echo "❌ Missing value for --account"; exit 1; }; account="$2"; shift ;;
@@ -1432,7 +1526,7 @@ run_token_mode() {
     esac
     shift
   done
-  if [[ -z "$action" ]]; then echo "❌ --token takes one of status, save or remove."; exit 1; fi
+  if [[ -z "$action" ]]; then echo "❌ --token takes one of saved, status, save or remove."; exit 1; fi
   if [[ "$target" != "netlify" && "$target" != "cloudflare" ]]; then
     echo "❌ --token needs --target netlify or --target cloudflare."
     exit 1
@@ -1466,15 +1560,44 @@ run_token_mode() {
     exit 0
   fi
 
+  # Whether there is a token, with no network (#1129): what the app greys
+  # Deploy by. A folder's old tokens file counts, as the next deploy uses it.
+  if [[ "$action" == "saved" ]]; then
+    answer="$(token_store_answer "$target")"
+    if [[ "$answer" == "notSaved" && "$target" == "netlify" && -n "$(old_tokens_file_token)" ]]; then
+      answer="saved"
+    fi
+    case "$answer" in
+      saved) token_mode_answer true notChecked - - "" ;;
+      notSaved) token_mode_answer false notSaved - - "" ;;
+      *) token_mode_answer false unheard - - "" ;;
+    esac
+    exit 0
+  fi
+
   if [[ "$action" == "status" ]]; then
     if [[ "$target" == "netlify" ]]; then saved_token="$(get_token_keychain)"; else saved_token="$(get_cf_token_keychain)"; fi
+    # A folder with only the old tokens file: the next deploy uses that
+    # token, unless Netlify refuses it, and then there is none (#926).
+    local from_the_old_file="false"
+    if [[ -z "$saved_token" && "$target" == "netlify" ]]; then
+      saved_token="$(old_tokens_file_token)"
+      from_the_old_file="true"
+    fi
     if [[ -z "$saved_token" ]]; then
+      # A store that is locked or did not answer is not an empty one (#1129):
+      # no line at all, which the app reads as "could not check just now".
+      if [[ "$(token_store_answer "$target")" != "notSaved" ]]; then exit 1; fi
       token_mode_answer false notSaved - - ""
       exit 0
     fi
     checked="$(token_settings_check "$target" "$saved_token" "$account")"
     saved_token=""
     read -r answer problem ends <<<"$checked"
+    if [[ "$from_the_old_file" == "true" && "$answer" == "refused" ]]; then
+      token_mode_answer false notSaved - - ""
+      exit 0
+    fi
     # Never cleared from here, refused or not: Settings shows it refused and
     # leaves the change to the teacher.
     token_mode_answer true "$answer" "$problem" "$ends" ""
@@ -1516,7 +1639,7 @@ run_token_mode() {
   # teacher says so, because the next deploy would make each one again at a
   # new address and call it a success.
   if [[ "$use_anyway" != "true" ]]; then
-    local marker reach unreachable="" unheard_any="false"
+    local marker reach unreachable="" unchecked=""
     while IFS= read -r marker; do
       [[ -n "$marker" ]] || continue
       reach="$(site_reachability "$target" "$pasted" "$account" "$marker")"
@@ -1528,7 +1651,8 @@ run_token_mode() {
         if [[ -n "$unreachable" ]]; then unreachable="${unreachable},"; fi
         unreachable="${unreachable}\"$(marker_place "$marker")\""
       elif [[ "$reach" == "unheard" ]]; then
-        unheard_any="true"
+        if [[ -n "$unchecked" ]]; then unchecked="${unchecked},"; fi
+        unchecked="${unchecked}\"$(marker_place "$marker")\""
       fi
     done < <(deployed_section_markers "$target")
     if [[ -n "$unreachable" ]]; then
@@ -1536,9 +1660,9 @@ run_token_mode() {
       token_mode_answer false accepted tokenCannotReachSites "$ends" "$unreachable"
       exit 0
     fi
-    if [[ "$unheard_any" == "true" ]]; then
+    if [[ -n "$unchecked" ]]; then
       pasted=""
-      token_mode_answer false unheard sitesNotChecked - ""
+      token_mode_answer false unheard sitesNotChecked - "" "$unchecked"
       exit 0
     fi
   fi
@@ -1551,6 +1675,13 @@ run_token_mode() {
   pasted=""
   token_mode_answer true accepted - "$ends" ""
   exit 0
+}
+
+# The saved Netlify token, from the store or the old tokens file, could not be
+# checked: the deploy stops and the token stays (#716, #923).
+say_netlify_was_not_reached() {
+  echo "❌ Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
+  echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
 }
 
 # What a deploy says when it does not save a token it was just given (#696):
@@ -1577,6 +1708,14 @@ say_token_not_saved() {
     tokenCannotReachSite)
       echo "❌ That token cannot reach this section's existing ${service} website, so it was not saved as your token."
       echo "   It may belong to another ${service} account: paste one from the account this section was deployed with. If the website was deleted on purpose, save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying."
+      ;;
+    tokenNotChecked)
+      echo "❌ Plantoir could not reach ${service} to check that token, so it was not saved as your token."
+      echo "   Check that this computer is online, then try again in a few minutes."
+      ;;
+    couldNotSave)
+      echo "❌ ${service} accepted that token, but it could not be saved as your token."
+      echo "   Restart the Mac, then deploy again and paste it."
       ;;
     siteNotChecked)
       echo "❌ Plantoir could not reach ${service} to check that token against this section's website, so it was not saved as your token."
@@ -1621,6 +1760,18 @@ assert_can_ask() {
   echo " $2"
   echo " Nothing was deployed."
   exit 3
+}
+
+# Called immediately before each question about an account or a token. A
+# deploy the app started is never stopped part-way to ask for one (#1129):
+# they are added in Settings only, so it stops and says where. $1 is what is
+# missing. contracts/shared-rules.json -> deployTokens.partWay.
+assert_not_kept_in_settings() {
+  [[ "$ACCOUNTS_FROM_SETTINGS" == "true" ]] || return 0
+  echo ""
+  echo "❌ Plantoir needs your $1 to deploy."
+  echo "   Add it in Settings."
+  exit 1
 }
 
 # >>> TOKEN MODE DISPATCH >>>
@@ -1672,6 +1823,7 @@ COURSE_CODE="$(printf '%s' "$COURSE_CODE" | tr '[:lower:]' '[:upper:]')"
 # asks afterwards. The loop below also accepts the flag, so it is not reported
 # as an unknown option; this pre-scan only makes it visible early.
 NON_INTERACTIVE="false"
+ACCOUNTS_FROM_SETTINGS="false"
 for _early_arg in "$@"; do
   if [[ "$_early_arg" == "--non-interactive" ]]; then NON_INTERACTIVE="true"; fi
 done
@@ -1902,6 +2054,7 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "$REPORT_PREFLIGHT_CHANGES" ]]; then echo "❌ Missing value for ${1%%=*}"; echo; usage; exit 1; fi ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
+    --accounts-from-settings) ACCOUNTS_FROM_SETTINGS="true" ;;
     --team|--team-slug)
       if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       TEAM_SLUG="$2"; shift ;;
@@ -3334,40 +3487,6 @@ MSG
 
 # ---- Legacy token readers/migration helpers --------------------------
 
-# Try to decode the XOR+base64 obfuscated token using the per-user key file
-read_legacy_token_xor() {
-  [[ -f "$TOKENS_FILE" && -f "$KEY_FILE" ]] || return 1
-  python3 - "$TOKENS_FILE" "$KEY_FILE" <<'PY'
-import sys, json, base64, pathlib
-tokens_path = pathlib.Path(sys.argv[1])
-key_path    = pathlib.Path(sys.argv[2])
-try:
-    data = json.loads(tokens_path.read_text(encoding="utf-8"))
-    entry = (data.get("tokens") or {}).get("netlify") or {}
-    obf = entry.get("obf")
-    if not obf:
-        sys.exit(2)
-    key = key_path.read_bytes()
-    raw = base64.b64decode(obf)
-    plain = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw)).decode("utf-8")
-    print(plain, end="")
-except Exception:
-    sys.exit(1)
-PY
-}
-
-# Simple/older formats: pick any value under a key that mentions netlify/token
-read_legacy_token_plain() {
-  [[ -f "$TOKENS_FILE" ]] || return 1
-  local line
-  line="$(grep -Eoi '"[^"]*netlify[^"]*"[[:space:]]*:[[:space:]]*"[^"]+"' "$TOKENS_FILE" | head -n1 || true)"
-  if [[ -z "$line" ]]; then
-    line="$(grep -Eo '"(NETLIFY_AUTH_TOKEN|netlify_token|token)"[[:space:]]*:[[:space:]]*"[^"]+"' "$TOKENS_FILE" | head -n1 || true)"
-  fi
-  [[ -n "$line" ]] || return 1
-  echo "$line" | sed -E 's/.*:[[:space:]]*"([^"]*)".*/\1/'
-}
-
 if [[ "${RESET_TOKEN}" == "true" && "$TARGET" == "cloudflare" ]]; then
   echo "🔒 Clearing saved Cloudflare token from Keychain…"
   delete_cf_token_keychain
@@ -3413,6 +3532,8 @@ if [[ "$TARGET" == "cloudflare" ]]; then
         delete_cf_token_keychain
         delete_cf_account_keychain
         CF_TOKEN=""
+        # The app forgets the end date it kept for that token (#926).
+        echo "PLANTOIR_TOKEN_ENDS: cloudflare cleared"
         ;;
       *)
         echo "❌ Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there."
@@ -3422,6 +3543,7 @@ if [[ "$TARGET" == "cloudflare" ]]; then
     esac
   fi
   if [[ -z "$CF_TOKEN" ]]; then
+    assert_not_kept_in_settings "Cloudflare token"
     cat <<'MSG'
 
 Connect to Cloudflare.
@@ -3460,7 +3582,14 @@ MSG
     fi
     cf_pasted="$TIDIED_TOKEN"
     TIDIED_TOKEN=""
-    if ! validate_cf_token "$cf_pasted"; then
+    _paste_answer=0
+    validate_cf_token "$cf_pasted" || _paste_answer=$?
+    if [[ "$_paste_answer" == "2" ]]; then
+      cf_pasted=""
+      say_token_not_saved tokenNotChecked "Cloudflare"
+      exit 1
+    fi
+    if [[ "$_paste_answer" != "0" ]]; then
       cf_pasted=""
       echo "❌ Cloudflare did not accept that token."
       echo "   Check that it has the 'Cloudflare Pages - Edit' permission, then try again."
@@ -3478,7 +3607,7 @@ MSG
     if this_deploy_has_a_marker cloudflare; then
       CF_TOKEN_TO_SAVE_AFTER_THE_CHECK="true"
     else
-      set_cf_token_keychain "$CF_TOKEN"
+      set_cf_token_keychain "$CF_TOKEN" || { say_token_not_saved couldNotSave "Cloudflare"; exit 1; }
       echo "✅ Saved token to macOS Keychain (service: ${CF_KEYCHAIN_SERVICE})."
     fi
   fi
@@ -3525,6 +3654,7 @@ MSG
     # launchd wrapper the mac is being asked to build would read it as an
     # ordinary failure and leave no note. Found by review; the other three
     # guards in this file are at the top level and are unaffected.
+    assert_not_kept_in_settings "Cloudflare Account ID"
     assert_can_ask "Paste Cloudflare Account ID" "Add your Cloudflare Account ID in Plantoir ▸ Settings ▸ Deploying, then deploy again."
     CF_ACCOUNT="$(prompt_for_cf_account)" || exit 1
     set_cf_account_keychain "$CF_ACCOUNT"
@@ -3534,7 +3664,7 @@ MSG
   # that the account is known, and saved only if it can reach it.
   if [[ "$CF_TOKEN_TO_SAVE_AFTER_THE_CHECK" == "true" ]]; then
     check_the_pasted_token_for_this_deploy cloudflare "$CF_TOKEN" "$CF_ACCOUNT"
-    set_cf_token_keychain "$CF_TOKEN"
+    set_cf_token_keychain "$CF_TOKEN" || { say_token_not_saved couldNotSave "Cloudflare"; exit 1; }
     echo "✅ Saved token to macOS Keychain (service: ${CF_KEYCHAIN_SERVICE})."
   fi
   say_token_end "$CF_TOKEN_ENDS"
@@ -3557,47 +3687,43 @@ if [[ -n "$TOKEN" ]]; then
       TOKEN=""
       ;;
     *)
-      echo "❌ Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
-      echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+      say_netlify_was_not_reached
       exit 1
       ;;
   esac
 fi
 
-# If legacy file exists, try to migrate it (XOR+base64 scheme first)
-if [[ -f "$TOKENS_FILE" ]]; then
-  migrated="false"
-
-  if [[ -z "$TOKEN" ]]; then
-    if decoded="$(read_legacy_token_xor || true)"; then
-      if [[ -n "${decoded:-}" ]] && validate_token "$decoded"; then
-        set_token_keychain "$decoded"
-        TOKEN="$decoded"
-        echo "🔐 Migrated Netlify token (obfuscated) into macOS Keychain."
-        prune_legacy_netlify_entry
-        migrated="true"
-      fi
-    fi
-  fi
-
-  # Fallback: plain legacy heuristics
-  if [[ "$migrated" != "true" && -z "$TOKEN" ]]; then
-    legacy_plain="$(read_legacy_token_plain || true)"
-    if [[ -n "${legacy_plain:-}" ]] && validate_token "$legacy_plain"; then
-      set_token_keychain "$legacy_plain"
-      TOKEN="$legacy_plain"
+# With no token in the store, the one a folder's old tokens file still holds
+# is moved there, whichever of its two forms it is in (#923, #926). Read and
+# judged once: a yes moves it, a no says so, and no answer keeps the file and
+# stops, because not heard is not refused. The file is emptied only after the
+# store has the token, so a store that refuses to keep it loses nothing.
+if [[ -z "$TOKEN" && -f "$TOKENS_FILE" ]]; then
+  _old_token="$(old_tokens_file_token)"
+  if [[ -z "$_old_token" ]]; then
+    echo "ℹ️ Legacy tokens file found, but no Netlify token key detected."
+  else
+    _paste_answer=0
+    validate_token "$_old_token" || _paste_answer=$?
+    if [[ "$_paste_answer" == "2" ]]; then
+      _old_token=""
+      say_netlify_was_not_reached
+      exit 1
+    elif [[ "$_paste_answer" != "0" ]]; then
+      echo "⚠️ Legacy token value found, but it is invalid."
+    else
+      set_token_keychain "$_old_token" || { _old_token=""; say_token_not_saved couldNotSave "Netlify"; exit 1; }
+      TOKEN="$_old_token"
       echo "🔐 Migrated Netlify token into macOS Keychain."
       prune_legacy_netlify_entry
-    elif [[ -z "${legacy_plain:-}" ]]; then
-      echo "ℹ️ Legacy tokens file found, but no Netlify token key detected."
-    else
-      echo "⚠️ Legacy token value found, but it is invalid."
     fi
   fi
+  _old_token=""
 fi
 
 # If still no token, prompt user to create one (quote-safe via here-doc)
 if [[ -z "$TOKEN" ]]; then
+  assert_not_kept_in_settings "Netlify token"
   cat <<'MSG'
 
 Connect to Netlify.
@@ -3635,7 +3761,14 @@ MSG
   fi
   pasted="$TIDIED_TOKEN"
   TIDIED_TOKEN=""
-  if ! validate_token "$pasted"; then
+  _paste_answer=0
+  validate_token "$pasted" || _paste_answer=$?
+  if [[ "$_paste_answer" == "2" ]]; then
+    pasted=""
+    say_token_not_saved tokenNotChecked "Netlify"
+    exit 1
+  fi
+  if [[ "$_paste_answer" != "0" ]]; then
     pasted=""
     echo "❌ Token invalid (Netlify rejected it). Please try again."
     exit 1
@@ -3646,7 +3779,7 @@ MSG
   # a new address and report success. Its marker is the one deploy.py
   # reads, the old place in the built site included (review I2).
   check_the_pasted_token_for_this_deploy netlify "$pasted" ""
-  set_token_keychain "$pasted"
+  set_token_keychain "$pasted" || { say_token_not_saved couldNotSave "Netlify"; exit 1; }
   TOKEN="$pasted"
   echo "✅ Saved token to macOS Keychain (service: ${KEYCHAIN_SERVICE})."
 fi
@@ -3906,6 +4039,24 @@ give_back_the_ready_turn() {
     rm -rf "$READY_TURN"
   fi
   READY_TURN_IS_OURS=""
+}
+# The website builder named here is on this Mac: write its name down where the
+# app reads which builder is ready (contracts/app-rules.json ->
+# builderWarmUp.record, #836). Every launcher does it, whoever started it, so
+# the app's line about a longer scheduled deploy goes after any preview or
+# deploy. Moved into place whole, and only when the name changed, so the app's
+# watch on the folder hears of a change once. Never stops the run.
+note_the_builder_is_ready() {
+  local record="${HOME%/}/Library/Application Support/Plantoir/getting-ready/ready-for.txt"
+  [[ "$1" == teaching-quartz:src-* ]] || return 0
+  if [[ "$(cat "$record" 2>/dev/null || true)" == "$1" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$record")" 2>/dev/null || return 0
+  if printf '%s\n' "$1" 2>/dev/null > "$record.$$"; then
+    mv -f "$record.$$" "$record" 2>/dev/null || rm -f "$record.$$"
+  fi
+  return 0
 }
 # <<< GETTING-READY TURN BLOCK <<<
 take_the_ready_turn
@@ -4649,6 +4800,7 @@ prune_superseded_images() {
 
 ensure_image_present() {
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    note_the_builder_is_ready "$IMAGE"
     return 0
   fi
   # Building is the one slow step this can take, so it takes the turn for it
@@ -4656,6 +4808,7 @@ ensure_image_present() {
   # held the turn may have just built this very image.
   take_the_ready_turn
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    note_the_builder_is_ready "$IMAGE"
     give_back_the_ready_turn
     return 0
   fi
@@ -4676,8 +4829,13 @@ ensure_image_present() {
   if ! docker buildx version >/dev/null 2>&1; then
     build_cmd=(env DOCKER_BUILDKIT=1 docker build)
   fi
+  local build_started="$SECONDS"
   if "${build_cmd[@]}" --progress=plain -t "$IMAGE" "$BUILD_CONTEXT"; then
     echo "✅ Website builder built."
+    # Read by a scheduled run from its own log, never shown to a teacher
+    # (contracts/shared-rules.json -> firstScheduledDeployAfterAnUpdate.theTime).
+    echo "PLANTOIR_BUILDER_BUILT: $((SECONDS - build_started))"
+    note_the_builder_is_ready "$IMAGE"
     give_back_the_ready_turn
     prune_superseded_images "$IMAGE"
   else
@@ -6000,6 +6158,12 @@ if docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}$"; then
 else
   echo "🆕 Setting up a website builder for this folder…"
   run_container_with_mount
+fi
+# A workspace that was already here asked nothing about the builder, and may
+# have been made from an earlier one, so the builder is asked for by name
+# before it is written down as ready (#836).
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  note_the_builder_is_ready "$IMAGE"
 fi
 
 if [[ "$PLANS_MODE" == "true" ]]; then

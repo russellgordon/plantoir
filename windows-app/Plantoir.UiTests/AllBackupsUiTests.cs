@@ -154,11 +154,11 @@ public class AllBackupsUiTests
 
     /// <summary>
     /// #873-9b (lane H's fourth review, LOW 1): while a copy of the course is being made (its copying lease held,
-    /// what <c>RestoreWaits</c> reads), Restore… on its backup in All Backups is greyed, as the backup row's own
-    /// menu greys it. The lease is a real one, held by THIS process.
+    /// what <c>RestoreWaits</c> reads), Restore… on its backup in All Backups is left out, as the backup row's own
+    /// menu leaves it out (#1014). The lease is a real one, held by THIS process.
     /// </summary>
     [UiFact]
-    public void RestoreIsGreyedWhileACopyOfTheCourseIsBeingMade()
+    public void RestoreIsLeftOutWhileACopyOfTheCourseIsBeingMade()
     {
         using var app = new DrivenApp(WriteCoursesAndBackups);
         using (WorkLease.Take(app.WorkspacePath, "ICS3U", WorkLease.Copying))
@@ -167,12 +167,12 @@ public class AllBackupsUiTests
             Assert.True(Retry.WhileFalse(() => RowsInOrder(app).Length == 3, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                         $"All Backups shows {RowsInOrder(app).Length} rows, not 3");
             app.RightClickMiddleOf(app.Find("allBackups-" + Names[1], "the middle backup's line"));
-            var restore = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))),
-                                          TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
-            Assert.NotNull(restore);
-            Assert.False(restore!.IsEnabled, "Restore… was offered while a copy of the course was being made");
+            Assert.NotNull(Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
+                                           TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result);
+            Assert.True(app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))) is null,
+                        "Restore… was offered while a copy of the course was being made");
             Keyboard.Type(VirtualKeyShort.ESCAPE);   // the menu
-            Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))) is null,
+            Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))) is null,
                                          TimeSpan.FromSeconds(5)).Result, "Escape did not close the menu");
         }
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();

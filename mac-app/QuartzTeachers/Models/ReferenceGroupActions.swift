@@ -173,7 +173,44 @@ extension WorkspaceModel {
         return inTheGroup
     }
 
-    /// Whether Remove Group can act: greyed while the groups cannot be
+    /// The group whose own row is selected, as the shelf draws it now, or nil
+    /// (#1014, ruling 210). A group that is not drawn (gone, emptied of its
+    /// last course, narrowed away by the filter, or under the folded Reference
+    /// Courses heading) is not selected: a command never acts on a row the teacher cannot see.
+    var selectedReferenceGroup: ReferenceShelfGroup? {
+        guard case .referenceGroup(let identifier) = selection else {
+            return nil
+        }
+        if !isShowingReferenceCourses {
+            return nil
+        }
+        for group in referenceShelfGroups() where group.id == identifier {
+            return group
+        }
+        return nil
+    }
+
+    /// Tells the menu bar about the selected group, by the questions its
+    /// right-click menu asks. With no such group drawn, nothing is selected.
+    func putTheSelectedGroup(into situation: inout SubjectMenuRules.Situation) {
+        guard let group = selectedReferenceGroup else {
+            situation.row = .none
+            return
+        }
+        situation.row = .referenceGroup
+        switch group.place {
+        case .year:
+            situation.groupKind = .year
+        case .noYear:
+            situation.groupKind = .noYear
+        case .made:
+            situation.groupKind = .made
+        }
+        situation.groupsCannotChange = !referenceGroupsMayChange
+        situation.groupHeld = group.group.isMade && !mayRemoveReferenceGroup(group)
+    }
+
+    /// Whether Remove Group can act: not while the groups cannot be
     /// changed, while the group is already going, and while any of its
     /// courses is busy or open in Obsidian.
     func mayRemoveReferenceGroup(_ group: ReferenceShelfGroup) -> Bool {
@@ -262,6 +299,9 @@ extension WorkspaceModel {
             )
         }
         expandedReferenceGroups.remove(id)
+        if selection == .referenceGroup(group.id) {
+            selection = nil
+        }
         for course in leaving {
             switch selection {
             case .course(let code) where code == course.code:

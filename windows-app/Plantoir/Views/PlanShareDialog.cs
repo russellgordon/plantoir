@@ -232,7 +232,7 @@ public sealed class PlanShareDialog
             case PlanShareDialogStep.NewPassword: MakeNewPassword(); break;
             case PlanShareDialogStep.NotPutBack:
                 MakeNotice(PlanSharing.NotPutBackNotice(_share.WhatIsNotPutBackAskedForProtection, inTheSheet: true,
-                    cloudflareIsTheCause: _share.Runner.LaunchProblem is null), "planShareNotPutBack", PutBackAgain);
+                    cause: _share.WhyItIsNotPutBack), "planShareNotPutBack", PutBackAgain);
                 break;
             case PlanShareDialogStep.StillOpen when _share.StillOpen is { } notice:
                 MakeNotice(notice, "planShareStillOpen", notice.TryAgain is { } again ? () => StartAgain(again) : null);
@@ -257,10 +257,8 @@ public sealed class PlanShareDialog
             DialogButtons.EnableClose(_dialog, enabled: true);
             if (!startsOnAButton) return;
             _dialog.UpdateLayout();
-            if (action is not null && kind == PrimaryKind.TakesEnterWhenEnabled)
-                (DialogButtons.TemplatePart(_dialog, "PrimaryButton") as Control)?.Focus(FocusState.Programmatic);
-            else
-                DialogButtons.FocusTheCloseButton(_dialog);
+            bool goesAhead = action is not null && kind == PrimaryKind.TakesEnterWhenEnabled;
+            (DialogButtons.TemplatePart(_dialog, goesAhead ? "PrimaryButton" : "CloseButton") as Control)?.Focus(FocusState.Programmatic);
         };
         _settleTheButtons();
     }
@@ -335,9 +333,10 @@ public sealed class PlanShareDialog
         };
     }
 
+    /// <summary>A share asks first; a Stop Sharing or a Change Password is put back at once (ruling 209.13).</summary>
     private void PressCancel()
     {
-        if (_stopAsking.PressCancel(taskCanStillBeStopped: _share.IsUnderWay && !_share.CancelIsGrey)) _share.Cancel();
+        if (_share.QuestionBeforeStopping is null || _stopAsking.PressCancel(taskCanStillBeStopped: _share.IsUnderWay && !_share.CancelIsGrey)) _share.Cancel();
         Draw();
     }
 

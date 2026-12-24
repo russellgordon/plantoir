@@ -100,6 +100,9 @@ public class ContractTests
         Assert.Equal(wording["rolloverCouldNotStartANewWebsite"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"));
         Assert.Equal(wording["rolloverCouldNotTell"]!.ToString(), AssistWording.RolloverCouldNotTell);
+        // The assistants' reply when a new address needs a word (#915, ruling 209.5).
+        Assert.Equal(wording["rolloverNeedsAWord"]!.ToString(), AssistWording.RolloverNeedsAWord("{example}"));
+        Assert.Equal(wording["rolloverSayTheWord"]!.ToString(), AssistWording.RolloverSayTheWord("{example}"));
 
         // The class-planning sentences hoisted on 2026-09-30, with the
         // generator's own examples.
@@ -435,7 +438,12 @@ public class ContractTests
         Pair("menuClassDatesLabel", RollOverWords.ClassDatesLabel(ClassNoun.Class), RollOverWords.ClassDatesLabel(ClassNoun.Meeting));
         Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
         Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
+        // #1151: Make Room's table.
+        Assert.Equal(wording["menuMakeRoomBecomes"]!.ToString(), AssistWording.MenuMakeRoomBecomes("{page}"));
+        Assert.Equal(wording["menuMakeRoomLinks"]!.ToString(), AssistWording.MenuMakeRoomLinks(2));
+        Assert.Equal(wording["menuMakeRoomLinksOneLink"]!.ToString(), AssistWording.MenuMakeRoomLinks(1));
         Assert.Equal(wording["menuWhyWithItsClass"]!.ToString(), AssistWording.MenuWhyWithItsClass("{page}"));
+        Assert.Equal(wording["menuRollOverStudentsWillOpen"]!.ToString(), AssistWording.MenuRollOverStudentsWillOpen("{address}"));
         Assert.Equal(wording["menuRollOverDomainRemovedValue"]!.ToString(), AssistWording.MenuRollOverDomainRemovedValue("{address}"));
         Assert.Equal(wording["menuRollOverDomainKeptValue"]!.ToString(), AssistWording.MenuRollOverDomainKeptValue("{domain}", "{service}"));
         Assert.Equal(wording["menuRollOverDomainChangedValue"]!.ToString(), AssistWording.MenuRollOverDomainChangedValue("{domain}", "{service}"));
@@ -443,6 +451,8 @@ public class ContractTests
         Assert.Equal(wording["rollOverStoppedTitle"]!.ToString(), AssistWording.RollOverStoppedTitle("{course}", "{section}"));
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
+        Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
         Assert.Equal(wording["rollOverDomainRemoveLine"]!.ToString(), AssistWording.RollOverDomainRemoveLine("{address}"));
@@ -1399,8 +1409,8 @@ public class ContractTests
         // stopping at the first: this list grows from the mac, and a red that
         // names only its first case hides which issues own the rest.
         //
-        // A case this app does not recognise yet (#674's PhET stops, owed by
-        // #936; #696's token refusals, owed by #921) is held by its `why` up
+        // A case this app does not recognise yet (#696's token refusals, owed
+        // by #921) is held by its `why` up
         // to the first colon, the cases having no name. A held case must name
         // exactly one case and be explained by NOTHING here, the contract's
         // honest fallback (the raw output is shown): never by another
@@ -1626,8 +1636,8 @@ public class ContractTests
                             Assert.Contains("needs attention first", problem);
                             break;
                         case "cloudflareAccountMissing":
-                            Assert.Contains("Cloudflare Pages, which needs your Account ID", problem);
-                            Assert.EndsWith("Add it in File ▸ Settings ▸ Deploying, then schedule this again.", problem);   // #491
+                            // The one text every way to deploy says (#1129).
+                            Assert.Equal(DeployAccountNeed.First(config.AllDeployDestinations, cloudflareAccountID, SavedDeployTokens.Unknown)!.AsText, problem);
                             break;
                         case "neverDeployed":
                         case "additionalDestinationNeverDeployed":
@@ -1645,8 +1655,8 @@ public class ContractTests
                             Assert.Contains("needs attention first", problem);
                             break;
                         case "additionalCloudflareAccountMissing":
-                            Assert.Contains("also deploys to Cloudflare Pages, which needs your Account ID", problem);
-                            Assert.EndsWith("Add it in File ▸ Settings ▸ Deploying, then schedule this again.", problem);   // #491
+                            // The one text every way to deploy says (#1129).
+                            Assert.Equal(DeployAccountNeed.First(config.AllDeployDestinations, cloudflareAccountID, SavedDeployTokens.Unknown)!.AsText, problem);
                             break;
                         default:
                             Assert.Fail($"Unknown refusal case: {expectRefusal}");

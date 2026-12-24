@@ -74,7 +74,7 @@ The sheet asks about the address only when the section is on a website now.
 - **{{control:rollOverNewAddress}}.** {{say:assist-wording#wording.menuRollOverNewWebsiteLine}} The new website is made the next time you deploy the section.
 - **{{control:rollOverSameAddress}}.** {{say:assist-wording#wording.menuRollOverKeepWebsiteLine}} A link a student saved keeps working when the new class can see that page too. Last year's students see the new class's pages there.
 
-On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only, at most 12, and keeps them in small letters. Under the box, the sheet shows the address students will open. A word the section has already used is marked at once, and you choose another.
+On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}, labelled {{control:rollOverAddressWord}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only, at most 12, and keeps them in small letters. Under the box, the sheet shows the address students will open. A word the section has already used is marked at once, and you choose another.
 
 The sheet does not ask in two cases, and says why:
 

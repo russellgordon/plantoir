@@ -855,11 +855,14 @@ final class UndoRolloverStepTests: XCTestCase {
     }
 
     /// A refused step whose brought-in record cannot be put back (its old
-    /// folder will no longer take it) never says "Nothing was changed": it
-    /// says what moved, and that it names the same website. MUST FAIL with
-    /// the plain "Nothing was changed".
-    func testARefusedStepThatCannotPutTheRecordBackSaysWhatMoved() async throws {
+    /// folder will no longer take it) never says "Nothing was changed", and
+    /// names none of Plantoir's own files: the activity record alone keeps
+    /// what moved, and that it names the same website (ruling 211.26I). MUST
+    /// FAIL with the plain "Nothing was changed", with the record named in
+    /// the reply, or with nothing written.
+    func testARefusedStepThatCannotPutTheRecordBackKeepsWhatMovedInTheActivityRecord() async throws {
         let made: AssistFixture.Made = try sectionWithOnlyTheLegacyRecord()
+        ActivityTrail.store = ProblemReportStore(folderURL: listFolder.appendingPathComponent("trail", isDirectory: true))
         let folder: URL = legacyURL(made).deletingLastPathComponent()
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
@@ -872,8 +875,11 @@ final class UndoRolloverStepTests: XCTestCase {
         UndoKillPoints.fileInUseAtSwap = nil
         XCTAssertFalse(said.summary.hasPrefix("Nothing was changed"), said.summary)
         XCTAssertTrue(said.summary.hasPrefix("Nothing else was changed"), said.summary)
-        XCTAssertTrue(said.summary.contains(".netlify_sites/section1.json"), said.summary)
-        XCTAssertTrue(said.summary.contains("where a deploy reads it"), said.summary)
+        XCTAssertFalse(said.summary.contains("website record"), said.summary)
+        XCTAssertFalse(said.summary.contains("a deploy"), said.summary)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
+        XCTAssertTrue(trail.contains(AssistToolRunner.RolloverStoppedAfterARecordMoved.activityRecordLine(moved: "")), trail)
+        XCTAssertTrue(trail.contains(".netlify_sites/section1.json”, where a deploy reads it"), trail)
         XCTAssertEqual(siteADeployReads(made), "last-year")
 
         // A stale leftover that cannot go back: no deploy reads where it is.
@@ -889,7 +895,12 @@ final class UndoRolloverStepTests: XCTestCase {
         let saidDifferent: AssistToolOutcome = await rollOver(different, surface: .menu)
         UndoKillPoints.fileInUseAtSwap = nil
         XCTAssertTrue(saidDifferent.summary.hasPrefix("Nothing else was changed"), saidDifferent.summary)
-        XCTAssertTrue(saidDifferent.summary.contains("section1.from-built-output.json”, where no deploy reads it"), saidDifferent.summary)
+        XCTAssertFalse(saidDifferent.summary.contains("website record"), saidDifferent.summary)
+        XCTAssertFalse(saidDifferent.summary.contains("no deploy"), saidDifferent.summary)
+        let trailOfTheLeftover: String = ActivityTrail.store.activityText(includingPrompts: false)
+        XCTAssertTrue(
+            trailOfTheLeftover.contains("section1.from-built-output.json”, where no deploy reads it"), trailOfTheLeftover
+        )
         XCTAssertEqual(siteADeployReads(different), "last-year")
     }
 

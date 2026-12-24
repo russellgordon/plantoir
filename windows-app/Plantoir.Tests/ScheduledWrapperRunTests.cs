@@ -241,6 +241,35 @@ public class ScheduledWrapperRunTests : IDisposable
     }
 
     [Fact]
+    public void AFolderTheBuildCouldNotOpenIsTheRecordsFifthLineAndIsSaid()
+    {
+        if (!PowerShellIsAvailable) return;
+        // The accent is made in the script, so the file's own encoding plays no part.
+        const string stub = """
+            [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+            Write-Host "building..."
+            Write-Host ('PLANTOIR_FOLDER_NOT_OPENED: {"for": "deploy", "course": "ICS3U", "section": 1, "folder": "Handouts/M' + [char]0xE9 + 'dias"}')
+            exit 1
+            """;
+
+        var (exitCode, output) = RunWrapper(stub);
+
+        Assert.NotEqual(0, exitCode);
+        Assert.DoesNotContain("DEPLOY RAN", output);
+        ScheduledPublishOutcome.Result? result = ScheduledPublishOutcome.ReadFrom(_root, "ICS3U", 1, WorkFolder());
+        Assert.Equal(ScheduledPublishOutcome.Kind.BuildDidNotFinish, result?.Outcome);
+        Assert.Equal("Handouts/Médias", result!.FolderNotOpened?.Folder);
+        Assert.StartsWith("ICS3U Section 1 was not deployed. Plantoir could not open the folder “Médias”, so the website was left as it was. ",
+            ScheduledPublishOutcome.Sentence("ICS3U", 1, result));
+
+        // A later run that fails another way does not keep the folder.
+        RunWrapper("Write-Host 'broken'\nexit 1");
+        result = ScheduledPublishOutcome.ReadFrom(_root, "ICS3U", 1, WorkFolder());
+        Assert.Equal(ScheduledPublishOutcome.Kind.BuildDidNotFinish, result?.Outcome);
+        Assert.Null(result!.FolderNotOpened);
+    }
+
+    [Fact]
     public void AFailedBuildPublishesNothing()
     {
         if (!PowerShellIsAvailable) return;
@@ -277,6 +306,34 @@ public class ScheduledWrapperRunTests : IDisposable
                             "the website is now at ics3u-s1-2026-x7.pages.dev", File.ReadAllText(trail));
         }
         finally { Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
+    }
+
+    /// <summary>#921: the end date a deploy that ran by itself read reaches the app the next time it looks.</summary>
+    [Fact]
+    public void ACloudflareLegsTokenEndDateIsKept()
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        var settingsBefore = Plantoir.Core.Models.AppSettings.Current;
+        string? pathBefore = Plantoir.Core.Models.AppSettings.PathOverride;
+        Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "trail.txt"));
+        try
+        {
+            Plantoir.Core.Models.AppSettings.PathOverride = Path.Combine(_root, "settings.json");
+            Plantoir.Core.Models.AppSettings.Current = new Plantoir.Core.Models.AppSettings();
+            var (exitCode, _) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+                deployBody: "Write-Host 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z'\nWrite-Host 'DEPLOY RAN'\nexit 0",
+                destinationType: "cloudflare_pages");
+            Assert.Equal(0, exitCode);
+            ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+            Assert.Equal("2027-07-01T00:00:00Z", Plantoir.Core.Models.AppSettings.Current.CloudflareTokenEndsOn);
+        }
+        finally
+        {
+            Plantoir.Core.Models.AppSettings.Current = settingsBefore;
+            Plantoir.Core.Models.AppSettings.PathOverride = pathBefore;
+            Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+        }
     }
 
     [Fact]
@@ -439,12 +496,14 @@ public class ScheduledWrapperRunTests : IDisposable
         if (!PowerShellIsAvailable) return;
         const string sameDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 1}";
         const string newDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 2}";
+        const string siteFiles = "PLANTOIR_SITE_FILES: {\"course\":\"ICS3U\",\"section\":1,\"mode\":\"deploy\",\"leftOff\":3,\"changed\":true}";
+        const string downloaded = "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"ICS3U\",\"section\":1,\"downloaded\":1,\"bytes\":3170537,\"seconds\":0.4}";
         string buildsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('a', 64) + "\"}";
         string legsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('b', 64) + "\"}";
         const string replaced = "PLANTOIR_DEPLOY_REPLACED: {\"destination\": \"netlify\", \"site\": \"s\", \"version\": \"v2\", \"before\": \"v1\"}";
 
         var (exitCode, output) = RunWrapper($"Write-Host '{sameDated}'\nWrite-Host '{buildsLine}'\nexit 0",
-            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
+            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{downloaded}'\nWrite-Host '{siteFiles}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
             destinationType: "netlify", destinationPath: "", buildReportPath: Path.Combine(_root, "run.report.json"));
 
         Assert.True(exitCode == 0, output);
@@ -456,6 +515,8 @@ public class ScheduledWrapperRunTests : IDisposable
             TaskScheduling.HealthRecordName("ICS3U", 1, WorkFolder())));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(record, System.Text.RegularExpressions.Regex.Escape(sameDated)));
         Assert.Contains(newDated, record, StringComparison.Ordinal);
+        Assert.Contains(siteFiles, record, StringComparison.Ordinal);   // #1157
+        Assert.Contains(downloaded, record, StringComparison.Ordinal);   // #936
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 

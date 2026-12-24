@@ -51,7 +51,7 @@ public static class FactsQuestionDialog
     {
         var content = new StackPanel { Spacing = 18 };
         content.Children.Add(TheSentence(question.Message, identifier));
-        content.Children.Add(TheFacts(question.Rows, identifier));
+        if (question.Rows.Count > 0) content.Children.Add(TheFacts(question.Rows, identifier));
         return content;
     }
 
