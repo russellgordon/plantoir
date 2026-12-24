@@ -51,6 +51,12 @@ Places 4, 5, 6 and 8 share ONE feature (drawings 25, 25b, 25c, 26, 26b): silent 
 
 Red on Windows until then, by reading, none run: `TodaysClassContractTests` (`TheSentencesAreTheContracts`, `TheKeptAlertNamesTheFileThenSaysHowToSeeHiddenItems`, `TheKeptAlertIsTitledWithTheClassNowShownWithOkTheDefaultAndTheClose`, `NoKeptAlertSentenceSaysATechnicalWord`); `ContractTests`' list of `assist-wording.json` keys and `HowITeachTests`' sentences (two new keys). `UndoTodaysClassStepTests` stays green now and changes with the build (`APartWayStopIsShownWithWhatItHeldKeptNeverCouldNotSave`, `ThePartWayTrailLineNamesTheHiddenFileWhatThePageHeldIsKeptIn`).
 
+## After the review (int/71, 2026-12-24; written, not run)
+
+- LOW 1: a kept page that is gone is named without `.md`, as the contract says (`FolderActions.whatIsStillThere`); other files keep their whole name. `testShowInFinderNamesAKeptPageThatIsGoneWithoutItsExtension`, row 7.
+- LOW 2: the guard "only when the page holds exactly the new content" has its tests, as on Windows: `testAPageSavedAgainSinceIsAnsweredByWhatItShows`, `testAPageSavedAgainThatNamesTheClassIsShown`, `testAWriteOverAPageSavedAgainSaysItChangedSince`, row 6.
+- `TodaysClassOnTheFrontPageUITests` (real window) still expected the alert before #1068: it now expects the accepted words and the visible kept page.
+
 ## Set aside (not built)
 
 - A quit in the instant between the race and its settling: recovery closes the step as made, and the other version stays hidden.

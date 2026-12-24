@@ -1174,6 +1174,94 @@ final class UndoActionStepsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("index (kept by Undo).md").path))
     }
 
+    /// The other program saved once more, over the new content: nothing is
+    /// settled, no page is kept as if the change were made, no step is on
+    /// Edit > Undo, and the answer is what the page shows now (#1068;
+    /// Windows' `APageSavedAgainSinceIsAnsweredByWhatItShows`).
+    func testAPageSavedAgainSinceIsAnsweredByWhatItShows() throws {
+        let today: AssistFixture.Made = try morning()
+        let offer: TodaysClassOnTheFrontPage.Offer = try todaysOffer(in: today)
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: today.course)
+        let theirsAgain: Data = Data("theirs again\n".utf8)
+        anotherProgramSavesTwice(indexURL, saves: Data("written by hand\n".utf8), savesAgain: theirsAgain)
+        defer {
+            UndoKillPoints.beforeTheRename = nil
+            UndoKillPoints.putBackFailsAt = nil
+        }
+        let outcome: TodaysClassOnTheFrontPage.Outcome = TodaysClassOnTheFrontPage.show(offer, in: today.course)
+        XCTAssertEqual(outcome, .couldNotSave)
+        XCTAssertEqual(try Data(contentsOf: indexURL), theirsAgain)
+        let keptURL: URL = indexURL.deletingLastPathComponent().appendingPathComponent("index (kept by Undo).md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: keptURL.path))
+        let journal: UndoJournal = try XCTUnwrap(UndoJournalLocation.existingJournal(forWorkingFolderAt: today.root))
+        let phases: [UndoStepPhase] = try journal.withLock(waitingAtMost: 5) { writer in
+            var found: [UndoStepPhase] = []
+            for record in writer.fold.stepsOnTheList {
+                found.append(record.phase)
+            }
+            return found
+        }
+        XCTAssertFalse(phases.contains(.done), "the change is on Edit > Undo though the page does not hold it: \(phases)")
+    }
+
+    /// The same, when what the other program saved last names today's class:
+    /// the page shows it, so it is said as shown, never as settled (Windows'
+    /// `APageSavedAgainThatNamesTheClassIsShown`).
+    func testAPageSavedAgainThatNamesTheClassIsShown() throws {
+        let today: AssistFixture.Made = try morning()
+        let offer: TodaysClassOnTheFrontPage.Offer = try todaysOffer(in: today)
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: today.course)
+        // What the change writes, found by making it once and putting the
+        // page back by hand.
+        let before: Data = try Data(contentsOf: indexURL)
+        _ = TodaysClassOnTheFrontPage.show(offer, in: today.course)
+        var theirsAgain: Data = try Data(contentsOf: indexURL)
+        theirsAgain.append(Data("\nOne more line.\n".utf8))
+        try before.write(to: indexURL)
+        anotherProgramSavesTwice(indexURL, saves: Data("written by hand\n".utf8), savesAgain: theirsAgain)
+        defer {
+            UndoKillPoints.beforeTheRename = nil
+            UndoKillPoints.putBackFailsAt = nil
+        }
+        let outcome: TodaysClassOnTheFrontPage.Outcome = TodaysClassOnTheFrontPage.show(offer, in: today.course)
+        XCTAssertEqual(outcome, .shown(from: "Unit 2, Day 4", to: "Unit 2, Day 5"))
+        XCTAssertEqual(try Data(contentsOf: indexURL), theirsAgain)
+    }
+
+    /// The question this morning's fixture puts to the teacher.
+    private func todaysOffer(in made: AssistFixture.Made) throws -> TodaysClassOnTheFrontPage.Offer {
+        let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-30"))
+        return try XCTUnwrap(TodaysClassOnTheFrontPage.offer(forSection: 1, in: made.course, today: day))
+    }
+
+    /// Another program saves the page in the instant of the swap, then again
+    /// over the new content before it could be put back. The caller clears
+    /// both kill points.
+    private func anotherProgramSavesTwice(_ page: URL, saves: Data, savesAgain: Data) {
+        UndoKillPoints.beforeTheRename = { _, url in
+            if url.lastPathComponent == page.lastPathComponent {
+                UndoActionStepsTests.saveInPlace(page, saves)
+            }
+        }
+        UndoKillPoints.putBackFailsAt = { index in
+            if index == 0 {
+                UndoActionStepsTests.saveInPlace(page, savesAgain)
+            }
+            return index == 0
+        }
+    }
+
+    /// Writes into the file that is there, as Obsidian does, never by
+    /// putting another in its place.
+    nonisolated private static func saveInPlace(_ url: URL, _ contents: Data) {
+        guard let handle = try? FileHandle(forWritingTo: url) else {
+            return
+        }
+        try? handle.truncate(atOffset: 0)
+        try? handle.write(contentsOf: contents)
+        try? handle.close()
+    }
+
     /// The front page's save stopped at each step before it went in: the
     /// page is as it was and nothing of Plantoir's is beside it (#1068).
     func testTodaysClassStoppedBeforeItWentInLeavesTheFolderAsItWas() throws {

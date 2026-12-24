@@ -746,18 +746,30 @@ final class HowITeachTests: XCTestCase {
     /// #1068, place 7. Another program saves the How I Teach page in the
     /// instant the write goes in: `edit` is what it does to the page, and the
     /// put-back is made to fail.
-    private func writeOverAnotherChange(_ edit: @escaping @Sendable (URL) -> Void) async throws -> AssistToolOutcome {
+    /// `savedAgain`, when given, is what the other program saves once more,
+    /// over the new text, before it could be put back.
+    private func writeOverAnotherChange(
+        savedAgain: Data? = nil, _ edit: @escaping @Sendable (URL) -> Void
+    ) async throws -> AssistToolOutcome {
         try prepare(surface: .local)
         try Data("My own words.\n".utf8).write(to: pageURL)
         let mark: String = HowITeachPage.mark(of: Data("My own words.\n".utf8))
         _ = await run("plan_write_how_i_teach", ["course": "ICS4U", "text": "New."])
-        let pageName: String = pageURL.lastPathComponent
+        let page: URL = pageURL
+        let pageName: String = page.lastPathComponent
         UndoKillPoints.beforeTheRename = { _, url in
             if url.lastPathComponent == pageName {
                 edit(url)
             }
         }
-        UndoKillPoints.putBackFailsAt = { index in index == 0 }
+        UndoKillPoints.putBackFailsAt = { index in
+            if index == 0, let savedAgain, let handle = try? FileHandle(forWritingTo: page) {
+                try? handle.truncate(atOffset: 0)
+                try? handle.write(contentsOf: savedAgain)
+                try? handle.close()
+            }
+            return index == 0
+        }
         defer {
             UndoKillPoints.beforeTheRename = nil
             UndoKillPoints.putBackFailsAt = nil
@@ -813,5 +825,24 @@ final class HowITeachTests: XCTestCase {
         }
         XCTAssertEqual(outcome.summary, AssistWording.howITeachAnotherChange)
         XCTAssertEqual(try namesLeftBesideThePage(), [])
+    }
+
+    /// The other program saved once more, over the new text: nothing of this
+    /// write is in the page, and the answer says it changed since, never that
+    /// it was saved (#1068; Windows'
+    /// `AWriteOverAPageSavedAgainSaysItChangedSince`).
+    func testAWriteOverAPageSavedAgainSaysItChangedSince() async throws {
+        let theirsAgain: Data = Data("Theirs again.\n".utf8)
+        let outcome: AssistToolOutcome = try await writeOverAnotherChange(savedAgain: theirsAgain) { url in
+            guard let handle = try? FileHandle(forWritingTo: url) else {
+                return
+            }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data("Theirs.\n".utf8))
+            try? handle.close()
+        }
+        XCTAssertEqual(outcome.summary, AssistWording.howITeachChangedSincePlanned(course: "ICS4U"))
+        XCTAssertEqual(try Data(contentsOf: pageURL), theirsAgain)
+        XCTAssertFalse(try namesLeftBesideThePage().contains("How I Teach (kept by Undo).md"))
     }
 }
