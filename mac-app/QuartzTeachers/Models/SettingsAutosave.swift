@@ -296,6 +296,18 @@ final class SettingsAutosave {
         for key in keysBeingTyped {
             takeWhatChanged(evenWhileEdited: key)
         }
+        takeAChangeNotNoticedYet()
+    }
+
+    /// Lines up a finished change the form's own look has not reached: the
+    /// form notices one as it draws again, and a page going away, its window
+    /// closing or the app quitting can come first (#1147). Asked of the
+    /// settings themselves. Nothing when the file holds all this copy does,
+    /// so a course read again behind a page nobody shows is no change.
+    func takeAChangeNotNoticedYet() {
+        if course.configuration.hasUnsavedChanges {
+            takeWhatChanged(evenWhileEdited: nil)
+        }
     }
 
     /// The form's values changed: whatever is finished is written.
