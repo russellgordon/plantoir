@@ -1,8 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 
@@ -38,11 +40,34 @@ public static class DialogGate
     /// <summary>The record of held keys, in a redirected run's state folder only.</summary>
     public const string HeldUnderADialogFileName = "accelerators-held-under-a-dialog.txt";
 
-    public static bool IsOpen(XamlRoot? root)
+    public static bool IsOpen(XamlRoot? root) => Holder(root) is not null;
+
+    /// <summary>The popup a dialog is up in, or null while none is.</summary>
+    private static Popup? Holder(XamlRoot? root)
     {
-        if (root is null) return false;
-        try { return VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog); }
-        catch (Exception) { return false; }
+        if (root is null) return null;
+        try { return VisualTreeHelper.GetOpenPopupsForXamlRoot(root).FirstOrDefault(p => p.Child is ContentDialog); }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>
+    /// Returns once no dialog holds the window's one slot, waited out on the
+    /// holding popup's own <c>Closed</c> event, never on a clock (the
+    /// sidebar's <c>TheSlotIsFree</c>, for the section's page: #870).
+    /// <paramref name="root"/> is asked again each time: a page taken off
+    /// screen has none, and then there is nothing to wait for.
+    /// </summary>
+    public static async Task WhenFreeAsync(Func<XamlRoot?> root)
+    {
+        while (Holder(root()) is { } holder)
+        {
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Closed(object? sender, object args) => closed.TrySetResult();
+            holder.Closed += Closed;
+            // Closed between the read and the subscription: nothing to wait for.
+            if (holder.IsOpen) await closed.Task;
+            holder.Closed -= Closed;
+        }
     }
 
     /// <summary>

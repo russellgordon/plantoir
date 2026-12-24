@@ -17,6 +17,10 @@ struct FailureExplainer {
         if let reason = keptForReferenceExplanation(in: output) {
             return reason
         }
+        // A folder the build could not open (#870).
+        if let reason = CourseFolderNotOpened.explanation(in: output) {
+            return reason
+        }
         if let reason = keptDownloadsStopExplanation(in: output) {
             return reason
         }
@@ -269,7 +273,7 @@ struct FailureExplainer {
     /// contract's `crossArrivesAs` cases. Every lifted line starts with a
     /// course code, so the first letter or digit is where the sentence
     /// begins whatever arrived in front of it.
-    static func liftedSentence(from line: Substring) -> String {
+    nonisolated static func liftedSentence(from line: Substring) -> String {
         var sentence: Substring = line
         while let first = sentence.first, !first.isASCII || !(first.isLetter || first.isNumber) {
             sentence.removeFirst()

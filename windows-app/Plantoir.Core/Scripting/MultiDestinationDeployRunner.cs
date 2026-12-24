@@ -715,6 +715,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     {
         if (firstLeg is not { BuildFailed: true }) return null;
         if (firstLeg.RefusedWhileItsSectionDeploys is { } refusal) return RefusalAnswer(course, section, refusal);
+        // A folder of the course that could not be opened is said as itself,
+        // with what to do about it (#870).
+        if (Plantoir.Core.Models.CourseFolderNotOpened.Reading(firstLeg.Runner) is { } folder)
+            return new AssistResult(false, folder.Answer(course, section), null);
         return new AssistResult(false, AssistWording.CouldNotBuildBeforeDeploying(course, section), null);
     }
 

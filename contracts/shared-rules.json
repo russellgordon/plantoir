@@ -1337,6 +1337,13 @@
         "why": "#674. The one case that stops a build because of the network (keptDownloads.stop), which otherwise reads as 'Preview is broken' or as a scheduled deploy that did not happen."
       },
       {
+        "event": "folder could not be opened for a build",
+        "carries": "the course and section, whose build, for a deploy or a preview, therefore STOPPED, never the folder's name, which is the teacher's",
+        "marker": "PLANTOIR_FOLDER_NOT_OPENED: (folderNotOpened.marker)",
+        "line": "{course}/{section} · could not open one of the course's folders, so the website was not built",
+        "why": "#870. A deploy or a preview that stops for a folder's permission otherwise reads as a build that failed."
+      },
+      {
         "event": "site leaves off files no published page uses",
         "carries": "the course and section, how many of the course's files the built site leaves off because no page students can see uses them, and the check's safety counts: how many a page needed that were put back, how many no page named that were taken out after the build, and, only when they are not zero, how many a page needed that could not be put back and how many no page names that were KEPT because the site's text mentions them (the marker's unreferenced less takenOut; 901a fix review, M2: 'found on the website that no page names' counted the files already taken out, so it read as if they were still there). Counts only: never a file's or a page's name, which are the teacher's and can be what is written on a page.",
         "marker": "PLANTOIR_SITE_FILES: (siteFiles.marker), printed by scripts/site_files.py through build_site.py",
@@ -4223,7 +4230,7 @@
     "kinds": {
       "neededAnAnswer": "The launcher exited 3: a question was put to nobody. deploy.py's NEEDS_AN_ANSWER, distinct from 1 precisely so a caller can tell the two apart and say something useful.",
       "buildNeededAnAnswer": "The BUILD stopped for a question, before any destination was reached. PROPOSED FROM WINDOWS 2026-09-09 (GitHub issue #132) and adopted on the mac the same day; the mac's suite was red on this key until it was, which is the mechanism working rather than damage. A scheduled publish builds before it publishes, and the build launcher asks questions of its own \u2014 the 'Open' course-code guard on both platforms, plus a section-not-listed warning that only preview.ps1 has \u2014 so under --non-interactive it refuses with the same exit 3 having contacted nothing. It is a SEPARATE kind rather than neededAnAnswer with an empty destination because the sentence differs: there is no destination to name, and telling a teacher that publishing to Netlify needed an answer when Netlify was never reached sends them to look in the wrong place. REJECTED: filling the destination slot with the section's first configured destination, which reads correctly and is false.",
-      "buildDidNotFinish": "The BUILD failed for any reason but a question \u2014 any non-zero exit other than 3 \u2014 before any destination was reached, so nothing was published anywhere. Decided by Russell 2026-09-23 (GitHub issue #137) and adopted on the mac 2026-09-25; WINDOWS IS RED on `kinds` and `sentences` until it adopts it, which is the mechanism working rather than damage. It is SEPARATE from didNotFinish for buildNeededAnAnswer's reason: didNotFinish's sentence names a DESTINATION that stopped, and none was contacted. Until #137 the mac filled that slot with a phrase that is not a destination at all, and Windows with every configured destination joined \u2014 so a teacher read that publishing to Netlify stopped when Netlify was never reached, which is the shape recorded as REJECTED under buildNeededAnAnswer. And the sentence sends the teacher to PREVIEW rather than Publish, because previewing is what rebuilds the pages and shows why they would not build. Which LEG and which exit code give which kind is whichKind, below. REJECTED: merging the two build kinds into one (it loses buildNeededAnAnswer's promise that answering the question once lets the section publish on its own after that); rewording didNotFinish to cover both (a sentence that fits both a revoked token and a page that would not build names neither the place nor the fix); and telling the two apart by what the record's destination line says (meaning inferred from a display string, which could then never be reworded).",
+      "buildDidNotFinish": "The BUILD failed for any reason but a question \u2014 any non-zero exit other than 3 \u2014 before any destination was reached, so nothing was published anywhere. Decided by Russell 2026-09-23 (GitHub issue #137) and adopted on the mac 2026-09-25; WINDOWS IS RED on `kinds` and `sentences` until it adopts it, which is the mechanism working rather than damage. It is SEPARATE from didNotFinish for buildNeededAnAnswer's reason: didNotFinish's sentence names a DESTINATION that stopped, and none was contacted. Until #137 the mac filled that slot with a phrase that is not a destination at all, and Windows with every configured destination joined \u2014 so a teacher read that publishing to Netlify stopped when Netlify was never reached, which is the shape recorded as REJECTED under buildNeededAnAnswer. And the sentence sends the teacher to PREVIEW rather than Publish, because previewing is what rebuilds the pages and shows why they would not build. Which LEG and which exit code give which kind is whichKind, below. A build that stopped at a folder Plantoir could not open is this kind too, and says so in words of its own: folderNotOpened.scheduled (#870). REJECTED: merging the two build kinds into one (it loses buildNeededAnAnswer's promise that answering the question once lets the section publish on its own after that); rewording didNotFinish to cover both (a sentence that fits both a revoked token and a page that would not build names neither the place nor the fix); and telling the two apart by what the record's destination line says (meaning inferred from a display string, which could then never be reworded).",
       "didNotFinish": "Any other non-zero exit from a DESTINATION \u2014 a revoked token, a network that was down. Until 2026-09-25 this also covered a build that failed, which is buildDidNotFinish now (#137). One build failure can still land here: a build that fails INSIDE a destination's own rebuild reaches the wrapper as that destination's exit 1, because the exit code is all a wrapper has. deploy.py rebuilds for production whenever the built site's baseUrl is not the destination's address (a first publish to an address, or after it changes), and deploy.py and deploy.sh both rebuild a site still carrying the preview's live-reload client \u2014 the second reachable in a scheduled run only while the wrapper's own is-the-site-stale check is narrower than the launchers' (GitHub issue #136).",
       "succeeded": "It worked. Recorded for the same reason the failures are: a scheduled publish that leaves no trace cannot be told from one that never happened, so without it the trail can answer \u201cwhy did my site not update?\u201d and cannot answer \u201cdid it?\u201d",
       "tooLateToRun": "The day it was set for had gone by, by more than the course allows (scheduledDeployCancellation.howLateIsTooLate), so the run STOOD DOWN: it deployed nothing, cleared the job away, and said so. Added on the mac 2026-09-20 with the fix for a scheduled deploy outliving its course. It is a SEPARATE kind for the reason buildNeededAnAnswer is one, and the reason is already recorded there: didNotFinish's sentence names a DESTINATION that stopped, and here there was none, so filling that slot in would read correctly and be false. It is not a failure either - nothing was attempted and nothing went wrong - and the sentence has to say that, or a teacher goes looking for a fault there was not. WINDOWS MAY NOT NEED IT: their task is created with /SC ONCE, which has no annual recurrence to close, so this kind is owed there only if their task is set to run after a MISSED start. Say which, rather than adopting or declining it silently.",
@@ -42630,6 +42637,298 @@
       {"name": "a list of another version", "address": "Unit-1/Lesson-3", "list": {"version": 2, "pages": {}}, "expect": {"fallback": "noList"}}
     ]
   },
+  "folderNotOpened": {
+    "appliesOn": [
+      "mac",
+      "windows"
+    ],
+    "note": "A course that holds a folder Plantoir cannot open (#870, rulings 209.23, 211.3 and 211.4 of 2026-12-24). AUTHORED. Until this the shared folders were copied by a walk that passed over such a folder without a word, so the next deploy took its pages off the website, and a preview opened without them.",
+    "rule": "No deploy and no preview goes on without a folder Plantoir could not open, and it says which one. Before a build (build_site.py, serving a preview or --build-only) reads or changes anything in the course, it looks into every folder the website is made from; at the first one it cannot open it prints the reason, the advice for this computer when there is one, and the marker, and exits 1. Nothing is built, shown, mirrored or sent. A serving run says words.preview, a --build-only one the deploy's words.",
+    "whichFolders": {
+      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot, and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
+      "cannotBeOpened": "The folder's names cannot be read, whatever error the computer gives, while the folder it is in still lists it. The error alone does not say: inside the mac's website builder a folder the teacher's account may not open answers \"No such file or directory\" as often as \"Permission denied\" (measured 2026-12-24). A folder that has gone by the time it is looked into is not one.",
+      "caseShape": "folders are made in the course ICS3U, section 1; those in closed are then closed to this account; excluded is excluded_items. expect is the marker's folder, or null when the build goes on.",
+      "cases": [
+        {
+          "name": "a shared folder",
+          "folders": [
+            "Handouts",
+            "Concepts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts"
+          ],
+          "expect": "Handouts"
+        },
+        {
+          "name": "a folder inside a shared folder",
+          "folders": [
+            "Handouts/Unit 2/Labs",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts/Unit 2/Labs"
+          ],
+          "expect": "Handouts/Unit 2/Labs"
+        },
+        {
+          "name": "a folder just copied in, which the settings do not list yet",
+          "folders": [
+            "Handouts",
+            "Copied In",
+            "section1/All Classes"
+          ],
+          "unlisted": [
+            "Copied In"
+          ],
+          "closed": [
+            "Copied In"
+          ],
+          "expect": "Copied In"
+        },
+        {
+          "name": "a folder of the section's own",
+          "folders": [
+            "Handouts",
+            "section1/All Classes/Old"
+          ],
+          "closed": [
+            "section1/All Classes/Old"
+          ],
+          "expect": "section1/All Classes/Old"
+        },
+        {
+          "name": "the section's folder itself",
+          "folders": [
+            "Handouts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "section1"
+          ],
+          "expect": "section1"
+        },
+        {
+          "name": "a folder in Media",
+          "folders": [
+            "Media/Photos",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Media/Photos"
+          ],
+          "expect": "Media/Photos"
+        },
+        {
+          "name": "two folders: the first by name",
+          "folders": [
+            "Handouts",
+            "Concepts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts",
+            "Concepts"
+          ],
+          "expect": "Concepts"
+        },
+        {
+          "name": "another section's folder is not on this website",
+          "folders": [
+            "Handouts",
+            "section1/All Classes",
+            "section2/All Classes"
+          ],
+          "closed": [
+            "section2/All Classes"
+          ],
+          "expect": null
+        },
+        {
+          "name": "a shared folder the teacher excluded",
+          "folders": [
+            "Handouts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts"
+          ],
+          "excluded": {
+            "shared": [
+              "Handouts"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a folder of the section the teacher excluded",
+          "folders": [
+            "Handouts",
+            "section1/Drafts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "section1/Drafts"
+          ],
+          "excluded": {
+            "per_section": [
+              "Drafts"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a hidden folder is never on the website",
+          "folders": [
+            "Handouts/.trash",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts/.trash"
+          ],
+          "expect": null
+        },
+        {
+          "name": "every folder opens",
+          "folders": [
+            "Handouts/Unit 2",
+            "Media",
+            "section1/All Classes"
+          ],
+          "closed": [],
+          "expect": null
+        }
+      ]
+    },
+    "words": {
+      "title": "{course} Section {section} was not deployed.",
+      "reason": "Plantoir could not open the folder “{folder}”, so the website was left as it was.",
+      "advice": {
+        "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+        "windows": "In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+      },
+      "preview": {
+        "title": "{course} Section {section} could not be previewed.",
+        "reason": "Plantoir could not open the folder “{folder}”.",
+        "advice": {
+          "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+          "windows": "In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+        }
+      },
+      "showInFileManager": {
+        "mac": "Show in Finder",
+        "windows": "Show in File Explorer"
+      },
+      "done": "Done",
+      "note": "Word for word from rulings 209.23, 211.3 (Windows), 211.4 (preview) and 213.7 (the titles' full stops). title, reason and advice are a deploy's; preview holds a preview's, and the buttons are the same. folder is the folder's own name, never its path."
+    },
+    "sheet": "When a deploy or a preview a teacher can see ends this way: title in bold, then reason and advice, a paragraph each; showInFileManager, which selects the folder in its parent and leaves the sheet open, then done, the default. Shown once, by the first view of the section that can show it. The panel says reason and advice too, joined with a space (readingCases.explained). An assistant is answered title, reason, advice, a space between them: a deploy's words for a deploy it asked for, a preview's words for a preview it rebuilds, whatever the marker's for says, because its rebuild is a --build-only run.",
+    "marker": {
+      "prefix": "PLANTOIR_FOLDER_NOT_OPENED:",
+      "keys": "for (\"deploy\" for a --build-only run, \"preview\" for a serving one), course (its folder's name), section, and folder: the folder's place in the course, with / between names on both platforms. Read by the apps for the sheet; never shown.",
+      "trailLine": "could not open one of the course's folders, so the website was not built"
+    },
+    "readingCases": {
+      "caseShape": "output is what the run printed. for is the marker's, folder the place read from it and nameShown the folder's own name; explained is what FailureExplainer answers, by platform: read from the reason's own line, because a console leaves machine lines out. folder null: no whole marker is there; no explained: the output is not this trouble.",
+      "cases": [
+        {
+          "name": "a shared folder",
+          "output": "❌ Plantoir could not open the folder “Handouts”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Handouts\"}",
+          "folder": "Handouts",
+          "nameShown": "Handouts",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Handouts”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Handouts”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "a folder inside another, among a deploy's other lines",
+          "output": "📋 Timetable sections for this course: [1, 2]\n❌ Plantoir could not open the folder “Labs”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 2, \"folder\": \"Handouts/Unit 2/Labs\"}\n❌ Could not rebuild this site before deploying it.",
+          "folder": "Handouts/Unit 2/Labs",
+          "nameShown": "Labs",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Labs”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "a name with quotation marks and an accent",
+          "output": "❌ Plantoir could not open the folder “Médias “B””, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Médias “B”\"}",
+          "folder": "Médias “B”",
+          "nameShown": "Médias “B”",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Médias “B””, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Médias “B””, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "the console's text, with the machine line left out",
+          "output": "❌ Plantoir could not open the folder “Labs”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+          "folder": null,
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Labs”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          }
+        },
+        {
+          "name": "a preview",
+          "output": "❌ Plantoir could not open the folder “Labs”.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"preview\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Handouts/Labs\"}",
+          "for": "preview",
+          "folder": "Handouts/Labs",
+          "nameShown": "Labs",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+            "windows": "Plantoir could not open the folder “Labs”. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+          }
+        },
+        {
+          "name": "a preview's console, with the machine line left out",
+          "output": "❌ Plantoir could not open the folder “Labs”.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+          "folder": null,
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+            "windows": "Plantoir could not open the folder “Labs”. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+          }
+        },
+        {
+          "name": "another failure",
+          "output": "❌ Could not rebuild this site before deploying it.",
+          "folder": null
+        },
+        {
+          "name": "a marker cut short",
+          "output": "PLANTOIR_FOLDER_NOT_OPENED: {\"course\":\"ICS3U\",\"sec",
+          "folder": null
+        }
+      ]
+    },
+    "rejected": [
+      {
+        "option": "Stop only when the build carries --for-deploy.",
+        "why": "A deploy set for later, deploy.sh's own rebuild and deploy.py's build without it, so three ways to deploy would still lose the folder."
+      },
+      {
+        "option": "Trust the error: treat \"No such file or directory\" as a folder that has gone.",
+        "why": "Measured inside the mac's website builder: it is what a closed folder inside another answers."
+      },
+      {
+        "option": "A launcher flag by which an assistant's rebuild says it is a preview.",
+        "why": "The app that starts the rebuild knows which it asked for, and nobody reads that run's console. A flag would be parsed by two launchers and the build for a word the caller already has."
+      },
+      {
+        "option": "A kind of its own in scheduledPublishStopped.",
+        "why": "It is the build that did not finish, treated the same everywhere but in its sentence."
+      }
+    ],
+    "scheduled": {
+      "sentence": "{title} {reason} {advice}",
+      "rule": "A deploy set for later that stops at such a folder is said in these words, a deploy's, wherever scheduledPublishStopped shows how a run went (the section's window and the notification), in place of sentences.buildDidNotFinish. It is still the kind buildDidNotFinish and needs attention as that does; the run itself reads the marker in its own log and keeps the folder in its record. Any other build that did not finish keeps today's sentence."
+    }
+  },
   "machineLineLength": {
     "appliesOn": [
       "mac",
@@ -42655,7 +42954,8 @@
       "PLANTOIR_CLOUDFLARE_REMADE:",
       "PLANTOIR_DOWNLOADED:",
       "PLANTOIR_PREFLIGHT_CHANGES:",
-      "PLANTOIR_SITE_LANDED:"
+      "PLANTOIR_SITE_LANDED:",
+      "PLANTOIR_FOLDER_NOT_OPENED:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",

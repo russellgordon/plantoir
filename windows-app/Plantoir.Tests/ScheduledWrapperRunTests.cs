@@ -241,6 +241,35 @@ public class ScheduledWrapperRunTests : IDisposable
     }
 
     [Fact]
+    public void AFolderTheBuildCouldNotOpenIsTheRecordsFifthLineAndIsSaid()
+    {
+        if (!PowerShellIsAvailable) return;
+        // The accent is made in the script, so the file's own encoding plays no part.
+        const string stub = """
+            [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+            Write-Host "building..."
+            Write-Host ('PLANTOIR_FOLDER_NOT_OPENED: {"for": "deploy", "course": "ICS3U", "section": 1, "folder": "Handouts/M' + [char]0xE9 + 'dias"}')
+            exit 1
+            """;
+
+        var (exitCode, output) = RunWrapper(stub);
+
+        Assert.NotEqual(0, exitCode);
+        Assert.DoesNotContain("DEPLOY RAN", output);
+        ScheduledPublishOutcome.Result? result = ScheduledPublishOutcome.ReadFrom(_root, "ICS3U", 1, WorkFolder());
+        Assert.Equal(ScheduledPublishOutcome.Kind.BuildDidNotFinish, result?.Outcome);
+        Assert.Equal("Handouts/Médias", result!.FolderNotOpened?.Folder);
+        Assert.StartsWith("ICS3U Section 1 was not deployed. Plantoir could not open the folder “Médias”, so the website was left as it was. ",
+            ScheduledPublishOutcome.Sentence("ICS3U", 1, result));
+
+        // A later run that fails another way does not keep the folder.
+        RunWrapper("Write-Host 'broken'\nexit 1");
+        result = ScheduledPublishOutcome.ReadFrom(_root, "ICS3U", 1, WorkFolder());
+        Assert.Equal(ScheduledPublishOutcome.Kind.BuildDidNotFinish, result?.Outcome);
+        Assert.Null(result!.FolderNotOpened);
+    }
+
+    [Fact]
     public void AFailedBuildPublishesNothing()
     {
         if (!PowerShellIsAvailable) return;
