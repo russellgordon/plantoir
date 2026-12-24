@@ -3005,6 +3005,7 @@ plan_answer() {  # plan_answer <url> <header name> -> "<HTTP status, or 000> <th
 # after it went live (#869). What the four were was not written down, so each
 # answer that was not the wanted one now goes into the Result block with its
 # status. A worker that does not name itself never does, and still fails.
+# verify-deploy.ps1's Expect-PlansHeader is its twin.
 plans_expect_header() {  # plans_expect_header <pass> <fail> <header> <want> <url>...
   # <want>: the value itself; "" for any value, the same from every url; or
   # "!<value>" for any but that one. The value is left in PLANS_SEEN.
@@ -3039,6 +3040,38 @@ plans_share() {  # plans_share <logfile> <flags...>
   : >"$log"
   run_deploy "$log" "$COURSE" --plans --year "$PLANS_YEAR" --non-interactive "$@"
 }
+
+# BEGIN plans_facts
+# What a just-published share says other than in a header (plans_expect_header
+# asks for those): robots.txt, fail_open and how many deployments are left. A
+# single fetch has failed a good share on robots.txt. Each is asked until it is
+# so, at most PLANS_FACT_ASKS times PLANS_FACT_PAUSE s apart (28 s of waiting,
+# and the asking itself), and one that is never so is still the failure. One
+# that needed asking again is counted in the Result block. verify-deploy.ps1's
+# Test-PlansFact is its twin.
+PLANS_FACT_ASKS=15
+PLANS_FACT_PAUSE=2
+plans_fact() {  # plans_fact <label> <command...> -> 0 as soon as the command succeeds, 1 if it never does
+  local label="$1" ask; shift
+  for ask in $(seq 1 "$PLANS_FACT_ASKS"); do
+    if "$@"; then
+      [ "$ask" = 1 ] || MEASURED+=("unit plans, $label: so at ask $ask, not the first")
+      return 0
+    fi
+    [ "$ask" = "$PLANS_FACT_ASKS" ] || sleep "$PLANS_FACT_PAUSE"
+  done
+  return 1
+}
+plans_robots_two_lines() {
+  [ "$(curl -s --max-time 20 "${PLANS_URL}robots.txt" | tr -d '\r')" = "$(printf 'User-agent: *\nDisallow: /')" ]
+}
+plans_fail_closed() {
+  plans_api "$PLANS_NAME" | python3 -c 'import json,sys; c=json.load(sys.stdin)["result"]["deployment_configs"]; sys.exit(0 if c["production"]["fail_open"] is False and c["preview"]["fail_open"] is False else 1)' 2>/dev/null
+}
+plans_one_deployment() {
+  [ "$(plans_api "$PLANS_NAME/deployments" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]))' 2>/dev/null)" = "1" ]
+}
+# END plans_facts
 
 # BEGIN plans_stop_leg
 # Stop Sharing, held to what it says (#709 M5, #1087). It watches the main
@@ -3209,9 +3242,9 @@ else
     # share's own proof tells its deployment from the one before (#709 M1).
     plans_expect_header "open: every answer carries the share's own id" "open: an answer without the share's own id" x-plantoir-share "" "$PLANS_URL" "${PLANS_URL}no-such-page"
     PLANS_SHARE_OPEN="$PLANS_SEEN"
-    [ "$(curl -s --max-time 20 "${PLANS_URL}robots.txt" | tr -d '\r')" = "$(printf 'User-agent: *\nDisallow: /')" ] \
+    plans_fact "robots.txt" plans_robots_two_lines \
       && ok "open: robots.txt is the two lines" || no "open: robots.txt is not the two lines"
-    plans_api "$PLANS_NAME" | python3 -c 'import json,sys; c=json.load(sys.stdin)["result"]["deployment_configs"]; sys.exit(0 if c["production"]["fail_open"] is False and c["preview"]["fail_open"] is False else 1)' \
+    plans_fact "fail_open" plans_fail_closed \
       && ok "fail_open is false on both environments" || no "fail_open is not false on both environments"
     # The deployment's OWN address (eight hex characters before the
     # project), not the main one the share line prints after it.
@@ -3233,9 +3266,11 @@ else
     plans_expect "protected: the list of plans with the password" 200 "$PLANS_URL" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: the answer key, included" 200 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: /_worker.js with the password" 404 "${PLANS_URL}_worker.js" "$PLANS_USER:$PLANS_PASS"
+    # Asked once, on purpose: the share has said the old copies are closed, and
+    # waiting here would hide one that was still open.
     [ "$(plan_status "$PLANS_FIRST/")" != "200" ] && ok "the old open deployment's own address no longer answers 200" \
       || no "the OLD OPEN DEPLOYMENT still answers 200 without a password"
-    [ "$(plans_api "$PLANS_NAME/deployments" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]))')" = "1" ] \
+    plans_fact "one deployment left" plans_one_deployment \
       && ok "exactly one deployment is left" || no "older deployments were left"
 
     # 3. Sticky.

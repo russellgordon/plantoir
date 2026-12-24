@@ -9,7 +9,9 @@ year's marker and is finished by Try Again. The leg used to call every such
 stop a failure and, two lines on, to pass "said stopped only once the address
 had stopped answering" though stopped was never said (2026-12-24).
 
-The same leg's header checks (#1173) are held here too, against a stand-in curl.
+The same leg's header checks (#1173) are held here too, against a stand-in curl,
+and so are the facts that are not in a header and may come a moment late
+(LateFactTests), cut by their own markers.
 
     python3 scripts/test_verify_deploy_stop.py
 """
@@ -230,12 +232,122 @@ class HeaderChecksTests(unittest.TestCase):
             with self.subTest(answer=answer):
                 self.assertIn("NO open: no X-Robots-Tag", self.look("open: X-Robots-Tag", [answer]))
 
+    def test_a_header_late_twice_is_waited_for_and_one_that_never_comes_ends_at_the_bound(self):
+        good, robots, share = "200 abc " + ROBOTS, "open: X-Robots-Tag", "open: every answer"
+        for label, main, missing in (
+            (robots, ["200 abc -", "200 abc -", good], [good]),
+            (share, [good], ["404 old " + ROBOTS, "404 - -", "404 abc " + ROBOTS]),
+            ("protected: the 401 comes from", ["401 0ld1d -", "401 - -", "401 abc -"], [good]),
+        ):
+            with self.subTest(label=label):
+                text = self.look(label, main, missing)
+                self.assertIn("OK " + label, text)
+                self.assertIn("look 2 (#1173)", text)
+                self.assertNotIn("look 3 (#1173)", text)
+        text = self.look(robots, ["200 abc noindex"])
+        self.assertIn("NO " + "open: no X-Robots-Tag", text)
+        self.assertIn("look 15 (#1173)", text)
+        self.assertNotIn("look 16 (#1173)", text)
+
     def test_the_protected_answer_must_come_from_the_new_share(self):
         label = "protected: the 401 comes from"
         self.assertIn("OK " + label, self.look(label, ["401 0ld1d " + ROBOTS, "401 abc " + ROBOTS]))
         for answer in ("401 0ld1d " + ROBOTS, "401 - " + ROBOTS):
             with self.subTest(answer=answer):
                 self.assertIn("NO protected: the 401 does not carry", self.look(label, [answer]))
+
+
+FACTS = r'''
+set -u
+WORK="$1"; PLANS_URL="https://plans.example/"; PLANS_NAME=plans
+MEASURED=()
+sleep() { echo x >>"$WORK/slept"; }
+# Each ask reads the next line of its own file; the last line stays.
+next() {
+  local line; line=$(head -n 1 "$WORK/$1")
+  if [ "$(wc -l <"$WORK/$1")" -gt 1 ]; then tail -n +2 "$WORK/$1" >"$WORK/rest"; mv "$WORK/rest" "$WORK/$1"; fi
+  printf '%b' "$line"
+}
+curl() { next robots-txt; }
+plans_api() { case "$1" in */deployments) next deployments ;; *) next project ;; esac; }
+'''
+
+
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
+class LateFactTests(unittest.TestCase):
+    """A fact about a just-published site is asked for until it is so, and one
+    that never is still fails: single fetches failed good shares twice."""
+
+    CLOSED = '{"result": {"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": false}}}}'
+    OPEN = CLOSED.replace("false}, \"preview", "true}, \"preview")
+
+    def ask(self, command, **answers):
+        source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        found = re.search(r"^# BEGIN plans_facts$.*?^# END plans_facts$", source, re.S | re.M)
+        self.assertIsNotNone(found, "the facts' markers moved")
+        with tempfile.TemporaryDirectory() as folder:
+            for name, lines in answers.items():
+                (Path(folder) / name.replace("_", "-")).write_text("\n".join(lines) + "\n")
+            script = (FACTS + found.group(0) + f'\nplans_fact "it" {command}; echo "EXIT $?"\n'
+                      'printf "MEASURED %s\\n" ${MEASURED[@]+"${MEASURED[@]}"}\n')
+            done = subprocess.run(["bash", "-c", script, "facts", folder], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.stderr, "")
+            slept = Path(folder) / "slept"
+            return done.stdout, len(slept.read_text().split()) if slept.exists() else 0
+
+    def test_each_fact_late_at_first_passes_and_is_counted(self):
+        two_lines = "User-agent: *\\r\\nDisallow: /\\r\\n"
+        for command, answers in (
+            ("plans_robots_two_lines", {"robots_txt": ["", "<html>", two_lines]}),
+            ("plans_fail_closed", {"project": ["", self.OPEN, self.CLOSED]}),
+            ("plans_one_deployment", {"deployments": ["", '{"result": [1, 2]}', '{"result": [1]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 0", text)
+                self.assertIn("MEASURED unit plans, it: so at ask 3, not the first", text)
+                self.assertEqual(slept, 2)
+
+    def test_a_fact_true_at_once_is_asked_once(self):
+        text, slept = self.ask("plans_one_deployment", deployments=['{"result": [1]}'])
+        self.assertIn("EXIT 0", text)
+        self.assertNotIn("so at ask", text)
+        self.assertEqual(slept, 0)
+
+    def test_a_fact_that_never_comes_fails_at_the_bound(self):
+        for command, answers in (
+            ("plans_robots_two_lines", {"robots_txt": ["User-agent: *"]}),
+            ("plans_fail_closed", {"project": [self.OPEN]}),
+            ("plans_one_deployment", {"deployments": ['{"result": [1, 2]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 1", text)
+                self.assertEqual(slept, 14)
+
+
+class WindowsLegTests(unittest.TestCase):
+    """verify-deploy.ps1's leg, read and not run: its own -SelfTest runs it."""
+
+    def text(self, name):
+        return (REPOSITORY / name).read_text(encoding="utf-8-sig").replace("\r", "")
+
+    def test_what_it_cuts_from_the_launcher_is_there(self):
+        # deploy.ps1's class moved into a function (#1129), and the leg could
+        # no longer find it: it would have shared nothing and said so.
+        patterns = re.findall(r'\[regex\]::Match\(\$launcher, "(.*)"\)', self.text("verify-deploy.ps1"))
+        self.assertEqual(len(patterns), 2, "the cuts moved")
+        for pattern in patterns:
+            with self.subTest(pattern=pattern[:60]):
+                self.assertEqual(len(re.findall(pattern.replace("`", ""), self.text("deploy.ps1"))), 1)
+
+    def test_it_asks_what_the_mac_asks_in_the_macs_order(self):
+        mac = re.findall(r'^ +plans_expect "([^"]*)" ([0-9]{3}) |^ +plans_expect_header "([^"]*)" "([^"]*)" ([a-z-]+)|^ +plans_fact "([^"]*)"',
+                         self.text("verify-deploy.sh"), re.M)
+        windows = re.findall(r"^ +Expect-Plans \"([^\"]*)\" ([0-9]{3}) |^ +Expect-PlansHeader \"([^\"]*)\" \"([^\"]*)\" '([a-z-]+)'|^ +if \(Test-PlansFact \"([^\"]*)\"",
+                             self.text("verify-deploy.ps1"), re.M)
+        self.assertGreater(len(mac), 20)
+        self.assertEqual(windows, mac)
 
 
 if __name__ == "__main__":
