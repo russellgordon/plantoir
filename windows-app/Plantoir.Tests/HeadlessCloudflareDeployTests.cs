@@ -13,7 +13,7 @@ namespace Plantoir.Tests;
 /// every new course, that left an outside assistant able to schedule a new
 /// course's deploy but never to deploy it. Now it refuses exactly when the
 /// window's Deploy does (<see cref="MultiDestinationDeployRunner.RefusalReason"/>,
-/// <c>publishingDestinations.deployWithoutAnAccountID</c>), with the same
+/// <c>deployTokens.deployGreyed</c>), with the same
 /// sentence, and otherwise hands the launcher the ID as the window does.
 /// The launcher is a stub (<see cref="FakeLauncher"/>): nothing is built or
 /// deployed, and the ID is a made-up one.
@@ -81,54 +81,49 @@ public sealed class HeadlessCloudflareDeployTests : IDisposable
     }
 
     /// <summary>
-    /// Every <c>deployWithoutAnAccountID</c> case through the headless deploy:
-    /// a case the window refuses is refused here with the SAME sentence, before
-    /// any launcher runs; one it lets through is deployed, every leg handed
-    /// what the window's Deploy hands it (<see cref="MultiDestinationDeployRunner"/>'s
-    /// <c>DeployCommand.Arguments(…, cloudflareAccountID)</c>) plus only the
-    /// <c>--non-interactive</c> nobody-is-here flag. No trail line on this
-    /// path, either way: the contract's event names a window that was open,
-    /// and says in its <c>why</c> that this path writes none, as the mac's does.
+    /// The window's Deploy and an assistant's read ONE rule (#543, #1129):
+    /// every case of <c>deployTokens.deployGreyed</c> is refused here with the
+    /// same text, before any launcher runs, or is deployed with what the
+    /// window's Deploy hands each leg plus <c>--non-interactive</c>. No trail
+    /// line on this path: the contract's event names a window that was open.
     /// </summary>
     [Fact]
     public async Task EveryCaseRefusesAsTheWindowDoesOrDeploysWithTheIdTheWindowWouldPass()
     {
-        var cases = ContractLoader.LoadJson("app-rules.json")["publishingDestinations"]!
-            ["deployWithoutAnAccountID"]!["cases"]!.AsArray();
+        var cases = ContractLoader.LoadJson("shared-rules.json")["deployTokens"]!["deployGreyed"]!["cases"]!.AsArray();
         Assert.NotEmpty(cases);
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
             string id = c["accountID"]!.ToString();
+            DeployAccountNeed.TokenState State(string which) =>
+                Enum.Parse<DeployAccountNeed.TokenState>(c["tokens"]![which]!.ToString(), ignoreCase: true);
+            var tokens = new SavedDeployTokens(State("cloudflare"), State("netlify"));
             var types = c["destinations"]!.AsArray().Select(t => t!.ToString()).ToList();
-            // The contract's folder case is a folder NOT chosen; that is what it tests.
-            var destinations = WriteCourse(types, folderPath: "");
+            var destinations = WriteCourse(types, _published);
             _launcher.Runs.Clear();
             File.WriteAllText(_trail, "");
             AssistWorkspace.CloudflareAccountIdOverrideForTests = () => id;
-            var workspace = new AssistWorkspace(_folder, _launcher);
-            string? expectStart = c["expectRefusalStartsWith"]?.ToString();
+            var workspace = new AssistWorkspace(_folder, _launcher) { TokenStates = DeployTokenPanelTests.Knowing(tokens.Cloudflare, tokens.Netlify) };
 
-            if (expectStart is not null)
+            if (DeployAccountNeed.First(destinations, id, tokens) is { } need)
             {
+                Assert.True((bool)c["expect"]!["greyed"]!, name);
                 var refusal = await Assert.ThrowsAsync<AssistRefusal>(() => workspace.Deploy(Code, 1));
-                Assert.True(refusal.Message.StartsWith(expectStart, StringComparison.Ordinal),
-                            $"{name}: expected a refusal starting \"{expectStart}\", got \"{refusal.Message}\"");
-                Assert.Equal(MultiDestinationDeployRunner.RefusalReason(destinations, id), refusal.Message);
+                Assert.Equal(need.AsText, refusal.Message);
+                Assert.Equal(MultiDestinationDeployRunner.RefusalReason(destinations, id, tokens), refusal.Message);
                 Assert.True(_launcher.Runs.Count == 0, $"{name}: a launcher ran before the refusal");
             }
             else
             {
+                Assert.False((bool)c["expect"]!["greyed"]!, name);
                 var result = await workspace.Deploy(Code, 1);
                 Assert.True(result.Succeeded, $"{name}: {result.Message}");
                 var deploys = _launcher.Runs.Where(run => run.Launcher == "deploy").ToList();
                 Assert.Equal(destinations.Count, deploys.Count);
                 for (int leg = 0; leg < destinations.Count; leg++)
-                {
-                    var window = DeployCommand.Arguments(Code, 1, destinations[leg], id.Trim());
-                    var headless = deploys[leg].Arguments.Where(a => a != "--non-interactive").ToList();
-                    Assert.Equal(window, headless);
-                }
+                    Assert.Equal(DeployCommand.Arguments(Code, 1, destinations[leg], id.Trim()),
+                                 deploys[leg].Arguments.Where(a => a != "--non-interactive").ToList());
             }
             Assert.DoesNotContain("deploy refused: ", Trail());
             if (id.Trim().Length > 0) Assert.DoesNotContain(id.Trim(), Trail());
@@ -161,6 +156,6 @@ public sealed class HeadlessCloudflareDeployTests : IDisposable
         AssistWorkspace.CloudflareAccountIdOverrideForTests = () => "";
         var refusal = await Assert.ThrowsAsync<AssistRefusal>(() => new AssistWorkspace(_folder, _launcher).Deploy(Code, 1));
         Assert.DoesNotContain("the account ID Plantoir stores", refusal.Message);
-        Assert.StartsWith(CourseConfiguration.CloudflareAccountProblem("")!, refusal.Message);
+        Assert.Equal(DeployAccountNeed.First(["cloudflare_pages"], "", DeployAccountNeed.TokenState.Unknown, DeployAccountNeed.TokenState.Unknown)!.AsText, refusal.Message);
     }
 }

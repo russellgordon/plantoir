@@ -181,6 +181,9 @@ public sealed partial class MainWindow : Window
                 // #1152: what another program holds, for anything its watch
                 // could not see; the page and the menus are drawn again after.
                 Plantoir.Core.Assist.LeaseWatcher.LookAgain();
+                // Before Windows 10 2004 nothing says that Animation effects
+                // changed: the rings are looked at as the teacher comes back (#1089).
+                Sidebar.RefreshRings();
                 // #734: a build this window did not watch — the MCP server's, a
                 // terminal's, a scheduled run's — may have rewritten a section's
                 // Problems record. Activated fires often (focus moving between
@@ -327,6 +330,26 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += RowWorkChanged;
         // #1087: a course's plans may still be open, or have been seen closed.
         Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
+        // #1089: and each section row's one mark is worked out again when a
+        // deploy, a preview or its build begins or ends, in this copy or in
+        // another program, and when a deploy has been seen in any window.
+        var rowMarksRedraw = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                            () => { if (!IsClosed) Sidebar.RefreshRowMarks(); });
+        void RowMarksChanged()
+        {
+            if (!IsClosed) rowMarksRedraw.Ask();
+        }
+        CourseActivity.PublishChanged += RowMarksChanged;
+        CourseActivity.PreviewChanged += RowMarksChanged;
+        CourseActivity.UndoHoldsChanged += RowMarksChanged;
+        Plantoir.Core.Assist.LeaseWatcher.Changed += RowMarksChanged;
+        SectionVisits.Shared.Changed += RowMarksChanged;
+        // The notice is Windows 10 2004's; before it (1809 is the oldest), a ring follows the setting when this window is next activated.
+        void AnimationsChanged(Windows.UI.ViewManagement.UISettings sender, Windows.UI.ViewManagement.UISettingsAnimationsEnabledChangedEventArgs args)
+        {
+            if (!IsClosed) DispatcherQueue.TryEnqueue(() => { if (!IsClosed) Sidebar.RefreshRings(); });
+        }
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) SidebarRow.WindowsSettings.AnimationsEnabledChanged += AnimationsChanged;
         // #827: the groups on the reference shelf changed, here or in another
         // window: the shelf, the Course menu and a reference course's summary
         // are drawn again in every window on the folder.
@@ -394,6 +417,12 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
             Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
+            CourseActivity.PublishChanged -= RowMarksChanged;
+            CourseActivity.PreviewChanged -= RowMarksChanged;
+            CourseActivity.UndoHoldsChanged -= RowMarksChanged;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= RowMarksChanged;
+            SectionVisits.Shared.Changed -= RowMarksChanged;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) SidebarRow.WindowsSettings.AnimationsEnabledChanged -= AnimationsChanged;
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
@@ -542,6 +571,9 @@ public sealed partial class MainWindow : Window
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bannerTimer;
 
+    /// <summary>The folder whose opening last had the token store asked (#1129).</summary>
+    private string? _tokensReadIn;
+
     /// <summary>
     /// The window's half of #473: the banner, the readiness status UI
     /// Automation reads, and the New Course entry point, all from
@@ -565,6 +597,15 @@ public sealed partial class MainWindow : Window
         GettingReadyNotice.Message = banner.Message ?? "";
         GettingReadyNotice.Severity = banner.IsError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
         GettingReadyNotice.IsOpen = banner.IsOpen;
+
+        // The token store is asked once as a folder opens, when its tools are
+        // ready, off this thread (#1129); a deploy asks again.
+        if (Workspace.WorkspacePath is { } opened && ToolchainReadiness.Refusal(opened) is null
+            && !string.Equals(opened, _tokensReadIn, StringComparison.OrdinalIgnoreCase))
+        {
+            _tokensReadIn = opened;
+            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(opened));
+        }
 
         // Still copying, and the delay not yet run out: look again when it has.
         if (state == ToolchainReadiness.State.Copying && !pastTheDelay && _shownAt is { } since)

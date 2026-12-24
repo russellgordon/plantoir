@@ -50,6 +50,10 @@ internal sealed class SectionVerbDialog
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
     private AssistToolAnswer? _planRead;
+    /// <summary>The plan twin's last call, which Try Again makes again after a copy that could not be saved (#1043).</summary>
+    private JsonObject? _planAsked;
+    /// <summary>The change a copy that could not be saved stopped (#1043); null at every other stage.</summary>
+    private JsonObject? _changeThatStopped;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -474,7 +478,7 @@ internal sealed class SectionVerbDialog
     private RollOverSteps? _rollOver;
 
     /// <summary>The first step as it was drawn, shown again after Back with every choice kept.</summary>
-    private UIElement? _rollOverFirstStep;
+    private Func<UIElement>? _rollOverFirstStep;
 
     /// <summary>Every window's copy of the course read again, once a rollover may have changed its custom domain.</summary>
     private Action? _afterACustomDomainChanged;
@@ -519,13 +523,31 @@ internal sealed class SectionVerbDialog
                                          AssistWording.MenuRollOverTitle(course.Code, section.ToString()));
         view._verbButton = AssistWording.MenuRollOverButton;
         var today = DateOnly.FromDateTime(DateTime.Now);
-        var website = RollOverFromTheMenu.WebsiteFor(verbs.Folder, course, section, today.Year);
-        view._rollOver = new RollOverSteps(website, DomainsNow(course, section));
+        view._rollOver = new RollOverSteps(RollOverFromTheMenu.WebsiteFor(verbs.Folder, course, section, today.Year),
+                                           DomainsNow(course, section), RollOverFromTheMenu.WordQuestion(course, section, today.Year));
         view._afterACustomDomainChanged = afterACustomDomainChanged;
-
-        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         var remembered = TimetableMemory.Read(verbs.Folder, course.Code, section, today, recording: false);
         var dates = remembered?.Dates.OrderBy(day => day).ToList() ?? new List<DateOnly>();
+
+        view._planCall = () =>
+        {
+            string sent = view.RollOverSent()!;
+            view._pendingCall = SectionVerbs.RollOver(course.Code, section, sent, plan: false, view._rollOver.DomainsSent(), view._rollOver.WordSent);
+            return SectionVerbs.RollOver(course.Code, section, sent, plan: true, view._rollOver.DomainsSent(), view._rollOver.WordSent);
+        };
+        view._rollOverFirstStep = () => view.RollOverFirstStep(noun, dates, today);
+        view.ShowTheRollOverStep();
+        return view.Show();
+    }
+
+    /// <summary>
+    /// The first step: the class dates on file, then the website, with what was
+    /// chosen and typed so far. Drawn afresh each time it is shown, since a
+    /// deploy meanwhile can change what is asked (#915).
+    /// </summary>
+    private StackPanel RollOverFirstStep(ClassNoun noun, IReadOnlyList<DateOnly> dates, DateOnly today)
+    {
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         if (dates.Count > 0)
         {
             string value = AssistWording.MenuClassDatesValue(RollOverFromTheMenu.DayAsWritten(dates[0]),
@@ -539,54 +561,110 @@ internal sealed class SectionVerbDialog
             }
         }
 
-        if (website == RollOverFromTheMenu.Website.Asked)
+        var rollOver = _rollOver!;
+        var website = rollOver.Website;
+        if (website != RollOverFromTheMenu.Website.Asked)
         {
-            panel.Children.Add(Words(RollOverWords.WebsiteQuestion(noun)));
-            // In the question's own order: a new website, or the same one.
-            // Two RadioButtons of one group, neither checked: a RadioButtons
-            // control would be the same, and these give each answer its own id.
-            var choices = new StackPanel { Spacing = 4 };
-            AutomationProperties.SetName(choices, RollOverWebsiteGroupName);
-            AutomationProperties.SetAutomationId(choices, "sectionVerbRollOverWebsite");
-            foreach (var (answer, label, under) in new[]
-                     {
-                         (RollOverFromTheMenu.StartANewWebsite, AssistWording.MenuRollOverNewWebsite, AssistWording.MenuRollOverNewWebsiteLine),
-                         (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite, RollOverWords.KeepWebsiteLine(noun)),
-                     })
-            {
-                RadioButton radio = ChoiceWithALine(label, under, "rollOverWebsite");
-                AutomationProperties.SetAutomationId(radio, "sectionVerbRollOverWebsite-" + answer);
-                radio.Checked += (_, _) =>
-                {
-                    view._rollOver.Answer = answer;
-                    view.UpdateRollOverButton();
-                };
-                choices.Children.Add(radio);
-            }
-            panel.Children.Add(choices);
-        }
-        else
-        {
-            string why = website switch
-            {
-                RollOverFromTheMenu.Website.NotDeployedYet => AssistWording.MenuRollOverNotDeployedYet,
-                RollOverFromTheMenu.Website.DeploysToAFolder => AssistWording.MenuRollOverDeploysToAFolder,
-                _ => AssistWording.MenuRollOverANewWebsiteWouldReuseItsAddress,
-            };
-            var line = Secondary(Words(why));
+            var line = Secondary(Words(website == RollOverFromTheMenu.Website.NotDeployedYet
+                ? AssistWording.MenuRollOverNotDeployedYet : AssistWording.MenuRollOverDeploysToAFolder));
             AutomationProperties.SetAutomationId(line, "sectionVerbRollOverNoQuestion");
             panel.Children.Add(line);
+            return panel;
         }
 
-        view._planCall = () =>
+        panel.Children.Add(Words(RollOverWords.WebsiteQuestion(noun)));
+        // In the question's own order: a new website, or the same one, the
+        // word's box under the choice it belongs to (#915). Two RadioButtons of
+        // one group, neither checked to begin with: a RadioButtons control
+        // would be the same, and these give each answer its own id.
+        var choices = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetName(choices, RollOverWebsiteGroupName);
+        AutomationProperties.SetAutomationId(choices, "sectionVerbRollOverWebsite");
+        var (wordPanel, wordBox) = AddressWordEntry();
+        foreach (var (answer, label, under) in new[]
+                 {
+                     (RollOverFromTheMenu.StartANewWebsite, AssistWording.MenuRollOverNewWebsite, AssistWording.MenuRollOverNewWebsiteLine),
+                     (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite, RollOverWords.KeepWebsiteLine(noun)),
+                 })
         {
-            string sent = view.RollOverSent()!;
-            view._pendingCall = SectionVerbs.RollOver(course.Code, section, sent, plan: false, view._rollOver.DomainsSent());
-            return SectionVerbs.RollOver(course.Code, section, sent, plan: true, view._rollOver.DomainsSent());
+            RadioButton radio = ChoiceWithALine(label, under, "rollOverWebsite");
+            AutomationProperties.SetAutomationId(radio, "sectionVerbRollOverWebsite-" + answer);
+            radio.IsChecked = rollOver.Answer == answer;
+            radio.Checked += (_, _) =>
+            {
+                rollOver.Answer = answer;
+                wordPanel.Visibility = rollOver.AsksForAWord ? Visibility.Visible : Visibility.Collapsed;
+                UpdateRollOverButton();
+                // Laid out first: a box still collapsed cannot take the cursor.
+                if (!rollOver.AsksForAWord) return;
+                wordBox.UpdateLayout();
+                wordBox.Focus(FocusState.Programmatic);
+            };
+            choices.Children.Add(radio);
+            if (answer == RollOverFromTheMenu.StartANewWebsite) choices.Children.Add(wordPanel);
+        }
+        panel.Children.Add(choices);
+        return panel;
+    }
+
+    /// <summary>
+    /// Under A new address, when that address would be used twice (#915, the
+    /// mac's <c>RollOverAddressWordField</c>): the short word's label, its box,
+    /// and the address it makes, or for a word that is used the one mark
+    /// (<see cref="RefusedEntry"/>) in the address's place, at once.
+    /// </summary>
+    private (StackPanel Panel, TextBox Box) AddressWordEntry()
+    {
+        var rollOver = _rollOver!;
+        // As far in as the words of the choice above it.
+        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(28, 0, 0, 8) };
+        panel.Visibility = rollOver.AsksForAWord ? Visibility.Visible : Visibility.Collapsed;
+        // A label of its own: a TextBox's header is no wider than its box.
+        var label = Words(AssistWording.MenuRollOverWordLabel);
+        AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        panel.Children.Add(label);
+
+        TextBox box = FormBuilders.AddressWordBox(rollOver.Word?.Word ?? "");
+        box.Width = 200;
+        box.HorizontalAlignment = HorizontalAlignment.Left;
+        box.PlaceholderText = AssistWording.MenuRollOverWordExample;
+        AutomationProperties.SetName(box, AssistWording.MenuRollOverWordLabel);
+        AutomationProperties.SetAutomationId(box, "rollOverAddressWord");
+        var wordEntry = new RefusedEntry(box, "rollOverAddressWordUsed");
+        panel.Children.Add(wordEntry);
+
+        var address = Secondary(Words(""));
+        address.FontSize = 12;
+        AutomationProperties.SetAutomationId(address, "rollOverAddress");
+        panel.Children.Add(address);
+
+        void ShowWhatItMakes()
+        {
+            if (rollOver.Word is not { } question) return;
+            wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);
+            address.Visibility = question.IsUsed ? Visibility.Collapsed : Visibility.Visible;
+            if (!question.IsUsed) address.Text = AssistWording.MenuRollOverStudentsWillOpen(question.Address);
+        }
+        ShowWhatItMakes();
+        box.Loaded += (_, _) => { if (rollOver.AsksForAWord) box.Focus(FocusState.Programmatic); };
+        box.TextChanged += (_, _) =>
+        {
+            rollOver.TakeTheWord(box.Text);
+            ShowWhatItMakes();
+            UpdateRollOverButton();
         };
-        view._rollOverFirstStep = panel;
-        view.ShowTheRollOverStep();
-        return view.Show();
+        return (panel, box);
+    }
+
+    /// <summary>
+    /// Whether the section was deployed, or its website records changed, under
+    /// the dialog, so that its first step must be looked at again (#915).
+    /// </summary>
+    private bool TheAddressChanged(RollOverSteps rollOver)
+    {
+        int year = DateTime.Now.Year;
+        return rollOver.TheAddressChanged(RollOverFromTheMenu.WebsiteFor(_verbs.Folder, _course, _section, year),
+                                          RollOverFromTheMenu.WordQuestion(_course, _section, year));
     }
 
     /// <summary>
@@ -647,7 +725,7 @@ internal sealed class SectionVerbDialog
         else
         {
             _dialog.Title = _title;
-            ShowChoosing(_rollOverFirstStep!);
+            ShowChoosing(_rollOverFirstStep!());
         }
         UpdateRollOverButton();
     }
@@ -721,11 +799,12 @@ internal sealed class SectionVerbDialog
     /// <summary>
     /// Continue on a rollover's step: the next domain's step while there is
     /// one, else the plan. A domain changed in Course Settings meanwhile shows
-    /// its step again, with nothing said.
+    /// its step again, and a deploy that changed what the word is judged
+    /// against the first step, with nothing said.
     /// </summary>
     private async Task AdvanceRollOver(RollOverSteps rollOver)
     {
-        if (!rollOver.MustLookAgain(atThePlan: false, DomainsNow(_course, _section)))
+        if (!TheAddressChanged(rollOver) && !rollOver.MustLookAgain(atThePlan: false, DomainsNow(_course, _section)))
         {
             if (rollOver.WebsiteSent is null) return;
             if (!rollOver.AnotherDomainFollows)
@@ -1486,6 +1565,7 @@ internal sealed class SectionVerbDialog
     private void ShowThatItStopped(RollOverLastStep.Record record)
     {
         _stage = Stage.Stopped;
+        _changeThatStopped = null;
         var title = new Grid { ColumnSpacing = 8 };
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1522,6 +1602,26 @@ internal sealed class SectionVerbDialog
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
+    /// <summary>
+    /// The course could not be backed up first, so nothing was changed (#1043,
+    /// ruling 154): the standard sheet, with the file and the program holding
+    /// it as its row. Try Again is the default button, and Cancel closes.
+    /// </summary>
+    private void ShowThatTheBackupStopped(BackupStopped stopped, JsonObject change)
+    {
+        _stage = Stage.Stopped;
+        _changeThatStopped = change;
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbBackupStopped");
+        body.MinWidth = 420;
+        SetContent(body);
+        _dialog.Title = stopped.Title;   // Working puts the item's own back
+        _dialog.PrimaryButtonText = BackupStopped.TryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = BackupStopped.CancelButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
     private void ShowResult(string said)
     {
         _stage = Stage.Result;
@@ -1552,11 +1652,25 @@ internal sealed class SectionVerbDialog
         // changes only the preview, and the question is put at Deploy.
         if (_stage == Stage.Choose && _item == Item.AddClass) await AdvanceAddClass();
         else if (_stage == Stage.Choose && _rollOver is { } choosing) await AdvanceRollOver(choosing);
-        // An answer is about one domain, and the settings hold another now.
-        else if (_stage == Stage.Plan && _rollOver is { } planned && planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
+        // An answer is about one domain, or one address, and there is another now.
+        else if (_stage == Stage.Plan && _rollOver is { } planned
+                 && (TheAddressChanged(planned) || planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section)))) ShowTheRollOverStep();
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
+        else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
+    }
+
+    /// <summary>
+    /// Try Again after a copy that could not be saved (#1043), as #958's:
+    /// planned again, and the plan the teacher read is carried out; another is
+    /// shown first. A new class has no plan, so the change itself is made again.
+    /// </summary>
+    private async Task TryTheChangeAgain(JsonObject change)
+    {
+        _changeThatStopped = null;
+        if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
+        else await RunChange(change);
     }
 
     /// <summary>
@@ -1566,7 +1680,8 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private async Task TryAgain(Func<JsonObject> planCall)
     {
-        if (_rollOver is { } answers && answers.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
+        if (_rollOver is { } answers
+            && (TheAddressChanged(answers) || answers.MustLookAgain(atThePlan: true, DomainsNow(_course, _section)))) ShowTheRollOverStep();
         else await RunPlan(planCall(), alreadyRead: _planRead);
     }
 
@@ -1574,6 +1689,7 @@ internal sealed class SectionVerbDialog
     /// <param name="alreadyRead">Try Again's: the plan that is carried out at once when it is made again.</param>
     private async Task RunPlan(JsonObject planCall, AssistToolAnswer? alreadyRead = null)
     {
+        _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
@@ -1616,6 +1732,7 @@ internal sealed class SectionVerbDialog
             }));
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         if (_rollOver is not null && answer.RollOverStoppedAt is { } record) ShowThatItStopped(record);
+        else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else ShowResult(answer.Summary);
     }
 

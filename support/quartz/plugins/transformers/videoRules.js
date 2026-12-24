@@ -17,8 +17,9 @@
 //
 // playerFor(src) answers one of:
 //   { host: "youtube" | "vimeo", src: <player address> }
-//   { host: "vimeo", notAVideo: true }   a vimeo.com address that is not one
-//                                        video (a showcase, a profile): it
+//   { host, notAVideo: true }            an address at the video site that is
+//                                        not one video (a channel, a mistyped
+//                                        address, a showcase, a profile): it
 //                                        stays the picture it always was
 //   null                                 not a video address at all
 //
@@ -50,6 +51,10 @@ const ytPlaylistLinkRegex = /[?&]list=([^#?&]*)/
 
 const YOUTUBE_ADDRESS = /^(?:(?:https?:)?\/\/)?(?:[a-z0-9-]+\.)*(?:youtube(?:-nocookie|kids|education)?\.com|youtube\.googleapis\.com|youtu\.be)\//i
 
+// A picture kept at YouTube, such as a video's still at img.youtube.com. The
+// page shows it, so it is never called a broken picture.
+const PICTURE_FILE = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp)(?:[?#]|$)/i
+
 const YOUTUBE_PLAYER = "https://www.youtube-nocookie.com/embed/"
 const VIMEO_PLAYER = "https://player.vimeo.com/video/"
 
@@ -57,13 +62,17 @@ const VIMEO_PLAYER = "https://player.vimeo.com/video/"
 // (videoEmbeds.titles). Never "iframe" or "embed" (CLAUDE.md rule 1).
 export const FALLBACK_TITLES = { youtube: "YouTube video", vimeo: "Vimeo video" }
 
-// What the build prints for a vimeo.com address that is not one video
+// What the build prints for an address at the video site that is not one video
 // (videoEmbeds.notes.notAVideo), after "plantoir: note: ".
-export const NOT_A_VIDEO =
-  "{page}: line {line}: {address} is not the address of one Vimeo video, so the page shows it as a broken picture. Use the address the video's Share button gives."
+export const NOT_A_VIDEO = {
+  youtube:
+    "{page}: line {line}: {address} is not the address of one YouTube video, so the page shows it as a broken picture. Use the address the video’s Share button gives.",
+  vimeo:
+    "{page}: line {line}: {address} is not the address of one Vimeo video, so the page shows it as a broken picture. Use the address the video’s Share button gives.",
+}
 
-export function notAVideoNote(page, line, address) {
-  return NOT_A_VIDEO.replace("{page}", page).replace("{line}", String(line)).replace("{address}", address)
+export function notAVideoNote(host, page, line, address) {
+  return NOT_A_VIDEO[host].replace("{page}", page).replace("{line}", String(line)).replace("{address}", address)
 }
 
 // Every player's attributes beside src and title (videoEmbeds.player).
@@ -142,7 +151,7 @@ function youtubePlayer(src) {
   const playlistMatch = src.match(ytPlaylistLinkRegex)
   const playlistId = playlistMatch !== null ? playlistMatch[1] : undefined
   if (videoId === null && playlistId === undefined) {
-    return null
+    return PICTURE_FILE.test(src) ? null : { host: "youtube", notAVideo: true }
   }
   const asked = []
   if (playlistId !== undefined) {

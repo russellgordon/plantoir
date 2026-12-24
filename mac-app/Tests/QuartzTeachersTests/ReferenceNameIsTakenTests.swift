@@ -497,6 +497,44 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
     }
 
+    /// "in Other" for the group with no school year alone, under whatever name
+    /// the teacher gave it: a group the teacher made keeps "for" (ruling
+    /// 209.24J).
+    func testACourseWithNoSchoolYearIsInItsGroup() async throws {
+        let wording: [String: Any] = try XCTUnwrap(
+            try ReferenceReplacerTests.replacingRules()["wording"] as? [String: Any]
+        )
+        ReferenceLock.clearLock(at: oldURL)
+        try Data((
+            "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"kept_for_reference\": true, "
+            + "\"deploy_target\": \"local_folder\"}\n"
+        ).utf8).write(to: oldURL.appendingPathComponent("course_config.json"))
+        try FileManager.default.createDirectory(
+            at: coursesDirectoryURL.appendingPathComponent(".internal"), withIntermediateDirectories: true
+        )
+        let arrangements: [(shelf: String, key: String, group: String)] = [
+            (shelf: "{\"version\": 1}", key: "titleInNoYear", group: "Other"),
+            (shelf: "{\"version\": 1, \"noYearGroupName\": \"Older courses\"}", key: "titleInNoYear", group: "Older courses"),
+            (
+                shelf: "{\"version\": 1, \"groups\": [{\"id\": \"g1\", \"name\": \"Robotics\"}], "
+                    + "\"placements\": {\"\(oldFolder)\": \"g1\"}}",
+                key: "title", group: "Robotics"
+            ),
+        ]
+        for arrangement in arrangements {
+            try Data(arrangement.shelf.utf8)
+                .write(to: ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL))
+            let asked: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
+                about: ReferenceCourseRule.TakenName(folderName: oldFolder, keepBothAdds: "ICS3U 2"),
+                coursesDirectoryURL: coursesDirectoryURL
+            )
+            let expected: String = try XCTUnwrap(wording[arrangement.key] as? String)
+                .replacingOccurrences(of: "{course}", with: "ICS3U")
+                .replacingOccurrences(of: "{group}", with: arrangement.group)
+            XCTAssertEqual(asked?.question.title, expected)
+        }
+    }
+
     /// The summary of an import that replaced a course names the group as
     /// the sidebar does, also when the teacher renamed the no-year group.
     func testTheImportSummaryNamesTheGroupAsTheTeacherDid() throws {
@@ -543,7 +581,7 @@ final class ReferenceNameIsTakenTests: XCTestCase {
     /// Whether the window says that the course asked about is no longer the
     /// one in the way.
     func saysItIsNotInTheWay(_ screen: ScreenUnderTest) -> Bool {
-        return says(ReferenceReplaceWording.notTheCourseInTheWay(folder: oldFolder), on: screen)
+        return says(ReferenceReplaceWording.notTheCourseInTheWay(course: "ICS3U"), on: screen)
     }
 
     /// Replace answered about a course that is no longer that course makes

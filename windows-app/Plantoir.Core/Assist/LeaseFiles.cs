@@ -86,6 +86,43 @@ internal static class LeaseFiles
         else _ = Task.Run(() => TryAgain(path));
     }
 
+    /// <summary>
+    /// Puts a held lease's new text in place of its old, in one step. False
+    /// when another program has the file open and refuses it; the old text
+    /// then stands.
+    /// </summary>
+    internal static bool Replace(string path, string body)
+    {
+        string beside = path + ".writing";
+        lock (Gate)
+        {
+            try
+            {
+                File.WriteAllText(beside, body);
+                File.Move(beside, path, overwrite: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                try { File.Delete(beside); }
+                catch (Exception left) when (left is IOException or UnauthorizedAccessException) { }
+                return false;
+            }
+        }
+        LeaseNotice.Say();
+        return true;
+    }
+
+    /// <summary>Tries a refused writing again off the caller's thread, as often and as far apart as a refused removal.</summary>
+    /// <param name="attempt">One try: true when there is no more to do.</param>
+    internal static void TryLater(Func<bool> attempt) => _ = Task.Run(async () =>
+    {
+        for (int tries = 1; tries <= MoreTries; tries++)
+        {
+            await Task.Delay(PauseBeforeEach).ConfigureAwait(false);
+            if (attempt()) return;
+        }
+    });
+
     private static async Task TryAgain(string path)
     {
         try

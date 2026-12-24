@@ -18,6 +18,7 @@ public sealed class RefusedEntryTests
             ["Course Settings: a section's custom domain"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(domainBox, fieldId + \"-problem\")"),
             ["Course Settings: a folder's new name"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameProblem\")"),
             ["Course Settings: the new word for a unit"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameUnitWordProblem\")"),
+            ["Roll Over: the short word for a new address"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverAddressWordUsed\")"),
             ["Roll Over: the changed custom domain"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverDomainNotPossible\")"),
             ["New Course: course code"] = ("NewCourseDialog.cs", "new RefusedEntry(_codeBox, \"newCourseCodeWarning\")"),
             ["New Course: timetable section numbers"] = ("NewCourseDialog.cs", "new RefusedEntry(_sectionsBox, \"newCourseSectionsProblem\")"),
@@ -28,6 +29,7 @@ public sealed class RefusedEntryTests
             ["Keep a Copy for Reference: folder name"] = ("SidebarPane.Reference.cs", "new RefusedEntry(nameBox, \"keepACopyNameProblem\")"),
             ["A group of reference courses: its name"] = ("SidebarPane.ReferenceGroups.cs", "new RefusedEntry(name, \"referenceGroupNameProblem\")"),
             ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
+            ["Pasting a token, and the other answers that sheet asks for"] = ("DeployTokenRows.cs", "new RefusedEntry(box, null)"),
         };
 
     private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
@@ -56,9 +58,10 @@ public sealed class RefusedEntryTests
         }
         foreach (string told in new[] { "_codeEntry.Show(problem);", "_sectionsEntry.Show(problem);", "_unitWordEntry.Show(ClassPageTerm.Problem(typed));", "_classFolderEntry.Show(ClubClassFolderProblem());" })
             Assert.Contains(told, Source("NewCourseDialog.cs"));
-        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
+        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text, editHasEnded))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
+        Assert.Contains("wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));

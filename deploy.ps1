@@ -8,6 +8,7 @@ function Show-Help {
 Usage:
   .\deploy.bat <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--diagnose] [--team <TEAM_SLUG>] [--to-folder <PATH>] [--reset-token|--logout] [--non-interactive]
   .\deploy.bat <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--non-interactive]
+  .\deploy.bat --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
 
 Examples:
   .\deploy.bat ICS3U 1
@@ -36,6 +37,9 @@ Notes:
   It deploys nothing. A folder has nothing to sign out of, so it is refused
   with --to-folder, or for a course that deploys to a folder unless --target
   names the service to sign out of.
+- --token looks after the saved Netlify or Cloudflare token without deploying
+  anything, and answers with one line of JSON. save reads the new token from
+  standard input, never from the command line.
 - --plans, in place of the section number, shares the course's unit plans
   through Cloudflare Pages (never Netlify or a folder). --put-back puts a
   stopped share back as it was.
@@ -148,6 +152,844 @@ $KEY_FILE       = Join-Path -Path $ScriptDir -ChildPath 'courses\.internal\.key'
 # once the helper functions are defined (PowerShell reads top to bottom).
 $script:IMAGE_REF = $null
 
+# Called immediately before every question this script asks. Under
+# --non-interactive there is nobody to answer it - the deploy was set to
+# happen on its own, at half six, with the app closed - so it REFUSES and says
+# which question it could not ask, rather than waiting for an answer that will
+# never come or quietly taking a default.
+#
+# Exit code 3 means that and nothing else, matching deploy.py's NEEDS_AN_ANSWER;
+# the scheduled wrapper reads it and leaves a note for the app to show the
+# teacher. Every other exit in this script is 0 or 1.
+function Assert-CanAsk([string]$question, [string]$whatToDo) {
+  if (-not $NON_INTERACTIVE) { return }
+  Write-Host ""
+  Write-Host "This deploy was set to happen on its own, so nobody is here to answer:"
+  Write-Host ("   {0}" -f $question)
+  Write-Host (" {0}" -f $whatToDo)
+  Write-Host " Nothing was deployed."
+  exit 3
+}
+
+# Called immediately before each question about an account or a token. A deploy
+# the app started for a teacher to watch is never stopped part-way to ask for
+# one (#1129): they are added in Settings only, so it stops and says where.
+# contracts/shared-rules.json -> deployTokens.partWay.
+function Assert-NotKeptInSettings([string]$need) {
+  if (-not $ACCOUNTS_FROM_SETTINGS) { return }
+  Write-Host ""
+  Write-Host ("Plantoir needs your {0} to deploy." -f $need)
+  Write-Host "Add it in Settings."
+  exit 1
+}
+
+# ======================
+# Deploy tokens: the store, the checks, and the --token mode (#921, mac #696)
+# ======================
+# Defined here, above everything that is about a course, because
+# `deploy.ps1 --token ...` runs before a course is known. The rules are
+# contracts/shared-rules.json -> deployTokens;
+# windows-app/test_deploy_tokens.ps1 runs every case through this file.
+# Compiled only by a run that needs a token, so a deploy to a folder does not
+# wait for it.
+function Import-CredentialStore {
+  if ('CredApi' -as [type]) { return }
+  $CredCs = @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class CredApi {
+  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool CredRead(string target, int type, int reservedFlag, out IntPtr pCredential);
+
+  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool CredWrite(ref CREDENTIAL userCredential, uint flags);
+
+  [DllImport("advapi32", SetLastError=true)]
+  public static extern void CredFree(IntPtr buffer);
+
+  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool CredDelete(string target, int type, int flags);
+
+  public const int CRED_TYPE_GENERIC = 1;
+  public const uint CRED_PERSIST_LOCAL_MACHINE = 2;
+
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  public struct CREDENTIAL {
+    public uint Flags;
+    public uint Type;
+    public string TargetName;
+    public string Comment;
+    public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+    public uint CredentialBlobSize;
+    public IntPtr CredentialBlob;
+    public uint Persist;
+    public uint AttributeCount;
+    public IntPtr Attributes;
+    public string TargetAlias;
+    public string UserName;
+  }
+
+  public static string ReadSecret(string target) {
+    IntPtr pcred;
+    if (!CredRead(target, CRED_TYPE_GENERIC, 0, out pcred)) return null;
+    try {
+      CREDENTIAL cred = (CREDENTIAL) Marshal.PtrToStructure(pcred, typeof(CREDENTIAL));
+      if (cred.CredentialBlob == IntPtr.Zero || cred.CredentialBlobSize == 0) return null;
+      byte[] bytes = new byte[cred.CredentialBlobSize];
+      Marshal.Copy(cred.CredentialBlob, bytes, 0, (int)cred.CredentialBlobSize);
+      return System.Text.Encoding.UTF8.GetString(bytes);
+    } finally {
+      CredFree(pcred);
+    }
+  }
+
+  public static bool WriteSecret(string target, string username, string secret) {
+    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(secret ?? "");
+    IntPtr blob = Marshal.AllocHGlobal(bytes.Length);
+    try {
+      Marshal.Copy(bytes, 0, blob, bytes.Length);
+      CREDENTIAL cred = new CREDENTIAL();
+      cred.Flags = 0;
+      cred.Type = CRED_TYPE_GENERIC;
+      cred.TargetName = target;
+      cred.UserName = username ?? Environment.UserName;
+      cred.CredentialBlobSize = (uint)bytes.Length;
+      cred.CredentialBlob = blob;
+      cred.Persist = CRED_PERSIST_LOCAL_MACHINE;
+      return CredWrite(ref cred, 0);
+    } finally {
+      Marshal.FreeHGlobal(blob);
+    }
+  }
+
+  // Whether there is a secret: 1 there, 0 not there, -1 when Credential
+  // Manager did not answer, which is never "not there" (#1129). The secret
+  // itself is never copied out.
+  public static int HasSecret(string target) {
+    IntPtr pcred;
+    if (!CredRead(target, CRED_TYPE_GENERIC, 0, out pcred)) {
+      const int ERROR_NOT_FOUND = 1168;
+      return Marshal.GetLastWin32Error() == ERROR_NOT_FOUND ? 0 : -1;
+    }
+    try {
+      CREDENTIAL cred = (CREDENTIAL) Marshal.PtrToStructure(pcred, typeof(CREDENTIAL));
+      return cred.CredentialBlob == IntPtr.Zero || cred.CredentialBlobSize == 0 ? 0 : 1;
+    } finally {
+      CredFree(pcred);
+    }
+  }
+
+  public static bool DeleteSecret(string target) {
+    return CredDelete(target, CRED_TYPE_GENERIC, 0);
+  }
+}
+'@
+  Add-Type -TypeDefinition $CredCs -Language CSharp -IgnoreWarnings
+}
+
+# What Credential Manager says of one service's token, without reading it out:
+# 1 there, 0 not there, -1 no answer.
+function Get-StoredTokenPresence([string]$Service) {
+  if ($Service -eq 'cloudflare') { return [CredApi]::HasSecret($CF_KEY_TARGET) }
+  return [CredApi]::HasSecret($KEY_TARGET)
+}
+function Get-TokenFromCredMan { [CredApi]::ReadSecret($KEY_TARGET) }
+function Set-TokenInCredMan([string]$token) {
+  $ok = [CredApi]::WriteSecret($KEY_TARGET, $env:USERNAME, $token)
+  if (-not $ok) { throw "Failed to write token to Windows Credential Manager." }
+}
+function Remove-TokenInCredMan { [CredApi]::DeleteSecret($KEY_TARGET) | Out-Null }
+
+function Get-CfTokenFromCredMan { [CredApi]::ReadSecret($CF_KEY_TARGET) }
+function Set-CfTokenInCredMan([string]$token) {
+  $ok = [CredApi]::WriteSecret($CF_KEY_TARGET, $env:USERNAME, $token)
+  if (-not $ok) { throw "Failed to write token to Windows Credential Manager." }
+}
+function Remove-CfTokenInCredMan { [CredApi]::DeleteSecret($CF_KEY_TARGET) | Out-Null }
+
+function Get-CfAccountFromCredMan { [CredApi]::ReadSecret($CF_ACCT_TARGET) }
+function Set-CfAccountInCredMan([string]$id) { [CredApi]::WriteSecret($CF_ACCT_TARGET, $env:USERNAME, $id) | Out-Null }
+function Remove-CfAccountInCredMan { [CredApi]::DeleteSecret($CF_ACCT_TARGET) | Out-Null }
+
+# ---- What a token's check heard back, as one word (#705, mac #716; #923) ----
+#
+#   accepted  the service answered and took the token
+#   refused   the service answered and said no: HTTP 400, 401 or 403 with
+#             the service's own answer in the body
+#   unheard   anything else - no answer at all (offline, a timeout, a name
+#             that did not resolve), a captive portal's page or redirect, a
+#             429, a 5xx, a 2xx that does not say yes, or a 400/401/403 that
+#             is not the service's answer (a school web filter's block page)
+#
+# Only "refused" may clear a saved token. Until #705 the check was a yes/no
+# probe whose catch swallowed every failure, so a PC on a captive portal or a
+# school network that dropped for a moment lost a good token (and, for
+# Cloudflare, its account) and was sent to make another - which a deploy set
+# for later cannot even answer. Since #923 a token just pasted, and the one in
+# the old tokens file, are judged by the same three words: "unheard" is never
+# told as a refusal, and saves nothing.
+#
+# The URL and the two patterns each service's body must match are
+# contracts/app-rules.json -> savedTokenCheck.services, and the cases are
+# savedTokenCheck.cases; windows-app/test_launcher_rules.ps1 runs every case
+# through Get-TokenCheckAnswer with THESE patterns and checks they are the
+# contract's. The patterns are written so .NET and deploy.sh's grep -E read
+# them identically: literal characters and ranges only (a POSIX class such as
+# [[:space:]] is, to .NET, a set of the letters in it - wrong, with no error).
+function Get-TokenCheckPatterns([string]$Service) {
+  if ($Service -eq 'cloudflare') {
+    return [pscustomobject]@{
+      Url = 'https://api.cloudflare.com/client/v4/user/tokens/verify'
+      Accepted = "`"success`":[ `t]*true"
+      Refused = "`"success`":[ `t]*false"
+    }
+  }
+  return [pscustomobject]@{
+    Url = 'https://api.netlify.com/api/v1/user'
+    Accepted = "`"id`"[ `t]*:"
+    Refused = "`"code`":[ `t]*4[0-9][0-9]"
+  }
+}
+
+# Pure over its arguments, so the contract's cases run against it. Status 0
+# means nothing answered. Matched case-SENSITIVELY, as grep -E matches.
+function Get-TokenCheckAnswer([int]$Status, [string]$Body, [string]$AcceptPattern, [string]$RefusalPattern) {
+  if ($null -eq $Body) { $Body = '' }
+  if ($Status -eq 400 -or $Status -eq 401 -or $Status -eq 403) {
+    if (-not $RefusalPattern -or [regex]::IsMatch($Body, $RefusalPattern)) { return 'refused' }
+    return 'unheard'
+  }
+  if ($Status -ge 200 -and $Status -le 299) {
+    if (-not $AcceptPattern -or [regex]::IsMatch($Body, $AcceptPattern)) { return 'accepted' }
+    return 'unheard'
+  }
+  return 'unheard'
+}
+
+# Asks once and returns the status and the body, never throwing: every
+# failure to get an answer is status 0. System.Net.Http rather than
+# Invoke-WebRequest, because on Windows PowerShell 5.1 a 4xx THROWS there and
+# its body is hard to get back reliably, and a refusal is read from its body.
+# Redirects are not followed, so a captive portal's 302 is heard as itself
+# (unheard), not as the portal's 200 page. The system proxy is used, as
+# Invoke-WebRequest uses it; a proxy that asks for its own sign-in answers
+# 407, which is "unheard" and keeps the token (reasoned, not measured: no
+# such proxy here). The token goes in the Authorization header only.
+function Invoke-TokenCheck([string]$Url, [string]$Token) {
+  $client = $null; $handler = $null; $request = $null; $response = $null
+  try {
+    Add-Type -AssemblyName System.Net.Http
+    $handler = New-Object System.Net.Http.HttpClientHandler
+    $handler.AllowAutoRedirect = $false
+    $client = New-Object System.Net.Http.HttpClient($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(20)
+    $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $Url)
+    $request.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $Token)
+    $response = $client.SendAsync($request).GetAwaiter().GetResult()
+    $body = ''
+    try { $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { $body = '' }
+    return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = [string]$body }
+  } catch {
+    return [pscustomobject]@{ Status = 0; Body = '' }
+  } finally {
+    foreach ($disposable in @($response, $request, $client, $handler)) {
+      if ($null -ne $disposable) { try { $disposable.Dispose() } catch {} }
+    }
+  }
+}
+
+# The word for one service's token, saved or just pasted. An empty token is
+# refused, as deploy.sh's token_check_answer says. An accepted Cloudflare token
+# leaves its end date, or 'none', in $script:CHECKED_TOKEN_ENDS, read from the
+# same answer, for Write-TokenEnd: no second request. Cloudflare's own word for
+# it (active, expired, disabled) is left in $script:CHECKED_TOKEN_STATUS.
+$script:CHECKED_TOKEN_ENDS = ''
+$script:CHECKED_TOKEN_STATUS = ''
+function Get-SavedTokenAnswer([string]$Service, [string]$Token) {
+  $script:CHECKED_TOKEN_ENDS = ''
+  $script:CHECKED_TOKEN_STATUS = ''
+  if (-not $Token) { return 'refused' }
+  $patterns = Get-TokenCheckPatterns $Service
+  $heard = Invoke-TokenCheck $patterns.Url $Token
+  $word = Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused
+  if ($word -eq 'accepted' -and $Service -eq 'cloudflare') {
+    $script:CHECKED_TOKEN_ENDS = Get-CloudflareTokenEnd $heard.Body
+    if (-not $script:CHECKED_TOKEN_ENDS) { $script:CHECKED_TOKEN_ENDS = 'none' }
+    $script:CHECKED_TOKEN_STATUS = Get-CloudflareTokenStatusWord $heard.Body
+  }
+  return $word
+}
+
+# Best-effort account lookup, so that in the common case a teacher pastes a
+# token and nothing else — the account ID is a 32-character hex string buried
+# in the dashboard and asking for it loses people.
+#
+# This is deliberately NOT treated as proof of validity. Tested against a real
+# token: /accounts can answer success with an EMPTY list, because listing
+# accounts is its own permission and a token scoped only to Pages need not
+# carry it. Returns $null to mean "ask the teacher", never "bad token".
+function Get-CloudflareAccountId([string]$token) {
+  if (-not $token) { return $null }
+  try {
+    $r = Invoke-RestMethod -Uri 'https://api.cloudflare.com/client/v4/accounts' `
+                           -Headers @{ Authorization = "Bearer $token" } `
+                           -Method GET -TimeoutSec 20
+    if ($r.success) {
+      $accounts = @($r.result)
+      if ($accounts.Count -ge 1) { return $accounts[0].id }
+    }
+  } catch {}
+  return $null
+}
+
+# Only reached when the token cannot name its own account.
+function Read-CloudflareAccountId {
+@"
+One more thing from Cloudflare.
+
+The token you just made is allowed to deploy, but not to look up which
+Cloudflare account it belongs to - so the account's ID is needed as well.
+This is the only time you will be asked for it.
+
+  1. Open this page:  https://dash.cloudflare.com
+  2. Choose "Workers & Pages" from the list on the left.
+  3. Find "Account ID" on the right-hand side, and copy it.
+     (It is also the long code in the address bar, just after
+     dash.cloudflare.com/.)
+"@ | Out-Host
+  # The ▸ is spelled as a character code: this file has no byte-order mark and
+  # Windows PowerShell 5.1 reads it in the system code page, where a literal
+  # one arrives garbled (#490; the [char] convention used for · and — above).
+  Assert-CanAsk "Paste Cloudflare Account ID" ("Add your Cloudflare Account ID in Plantoir {0} Settings {0} Deploying, then deploy again." -f [char]0x25B8)
+  $entered = (Read-Host "Paste Cloudflare Account ID").Trim()
+  if ($entered -notmatch '^[0-9a-fA-F]{32}$') {
+    Write-Host "That does not look like an Account ID (it should be 32 letters and digits)."
+    return ''
+  }
+  return $entered.ToLower()
+}
+
+function Read-LegacyTokenXor {
+  if (-not (Test-Path -LiteralPath $TOKENS_FILE) -or -not (Test-Path -LiteralPath $KEY_FILE)) { return $null }
+  try {
+    $json = Get-Content -LiteralPath $TOKENS_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
+    $obf  = $json.tokens.netlify.obf
+    if (-not $obf) { return $null }
+    $raw  = [Convert]::FromBase64String($obf)
+    $key  = [IO.File]::ReadAllBytes($KEY_FILE)
+    $out  = New-Object byte[] ($raw.Length)
+    for ($i=0; $i -lt $raw.Length; $i++) { $out[$i] = $raw[$i] -bxor $key[$i % $key.Length] }
+    return [Text.Encoding]::UTF8.GetString($out)
+  } catch { return $null }
+}
+function Read-LegacyTokenPlain {
+  if (-not (Test-Path -LiteralPath $TOKENS_FILE)) { return $null }
+  try {
+    $txt     = Get-Content -LiteralPath $TOKENS_FILE -Raw -Encoding UTF8
+    $pattern = '(?i)"(netlify|netlify_token|NETLIFY_AUTH_TOKEN|token)"\s*:\s*"([^"]+)"'
+    $m       = [regex]::Match($txt, $pattern)
+    if ($m.Success) { return $m.Groups[2].Value }
+  } catch {}
+  return $null
+}
+# The token a folder's old tokens file still holds, or '' (#926): the one the
+# next deploy to Netlify moves into Credential Manager and deploys with.
+function Get-OldTokensFileToken {
+  $found = Read-LegacyTokenXor
+  if (-not $found) { $found = Read-LegacyTokenPlain }
+  # A key file that is not this folder's gives characters no token has, and a
+  # request with them is never sent: that is no token, not a service that did
+  # not answer.
+  return (Get-TidiedToken ([string]$found)).Token
+}
+# Takes Netlify's token out of the old tokens file, in every shape the two
+# readers above read, or Settings would go on showing a token just removed.
+function Prune-LegacyNetlifyEntry {
+  if (-not (Test-Path -LiteralPath $TOKENS_FILE)) { return }
+  try {
+    $json = [IO.File]::ReadAllText($TOKENS_FILE) | ConvertFrom-Json
+    if ($null -eq $json) { return }
+    $plainNames = @('netlify', 'netlify_token', 'NETLIFY_AUTH_TOKEN', 'token')
+    $changed = $false
+    $holders = @($json)
+    if ($json.tokens -is [System.Management.Automation.PSCustomObject]) {
+      if ($json.tokens.PSObject.Properties['netlify']) {
+        $json.tokens.PSObject.Properties.Remove('netlify')
+        $changed = $true
+      }
+      $holders += $json.tokens
+    }
+    foreach ($holder in $holders) {
+      foreach ($property in @($holder.PSObject.Properties)) {
+        if (($plainNames -contains $property.Name) -and ($property.Value -is [string])) {
+          $holder.PSObject.Properties.Remove($property.Name)
+          $changed = $true
+        }
+      }
+    }
+    if (-not $changed) { return }
+    # A file whose list of tokens is now empty goes, as deploy.sh's does.
+    $left = @($json.PSObject.Properties).Count
+    if ($json.tokens -is [System.Management.Automation.PSCustomObject] -and @($json.tokens.PSObject.Properties).Count -eq 0) { $left = 0 }
+    if ($left -gt 0) {
+      [IO.File]::WriteAllText($TOKENS_FILE, ($json | ConvertTo-Json -Depth 20))
+    } else {
+      Remove-Item -LiteralPath $TOKENS_FILE -Force
+    }
+  } catch {}
+}
+
+# Asked only where a person is at the keyboard; guarded on the line above the
+# question, as every question here is. The answer is in memory only.
+function Read-PastedToken([string]$Question, [string]$WhatToDo = 'Deploy this section once from Plantoir, where you can paste it. It is saved afterwards.') {
+  Assert-CanAsk $Question $WhatToDo
+  $typed = Read-Host -AsSecureString $Question
+  $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed)
+  try     { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+}
+
+# The paste rule (deployTokens.paste): what is kept of what was pasted, or why
+# it cannot be a token. Whitespace of every kind is trimmed from both ends
+# (a no-break space, a zero-width space and a byte-order mark included), and
+# one leading "Bearer " taken off. Whitespace left inside is refused, never
+# removed: a paste with some is two things pasted. So is anything that is not
+# printable ASCII, and a quote mark or a backtick.
+function Get-TidiedToken([string]$Pasted) {
+  [char[]]$anySpace = @([char]0x20, [char]0x09, [char]0x0A, [char]0x0B, [char]0x0C, [char]0x0D, [char]0xA0, [char]0x200B, [char]0xFEFF)
+  [char[]]$quoteMarks = @([char]0x22, [char]0x27, [char]0x60)
+  $tidied = ([string]$Pasted).Trim($anySpace)
+  # By regular expression, never -eq, which passes over characters that take
+  # no room, such as a soft hyphen.
+  if ([regex]::IsMatch($tidied, '^[Bb][Ee][Aa][Rr][Ee][Rr][ \t\n\v\f\r]')) {
+    $tidied = $tidied.Substring(7).Trim($anySpace)
+  }
+  $problem = ''
+  if ($tidied.Length -eq 0 -or [regex]::IsMatch($tidied, '^[Bb][Ee][Aa][Rr][Ee][Rr]\z')) { $problem = 'tokenEmpty' }
+  elseif ($tidied.IndexOfAny($anySpace) -ge 0) { $problem = 'tokenHasSpaces' }
+  elseif ([regex]::IsMatch($tidied, '[^\x21-\x7E]') -or $tidied.IndexOfAny($quoteMarks) -ge 0) { $problem = 'tokenNotPlainText' }
+  if ($problem) { $tidied = '' }
+  return [pscustomobject]@{ Token = $tidied; Problem = $problem }
+}
+
+# What Cloudflare's token check says about the token itself
+# (deployTokens.endDate.reading): its status word, and its end date exactly as
+# Cloudflare wrote it, or ''. An end date in any other shape than the one the
+# apps read back is dropped rather than guessed at. Read as text, as deploy.sh
+# reads it, because ConvertFrom-Json may turn a date into another spelling.
+function Get-CloudflareTokenStatusWord([string]$Body) {
+  $found = [regex]::Match($Body, "`"status`"[ `t]*:[ `t]*`"([a-z]+)`"")
+  if ($found.Success) { return $found.Groups[1].Value }
+  return ''
+}
+function Get-CloudflareTokenEnd([string]$Body) {
+  $found = [regex]::Match($Body, "`"expires_on`"[ `t]*:[ `t]*`"([^`"]*)`"")
+  if (-not $found.Success) { return '' }
+  $end = $found.Groups[1].Value
+  if ([regex]::IsMatch($end, '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})\z')) { return $end }
+  return ''
+}
+
+# The service's answer about the token (deployTokens.check): Answer, Problem
+# and EndsOn, '' for nothing. The word comes from Get-TokenCheckAnswer, the one
+# classifier; a Cloudflare token it accepts is then refused when Cloudflare
+# itself says it has expired or been turned off, and, with an Account ID, when
+# it cannot see that account's Pages projects.
+function Get-DeployTokenCheck([string]$Service, [string]$Token, [string]$Account) {
+  $patterns = Get-TokenCheckPatterns $Service
+  $heard = Invoke-TokenCheck $patterns.Url $Token
+  $word = Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused
+  if ($word -eq 'refused') { return [pscustomobject]@{ Answer = 'refused'; Problem = 'tokenRefused'; EndsOn = '' } }
+  if ($word -ne 'accepted') { return [pscustomobject]@{ Answer = 'unheard'; Problem = ''; EndsOn = '' } }
+  if ($Service -ne 'cloudflare') { return [pscustomobject]@{ Answer = 'accepted'; Problem = ''; EndsOn = '' } }
+  $endsOn = Get-CloudflareTokenEnd $heard.Body
+  $status = Get-CloudflareTokenStatusWord $heard.Body
+  if ($status -ceq 'expired') { return [pscustomobject]@{ Answer = 'refused'; Problem = 'tokenExpired'; EndsOn = $endsOn } }
+  if ($status -ceq 'disabled') { return [pscustomobject]@{ Answer = 'refused'; Problem = 'tokenDisabled'; EndsOn = $endsOn } }
+  if ($Account) {
+    $heard = Invoke-TokenCheck ('https://api.cloudflare.com/client/v4/accounts/{0}/pages/projects' -f $Account) $Token
+    $word = Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused
+    # 404 is how Cloudflare may answer an account the token does not name; it
+    # is a refusal only when the body is Cloudflare's own.
+    if ($word -eq 'refused' -or ($heard.Status -eq 404 -and [regex]::IsMatch($heard.Body, $patterns.Refused))) {
+      return [pscustomobject]@{ Answer = 'refused'; Problem = 'tokenCannotUseAccount'; EndsOn = $endsOn }
+    }
+    if ($word -ne 'accepted') { return [pscustomobject]@{ Answer = 'unheard'; Problem = ''; EndsOn = '' } }
+  }
+  return [pscustomobject]@{ Answer = 'accepted'; Problem = ''; EndsOn = $endsOn }
+}
+
+# Can this token reach the class website a marker names? Answers reachable,
+# unreachable, unheard, noSite or unchecked (deployTokens.reachability).
+# "unreachable" is the service's own 401, 403 or 404, because that is what
+# makes the next deploy create a NEW site at a new address and report success.
+# A marker that is not JSON, or names its site in a shape no host gives, is
+# unheard, never passed over. "noSite" is a marker that names no site at all
+# (the app writes one holding only choices before a first share), which every
+# caller passes over. "unchecked" is a Cloudflare marker with no Account ID to
+# look it up in.
+function Get-SiteReachability([string]$Service, [string]$Token, [string]$Account, [string]$MarkerPath) {
+  $key = 'id'
+  if ($Service -eq 'cloudflare') { $key = 'name' }
+  try {
+    $text = [IO.File]::ReadAllText($MarkerPath)
+    if (-not $text.TrimStart().StartsWith('{')) { return 'unheard' }
+    $marker = $text | ConvertFrom-Json
+  } catch { return 'unheard' }
+  if ($null -eq $marker) { return 'unheard' }
+  $hasTheKey = $false
+  $site = $null
+  # The top level only, and the key in its own case.
+  foreach ($property in @($marker.PSObject.Properties)) {
+    if ($property.Name -ceq $key) { $hasTheKey = $true; $site = $property.Value }
+  }
+  if (-not $hasTheKey) { return 'noSite' }
+  if ($site -isnot [string]) { return 'unheard' }
+  if ($site.Length -eq 0) { return 'noSite' }
+  if (-not [regex]::IsMatch($site, '^[A-Za-z0-9._-]+\z')) { return 'unheard' }
+  if ($Service -eq 'cloudflare') {
+    if (-not $Account) { return 'unchecked' }
+    $url = 'https://api.cloudflare.com/client/v4/accounts/{0}/pages/projects/{1}' -f $Account, $site
+  } else {
+    $url = 'https://api.netlify.com/api/v1/sites/{0}' -f $site
+  }
+  $heard = Invoke-TokenCheck $url $Token
+  if ($heard.Status -ge 200 -and $heard.Status -le 299) { return 'reachable' }
+  $patterns = Get-TokenCheckPatterns $Service
+  $isTheirRefusal = [regex]::IsMatch($heard.Body, $patterns.Refused)
+  if (@(401, 403, 404) -contains $heard.Status -and $isTheirRefusal) { return 'unreachable' }
+  return 'unheard'
+}
+
+# The LIVE markers of the class websites this folder has deployed to one
+# service, each with its Path and its Place ("COURSE/SECTION", or
+# "COURSE/plans-<year>" for a course's unit plans). With a course, only that
+# deploy's own: its section's, or, for 'plans', the course's plans markers.
+# section<N>.previous-<stamp>.json is last year's and is never tried, and a
+# course folder whose name starts with a dot is still being made.
+#   Netlify: courses\<C>\.netlify_sites\section<N>.json, or, for a section
+#     with none, the old place deploy.py still reads. On Windows that is in the
+#     builds folder (toolchain_paths.merged_output_root with
+#     PLANTOIR_BUILD_ROOT), never in the working folder.
+#   Cloudflare: courses\<C>\.cloudflare_sites\section<N>.json and
+#     plans-<year>.json.
+function Get-DeployedMarkers([string]$Service, [string]$OnlyCourse = '', [string]$OnlySection = '') {
+  $found = @()
+  $coursesFolder = Join-Path $ScriptDir 'courses'
+  if (-not [IO.Directory]::Exists($coursesFolder)) { return }
+  $courseNames = @()
+  foreach ($folder in [IO.Directory]::GetDirectories($coursesFolder)) {
+    $name = [IO.Path]::GetFileName($folder)
+    if (-not $name.StartsWith('.')) { $courseNames += $name }
+  }
+  [string[]]$courseNames = $courseNames
+  if ($courseNames.Count -eq 0) { return }
+  [Array]::Sort($courseNames, [StringComparer]::Ordinal)
+
+  $kept = '.netlify_sites'
+  $shape = '^section([0-9]+)\.json\z'
+  if ($Service -eq 'cloudflare') { $kept = '.cloudflare_sites'; $shape = '^(?:section([0-9]+)|(plans-[0-9]{4}))\.json\z' }
+  foreach ($course in $courseNames) {
+    $folder = Join-Path (Join-Path $coursesFolder $course) $kept
+    if (-not [IO.Directory]::Exists($folder)) { continue }
+    [string[]]$files = [IO.Directory]::GetFiles($folder)
+    [Array]::Sort($files, [StringComparer]::Ordinal)
+    foreach ($file in $files) {
+      $named = [regex]::Match([IO.Path]::GetFileName($file), $shape)
+      if (-not $named.Success) { continue }
+      $found += [pscustomobject]@{ Path = $file; Course = $course; Section = ($named.Groups[1].Value + $named.Groups[2].Value) }
+    }
+  }
+  if ($Service -eq 'netlify') {
+    $buildRoot = Join-Path $env:LOCALAPPDATA ('Plantoir\builds\' + $WORKDIR_ID)
+    foreach ($course in $courseNames) {
+      $folder = Join-Path $buildRoot $course
+      if (-not [IO.Directory]::Exists($folder)) { continue }
+      [string[]]$sections = [IO.Directory]::GetDirectories($folder)
+      [Array]::Sort($sections, [StringComparer]::Ordinal)
+      foreach ($section in $sections) {
+        $named = [regex]::Match([IO.Path]::GetFileName($section), '^section([0-9]+)\z')
+        $file = Join-Path $section '.netlify_site.json'
+        if (-not $named.Success -or -not [IO.File]::Exists($file)) { continue }
+        $number = $named.Groups[1].Value
+        if ([IO.File]::Exists((Join-Path $coursesFolder ('{0}\.netlify_sites\section{1}.json' -f $course, $number)))) { continue }
+        $found += [pscustomobject]@{ Path = $file; Course = $course; Section = $number }
+      }
+    }
+  }
+  foreach ($marker in $found) {
+    $wanted = $true
+    if ($OnlyCourse) {
+      $wanted = $marker.Course -eq $OnlyCourse
+      if ($OnlySection -eq 'plans') { $wanted = $wanted -and $marker.Section.StartsWith('plans-') }
+      else { $wanted = $wanted -and $marker.Section -eq $OnlySection }
+    }
+    if ($wanted) { [pscustomobject]@{ Path = $marker.Path; Place = ('{0}/{1}' -f $marker.Course, $marker.Section) } }
+  }
+}
+
+# Keeps a token, and answers whether Credential Manager took it: a refusal is
+# said (couldNotSave), never a run that ends without a word.
+function Save-DeployToken([string]$Service, [string]$Token) {
+  try {
+    if ($Service -eq 'cloudflare') { Set-CfTokenInCredMan $Token } else { Set-TokenInCredMan $Token }
+    return $true
+  } catch { return $false }
+}
+
+# What a deploy says when it does not save a token it was just given: the two
+# lines of deployTokens.deployTimeRefusals, the first ending "saved as your
+# token", which the app's FailureExplainer lifts and joins. No cross and no
+# indent here; deploy.sh prints both. A character outside ASCII is a character
+# code, because this file has no byte-order mark (#490).
+function Get-TokenNotSavedLines([string]$Key, [string]$Service) {
+  $whereSettingsIs = 'File {0} Settings {0} Deploying' -f [char]0x25B8
+  switch -CaseSensitive ($Key) {
+    'tokenEmpty' {
+      'Nothing was pasted, so nothing was saved as your token.'
+      "Copy the token from $Service's page, then deploy again and paste it."
+    }
+    'tokenHasSpaces' {
+      'What was pasted has a space or a line break inside it, so it was not saved as your token.'
+      "Copy the token again from $Service's page, and paste only the token itself."
+    }
+    'tokenNotPlainText' {
+      'What was pasted has a character no token has, such as a curly quote, so it was not saved as your token.'
+      "Copy the token again from $Service's page, and paste only the token itself."
+    }
+    'tokenCannotReachSite' {
+      "That token cannot reach this section's existing $Service website, so it was not saved as your token."
+      ("It may belong to another $Service account: paste one from the account this section was deployed with. If the website was deleted on purpose, save the token with Change Token{0} in {1}." -f [char]0x2026, $whereSettingsIs)
+    }
+    'tokenNotChecked' {
+      "Plantoir could not reach $Service to check that token, so it was not saved as your token."
+      'Check that this computer is online, then try again in a few minutes.'
+    }
+    'couldNotSave' {
+      "$Service accepted that token, but it could not be saved as your token."
+      'Restart the PC, then deploy again and paste it.'
+    }
+    'siteNotChecked' {
+      "Plantoir could not reach $Service to check that token against this section's website, so it was not saved as your token."
+      'Check that this computer is online, then try again in a few minutes.'
+    }
+  }
+}
+function Write-TokenNotSaved([string]$Key, [string]$Service) {
+  foreach ($line in @(Get-TokenNotSavedLines $Key $Service)) { Write-Host $line }
+}
+
+# The saved Netlify token, or the old tokens file's, could not be checked: the
+# deploy stops and the token stays (#705, #923).
+function Write-NetlifyWasNotReached {
+  Write-Host "Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
+  Write-Host "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+}
+
+# This run's own websites: the section's, or for --plans the course's shared
+# unit plans (deploy.sh's check_the_pasted_token_for_this_deploy).
+function Get-PlaceAPastedTokenIsTriedOn {
+  if ($PLANS_MODE) { return 'plans' }
+  return [string]$SECTION_NUM
+}
+
+# A token pasted at a deploy, tried against that deploy's own website before
+# it is saved (#696). Says nothing when it may be saved; says the two lines and
+# ends the run when not.
+function Stop-WhenThePastedTokenCannotReach([string]$Service, [string]$Token, [string]$Account) {
+  $serviceName = 'Netlify'
+  if ($Service -eq 'cloudflare') { $serviceName = 'Cloudflare' }
+  foreach ($marker in @(Get-DeployedMarkers $Service $COURSE_CODE (Get-PlaceAPastedTokenIsTriedOn))) {
+    $reach = Get-SiteReachability $Service $Token $Account $marker.Path
+    if ($reach -eq 'unreachable') { Write-TokenNotSaved 'tokenCannotReachSite' $serviceName; exit 1 }
+    if ($reach -eq 'unheard' -or $reach -eq 'unchecked') { Write-TokenNotSaved 'siteNotChecked' $serviceName; exit 1 }
+  }
+}
+
+# The end date of the Cloudflare token a deploy is using, for the app to keep
+# (deployTokens.endDate.marker): one machinery line, kept out of the console.
+# Nothing when the date was not read, so a dropped connection never erases a
+# date the app already has. Never the token.
+function Write-TokenEnd([string]$EndsOn) {
+  if ($EndsOn) { Write-Host ("PLANTOIR_TOKEN_ENDS: cloudflare {0}" -f $EndsOn) }
+}
+
+# The --token mode's one line of JSON (deployTokens.answerShape). A course's
+# name may hold letters outside ASCII, so those are written as \u escapes and
+# no code page can change them.
+function ConvertTo-TokenAnswerText([string]$Text) {
+  if (-not $Text) { return 'null' }
+  $written = New-Object System.Text.StringBuilder
+  foreach ($character in $Text.ToCharArray()) {
+    $code = [int]$character
+    if ($code -lt 0x20 -or $code -gt 0x7E -or $code -eq 0x22 -or $code -eq 0x5C) { $null = $written.AppendFormat('\u{0:x4}', $code) }
+    else { $null = $written.Append($character) }
+  }
+  return '"' + $written.ToString() + '"'
+}
+function Write-TokenAnswer([bool]$Saved, [string]$Answer, [string]$Problem = '', [string]$EndsOn = '', $Unreachable = @(), $Unchecked = @()) {
+  $lists = @()
+  foreach ($places in @($Unreachable, $Unchecked)) {
+    $written = @()
+    foreach ($place in $places) { $written += (ConvertTo-TokenAnswerText $place) }
+    $lists += ($written -join ',')
+  }
+  $savedWord = 'false'
+  if ($Saved) { $savedWord = 'true' }
+  Write-Host ('{{"saved":{0},"answer":{1},"endsOn":{2},"problem":{3},"unreachable":[{4}],"unchecked":[{5}]}}' -f $savedWord, (ConvertTo-TokenAnswerText $Answer), (ConvertTo-TokenAnswerText $EndsOn), (ConvertTo-TokenAnswerText $Problem), $lists[0], $lists[1])
+}
+
+# All of standard input as UTF-8, whatever this PC's code page is: a paste
+# with a line break inside is then refused by the paste rule rather than cut
+# at the break, and a no-break space is still one.
+function Read-PipedToken {
+  $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding($false)))
+  try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+}
+
+# `deploy.ps1 --token saved|status|save|remove --target netlify|cloudflare
+# [--account <ID>] [--use-anyway]` (deployTokens.launcherMode): a mode of its
+# own, with no course and no section. It answers with ONE line of JSON and
+# nothing else, and never prints, logs or passes on the token; save reads the
+# token from standard input only; saved asks Credential Manager alone whether a
+# token is there: no request, and the token is not read. A refusal of an argument is a plain line and
+# exit 1, which the app reads as no answer.
+function Invoke-TokenMode([string[]]$Arguments) {
+  $action = ''; $service = ''; $account = ''; $useAnyway = $false
+  # Read here, because the deploy's own flags are read only later: under it
+  # the question below refuses rather than waits.
+  $NON_INTERACTIVE = $false
+  if ($null -eq $Arguments) { $Arguments = @() }
+  for ($k = 0; $k -lt $Arguments.Count; $k++) {
+    $argument = $Arguments[$k]
+    if (@('saved', 'status', 'save', 'remove') -ccontains $argument) {
+      if ($action) { Write-Host "--token takes one of saved, status, save or remove."; exit 1 }
+      $action = $argument
+    } elseif ($argument -ceq '--non-interactive') {
+      $NON_INTERACTIVE = $true
+    } elseif ($argument -ceq '--use-anyway') {
+      $useAnyway = $true
+    } elseif ($argument -ceq '--target') {
+      if ($k + 1 -ge $Arguments.Count) { Write-Host "Missing value for --target"; exit 1 }
+      $k++; $service = $Arguments[$k].ToLowerInvariant()
+    } elseif ($argument.StartsWith('--target=', [StringComparison]::Ordinal)) {
+      $service = $argument.Substring(9).ToLowerInvariant()
+    } elseif ($argument -ceq '--account') {
+      if ($k + 1 -ge $Arguments.Count) { Write-Host "Missing value for --account"; exit 1 }
+      $k++; $account = $Arguments[$k]
+    } elseif ($argument.StartsWith('--account=', [StringComparison]::Ordinal)) {
+      $account = $argument.Substring(10)
+    } else {
+      # Not repeated back: it could be a token typed in the wrong place.
+      Write-Host "Unknown option for --token."
+      exit 1
+    }
+  }
+  if (-not $action) { Write-Host "--token takes one of saved, status, save or remove."; exit 1 }
+  if ($service -cne 'netlify' -and $service -cne 'cloudflare') {
+    Write-Host "--token needs --target netlify or --target cloudflare."
+    exit 1
+  }
+  # An Account ID that is not 32 letters and digits cannot name an account. A
+  # Cloudflare SAVE refuses it rather than keep a token unchecked against the
+  # account; status makes the checks it can without it.
+  $account = ($account -replace '\s', '').ToLowerInvariant()
+  $accountIsWhole = $true
+  if ($account -and -not [regex]::IsMatch($account, '^[0-9a-f]{32}\z')) { $account = ''; $accountIsWhole = $false }
+
+  Import-CredentialStore
+  if ($action -eq 'remove') {
+    if ($service -eq 'netlify') {
+      Remove-TokenInCredMan
+      Prune-LegacyNetlifyEntry
+    } else {
+      # The account entry stays: the Account ID belongs to Settings.
+      Remove-CfTokenInCredMan
+    }
+    # Looked at, not taken for granted: Credential Manager may refuse, and the
+    # old tokens file may be held by another program. No answer then, which the
+    # app says as such.
+    $isLeft = (Get-StoredTokenPresence $service) -ne 0
+    if (-not $isLeft -and $service -eq 'netlify' -and (Get-OldTokensFileToken)) { $isLeft = $true }
+    if ($isLeft) { Write-Host "The token could not be removed."; exit 1 }
+    Write-TokenAnswer $false 'notSaved'
+    exit 0
+  }
+
+  if ($action -eq 'saved') {
+    $presence = Get-StoredTokenPresence $service
+    # The old tokens file counts for Netlify, as the next deploy uses it (#926).
+    if ($presence -eq 0 -and $service -eq 'netlify' -and (Get-OldTokensFileToken)) { $presence = 1 }
+    if ($presence -eq 1) { Write-TokenAnswer $true 'notChecked' }
+    elseif ($presence -eq 0) { Write-TokenAnswer $false 'notSaved' }
+    else { Write-TokenAnswer $false 'unheard' }
+    exit 0
+  }
+
+  if ($action -eq 'status') {
+    $isFromTheOldFile = $false
+    if ($service -eq 'cloudflare') { $savedToken = Get-CfTokenFromCredMan } else { $savedToken = Get-TokenFromCredMan }
+    # A store that did not answer is not an empty one (#1129): no answer, which
+    # the app says as such.
+    if (-not $savedToken -and (Get-StoredTokenPresence $service) -lt 0) { Write-Host "Credential Manager did not answer."; exit 1 }
+    # A folder with only the old tokens file: the next deploy uses that token,
+    # unless Netlify refuses it, and then there is none (#926).
+    if (-not $savedToken -and $service -eq 'netlify') {
+      $savedToken = Get-OldTokensFileToken
+      $isFromTheOldFile = $true
+    }
+    if (-not $savedToken) { Write-TokenAnswer $false 'notSaved'; exit 0 }
+    $checked = Get-DeployTokenCheck $service $savedToken $account
+    $savedToken = $null
+    if ($isFromTheOldFile -and $checked.Answer -eq 'refused') { Write-TokenAnswer $false 'notSaved'; exit 0 }
+    # Never cleared from here, refused or not: Settings shows it refused and
+    # leaves the change to the teacher.
+    Write-TokenAnswer $true $checked.Answer $checked.Problem $checked.EndsOn
+    exit 0
+  }
+
+  # save
+  if ($service -eq 'cloudflare' -and -not $accountIsWhole) { Write-TokenAnswer $false 'notSent' 'accountNotValid'; exit 0 }
+  if ([Console]::IsInputRedirected) {
+    $pasted = Read-PipedToken
+  } else {
+    $pasted = Read-PastedToken "Paste the token" ("Save the token with Change Token{0} in Plantoir {1} Settings {1} Deploying." -f [char]0x2026, [char]0x25B8)
+  }
+  $tidied = Get-TidiedToken $pasted
+  $pasted = $null
+  if ($tidied.Problem) { Write-TokenAnswer $false 'notSent' $tidied.Problem; exit 0 }
+  $checked = Get-DeployTokenCheck $service $tidied.Token $account
+  if ($checked.Answer -ne 'accepted') { Write-TokenAnswer $false $checked.Answer $checked.Problem $checked.EndsOn; exit 0 }
+
+  # A token that cannot reach this folder's class websites is not saved until
+  # the teacher says so (#696, second ruling), because the next deploy would
+  # make each one again at a new address and call it a success.
+  if (-not $useAnyway) {
+    $unreachable = @(); $unchecked = @()
+    foreach ($marker in @(Get-DeployedMarkers $service)) {
+      $reach = Get-SiteReachability $service $tidied.Token $account $marker.Path
+      # 'unchecked' (no Account ID to look the project up in) does not stop
+      # the save: no deploy to Cloudflare from Plantoir starts without one.
+      if ($reach -eq 'unreachable') { $unreachable += $marker.Place }
+      elseif ($reach -eq 'unheard') { $unchecked += $marker.Place }
+    }
+    if ($unreachable.Count -gt 0) { Write-TokenAnswer $false 'accepted' 'tokenCannotReachSites' $checked.EndsOn $unreachable; exit 0 }
+    if ($unchecked.Count -gt 0) { Write-TokenAnswer $false 'unheard' 'sitesNotChecked' '' @() $unchecked; exit 0 }
+  }
+  if (-not (Save-DeployToken $service $tidied.Token)) { Write-TokenAnswer $false 'accepted' 'couldNotSave' $checked.EndsOn; exit 0 }
+  Write-TokenAnswer $true 'accepted' '' $checked.EndsOn
+  exit 0
+}
+
+# >>> TOKEN MODE DISPATCH >>>
+if ($args.Count -ge 1 -and [string]$args[0] -ceq '--token') {
+  $tokenModeArguments = @()
+  for ($i = 1; $i -lt $args.Count; $i++) { $tokenModeArguments += [string]$args[$i] }
+  Invoke-TokenMode $tokenModeArguments
+}
+# <<< TOKEN MODE DISPATCH <<<
+
 # ======================
 # Arg parsing
 # ======================
@@ -200,6 +1042,9 @@ $TARGET = 'netlify'
 $TARGET_WAS_GIVEN = $false
 $ACCOUNT_ARG = ''
 $NON_INTERACTIVE = $false
+# Set by the app for a deploy a teacher is watching (#1129,
+# deployTokens.partWay): an account or a token is never asked for part-way.
+$ACCOUNTS_FROM_SETTINGS = $false
 # Sharing unit plans: every one of these is refused without --plans.
 $PLAN_PROTECT = $false
 $PLAN_REMOVE_PASSWORD = $false
@@ -224,6 +1069,7 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--help$|^-h$'      { Show-Help; exit 0 }
     '^--diagnose$'       { $DIAGNOSE = '--diagnose'; continue }
     '^--non-interactive$' { $NON_INTERACTIVE = $true; continue }
+    '^--accounts-from-settings$' { $ACCOUNTS_FROM_SETTINGS = $true; continue }
     '^--target$'         { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --target"; Show-Help; exit 1 }; $TARGET = ([string]$args[$i+1]).ToLower(); $TARGET_WAS_GIVEN = $true; $i++; continue }
     '^--target=(.+)$'    { $TARGET = $Matches[1].ToLower(); $TARGET_WAS_GIVEN = $true; continue }
     '^--account$'        { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --account"; Show-Help; exit 1 }; $ACCOUNT_ARG = ([string]$args[$i+1]).Trim(); $i++; continue }
@@ -321,25 +1167,6 @@ if (-not $NATIVE_RUNTIME) {
   Write-Host "ERROR: This copy of Plantoir is missing its website builder."
   Write-Host "Reinstall Plantoir, then try again."
   exit 1
-}
-
-# Called immediately before every question this script asks. Under
-# --non-interactive there is nobody to answer it - the deploy was set to
-# happen on its own, at half six, with the app closed - so it REFUSES and says
-# which question it could not ask, rather than waiting for an answer that will
-# never come or quietly taking a default.
-#
-# Exit code 3 means that and nothing else, matching deploy.py's NEEDS_AN_ANSWER;
-# the scheduled wrapper reads it and leaves a note for the app to show the
-# teacher. Every other exit in this script is 0 or 1.
-function Assert-CanAsk([string]$question, [string]$whatToDo) {
-  if (-not $NON_INTERACTIVE) { return }
-  Write-Host ""
-  Write-Host "This deploy was set to happen on its own, so nobody is here to answer:"
-  Write-Host ("   {0}" -f $question)
-  Write-Host (" {0}" -f $whatToDo)
-  Write-Host " Nothing was deployed."
-  exit 3
 }
 
 # Friendly guard: 'Open' course code ended with zero
@@ -1605,310 +2432,7 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
   exit 0
 }
 
-# ======================
-# Netlify token (Windows Credential Manager + legacy migration)
-# ======================
-$CredCs = @'
-using System;
-using System.Runtime.InteropServices;
-
-public static class CredApi {
-  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
-  public static extern bool CredRead(string target, int type, int reservedFlag, out IntPtr pCredential);
-
-  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
-  public static extern bool CredWrite(ref CREDENTIAL userCredential, uint flags);
-
-  [DllImport("advapi32", SetLastError=true)]
-  public static extern void CredFree(IntPtr buffer);
-
-  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
-  public static extern bool CredDelete(string target, int type, int flags);
-
-  public const int CRED_TYPE_GENERIC = 1;
-  public const uint CRED_PERSIST_LOCAL_MACHINE = 2;
-
-  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
-  public struct CREDENTIAL {
-    public uint Flags;
-    public uint Type;
-    public string TargetName;
-    public string Comment;
-    public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
-    public uint CredentialBlobSize;
-    public IntPtr CredentialBlob;
-    public uint Persist;
-    public uint AttributeCount;
-    public IntPtr Attributes;
-    public string TargetAlias;
-    public string UserName;
-  }
-
-  public static string ReadSecret(string target) {
-    IntPtr pcred;
-    if (!CredRead(target, CRED_TYPE_GENERIC, 0, out pcred)) return null;
-    try {
-      CREDENTIAL cred = (CREDENTIAL) Marshal.PtrToStructure(pcred, typeof(CREDENTIAL));
-      if (cred.CredentialBlob == IntPtr.Zero || cred.CredentialBlobSize == 0) return null;
-      byte[] bytes = new byte[cred.CredentialBlobSize];
-      Marshal.Copy(cred.CredentialBlob, bytes, 0, (int)cred.CredentialBlobSize);
-      return System.Text.Encoding.UTF8.GetString(bytes);
-    } finally {
-      CredFree(pcred);
-    }
-  }
-
-  public static bool WriteSecret(string target, string username, string secret) {
-    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(secret ?? "");
-    IntPtr blob = Marshal.AllocHGlobal(bytes.Length);
-    try {
-      Marshal.Copy(bytes, 0, blob, bytes.Length);
-      CREDENTIAL cred = new CREDENTIAL();
-      cred.Flags = 0;
-      cred.Type = CRED_TYPE_GENERIC;
-      cred.TargetName = target;
-      cred.UserName = username ?? Environment.UserName;
-      cred.CredentialBlobSize = (uint)bytes.Length;
-      cred.CredentialBlob = blob;
-      cred.Persist = CRED_PERSIST_LOCAL_MACHINE;
-      return CredWrite(ref cred, 0);
-    } finally {
-      Marshal.FreeHGlobal(blob);
-    }
-  }
-
-  public static bool DeleteSecret(string target) {
-    return CredDelete(target, CRED_TYPE_GENERIC, 0);
-  }
-}
-'@
-Add-Type -TypeDefinition $CredCs -Language CSharp -IgnoreWarnings
-
-function Get-TokenFromCredMan { [CredApi]::ReadSecret($KEY_TARGET) }
-function Set-TokenInCredMan([string]$token) {
-  $ok = [CredApi]::WriteSecret($KEY_TARGET, $env:USERNAME, $token)
-  if (-not $ok) { throw "Failed to write token to Windows Credential Manager." }
-}
-function Remove-TokenInCredMan { [CredApi]::DeleteSecret($KEY_TARGET) | Out-Null }
-
-function Get-CfTokenFromCredMan { [CredApi]::ReadSecret($CF_KEY_TARGET) }
-function Set-CfTokenInCredMan([string]$token) {
-  $ok = [CredApi]::WriteSecret($CF_KEY_TARGET, $env:USERNAME, $token)
-  if (-not $ok) { throw "Failed to write token to Windows Credential Manager." }
-}
-function Remove-CfTokenInCredMan { [CredApi]::DeleteSecret($CF_KEY_TARGET) | Out-Null }
-
-function Get-CfAccountFromCredMan { [CredApi]::ReadSecret($CF_ACCT_TARGET) }
-function Set-CfAccountInCredMan([string]$id) { [CredApi]::WriteSecret($CF_ACCT_TARGET, $env:USERNAME, $id) | Out-Null }
-function Remove-CfAccountInCredMan { [CredApi]::DeleteSecret($CF_ACCT_TARGET) | Out-Null }
-
-# Does Cloudflare still recognise this token at all? Kept separate from the
-# account lookup below because the two can disagree: a token can be perfectly
-# valid and still list no accounts (see Get-CloudflareAccountId).
-function Test-CloudflareToken([string]$token) {
-  if (-not $token) { return $false }
-  try {
-    $r = Invoke-RestMethod -Uri 'https://api.cloudflare.com/client/v4/user/tokens/verify' `
-                           -Headers @{ Authorization = "Bearer $token" } `
-                           -Method GET -TimeoutSec 20
-    return [bool]$r.success
-  } catch { return $false }
-}
-
-# ---- What a SAVED token's check heard back, as one word (#705, mac #716) ----
-#
-#   accepted  the service answered and took the token
-#   refused   the service answered and said no: HTTP 400, 401 or 403 with
-#             the service's own answer in the body
-#   unheard   anything else - no answer at all (offline, a timeout, a name
-#             that did not resolve), a captive portal's page or redirect, a
-#             429, a 5xx, a 2xx that does not say yes, or a 400/401/403 that
-#             is not the service's answer (a school web filter's block page)
-#
-# Only "refused" may clear a saved token. Until #705 the check was the same
-# yes/no probe the PASTE check uses, whose catch swallowed every failure, so a
-# PC on a captive portal or a school network that dropped for a moment lost a
-# good token (and, for Cloudflare, its account) and was sent to make another -
-# which a deploy set for later cannot even answer. The paste checks
-# (Test-CloudflareToken, Test-TokenValid) are deliberately left as they were,
-# as on the mac: a refused paste is not saved, so it costs nothing beyond
-# being asked again. The legacy tokens.json migration uses Test-TokenValid too
-# and so treats no answer as "not valid" - the mac's validate_token does the
-# same there - which leaves that file alone rather than clearing anything.
-#
-# The URL and the two patterns each service's body must match are
-# contracts/app-rules.json -> savedTokenCheck.services, and the cases are
-# savedTokenCheck.cases; windows-app/test_launcher_rules.ps1 runs every case
-# through Get-TokenCheckAnswer with THESE patterns and checks they are the
-# contract's. The patterns are written so .NET and deploy.sh's grep -E read
-# them identically: literal characters and ranges only (a POSIX class such as
-# [[:space:]] is, to .NET, a set of the letters in it - wrong, with no error).
-function Get-TokenCheckPatterns([string]$Service) {
-  if ($Service -eq 'cloudflare') {
-    return [pscustomobject]@{
-      Url = 'https://api.cloudflare.com/client/v4/user/tokens/verify'
-      Accepted = "`"success`":[ `t]*true"
-      Refused = "`"success`":[ `t]*false"
-    }
-  }
-  return [pscustomobject]@{
-    Url = 'https://api.netlify.com/api/v1/user'
-    Accepted = "`"id`"[ `t]*:"
-    Refused = "`"code`":[ `t]*4[0-9][0-9]"
-  }
-}
-
-# Pure over its arguments, so the contract's cases run against it. Status 0
-# means nothing answered. Matched case-SENSITIVELY, as grep -E matches.
-function Get-TokenCheckAnswer([int]$Status, [string]$Body, [string]$AcceptPattern, [string]$RefusalPattern) {
-  if ($null -eq $Body) { $Body = '' }
-  if ($Status -eq 400 -or $Status -eq 401 -or $Status -eq 403) {
-    if (-not $RefusalPattern -or [regex]::IsMatch($Body, $RefusalPattern)) { return 'refused' }
-    return 'unheard'
-  }
-  if ($Status -ge 200 -and $Status -le 299) {
-    if (-not $AcceptPattern -or [regex]::IsMatch($Body, $AcceptPattern)) { return 'accepted' }
-    return 'unheard'
-  }
-  return 'unheard'
-}
-
-# Asks once and returns the status and the body, never throwing: every
-# failure to get an answer is status 0. System.Net.Http rather than
-# Invoke-WebRequest, because on Windows PowerShell 5.1 a 4xx THROWS there and
-# its body is hard to get back reliably, and a refusal is read from its body.
-# Redirects are not followed, so a captive portal's 302 is heard as itself
-# (unheard), not as the portal's 200 page. The system proxy is used, as
-# Invoke-WebRequest uses it; a proxy that asks for its own sign-in answers
-# 407, which is "unheard" and keeps the token (reasoned, not measured: no
-# such proxy here). The token goes in the Authorization header only.
-function Invoke-TokenCheck([string]$Url, [string]$Token) {
-  $client = $null; $handler = $null; $request = $null; $response = $null
-  try {
-    Add-Type -AssemblyName System.Net.Http
-    $handler = New-Object System.Net.Http.HttpClientHandler
-    $handler.AllowAutoRedirect = $false
-    $client = New-Object System.Net.Http.HttpClient($handler)
-    $client.Timeout = [TimeSpan]::FromSeconds(20)
-    $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $Url)
-    $request.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $Token)
-    $response = $client.SendAsync($request).GetAwaiter().GetResult()
-    $body = ''
-    try { $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { $body = '' }
-    return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = [string]$body }
-  } catch {
-    return [pscustomobject]@{ Status = 0; Body = '' }
-  } finally {
-    foreach ($disposable in @($response, $request, $client, $handler)) {
-      if ($null -ne $disposable) { try { $disposable.Dispose() } catch {} }
-    }
-  }
-}
-
-# The word for one service's saved token. An empty token is refused, as
-# deploy.sh's token_check_answer says.
-function Get-SavedTokenAnswer([string]$Service, [string]$Token) {
-  if (-not $Token) { return 'refused' }
-  $patterns = Get-TokenCheckPatterns $Service
-  $heard = Invoke-TokenCheck $patterns.Url $Token
-  return (Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused)
-}
-
-# Best-effort account lookup, so that in the common case a teacher pastes a
-# token and nothing else — the account ID is a 32-character hex string buried
-# in the dashboard and asking for it loses people.
-#
-# This is deliberately NOT treated as proof of validity. Tested against a real
-# token: /accounts can answer success with an EMPTY list, because listing
-# accounts is its own permission and a token scoped only to Pages need not
-# carry it. Returns $null to mean "ask the teacher", never "bad token".
-function Get-CloudflareAccountId([string]$token) {
-  if (-not $token) { return $null }
-  try {
-    $r = Invoke-RestMethod -Uri 'https://api.cloudflare.com/client/v4/accounts' `
-                           -Headers @{ Authorization = "Bearer $token" } `
-                           -Method GET -TimeoutSec 20
-    if ($r.success) {
-      $accounts = @($r.result)
-      if ($accounts.Count -ge 1) { return $accounts[0].id }
-    }
-  } catch {}
-  return $null
-}
-
-# Only reached when the token cannot name its own account.
-function Read-CloudflareAccountId {
-@"
-One more thing from Cloudflare.
-
-The token you just made is allowed to deploy, but not to look up which
-Cloudflare account it belongs to - so the account's ID is needed as well.
-This is the only time you will be asked for it.
-
-  1. Open this page:  https://dash.cloudflare.com
-  2. Choose "Workers & Pages" from the list on the left.
-  3. Find "Account ID" on the right-hand side, and copy it.
-     (It is also the long code in the address bar, just after
-     dash.cloudflare.com/.)
-"@ | Out-Host
-  # The ▸ is spelled as a character code: this file has no byte-order mark and
-  # Windows PowerShell 5.1 reads it in the system code page, where a literal
-  # one arrives garbled (#490; the [char] convention used for · and — above).
-  Assert-CanAsk "Paste Cloudflare Account ID" ("Add your Cloudflare Account ID in Plantoir {0} Settings {0} Deploying, then deploy again." -f [char]0x25B8)
-  $entered = (Read-Host "Paste Cloudflare Account ID").Trim()
-  if ($entered -notmatch '^[0-9a-fA-F]{32}$') {
-    Write-Host "That does not look like an Account ID (it should be 32 letters and digits)."
-    return ''
-  }
-  return $entered.ToLower()
-}
-
-function Test-TokenValid([string]$token) {
-  if (-not $token) { return $false }
-  try {
-    $r = Invoke-WebRequest -Uri 'https://api.netlify.com/api/v1/user' -Headers @{ Authorization = "Bearer $token" } -Method GET -UseBasicParsing -TimeoutSec 20
-    return ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300)
-  } catch { return $false }
-}
-
-function Read-LegacyTokenXor {
-  if (-not (Test-Path $TOKENS_FILE) -or -not (Test-Path $KEY_FILE)) { return $null }
-  try {
-    $json = Get-Content -LiteralPath $TOKENS_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
-    $obf  = $json.tokens.netlify.obf
-    if (-not $obf) { return $null }
-    $raw  = [Convert]::FromBase64String($obf)
-    $key  = [IO.File]::ReadAllBytes($KEY_FILE)
-    $out  = New-Object byte[] ($raw.Length)
-    for ($i=0; $i -lt $raw.Length; $i++) { $out[$i] = $raw[$i] -bxor $key[$i % $key.Length] }
-    return [Text.Encoding]::UTF8.GetString($out)
-  } catch { return $null }
-}
-function Read-LegacyTokenPlain {
-  if (-not (Test-Path $TOKENS_FILE)) { return $null }
-  try {
-    $txt     = Get-Content -LiteralPath $TOKENS_FILE -Raw -Encoding UTF8
-    $pattern = '(?i)"(netlify|netlify_token|NETLIFY_AUTH_TOKEN|token)"\s*:\s*"([^"]+)"'
-    $m       = [regex]::Match($txt, $pattern)
-    if ($m.Success) { return $m.Groups[2].Value }
-  } catch {}
-  return $null
-}
-function Prune-LegacyNetlifyEntry {
-  if (-not (Test-Path $TOKENS_FILE)) { return }
-  try {
-    $json = Get-Content -LiteralPath $TOKENS_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($json.tokens -and $json.tokens.netlify) {
-      $json.tokens.PSObject.Properties.Remove('netlify')
-      if ($json.tokens.PSObject.Properties.Count -gt 0) {
-        $json | ConvertTo-Json -Depth 20 | Out-File -LiteralPath $TOKENS_FILE -Encoding UTF8
-      } else {
-        Remove-Item -LiteralPath $TOKENS_FILE -Force
-      }
-    }
-  } catch {}
-}
-
+Import-CredentialStore
 if ($RESET_TOKEN -and $TARGET -eq 'cloudflare') {
   Write-Host "Clearing saved Cloudflare token from Windows Credential Manager..."
   Remove-CfTokenInCredMan
@@ -1930,6 +2454,10 @@ if ($RESET_TOKEN) {
 
 $CF_TOKEN   = ''
 $CF_ACCOUNT = ''
+$CF_TOKEN_TO_SAVE_AFTER_THE_CHECK = $false
+# The token's end date this run read, for Write-TokenEnd: 'none', a date, or
+# '' when it was not read (#696).
+$CF_TOKEN_ENDS = ''
 if ($TARGET -eq 'cloudflare') {
   $CF_TOKEN = Get-CfTokenFromCredMan
   if ($CF_TOKEN) {
@@ -1938,12 +2466,14 @@ if ($TARGET -eq 'cloudflare') {
     # carrying on, because the upload needs the same connection and would only
     # fail later with a less useful message.
     switch (Get-SavedTokenAnswer 'cloudflare' $CF_TOKEN) {
-      'accepted' { }
+      'accepted' { $CF_TOKEN_ENDS = $script:CHECKED_TOKEN_ENDS }
       'refused' {
         Write-Host "The saved Cloudflare token no longer works, so it has been cleared."
         Remove-CfTokenInCredMan
         Remove-CfAccountInCredMan
         $CF_TOKEN = ''
+        # The app forgets the end date it kept for that token (#926).
+        Write-Host "PLANTOIR_TOKEN_ENDS: cloudflare cleared"
       }
       default {
         Write-Host "Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there."
@@ -1953,6 +2483,7 @@ if ($TARGET -eq 'cloudflare') {
     }
   }
   if (-not $CF_TOKEN) {
+    Assert-NotKeptInSettings 'Cloudflare token'
 @"
 Connect to Cloudflare.
 
@@ -1979,20 +2510,37 @@ this computer.
   8. Copy the long code Cloudflare shows you - it is only shown once - and
      paste it below. Nothing appears as you paste; that is normal.
 "@ | Out-Host
-    Assert-CanAsk "Paste Cloudflare token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
-    $pastedSec = Read-Host -AsSecureString "Paste Cloudflare token"
+    $plain = Read-PastedToken "Paste Cloudflare token"
+    # The paste rule (#696, deployTokens.paste) before anything is sent.
+    $tidied = Get-TidiedToken $plain
     $plain = $null
-    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($pastedSec)
-    try   { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
-    if (-not (Test-CloudflareToken $plain)) {
-      Write-Host "Cloudflare did not accept that token."
-      Write-Host "Check that it has the 'Cloudflare Pages - Edit' permission, then try again."
-      exit 1
+    if ($tidied.Problem) { Write-TokenNotSaved $tidied.Problem 'Cloudflare'; exit 1 }
+    $answer = Get-SavedTokenAnswer 'cloudflare' $tidied.Token
+    # Accepted, and called expired or turned off by Cloudflare itself: refused,
+    # as Settings refuses it.
+    if ($answer -eq 'accepted' -and @('expired', 'disabled') -ccontains $script:CHECKED_TOKEN_STATUS) { $answer = 'refused' }
+    switch ($answer) {
+      'accepted' { }
+      'refused' {
+        Write-Host "Cloudflare did not accept that token."
+        Write-Host "Check that it has the 'Cloudflare Pages - Edit' permission, then try again."
+        exit 1
+      }
+      default { Write-TokenNotSaved 'tokenNotChecked' 'Cloudflare'; exit 1 }
     }
-    Set-CfTokenInCredMan $plain
-    $CF_TOKEN = $plain
-    Write-Host "Saved token to Windows Credential Manager (target: $CF_KEY_TARGET)."
+    $CF_TOKEN = $tidied.Token
+    $CF_TOKEN_ENDS = $script:CHECKED_TOKEN_ENDS
+    $tidied = $null
+    # A section that has deployed to Cloudflare before is checked against its
+    # own project BEFORE the token is saved (#696, second ruling), which needs
+    # the account, known only below: saving waits until then. Nothing deployed
+    # yet means nothing to check, and the token is saved at once.
+    if (@(Get-DeployedMarkers 'cloudflare' $COURSE_CODE (Get-PlaceAPastedTokenIsTriedOn)).Count -gt 0) {
+      $CF_TOKEN_TO_SAVE_AFTER_THE_CHECK = $true
+    } else {
+      if (-not (Save-DeployToken 'cloudflare' $CF_TOKEN)) { Write-TokenNotSaved 'couldNotSave' 'Cloudflare'; exit 1 }
+      Write-Host "Saved token to Windows Credential Manager (target: $CF_KEY_TARGET)."
+    }
   }
 
   # Preferred: the token names its own account. Otherwise fall back to what we
@@ -2007,10 +2555,20 @@ this computer.
   if (-not $CF_ACCOUNT) { $CF_ACCOUNT = Get-CloudflareAccountId $CF_TOKEN }
   if (-not $CF_ACCOUNT) { $CF_ACCOUNT = Get-CfAccountFromCredMan }
   if (-not $CF_ACCOUNT) {
+    Assert-NotKeptInSettings 'Cloudflare Account ID'
     $CF_ACCOUNT = Read-CloudflareAccountId
     if (-not $CF_ACCOUNT) { exit 1 }
     Set-CfAccountInCredMan $CF_ACCOUNT
   }
+
+  # The token pasted above, checked against this section's own project now
+  # that the account is known, and saved only if it can reach it.
+  if ($CF_TOKEN_TO_SAVE_AFTER_THE_CHECK) {
+    Stop-WhenThePastedTokenCannotReach 'cloudflare' $CF_TOKEN $CF_ACCOUNT
+    if (-not (Save-DeployToken 'cloudflare' $CF_TOKEN)) { Write-TokenNotSaved 'couldNotSave' 'Cloudflare'; exit 1 }
+    Write-Host "Saved token to Windows Credential Manager (target: $CF_KEY_TARGET)."
+  }
+  Write-TokenEnd $CF_TOKEN_ENDS
 }
 
 $TOKEN = ''
@@ -2025,39 +2583,32 @@ if ($TOKEN) {
       Remove-TokenInCredMan
       $TOKEN = $null
     }
-    default {
-      Write-Host "Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
-      Write-Host "   The token is still saved. Check that this computer is online, then try again in a few minutes."
-      exit 1
-    }
+    default { Write-NetlifyWasNotReached; exit 1 }
   }
 }
-if (-not $TOKEN -and (Test-Path $TOKENS_FILE)) {
-  $migrated = $false
-  $decoded = Read-LegacyTokenXor
-  if ($decoded -and (Test-TokenValid $decoded)) {
-    Set-TokenInCredMan $decoded
-    $TOKEN = $decoded
-    Write-Host "Migrated Netlify token (obfuscated) into Windows Credential Manager."
-    Prune-LegacyNetlifyEntry
-    $migrated = $true
-  }
-  if (-not $migrated -and -not $TOKEN) {
-    $plain = Read-LegacyTokenPlain
-    if ($plain -and (Test-TokenValid $plain)) {
-      Set-TokenInCredMan $plain
-      $TOKEN = $plain
-      Write-Host "Migrated Netlify token into Windows Credential Manager."
-      Prune-LegacyNetlifyEntry
-    } elseif (-not $plain) {
-      Write-Host "Legacy tokens file found, but no Netlify token key detected."
-    } else {
-      Write-Host "Legacy token value found, but it is invalid."
+# The old tokens file's token moves into Credential Manager once Netlify takes
+# it. One answer for both of the file's shapes, and not heard is not refused
+# (#923): the file keeps its token and the deploy stops.
+if (-not $TOKEN -and (Test-Path -LiteralPath $TOKENS_FILE)) {
+  $oldToken = Get-OldTokensFileToken
+  if (-not $oldToken) {
+    Write-Host "Legacy tokens file found, but no Netlify token key detected."
+  } else {
+    switch (Get-SavedTokenAnswer 'netlify' $oldToken) {
+      'accepted' {
+        if (-not (Save-DeployToken 'netlify' $oldToken)) { Write-TokenNotSaved 'couldNotSave' 'Netlify'; exit 1 }
+        $TOKEN = $oldToken
+        Write-Host "Migrated Netlify token into Windows Credential Manager."
+        Prune-LegacyNetlifyEntry
+      }
+      'refused' { Write-Host "Legacy token value found, but it is invalid." }
+      default { Write-NetlifyWasNotReached; exit 1 }
     }
   }
 }
 
 if (-not $TOKEN) {
+  Assert-NotKeptInSettings 'Netlify token'
 @"
 Connect to Netlify.
 
@@ -2082,18 +2633,27 @@ this computer.
      it is only shown once.
   6. Paste it below. Nothing appears as you paste; that is normal.
 "@ | Out-Host
-  Assert-CanAsk "Paste Netlify token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
-  $pastedSec = Read-Host -AsSecureString "Paste Netlify token"
+  $plain = Read-PastedToken "Paste Netlify token"
+  # The paste rule (#696, deployTokens.paste) before anything is sent.
+  $tidied = Get-TidiedToken $plain
   $plain = $null
-  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($pastedSec)
-  try   { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
-  if (-not (Test-TokenValid $plain)) {
-    Write-Host "Token invalid (Netlify rejected it). Please try again."
-    exit 1
+  if ($tidied.Problem) { Write-TokenNotSaved $tidied.Problem 'Netlify'; exit 1 }
+  switch (Get-SavedTokenAnswer 'netlify' $tidied.Token) {
+    'accepted' { }
+    'refused' {
+      Write-Host "Token invalid (Netlify rejected it). Please try again."
+      exit 1
+    }
+    default { Write-TokenNotSaved 'tokenNotChecked' 'Netlify'; exit 1 }
   }
-  Set-TokenInCredMan $plain
-  $TOKEN = $plain
+  # A section that has deployed to Netlify before is checked against its own
+  # site BEFORE the token is saved (#696, second ruling): a token from another
+  # account cannot see it, and deploy.py would make a new site at a new
+  # address and report success.
+  Stop-WhenThePastedTokenCannotReach 'netlify' $tidied.Token ''
+  if (-not (Save-DeployToken 'netlify' $tidied.Token)) { Write-TokenNotSaved 'couldNotSave' 'Netlify'; exit 1 }
+  $TOKEN = $tidied.Token
+  $tidied = $null
   Write-Host "Saved token to Windows Credential Manager (target: $KEY_TARGET)."
 }
 }  # end: Netlify-only token discovery

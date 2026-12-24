@@ -95,9 +95,7 @@ final class MultiDestinationDeployRunnerTests: XCTestCase {
         ))
     }
 
-    func testNetlifyNeedsNoCredentialAsEitherPrimaryOrAdditional() {
-        // Netlify's token lives in Keychain, injected by the launcher —
-        // there is nothing for the app itself to check.
+    func testNetlifyIsNotRefusedWhileItsTokenIsNotKnown() {
         let destinations: [CourseConfiguration.DeployDestination] = [
             CourseConfiguration.DeployDestination(type: "local_folder", path: NSTemporaryDirectory()),
             CourseConfiguration.DeployDestination(type: "netlify", path: ""),

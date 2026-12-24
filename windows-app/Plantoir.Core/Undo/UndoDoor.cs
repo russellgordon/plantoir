@@ -30,6 +30,13 @@ internal sealed record UndoStepDraft
 
     /// <summary>Files kept true by a rule (<c>recompute</c> ops), re-derived after the others.</summary>
     internal IReadOnlyList<JsonObject> Recomputes { get; init; } = [];
+
+    /// <summary>
+    /// The caller says what became of another program's change to the step's
+    /// one file, so such a race is settled before the door answers
+    /// (<see cref="UndoRaceOnOneFile"/>, #1068).
+    /// </summary>
+    internal bool SettlesARace { get; init; }
 }
 
 /// <summary>A step given as its ops (the mac's <c>UndoOpsDraft</c>): the one entry for every kind, with every blob its ops need.</summary>
@@ -149,6 +156,13 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// before is kept beside it. Never said as "Nothing was changed".
     /// </summary>
     internal bool LeftPartWay { get; init; }
+
+    /// <summary>
+    /// A step made (<see cref="UndoOutcomeKind.Applied"/>) while another
+    /// program saved its one file in the same instant (#1068): what became of
+    /// that program's version. Null when there was no such race.
+    /// </summary>
+    internal UndoRaceLanding? RaceLanding { get; init; }
 
     /// <summary>
     /// An Undo's or a Redo's places left as they are (#899 Win-28; the mac's
@@ -361,7 +375,7 @@ internal sealed partial class UndoDoor
             CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);
             return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         }
-        return MakeTheStep(seq, targets, draft.WorkingFolder, ops);
+        return MakeTheStep(seq, targets, draft.WorkingFolder, ops, settlingARaceOf: draft.SettlesARace ? draft : null);
     }
 
     // ---- A step given as its ops (the one entry for every kind) -----------------
@@ -840,6 +854,8 @@ internal sealed partial class UndoDoor
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         moving?.WriteAtTheUpload(null);
+        // The built site of a renamed course goes with its folder, before the step is closed (#1156).
+        Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(record.Step.Ops, backward, root);
         Finish(seq, backward ? "undone" : "redone", null, null,
                stoodIn: backward && moving is not null ? StoodInObject(moving.EveryStoodIn()) : null);
         // One kept copy per content per page, never a pile (the mac's U3c
@@ -1108,8 +1124,8 @@ internal sealed partial class UndoDoor
 
     /// <summary>Phases two and three of making a step: the swap outside the lock, then <c>applied</c> or <c>failed</c>.</summary>
     private UndoOutcome MakeTheStep(long seq, IReadOnlyList<UndoSwapTarget> targets, string root, IEnumerable<JsonNode?> opsJson,
-                                    bool alreadyAskedAfterBegin = false) =>
-        MakeTheStep(seq, targets, root, OpsOf(opsJson), alreadyAskedAfterBegin);
+                                    bool alreadyAskedAfterBegin = false, UndoStepDraft? settlingARaceOf = null) =>
+        MakeTheStep(seq, targets, root, OpsOf(opsJson), alreadyAskedAfterBegin, settlingARaceOf: settlingARaceOf);
 
     /// <summary>The ops of a step as this version reads them.</summary>
     private static List<UndoOp> OpsOf(IEnumerable<JsonNode?> opsJson)
@@ -1123,7 +1139,7 @@ internal sealed partial class UndoDoor
     }
 
     private UndoOutcome MakeTheStep(long seq, IReadOnlyList<UndoSwapTarget> targets, string root, IReadOnlyList<UndoOp> ops,
-                                    bool alreadyAskedAfterBegin, string? scheduledDeployThatRan = null)
+                                    bool alreadyAskedAfterBegin, string? scheduledDeployThatRan = null, UndoStepDraft? settlingARaceOf = null)
     {
         if (!alreadyAskedAfterBegin && Stops("afterBegin")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         switch (UndoSwap.Swap(targets, $"{seq}-apply", RootOrNull(root), _seams, _places))
@@ -1131,6 +1147,16 @@ internal sealed partial class UndoDoor
             case UndoSwapResult.StoppedByATest:
                 return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
             case UndoSwapResult.Refused { LeftPartWay: true } partWay:
+                // Another program saved the step's one file in the same
+                // instant, and the caller can say so: settled now, and the
+                // step is made like any other (undo.rule.aRaceOnOneFile, #1068).
+                if (settlingARaceOf is { } draft
+                    && UndoRaceOnOneFile.Settle(targets, partWay.KeptOriginals, draft.Course, draft.Section, _trail) is { } landing)
+                {
+                    Finish(seq, "applied", null, null);
+                    Rederive(ops, root);
+                    return new UndoOutcome(UndoOutcomeKind.Applied, seq) { RaceLanding = landing };
+                }
                 // Half applied: left in flight for recovery, never failed (LOW 1).
                 Abandon(seq, UndoStepState.Begun);
                 // A one-file settings step (all editJSON on one file) is judged
@@ -1144,6 +1170,8 @@ internal sealed partial class UndoDoor
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);
         }
         if (Stops("beforeApplied")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
+        // The built site of a renamed course goes with its folder, before the step is closed (#1156).
+        Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(ops, backward: false, root);
         Finish(seq, "applied", null, null, scheduledDeployThatRan);
         Rederive(ops, root);
         return new UndoOutcome(UndoOutcomeKind.Applied, seq);

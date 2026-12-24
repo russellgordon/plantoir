@@ -17,24 +17,13 @@ struct PublishingChoiceView: View {
     @Binding var deployTarget: String
     @Binding var deployFolderPath: String
 
-    /// The teacher's Cloudflare Account ID. It lives in app settings, not
-    /// in this course's settings — it identifies the person, not the class
-    /// — so it is entered once and every Cloudflare course uses it,
-    /// whether Cloudflare is the primary destination or an additional one.
-    /// SHOWN here, never edited: it is edited in Plantoir ▸ Settings ▸
-    /// Deploying since the HIG sweep (#457), so changing it can no longer
-    /// look like a change to this one course.
-    let cloudflareAccountID: String
-
     /// Every OTHER destination this course also publishes to, beyond the
     /// primary above — see `CourseConfiguration.additionalDeployTargets`.
     @Binding var additionalDeployTargets: [CourseConfiguration.AdditionalDeployTarget]
 
-    /// True in the new-course window only: there a missing Account ID is a
-    /// warning rather than a refusal (#668), so the orange sentence gets
-    /// `PublishingDestinations.accountIDCanWait` under it. Course Settings
-    /// leaves it false: its Deploying section says what is missing.
-    var accountIDMayWait: Bool = false
+    /// Whether Cloudflare Pages has the quiet Account row under it (#1129):
+    /// in Course Settings, never in the new-course window.
+    let showsTheAccountRow: Bool
 
     /// The folder chooser, for the primary folder and the additional one.
     @State var folderChoice: DeployFolderChoice = DeployFolderChoice()
@@ -71,6 +60,11 @@ struct PublishingChoiceView: View {
         return result
     }
 
+    /// Every place the course deploys to, the first destination first.
+    var deployTypes: [String] {
+        return [deployTarget] + additionalTypes
+    }
+
     /// Whether Netlify's note is shown (#668) — wherever Netlify is
     /// configured, primary or additional.
     var showsNetlifyNote: Bool {
@@ -105,17 +99,6 @@ struct PublishingChoiceView: View {
         return false
     }
 
-    /// What is wrong with the Cloudflare Account ID, or nil when nothing
-    /// is. The same ID serves Cloudflare whether it is primary or
-    /// additional — the two are mutually exclusive, so this applies to
-    /// whichever one is actually configured.
-    var accountProblem: String? {
-        if deployTarget != "cloudflare_pages" && !hasAdditionalCloudflare {
-            return nil
-        }
-        return CourseConfiguration.cloudflareAccountProblem(forID: cloudflareAccountID)
-    }
-
     /// The other destination types this course could ALSO publish to —
     /// every known type except whichever one is currently primary.
     var availableAdditionalDeployTargetTypes: [String] {
@@ -148,9 +131,6 @@ struct PublishingChoiceView: View {
         if let folderProblem {
             return folderProblem
         }
-        if let accountProblem {
-            return accountProblem
-        }
         return additionalFolderProblem
     }
 
@@ -181,15 +161,14 @@ struct PublishingChoiceView: View {
         })
 
         if deployTarget == "cloudflare_pages" {
-            CloudflareDetailFields(
-                cloudflareAccountID: cloudflareAccountID,
-                accountProblem: accountProblem,
-                accountIDMayWait: accountIDMayWait
-            )
+            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
         }
 
         // Netlify as the primary: the note sits under the picker. As an
         // additional destination it sits under that toggle instead.
+        if deployTarget == "netlify" && showsTheAccountRow {
+            DeployAccountRow(destination: .netlify, deployTypes: deployTypes)
+        }
         if deployTarget == "netlify" && showsNetlifyNote {
             NetlifyNote()
         }
@@ -232,14 +211,14 @@ struct PublishingChoiceView: View {
         .accessibilityIdentifier("additionalDeployTargetToggle-\(type)")
 
         if type == "cloudflare_pages" && hasAdditionalCloudflare {
-            CloudflareDetailFields(
-                cloudflareAccountID: cloudflareAccountID,
-                accountProblem: accountProblem,
-                accountIDMayWait: accountIDMayWait
-            )
+            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
             .padding(.leading, 20)
         }
 
+        if type == "netlify" && deployTarget != "netlify" && showsNetlifyNote && showsTheAccountRow {
+            DeployAccountRow(destination: .netlify, deployTypes: deployTypes)
+                .padding(.leading, 20)
+        }
         if type == "netlify" && deployTarget != "netlify" && showsNetlifyNote {
             NetlifyNote()
                 .padding(.leading, 20)
@@ -339,87 +318,23 @@ struct PublishingChoiceView: View {
     }
 }
 
-/// The Cloudflare Account ID as this Mac has it, read-only, with Open
-/// Settings… beside it; its validation message; and the fixed 25 MB caption
-/// — shared between the primary destination's detail block and an
-/// additional Cloudflare target's, which are never both on screen at once
-/// (a type is either primary or additional, never both), and with the
-/// new-course wizard.
+/// What is said under Cloudflare Pages wherever it is chosen: why it is
+/// offered first, the quiet Account row (Course Settings only) and the 25 MB
+/// fact.
 ///
-/// **Read-only since the HIG sweep (#457, Russell 2026-10-08).** The field,
-/// "Where do I find this?" and its instructions moved to Plantoir ▸ Settings
-/// ▸ Deploying (`DeployingSettingsView`), because the ID is the teacher's,
-/// not the course's: editing it here changed it for every course. With no
-/// ID the sentence is the same as before
-/// (`CourseConfiguration.cloudflareAccountProblem`, pinned in the contract),
-/// beside the button that fixes it — but since #668 the new-course window no
-/// longer refuses Create over a MISSING ID (Cloudflare is the default, and a
-/// first-time teacher has none): it says `accountIDCanWait` under it, and the
-/// first deploy refuses instead. `AppSettings` is observable, so a change
-/// made in the Settings window shows here, and re-validates, at once.
+/// The Account ID and the token are the teacher's, not the course's, so they
+/// are typed in Plantoir ▸ Settings ▸ Deploying and nowhere else (#457,
+/// #1129). A missing one is never said here: Deploy is greyed and its banner
+/// says why.
 struct CloudflareDetailFields: View {
 
     // MARK: - Stored properties
 
-    let cloudflareAccountID: String
-    let accountProblem: String?
+    /// See `PublishingChoiceView.showsTheAccountRow`.
+    let showsTheAccountRow: Bool
 
-    /// See `PublishingChoiceView.accountIDMayWait`.
-    let accountIDMayWait: Bool
-
-    @Environment(\.openSettings) var openSettings
-
-    // MARK: - Computed properties
-
-    /// The ID, or "Not set yet" in its place.
-    var shownID: String {
-        let trimmed: String = cloudflareAccountID.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return "Not set yet"
-        }
-        return trimmed
-    }
-
-    /// Whether the new-course window's "it can wait" sentence belongs under
-    /// the ID's problem: only there, and only for a MISSING ID (#668).
-    var saysTheIDCanWait: Bool {
-        return accountProblem != nil && accountIDMayWait && PublishingDestinations.accountIDIsMissing(cloudflareAccountID)
-    }
-
-    /// The ID's problem as this window says it. Course Settings says nothing
-    /// about a MISSING one: "Not set yet" and Open Settings… stand alone
-    /// (#986). One that cannot be an ID is said in both windows.
-    var saidProblem: String? {
-        if !accountIDMayWait && PublishingDestinations.accountIDIsMissing(cloudflareAccountID) {
-            return nil
-        }
-        return accountProblem
-    }
-
-    /// ONE block of text (#668 review, L5 and L4): the ID's problem (orange
-    /// when it can wait, red when it stops Create or Save, #994), then — in the new-course window, for a missing ID — the
-    /// sentence that says it can wait, in grey, right after the sentence it
-    /// qualifies, and then the 25 MB fact in orange.
-    var notice: Text {
-        var built: Text = Text("")
-        if let saidProblem {
-            // An ID that may wait is a caution; one that stops Create or
-            // Save is a stopping problem (#994). Either leads with its
-            // symbol, so colour is not the only sign.
-            let kind: StatusColour = saysTheIDCanWait ? .warning : .blocking
-            built = kind.sentence(saidProblem + " ")
-            if saysTheIDCanWait {
-                built = built + Text(PublishingDestinations.accountIDCanWait + " ").foregroundStyle(.secondary)
-            }
-        }
-        // The 25 MB fact is a caution, so it leads with the caution symbol
-        // too (#994); when the ID's sentence is a caution as well, one
-        // symbol at the start of the block says it for both.
-        if saidProblem != nil && saysTheIDCanWait {
-            return built + Text(PublishingDestinations.cloudflareSizeNote).foregroundStyle(StatusColour.warning.style)
-        }
-        return built + StatusColour.warning.sentence(PublishingDestinations.cloudflareSizeNote)
-    }
+    /// See `DeployAccountRow.deployTypes`.
+    let deployTypes: [String]
 
     // MARK: - Body
 
@@ -429,61 +344,77 @@ struct CloudflareDetailFields: View {
             // figures.
             ExampleCaption(PublishingDestinations.cloudflareCaption)
                 .accessibilityIdentifier("cloudflareCaption")
-            // Said FIRST, where the row is read from: the value below is
-            // shown, not edited, and this is where it is edited.
-            Text("Kept in Plantoir ▸ Settings ▸ Deploying, for every course that deploys to Cloudflare Pages.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            // The value and its button together on the trailing side, the
-            // way the unit word's row draws "Unit" beside Rename… — so "Not
-            // set yet" sits where a value sits.
-            LabeledContent("Cloudflare Account ID") {
-                HStack {
-                    Text(shownID)
-                        .foregroundStyle(cloudflareAccountID.isEmpty ? .secondary : .primary)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("cloudflareAccountValue")
-                    Button("Open Settings…") {
-                        SettingsPane.select(.deploying)
-                        openSettings()
-                    }
-                    .accessibilityIdentifier("cloudflareAccountOpenSettings")
-                }
+            if showsTheAccountRow {
+                DeployAccountRow(destination: .cloudflare, deployTypes: deployTypes)
             }
-
-            // The token's end date, when it is under 30 days away or past
-            // (#696): the same sentence as the section's Deploy screen, from
-            // the date Plantoir last read. The token is changed in Settings,
-            // which the button above opens.
-            if let warning = DeployTokenWording.deployScreenWarning(
-                rememberedEndsOn: AppSettings.shared.cloudflareTokenEndsOn,
-                now: Date(),
-                timeZone: TimeZone.current
-            ) {
-                StatusColour.warning.sentence(warning)
-                    .font(.caption)
-                    .accessibilityIdentifier("cloudflareTokenEndWarning")
-            }
-
-            // What is wrong with the ID this Mac has, and the 25 MB fact,
-            // in ONE block when both apply (#668 review, L5; `notice`): with
-            // Cloudflare the default, a new teacher with no ID would
-            // otherwise meet two orange warnings on their first course. Not
-            // commentary: in Course Settings the ID's sentence is why a
-            // changed destination will not save; in the new-course window a
-            // MISSING ID is a warning and says so right after it, while one that
-            // cannot be an ID still refuses Create
-            // (`PublishingDestinations.wizardCreateRefusal`).
-            //
-            // The 25 MB sentence is not a warning that comes and goes: a
-            // fact about this destination that never hides. It is the one
-            // real functional difference between the destinations, so a
-            // teacher should meet it while choosing rather than when a
-            // deploy fails halfway through an upload.
-            notice
+            // A fact about this destination that never hides: a teacher
+            // should meet it while choosing rather than when a deploy fails
+            // halfway through an upload.
+            StatusColour.warning.sentence(PublishingDestinations.cloudflareSizeNote)
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(saidProblem == nil ? "cloudflareSizeNote" : "cloudflareAccountProblem")
+                .accessibilityIdentifier("cloudflareSizeNote")
+        }
+    }
+}
+
+/// The quiet Account row under Cloudflare Pages and under Netlify in Course
+/// Settings (`deployTokens.accountRow`, ruling 154): the label, the info
+/// button, whether the service's account is set up, and Open Settings….
+struct DeployAccountRow: View {
+
+    // MARK: - Stored properties
+
+    let destination: DeployTokenDestination
+
+    /// Every place the course deploys to, for the words behind the button.
+    let deployTypes: [String]
+
+    @State private var isShowingTheExplanation: Bool = false
+
+    @Environment(\.openSettings) private var openSettings
+
+    // MARK: - Computed properties
+
+    /// `DeployAccountWording.rowValue` from what is known now.
+    var accountValue: String? {
+        return DeployAccountWording.rowValue(
+            for: destination,
+            accountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
+        )
+    }
+
+    var explanation: String {
+        return DeployAccountWording.rowExplanation(for: destination, deployTypes: deployTypes)
+    }
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack {
+            Text(DeployAccountWording.rowLabel)
+            Button(DeployAccountWording.rowExplanationButton, systemImage: "info.circle") {
+                isShowingTheExplanation = true
+            }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("\(destination.rawValue)AccountExplain")
+            .popover(isPresented: $isShowingTheExplanation, arrowEdge: .bottom) {
+                ExplanationPopoverText(reason: explanation)
+            }
+            if let accountValue {
+                Text(accountValue)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("\(destination.rawValue)AccountValue")
+            }
+            Spacer()
+            Button(DeployTokenWording.openSettingsButton) {
+                SettingsPane.select(.deploying)
+                openSettings()
+            }
+            .accessibilityIdentifier("\(destination.rawValue)AccountOpenSettings")
         }
     }
 }

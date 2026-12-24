@@ -77,6 +77,21 @@ public class ReferenceCopierTests : IDisposable
         Assert.DoesNotContain(trail, line => line.Contains("could not keep a copy"));
     }
 
+    /// <summary>The name chosen for the live section's next website (#915) stays with it and is not in the copy. MUST FAIL with the file copied.</summary>
+    [Fact]
+    public void ANameWaitingForTheNextWebsiteIsNotInTheCopy()
+    {
+        var live = LiveCourse();
+        string sites = Path.Combine(live.DirectoryPath, ".cloudflare_sites");
+        Directory.CreateDirectory(sites);
+        File.WriteAllText(Path.Combine(sites, "section1.address.json"), """{"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}""");
+
+        ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        Assert.True(File.Exists(Path.Combine(sites, "section1.address.json")));
+        Assert.False(File.Exists(Path.Combine(Courses, "ICS3U-2025", ".cloudflare_sites", "section1.address.json")));
+    }
+
     [Fact]
     public void AFolderNameAlreadyTakenIsRefusedBeforeAnythingIsWritten()
     {

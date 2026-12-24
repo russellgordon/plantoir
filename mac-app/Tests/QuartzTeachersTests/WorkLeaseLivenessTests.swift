@@ -106,6 +106,11 @@ final class WorkLeaseLivenessTests: XCTestCase {
             if expect.keys.contains("assistant") {
                 XCTAssertEqual(WorkLeaseFiles.assistantLine(in: body), expect["assistant"] as? String, name)
             }
+            // #836: the seventh line, for a lease of the case's kind.
+            if let scheduled = expect["scheduled"] as? Bool {
+                let kind: String = try XCTUnwrap(item["kind"] as? String, name)
+                XCTAssertEqual(WorkLeaseFiles.isAScheduledDeploy(ofALeaseOfKind: kind, text: body), scheduled, name)
+            }
             // #835: the sixth line, for a lease of the case's kind.
             if expect.keys.contains("sections") {
                 let kind: String = item["kind"] as? String ?? "build"
@@ -328,7 +333,7 @@ final class WorkLeaseLivenessTests: XCTestCase {
     // MARK: - What a lease is written as
 
     /// The import's lease keeps its NAME (so an older Plantoir still reads
-    /// it) and is written in Windows' three lines plus the start.
+    /// it) and is written in the shared four lines, the start the last.
     func testTheImportLeaseIsWrittenInTheSharedShape() throws {
         ReferenceStaging.takeLease(for: "ICS4U-2025", inCoursesDirectory: coursesDirectoryURL)
         let lease: URL = ReferenceStaging.activityDirectory(inCoursesDirectory: coursesDirectoryURL)

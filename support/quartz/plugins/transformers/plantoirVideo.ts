@@ -19,9 +19,9 @@
 // youtube` / `external-embed vimeo` beside it, so anything that already
 // reads Quartz's class for a YouTube player still finds one.
 //
-// A vimeo.com address that is not one video (a showcase, a profile) stays
-// the picture it always was, and the build prints a `plantoir: note:` line
-// naming the page and line (videoEmbeds.notes.notAVideo). It reaches the
+// An address at YouTube or Vimeo that is not one video (a channel, a mistyped
+// address, a showcase, a profile) stays the picture it always was, and the
+// build prints a `plantoir: note:` line naming the page and line (videoEmbeds.notes.notAVideo). It reaches the
 // build's console only, not the Problems tab (#692 review, S4: accepted;
 // the page itself shows the broken picture, which is what a teacher sees
 // in a preview).
@@ -56,7 +56,7 @@ export const PlantoirVideo: QuartzTransformerPlugin = () => ({
           }
           if (player.notAVideo === true) {
             const line = node.position?.start.line ?? 0
-            console.log("plantoir: note: " + notAVideoNote(page, line, src))
+            console.log("plantoir: note: " + notAVideoNote(player.host, page, line, src))
             return
           }
           const alt = typeof node.properties.alt === "string" ? (node.properties.alt as string) : ""

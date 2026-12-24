@@ -31,8 +31,8 @@ internal static class DeployPicker
 
 /// <summary>
 /// #739 (the mac's #668) through the real window: what a teacher is told while
-/// choosing where a course deploys, and the first deploy's refusal over a
-/// missing Account ID — Open Settings… beside OK, and the line on the trail.
+/// choosing where a course deploys, and the banner and greyed Deploy of a
+/// course with no account (#1129).
 /// Every sentence is read from <c>contracts/app-rules.json</c> →
 /// <c>publishingDestinations</c>; the rules behind them are run case by case in
 /// <c>PublishingDestinationsContractTests</c>, so this proves only what a unit
@@ -40,9 +40,9 @@ internal static class DeployPicker
 /// and that the buttons are there and go where they say.
 /// </summary>
 /// <remarks>
-/// Nothing here deploys or schedules anything: the refusal happens before any
-/// launcher is started (that is the point of it), and Schedule a deploy is
-/// cancelled. This run's settings hold no Account ID (<c>--state-dir</c>).
+/// Nothing here deploys or schedules anything: Deploy is greyed, and Schedule a deploy is
+/// cancelled. This run's settings hold no Account ID (<c>--state-dir</c>);
+/// run it where no token is saved.
 /// </remarks>
 [Collection("drives the real app")]
 public class PublishingDestinationsUiTests
@@ -68,51 +68,34 @@ public class PublishingDestinationsUiTests
         EndToEnd.WriteCourse(coursesDir, OldCode, "Older than the other destinations", new[] { "Concepts" });
     }
 
-    /// <summary>The dialog's text, button by button, and the dialog itself.</summary>
-    private static (AutomationElement Dialog, string Said) RefusalAfterDeploy(DrivenApp app, string code)
-    {
-        app.SelectSection(code, 1);
-        app.Find("deployButton", "the Deploy button").AsButton().Invoke();
-        var dialog = MenuBar.Dialog(app, "Deploy");
-        return (dialog, string.Join(" | ", DrivenApp.TextsUnder(dialog)));
-    }
-
     /// <summary>
-    /// <c>deployWithoutAnAccountID.cases[0]</c>: a course on the new-course
-    /// default with no Account ID is refused at Deploy, the refusal offers
-    /// Open Settings… beside OK, that button opens Settings on Deploying, and
-    /// the trail says so by kind — the case's own line, under the course and
-    /// section.
+    /// With no Account ID, Deploy is greyed and a banner says what is needed;
+    /// Open Settings… opens Settings on Deploying, and no dialog opens (#1129).
+    /// With no token saved either, the banner asks for both.
     /// </summary>
     [UiFact]
-    public void TheDeployRefusalForAMissingIdOffersOpenSettingsAndIsOnTheTrail()
+    public void AMissingAccountGreysDeployAndTheBannerOpensSettings()
     {
-        var c = Block["deployWithoutAnAccountID"]!["cases"]!.AsArray()
-            .Single(item => item!["accountID"]!.ToString() == ""
-                            && item["destinations"]!.AsArray().Select(d => d!.ToString()).SequenceEqual(new[] { "cloudflare_pages" }))!;
-        Assert.True(c["expectOpenSettings"]!.GetValue<bool>(), "the case this test reads no longer offers Open Settings…");
-
         using var app = new DrivenApp(ThreeCourses);
-        var (dialog, said) = RefusalAfterDeploy(app, CloudflareCode);
-        Assert.Contains(c["expectRefusalStartsWith"]!.ToString(), said);
+        app.SelectSection(CloudflareCode, 1);
+        // Until the token store has answered, the banner asks for the Account ID alone.
+        string title = EndToEnd.Contract("shared-rules.json")["deployTokens"]!["deployGreyed"]!["banners"]!["accountAndTokenMissing"]![0]!.ToString();
+        string said = "";
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            var banner = app.FindOrNull("deployAccountNeedNotice", TimeSpan.FromSeconds(1));
+            said = banner is null ? "nothing" : string.Join(" | ", DrivenApp.TextsUnder(banner));
+            return said.Contains(title);
+        }, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result, $"the banner never said \"{title}\"; it said {said}");
+        Assert.False(app.Find("deployButton", "the Deploy button").IsEnabled);
 
-        var openSettings = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))
-                           ?? throw new Xunit.Sdk.XunitException($"the refusal offered no Open Settings…; it said {said}");
-        Assert.Equal("Open Settings…", openSettings.Name);
-        Assert.Equal("OK", dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.Name);
-
-        string line = $"{CloudflareCode}/1 · {c["expectTrailLine"]}";
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(5)).Result,
-                    $"the trail never said \"{line}\"");
-
-        openSettings.AsButton().Invoke();
+        app.Find("deployAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         var deploying = settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsDeploying"))!;
         Assert.True(Retry.WhileFalse(() => deploying.Patterns.SelectionItem.Pattern.IsSelected.Value,
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                     "Open Settings… did not open on Deploying");
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result,
-                    "the refusal stayed up after Open Settings…");
+        Assert.Null(app.OpenDialog());
         settings.AsWindow().Close();
         Thread.Sleep(500);
     }

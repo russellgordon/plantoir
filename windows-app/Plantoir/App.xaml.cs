@@ -148,6 +148,9 @@ public partial class App : Application
         if (Plantoir.Core.Scripting.StdioState.Describe(Plantoir.Core.Scripting.StdioState.FileTypeOf) is { } redirected)
             LogDiagnostic(redirected);
 
+        // The windows opened below read what the token store says (#1129).
+        Plantoir.Core.Models.DeployTokenStates.AskTheRealLauncher();
+
         // #1084: judged before this run's own opened line; never under a test's --state-dir.
         if (string.IsNullOrEmpty(stateDir)) PendingReportOffer = Plantoir.Core.Scripting.EndedByItself.JudgeAtLaunch();
         Plantoir.Core.Scripting.ActivityTrail.NoteLaunch();
@@ -216,6 +219,16 @@ public partial class App : Application
             Settings = new AppSettings();
             AppSettings.Current = Settings;
         }
+
+        // A token known not to work is remembered across a quit (ruling 209),
+        // so Deploy is grey from the first window. Written on this thread only.
+        var settingsThread = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        DeployTokenStates.Shared.RememberIn(new KeptTokenStates(() => Settings, write =>
+        {
+            if (settingsThread.HasThreadAccess) write();
+            else settingsThread.TryEnqueue(() => write());
+        }));
+        AppSettings.CloudflareAccountIdStored += DeployTokenStates.Shared.AccountIdChanged;
 
         Settings.FrontmostWorkingFolder = FrontmostWorkingFolder;
         BackupSpaceNews.Listen(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());

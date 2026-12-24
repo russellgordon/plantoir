@@ -55,20 +55,43 @@ public static class SectionButtons
     }
 
     /// <summary>
-    /// The Deploy button: not while a deploy of the section is under way, a
-    /// build elsewhere runs, or the greyed reason holds (a rename counts as a
-    /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>), or while this
-    /// app saves a copy of the course (<paramref name="copying"/>, 873-9d3, the
-    /// mac's <c>deployIsAvailable</c> 588), which adds no reason (ruling 7).
-    /// Nor while a folder the course deploys to cannot be used
-    /// (<paramref name="deployFoldersAreUsable"/>, #986), said last, as on the mac.
+    /// Why Deploy is greyed while another program holds the course (#828):
+    /// <c>shared-rules.json</c> → <c>returningToASectionMidDeploy.heldElsewhere.help</c>.
+    /// The whole course: what a lease declines on Windows is the whole course until #868.
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true)
+    public static string DeployIsHeldElsewhere(string courseCode) =>
+        $"{courseCode} is being previewed or deployed somewhere else on this computer, "
+        + "by an assistant working from another app, another copy of Plantoir, or a scheduled deploy that is running now. "
+        + "Deploy will be available again once that preview is stopped or that deploy has finished.";
+
+    /// <summary>
+    /// The Deploy button: not while a deploy of the section is under way,
+    /// another program holds the course so that a press would be refused
+    /// (<paramref name="heldElsewhere"/>, #828), or the greyed reason holds (a
+    /// rename counts as a copy being zipped, the mac's
+    /// <c>deployButtonIsEnabled</c>), or while this app saves a copy of the
+    /// course (<paramref name="copying"/>, 873-9d3, the mac's
+    /// <c>deployIsAvailable</c> 588), which adds no reason (ruling 7), and nor
+    /// does one another program saves. Nor while a folder the course deploys to
+    /// cannot be used (<paramref name="deployFoldersAreUsable"/>, #986), then an
+    /// account or a token (<paramref name="accountNeed"/>, #1129), said last, in
+    /// the order of the mac's <c>deployHelp</c>. This app's own
+    /// assistant is none of the programs the contract's sentence names, so its
+    /// work keeps the sentence Preview gives.
+    /// </summary>
+    public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true, DeployAccountNeed? accountNeed = null)
     {
-        string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
-        string? noFolder = deployFoldersAreUsable ? null : CourseSettingsWording.DeployFolderGone;
-        return new Look(!deployUnderWay && !building && !copying && greyed is null && noFolder is null,
-            greyed ?? (building ? BuildingElsewhere(courseCode) : noFolder ?? DeployOrdinaryHelp),
-            greyed ?? (building ? "" : noFolder ?? ""));
+        string? held = heldElsewhere switch
+        {
+            DeployHold.AnotherProgram => DeployIsHeldElsewhere(courseCode),
+            DeployHold.ThisAppsAssistant => BuildingElsewhere(courseCode),
+            _ => null,
+        };
+        string? reason = GreyedReason(notReady, renamingAFolder, heldReason)
+                         ?? held
+                         ?? (deployFoldersAreUsable ? accountNeed?.Title : CourseSettingsWording.DeployFolderGone);
+        return new Look(!deployUnderWay && heldElsewhere == DeployHold.Nothing && !copying && reason is null,
+            reason ?? DeployOrdinaryHelp,
+            reason ?? "");
     }
 }

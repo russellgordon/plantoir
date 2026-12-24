@@ -20,7 +20,9 @@ extension SectionDetailView {
     /// The notice, when there is one.
     @ViewBuilder
     var deployTokenEndNotice: some View {
-        if let sentence = deployTokenEndWarning {
+        // Not under a banner that already sends the teacher to the same place
+        // about the same service.
+        if let sentence = deployTokenEndWarning, deployAccountNeed?.destination != .cloudflare {
             DeployTokenEndNoticeView(sentence: sentence) {
                 SettingsPane.select(.deploying)
                 openSettings()

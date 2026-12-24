@@ -117,8 +117,7 @@ public class SectionProblemsContractTests
     {
         var problems = Section();
         var rule = problems["rowState"]!;
-        // A kind this app has no label for yet (#674's Science simulation,
-        // owed by #936) is held open by name in every list here that names it.
+        // A kind this app has no label for yet is held open by name in every list here that names it.
         var heldKinds = HeldKinds();
         Assert.Equal(rule["clearsAcrossSections"]!.AsArray().Select(k => k!.ToString()).Where(k => !heldKinds.Contains(k)).ToHashSet(),
                      SectionProblemsRules.ClearsAcrossSections.ToHashSet());
@@ -148,9 +147,9 @@ public class SectionProblemsContractTests
         var all = Section()["kinds"]!.AsArray();
         var heldKinds = HeldKinds();
         var kinds = all.Where(k => !heldKinds.Contains(k!["kind"]!.ToString())).ToList();
-        // Sixteen kinds this app has, whatever is held: a held kind cannot
+        // Seventeen kinds this app has, whatever is held: a held kind cannot
         // take a real one's place in the count.
-        Assert.Equal(16, kinds.Count);
+        Assert.Equal(17, kinds.Count);
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["label"]!.ToString()),
                      SectionProblemsWording.KindLabels.ToDictionary(p => p.Key, p => p.Value));
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["scope"]!.ToString()),

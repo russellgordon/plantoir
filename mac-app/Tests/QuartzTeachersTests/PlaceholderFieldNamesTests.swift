@@ -124,8 +124,8 @@ final class PlaceholderFieldNamesTests: XCTestCase {
         let choice: PublishingChoiceView = PublishingChoiceView(
             deployTarget: .constant("local_folder"),
             deployFolderPath: .constant(""),
-            cloudflareAccountID: "",
-            additionalDeployTargets: .constant([])
+            additionalDeployTargets: .constant([]),
+            showsTheAccountRow: true
         )
         let read: AccessibilityTree = try tree(of: Form { choice })
         assertEveryControlIsNamedOnce(in: read)
@@ -196,7 +196,7 @@ final class PlaceholderFieldNamesTests: XCTestCase {
     /// (named before #1012; pinned).
     func testTheCloudflareAccountFieldIsNamed() throws {
         let read: AccessibilityTree = try tree(of: DeployingSettingsView())
-        assertField("cloudflareAccountField", in: read, isNamed: "Cloudflare Account ID")
+        assertField("cloudflareAccountField", in: read, isNamed: "Account ID")
     }
 
     // MARK: - The console

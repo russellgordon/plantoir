@@ -391,7 +391,7 @@
   "openSettings": {
    "label": "Open Settings\u2026",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
+    "say": "shared-rules#deployTokens.words.openSettingsButton"
    },
    "windows": null
   },
@@ -1539,11 +1539,13 @@
    "windows": null
   },
   "deployingPartAccountIDNotSetYet": {
-   "label": "Not set yet",
+   "label": "Not set up",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+    "say": "shared-rules#deployTokens.accountRow.notSetUp"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.accountRow.notSetUp"
+   }
   },
   "plantoirSettingsDeployingPane": {
    "label": "Deploying",
@@ -1557,66 +1559,84 @@
    "mac": {
     "say": "shared-rules#deployTokens.words.sectionHeaderNetlify"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.sectionHeaderNetlify"
+   }
   },
   "deployTokensChangeToken": {
    "label": "Change Token…",
    "mac": {
     "say": "shared-rules#deployTokens.words.changeButton"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.changeButton"
+   }
   },
   "deployTokensRemoveToken": {
    "label": "Remove Token",
    "mac": {
     "say": "shared-rules#deployTokens.words.removeButton"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.removeButton"
+   }
   },
   "deployTokensCheckAgain": {
    "label": "Check Again",
    "mac": {
     "say": "shared-rules#deployTokens.words.checkAgainButton"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.checkAgainButton"
+   }
   },
   "deployTokensCheckAndSave": {
-   "label": "Check and Save",
+   "label": "Save",
    "mac": {
     "say": "shared-rules#deployTokens.words.changeConfirm"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.changeConfirm"
+   }
   },
   "deployTokensKeepMyOldToken": {
    "label": "Cancel",
    "mac": {
     "say": "shared-rules#deployTokens.words.cancelButton"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.cancelButton"
+   }
   },
   "deployTokensUseTheNewToken": {
    "label": "Use the New Token",
    "mac": {
     "say": "shared-rules#deployTokens.words.useNewToken"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.useNewToken"
+   }
   },
   "deployTokensRemoveConfirm": {
    "label": "Remove",
    "mac": {
     "say": "shared-rules#deployTokens.words.removeConfirm"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.removeConfirm"
+   }
   },
   "deployTokenEndOpenSettings": {
    "label": "Open Settings…",
    "mac": {
     "say": "shared-rules#deployTokens.words.openSettingsButton"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#deployTokens.words.openSettingsButton"
+   }
   },
   "plantoirSettingsCloudflareAccountID": {
-   "label": "Cloudflare Account ID",
+   "label": "Account ID",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
@@ -1648,14 +1668,18 @@
    "mac": {
     "say": "app-rules#credentialRequests.requests[1].fieldLabel"
    },
-   "windows": null
+   "windows": {
+    "say": "app-rules#credentialRequests.requests[1].fieldLabel"
+   }
   },
   "connectToCloudflareSheetLink": {
    "label": "Open Cloudflare\u2019s API tokens page",
    "mac": {
     "say": "app-rules#credentialRequests.requests[1].linkTitle"
    },
-   "windows": null
+   "windows": {
+    "say": "app-rules#credentialRequests.requests[1].linkTitle"
+   }
   },
   "connectToNetlifySheetTitle": {
    "label": "Connect to Netlify",
@@ -1669,14 +1693,18 @@
    "mac": {
     "say": "app-rules#credentialRequests.requests[0].fieldLabel"
    },
-   "windows": null
+   "windows": {
+    "say": "app-rules#credentialRequests.requests[0].fieldLabel"
+   }
   },
   "connectToNetlifySheetLink": {
    "label": "Open Netlify\u2019s access tokens page",
    "mac": {
     "say": "app-rules#credentialRequests.requests[0].linkTitle"
    },
-   "windows": null
+   "windows": {
+    "say": "app-rules#credentialRequests.requests[0].linkTitle"
+   }
   },
   "accountIDHelpSheetTitle": {
    "label": "Where to find your Account ID",
@@ -2331,7 +2359,10 @@
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[15].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Science simulation",
+    "say": "shared-rules#sectionProblems.kinds[15].label"
+   }
   },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",

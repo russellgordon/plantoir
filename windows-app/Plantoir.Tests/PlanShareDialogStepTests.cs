@@ -91,7 +91,7 @@ public sealed class PlanShareDialogStepTests
     public void ACoursesRowWearsTheWarningOfPlansStillOpen()
     {
         string pane = AppSource("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible", pane);
+        Assert.Contains("WarningVisibility => PlansStillOpen is not null ? Visibility.Visible", pane);
         Assert.Equal(2, Regex.Matches(pane, @"row\.PlansStillOpen = ").Count);
         Assert.Contains("PlanShareWatcher.Shared.Changed += RowWorkChanged;", AppSource("MainWindow.xaml.cs"));
         Assert.Contains("PlanShareWatcher.Shared.Changed -= RowWorkChanged;", AppSource("MainWindow.xaml.cs"));

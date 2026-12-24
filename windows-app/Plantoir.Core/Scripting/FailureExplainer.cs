@@ -10,6 +10,8 @@ public static class FailureExplainer
     public static string? Explanation(string output) =>
         PlansPutBackExplanation(output)
         ?? ReferenceCourseExplanation(output)
+        ?? KeptDownloadsStopExplanation(output)
+        ?? FollowLimitStopExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
         ?? AddressIsAnotherPreviewsExplanation(output)
         ?? SectionDeployRefusalOf(output)?.Sentence
@@ -20,8 +22,10 @@ public static class FailureExplainer
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
         ?? ConnectionExplanation(output)
+        ?? AccountNeededPartWayExplanation(output)
         ?? TokenRefusedExplanation(output)
         ?? SavedTokenUnheardExplanation(output)
+        ?? TokenNotSavedExplanation(output)
         ?? FolderAccessExplanation(output)
         ?? UnreadableFrontPageExplanation(output)
         ?? MissingFrontPageExplanation(output)
@@ -74,6 +78,65 @@ public static class FailureExplainer
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// The words every first line of a build's stop for a file its pages use
+    /// and that could not be downloaded carries, whatever the reason (#936,
+    /// the mac's #674): <c>shared-rules.json</c> →
+    /// <c>keptDownloads.stop.markerWords</c> and <c>markerWordsAlso</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KeptDownloadsStopMarkers = new[] { "was not built: ", "that its pages use" };
+
+    /// <summary>
+    /// Such a stop explained (<c>keptDownloads.stop.explained</c>): the build's
+    /// first line LIFTED, then which page uses what, from the lines indented
+    /// under it. Asked early, because a warning printed above the stop can
+    /// carry words a broader matcher below would read.
+    /// </summary>
+    private static string? KeptDownloadsStopExplanation(string output)
+    {
+        string[] lines = output.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        for (int index = 0; index < lines.Length; index++)
+        {
+            string line = lines[index];
+            if (!KeptDownloadsStopMarkers.All(marker => line.Contains(marker, StringComparison.Ordinal))) continue;
+            var items = new List<string>();
+            for (int next = index + 1; next < lines.Length && lines[next].StartsWith("   ", StringComparison.Ordinal); next++)
+            {
+                string item = lines[next].Trim();
+                if (item.Length == 0) break;
+                items.Add(item);
+            }
+            string first = LiftedLine(line);
+            return items.Count == 0 ? first : $"{first} Not downloaded yet: {string.Join("; ", items)}.";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The words both forms of the build's stop at the follow limit carry (the
+    /// mac's #901): <c>siteFiles.words</c> → <c>followLimitStopped</c> and
+    /// <c>followLimitStoppedPreview</c>. The website builder's own error line
+    /// above them does not carry them.
+    /// </summary>
+    public const string FollowLimitStopMarker =
+        "of the course's own web pages and stylesheets, which is more than the website builder reads";
+
+    /// <summary>That stop, the build's own sentence LIFTED from between the builder's error and the exit status.</summary>
+    private static string? FollowLimitStopExplanation(string output)
+    {
+        foreach (string line in output.Replace("\r", "").Split('\n'))
+            if (line.Contains(FollowLimitStopMarker, StringComparison.Ordinal)) return LiftedLine(line);
+        return null;
+    }
+
+    /// <summary>A printed line as a sentence: everything before its first ASCII letter or digit taken off (the mac's <c>liftedSentence</c>).</summary>
+    private static string LiftedLine(string line)
+    {
+        int start = 0;
+        while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;
+        return line[start..].Trim();
     }
 
     /// <summary>
@@ -345,6 +408,16 @@ public static class FailureExplainer
     public const string SavedTokenUnheardMarker = "to check the saved token, so this section was not deployed there";
 
     /// <summary>
+    /// A deploy the teacher was watching stopped for a token or the Account ID
+    /// instead of asking (<c>deployTokens.partWay</c>, #1129). Lifted and
+    /// joined, and before the refusal that led to it: this says what to do.
+    /// </summary>
+    private static string? AccountNeededPartWayExplanation(string output) =>
+        Models.DeployAccountWording.PartWayNeeds
+            .Select(need => LiftedAndJoinedSentence(Models.DeployAccountWording.PartWayFirstLine.Replace("{need}", need), output))
+            .FirstOrDefault(sentence => sentence is not null);
+
+    /// <summary>
     /// Cloudflare refused the token the teacher pasted (<c>app-rules.json</c> →
     /// <c>failureExplanations.cases</c> 11 and 12). LIFTED and joined: the
     /// launcher's two lines already are the sentence a teacher acts on.
@@ -362,6 +435,17 @@ public static class FailureExplainer
     /// </summary>
     private static string? SavedTokenUnheardExplanation(string output) =>
         LiftedAndJoinedSentence(SavedTokenUnheardMarker, output);
+
+    /// <summary>
+    /// The end both launchers give the first line of every refusal to save a
+    /// token pasted at a deploy (<c>deployTokens.deployTimeRefusals</c>, #696,
+    /// #921). The mac's <c>FailureExplainer.tokenNotSavedMarker</c>.
+    /// </summary>
+    public const string TokenNotSavedMarker = "saved as your token";
+
+    /// <summary>A pasted token was not saved, and why (cases 23 and 24). Lifted and joined like the two above.</summary>
+    private static string? TokenNotSavedExplanation(string output) =>
+        LiftedAndJoinedSentence(TokenNotSavedMarker, output);
 
     /// <summary>
     /// The first line carrying <paramref name="marker"/>, with everything

@@ -43,6 +43,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             now: Date(),
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens,
             workspaceURL: workspaceURL
         )
     }
@@ -177,6 +178,7 @@ struct ScheduleDeploySheet: View {
         when: Date,
         now: Date,
         cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown,
         workspaceURL: URL
     ) -> (plan: ScheduledDeployPlan?, unreadable: String?) {
         let saved: Course
@@ -194,6 +196,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             now: now,
             cloudflareAccountID: cloudflareAccountID,
+            tokens: tokens,
             inWorkingFolder: workspaceURL
         )
         return (plan: plan, unreadable: nil)
@@ -220,6 +223,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             workspaceURL: workspaceURL,
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens,
             actionKey: actionKey
         ) {
             failure = problem
@@ -250,6 +254,7 @@ struct ScheduleDeploySheet: View {
         when: Date,
         workspaceURL: URL,
         cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown,
         actionKey: String,
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
@@ -268,6 +273,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             now: Date(),
             cloudflareAccountID: cloudflareAccountID,
+            tokens: tokens,
             inWorkingFolder: workspaceURL
         )
         if let problem = plan.problem {

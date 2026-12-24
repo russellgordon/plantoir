@@ -629,6 +629,28 @@ public static class ActivityTrail
         /// address the site answers at now — the address can change.
         /// </summary>
         CloudflareProjectMadeAgain,
+
+        /// <summary>
+        /// A build left course files off its site because no page students can
+        /// see uses them, or was stopped at the follow limit (#901, Windows
+        /// #1157): the counts of the build's PLANTOIR_SITE_FILES: line, read by
+        /// <see cref="Plantoir.Core.Models.SiteFilesReport"/>. Never a file's name.
+        /// </summary>
+        SiteLeavesOffFilesNoPublishedPageUses,
+        /// <summary>
+        /// The end date of the teacher's Cloudflare token the app keeps has
+        /// changed (#921, mac #696): the date, or that there is none, and what
+        /// read it (<c>deployTokens.trail</c>). Never the token.
+        /// </summary>
+        CloudflareTokenEndDateLearned,
+        /// <summary>A deploy token was added or changed in Settings (#921): the service, and how many class websites it cannot reach. Never the token.</summary>
+        DeployTokenChangedInSettings,
+        /// <summary>A deploy token was removed in Settings (#921): the service.</summary>
+        DeployTokenRemovedInSettings,
+        /// <summary>A pasted deploy token was not saved (#921): the service and the problem's key.</summary>
+        DeployTokenChangeRefusedInSettings,
+        /// <summary>The old deploy token was kept (#921), because the new one cannot reach some class websites: the service and how many.</summary>
+        OldDeployTokenKeptInSettings,
         /// <summary>
         /// Keep a Copy for Reference… made a reference course (#241): the
         /// folder it was given, the code and year it shows, how many sections,
@@ -817,8 +839,8 @@ public static class ActivityTrail
         /// because the Cloudflare Account ID is missing or not a whole ID (#739,
         /// the mac's #668): by KIND, never the ID
         /// (<see cref="Plantoir.Core.Models.PublishingDestinations.AccountIdRefusalTrailLine"/>).
-        /// Since a new course starts on Cloudflare Pages, this is the refusal
-        /// every new teacher meets at their first deploy. A windowless MCP
+        /// Since #1129 the button is greyed instead, so the line is written only
+        /// for the in-app assistant, or an answer that changed at the press. A windowless MCP
         /// deploy refuses with the same sentence and writes no line.
         /// </summary>
         DeployRefusedForTheCloudflareAccountId,
@@ -876,6 +898,17 @@ public static class ActivityTrail
         /// reader and by the scheduled publish's log reader. Never a page's words.
         /// </summary>
         MyProgressPageBuilt,
+
+        /// <summary>
+        /// A build downloaded something its pages use for the first time (a
+        /// PhET simulation; #936, the mac's #674): how many, how large and how
+        /// long. Read from <c>PLANTOIR_DOWNLOADED:</c> by
+        /// <c>KeptDownloadsReport</c>. Never a page's name.
+        /// </summary>
+        FilesForTheSiteDownloaded,
+
+        /// <summary>A build stopped because such a download could not be had, and why. Same line, same reader.</summary>
+        FilesForTheSiteCouldNotBeDownloaded,
 
         // ---- Obsidian's add-ons for diagrams and graphs (#581; the mac's #495) ----
         /// <summary>
@@ -1198,6 +1231,12 @@ public static class ActivityTrail
         Event.PreviewCouldNotStart => "preview could not start",
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
+        Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
+        Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
+        Event.DeployTokenChangedInSettings => "deploy token changed in Settings",
+        Event.DeployTokenRemovedInSettings => "deploy token removed in Settings",
+        Event.DeployTokenChangeRefusedInSettings => "deploy token change refused in Settings",
+        Event.OldDeployTokenKeptInSettings => "old deploy token kept in Settings",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
         Event.CourseCreatedForReference => "course created for reference",
@@ -1248,6 +1287,8 @@ public static class ActivityTrail
         Event.PreviewStartedAtThePageLastViewed => "preview started at the page last viewed",
         Event.PreviewStartPageChosenInSettings => "preview start page chosen in Settings",
         Event.MyProgressPageBuilt => "my progress page built",
+        Event.FilesForTheSiteDownloaded => "files for the site downloaded",
+        Event.FilesForTheSiteCouldNotBeDownloaded => "files for the site could not be downloaded",
         Event.ObsidianAddOnsOffered => "obsidian add-ons offered",
         Event.ObsidianAddOnsAdded => "obsidian add-ons added",
         Event.ObsidianReopenedForAddOns => "obsidian reopened for add-ons",

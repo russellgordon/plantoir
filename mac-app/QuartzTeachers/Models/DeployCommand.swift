@@ -23,6 +23,10 @@ enum DeployCommand {
     /// The launcher in the teacher's working folder.
     static let scriptName: String = "deploy.sh"
 
+    /// Told to a deploy the teacher is watching (#1129): never ask for an
+    /// account or a token (`deployTokens.partWay.flag`).
+    static let accountsFromSettingsFlag: String = "--accounts-from-settings"
+
     // MARK: - Functions
 
     /// The arguments for one section's deploy, to one destination.
@@ -51,6 +55,7 @@ enum DeployCommand {
         destination: CourseConfiguration.DeployDestination,
         cloudflareAccountID: String,
         unattended: Bool = false,
+        accountsFromSettings: Bool = false,
         keepReplacedIn: URL? = nil,
         reportFile: URL? = nil
     ) -> [String] {
@@ -60,6 +65,12 @@ enum DeployCommand {
         // today but is still being run by nobody.
         if unattended {
             arguments.append("--non-interactive")
+        }
+        // A token or an Account ID is added in Settings only, so a deploy the
+        // teacher is watching is never stopped part-way to ask for one
+        // (#1129; `deployTokens.partWay`). A folder needs neither.
+        if accountsFromSettings && destination.type != "local_folder" {
+            arguments.append(accountsFromSettingsFlag)
         }
         // Where a rebuild the deploy makes for itself (for this
         // destination's address, or of an older Plantoir's site) writes what

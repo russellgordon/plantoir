@@ -44,6 +44,10 @@ struct CredentialRequestSheet: View {
     var isBusy: Bool = false
     var busyMessage: String = ""
 
+    /// Whether what was typed stays in the box once it is sent: Settings
+    /// ends a token that could not be checked with "choose Save again".
+    var keepsTheAnswer: Bool = false
+
     /// The Help page a Help button at the foot of the sheet opens, or nil
     /// for none (#696, the plan's #839 P5 button on the settings sheet).
     var helpAnchor: String? = nil
@@ -244,6 +248,8 @@ struct CredentialRequestSheet: View {
             return
         }
         onSend(tidiedAnswer)
-        answer = ""
+        if !keepsTheAnswer {
+            answer = ""
+        }
     }
 }

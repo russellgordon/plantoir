@@ -141,7 +141,7 @@
      "steps": [
       "Make a free Cloudflare account",
       "In Cloudflare, create an API token with the one permission the token sheet names; copy your Account ID",
-      "Plantoir > Settings > Deploying: paste the Cloudflare Account ID (once, for every course); without it a deploy is refused with Cannot Deploy Yet and Open Settings…",
+      "Plantoir > Settings > Deploying: paste the Cloudflare Account ID (once, for every course); without it Deploy is grey and a banner says so, with Open Settings…",
       "Course Settings > Deploying: Deploy to: Cloudflare Pages (a new course's default); Save",
       "Select the section and Deploy; paste the API token when the sheet asks (first deploy only); give your surname if asked (link site-address); Cloudflare asks for no site name",
       "The result says your website is live, with the address as a link; give that address to your class"
@@ -1302,7 +1302,7 @@
       "Classes > Re-date Classes… moves EVERY class in the section onto the class dates on file, in order; nothing is chosen",
       "Check the plan before you agree",
       "To put new classes in front of planned ones, use Make Room for Classes… instead (link make-room)",
-      "At the start of a new year, Classes > Roll Over… re-dates the same way and also settles the website: keep the old address, or start a new one; it asks only when the section has a website, and not when a new website would get the address the section's website already has (a Cloudflare website started earlier the same calendar year)",
+      "At the start of a new year, Classes > Roll Over… re-dates the same way and also settles the website: keep the old address, or start a new one; it asks only when the section has a website, and a new Cloudflare address asks for a short word when one was started earlier the same calendar year",
       "Preview, then deploy"
      ],
      "pictures": [

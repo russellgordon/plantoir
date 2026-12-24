@@ -148,6 +148,19 @@ enum PreviewLeases {
         return ports
     }
 
+    /// Whether this app holds a preview of the section, in any window
+    /// (#1089): still being built, or open.
+    static func isHeld(folderPath: String, courseCode: String, sectionNumber: Int) -> Bool {
+        for lease in active {
+            if lease.courseCode == courseCode
+                && lease.sectionNumber == sectionNumber
+                && FolderIdentity.isSameFolder(lease.folderPath, folderPath) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Returns a lease when its preview stops, whatever the reason.
     static func release(_ lease: Lease) {
         var remaining: [Lease] = []

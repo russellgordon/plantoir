@@ -154,9 +154,9 @@ struct SectionDetailView: View {
         case refusal(title: String, sentence: String)
         case todaysClass(TodaysClassOnTheFrontPage.Offer)
         /// Informational, OK the default, with Show in Finder beside it
-        /// (#899 U3c, Russell's rulings of 2026-11-20, night): Yes to
-        /// today's class went in, and what the front page held a moment
-        /// before is kept in the named hidden file, `keptFiles`.
+        /// when there is a page to show (#1068): Yes to today's class went
+        /// in as another program saved the front page, whose version is kept
+        /// beside it in `keptFiles`, or in none when both were the same.
         case notice(title: String, sentence: String, keptFiles: [URL])
     }
 
@@ -393,7 +393,8 @@ struct SectionDetailView: View {
                 || workspace.isBeingUndone(course.code, section: sectionNumber),
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere,
-            deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
+            deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
+            accountNeed: deployAccountNeed
         )
     }
 
@@ -488,7 +489,8 @@ struct SectionDetailView: View {
         heldElsewhere: Bool,
         courseCode: String,
         heldSection: Int? = nil,
-        deployFoldersAreUsable: Bool = true
+        deployFoldersAreUsable: Bool = true,
+        accountNeed: DeployAccountNeed? = nil
     ) -> String {
         if let folderReadinessReason {
             return folderReadinessReason
@@ -501,6 +503,9 @@ struct SectionDetailView: View {
         }
         if !deployFoldersAreUsable {
             return CourseSettingsWording.deployFolderGone
+        }
+        if let accountNeed {
+            return accountNeed.title
         }
         return SectionDetailView.deployOrdinaryHelp
     }
@@ -588,12 +593,13 @@ struct SectionDetailView: View {
         isBeingCopied: Bool,
         folderIsGettingReady: Bool,
         heldElsewhere: Bool,
-        deployFoldersAreUsable: Bool
+        deployFoldersAreUsable: Bool,
+        accountNeed: DeployAccountNeed? = nil
     ) -> Bool {
         if deployIsUnderWay(run: run, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
             return false
         }
-        if heldElsewhere || !deployFoldersAreUsable {
+        if heldElsewhere || !deployFoldersAreUsable || accountNeed != nil {
             return false
         }
         return !(isBeingCopied || folderIsGettingReady)
@@ -675,12 +681,19 @@ struct SectionDetailView: View {
                     dismiss: dismissScheduledPublishNotice
                 )
             }
+            // The next scheduled deploy will take longer, because Plantoir
+            // was updated (#836).
+            longerScheduledDeployNotice
             // While this section's deployed folder is open in the browser,
             // with Stop (#850).
             deployedFolderNotice
             // The Cloudflare token ends in under 30 days, or has ended
             // (#696), from the date Plantoir last read.
             deployTokenEndNotice
+            // An account or a token is missing, so Deploy is greyed; and the
+            // section's custom domain cannot be one (#1129).
+            deployAccountNeedNotice
+            customAddressNotValidNotice
             // What the last build found: new problems, and links to pages
             // students cannot see (#991).
             findingsBand
@@ -905,7 +918,8 @@ struct SectionDetailView: View {
                         heldElsewhere: courseIsHeldElsewhere,
                         courseCode: course.code,
                         heldSection: sectionHeldElsewhere,
-                        deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
+                        deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
+                        accountNeed: deployAccountNeed
                     ))
                     // The same sentence for VoiceOver while another program
                     // holds the course or this section (#729, #835);
@@ -1111,32 +1125,22 @@ struct SectionDetailView: View {
                     // OK is the default, on the trailing side: the alert is
                     // informational, and closing it is what most teachers
                     // want. Show in Finder closes it too and shows the kept
-                    // file selected in its folder, which Finder does for a
-                    // hidden file without showing hidden files (measured
-                    // 2026-11-20, night; the HIG's Alerts page, read then).
+                    // page selected in its folder; it is there only when a
+                    // page was kept (#1068).
                     Button("OK") { }
                         .keyboardShortcut(.defaultAction)
-                    Button(FrontPageWording.showKept) {
-                        FolderActions.showInFinder(files: keptFiles)
+                    if !keptFiles.isEmpty {
+                        Button(FrontPageWording.showKept) {
+                            FolderActions.showInFinder(files: keptFiles)
+                        }
                     }
                 }
             } message: {
                 Text(previewAlertMessage)
             }
             .alert("Cannot Deploy Yet", isPresented: deployRefusalBinding) {
-                // The Account ID is put right in Settings, so the refusal that
-                // names it offers the way there (#668) — the refusal every new
-                // course meets at its first deploy now that Cloudflare Pages is
-                // the default. OK stays the default button.
-                if PublishingDestinations.deployRefusalOpensSettings(
-                    refusal: deployRefusal ?? "", cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-                ) {
-                    Button("Open Settings…") {
-                        deployRefusal = nil
-                        SettingsPane.select(.deploying)
-                        openSettings()
-                    }
-                }
+                // Never for a missing account or token (#1129): Deploy is
+                // greyed for those, and the banner says why.
                 Button("OK") {
                     deployRefusal = nil
                 }
@@ -1445,10 +1449,15 @@ struct SectionDetailView: View {
     /// Static only, and handed the SAVED settings (#335): the instance
     /// property that read the window's copy was deleted so nothing can reach
     /// the unsaved edits by it again.
-    static func deployRefusalReason(configuration: CourseConfiguration, cloudflareAccountID: String) -> String? {
+    static func deployRefusalReason(
+        configuration: CourseConfiguration,
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
+    ) -> String? {
         return MultiDestinationDeployRunner.refusalReason(
             destinations: configuration.allDeployDestinations,
-            cloudflareAccountID: cloudflareAccountID
+            cloudflareAccountID: cloudflareAccountID,
+            tokens: tokens
         )
     }
 
@@ -1744,18 +1753,16 @@ struct SectionDetailView: View {
         )
         ActivityTrail.note(line.event, line.what, course: course.code, section: sectionNumber)
         switch outcome {
-        case .shown, .shownKeepingWhatItHeld:
-            if case .shownKeepingWhatItHeld(_, let shown, let keptOriginals, let folder) = outcome {
-                // One alert naming the kept file (Russell's ruling of
-                // 2026-11-20, night), shown once the question has gone.
-                var keptFiles: [URL] = []
-                for name in keptOriginals {
-                    keptFiles.append(folder.appendingPathComponent(name))
-                }
+        case .shown, .shownOverAnotherChange:
+            if case .shownOverAnotherChange(_, let shown, let landing) = outcome {
+                // Shown once the question has gone (#1068).
                 frontPageKept = .notice(
-                    title: FrontPageWording.keptTitle(class: shown),
-                    sentence: FrontPageWording.kept(keptOriginals),
-                    keptFiles: keptFiles
+                    title: FrontPageWording.anotherChangeTitle(noun: offer.noun.singular),
+                    sentence: FrontPageWording.anotherChangeMessage(
+                        class: shown, course: course.displayCode, section: sectionNumber,
+                        namesKept: landing.namesKept
+                    ),
+                    keptFiles: landing.versionsKept
                 )
             }
             refreshEditedMarker()
@@ -2482,7 +2489,8 @@ struct SectionDetailView: View {
     /// (#323's rule), so the window's copy is never used in its place.
     static func whatADeployUses(
         windowCourse: Course,
-        cloudflareAccountID: String
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
     ) -> (course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?) {
         let saved: Course
         do {
@@ -2498,7 +2506,7 @@ struct SectionDetailView: View {
             course: saved,
             destinations: saved.configuration.allDeployDestinations,
             refusal: SectionDetailView.deployRefusalReason(
-                configuration: saved.configuration, cloudflareAccountID: cloudflareAccountID
+                configuration: saved.configuration, cloudflareAccountID: cloudflareAccountID, tokens: tokens
             )
         )
     }
@@ -2518,7 +2526,9 @@ struct SectionDetailView: View {
             // A refusal reaches the teacher as the alert this window has
             // always shown. The assistant's copy of the same sentence goes
             // into the conversation instead — see `deployAndWait()`.
-            if !result.succeeded, result.isAboutTheDestination {
+            // Never for a missing account or token (#1129): the button is
+            // greyed by now, and the banner says why.
+            if !result.succeeded, result.isAboutTheDestination, !result.isAboutAnAccount {
                 deployRefusal = result.message
             }
         }
@@ -2556,6 +2566,11 @@ struct SectionDetailView: View {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // The token store's own answer, for the rule asked below (#1129). Read
+        // before the wait for an Undo, so that nothing is awaited between that
+        // wait and `claimAPublish`: an Undo, a rename or a copy could begin in
+        // the gap, and the deploy would build beside it.
+        await DeployTokenStates.shared.read(in: workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
         await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
@@ -2606,7 +2621,8 @@ struct SectionDetailView: View {
             course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
         )
         guard let saved = uses.course else {
             return AssistSiteWorkResult(
@@ -2636,7 +2652,11 @@ struct SectionDetailView: View {
                 ActivityTrail.note(.deployRefusedForTheAccountID, line, course: saved.code, section: sectionNumber)
             }
             return AssistSiteWorkResult(
-                succeeded: false, message: problem, isAboutTheDestination: true
+                succeeded: false, message: problem, isAboutTheDestination: true,
+                isAboutAnAccount: DeployAccountNeed.first(
+                    destinations: destinations, accountID: AppSettings.shared.cloudflareAccountID,
+                    tokens: DeployTokenStates.shared.tokens
+                )?.asText == problem
             )
         }
 
@@ -2746,6 +2766,9 @@ struct SectionDetailView: View {
             buildReason: buildReason,
             maker: maker
         )
+        // A deploy clears a token the service turned away, so what is saved
+        // is read again (#1129): Deploy is greyed and the banner says why.
+        await DeployTokenStates.shared.read(in: workspaceURL)
 
         // A failed shared build is reported the same way regardless of
         // how many destinations were configured — none of them were ever
@@ -3343,6 +3366,18 @@ struct SectionDetailView: View {
             waitedSeconds += 1
         }
         previewBuildWait.end()
+        // Given up on, but the run may still be going, and only a run that
+        // served hands its lease back at its end (#929). So this one's goes
+        // when it ends, or the section's row would wear glasses for a
+        // preview that is over (#1089). Only its own lease: a Stop, or a
+        // later start, has seen to that already.
+        let leaseGivenUpOn: PreviewLeases.Lease? = previewLease
+        Task { @MainActor in
+            await previewRunner.waitUntilFinished()
+            if previewLease == leaseGivenUpOn {
+                releasePreviewLease()
+            }
+        }
     }
 
     /// Ends a preview whose website started without any address for it ever

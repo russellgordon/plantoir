@@ -43,7 +43,8 @@ public static class BuildMachineLines
     {
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
         PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker,
-        BuildRepairReport.Marker, CloudflareProjectRemade.Marker,
+        BuildRepairReport.Marker, KeptDownloadsReport.Marker, SiteFilesReport.Marker,
+        CloudflareProjectRemade.Marker,
     };
 
     /// <summary>
@@ -122,11 +123,28 @@ public static class BuildMachineLines
             return new Read(null, null, true);
         }
 
+        // PLANTOIR_DOWNLOADED: (#936, the mac's #674): what the build's pages
+        // needed downloading for the first time, or why it stopped without it.
+        if (KeptDownloadsReport.Parse(line) is { } downloads)
+        {
+            downloads.Record(moment);
+            return new Read(null, null, true);
+        }
+
         // deploy.py's PLANTOIR_CLOUDFLARE_REMADE: (#395): a section's
         // Cloudflare project was gone and was made again.
         if (CloudflareProjectRemade.Parse(line) is { } remade)
         {
             ActivityTrail.Note(ActivityTrail.Event.CloudflareProjectMadeAgain, remade.TrailSentence, remade.Course, remade.Section, moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_SITE_FILES: (#901, Windows #1157): how many course files the
+        // site leaves off, or a build stopped at the follow limit; written
+        // only when it is worth writing (siteFiles.marker.writtenWhen).
+        if (SiteFilesReport.Parse(line) is { } siteFiles)
+        {
+            siteFiles.Record(moment);
             return new Read(null, null, true);
         }
 

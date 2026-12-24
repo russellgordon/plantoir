@@ -129,11 +129,11 @@ public class SectionVerbsUiTests
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
-    private static DrivenApp ACourseWithTwoClasses()
+    private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null)
     {
         var app = new DrivenApp(courses =>
         {
-            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" });
+            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" }, more);
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
                                "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
@@ -179,6 +179,35 @@ public class SectionVerbsUiTests
         Assert.Empty(MenuCopies(app));
         Assert.Contains($"{Code}/1 · the Classes menu backed up the course as ", MenuBar.Trail(app));
         Assert.Contains($"{Code}/1 · Classes ▸ Add Class… — carried out, the next class in this unit", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #1043, end to end: a file of the course held by another program stops
+    /// the copy saved first. The sheet names the file under its own title, and
+    /// with the file let go Try Again adds the class. MUST FAIL with the
+    /// ordinary result.
+    /// </summary>
+    [UiFact]
+    public void AddClassStoppedByAHeldFileNamesItAndOffersTryAgain()
+    {
+        using var app = ACourseWithTwoClasses();
+        string handout = Path.Combine(app.WorkspacePath, "courses", Code, "Unit 2 Handout.docx");
+        File.WriteAllText(handout, "A handout.");
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
+        WaitFor(app, "sectionVerbAddClassWay-nextInThisUnit", "the first way");
+        using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Press(app, "PrimaryButton", "Add Class… (Add)");
+            Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, WaitFor(app, "sectionVerbBackupStoppedMessage", "what to do").Name);
+            Assert.StartsWith("In use, Unit 2 Handout.docx", WaitFor(app, "sectionVerbBackupStoppedRow0", "the file").Name);
+            Assert.NotNull(MenuBar.Dialog(app, "the backup that stopped").FindFirstDescendant(cf => cf.ByName($"{Code} could not be backed up, so no pages were created.")));
+            Assert.False(File.Exists(Page(app, "Unit 1, Day 3")), "a page was made with no copy saved");
+            CaptureTheWindowIfAsked(app, "windows-backup-stopped.png");
+        }
+        Press(app, "PrimaryButton", "Try Again");
+        WaitFor(app, "sectionVerbResult", "what Add Class… did");
+        MenuBar.CloseDialog(app);
+        Assert.True(File.Exists(Page(app, "Unit 1, Day 3")), "Try Again did not add the class");
     }
 
     /// <summary>
@@ -344,6 +373,65 @@ public class SectionVerbsUiTests
         MenuBar.CloseDialog(app);
         Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #915, end to end: a new address that would be a website's of this year
+    /// already asks for a short word under its own choice, the cursor in the
+    /// box and Continue dimmed; letters and digits only; a used word wears the
+    /// one mark at once; the address it makes is the name left for the deploy.
+    /// MUST FAIL with Continue live before there is a word that is not used.
+    /// </summary>
+    [UiFact]
+    public void RollOverOntoANewAddressInTheSameYearAsksForAShortWord()
+    {
+        using var app = ACourseWithTwoClasses(config => config["deploy_target"] = "cloudflare_pages");
+        string sites = Path.Combine(app.WorkspacePath, "courses", Code, ".cloudflare_sites");
+        Directory.CreateDirectory(sites);
+        string name = Plantoir.Core.Assist.RollOverFromTheMenu.CloudflareNameStem(Code, 1, DateTime.Now.Year) + "-lastname";
+        File.WriteAllText(Path.Combine(sites, "section1.json"), $$"""{"name": "{{name}}"}""");
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        var box = WaitFor(app, "rollOverAddressWord", "the word's box");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverWordLabel, box.Name);
+        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
+        Assert.False(GoesOn(), "Continue was live before there was a word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
+        box.AsTextBox().Text = "lastname";
+        string used = Plantoir.Core.Assist.AssistWording.MenuRollOverWordUsed;
+        Assert.Equal(used, WaitFor(app, "rollOverAddressWordUsed", "that the word is used").Name);
+        Assert.Equal(used, box.Properties.HelpText.ValueOrDefault);
+        Assert.False(GoesOn(), "Continue was live over a used word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-used.png");
+        // Full: a letter typed after the third is refused there, the caret stays and the end is not
+        // cut, so taking the third out and typing it again puts it between the second and the fourth.
+        box.AsTextBox().Text = "abcdefghijkl";
+        box.Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.HOME);
+        for (int place = 0; place < 3; place++) FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RIGHT);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10)), "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
+        box.AsTextBox().Text = "Fall 2!";
+        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10)), "the box kept more than letters and digits");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),
+                     WaitFor(app, "rollOverAddress", "the address it makes").Name);
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        Assert.Equal("fall2", WaitFor(app, "rollOverAddressWord", "the word's box again").AsTextBox().Text);
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan again");
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+
+        Assert.False(File.Exists(Path.Combine(sites, "section1.json")), "the old record was not set aside");
+        Assert.Contains($"{name}-fall2", File.ReadAllText(Path.Combine(sites, "section1.address.json")));
     }
 
     /// <summary>

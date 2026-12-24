@@ -98,6 +98,22 @@ public class ProblemsTabUiTests
         try { return element?.Properties.ItemStatus.ValueOrDefault ?? ""; } catch { return ""; }
     }
 
+    /// <summary>
+    /// Whether a section's row shows the glasses (#1089): by the mark's own id,
+    /// or, should Windows not list a PathIcon for screen readers, by the
+    /// words the row itself says.
+    /// </summary>
+    private static bool ShowsTheGlasses(DrivenApp app, int section)
+    {
+        if (app.FindOrNull($"previewOpenMark-{Code}-section{section}", TimeSpan.FromMilliseconds(200)) is not null) return true;
+        try
+        {
+            return app.FindOrNull($"sidebar-{Code}-section{section}", TimeSpan.FromMilliseconds(200)) is { } row
+                   && row.HelpText.Contains(SectionRowMarkWording.PreviewOpen, StringComparison.Ordinal);
+        }
+        catch { return false; }
+    }
+
     private static bool IsSelected(DrivenApp app, string id) =>
         app.FindOrNull(id, TimeSpan.FromMilliseconds(300)) is { } item
         && item.Patterns.SelectionItem.IsSupported && item.Patterns.SelectionItem.Pattern.IsSelected.Value;
@@ -208,15 +224,14 @@ public class ProblemsTabUiTests
         Measured($"Tab from the row walked: {string.Join(" > ", walked)}.");
         Assert.True(repairReached is not null, $"Tab never reached the row's repair button; it walked {string.Join(" > ", walked)}");
 
-        // The sidebar: one warning, named, and said on the row.
-        var badge = app.Find($"problemsBadge-{Code}-section1", "the section's warning");
-        Assert.Contains(Word("markerHelp"), badge.Name);
-        Assert.Contains(Word("markerHelp"), app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
-
         // The covered page: served meanwhile, out of the Tab order while
         // Problems shows, and the same page when Website comes back.
         Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(front) is not null, LongEnough),
                     "the preview was never served" + app.AnsweredSoFar);
+        // The sidebar: one mark at a time (#1089), and an open preview's comes before the warning.
+        Assert.True(Retry.WhileFalse(() => ShowsTheGlasses(app, 1), TimeSpan.FromSeconds(30)).Result, "Section 1's row never showed the glasses");
+        Assert.False(Showing(app, $"problemsBadge-{Code}-section1"), "one mark at a time");
+        Assert.Contains("Preview is open", app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
         app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
         Assert.True(Retry.WhileFalse(() => Status(app.FindOrNull("openInBrowserButton")).StartsWith("loaded 200", StringComparison.Ordinal),
                                      LongEnough).Result, "the preview never loaded");
@@ -338,9 +353,9 @@ public class ProblemsTabUiTests
         app.SelectSection(Code, 1);
         app.WillServe(Code, 1);
         StartThePreview(app);
-        Assert.True(app.WaitAnsweringDialogs(() => app.FindOrNull($"problemsBadge-{Code}-section1", TimeSpan.FromMilliseconds(300)) is not null, LongEnough),
-                    "Section 1's build never marked the section" + app.AnsweredSoFar + NewCourseWizardUiTests.ConsoleTail(app));
         string recordOne = Path.Combine(app.RealBuildsRoot, Code, "section1", SectionProblemsRecord.FileName);
+        Assert.True(app.WaitAnsweringDialogs(() => SectionProblemsRecord.Read(recordOne) is { Rows.Count: > 0 }, LongEnough),
+                    "Section 1's build never wrote its problems" + app.AnsweredSoFar + NewCourseWizardUiTests.ConsoleTail(app));
         Assert.NotNull(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(60)));
         var first = SectionProblemsRecord.Read(recordOne) ?? throw new Xunit.Sdk.XunitException("no record for Section 1");
         var row = first.Rows.Single(r => r.Kind == "pageSettingsUnreadable");
@@ -353,11 +368,16 @@ public class ProblemsTabUiTests
         Assert.True(app.WaitAnsweringDialogs(() => SectionProblemsRecord.Read(recordTwo) is { } r && r.PagesShown.Contains(row.Page), LongEnough),
                     "Section 2's build never wrote its record showing the page" + app.AnsweredSoFar);
         Assert.Empty(SectionProblemsRecord.Read(recordTwo)!.Rows);
-        Thread.Sleep(2000);
-        Assert.False(Showing(app, $"problemsBadge-{Code}-section2"), "Section 2's warning: its own build was clean");
 
+        // Leaving a section ends its preview, so its warning shows again (#1089).
         app.SelectSection(Code, 1);
-        Assert.NotNull(app.FindOrNull($"problemsBadge-{Code}-section1", TimeSpan.FromSeconds(5)));
+        var badge = app.Find($"problemsBadge-{Code}-section1", "the section's warning");
+        Assert.Contains(Word("markerHelp"), badge.Name);
+        Assert.Contains(Word("markerHelp"), app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
+        Assert.True(Retry.WhileFalse(() => !ShowsTheGlasses(app, 2)
+                                           && app.FindOrNull($"buildingThePreviewMark-{Code}-section2", TimeSpan.FromMilliseconds(200)) is null,
+                                     TimeSpan.FromSeconds(30)).Result, "Section 2's preview ended as its page was left");
+        Assert.False(Showing(app, $"problemsBadge-{Code}-section2"), "Section 2's warning: its own build was clean");
         // The page has just been made: its tab is in the tree before it is laid out.
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
                                      TimeSpan.FromSeconds(10)).Result, "the Problems tab was never laid out");

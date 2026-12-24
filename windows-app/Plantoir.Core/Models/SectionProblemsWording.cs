@@ -75,6 +75,7 @@ public static class SectionProblemsWording
         ["runnableCodeShownAsPlainCode"] = "Runnable code",
         ["quizzesReadDifferently"] = "Self-check question",
         ["geogebraSketchesNotReady"] = "GeoGebra sketch",
+        ["phetSimulationsNotReady"] = "Science simulation",
         ["filesTooLargeForCloudflare"] = "File too large",
     };
 
@@ -96,6 +97,7 @@ public static class SectionProblemsWording
         ["runnableCodeShownAsPlainCode"] = "page",
         ["quizzesReadDifferently"] = "page",
         ["geogebraSketchesNotReady"] = "page",
+        ["phetSimulationsNotReady"] = "page",
         ["filesTooLargeForCloudflare"] = "section",
     };
 

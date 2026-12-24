@@ -2110,6 +2110,77 @@
         "heldByAnotherProgram": "“{NAME}” is open in another program, so Plantoir could not back up {CODE}.\n\nNothing in {CODE} has changed.\n\nClose “{NAME}”, then choose Try Again."
       }
     },
+    "stoppedByTheBackup": {
+      "note": "Windows only: macOS does not refuse a read because another program has a file open. An action that saves a copy of the course first, and changes nothing when that copy cannot be saved (#1043, Russell's rulings 103, 104 and 154 of 2026-12-23; Classes > Roll Over from the menu keeps its own words, subjectMenus.rollOverSheet.whenItCannotFinish). A file another program holds is asked again for a moment first (four short pauses, about three quarters of a second); if that works nothing is said. Then: the title is wording.title with {NOT_DONE} from wording.notDone; one row of facts, or none; one sentence. A file is shown by its own name, never its folder, and only when the teacher can see it: no part of its path inside the course begins with a dot, and it is not marked hidden. The program is shown only when Windows names exactly one that is not Plantoir. A failure that is not a held file and has a sentence of its own in sharedMedia.wording says that sentence; every other one says wording.anyOther. From a menu it is the standard sheet (title, sentence, row, Try Again as the main button, Cancel); Try Again makes the plan again and carries it out only when it is the plan that was read. An assistant is told the same words as paragraphs: the title, the row as 'label: value.', the sentence. Windows' own message, and a path, are never shown.",
+      "wording": {
+        "title": "{CODE} could not be backed up, so {NOT_DONE}.",
+        "notDone": {
+          "nothingChanged": "nothing was changed",
+          "noDatesChanged": "no dates were changed",
+          "pageNotChanged": "the page was not changed",
+          "nothingMoved": "nothing was moved",
+          "noPagesCreated": "no pages were created",
+          "nothingCopied": "nothing was copied"
+        },
+        "inUse": "In use",
+        "inUseBy": "In use by",
+        "fileByProgram": "{NAME}, by {PROGRAM}",
+        "closeThatFile": "Close that file, or wait a moment if OneDrive is copying it, then try again.",
+        "waitAMoment": "Wait a moment, then try again.",
+        "anyOther": "Make sure your working folder is available and has free space, then try again.",
+        "tryAgainButton": "Try Again",
+        "cancelButton": "Cancel"
+      },
+      "cases": [
+        {
+          "why": "a file the teacher can see, and the program is known: one row names both",
+          "file": "section1/Unit 2 Handout.docx",
+          "program": "Microsoft Word",
+          "row": {
+            "label": "In use",
+            "value": "Unit 2 Handout.docx, by Microsoft Word"
+          },
+          "sentence": "closeThatFile"
+        },
+        {
+          "why": "the program is not known: the row holds the file alone",
+          "file": "section1/Unit 2 Handout.docx",
+          "program": null,
+          "row": {
+            "label": "In use",
+            "value": "Unit 2 Handout.docx"
+          },
+          "sentence": "closeThatFile"
+        },
+        {
+          "why": "a hidden file is never named, only the program",
+          "file": ".publish_state/section1.published-pages/a.json",
+          "program": "Microsoft OneDrive",
+          "row": {
+            "label": "In use by",
+            "value": "Microsoft OneDrive"
+          },
+          "sentence": "waitAMoment"
+        },
+        {
+          "why": "a visible name inside a hidden folder is hidden too, and with no program known there is no row",
+          "file": ".obsidian/app.json",
+          "program": null,
+          "row": null,
+          "sentence": "waitAMoment"
+        },
+        {
+          "why": "a picture in Media is a file like any other",
+          "file": "Media/unit 2/graph.png",
+          "program": "Microsoft Paint",
+          "row": {
+            "label": "In use",
+            "value": "graph.png, by Microsoft Paint"
+          },
+          "sentence": "closeThatFile"
+        }
+      ]
+    },
     "restoringOneSectionsKeys": {
       "note": "Putting ONE section back from an assistant conversation's backup (\"Restore Section N…\") swaps that section's per-section keys on every page SHARED by the course's sections - the pages outside the section<N> folders - and leaves every other byte alone (CourseRestorer.settingPerSectionKeys on the mac). `live` is the page as it is now, `backup` as the backup has it, `after` the page the restore must write, compared as BYTES. A key's value can live on the lines below it (issue #182): both halves of the swap carry and drop a key WITH the lines it owns - the continuation walk, except that an indented `# note` under a key that is REMOVED goes with it - and restored lines go after the last line any per-section key OWNS. When the live page has no line of this section and its block has no column-0 level for a new key (issue #186's shape), the page is left exactly as it is and `expectCouldNotBePutBack` is true: the restore COUNTS those pages and says so after it is done (AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack). `expectSite` is what the built site does with `after`, per section, `visible` or `hidden` - measured 2026-09-25 (python-frontmatter 1.3.0 / PyYAML 6.0.3, then js-yaml on JSON_SCHEMA and patches/publish.ts) and re-judged by scripts/check_visibility_against_the_site.py inside the image on every verify.sh run. Every `after` differs from what the restore wrote before #182 except the last case, which is the guard. Windows' CourseRestorer still finds the block with its own strict FrontmatterBounds (#177) and copies key LINES only; wiring these in is the acceptance for both (the windows issue from #182).",
       "cases": [
@@ -2529,6 +2600,12 @@
           "folder": false,
           "treatment": "leftAsItIs",
           "why": "The same, for Cloudflare Pages."
+        },
+        {
+          "path": ".cloudflare_sites/section{N}.address.json",
+          "folder": false,
+          "treatment": "leftAsItIs",
+          "why": "The name Roll Over left for the section's next new website (#915): about the website, not the pages."
         }
       ],
       "filesOutsideTheSectionWhy": "Measured 2026-11-13 by a grep of every section\\(...) file name under mac-app/QuartzTeachers (the #897 plan review, amendment 17): seven files outside section<N>/ plus the website markers. The legacy Netlify marker kept INSIDE the section's built output (.merged_output/section<N>/.netlify_site.json, which deploy.py still reads) is kept across the discarded build for the same reason the markers are left. The section's entries inside course_config.json (fonts, emoji, shown grade and section marker) are left as they are: they are Course Settings choices in a file every section shares, no Section menu change makes them, and rewriting them would mean merging JSON the teacher may have changed for other sections since. Moved, not copied: everything moves aside into courses/.internal/restoring/<id>/ (the same volume, so each move is a rename) before the backup's files move in, and a failed move sends every moved file back (sectionLeftAsItWas). If sending them back fails too, the set-aside files are moved to courses/_backups/<CODE>/Section N before a restore <stamp> (a folder Finder shows, on the same volume, where nothing reads a folder: the backup and archive lists read zip names only), the trail gets section restore stopped part way, and the teacher is told the section may be a mix, where the files are and, on this route, that the course as it was is in Archived (stoppedPartWay). Measured by the implementation review: 91 double-failure cases kept every file; 12 of them left section<N>/ a mix of old and new.",

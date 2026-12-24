@@ -53,7 +53,7 @@ alt: A finished deploy in the section's window, with the website's address shown
 
 ## The first deploy to a new place
 
-The first deploy of a section to Netlify or Cloudflare Pages may stop to ask you something. It may ask for a token from your account, and for your surname. Netlify also asks for a name for the website. Cloudflare Pages names the website for you. The window says it is waiting for your answer. These pages say what each question means:
+The first deploy of a section to Netlify or Cloudflare Pages may stop to ask you something. It may ask for your surname. Netlify also asks for a name for the website. Cloudflare Pages names the website for you. The window says it is waiting for your answer. These pages say what each question means:
 
 - [Put your site online with Cloudflare Pages](page:cloudflare)
 - [Set up Netlify](page:netlify)

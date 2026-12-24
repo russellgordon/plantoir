@@ -279,6 +279,34 @@ public class ScheduledWrapperRunTests : IDisposable
         finally { Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
     }
 
+    /// <summary>#921: the end date a deploy that ran by itself read reaches the app the next time it looks.</summary>
+    [Fact]
+    public void ACloudflareLegsTokenEndDateIsKept()
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        var settingsBefore = Plantoir.Core.Models.AppSettings.Current;
+        string? pathBefore = Plantoir.Core.Models.AppSettings.PathOverride;
+        Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "trail.txt"));
+        try
+        {
+            Plantoir.Core.Models.AppSettings.PathOverride = Path.Combine(_root, "settings.json");
+            Plantoir.Core.Models.AppSettings.Current = new Plantoir.Core.Models.AppSettings();
+            var (exitCode, _) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+                deployBody: "Write-Host 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z'\nWrite-Host 'DEPLOY RAN'\nexit 0",
+                destinationType: "cloudflare_pages");
+            Assert.Equal(0, exitCode);
+            ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+            Assert.Equal("2027-07-01T00:00:00Z", Plantoir.Core.Models.AppSettings.Current.CloudflareTokenEndsOn);
+        }
+        finally
+        {
+            Plantoir.Core.Models.AppSettings.Current = settingsBefore;
+            Plantoir.Core.Models.AppSettings.PathOverride = pathBefore;
+            Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+        }
+    }
+
     [Fact]
     public void ACloudflareLegThatFailsIsStillRecordedAsAFailure()
     {
@@ -439,12 +467,14 @@ public class ScheduledWrapperRunTests : IDisposable
         if (!PowerShellIsAvailable) return;
         const string sameDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 1}";
         const string newDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 2}";
+        const string siteFiles = "PLANTOIR_SITE_FILES: {\"course\":\"ICS3U\",\"section\":1,\"mode\":\"deploy\",\"leftOff\":3,\"changed\":true}";
+        const string downloaded = "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"ICS3U\",\"section\":1,\"downloaded\":1,\"bytes\":3170537,\"seconds\":0.4}";
         string buildsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('a', 64) + "\"}";
         string legsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('b', 64) + "\"}";
         const string replaced = "PLANTOIR_DEPLOY_REPLACED: {\"destination\": \"netlify\", \"site\": \"s\", \"version\": \"v2\", \"before\": \"v1\"}";
 
         var (exitCode, output) = RunWrapper($"Write-Host '{sameDated}'\nWrite-Host '{buildsLine}'\nexit 0",
-            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
+            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{downloaded}'\nWrite-Host '{siteFiles}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
             destinationType: "netlify", destinationPath: "", buildReportPath: Path.Combine(_root, "run.report.json"));
 
         Assert.True(exitCode == 0, output);
@@ -456,6 +486,8 @@ public class ScheduledWrapperRunTests : IDisposable
             TaskScheduling.HealthRecordName("ICS3U", 1, WorkFolder())));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(record, System.Text.RegularExpressions.Regex.Escape(sameDated)));
         Assert.Contains(newDated, record, StringComparison.Ordinal);
+        Assert.Contains(siteFiles, record, StringComparison.Ordinal);   // #1157
+        Assert.Contains(downloaded, record, StringComparison.Ordinal);   // #936
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 

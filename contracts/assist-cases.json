@@ -511,6 +511,18 @@
     "note" : "Matched in CODE and never sent to the model. Trimmed, case-folded, trailing . and ! removed, then compared for EQUALITY. Measured: the model misrouted five of the eleven suggested phrasings in every trial while filling arguments perfectly, so the shapes with no ambiguity in them do not reach it.",
     "parsed" : [
       {
+        "becauseNotThis" : "Without the comma nothing says the last word is the word for the address.",
+        "example" : "roll this section over onto a new website, fall",
+        "fills" : {
+          "address_word" : "<word>: everything after the comma but a closing \"please\", small letters; left out when nothing else is there; one that cannot be used is asked for again (shared-rules.json subjectMenus.rollOverSheet.addressWord)",
+          "rollover" : "yes",
+          "website" : "new"
+        },
+        "notThis" : "roll this section over onto a new website fall",
+        "shape" : "roll this section over onto a new website, <word>",
+        "tool" : "re_date_classes"
+      },
+      {
         "becauseNotThis" : "The count and the noun disagree, so it is a sentence somebody typed carelessly rather than one of these shapes — and this tool renames pages the teacher's links point at. Guessing which half they meant is exactly what a fixed shape exists to avoid.",
         "example" : "make room for two classes at Unit 3, Day 4",
         "fills" : {
@@ -6196,6 +6208,10 @@
           "name" : "re_date_classes",
           "parameters" : {
             "properties" : {
+              "address_word" : {
+                "description" : "Only with website \"new\", and only after this tool has asked for it: the short word the teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.",
+                "type" : "string"
+              },
               "course" : {
                 "description" : "The course code, for example ICS3U.",
                 "type" : "string"

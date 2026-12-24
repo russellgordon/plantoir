@@ -1180,7 +1180,8 @@ orange measured 1.45:1 there), shown while the section's OWN record has a
 row; another section's build never puts it on or takes it off. The stopped
 scheduled deploy already drew the same glyph, so when both apply it is still
 one glyph, and its help and accessibility label say each sentence that applies
-(`warningTooltip`); the clock beside it keeps saying a deploy is scheduled.
+(`warningTooltip`). Since #1089 a row shows one mark at a time, so the clock
+gives way to it (next paragraph).
 Identifier `problemsBadge-<COURSE>-section<N>`, or
 `stoppedPublishBadge-<COURSE>-section<N>` when the stopped deploy applies, so
 a test can find the stopped deploy's warning by that name
@@ -1195,6 +1196,24 @@ for the same reason (`SidebarView.clockIdentifier`); Windows has no such
 identifier.
 **Rejected:** a second triangle (plan review, MED 7 — two near-identical
 glyphs, two meanings).
+
+**One mark on a section's row** (#1089, `app-rules.json` →
+`sidebarRowMarks`). `SectionRowMark.mark(for:)` is the whole rule: a spinner
+(deploying, then building the preview), then deploy news (a finished deploy
+nobody has been back to, or a scheduled one that did not get through,
+whichever is newer), then glasses for an open preview, then problems, then
+the clock. `SectionRowFacts` reads what it is handed while the row draws, from
+the records the work itself keeps: `CourseActivity`, `PreviewLeases`, other
+programs' leases that NAME the section (`LeaseWatcher.kindsNaming`) and the
+section's stamp (`SectionPublishState`, written only when every destination
+succeeded, by a window, the assistant and a scheduled run alike). There is no
+"show a spinner" flag, so none can be left on. `SectionVisits` keeps, in the
+preferences, the time of the last deploy SEEN for each section, moved on when
+the selection arrives at or leaves it (`WorkspaceModel.noteTheSectionSeen`);
+the deploy's own time and not the visit's, so a clock that is ahead cannot
+leave a checkmark stuck. While its sections are folded away, a course's row
+shows the spinner for them. `SectionRowLabel` always keeps the mark's place,
+so the row's height and the name's room never change.
 
 **No alert.** Until #991 new problems raised one, with Show, the repair and
 Not Now. They are now a line in the band at the top of the section's page
@@ -2114,7 +2133,7 @@ choice." Decided one by one:
 | | question | Return before | Return now | why |
 |---|---|---|---|---|
 | D1 | the assistant's "Put {code} Section {n} back to how it was?" | Cancel (and Escape did nothing) | nothing | it loses the teacher's own edits |
-| D2 | "That token cannot reach … class websites" | Keep My Old Token | nothing | the new token moves students' links; Use the New Token is drawn red, because the teacher chose to change the token, not to break links (Alerts: the destructive style is for "a destructive action people didn't deliberately choose") |
+| D2 | "That token cannot reach … class websites" | Keep My Old Token | nothing | the new token moves students' links; Use the New Token was drawn red until #1129, because the teacher chose to change the token, not to break links (Alerts: the destructive style is for "a destructive action people didn't deliberately choose") |
 | D3 | "Set up {tool}?" | Cancel | Download and Set Up | nothing is lost; the teacher chose Set Up |
 | D4 | Plan Share's two tables | Cancel | nothing | a share cannot be taken back once students can open it, as Get Ready counts (Q-B) |
 | D39 | Get Ready's Put These into Draft | the action | nothing | Russell's ruling Q-B |
@@ -8638,29 +8657,39 @@ dates), then the website by ONE rule, `RollOverFromTheMenu.website`
 | any marker on disk (`.netlify_sites`, `.cloudflare_sites`, or the legacy `.merged_output/section<N>/.netlify_site.json`; an unreadable one counts) | the window's question over two radio buttons, NOTHING chosen; Continue is off until one is | the answer |
 | no marker, a web host among its destinations | "not deployed yet", no question | `new` |
 | no marker, folders only | "deploys to a folder", no question | `same` |
-| Cloudflare among its destinations, and a record the section keeps there (its own, or one a rollover set aside) holds the name a new website would get THIS calendar year | "a new website would get the same address", no question | `same` |
+| Cloudflare among its destinations, no marker, and a record a rollover set aside holds the name a new website would get THIS calendar year, with no name waiting | the question, as in the first row: the next deploy would go on with that old website | the answer |
 
-**The last row exists because a "new" Cloudflare website would not be new**
-(the implementation review's W1, measured with `deploy.py`'s own functions):
-`suggest_pages_name` names a new project for the course, the section and the
-calendar year, and `ensure_pages_project` reuses a project of that name, so a
-section first deployed in February and rolled over in September is given
-`ics3u-s1-2026-<surname>` both times and the "new" website is February's. A
-semestered teacher would overwrite the site last term's students read while
-the sheet said "leave last year's as it is". The fault is in the deploy path
-and its fix is GitHub #915; this piece only stops the sheet promising it. The
-app does not keep the surname (it is saved with the teacher's sign-in details,
-which the app does not read), so a kept name matches when it is the stem
-`<course>-s<section>-<year>`, cleaned as `sanitize_pages_name` cleans it, or
-begins with the stem and a hyphen (`RollOverFromTheMenu.aNewWebsiteWouldReuseItsAddress`,
-contract `cloudflareAddressReuse`). That errs toward keeping the website
-students use. A rollover in late December deployed in January is told the
-website is kept when the January deploy would in fact have made a new one; the
-year is read when the sheet opens because that is the only moment the app
-knows. Netlify is not affected: its names are global and a taken one is asked
-again. REJECTED: offering "new" with a warning beside it (an answer whose
-result is the opposite of its words is not an answer), and changing the name
-rule here (#915).
+**A new address in the same calendar year asks for a short word** (#915;
+rulings 114, 124, 125, 132 and 163; `RollOverAddressWord`, contract
+`rollOverSheet.addressWord`). `suggest_pages_name` names a new Cloudflare
+project for the course, the section and the calendar year, and
+`ensure_pages_project` goes on with a project of that name, so a section first
+deployed in February and rolled over in September would land on February's
+website. When a kept record holds this year's name (`cloudflareAddressReuse`:
+the stem `<course>-s<section>-<year>`, or the stem and a hyphen, since the app
+does not keep the surname), a box appears under A new address
+(`RollOverAddressWordField`): letters and digits, at most twelve, never filled
+in by Plantoir, with the address it makes beneath. Continue is grey until there
+is a word none of the section's websites has. The whole name, not only the
+word, is written in the rollover's one step to
+`.cloudflare_sites/section<N>.address.json`, so Undo takes it back, the deploy
+makes exactly the address the sheet showed, and a deploy in January still does.
+`deploy.py` reads that file only when the section has no record, never changes
+it, and puts `word` in the record it saves, which is how a second rollover
+tells the word from the surname. A later rollover that needs no word removes
+the file, and so does one that keeps the address of a course no longer on
+Cloudflare: its record is set aside, and the name would otherwise lead a deploy
+back to the old website in a later year.
+
+The assistants ask for the word in a sentence and start nothing without it; the
+built-in one reads "roll this section over onto a new website, fall", an
+outside one sends `address_word`. Their finished reply is then the menu's, since
+the website already has its name. Netlify asks for the whole name at the next
+deploy, so there is no word. KNOWN LIMIT: only this computer's records are
+read, so a website of the same name made on another computer is not seen.
+REJECTED: a number or the month in place of the word (ruling 114), offering
+"new" with a warning beside it, and SwiftUI's own text field, which goes on
+showing a refused letter (#1147).
 
 **The last step shows every change as rows** (#957, #1118; ruling 200, choices
 1a, 2a and 4a; `SectionVerbSheetLastStep.swift`). First the re-date table, which
@@ -8741,7 +8770,8 @@ Such a record is **set aside on either answer**
 (`planSiteRelease(onlyHostsNotInUse:)` for "same"): left in its place, it would
 send a deploy to last year's website, unasked, once a teacher adds that host
 back. (On Cloudflare, within the same calendar year, the new website's name
-still leads back to the old one: #915.) One that cannot be read or brought in
+still leads back to the old one, unless a rollover to a new address gave it a
+word: #915.) One that cannot be read or brought in
 stays where it is, is not mentioned and does not stop the rollover. One that can
 be read and is locked, or whose folder is, stops it with nothing changed
 (`recordsThatCount.whenARecordCannotGo`). The assistant's window and an outside
@@ -9422,8 +9452,9 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   not:** Cloudflare Pages is the new-course default, so a MISSING ID is a
   warning (the same sentence, with `PublishingDestinations.accountIDCanWait`
   under it) and the first deploy refuses instead; an ID that cannot be one
-  still refuses Create — [07](07-deployment.md) → "Choosing a destination
-  (#668)". Driven: typing an ID
+  still refuses Create. **Since #1129** neither window shows the ID or
+  refuses over it: [07](07-deployment.md) → "Choosing a destination (#668)".
+  Driven: typing an ID
   in Settings updated an open course's Deploying section at once. No data
   moved — the value was always app-wide (`AppSettings.cloudflareAccountID`) —
   so nothing was migrated. The one-tab objection recorded in
@@ -13167,9 +13198,21 @@ busy, which would leave a grey button in a question with no reason beside it.
    for #351).
 5. Rename the old course aside to `.plantoir-replacing-ICS3U-2025`.
 6. Rename the new course to `ICS3U-2025`. If that fails, the old course is
-   renamed back BEFORE the staged one is removed (`couldNotReplace`); if that
+   renamed back BEFORE the staged one is removed (`couldNotReplace`, or the
+   open file's sentence, below); if that
    fails too, `couldNotPutBackYet`, and the next reading puts it back.
 7. Remove the aside folder, unlocked first, and the built site.
+
+**A file open in another program** (ruling 209.14, `openFile`). When the swap
+is refused as in use, `FilesOpenElsewhere` asks the system which files of the
+old course another program has open, and `whyWhenInUse` names the first that is
+not hidden (`fileIsOpen`), says "a file in it" for a hidden one
+(`aFileIsOpen`), never looks in the staged copy, and keeps `couldNotReplace` when none is open:
+`UndoRefusal.fileIsInUse` is given for every error that is not a full disk or a
+permission, so it proves nothing by itself. macOS renames a folder while a file
+in it is open, so the sentence is rare on a Mac, and the file named may then not
+be what refused the swap. The trail's lines always say
+"a file in it" (`sentenceForTheTrail`): a file's name can be its title.
 
 Nothing on a failure path deletes the old course. Every case, with the steps
 run and what is on disk afterwards, is `sequence.cases`, and
@@ -15700,10 +15743,30 @@ launcher and a mirror of the recipe made by `WorkspaceModel.copyToolchainFiles`
 tag (a hash of the recipe) is the one every working folder's launchers look
 for. A plain `Process` with `HelperPrograms.environment()`, so it installs
 from the app's own helpers; its output goes to `getting-ready/last-run.log`.
-A run that prints `BUILDER_READY=<name>` writes that name to
-`getting-ready/ready-for.txt`; nothing else does, so a failed or interrupted
-run is tried again at the next launch, and a launch whose recipe's name
-matches it starts nothing.
+Every launcher writes the builder's name to `getting-ready/ready-for.txt`
+once it has found or built it (`note_the_builder_is_ready`, #836), so a
+preview, a deploy or a scheduled run counts as this one does. A failed or
+interrupted run writes nothing and is tried again at the next launch, and a
+launch whose recipe's name matches it starts nothing.
+
+**When it did not finish, and a deploy is scheduled (#836).** The next
+scheduled deploy will build the builder first, so a line above the section's
+website says so, with Get Ready Now, which is this same run
+(`BuilderWarmUp.getReadyForTheTeacher`). `LongerScheduledDeploy.line` is the
+rule (`contracts/shared-rules.json` → `firstScheduledDeployAfterAnUpdate`):
+worked out from `BuilderWarmUp.readiness`, the section's jobs and the other
+programs' leases, each followed by its own event (`FolderChanges` on
+`getting-ready/` and on the LaunchAgents folder, `LeaseWatcher`), with no
+clock. The folder's own `.toolchain/` is not asked about, because the run
+brings it up to date before it starts. While the run itself gets ready, the
+same place says that. The run is known by its publish lease, whose seventh
+line says `scheduled` (`file-formats.json` → `workLease.lines`), and never by
+its job's plist: the run's script removes that file in its second line, before
+it builds anything. The lease lasts as long as the run, and an outside
+assistant's deploy holds one without that line. Afterwards the run adds
+the seconds it measured to its own record (`longer <seconds>`, the record's
+moment kept): the tools copy when it changed something, plus each
+`PLANTOIR_BUILDER_BUILT:` line in its log.
 
 **When it runs** (`contracts/app-rules.json` → `builderWarmUp.startsWhen`,
 `BuilderWarmUp.decide`): from `applicationDidFinishLaunching`, never in the
@@ -21128,10 +21191,14 @@ this is the app's half.
 
 ## Settings ▸ Deploying: the tokens (#696)
 
-Plantoir ▸ Settings ▸ Deploying has a **Netlify** section above the
-**Cloudflare Pages** one (Russell, 2026-10-27: Netlify in its own section).
-Each shows a status line, **Change Token…**, **Remove Token** and **Check
-Again**. The launcher half, the rules and what was measured and rejected are
+Plantoir ▸ Settings ▸ Deploying has a **Cloudflare Pages** section, then a
+**Netlify** one (#1129: the service Plantoir recommends comes first). With no
+token a section reads "None yet" and offers **Add Token…** only. With one it
+shows dots, **Remove Token**, **Change Token…**, the status line and **Check
+Again**. What was last known is kept while a token is checked again, so the
+buttons do not change under the pointer. A deploy is not meant to ask for a
+token: what greys Deploy is `DeployAccountNeed`, every case of
+`deployTokens.deployGreyed`. The launcher half, the rules and what was measured and rejected are
 in `documentation/07-deployment.md` → "Deploy tokens in Settings, and a token
 checked before it is saved (#696)"; the words are
 `DeployTokenWording`, pinned key by key to `deployTokens.words`.
@@ -21158,9 +21225,12 @@ checked before it is saved (#696)"; the words are
   read before the change; Check Again asks at once (the Fable sweep's T5).
   A check never clears a token.
 - **Change Token…** opens the deploy's own `CredentialRequestSheet`, with the
-  same steps, in a settings mode: its own title, Check and Save, a spinner
+  same steps, in a settings mode: its own title, Save, a spinner
   while the launcher checks, and the reason under the field when nothing was
-  saved (`sheetProblem`). It closes only when a token is saved. **Cancel
+  saved (`sheetProblem`). What was pasted stays in the box, hidden, so "choose
+  Save again" is possible. When a class website could not be checked, a
+  question opens with Try Again as its default (#925). The sheet closes only
+  when a token is saved or a question is cancelled. **Cancel
   waits while the token is being checked** (review W2): the button is
   disabled, the sheet cannot be dismissed (`interactiveDismissDisabled`), and
   `DeployTokenPanel.cancelChange` does nothing while `isSaving`. Before the
@@ -21169,18 +21239,19 @@ checked before it is saved (#696)"; the words are
   button at the sheet's foot opens Help's `deploy-tokens` page (a stub in
   `help/outline.json` until the Help writer writes it; owed before the
   cut). When the new
-  token cannot reach some of the folder's class websites the sheet stays open
-  behind an alert naming them (a course's shared unit plans as "MPM2D unit
+  token cannot reach some of the folder's class websites the sheet shows a
+  question naming them in place of the box (a course's shared unit plans as "MPM2D unit
   plans for 2026", `placeUnitPlans`), with Cancel and Use the New Token,
   which saves it with `--use-anyway`. Since #987 neither is the default:
-  Return does nothing, Escape and Command-Period are Cancel, and Use the New
-  Token is red. (Until #987 the first button was Keep My Old Token, or Don't
+  Return does nothing, Escape and Command-Period are Cancel; Use the New
+  Token is drawn plain since #1129. (Until #987 the first button was Keep My Old Token, or Don't
   Save It when no token was saved before, and it was the default with Escape
   doing nothing.) When no token was saved before the change the trail says a
   new token was not saved rather than writing `keptOld` (review M7). Before
   the pane's first check has answered nothing is known, and the trail says
   the token was not saved, which is true either way (the fix review's M-c). The pasted token is held in memory
-  only while that alert is open.
+  only while the sheet is open, so that the box can come back with it after a
+  question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
   `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by
@@ -23018,13 +23089,13 @@ what it replaced", from the first review's fix round).
   remembered." naming the kept file, whose OK calls `onRemembered` and
   closes the sheet, so a verb waiting on the dates (`afterTheDates`)
   continues; before, it was a `.blocking` status line and nothing waiting
-  ran. Today's class answers `.shownKeepingWhatItHeld`, and its trail line
-  names the kept file. The Section window shows one alert naming it
-  (Russell's ruling of 2026-11-20, night): "The front page now shows
-  {class}." / "What the front page held a moment before is kept beside it,
-  hidden, as “{kept}”." with OK and Show in Finder, never "The Front Page
-  Was Not Changed" (`class-planning.json` → `todaysClassOnTheFrontPage.wording`,
-  `keptTitle`, `kept` and `showKept`). Apple's HIG Alerts page, read that
+  ran. Today's class was the same until #1068: now a race on the front page
+  (and on How I Teach) is settled at once (`UndoRaceOnOneFile`, contract
+  `undo.rule.aRaceOnOneFile`). The change is one ordinary step; a version
+  the other program saved that differs is kept beside the page as
+  "index (kept by Undo)", no hidden file is left, and the one alert says
+  what happened, the likely cause and what was kept
+  (`class-planning.json` → `todaysClassOnTheFrontPage.whenAnotherChangeArrives`). Apple's HIG Alerts page, read that
   night: a title that is a complete sentence takes sentence-style capitals
   and a full stop; "OK" for acceptance in an informational alert; a button
   title is a verb phrase naming its result, title-style; the default button

@@ -196,6 +196,11 @@ nonisolated enum ScheduledPublishOutcome {
         let kind: Kind
         let destination: String
         let when: Date
+
+        /// For a run that got through: how many seconds longer it took
+        /// because Plantoir had been updated, as the run measured it (#836).
+        /// Nil when it took no longer.
+        var secondsLonger: Int? = nil
     }
 
     // MARK: - Stored properties
@@ -208,6 +213,10 @@ nonisolated enum ScheduledPublishOutcome {
     /// writes the trail line itself the moment it returns. The record exists
     /// because the APP the teacher opens is a different process, days later.
     static let recordSeparator: String = "\n"
+
+    /// What a success's third line starts with, when the run took longer
+    /// because Plantoir had been updated (#836).
+    static let secondsLongerPrefix: String = "longer "
 
     /// What the record calls the build, when the BUILD is what stopped.
     ///
@@ -424,7 +433,54 @@ nonisolated enum ScheduledPublishOutcome {
         let attributes: [FileAttributeKey: Any]? =
             try? FileManager.default.attributesOfItem(atPath: url.path)
         let when: Date = (attributes?[.modificationDate] as? Date) ?? Date()
-        return Stopped(kind: kind, destination: lines[1], when: when)
+        var secondsLonger: Int?
+        if kind == .succeeded, lines.count >= 3, lines[2].hasPrefix(secondsLongerPrefix) {
+            secondsLonger = Int(lines[2].dropFirst(secondsLongerPrefix.count))
+        }
+        return Stopped(kind: kind, destination: lines[1], when: when, secondsLonger: secondsLonger)
+    }
+
+    /// Adds how much longer this run took to the record its wrapper has just
+    /// written (#836), as a third line. Called by the RUN, never by the app
+    /// that reads the record.
+    ///
+    /// Only to a success written since the run started: anything else there is
+    /// another run's word. The record's moment is kept, and the file is moved
+    /// into place whole, as the wrapper does it. Returns whether it was added.
+    @discardableResult
+    static func addSecondsLonger(
+        _ seconds: Double,
+        writtenSince runStarted: Date,
+        inHomeFolder home: URL,
+        course: String,
+        section: Int,
+        folderID: String
+    ) -> Bool {
+        if seconds < LongerScheduledDeploy.leastSecondsWorthSaying {
+            return false
+        }
+        let url: URL = recordURL(inHomeFolder: home, course: course, section: section, folderID: folderID)
+        // The file system keeps the moment to its own precision, so a record
+        // of the very second the run started counts as this run's.
+        guard let outcome = record(at: url), outcome.kind == .succeeded,
+              outcome.when.timeIntervalSince(runStarted) > -1 else {
+            return false
+        }
+        let body: String = outcome.kind.rawValue + recordSeparator + outcome.destination
+            + recordSeparator + secondsLongerPrefix + String(Int(seconds)) + recordSeparator
+        let partial: URL = partialRecordURL(inHomeFolder: home, course: course, section: section, folderID: folderID)
+        do {
+            try body.write(to: partial, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: outcome.when], ofItemAtPath: partial.path)
+            // The wrapper's own move: rename(2), whole or not at all.
+            if rename(partial.path, url.path) != 0 {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return true
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            return false
+        }
     }
 
     /// Forget a stopped run.

@@ -140,8 +140,7 @@ nonisolated enum RollOverCustomDomain {
     static func anAssistantNeedsTheMenu(
         website: RollOverFromTheMenu.Website, answer: String, hasADomain: Bool
     ) -> Bool {
-        let isOnAWebsite: Bool = website == .asked || website == .aNewWebsiteWouldReuseItsAddress
-        return isOnAWebsite && hasADomain && answer != "same"
+        return website == .asked && hasADomain && answer != "same"
     }
 
     /// The answers a call carries put into the questions, or nil when one is

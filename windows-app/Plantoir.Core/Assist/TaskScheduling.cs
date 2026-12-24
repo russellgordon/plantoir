@@ -951,7 +951,8 @@ public static partial class TaskScheduling
                 // and with the app closed nothing else would read it: those
                 // lines are APPENDED to the section's record, which
                 // ScheduledHealthFindings reads into the trail's 'cloudflare
-                // project made again'. If the capture cannot be set up, the
+                // project made again', with the Cloudflare token's end date
+                // (PLANTOIR_TOKEN_ENDS:, #921). If the capture cannot be set up, the
                 // leg runs plainly and hands over only its exit code.
                 //
                 // Each argument quoted the way powershell.exe -File reads it
@@ -971,7 +972,7 @@ public static partial class TaskScheduling
                 {
                     lines.Add("  try {");
                     lines.Add($"    $remadeRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
-                    lines.Add($"    $remade = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(CloudflareProjectRemade.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }})");
+                    lines.Add($"    $remade = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(CloudflareProjectRemade.Marker)},{PsQuote(DeployTokenEndReport.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }})");
                     lines.Add("    if ($remade.Count -gt 0) { Add-Content -LiteralPath $remadeRecord -Value $remade -Encoding utf8 }");
                     lines.Add("  } catch { }");
                 }
@@ -980,7 +981,7 @@ public static partial class TaskScheduling
                 {
                     // What a rebuild the leg made for itself reported (#1097):
                     // its newest report line goes to the run after the build's,
-                    // and the newest stands. Its dated and repaired lines join
+                    // and the newest stands. Its dated, repaired, downloaded and site files lines join
                     // the section's record, each only once: the course is as the
                     // build found it, so the same line would be said twice.
                     lines.Add($"  try {{ $legReport = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PreviewReportStep.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
@@ -988,7 +989,7 @@ public static partial class TaskScheduling
                     lines.Add($"    $legRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
                     lines.Add("    $alreadySaid = @()");
                     lines.Add("    if (Test-Path -LiteralPath $legRecord) { $alreadySaid = @(Get-Content -LiteralPath $legRecord -Encoding UTF8) }");
-                    lines.Add($"    $legSaid = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PagesDatedByTheBuild.Marker)},{PsQuote(BuildRepairReport.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }} | Where-Object {{ $alreadySaid -cnotcontains $_ }} | Select-Object -Unique)");
+                    lines.Add($"    $legSaid = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PagesDatedByTheBuild.Marker)},{PsQuote(BuildRepairReport.Marker)},{PsQuote(KeptDownloadsReport.Marker)},{PsQuote(SiteFilesReport.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }} | Where-Object {{ $alreadySaid -cnotcontains $_ }} | Select-Object -Unique)");
                     lines.Add("    if ($legSaid.Count -gt 0) { Add-Content -LiteralPath $legRecord -Value $legSaid -Encoding utf8 }");
                     lines.Add("  } catch { }");
                 }

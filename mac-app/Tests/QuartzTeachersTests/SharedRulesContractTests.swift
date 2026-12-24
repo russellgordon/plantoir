@@ -67,8 +67,19 @@ final class SharedRulesContractTests: XCTestCase {
                 continue
             }
             let said: String = try XCTUnwrap(problem, "\(name): should have been refused as \(expected)")
+            // The two account refusals say one sentence (#1129), so they are
+            // told apart by which destination was asked about.
+            let refusal: ScheduledDeployRefusal? = ScheduledDeploy.destinationRefusal(
+                course: course, sectionNumber: 1, cloudflareAccountID: given["cloudflareAccountID"] as? String ?? ""
+            )
+            let nameOfWhatWasSaid: String
+            if let refusal, refusal.sentence(course: course, section: 1) == said {
+                nameOfWhatWasSaid = refusal.contractKey
+            } else {
+                nameOfWhatWasSaid = SharedRulesContractTests.name(ofRefusal: said)
+            }
             XCTAssertEqual(
-                SharedRulesContractTests.name(ofRefusal: said), expected,
+                nameOfWhatWasSaid, expected,
                 "\(name): refused, but not for the reason the contract names — it said \"\(said)\""
             )
             // The two never-deployed refusals are compared WHOLE, rendered

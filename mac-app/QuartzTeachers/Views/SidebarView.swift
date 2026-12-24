@@ -148,7 +148,7 @@ struct SidebarView: View {
                                     courseCode: course.code, sectionNumber: sectionNumber
                                 )
                                 sectionRowLabel(
-                                    courseCode: course.code,
+                                    course: course,
                                     sectionNumber: sectionNumber,
                                     scheduledFor: scheduledFor,
                                     stoppedPublish: stoppedPublish,
@@ -182,7 +182,8 @@ struct SidebarView: View {
                                 isBeingCopied: workspace.isBeingCopied(course.code),
                                 isRenamingAFolder: workspace.isRenamingAFolder(course.code),
                                 renamingTo: workspace.courseRenameTarget(course.code),
-                                plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course)
+                                plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course),
+                                sectionsWork: sectionsWork(of: course)
                             )
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -382,7 +383,9 @@ struct SidebarView: View {
             // window, no progress bar, nothing to press. It goes when the
             // builder is ready, or when getting it ready did not work out —
             // then the first preview does it the old way, saying nothing here.
-            if BuilderWarmUp.shared.isGettingReady {
+            // Not for Get Ready Now, which has its own line where it was
+            // pressed (#836).
+            if BuilderWarmUp.shared.readiness == .gettingReadyByItself {
                 gettingReadyLine
             }
 
@@ -668,63 +671,65 @@ struct SidebarView: View {
         return SectionProblems.shared.hasProblems(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
     }
 
-    /// A section's row, wearing a clock when it is set to deploy on its own
-    /// and a warning when a publish that was set to happen on its own did not
-    /// get through, or when its last build found problems (#717).
+    /// A section's row, with the ONE mark it shows at its trailing edge
+    /// (#1089, `sidebarRowMarks`): which one is `SectionRowMark.mark(for:)`'s
+    /// to say, from what is happening to the section now.
     ///
-    /// The warning is here rather than only inside the section because a
-    /// teacher who does not know which section failed cannot open the right
-    /// one — and not knowing is the entire problem this feature exists for.
+    /// The marks are here rather than only inside the section because a
+    /// teacher who has clicked away, or who does not know which section's
+    /// deploy failed, finds the right one by its row.
     ///
-    /// ONE warning, whichever of the two applies (`sectionProblems.
-    /// sectionMarker`, plan review MED 7): two near-identical triangles side
-    /// by side would be two meanings a teacher cannot tell apart. Its help
-    /// says each that applies; its identifier is the stopped deploy's when
-    /// that applies (`warningIdentifier`).
-    @ViewBuilder
+    /// The mark's place is always kept, at the size of the widest one, and
+    /// the mark is laid over it: so neither the row's height nor the room
+    /// its name has changes as marks come and go.
     func sectionRowLabel(
-        courseCode: String,
+        course: Course,
         sectionNumber: Int,
         scheduledFor: Date?,
         stoppedPublish: ScheduledPublishOutcome.Stopped? = nil,
-        hasProblems: Bool = false
+        hasProblems: Bool = false,
+        systemImage: String = "doc.richtext"
     ) -> some View {
-        if scheduledFor != nil || stoppedPublish != nil || hasProblems {
-            HStack {
-                Label("Section \(sectionNumber)", systemImage: "doc.richtext")
-                Spacer()
-                if stoppedPublish != nil || hasProblems {
-                    SectionRowWarningBadge()
-                        .accessibilityIdentifier(
-                            SidebarView.warningIdentifier(
-                                courseCode: courseCode,
-                                sectionNumber: sectionNumber,
-                                stoppedPublish: stoppedPublish != nil
-                            )
-                        )
-                        // The same sentence twice, on purpose: hovering and
-                        // hearing the row should tell a teacher the same thing.
-                        // An orange triangle alone says "something", and a
-                        // teacher who cannot find out what without clicking is
-                        // being asked to guess.
-                        .help(SidebarView.warningTooltip(stoppedPublish: stoppedPublish != nil, hasProblems: hasProblems))
-                        .accessibilityLabel(Text(SidebarView.warningTooltip(stoppedPublish: stoppedPublish != nil, hasProblems: hasProblems)))
-                }
-                if let scheduledFor {
-                    Image(systemName: "clock")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier(
-                            SidebarView.clockIdentifier(courseCode: courseCode, sectionNumber: sectionNumber)
-                        )
-                        .help(SidebarView.scheduledDeployTooltip(for: scheduledFor))
-                        // The same sentence twice, as on the warning badge
-                        // above (#993, D18).
-                        .accessibilityLabel(Text(SidebarView.scheduledDeployTooltip(for: scheduledFor)))
-                }
-            }
-        } else {
-            Label("Section \(sectionNumber)", systemImage: "doc.richtext")
+        var mark: SectionRowMark?
+        if let folder = workspace.workspaceURL {
+            mark = SectionRowMark.mark(for: SectionRowFacts.all(
+                folder: folder,
+                course: course,
+                sectionNumber: sectionNumber,
+                deployStoppedAt: stoppedPublish?.when,
+                problems: hasProblems,
+                setForLater: scheduledFor,
+                visits: SectionVisits.shared
+            ))
         }
+        return SectionRowLabel(
+            sectionNumber: sectionNumber,
+            systemImage: systemImage,
+            mark: mark,
+            help: SidebarView.markHelp(mark, stoppedPublish: stoppedPublish != nil, hasProblems: hasProblems),
+            markIdentifier: SidebarView.markIdentifier(
+                mark, courseCode: course.code, sectionNumber: sectionNumber
+            )
+        )
+    }
+
+    /// The spinner's words on a course whose sections are folded away, or
+    /// nil (#1089, `sidebarRowMarks.courseRow`).
+    func sectionsWork(of course: Course) -> String? {
+        guard let folder = workspace.workspaceURL else {
+            return nil
+        }
+        var marks: [SectionRowMark?] = []
+        for sectionNumber in course.sectionNumbers {
+            marks.append(SectionRowMark.mark(for: SectionRowFacts.activity(
+                folder: folder, courseCode: course.code, sectionNumber: sectionNumber
+            )))
+        }
+        let isFolded: Bool = !workspace.expandedCourseCodes.contains(course.code)
+        guard let mark = SectionRowMark.courseMark(isFolded: isFolded, sections: marks) else {
+            return nil
+        }
+        return SectionRowMarkWording.work(mark)
     }
 
     /// How big the footer's +/- targets are. Named so a test can check the
@@ -1027,6 +1032,43 @@ struct SidebarView: View {
         return sentences.joined(separator: " ")
     }
 
+    /// What a row's mark means, to the pointer and to VoiceOver alike: an
+    /// orange triangle alone says "something", and a teacher should not have
+    /// to click to find out what.
+    static func markHelp(
+        _ mark: SectionRowMark?, stoppedPublish: Bool, hasProblems: Bool, now: Date = Date()
+    ) -> String {
+        switch mark {
+        case .deploying, .buildingThePreview:
+            return SectionRowMarkWording.work(mark ?? .deploying)
+        case .deployed(let moment):
+            return SectionRowMarkWording.deployed(at: moment, now: now)
+        case .deployStopped, .problems:
+            return warningTooltip(stoppedPublish: stoppedPublish, hasProblems: hasProblems)
+        case .previewOpen:
+            return SectionRowMarkWording.previewOpen
+        case .setForLater(let when):
+            return scheduledDeployTooltip(for: when)
+        case nil:
+            return ""
+        }
+    }
+
+    /// Each mark's identifier, naming the course as well as the section
+    /// (#772).
+    static func markIdentifier(_ mark: SectionRowMark?, courseCode: String, sectionNumber: Int) -> String {
+        switch mark {
+        case .deployStopped, .problems:
+            return SidebarView.warningIdentifier(
+                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: mark == .deployStopped
+            )
+        case .setForLater:
+            return SidebarView.clockIdentifier(courseCode: courseCode, sectionNumber: sectionNumber)
+        case .deploying, .buildingThePreview, .deployed, .previewOpen, nil:
+            return "\(mark?.name ?? "no")Mark-\(courseCode)-section\(sectionNumber)"
+        }
+    }
+
     /// What the clock beside a section means, said in full on hover.
     static func scheduledDeployTooltip(for when: Date) -> String {
         return "Deploying on its own at \(ScheduledDeploy.timeText(when)) on \(ScheduledDeploy.dayText(when)). Right-click to cancel. This Mac must be on and awake."
@@ -1285,7 +1327,7 @@ struct SidebarView: View {
     ///
     /// The rows are deliberately plainer than a live course's: no scheduled
     /// deploy clock and no stopped-publish badge, because neither can exist
-    /// on a course that is never deployed. That is not a simplification — it
+    /// on a course that is never deployed. A preview can (#1089). That is not a simplification — it
     /// is the absence of two things this kind of course does not have.
     @ViewBuilder
     var referenceCoursesSection: some View {
@@ -1376,7 +1418,9 @@ struct SidebarView: View {
     func referenceCourseRow(_ course: Course) -> some View {
         DisclosureGroup(isExpanded: expansionBinding(for: course.code)) {
             ForEach(course.sectionNumbers, id: \.self) { sectionNumber in
-                Label("Section \(sectionNumber)", systemImage: "book")
+                sectionRowLabel(
+                    course: course, sectionNumber: sectionNumber, scheduledFor: nil, systemImage: "book"
+                )
                     .tag(SidebarSelection.section(course.code, sectionNumber))
                     .accessibilityIdentifier("sidebar-\(course.code)-section\(sectionNumber)")
                     .contextMenu {
@@ -1388,7 +1432,8 @@ struct SidebarView: View {
         } label: {
             CourseRowLabel(
                 course: course, isBeingRenamed: false, isBeingCopied: workspace.isBeingCopied(course.code),
-                isRenamingAFolder: workspace.isRenamingAFolder(course.code)
+                isRenamingAFolder: workspace.isRenamingAFolder(course.code),
+                sectionsWork: sectionsWork(of: course)
             )
                 .tag(SidebarSelection.course(course.code))
                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -2389,6 +2434,10 @@ struct CourseRowLabel: View {
     /// be open (#1087, ruling 187), or nil for no warning.
     var plansStillOpen: String? = nil
 
+    /// What a section folded away under this row is busy with, or nil
+    /// (#1089).
+    var sectionsWork: String? = nil
+
     // MARK: - Computed properties
 
     /// What the row's small spinner says the course is busy with, or nil
@@ -2445,6 +2494,12 @@ struct CourseRowLabel: View {
                         .accessibilityIdentifier(
                             isBeingCopied ? "courseBeingCopied-\(course.code)" : "courseRenamingAFolder-\(course.code)"
                         )
+                } else if let sectionsWork {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(sectionsWork)
+                        .help(sectionsWork)
+                        .accessibilityIdentifier("courseSectionsWorking-\(course.code)")
                 }
                 if let plansStillOpen {
                     // At the row's trailing edge, as a section's is.
@@ -2914,6 +2969,72 @@ private struct CourseRenameAlerts: ViewModifier {
             } message: { notice in
                 Text(notice.message)
             }
+    }
+}
+
+/// A section's name in the sidebar, with the one mark its row shows (#1089).
+///
+/// The marks are the system's own: the small spinner (HIG, Progress
+/// indicators: "Spinners are small and unobtrusive, so they’re useful for
+/// asynchronous background tasks"), and SF Symbols in the row's secondary
+/// style, which follows a selected row's colour. Nothing here animates but
+/// the spinner, which is the system's to still for Reduce Motion.
+struct SectionRowLabel: View {
+
+    // MARK: - Stored properties
+
+    let sectionNumber: Int
+
+    let systemImage: String
+
+    /// The mark, or nil for none.
+    let mark: SectionRowMark?
+
+    /// What the mark means, for the pointer and for VoiceOver.
+    let help: String
+
+    let markIdentifier: String
+
+    // MARK: - Computed properties
+
+    var body: some View {
+        HStack {
+            Label("Section \(sectionNumber)", systemImage: systemImage)
+            Spacer()
+            // The widest mark, never seen: it keeps the place.
+            Image(systemName: "eyeglasses")
+                .hidden()
+                .overlay(alignment: .trailing) {
+                    if let mark {
+                        glyph(for: mark)
+                            .help(help)
+                            .accessibilityLabel(Text(help))
+                            .accessibilityIdentifier(markIdentifier)
+                    }
+                }
+        }
+    }
+
+    // MARK: - Functions
+
+    @ViewBuilder
+    func glyph(for mark: SectionRowMark) -> some View {
+        switch mark {
+        case .deploying, .buildingThePreview:
+            ProgressView()
+                .controlSize(.small)
+        case .deployStopped, .problems:
+            SectionRowWarningBadge()
+        case .deployed:
+            Image(systemName: "checkmark")
+                .foregroundStyle(.secondary)
+        case .previewOpen:
+            Image(systemName: "eyeglasses")
+                .foregroundStyle(.secondary)
+        case .setForLater:
+            Image(systemName: "clock")
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

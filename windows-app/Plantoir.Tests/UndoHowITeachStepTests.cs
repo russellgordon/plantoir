@@ -159,69 +159,112 @@ public sealed class UndoHowITeachStepTests : IDisposable
         return names;
     }
 
-    /// <summary>
-    /// A replaced page left part way (another program writes into it as it is
-    /// saved, and putting it back fails): the part-way sentence naming the
-    /// kept file, never "Nothing was changed" and never "saved".
-    /// </summary>
-    [Fact]
-    public void AReplacedPageLeftPartWayIsSaidAsPartWay()
+    /// <summary>Another program saves the page as it is swapped in, and what it saved cannot be put back.</summary>
+    /// <param name="saves">What the other program saves.</param>
+    /// <param name="savesAgain">What it saves once more, over the new content, before Plantoir looks; null for nothing.</param>
+    private static UndoSeams AnotherSave(string saves, string? savesAgain = null)
     {
-        Open().WriteHowITeach("ICS3U", "First words.", "");
-        string mark = HowITeachPage.MarkOf(File.ReadAllBytes(PagePath))!;
-        var partWay = new UndoSeams
+        string page = "";
+        return new UndoSeams
         {
             BetweenKeepingAndRenaming = (_, fullPath) =>
             {
-                using var inPlace = new FileStream(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                byte[] edit = System.Text.Encoding.UTF8.GetBytes("Theirs.\n");
-                inPlace.Write(edit);
-                inPlace.SetLength(edit.Length);
+                page = fullPath;
+                SaveInPlace(fullPath, saves);
             },
-            PutBackFailsAt = index => index == 0,
+            PutBackFailsAt = index =>
+            {
+                if (index == 0 && savesAgain is not null) SaveInPlace(page, savesAgain);
+                return index == 0;
+            },
         };
-
-        var refusal = Assert.Throws<AssistRefusal>(() => Open(partWay).WriteHowITeach("ICS3U", "Second words.", mark));
-
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the How I Teach page", ""), refusal.Message);
-        string kept = Assert.Single(Directory.GetFiles(CourseFolder, "." + HowITeachPage.FileName + ".plantoir-undo-*-orig"));
-        Assert.Contains(Path.GetFileName(kept), refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Nothing was changed", refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(AssistWording.HowITeachSaved("ICS3U"), refusal.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// The same stop in Plantoir's own window: the bare part-way sentence, as
-    /// the mac's <c>aSectionsCopyPutsItBack: false</c> says it. The page sits
-    /// outside every section, so Restore Section is never named, although a
-    /// copy of the course was made (review 1, MEDIUM).
-    /// </summary>
-    [Fact]
-    public void AReplacedPageLeftPartWayInPlantoirsOwnWindowNamesNoRestoreSection()
+    private static void SaveInPlace(string fullPath, string text)
+    {
+        using var inPlace = new FileStream(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        inPlace.Write(bytes);
+        inPlace.SetLength(bytes.Length);
+    }
+
+    /// <summary>The page's own words, written once; its mark.</summary>
+    private string FirstWords()
     {
         Open().WriteHowITeach("ICS3U", "First words.", "");
-        string mark = HowITeachPage.MarkOf(File.ReadAllBytes(PagePath))!;
-        var partWay = new UndoSeams
+        return HowITeachPage.MarkOf(File.ReadAllBytes(PagePath))!;
+    }
+
+    private static string Wording(string key) => ContractLoader.LoadJson("assist-wording.json")["wording"]![key]!.ToString();
+
+    /// <summary>
+    /// <c>howITeachPage.tools.whenAnotherChangeArrives</c> (#1068), at every
+    /// door: the page holds the new text, the other program's words are in a
+    /// page the teacher can see, no hidden file is left, and the answer says
+    /// so, never that only part was changed.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Outside)]
+    public void AWriteOverAnotherSaveKeepsTheOtherVersionWhereItCanBeSeen(AssistSurface surface)
+    {
+        string mark = FirstWords();
+        string newPage = HowITeachPage.ReplacedPageText(File.ReadAllText(PagePath), "Second words.");
+        int entriesBefore = _today.Entries.Count;
+
+        AssistResult answered = Open(AnotherSave("Theirs.\n"), surface).WriteHowITeach("ICS3U", "Second words.", mark);
+
+        Assert.Equal(Wording("howITeachAnotherChange") + " " + Wording("howITeachOtherVersionKept").Replace("{kept}", "How I Teach (kept by Undo)"),
+                     answered.Message);
+        Assert.Equal(newPage, File.ReadAllText(PagePath));
+        string kept = Path.Combine(CourseFolder, "How I Teach (kept by Undo).md");
+        Assert.Equal("Theirs.\n", File.ReadAllText(kept));
+        Assert.False(File.GetAttributes(kept).HasFlag(FileAttributes.Hidden), "File Explorer would not show the kept page");
+        Assert.Empty(Directory.GetFiles(CourseFolder, "*" + UndoSwap.StagedMarker + "*"));
+        Assert.Equal(entriesBefore + 1, _today.Entries.Count);
+    }
+
+    /// <summary>Both programs saved the same words: nothing is kept, and nothing is said of a second version (#1068).</summary>
+    [Fact]
+    public void AWriteOverTheSameSaveKeepsNothing()
+    {
+        string mark = FirstWords();
+        string newPage = HowITeachPage.ReplacedPageText(File.ReadAllText(PagePath), "Second words.");
+        List<string> namesBefore = FileNamesIn(CourseFolder);
+
+        AssistResult answered = Open(AnotherSave(newPage)).WriteHowITeach("ICS3U", "Second words.", mark);
+
+        Assert.Equal(Wording("howITeachAnotherChange"), answered.Message);
+        Assert.Equal(newPage, File.ReadAllText(PagePath));
+        Assert.Equal(namesBefore, FileNamesIn(CourseFolder));
+    }
+
+    /// <summary>The other program saved once more, over the new text: nothing of this write is in the page, and the answer says it changed since (#1068).</summary>
+    [Fact]
+    public void AWriteOverAPageSavedAgainSaysItChangedSince()
+    {
+        string mark = FirstWords();
+        int entriesBefore = _today.Entries.Count;
+
+        var refusal = Assert.Throws<AssistRefusal>(() =>
+            Open(AnotherSave("Theirs.\n", savesAgain: "Theirs again.\n")).WriteHowITeach("ICS3U", "Second words.", mark));
+
+        Assert.Equal(AssistWording.HowITeachChangedSincePlanned("ICS3U"), refusal.Message);
+        Assert.Equal("Theirs again.\n", File.ReadAllText(PagePath));
+        Assert.Equal(entriesBefore, _today.Entries.Count);
+    }
+
+    /// <summary>The names Plantoir gives a kept How I Teach page are ones the build keeps off the website (<c>howITeachPage.keptByUndo</c>, #1068).</summary>
+    [Fact]
+    public void TheKeptPagesNamesAreKeptOffTheWebsite()
+    {
+        var keptOff = new List<string>();
+        foreach (JsonNode? row in ContractLoader.LoadJson("shared-rules.json")["howITeachPage"]!["keptByUndo"]!["cases"]!.AsArray())
         {
-            BetweenKeepingAndRenaming = (_, fullPath) =>
-            {
-                using var inPlace = new FileStream(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                byte[] edit = System.Text.Encoding.UTF8.GetBytes("Theirs.\n");
-                inPlace.Write(edit);
-                inPlace.SetLength(edit.Length);
-            },
-            PutBackFailsAt = index => index == 0,
-        };
-        AssistWorkspace ownWindow = Open(partWay, AssistSurface.LocalWindow);
-
-        var refusal = Assert.Throws<AssistRefusal>(() => ownWindow.WriteHowITeach("ICS3U", "Second words.", mark));
-
-        Assert.NotNull(ownWindow.ConversationBackupPath);
-        string kept = Assert.Single(Directory.GetFiles(CourseFolder, "." + HowITeachPage.FileName + ".plantoir-undo-*-orig"));
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the How I Teach page", ""), refusal.Message);
-        Assert.Contains(Path.GetFileName(kept), refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Restore Section", refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(AssistWording.RestoreFromBackupPutsItBack, refusal.Message, StringComparison.Ordinal);
+            if (row!["keptOffTheWebsite"]!.GetValue<bool>()) keptOff.Add(row["name"]!.ToString());
+        }
+        foreach (int number in new[] { 1, 2, 12 })
+            Assert.Contains(UndoSwap.VisibleName(HowITeachPage.FileName, number, isAPage: true), keptOff);
     }
 
     /// <summary>

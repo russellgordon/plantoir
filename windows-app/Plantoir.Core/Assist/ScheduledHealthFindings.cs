@@ -119,6 +119,13 @@ public static class ScheduledHealthFindings
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string line in lines)
         {
+            // The end date of the token a deploy that ran by itself used
+            // (#921), appended by the same Cloudflare leg.
+            if (DeployTokenEndReport.SaidIn(line) is { } tokenEnd)
+            {
+                DeployTokenEndReport.Keep(tokenEnd, DeployTokenEndSource.ScheduledDeploy, AppSettings.Current, writtenAt);
+                continue;
+            }
             if (BuildMachineLines.Record(line, writtenAt).Finding is { } finding &&
                 BuildMachineLines.AddFinding(finding, seen, writtenAt))
                 findings.Add(finding);

@@ -31,8 +31,8 @@ public static class ReferenceReplacer
 {
     // ---- Types ---------------------------------------------------------------------
 
-    /// <summary>What a door asks to be replaced: the old course's folder, where the new one came from as the trail says it, and the step's <c>madeBy</c> (<c>wizard</c> or <c>sheet</c>). <paramref name="Folder"/> is the very folder the question was about, when it is known.</summary>
-    public sealed record Asked(string FolderName, string Source, string MadeBy = "sheet", VeryFolder? Folder = null);
+    /// <summary>What a door asks to be replaced: the old course's folder, the code a teacher reads for it (<paramref name="Course"/>, said when it is not there to be read), where the new one came from as the trail says it, and the step's <c>madeBy</c> (<c>wizard</c> or <c>sheet</c>). <paramref name="Folder"/> is the very folder the question was about, when it is known.</summary>
+    public sealed record Asked(string FolderName, string Course, string Source, string MadeBy = "sheet", VeryFolder? Folder = null);
 
     /// <summary>What was replaced: the folder, the code a teacher reads, its group and the old course's backup by file name.</summary>
     public sealed record Replaced(string FolderName, string ShownCode, string Group, string BackupFileName);
@@ -58,9 +58,14 @@ public static class ReferenceReplacer
     public sealed record NameIsTaken(string FolderName, FactsQuestion Question, VeryFolder? Folder = null);
 
     /// <summary>A replace that did not happen: its message is the sentence the teacher reads, <see cref="WordingKey"/> its key in the contract.</summary>
-    public sealed class NotReplaced(string wordingKey, string course, string sentence) : Exception(sentence)
+    /// <param name="wordingKey">The key of <c>replacing.wording</c>.</param>
+    /// <param name="course">The code a teacher reads.</param>
+    /// <param name="sentence">What the teacher reads.</param>
+    /// <param name="forTheTrail">What the trail's lines say when the sentence names a file, whose name can be its title; null for the sentence itself.</param>
+    public sealed class NotReplaced(string wordingKey, string course, string sentence, string? forTheTrail = null) : Exception(sentence)
     {
         public string WordingKey { get; } = wordingKey;
+        internal string ForTheTrail { get; } = forTheTrail ?? sentence;
         internal string Course { get; } = course;
     }
 
@@ -190,12 +195,14 @@ public static class ReferenceReplacer
     /// <summary>
     /// Why a window that was answered Replace cannot go ahead, or null: asked
     /// BEFORE anything is made, so the teacher is still in that window.
-    /// <paramref name="inTheWayNow"/> is what that window would ask about now.
+    /// <paramref name="inTheWayNow"/> is what that window would ask about now,
+    /// and <paramref name="course"/> the code it is bringing in, which is the
+    /// one the course in the way is shown under.
     /// </summary>
-    public static string? RefusalAtThePress(Answer.Replace answer, ReferenceCourse.TakenName? inTheWayNow, string coursesDirectory, World world) =>
+    public static string? RefusalAtThePress(string course, Answer.Replace answer, ReferenceCourse.TakenName? inTheWayNow, string coursesDirectory, World world) =>
         IsStillInTheWay(answer, inTheWayNow?.FolderName, coursesDirectory)
             ? Refusal(answer.FolderName, coursesDirectory, world)?.Message
-            : ReferenceReplaceWording.NotTheCourseInTheWay(answer.FolderName);
+            : ReferenceReplaceWording.NotTheCourseInTheWay(course);
 
     /// <summary>
     /// Why that course cannot be replaced right now, or null: for a door to
@@ -224,8 +231,8 @@ public static class ReferenceReplacer
         return null;
     }
 
-    private static NotReplaced NoLongerInTheWay(string folderName) =>
-        new("notTheCourseInTheWay", folderName, ReferenceReplaceWording.NotTheCourseInTheWay(folderName));
+    private static NotReplaced NoLongerInTheWay(string course) =>
+        new("notTheCourseInTheWay", course, ReferenceReplaceWording.NotTheCourseInTheWay(course));
 
     private static NotReplaced NotOnTheShelf(string course) => new("notOnTheShelf", course, ReferenceReplaceWording.NotOnTheShelf(course));
 
@@ -266,8 +273,10 @@ public static class ReferenceReplacer
         if (CourseOnTheShelf(taken.FolderName, coursesDirectory) is not { } there) return null;
         VeryFolder? folder = VeryFolderAt(there.DirectoryPath);
         int pages = Compare(null, there.DirectoryPath, taken.FolderName, []) is BackupCheck.HoldsTheCourse holds ? holds.Pages : 0;
+        ReferenceShelf.Arrangement arrangement = ReferenceShelfStore.Read(coursesDirectory).Arrangement;
+        ReferenceShelf.Place place = ReferenceGroupActions.PlaceOf(there, arrangement, DateOnly.FromDateTime(DateTime.Now));
         return new NameIsTaken(taken.FolderName, ReferenceReplaceWording.Question(
-            ReferenceCourse.ShownCode(there), GroupLabelOf(there, coursesDirectory), there.SectionNumbers.Count, pages,
+            ReferenceCourse.ShownCode(there), ReferenceShelf.TitleOf(place, arrangement), place is ReferenceShelf.Place.NoYear, there.SectionNumbers.Count, pages,
             DayItWasMade(there.DirectoryPath), taken.FolderName, taken.KeepBothAdds), folder);
     }
 
@@ -318,7 +327,7 @@ public static class ReferenceReplacer
         {
             world.RemoveTree(staging);
             ActivityTrail.Note(ActivityTrail.Event.ReferenceCourseCouldNotBeReplaced,
-                FailureTrailLine(asked, given.Why.Course, group, given.Why.Message, given.Detail));
+                FailureTrailLine(asked, given.Why.Course, group, given.Why.ForTheTrail, given.Detail));
             throw given.Why;
         }
     }
@@ -338,7 +347,7 @@ public static class ReferenceReplacer
 
         // 1. Only a reference course, only one nobody is using.
         // First of all the very one the question was about: the wizard's setup takes minutes, and it may have gone or been swapped since.
-        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(folderName));
+        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(asked.Course));
         if (CourseOnTheShelf(folderName, coursesDirectory) is not { } old) throw new GivenUp(NotOnTheShelf(folderName));
         string course = ReferenceCourse.ShownCode(old);
         group = GroupLabelOf(old, coursesDirectory);
@@ -370,7 +379,7 @@ public static class ReferenceReplacer
         }
 
         // 4. Asked again: the backup can take a minute.
-        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(folderName));
+        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(asked.Course));
         if (Refusal(folderName, coursesDirectory, world, countingCopies: false, knownAs: course) is { } since) throw new GivenUp(since);
         if (stopWasAsked?.Invoke() == true) throw new OperationCanceledException();
 
@@ -422,7 +431,10 @@ public static class ReferenceReplacer
                 throw new GivenUp(new NotReplaced("replaceReferenceCourse", course,
                     RefusedForAnotherChange.Said(RefusedForAnotherChange.ReplaceReferenceCourse(course, another.ListIsBusy))), "the Undo list was held");
             }
-            throw new GivenUp(CouldNotReplace(course),
+            // Looked for only when the swap was refused as in use (openFile).
+            NotReplaced why = error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }
+                ? WhyWhenInUse(course, OpenFilesIn(place)) : CouldNotReplace(course);
+            throw new GivenUp(why,
                               error is UndoStepRefusedException refused ? refused.Refusal.Kind.ToString() : ActivityTrail.ErrorKind(error));
         }
         finally
@@ -436,6 +448,79 @@ public static class ReferenceReplacer
     }
 
     private static NotReplaced CouldNotReplace(string course) => new("couldNotReplace", course, ReferenceReplaceWording.CouldNotReplace(course));
+
+    /// <summary>
+    /// What is said when the swap was refused as in use (<c>openFile</c>): a
+    /// file of the old course another program has open, by its own name; "a
+    /// file in it" when only a hidden one is open; and <c>couldNotReplace</c> when none is found, since Windows gives
+    /// the same refusal for other causes.
+    /// </summary>
+    /// <param name="course">The code a teacher reads.</param>
+    /// <param name="open">The open files of the old course.</param>
+    internal static NotReplaced WhyWhenInUse(string course, IReadOnlyCollection<OpenFile> open)
+    {
+        if (open.Count == 0) return CouldNotReplace(course);
+        string without = ReferenceReplaceWording.AFileIsOpen(course);
+        foreach (OpenFile file in open.OrderBy(one => one.Inside, StringComparer.Ordinal))
+        {
+            if (!file.HiddenByWindows && !IsHidden(file.Inside)) return new NotReplaced("fileIsOpen", course, ReferenceReplaceWording.FileIsOpen(course, file.Inside[(file.Inside.LastIndexOf('/') + 1)..]), without);
+        }
+        return new NotReplaced("aFileIsOpen", course, without);
+    }
+
+    /// <summary>An open file: its path inside the course with <c>/</c>, and whether it, or a folder on the way to it, has the Hidden or System attribute (<c>Thumbs.db</c>, <c>desktop.ini</c>).</summary>
+    internal sealed record OpenFile(string Inside, bool HiddenByWindows);
+
+    /// <summary>A name, or a folder on the way to it, that begins with a full stop, and the "~$" file Word keeps beside an open document.</summary>
+    private static bool IsHidden(string inside)
+    {
+        foreach (string part in inside.Split('/'))
+        {
+            if (part.StartsWith('.') || part.StartsWith("~$", StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The files under <paramref name="folder"/> that are open somewhere. The
+    /// built website of an older course (<c>.merged_output</c>) is no part of
+    /// it and is not looked in, as in <c>Compare</c>. Each is opened for reading with no
+    /// sharing and closed at once: a sharing violation is another program's
+    /// open file. Not <see cref="HeldFiles.IsHeld"/>, which asks for delete
+    /// access: a reference course's files refuse that by their lock, so it
+    /// would find none.
+    /// </summary>
+    internal static List<OpenFile> OpenFilesIn(string folder)
+    {
+        var open = new List<OpenFile>();
+        var pending = new Stack<(string Folder, string Inside, bool Hidden)>();
+        pending.Push((folder, "", false));
+        while (pending.Count > 0)
+        {
+            (string next, string inside, bool inAHiddenFolder) = pending.Pop();
+            FileSystemInfo[] entries;
+            try { entries = new DirectoryInfo(next).GetFileSystemInfos("*", ReferenceLock.Unfiltered); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            foreach (FileSystemInfo entry in entries)
+            {
+                if (inside.Length == 0 && entry.Name == ".merged_output") continue;
+                bool hidden = inAHiddenFolder || (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
+                if (entry is DirectoryInfo) pending.Push((entry.FullName, inside + entry.Name + "/", hidden));
+                else if (IsOpen(entry.FullName)) open.Add(new OpenFile(inside + entry.Name, hidden));
+            }
+        }
+        return open;
+    }
+
+    private static bool IsOpen(string file)
+    {
+        try
+        {
+            using var alone = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return HeldFiles.IsSharingViolation(error); }
+    }
 
     /// <summary>Whether a folder the swap took out of this place is still beside it, under one of the list's staged names.</summary>
     private static bool NameIsLeftBeside(string place)

@@ -341,6 +341,38 @@ public sealed class UndoSettingsStepTests : IDisposable
     }
 
     /// <summary>
+    /// The stored ID's change is told by its commit and by an Undo, never while
+    /// it is only typed: what was known of the token and the old account ends
+    /// then (ruling 209). The app hands it to the token states.
+    /// </summary>
+    [Fact]
+    public async Task AStoredChangeOfTheAccountIdIsTold()
+    {
+        int told = 0;
+        void Count() => told++;
+        AppSettings.CloudflareAccountIdStored += Count;
+        try
+        {
+            TypeLetterByLetter(AValidId);
+            Assert.Equal(0, told);
+            Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
+            Assert.True(told > 0, "the commit");
+            told = 0;
+            Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
+            Assert.Equal(0, told);
+            Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
+            Assert.True(told > 0, "the Undo");
+        }
+        finally
+        {
+            AppSettings.CloudflareAccountIdStored -= Count;
+        }
+        string app = AppSource("App.xaml.cs");
+        Assert.Contains("DeployTokenStates.Shared.RememberIn(new KeptTokenStates(() => Settings,", app);
+        Assert.Contains("AppSettings.CloudflareAccountIdStored += DeployTokenStates.Shared.AccountIdChanged;", app);
+    }
+
+    /// <summary>
     /// Each commit moment commits once: a second commit with nothing typed
     /// since makes nothing. The pane stores only in memory as the teacher
     /// types and commits on Return, on leaving the box and, through the
@@ -363,8 +395,14 @@ public sealed class UndoSettingsStepTests : IDisposable
         string whileTyping = pane[typing..typed];
         Assert.Contains("_settings.TypeCloudflareAccountId(", whileTyping);
         Assert.DoesNotContain("Commit", whileTyping);
-        Assert.Contains("if (args.Key == VirtualKey.Enter) _ = NoteTheChange();", pane);
-        Assert.Contains("_field.LostFocus += (_, _) => _ = NoteTheChange();", pane);
+        // Return and leaving the box both keep the change, each after its own look at the problem (#1129).
+        foreach (string handler in new[] { "_field.KeyDown += (_, args) =>", "_field.LostFocus += (_, _) =>" })
+        {
+            int begins = pane.IndexOf(handler, StringComparison.Ordinal);
+            Assert.True(begins >= 0, handler);
+            Assert.Contains("_ = NoteTheChange();", pane[begins..pane.IndexOf("};", begins, StringComparison.Ordinal)]);
+        }
+        Assert.Contains("if (args.Key != VirtualKey.Enter) return;", pane);
         Assert.Contains("await _settings.CommitCloudflareAccountIdAsync()", pane);
         Assert.DoesNotContain("ChangeCloudflareAccountId(", pane);
 

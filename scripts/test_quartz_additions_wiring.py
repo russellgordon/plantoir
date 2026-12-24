@@ -363,6 +363,11 @@ class WiringTests(unittest.TestCase):
         self.assertIn("view.showModal()", script)
         self.assertIn("close.textContent = words.close", script)
         self.assertIn('import read from "../../plantoir_picture_enlarger.json"', script)
+        # Ruling 209.20: a typed description, or one word for the button on the
+        # page and another for the open view.
+        self.assertIn('picture.setAttribute("aria-label", describe(picture, words.enlarge))', script)
+        self.assertIn('view.setAttribute("aria-label", describe(picture, words.noDescription))', script)
+        self.assertIn("return picture.alt.trim() || whenNoneWasTyped", script)
 
     def test_the_videos_transformer_goes_straight_before_obsidian_flavored_markdown(self):
         # #692: OFM's own YouTube step replaces a picture's properties, so the

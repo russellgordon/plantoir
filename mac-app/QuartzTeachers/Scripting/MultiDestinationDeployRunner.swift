@@ -201,24 +201,24 @@ class MultiDestinationDeployRunner {
     /// exactly the surprise redundancy exists to prevent.
     ///
     /// A folder's problem points at the course's settings, because the folder
-    /// IS a course setting; a missing Account ID points at Plantoir ▸
-    /// Settings ▸ Deploying, the only place it is edited since #457 — the
-    /// words the launchers use too (#490). Said "this course's settings"
-    /// until #534.
+    /// IS a course setting; a missing Account ID or token is said by the one
+    /// rule, `DeployAccountNeed` (#1129), in its own words.
     static func refusalReason(
         destinations: [CourseConfiguration.DeployDestination],
-        cloudflareAccountID: String
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
     ) -> String? {
+        let need: DeployAccountNeed? = DeployAccountNeed.first(
+            destinations: destinations, accountID: cloudflareAccountID, tokens: tokens
+        )
         for destination in destinations {
             if destination.type == "local_folder" {
                 if let folderProblem = CourseConfiguration.deployFolderProblem(forPath: destination.path) {
                     return "\(folderProblem) Fix it in this course’s settings, under Deploying, then deploy again."
                 }
             }
-            if destination.type == "cloudflare_pages" {
-                if let accountProblem = CourseConfiguration.cloudflareAccountProblem(forID: cloudflareAccountID) {
-                    return "\(accountProblem) Add it in Plantoir ▸ Settings ▸ Deploying, then deploy again."
-                }
+            if let need, need.isAbout(destinationType: destination.type) {
+                return need.asText
             }
         }
         return nil
@@ -455,6 +455,7 @@ class MultiDestinationDeployRunner {
                 destination: destination,
                 cloudflareAccountID: cloudflareAccountID,
                 unattended: unattended,
+                accountsFromSettings: !unattended,
                 keepReplacedIn: keptPlaces[index],
                 reportFile: legsReportFile
             )

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -236,16 +237,32 @@ public static class BuildOutputLocation
     /// code. Best-effort: a builds folder something still holds open stays
     /// where it is, as it did before this existed.
     ///
+    /// <para>What is discarded is renamed aside WHOLE and only then deleted
+    /// (#1156's review, M1): a preview's server runs inside the workspace, so
+    /// a delete in place stops half way, and the builder reuses a workspace it
+    /// finds and never mends one. Refused the rename, it is left whole under
+    /// its own code, which it still fits. Only the renames are done here; the
+    /// delete, thousands of files, goes on in the background
+    /// (<see cref="DiscardWhatWasSetAside"/>), so no step and no hold of the
+    /// Undo list waits for it.</para>
+    ///
     /// <para>Only a REAL folder is moved; one that is a link is removed as a
     /// link (never what it points at), since a link left under the old code
     /// names nothing.</para>
     /// </summary>
-    public static void MoveBuild(string buildsRoot, string oldCode, string newCode)
+    /// <returns>The background delete, for a test to await; it never fails.</returns>
+    public static Task MoveBuild(string buildsRoot, string oldCode, string newCode)
     {
-        if (WouldCollideWithEveryCourse(oldCode) || WouldCollideWithEveryCourse(newCode)) return;
-        if (string.Equals(oldCode, newCode, StringComparison.OrdinalIgnoreCase)) return;   // one folder on NTFS
-        Discard(WorkspaceForCourse(buildsRoot, oldCode));
-        string source = ForCourse(buildsRoot, oldCode);
+        if (WouldCollideWithEveryCourse(oldCode) || WouldCollideWithEveryCourse(newCode)) return Task.CompletedTask;
+        if (string.Equals(oldCode, newCode, StringComparison.OrdinalIgnoreCase)) return Task.CompletedTask;   // one folder on NTFS
+        SetAside(buildsRoot, WorkspaceForCourse(buildsRoot, oldCode));
+        CarryTheBuiltSites(buildsRoot, ForCourse(buildsRoot, oldCode), ForCourse(buildsRoot, newCode));
+        return DiscardWhatWasSetAside(buildsRoot);
+    }
+
+    /// <summary>The built sites' folder itself, for <see cref="MoveBuild"/>.</summary>
+    private static void CarryTheBuiltSites(string buildsRoot, string source, string target)
+    {
         FileAttributes attributes;
         try { attributes = File.GetAttributes(source); }
         catch { return; }
@@ -254,13 +271,100 @@ public static class BuildOutputLocation
             DiscardEntry(source);
             return;
         }
-        string target = ForCourse(buildsRoot, newCode);
+        if (!SetAside(buildsRoot, target)) return;
+        try { Directory.Move(source, target); }
+        catch { /* best-effort: see MoveBuild */ }
+    }
+
+    /// <summary>How a folder set aside to be deleted is named, at the top of a builds root (a course code never starts with a full stop).</summary>
+    private const string SetAsidePrefix = ".discarded-";
+
+    /// <summary>One delete of what was set aside at a time in this process: two at once would stop each other half way.</summary>
+    private static readonly object SetAsideGate = new();
+
+    /// <summary>
+    /// Renames a folder aside in one move, to be deleted by
+    /// <see cref="DiscardWhatWasSetAside"/>. True when nothing is left at
+    /// <paramref name="path"/>; false, with every file still there, when
+    /// something in it is in use.
+    /// </summary>
+    private static bool SetAside(string buildsRoot, string path)
+    {
         try
         {
-            if (Directory.Exists(target) || File.Exists(target)) CourseRestorer.DeleteTree(target);
-            Directory.Move(source, target);
+            if (!Directory.Exists(path) && !File.Exists(path)) return true;
+            Directory.Move(path, Path.Combine(buildsRoot, SetAsidePrefix + Guid.NewGuid().ToString("N")));
+            return true;
         }
-        catch { /* best-effort: see the summary */ }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Deletes everything set aside in a builds root, in the background: what
+    /// <see cref="MoveBuild"/> just set aside, and what a Plantoir that closed
+    /// before it was done left behind. Asked again each time a preview or a
+    /// deploy names its report, beside <see cref="DiscardLeftoverReportFiles"/>.
+    /// Never fails.
+    /// </summary>
+    public static Task DiscardWhatWasSetAside(string buildsRoot) => Task.Run(() =>
+    {
+        lock (SetAsideGate)
+        {
+            string[] leftovers;
+            try { leftovers = Directory.GetFileSystemEntries(buildsRoot, SetAsidePrefix + "*"); }
+            catch (Exception) { return; }
+            foreach (string leftover in leftovers) DiscardEntry(leftover);
+        }
+    });
+
+    /// <summary>
+    /// The builds folder goes with the course when a Rename Course step is
+    /// made, undone or redone (#1156, the mac's <c>followRenamedCourse</c>,
+    /// #1074): to the new code's place, or back to the old's. Called once
+    /// every file of the step is in and BEFORE the step is closed, by the door
+    /// and by recovery when it closes a cut-off step as finished, so a stop
+    /// between the course's move and this one leaves a step recovery still
+    /// finishes. Called twice, the second moves nothing.
+    ///
+    /// <para>The codes are the folder names of the step's own move,
+    /// <c>courses/&lt;OLD&gt;</c> to <c>courses/&lt;NEW&gt;</c>; no other step
+    /// moves a course's own folder. (Not read from its <c>course_code</c>
+    /// edit, as the mac does: here a settings file the member rule cannot move
+    /// is written whole, and its rename carries the site too.) Never throws: a
+    /// builds folder held open stays where it is, as <see cref="MoveBuild"/>
+    /// says, and costs one build from scratch.</para>
+    /// </summary>
+    internal static void FollowRenamedCourse(IReadOnlyList<UndoOp> ops, bool backward, string workingFolderPath)
+    {
+        if (workingFolderPath.Length == 0) return;
+        string? oldCode = null;
+        string? newCode = null;
+        foreach (UndoOp op in ops)
+        {
+            if (op.Kind == UndoOp.Move && op.ListingSha is not null
+                && CourseFolderName(op.From) is { } from && CourseFolderName(op.To) is { } to)
+            {
+                oldCode = from;
+                newCode = to;
+            }
+        }
+        if (oldCode is null || newCode is null) return;
+        string leaving = backward ? newCode : oldCode;
+        string current = backward ? oldCode : newCode;
+        try
+        {
+            // Only to where the course really is.
+            if (!Directory.Exists(Path.Combine(workingFolderPath, "courses", current))) return;
+            _ = MoveBuild(BuildsRootFor(workingFolderPath), leaving, current);   // its delete goes on in the background
+        }
+        catch (Exception) { /* the step is made: a site left behind costs one build */ }
+    }
+
+    /// <summary><c>&lt;name&gt;</c> for a step's path <c>courses/&lt;name&gt;</c>, null for any other.</summary>
+    private static string? CourseFolderName(string? path)
+    {
+        string[] parts = (path ?? "").Split('/');
+        return parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0 ? parts[1] : null;
     }
 
     /// <summary>
@@ -454,7 +558,9 @@ public static class BuildOutputLocation
     /// through; any other report file is a leftover no run will read (a
     /// preview stopped while its build went on, a power loss) and goes
     /// (<c>shared-rules.json</c> → <c>buildOutputLocation.keptDownloadsSurviveTheSweep</c>).
-    /// Nothing else in the folder is touched. Best-effort, like every discard here.
+    /// Nothing else in the folder is touched: <c>.downloaded</c>, the files the
+    /// courses' pages had downloaded (#936), stays, as nothing here names it.
+    /// Best-effort, like every discard here.
     /// </summary>
     public static void DiscardLeftoverReportFiles(string buildsRoot, IReadOnlyCollection<string> namesInUse)
     {

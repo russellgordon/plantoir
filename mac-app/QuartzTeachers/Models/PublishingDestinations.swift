@@ -49,14 +49,8 @@ enum PublishingDestinations {
     nonisolated static let netlifyScheduleNote: String =
         "This course deploys to Netlify. On Netlify’s free plan every deploy uses part of a monthly allowance, and when it runs out Netlify pauses every site on the account until the next month."
 
-    /// Under the orange "Paste your Cloudflare Account ID." in the
-    /// new-course window, which no longer refuses Create for a missing ID.
-    nonisolated static let accountIDCanWait: String =
-        "You can create the course without it and preview it as usual. It is needed before the first deploy."
-
     /// The fixed fact about Cloudflare Pages, shown under it whether or not
-    /// anything is wrong, after the Account ID's sentences in the one orange
-    /// block (`publishingDestinations.sentences.cloudflareSizeNote`, #775).
+    /// anything is wrong (`publishingDestinations.sentences.cloudflareSizeNote`, #775).
     nonisolated static let cloudflareSizeNote: String =
         "One thing to know: Cloudflare won’t accept any single file larger than 25 MB. Documents, images, and slide decks are almost always comfortably under that — a long video usually isn’t. Most teachers embed video from YouTube or Vimeo rather than uploading it, which avoids the limit entirely."
 
@@ -87,31 +81,7 @@ enum PublishingDestinations {
         return false
     }
 
-    /// Why the new-course window refuses Create over the Cloudflare Account
-    /// ID, or nil when it does not. An EMPTY ID no longer refuses (#668): it
-    /// is a warning, and the first deploy is where it is asked for
-    /// (`MultiDestinationDeployRunner.refusalReason`). An ID that cannot be
-    /// one still refuses, because something is saved and it is wrong.
-    static func wizardCreateRefusal(forAccountID rawID: String) -> String? {
-        if accountIDIsMissing(rawID) {
-            return nil
-        }
-        return CourseConfiguration.cloudflareAccountProblem(forID: rawID)
-    }
-
-    /// Whether the "Cannot Deploy Yet" alert offers Open Settings… beside
-    /// OK (#668): when what it says is the Account ID's problem, which is
-    /// put right in Plantoir ▸ Settings ▸ Deploying. A folder's refusal is
-    /// put right in the course's own settings, so it does not.
-    static func deployRefusalOpensSettings(refusal: String, cloudflareAccountID: String) -> Bool {
-        guard let problem = CourseConfiguration.cloudflareAccountProblem(forID: cloudflareAccountID) else {
-            return false
-        }
-        return refusal.hasPrefix(problem)
-    }
-
-    /// True when the ID is empty once trimmed — the case the new-course
-    /// window lets wait, and says so with `accountIDCanWait`.
+    /// True when the ID is empty once trimmed.
     static func accountIDIsMissing(_ rawID: String) -> Bool {
         return rawID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

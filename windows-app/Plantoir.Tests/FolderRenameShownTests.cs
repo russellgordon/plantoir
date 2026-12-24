@@ -182,7 +182,7 @@ public sealed class FolderRenameShownTests : IDisposable
         string sidebar = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
         string xaml = WindowsSource("Plantoir", "Views", "SidebarPane.xaml");
         Assert.Contains("AutomationProperties.HelpText=\"{x:Bind RowHelpText, Mode=OneWay}\">", xaml);
-        Assert.Contains("public string RowHelpText => string.Join(\" \", new[] { WarningTooltip, WorkUnderWayName }", sidebar);
+        Assert.Contains("public string RowHelpText => string.Join(\" \", new[] { MarkWords, WarningTooltip, WorkUnderWayName }", sidebar);
         Assert.Matches(@"_workUnderWay = value;[\s\S]{0,300}?Raise\(nameof\(RowHelpText\)\);", sidebar);
         Assert.Matches(@"void RaiseTheWarning\(\)\s*\{[\s\S]{0,200}?Raise\(nameof\(RowHelpText\)\);", sidebar);
     }

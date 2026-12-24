@@ -114,7 +114,27 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     public SidebarSelection? Selection
     {
         get => _state.Selection;
-        set { _state.Selection = value; Notify(); Notify(nameof(SelectedCourse)); Notify(nameof(SelectedArchivedItem)); }
+        set
+        {
+            SidebarSelection? left = _state.Selection;
+            _state.Selection = value;
+            // Going to a section, and leaving one, are when its finished deploy
+            // stops being news (#1089).
+            if (!Equals(left, value))
+            {
+                NoteTheSectionSeen(left);
+                NoteTheSectionSeen(value);
+            }
+            Notify(); Notify(nameof(SelectedCourse)); Notify(nameof(SelectedArchivedItem));
+        }
+    }
+
+    /// <summary>A teacher has gone to this row, or left it: a section's last deploy is seen (<see cref="SectionVisits"/>). Any other row is nothing.</summary>
+    private void NoteTheSectionSeen(SidebarSelection? row)
+    {
+        if (row is not SidebarSelection.SectionItem(var code, var section) || _state.FolderPath is not { } folder) return;
+        if (Courses.FirstOrDefault(course => course.Code == code) is { } shown)
+            SectionVisits.Shared.NoteSeen(folder, shown.Code, shown.DirectoryPath, section);
     }
 
     /// <summary>The bands over the window's content (#1002): <see cref="WindowFolderState.TurnedOffDeployBanners"/>.</summary>
@@ -314,6 +334,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     /// </summary>
     private string? PointAtFolder(string path)
     {
+        NoteTheSectionSeen(_state.Selection);   // changing the folder leaves the section shown (#1089)
         string? leftBehind = _state.PointAt(path);
         _tryAFailedCopyAgain = true;   // a window newly on this folder tries a failed copy again (#473)
         Reload();
@@ -383,6 +404,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
 
     public void UnregisterWindow()
     {
+        NoteTheSectionSeen(_state.Selection);   // closing the window leaves the section shown (#1089)
         if (IsTerminating) return;   // the quit path records the list itself
         _windowModels.Remove(this);
         if (_state.FolderPath is not null) ReleaseFolderIfUnused(_state.FolderPath);

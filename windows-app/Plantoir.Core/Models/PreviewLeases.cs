@@ -67,6 +67,15 @@ public static class PreviewLeases
         return taken;
     }
 
+    /// <summary>Whether this app holds a preview of the section, in any window (#1089): still being built, or open.</summary>
+    public static bool IsHeld(string folderPath, string courseCode, int sectionNumber)
+    {
+        lock (_gate)
+            return _active.Any(l => WorkingFolder.IsTheSame(l.FolderPath, folderPath) &&
+                                    string.Equals(l.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
+                                    l.SectionNumber == sectionNumber);
+    }
+
     /// <summary>
     /// Give back exactly this lease, the one its start took (#928 item 4):
     /// compared by reference, so a start that has already let go never
