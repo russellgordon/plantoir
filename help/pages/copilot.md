@@ -29,11 +29,15 @@ description: What is particular to GitHub Copilot when you open it from Plantoir
 ---
 GitHub Copilot is one of the three outside assistants Plantoir works with. Plantoir opens GitHub Copilot's command-line tool, which runs in a terminal window. This page says what is particular to it.
 
-You sign in to the tool yourself, with your own GitHub account. You can install it yourself, or ask Plantoir to set it up: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant). Plantoir needs no assistant: see [About the assistants (optional)](page:assistants).
+You sign in to the tool yourself, with your own GitHub account, and you can install it yourself. Plantoir needs no assistant: see [About the assistants (optional)](page:assistants).
+
+{{mac}}
+Plantoir can also set the tool up for you: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant).
+{{/mac}}
 
 ## Where it appears
 
-GitHub Copilot is listed after Claude and Codex in three places. Until GitHub's program is installed, its menu bar item and its {{control:problemsTab}} button are dimmed. It is left out of the right-click menus and the {{control:courseDetailPlanningTab}} tab.
+GitHub Copilot is listed after Claude and Codex in three places. Until GitHub's program is installed, its menu bar item and its {{control:problemsTab}} button are greyed. It is left out of the right-click menus and the {{control:courseDetailPlanningTab}} tab.
 
 - **Revise With.** {{menu:courseReviseWithCopilot}} in the menu bar, and {{menu:sectionReviseWithCopilot}} for a section. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
 - **The {{control:problemsTab}} tab of a section.** {{control:fixWithGitHubCopilotButton}} is under the table. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).
@@ -68,7 +72,7 @@ You can tell it not to ask again. If you have told GitHub Copilot it need not as
 
 Another program can have the same name as GitHub Copilot's command-line tool. Plantoir checks which program it has found, and uses it only when it is GitHub's.
 
-A program that is not GitHub's is passed over, and Plantoir shows no message about it. If no program from GitHub is found, there are no GitHub Copilot items anywhere in Plantoir, as when nothing is installed.
+A program that is not GitHub's is passed over, and Plantoir shows no message about it. If no program from GitHub is found, GitHub Copilot is greyed or left out, as when nothing is installed.
 
 {{mac}}
 One case is known on a Mac. Homebrew has two packages that install a program named `copilot` in the same place. The package named `copilot` is another company's tool. GitHub's package is `copilot-cli`.
@@ -76,8 +80,8 @@ One case is known on a Mac. Homebrew has two packages that install a program nam
 
 ## If it does not work
 
-- **There is no GitHub Copilot item.** GitHub's program was not found on this {{machine}}. Check that the program you installed is GitHub's own.
-- **You have only now installed it.** Plantoir looks again each time you come back to it from another app, so a program installed a moment ago shows without quitting Plantoir.
+- **The GitHub Copilot item is greyed, or missing from a right-click menu.** GitHub's program was not found on this {{machine}}. To have Plantoir set it up, see [Set up an assistant's command-line tool](page:set-up-assistant). If you installed a program yourself, check that it is GitHub's own.
+- **You have only now installed it.** Plantoir looks again each time you come back to it from another app. A program installed a moment ago can be chosen without quitting Plantoir.
 - **The window says that GitHub Copilot stopped.** It reads:
   {{say:app-rules#outsideAgents.agents[2].stoppedAtOnce.sentence ~ GitHub Copilot stopped as soon}}
   To open it on its own, start GitHub Copilot yourself, outside Plantoir.
