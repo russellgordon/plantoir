@@ -51,6 +51,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     private CancellationTokenSource? _promptCheck;
     private readonly StringBuilder _pendingOutput = new();
     private readonly object _outputGate = new();
+    // Held while a piece of output is read, so the finish waits for a piece
+    // another thread is still reading. Always taken before _outputGate.
+    private readonly object _receivingGate = new();
     private bool _flushScheduled;
     private string _unscannedOutput = "";
     private int _reachedMilestoneCount;
@@ -628,14 +631,20 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private void FlushBufferedOutput()
     {
-        string text;
-        lock (_outputGate)
+        // A runner with no window has no one thread to take turns on: without
+        // this the run could be over between the taking and the reading, and
+        // the script's last line was lost.
+        lock (_receivingGate)
         {
-            text = _pendingOutput.ToString();
-            _pendingOutput.Clear();
-            _flushScheduled = false;
+            string text;
+            lock (_outputGate)
+            {
+                text = _pendingOutput.ToString();
+                _pendingOutput.Clear();
+                _flushScheduled = false;
+            }
+            if (text.Length > 0) ReceiveOutput(text);
         }
-        if (text.Length > 0) ReceiveOutput(text);
     }
 
     // ---- The single entry point -----------------------------------------
@@ -883,7 +892,13 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         FlushUnfinishedPreviewLine();
         // A machine line can come without its end: ConPTY holds a line's end
         // back until the next drawing, and there is none after a stop.
-        if (_unscannedHealthOutput is { Length: > 0 } unfinishedLine) EachLine?.Invoke(unfinishedLine);
+        if (_unscannedHealthOutput is { Length: > 0 } unfinishedLine)
+        {
+            _unscannedHealthOutput = "";
+            EachLine?.Invoke(unfinishedLine);
+            // The last thing a deploy says: its Undo step needs it.
+            if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)) RecordHealthFinding(unfinishedLine);
+        }
         // A report file the line never came to read (#899 Win-19): in the
         // builds folder, outside every course, so not a course write.
         _preflightReport?.Finish();

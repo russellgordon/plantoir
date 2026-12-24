@@ -87,6 +87,16 @@ Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeR
 - **The test host stopped** most likely because that failed test closed its window thread while its run went on, and the run then posted to it. `Dispose` now waits for the run to settle, and `OneThreadContext` drops what comes after its end.
 - **`ThePreviewAndThePlansEachHaveTheirOwnBrowser`** counted browsers seen to end within 30 seconds. The probe now waits for the end itself; the test's three minutes still bound it.
 
+## Second run, 2026-12-24 (584a6e4dc; fix written, not built)
+
+`ARunThatLeavesAProgramOnItsConsoleStillFinishes` lost its last line. The log does not show how; reading finds two ways the product could lose it, both now closed in `ScriptRunner`, and one way the test could:
+
+- A last line whose end the console holds back went to a share's reader only, never to `DeployReplacedLines` (row 54).
+- With no window thread, the run could end while another thread was still reading the piece that held the line (row 53). A window's runs take turns on one thread and could not meet it.
+- The test's ping writes its lines in pieces, and the script's line could land inside one. The program left behind is now silent, and a failure shows what the run had said.
+
+#1142's order and `ItsTreeHasGone` before `IsRunning` are as they were.
+
 ## Set aside
 
 - A Change Password or a Stop Sharing whose programs would not end keeps its record at `asking`, which no later try looks at. The dialog says that something went wrong.

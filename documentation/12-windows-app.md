@@ -227,7 +227,9 @@ before that, so a wait asked for in between is handed the same task (#1142).
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
-line a script prints is always read first (#1100). The watcher has one last
+line a script prints is always read first (#1100), also when the console holds
+back that line's end, or when another thread is still reading a piece
+(`_receivingGate`: a runner with no window has no one thread). The watcher has one last
 resort: if the output then stays open with nothing in it for 30 seconds (five
 once the teacher has pressed Cancel or Stop), it finishes the run with the
 script's own exit code, and the trail line says another program still held the
