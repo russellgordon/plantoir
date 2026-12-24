@@ -43,7 +43,7 @@ struct DeployDestinationChecklist: View {
 
     static func symbolName(for leg: MultiDestinationDeployRunner.Leg) -> String {
         if leg.isFinished {
-            // A failed leg stopped: the stop symbol, one per meaning (#994).
+            // A failed leg: the red mark, one per meaning (#994, ruling 221.16).
             return leg.succeeded ? "checkmark.circle.fill" : StatusColour.blocking.filledSymbolName
         }
         return leg.runner.isRunning ? "arrow.triangle.2.circlepath.circle.fill" : "circle"

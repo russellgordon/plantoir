@@ -93,7 +93,7 @@ struct ReferenceGroupNameSheet: View {
                 }
 
             if let problem, !name.isEmpty || pressProblem != nil {
-                (refusedName == nil ? StatusColour.blocking.sentence(problem) : RefusedEntry.sentence(problem))
+                RefusedEntry.sentence(problem)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("referenceGroupNameProblem")
             }

@@ -120,7 +120,7 @@ final class RefusedEntryTests: XCTestCase {
             Place(file: "Views/CourseSettings/UnitWordRenameSheet.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Section/RollOverDomainStep.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Wizard/CourseCodePickerView.swift", boxes: 1, sentences: 0),
-            Place(file: "Views/Wizard/NewCourseWizardView.swift", boxes: 4, sentences: 5),
+            Place(file: "Views/Wizard/NewCourseWizardView.swift", boxes: 4, sentences: 8),
             Place(file: "Views/SidebarView.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Wizard/AddSectionSheet.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Wizard/KeepACopyForReferenceSheet.swift", boxes: 1, sentences: 1),

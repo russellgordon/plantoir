@@ -8,8 +8,11 @@ import SwiftUI
 /// Russell's ruling, 2026-11-18: **red for a problem that stops the teacher
 /// going ahead** (a name already taken, a form that will not submit, an act
 /// that failed), **orange for a caution they can go past** (dates before
-/// today). Each carries a symbol as well, so colour is never the only sign
-/// (HIG, Color: "Avoid relying solely on color to differentiate between
+/// today). A caution always carries its symbol; a problem that stops carries
+/// the red mark beside a row of a list and on a status line, and no symbol in
+/// a sheet still being filled in (`RefusedEntry.sentence`, ruling 221.2).
+/// There the words themselves say what is wrong, so colour is never the only
+/// sign (HIG, Color: "Avoid relying solely on color to differentiate between
 /// objects, indicate interactivity, or communicate essential information").
 ///
 /// The values live in the asset catalog (`StatusColours.xcassets`,
@@ -90,25 +93,30 @@ enum StatusColour {
     }
 
     /// The symbol that says the same thing as the colour: a triangle for a
-    /// caution (the one the sidebar and every caution label already wear), a
-    /// stop sign for a problem that stops, a tick for a finish. One symbol per
-    /// meaning, app-wide. A box that refuses what was typed in it has a mark of
-    /// its own (`RefusedEntry`).
+    /// caution (the one the sidebar and every caution label already wear), the
+    /// red circle with an exclamation mark for a problem that stops (ruling
+    /// 221.16: the same mark a box wears that refuses what was typed), a tick
+    /// for a finish. One symbol per meaning, app-wide.
     var symbolName: String {
         switch self {
         case .warning:
             return "exclamationmark.triangle"
         case .blocking:
-            return "xmark.octagon"
+            return RefusedEntry.symbolName
         case .finished:
             return "checkmark.circle"
         }
     }
 
     /// The filled form, for a symbol that stands on its own (a badge, a
-    /// console outcome).
+    /// console outcome). The red mark is always the filled one.
     var filledSymbolName: String {
-        return symbolName + ".fill"
+        switch self {
+        case .blocking:
+            return symbolName
+        case .warning, .finished:
+            return symbolName + ".fill"
+        }
     }
 
     // MARK: - Functions
@@ -117,7 +125,9 @@ enum StatusColour {
     /// modifiers each place already gives it (font, wrapping, identifier)
     /// keep working, and it wraps as a sentence does. VoiceOver hears the
     /// sentence alone, exactly as before. Not for text a teacher can select
-    /// and copy: the symbol would be copied with it; use `StatusLine`.
+    /// and copy, because the symbol would be copied with it; and, for a
+    /// problem that stops, only beside a row of a list or on a status line: in
+    /// a sheet still being filled in, use `RefusedEntry.sentence` (ruling 221.2).
     func sentence(_ words: String) -> Text {
         let symbol: Image = Image(systemName: symbolName)
         return Text("\(symbol) \(words)")
@@ -234,29 +244,5 @@ struct StatusStyle: ShapeStyle {
             return Color(nsColor: NSColor.alternateSelectedControlTextColor)
         }
         return Color(kind.assetName)
-    }
-}
-
-/// A status sentence whose words can be selected and copied: the symbol
-/// sits beside the words rather than inside them, so a copy carries the
-/// words alone.
-struct StatusLine: View {
-
-    // MARK: - Stored properties
-
-    let kind: StatusColour
-    let words: String
-
-    // MARK: - Computed properties
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: kind.symbolName)
-                .foregroundStyle(kind.style)
-                .accessibilityHidden(true)
-            Text(words)
-                .foregroundStyle(kind.style)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

@@ -169,9 +169,7 @@ struct SectionScheduleSheet: View {
 
             if let failure {
                 ScrollView {
-                    // Selectable, so the symbol sits beside the words and is
-                    // not copied with them (#994).
-                    StatusLine(kind: .blocking, words: failure)
+                    RefusedEntry.sentence(failure)
                         .font(.callout)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
