@@ -174,6 +174,17 @@ public sealed class CoverageTabTests : IDisposable
             Assert.NotEqual("", CoverageTabWording.Sentence(key, reason: "A reason."));
     }
 
+    /// <summary>Under "The latest build could not make a new one", the tab does not say a second time that it could not (#831); a refusal still says why.</summary>
+    [Theory]
+    [InlineData(CoverageRefresh.Step.DidNotFinish, new[] { "olderMap", "clickHint" })]
+    [InlineData(CoverageRefresh.Step.Refused, new[] { "olderMap", "refusedReason", "clickHint" })]
+    public void AnOlderMapSaysOnceThatItCouldNotBeMadeAgain(CoverageRefresh.Step refresh, string[] lines) =>
+        Assert.Equal(lines, CoverageTabDisplay.For(new CoverageTabDisplay.Facts
+        {
+            Record = CoverageTab.RecordKind.AnotherBuild,
+            Refresh = refresh,
+        }).Lines);
+
     [Fact]
     public void TheCautionLinesAreTheContracts()
     {
