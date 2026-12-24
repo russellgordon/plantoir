@@ -91,6 +91,7 @@ public sealed class UndoAcrossToolsTests : IDisposable
         var undone = _history.Undo();
 
         Assert.True(undone.Succeeded);
+        Assert.Equal("added the class page Unit 2, Day 3", undone.Description);
         Assert.Empty(undone.Skipped);
         Assert.False(File.Exists(ClassPath("Unit 2, Day 3")));
     }

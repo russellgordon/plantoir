@@ -104,6 +104,9 @@ public sealed class UndoAddClassesStepTests : IDisposable
         // Today's undo takes the pages back, as it did.
         UndoHistory.Entry entry = Assert.Single(history.Entries);
         Assert.Equal(3, entry.Files.Count);
+        // The mac's words for what an undo says it took back; the list of recent changes adds the section.
+        Assert.Equal("added 3 class pages", entry.Description);
+        Assert.Equal("added 3 class pages in ICS3U Section 1", entry.DescriptionInAList);
         history.Undo();
         Assert.False(File.Exists(PagePath("Unit 1, Day 1")));
         Assert.Empty(_trail);
