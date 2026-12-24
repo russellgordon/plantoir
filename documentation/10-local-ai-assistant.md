@@ -8203,8 +8203,8 @@ lease itself on every path, a kill included. A reader
 own process) fills the slot through `AssistWording.outsideAssistantNamed`:
 one name when every live hold names the same door; different doors in menu
 order joined with "or"; and "Claude, Codex or GitHub Copilot" when any hold
-names none (an older Plantoir, Windows until it writes the line, a key no door
-has). The rule and its cases are `shared-rules.json` →
+names none (an older Plantoir, a key no door has; Windows writes the line
+since #884). The rule and its cases are `shared-rules.json` →
 `doorCourseHold.naming`. The sentences keep the shape they had before #783
 ("a Claude or Codex session"), with the slot where the names were.
 

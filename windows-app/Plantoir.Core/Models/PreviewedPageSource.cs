@@ -41,7 +41,15 @@ public static class PreviewedPageSource
     /// its place in the course folder without <c>.md</c>, with <c>/</c>, as the
     /// list spells it, for the trail and the reply.
     /// </summary>
-    public sealed record Page(string File, string Place, bool Hidden) : Answer;
+    public sealed record Page(string File, string Place, bool Hidden) : Answer
+    {
+        /// <summary>
+        /// The press's own trail words, for a page that was CHOSEN rather than
+        /// read from the preview: a click on a code of the Coverage tab
+        /// (#811, <see cref="CoverageTabTrail.ClickText"/>). Null otherwise.
+        /// </summary>
+        public string? ChosenTrailWords { get; init; }
+    }
 
     /// <summary>What the press opened before #681: the section, or the course when it has no front page.</summary>
     public sealed record FellBack(Fallback Why) : Answer;
@@ -323,6 +331,7 @@ public static class PreviewedPageSource
     /// <summary>The trail words for a section's press (the course and section are added by the trail).</summary>
     public static string TrailWords(Answer answer) => answer switch
     {
+        Page { ChosenTrailWords: { } words } => words,
         Page { Hidden: true } page => TrailOpenedHidden.Replace("{place}", page.Place),
         Page page => TrailOpened.Replace("{place}", page.Place),
         FellBack fell => TrailFellBack.Replace("{why}", Why(fell.Why)),

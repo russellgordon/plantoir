@@ -42,10 +42,10 @@ public static class ActivityTrail
         UnitPlanPasswordChanged,
         AssistantOpened,
         /// <summary>
-        /// A Claude or Codex session's server took its assist lease on the
+        /// An outside session's server took its assist lease on the
         /// course its door was opened from (#468, mac #458). Written by
         /// <c>plantoir-mcp</c> for a DOOR only, never for this app's own
-        /// window's server; the course and nothing else. There is no matching
+        /// window's server; the course and the assistant, and nothing else. There is no matching
         /// "let go" line: every ordinary way of ending a session kills the
         /// server (measured on the mac), so its absence would be read as a
         /// session still open.
@@ -501,7 +501,7 @@ public static class ActivityTrail
         /// </summary>
         BuildDeclinedCourseBusyElsewhere,
         /// <summary>
-        /// An outside assistant (Claude or Codex, through plantoir-mcp) made a
+        /// An outside assistant (through plantoir-mcp) made a
         /// change, asked for a rebuild, or deployed while a preview of the
         /// course was only being SERVED (#436, mac #433). The change and the
         /// rebuild left the open preview exactly as it was; the deploy went
@@ -1027,6 +1027,19 @@ public static class ActivityTrail
         /// </summary>
         UnitPlanOpenedInBrowser,
         /// <summary>
+        /// A section's Coverage tab appeared (#811, the mac's #793): counts and
+        /// states only (<see cref="Plantoir.Core.Models.CoverageTabTrail.LookedText"/>),
+        /// or that the map could not be shown.
+        /// </summary>
+        SectionCoverageLookedAt,
+        /// <summary>
+        /// Make the Map (Again) on a section's Coverage tab was pressed (#811, the
+        /// mac's #793): that it was, then, as a further line, how it came out
+        /// (<see cref="Plantoir.Core.Models.CoverageTabTrail"/>). Written by
+        /// <see cref="Plantoir.Core.Models.SectionCoverage"/>. Never anything on a page.
+        /// </summary>
+        AskedToMakeTheCoverageMapAgain,
+        /// <summary>
         /// A deploy BUILT the section's site first (#799, the mac's #768 and
         /// #748 part 2): the course and section and WHY, one of
         /// <c>buildFreshness.reuseTheLastBuild.reasons</c>, never a page, a
@@ -1314,6 +1327,8 @@ public static class ActivityTrail
         Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",
         Event.UnitPlanOpenedInBrowser => "opened a unit plan in the browser",
+        Event.SectionCoverageLookedAt => "looked at a section's curriculum coverage",
+        Event.AskedToMakeTheCoverageMapAgain => "asked to make a section's coverage map again",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",

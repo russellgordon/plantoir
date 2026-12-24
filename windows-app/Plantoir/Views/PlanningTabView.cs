@@ -115,6 +115,7 @@ public sealed class PlanningTabView : UserControl
     private readonly Border _browserFrame = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly Button _planWithClaude = Door(FixWithAssistant.Assistant.Claude, "planAUnitWithClaude");
     private readonly Button _planWithCodex = Door(FixWithAssistant.Assistant.Codex, "planAUnitWithCodex");
+    private readonly Button _planWithCopilot = Door(FixWithAssistant.Assistant.Copilot, "planAUnitWithCopilot");
     private readonly StackPanel _empty = Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, "planningEmpty");
     private readonly StackPanel _cannotShow = Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, "planningCannotShow");
 
@@ -227,12 +228,13 @@ public sealed class PlanningTabView : UserControl
         return button;
     }
 
-    /// <summary>Under the empty tab's sentence, side by side while there is room and one under the other when there is not, Claude's first (<c>planAUnit.shownWhen</c>). GitHub Copilot's comes with its door (#884).</summary>
+    /// <summary>Under the empty tab's sentence, side by side while there is room and one under the other when there is not, Claude's first (<c>planAUnit.shownWhen</c>).</summary>
     private void BuildTheDoors()
     {
         _planWithClaude.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Claude);
         _planWithCodex.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Codex);
-        _empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)
+        _planWithCopilot.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Copilot);
+        _empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex, _planWithCopilot }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)
         {
             Margin = new Thickness(0, 8, 0, 0),
         });
@@ -251,6 +253,7 @@ public sealed class PlanningTabView : UserControl
     {
         _planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ? Visibility.Visible : Visibility.Collapsed;
         _planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        _planWithCopilot.Visibility = OutsideAssistantPresence.CopilotIsInstalled ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>A title and a sentence in place of the plan, drawn as the window's other empty panes are (<c>MainWindow.EmptyState</c>).</summary>
@@ -610,11 +613,15 @@ public sealed class PlanningTabView : UserControl
         }
         string name = _course.Configuration.ShownCourseName;
         string message = PlanAUnit.OpeningMessage(_course.Code, name);
-        bool opened = assistant == FixWithAssistant.Assistant.Claude
-            ? ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)
-            : CodexLauncher.Open(_workingFolder, _course.Code, name, message);
-        if (opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);
+        OutsideDoor.Opening opening = assistant switch
+        {
+            FixWithAssistant.Assistant.Claude => OutsideDoor.Opening.Of(ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)),
+            FixWithAssistant.Assistant.Codex => OutsideDoor.Opening.Of(CodexLauncher.Open(_workingFolder, _course.Code, name, message)),
+            _ => await CopilotLauncher.OpenAsync(_workingFolder, _course.Code, name, message),
+        };
+        if (opening.Opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);
         else await Say(OutsideDoorWording.DidNotOpenTitle(assistant), OutsideDoorWording.CouldNotStart(assistant, _course.Code));
+        if (await opening.StoppedAtOnce) await Say(OutsideDoorWording.DidNotOpenTitle(assistant), OutsideDoorWording.CopilotStoppedAtOnce);
     }
 
     private async Task Say(string title, string sentence)

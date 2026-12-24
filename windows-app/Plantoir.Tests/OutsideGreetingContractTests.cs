@@ -55,6 +55,8 @@ public sealed class OutsideGreetingContractTests : IDisposable
                     ClaudeCodeLauncher.Prepare(Config, code, name, plans, message, program: null, referenceCourses: references),
                 "codex" => (code, name, plans, message, references) =>
                     CodexLauncher.Prepare(Server, Folder, code, name, plans, message, program: null, referenceCourses: references),
+                "copilot" => (code, name, plans, message, references) =>
+                    CopilotLauncher.Prepare(Config, code, name, plans, message, program: null, referenceCourses: references),
                 _ => throw new InvalidOperationException($"a door this file does not map: {key}"),
             };
             doors.Add((key, prepare, agent["trailLine"]!.ToString()));
@@ -232,8 +234,8 @@ public sealed class OutsideGreetingContractTests : IDisposable
     /// the three variants it names (#946 item 3, the mac's
     /// <c>testEveryDoorsGreetingSaysWhatTheContractSays</c>). A <c>where</c>
     /// this test does not know FAILS. A door the contract lists and Windows
-    /// does not have yet (GitHub Copilot) is held open by name in
-    /// <see cref="NamedGapLedger"/> until #884, so <see cref="Doors"/> leaves
+    /// does not have yet would be held open by name in
+    /// <see cref="NamedGapLedger"/>, so <see cref="Doors"/> leaves
     /// it out rather than this test failing on the count. The handouts
     /// sentence's "on every door" is checked on Fix with… and Plan a Unit…
     /// too.

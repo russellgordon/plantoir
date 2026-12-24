@@ -43,8 +43,8 @@ namespace Plantoir.Core.Models;
 /// </remarks>
 public static class SectionProblems
 {
-    /// <summary>Which of a section's two tabs is showing.</summary>
-    public enum Tab { Website, Problems }
+    /// <summary>A section's tabs, in the order of the bar (<see cref="SectionTabBar"/> says which are in it).</summary>
+    public enum Tab { Website, Coverage, Problems }
 
     /// <summary>What one file read gave: the record (or none), and the size and time it was read at.</summary>
     public sealed record FileRead(int Section, SectionProblemsRecord? Record, long Length, DateTime WrittenUtc);
@@ -335,11 +335,19 @@ public static class SectionProblems
 
     // ---- The tab, and the ticks (session only) ----------------------------
 
-    /// <summary>The tab a section shows: Problems only while it has rows.</summary>
+    /// <summary>The tabs in a section's bar, in order; empty when there is no bar (<see cref="SectionTabBar.Shown"/>). Memory only.</summary>
+    public static IReadOnlyList<Tab> TabsShown(string? folder, string courseCode, int section)
+    {
+        var coverage = SectionCoverage.Shared.EntryOf(folder, courseCode, section);
+        return SectionTabBar.Shown(coverage.HasCurriculum, coverage.RecordHasMaps, HasMarker(folder, courseCode, section));
+    }
+
+    /// <summary>The tab a section shows: the one chosen while it is in the bar, otherwise Website.</summary>
     public static Tab TabFor(string? folder, string courseCode, int section)
     {
-        if (!HasMarker(folder, courseCode, section)) return Tab.Website;
-        lock (Gate) return Tabs.TryGetValue(SectionKey.For(folder, courseCode, section), out var tab) ? tab : Tab.Website;
+        Tab chosen;
+        lock (Gate) chosen = Tabs.TryGetValue(SectionKey.For(folder, courseCode, section), out var tab) ? tab : Tab.Website;
+        return SectionTabBar.Showing(chosen, TabsShown(folder, courseCode, section));
     }
 
     public static void Show(Tab tab, string? folder, string courseCode, int section)

@@ -7,13 +7,13 @@ namespace Plantoir.Core.Assist;
 /// <remarks>
 /// <para><b>Why the app needs to know which servers are its own.</b> Windows'
 /// assistant window runs its own <c>plantoir-mcp</c>, locked to its course,
-/// and that server takes the same <c>assist</c> lease a Claude or Codex
+/// and that server takes the same <c>assist</c> lease an outside
 /// session's server takes (<see cref="WorkLease.Assisting"/>). The lease is
 /// what greys the doors, refuses a second window on the course and holds
 /// Rename Course, Add Section and restore — and all of that STAYS for the
 /// window (Windows has no one-window rule: two conversations on one course
 /// would write the same pages). What changes with #468 is only the SENTENCE:
-/// "a Claude or Codex session" said about the teacher's own assistant window
+/// an outside session's, said about the teacher's own assistant window
 /// names the wrong cause. A lease whose process id is registered here is the
 /// window's; any other live assist lease is an outside session's.</para>
 ///
@@ -27,7 +27,7 @@ namespace Plantoir.Core.Assist;
 /// plan review, H1).</para>
 ///
 /// <para><b>Known limit.</b> In-process: a SECOND Plantoir's window is not in
-/// this one's registry, so its lease reads here as a Claude or Codex session.
+/// this one's registry, so its lease reads here as an outside session.
 /// The hold is right either way; only the sentence names the wrong cause.</para>
 /// </remarks>
 public static class WindowServers

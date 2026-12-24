@@ -12,7 +12,7 @@ using Xunit;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// The Codex door (#210, mac #205) and the contract both doors are described
+/// The Codex door (#210, mac #205) and the contract every door is described
 /// by (<c>app-rules.json</c> → <c>outsideAgents</c>). The mac's counterparts
 /// are <c>CodexLauncherTests</c> and
 /// <c>AppRulesContractTests.testTheOutsideDoorsSayAndPassWhatTheContractSays</c>.
@@ -48,17 +48,17 @@ public class CodexLauncherTests : IDisposable
     public void TheOutsideDoorsPassWhatTheContractSays()
     {
         var section = (JsonObject)ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!;
-        // A door this app does not have yet (GitHub Copilot, #884) is held
-        // open by name; every other door is compared as before.
+        // A door this app does not have yet is held open by name; none is.
         var held = NamedGapLedger.OutsideDoorsHeld(section["agents"]!.AsArray().Select(a => a!["key"]!.ToString()));
         var agents = section["agents"]!.AsArray().Where(a => !held.Contains(a!["key"]!.ToString())).ToList();
-        Assert.Equal(2, agents.Count);
+        Assert.Equal(3, agents.Count);
         Assert.True(section["greetingIsTheSameForEveryAgent"]!.GetValue<bool>());
         Assert.Equal(new[] { "--mcp-stdio", "{folder}" },
                      section["serverArguments"]!.AsArray().Select(a => a!.ToString()));
 
         const string folder = @"C:\Users\teacher\Teaching", server = @"C:\Program Files\Plantoir\plantoir-mcp.exe";
         const string config = @"C:\Users\teacher\AppData\Local\Plantoir\assist\mcp-ICS3U.json";
+        const string copilotConfig = @"C:\Users\teacher\AppData\Local\Plantoir\assist\mcp-ICS3U-copilot.json";
         string greeting = ClaudeCodeLauncher.Greeting("ICS3U", "Grade 11 Computer Science");
         Assert.DoesNotContain("\"", greeting);
 
@@ -67,24 +67,31 @@ public class CodexLauncherTests : IDisposable
             string key = agent!["key"]!.ToString();
             var expected = agent["arguments"]!.AsArray().Select(a => a!.ToString()
                 .Replace("{folder}", folder.Replace("\\", "\\\\")).Replace("{server}", server.Replace("\\", "\\\\"))
-                .Replace("{config}", config).Replace("{greeting}", greeting).Replace("{course}", "ICS3U")).ToList();
+                .Replace("{config}", key == "copilot" ? copilotConfig : config).Replace("{greeting}", greeting).Replace("{course}", "ICS3U")).ToList();
             var actual = key switch
             {
                 "claude" => ClaudeCodeLauncher.Arguments(config, greeting),
                 "codex" => CodexLauncher.Arguments(server, folder, "ICS3U", greeting),
+                "copilot" => CopilotLauncher.Arguments(copilotConfig, greeting),
                 _ => throw new InvalidOperationException($"a door this app does not know: {key}"),
             };
             Assert.Equal(expected, actual);
-            Assert.Equal(key == "claude" ? "started Claude Code for {course}" : "started Codex for {course}",
+            Assert.Equal(key switch
+                         {
+                             "claude" => "started Claude Code for {course}",
+                             "codex" => "started Codex for {course}",
+                             _ => CopilotLauncher.TrailLinePrefix + "{course}",
+                         },
                          agent["trailLine"]!.ToString());
 
-            // #468 (mac #458): BOTH doors put the course in their server's
-            // ENVIRONMENT, never its argv — the Claude door as the config's
+            // #468 (mac #458): EVERY door puts the course in their server's
+            // ENVIRONMENT, never its argv — the Claude and Copilot doors as the config's
             // "env", the Codex door as -c mcp_servers.plantoir.env.<NAME>.
             var environment = agent["serverEnvironment"]!.AsObject()
                 .ToDictionary(pair => pair.Key, pair => pair.Value!.ToString().Replace("{course}", "ICS3U"));
-            var passed = key == "claude"
-                ? JsonNode.Parse(ClaudeCodeLauncher.ConfigText(folder, server, "ICS3U"))!["mcpServers"]!["plantoir"]!["env"]!
+            var passed = key != "codex"
+                ? JsonNode.Parse(key == "claude" ? ClaudeCodeLauncher.ConfigText(folder, server, "ICS3U")
+                                                 : CopilotLauncher.ConfigText(folder, server, "ICS3U"))!["mcpServers"]!["plantoir"]!["env"]!
                     .AsObject().ToDictionary(pair => pair.Key, pair => pair.Value!.ToString())
                 : CodexEnvironment(actual);
             Assert.Equal(environment.OrderBy(p => p.Key), passed.OrderBy(p => p.Key));

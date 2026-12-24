@@ -9,10 +9,11 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// Fix with Claude… and Fix with Codex… on a section's Problems tab (#736,
+/// Fix with Claude…, Fix with Codex… and Fix with GitHub Copilot… on a section's Problems tab (#736,
 /// the mac's #717 part two): the problems a teacher ticked, handed to an
-/// outside assistant they already have through the SAME two doors as Revise
-/// With ▸ (<see cref="ClaudeCodeLauncher"/>, <see cref="CodexLauncher"/>),
+/// outside assistant they already have through the SAME doors as Revise
+/// With ▸ (<see cref="ClaudeCodeLauncher"/>, <see cref="CodexLauncher"/>,
+/// <see cref="CopilotLauncher"/>),
 /// with an opening message that lists them in place of the plain greeting.
 /// </summary>
 /// <remarks>
@@ -33,7 +34,7 @@ namespace Plantoir.Core.Assist;
 public static class FixWithAssistant
 {
     /// <summary>Which door a button opens.</summary>
-    public enum Assistant { Claude, Codex }
+    public enum Assistant { Claude, Codex, Copilot }
 
     /// <summary>The rows a press would hand over, and what it leaves out.</summary>
     public sealed record Handover(IReadOnlyList<SectionProblemRow> Rows, int Unticked, int FixedInTheSource)
@@ -49,21 +50,28 @@ public static class FixWithAssistant
     /// Whether each button shows, whether a row is handed over
     /// (<paramref name="Enabled"/>, <c>buttonCases</c>' <c>expect.enabled</c>),
     /// and whether each can be pressed: its assistant is installed AND a row
-    /// is handed over (<c>claudeEnabled</c>, <c>codexEnabled</c>, #990).
+    /// is handed over (<c>claudeEnabled</c>, <c>codexEnabled</c>, <c>copilotEnabled</c>, #990).
     /// </summary>
-    public sealed record ButtonState(bool ClaudeShown, bool CodexShown, bool Enabled, bool ClaudeEnabled, bool CodexEnabled)
+    public sealed record ButtonState(bool ClaudeShown, bool CodexShown, bool CopilotShown, bool Enabled,
+                                     bool ClaudeEnabled, bool CodexEnabled, bool CopilotEnabled)
     {
         /// <summary>Whether <paramref name="assistant"/>'s button can be pressed.</summary>
-        public bool CanPress(Assistant assistant) => assistant == Assistant.Claude ? ClaudeEnabled : CodexEnabled;
+        public bool CanPress(Assistant assistant) => assistant switch
+        {
+            Assistant.Claude => ClaudeEnabled,
+            Assistant.Codex => CodexEnabled,
+            _ => CopilotEnabled,
+        };
 
         /// <summary>Nothing drawn and nothing pressable: no record shown yet.</summary>
-        public static ButtonState None { get; } = new(false, false, false, false, false);
+        public static ButtonState None { get; } = new(false, false, false, false, false, false, false);
     }
 
     // ---- The contract's words and bounds (fixWith) --------------------------
 
     public const string ClaudeButtonTitle = "Fix with Claude…";
     public const string CodexButtonTitle = "Fix with Codex…";
+    public const string CopilotButtonTitle = "Fix with GitHub Copilot…";
 
     /// <summary>
     /// What a button that cannot be pressed says to assistive technology
@@ -179,12 +187,14 @@ public static class FixWithAssistant
     /// it"; until #990 it was hidden). Each can be pressed while its assistant
     /// is installed and a row is handed over.
     /// </summary>
-    public static ButtonState Buttons(bool claudeInstalled, bool codexInstalled, bool keptForReference, Handover handover)
+    public static ButtonState Buttons(bool claudeInstalled, bool codexInstalled, bool copilotInstalled,
+                                      bool keptForReference, Handover handover)
     {
         bool shown = !keptForReference;
         bool handsSomethingOver = handover.HasRows;
-        return new ButtonState(shown, shown, handsSomethingOver,
-                               claudeInstalled && handsSomethingOver, codexInstalled && handsSomethingOver);
+        return new ButtonState(shown, shown, shown, handsSomethingOver,
+                               claudeInstalled && handsSomethingOver, codexInstalled && handsSomethingOver,
+                               copilotInstalled && handsSomethingOver);
     }
 
     // ---- The message -------------------------------------------------------------
@@ -339,10 +349,20 @@ public static class FixWithAssistant
                            courseCode, sectionNumber);
 
     /// <summary>The product's name, as the trail line says it.</summary>
-    public static string NameOf(Assistant assistant) => assistant == Assistant.Claude ? "Claude" : "Codex";
+    public static string NameOf(Assistant assistant) => assistant switch
+    {
+        Assistant.Claude => "Claude",
+        Assistant.Codex => "Codex",
+        _ => "GitHub Copilot",
+    };
 
     /// <summary>A button's title (<c>fixWith.buttons[].title</c>).</summary>
-    public static string TitleOf(Assistant assistant) => assistant == Assistant.Claude ? ClaudeButtonTitle : CodexButtonTitle;
+    public static string TitleOf(Assistant assistant) => assistant switch
+    {
+        Assistant.Claude => ClaudeButtonTitle,
+        Assistant.Codex => CodexButtonTitle,
+        _ => CopilotButtonTitle,
+    };
 
     // ---- Text ------------------------------------------------------------------------
 

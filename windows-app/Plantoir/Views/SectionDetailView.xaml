@@ -220,10 +220,10 @@
         </Grid>
         </StackPanel>
 
-        <!-- Website | Problems (#734, the mac's #717), only while the section's
-             OWN last build found something: with none, the section looks as it
-             always has. Its own row under the notices, not in the toolbar,
-             whose rule is every item ALWAYS present (the reason the mac kept
+        <!-- Website | Coverage | Problems (#734, #811): Coverage while the course
+             has a curriculum or the section a map, Problems while the section's
+             OWN last build found something; with neither, no bar. Its own row
+             under the notices, not in the toolbar, whose rule is every item ALWAYS present (the reason the mac kept
              it out of its toolbar too). A SelectorBar, not a TabView: a
              TabView would move the live web view between containers, which is
              how its page and scroll are thrown away. The chosen tab is the
@@ -234,13 +234,15 @@
                      AutomationProperties.AutomationId="sectionTabs">
             <SelectorBarItem x:Name="WebsiteTab" IsSelected="True"
                              AutomationProperties.AutomationId="sectionTabWebsite" />
-            <SelectorBarItem x:Name="ProblemsTab"
+            <SelectorBarItem x:Name="CoverageTabItem" Visibility="Collapsed"
+                             AutomationProperties.AutomationId="sectionTabCoverage" />
+            <SelectorBarItem x:Name="ProblemsTab" Visibility="Collapsed"
                              AutomationProperties.AutomationId="sectionTabProblems" />
         </SelectorBar>
 
         <!-- Base layer stays MOUNTED under the full-bleed web view — the
              console never inherits a departing web view's geometry. The
-             Problems tab (SectionProblemsView, added in code) is the LAST child
+             Problems and Coverage tabs (added in code) are the LAST children
              of this grid, over both, so the web view is never removed from the
              tree and its source never reset. -->
         <Grid x:Name="ContentArea" Grid.Row="3">

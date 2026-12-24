@@ -60,8 +60,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         return await Launch(info, server =>
             // This server is the WINDOW's (#468): its assist lease keeps every
             // hold an outside session's does, and is told apart from one only so
-            // the teacher reads the window's own words, never "a Claude or Codex
-            // session". Registered the moment it exists, since it takes its lease
+            // the teacher reads the window's own words, never an outside
+            // session's. Registered the moment it exists, since it takes its lease
             // at start-up; forgotten in DisposeAsync once it has exited.
             Plantoir.Core.Assist.WindowServers.Register(server.Id, courseCode, sectionNumber), workspacePath, cancellation);
     }
