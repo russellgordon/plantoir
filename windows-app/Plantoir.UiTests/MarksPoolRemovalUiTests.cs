@@ -230,6 +230,9 @@ public class MarksPoolRemovalUiTests
         app.Find(rename("Concepts"), "Rename… from the Menu key");
         DrivenApp.PressMenuItem(app.Find(remove("Concepts"), "Remove from the Menu key"));
         MenuCloses(remove("Concepts"));
+        // The keyboard stays in the table, on a row that is still there.
+        Assert.True(Retry.WhileFalse(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault is { } at && at.StartsWith("row:" + list + ":", StringComparison.Ordinal),
+                                     TimeSpan.FromSeconds(10)).Result, "after Remove the keyboard is on no row of the table");
         string configPath = Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
         string Listed()
         {

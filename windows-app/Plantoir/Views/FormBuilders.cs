@@ -227,6 +227,7 @@ public static class FormBuilders
         panel.Children.Add(list);
         var empty = new TextBlock { Text = "None", Opacity = 0.7, FontSize = 12, Margin = new Thickness(8, 4, 0, 4) };
 
+        var addButton = new Button { Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         var removeButton = new Button { Content = new FontIcon { Glyph = Glyphs.Remove, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         var neededAsDrawn = new HashSet<string>(StringComparer.Ordinal);
 
@@ -239,6 +240,14 @@ public static class FormBuilders
 
         string Display(string item) =>
             hidesMarkdownExtension && item.EndsWith(".md", StringComparison.Ordinal) ? item[..^3] : item;
+
+        // A removal draws every row again, so the keyboard's row is gone. It
+        // goes back to the table, or to + when the table is left empty.
+        void KeepTheKeyboardHere()
+        {
+            list.UpdateLayout();
+            if (!list.Focus(FocusState.Programmatic)) addButton.Focus(FocusState.Programmatic);
+        }
 
         // A row's own menu, the mac's: Rename… where renaming is offered, then
         // Remove behind a divider, left out for what the course needs while −
@@ -262,7 +271,10 @@ public static class FormBuilders
                 if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
                 var remove = new MenuFlyoutItem { Text = "Remove" };
                 AutomationProperties.SetAutomationId(remove, $"rowMenuRemove:{title}:{display}");
-                remove.Click += (_, _) => Remove(item);
+                bool removed = false;
+                remove.Click += (_, _) => { removed = true; Remove(item); };
+                // Closed comes last, after the menu has given the keyboard back to a row that is gone.
+                menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };
                 menu.Items.Add(remove);
             }
             return menu;
@@ -354,7 +366,6 @@ public static class FormBuilders
         }
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        var addButton = new Button { Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         ToolTipService.SetToolTip(addButton, hidesMarkdownExtension ? "Add new file…" : "Add new folder…");
         ToolTipService.SetToolTip(removeButton, "Remove the selected row");
         AutomationProperties.SetAutomationId(addButton, "add:" + title);
@@ -370,7 +381,9 @@ public static class FormBuilders
         {
             if (args.Key != Windows.System.VirtualKey.Delete || !list.IsEnabled) return;
             args.Handled = true;
-            if (removeButton.IsEnabled) RemoveSelected();
+            if (!removeButton.IsEnabled) return;
+            RemoveSelected();
+            KeepTheKeyboardHere();
         };
 
         // A double-click renames, where renaming is offered (the mac's

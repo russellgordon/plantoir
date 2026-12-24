@@ -42,7 +42,8 @@ public class ListTablesSourceTests
         Assert.Contains("bool canRemove = !neededAsDrawn.Contains(item);", source);
         Assert.Contains("if (canRemove)\n            {\n                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());", source);
         Assert.Contains("rename.Click += (_, _) => onRenameRequested(item);", source);
-        Assert.Contains("remove.Click += (_, _) => Remove(item);", source);
+        Assert.Contains("remove.Click += (_, _) => { removed = true; Remove(item); };", source);
+        Assert.Contains("menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };", source);
         Assert.Contains("list.DoubleTapped += (_, args) =>", source);
         Assert.Contains("if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;", source);
     }
