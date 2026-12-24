@@ -1084,17 +1084,32 @@ read `IsOffscreen`, not presence. The bar's own arrow keys change the tab
 (selection followed focus on the last run; one earlier run moved the focus
 only, so the UI test accepts either and says which).
 
-**Coverage, owed (#793).** The mac's section page gained a Coverage tab
-(Website | Coverage | Problems) in v2.0.0, and with it a change Windows owes
-here too: the mac now draws only the chosen tab's content, never one over
-another, because a layered tab left the preview able to take keys and browser
-commands. Windows' collapse of the covered layers already keeps them out of the
-Tab order and the UI Automation tree; whether its browser commands (Back,
-Forward, Reload) still reach the covered `WebView2` is the thing to check.
-Windows inherits the map itself from the shared Python. What it owes, case by
-case, is `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
-09's "A section's Coverage tab (#793)"; the work is the `windows` issue for
-#793.
+**Coverage (#811, the mac's #793).** The bar is Website | Coverage | Problems;
+`SectionProblems.TabsShown` is the one list. The rules and the state are in Core
+(`Models/CoverageTab.cs`, `Models/SectionCoverage.cs`), tested against every
+case of `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
+09's "A section's Coverage tab (#793)". The tab is `Views/CoverageTabView.cs`,
+its map in `GuardedSite` (the Planning tab's guarded view), and what the page
+does for it is `Views/SectionDetailView.Coverage.cs`. The mac draws only the
+chosen tab; Windows collapses the covered layers, which keeps them out of the
+Tab order, and Back, Forward and Reload ask `PreviewTakesCommands`, on the page
+and in the menu bar.
+
+Make the Map (Again) is `MakeTheMapAgain` → `SectionCoverage.MakeAgainAsync` →
+`RunTheAutomatedStart` with a `StartForTheMap`. Three things differ from the
+mac, where the start is synchronous. The start waits for old stops before it
+launches, so it asks `MayLaunch` straight before the launch: a page that left,
+or a quit that went ahead, meanwhile launches nothing. It keeps each refusal for
+the tab at the place its dialog would have shown it, a launcher that could not
+start included, rather than catching a dialog on its way. And the button is
+greyed, with the reason, for everything that would refuse the build, another
+program's preview or copy included. The build is settled by
+`NoteTheMapsBuildEnded` wherever the page's wait for its preview ends. While the
+tab shows, "the preview did not appear" and the folder that could not be opened
+wait (`alertsWait`) until the teacher leaves it; the one exception is
+`preview.ps1`'s two questions (a course code ending in zero, a section the
+settings do not list), which are input the build needs and are asked over the
+tab (Russell, 2026-11-13). The mac's `preview.sh` asks neither.
 
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the
@@ -7650,7 +7665,8 @@ contract now carries, all as data: the way back keeps `course_config.json`
 aside over a mix (the fault cases' `settingsInTheCourse`); the third refusal
 counts every record but the asking restore's own, which Windows' door must
 be tested end to end to catch (the mac's `WholeCourseRestoreDoorTests`); a
-record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`;
+record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`
+(tidied up at the press first since #1163, `RestoreSettle.TidyAnEarlierRestore`);
 and the trail event `course restore left as it was`. One sentence differs by
 platform: `wording.unlockIt` is the placeholder `{unlockInTheFileManager}`,
 filled from `placeholders.unlockInTheFileManager.windows`, a draft for the
@@ -18817,6 +18833,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
 - **The likely cause** in that alert is `keptOnWindows.likelyCauseValue`, which names OneDrive; the mac's `wording.likelyCauseValue` names iCloud Drive (ruling 213.5).
 - **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
+- **Every other kept page** is too, since ruling 211.11 (`keptByUndoOffTheWebsite`, [05](05-build-pipeline.md)). The app's part is `KeptByUndoLeftOffReport`, read through `BuildMachineLines.Record`: the trail says how many the build left off, never which.
 
 ### What Windows has built: the front page that could not be changed (#1068, ruling 213.6)
 
@@ -19364,6 +19381,14 @@ Notes: `windows-app/notes/949-e1-*.md`, `949-e1b-*`, `949-e1c-*`, `949-e1e-*`, `
 - **The words of 2026-12-17 (E3d).** Get Ready's finished text ends "To take this back, choose Edit > Undo. After that, the backup “…” is the way back."; Make Room no longer says it cannot be taken back; the later classes note is its first sentence alone; the problem report's list names the computer's own record of the crash. Each is held in the ledger until the mac's half (`2026-12-17-mac-words-approved.md`).
 - **Not under a dialog (E3b).** `ChooseEditItem` does nothing while a dialog is open (`DialogGate.IsOpen`); its keys already met `DialogGate.Holds` in `MainWindow.Invoke`. A text box in a dialog keeps its own Ctrl+Z.
 - **Cut, Copy and Paste (E3b, E3c).** Below a separator, with Ctrl+X, Ctrl+C, Ctrl+V shown and no accelerator registered (the box's own keys do the work). They act on the same box Undo does, greyed by `EditClipboardItems.Enabled` (no box; nothing selected; read-only; nothing to paste).
+
+## Restoring over what is there (#1162, #1163, the mac's)
+
+The account and the reasons are `09-mac-app.md`, "Restoring over what is
+there". Here `CourseRestorer.RestoreFromArchived` is the one door: it answers
+with the folder the course came back in and what was kept, and its callers
+select that and say it. `CourseActivity.ASectionWithoutItsCourse` and
+`RestoreFromArchivedWaits` grey Restore at every door.
 
 ## Removing and restoring ask nothing (#1002 a, the mac's)
 

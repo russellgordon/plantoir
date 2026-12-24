@@ -256,6 +256,44 @@ public static class RestoreSettle
 
         /// <summary>Where the held list's set-aside writes its trail lines (#949 S4b, the S4a review's LOW 2): recovery's trail.</summary>
         public Action<Plantoir.Core.Undo.UndoTrailLine>? HeldListTrail { get; init; }
+
+        /// <summary>
+        /// At a Restore's press (#1163): a record THIS program wrote counts as
+        /// one whose writer is gone, since nothing here is restoring the course
+        /// (<see cref="TidyAnEarlierRestore"/> asks that first). False for the
+        /// reading of a folder, which may run beside a restore.
+        /// </summary>
+        public bool TakesItsOwnAsLeft { get; init; }
+    }
+
+    // MARK: - Functions: an earlier restore's leftovers, at the press
+
+    /// <summary>
+    /// Tidies up what an earlier restore of <paramref name="courseCode"/> left
+    /// on this computer (#1163, <c>restoreWholeCourse.tidyCases</c>; the mac's
+    /// <c>tidyAnEarlierRestore</c>), so a Restore can go ahead with nothing
+    /// said and without Plantoir being quit. Only when nothing is restoring the
+    /// course: <see cref="RestoreSwap.HoldTheCourse"/> is taken for it. What
+    /// is done with each record is the settle's own decision.
+    /// </summary>
+    internal static void TidyAnEarlierRestore(string courses, string courseCode)
+    {
+        courses = Path.GetFullPath(courses);
+        if (RestoreSwap.HoldTheCourse(courseCode, courses) is not { } hold) return;
+        try { Settle(courses, DateTime.UtcNow, new Seams { TakesItsOwnAsLeft = true }, courseCode); }
+        finally { RestoreSwap.LetGo(hold); }
+    }
+
+    /// <summary>
+    /// The facts with this program's own record taken as left (<see cref="Seams.TakesItsOwnAsLeft"/>).
+    /// A one-section restore does not hold the course, so its record is taken
+    /// only once it says it stopped: any other may be of one still at work.
+    /// </summary>
+    private static RestoreSettleRule.Facts AsLeft(RestoreSettleRule.Facts facts, RestoreRecord? record, Seams seams)
+    {
+        if (!seams.TakesItsOwnAsLeft || record is null || OwnerProcessId(record.Owner) != seams.ProcessId) return facts;
+        if (record.Section is not null && record.Phase != RestoreRecord.Stopped) return facts;
+        return facts with { OwnerIsAlive = false };
     }
 
     // MARK: - Functions: what this program is settling now
@@ -632,7 +670,7 @@ public static class RestoreSettle
         }
         // This settle holds the folder, so a claim in this program's own name is one it could not give back.
         bool claimedByALiveSettler = ClaimedByALiveSettler(staging, found?.ClaimedBy, seams.ProcessId, ownClaimIsHeld: false);
-        var before = FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler);
+        var before = AsLeft(FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler), record, seams);
         if (RestoreSettleRule.Decide(before).Action == RestoreSettleRule.Action.Leave) return null;
 
         if (TakeTheClaim(staging, found?.Path, seams) is not { } claim) return null;
@@ -650,7 +688,7 @@ public static class RestoreSettle
             }
             // A folder with no record keeps the facts read before: renaming it
             // can change its last write time, and its age is what was judged.
-            var facts = record is null ? before : FactsOf(claim.Folder, record, courses, nowUtc);
+            var facts = record is null ? before : AsLeft(FactsOf(claim.Folder, record, courses, nowUtc), record, seams);
             // What was found is the record as read under the claim, before acting changes its phase.
             string? foundPhrase = ActivityTrail.FoundPhrase(record?.Phase, record is not null);
             string? backup = record is null || record.Backup.Length == 0 ? null : record.Backup;

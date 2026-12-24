@@ -38,7 +38,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "await ShowDialogSafelyAsync("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "await FactsOfBackup("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task RestoreOneSection(", One, "IsPreviewingOrPublishing("),
-        ("Plantoir/Views/SidebarPane.xaml.cs", "public async void RestoreArchived(ArchivedItem item)", One, "CourseRestorer.Restore("),
+        ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task RestoreFromTheArchive(ArchivedItem item)", One, "CourseRestorer.RestoreFromArchived("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async void AskWhenToDeploy(", One, "new CalendarDatePicker"),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task PressPreviewAsync(", One, "AnotherProgramStandsInTheWay("),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task<string?> DeployAsync(", One, "AnotherProgramStandsInTheWay("),

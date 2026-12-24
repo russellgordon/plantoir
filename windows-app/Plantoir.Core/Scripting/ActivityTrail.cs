@@ -282,6 +282,11 @@ public static class ActivityTrail
         /// </summary>
         HowITeachPageKeptOff,
         /// <summary>
+        /// A build left files kept by Undo off the website (#1068, ruling
+        /// 211.11; the build's PLANTOIR_KEPT_BY_UNDO: line). How many, never a name.
+        /// </summary>
+        PagesKeptByUndoLeftOff,
+        /// <summary>
         /// A teacher put a section back to how it was when an assistant
         /// conversation started. Carries the course, the section and the
         /// backup's file name -- never a page. The one line that explains a
@@ -1027,6 +1032,19 @@ public static class ActivityTrail
         /// </summary>
         UnitPlanOpenedInBrowser,
         /// <summary>
+        /// A section's Coverage tab appeared (#811, the mac's #793): counts and
+        /// states only (<see cref="Plantoir.Core.Models.CoverageTabTrail.LookedText"/>),
+        /// or that the map could not be shown.
+        /// </summary>
+        SectionCoverageLookedAt,
+        /// <summary>
+        /// Make the Map (Again) on a section's Coverage tab was pressed (#811, the
+        /// mac's #793): that it was, then, as a further line, how it came out
+        /// (<see cref="Plantoir.Core.Models.CoverageTabTrail"/>). Written by
+        /// <see cref="Plantoir.Core.Models.SectionCoverage"/>. Never anything on a page.
+        /// </summary>
+        AskedToMakeTheCoverageMapAgain,
+        /// <summary>
         /// A deploy BUILT the section's site first (#799, the mac's #768 and
         /// #748 part 2): the course and section and WHY, one of
         /// <c>buildFreshness.reuseTheLastBuild.reasons</c>, never a page, a
@@ -1192,6 +1210,7 @@ public static class ActivityTrail
         Event.HowITeachPageRead => "How I Teach page read",
         Event.HowITeachPageWritten => "How I Teach page written",
         Event.HowITeachPageKeptOff => "How I Teach page kept off the website",
+        Event.PagesKeptByUndoLeftOff => "pages kept by Undo left off the website",
         Event.SectionRestored => "section restored",
         Event.UndoRolledBack => "undo rolled back",
         Event.UndoFoundAFolderSetAside => "undo found a folder set aside",
@@ -1314,6 +1333,8 @@ public static class ActivityTrail
         Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",
         Event.UnitPlanOpenedInBrowser => "opened a unit plan in the browser",
+        Event.SectionCoverageLookedAt => "looked at a section's curriculum coverage",
+        Event.AskedToMakeTheCoverageMapAgain => "asked to make a section's coverage map again",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",
@@ -1777,6 +1798,15 @@ public static class ActivityTrail
         if (newcomersKeptAt is not null) line += "; files made in the course meanwhile are kept in " + newcomersKeptAt;
         return line;
     }
+
+    /// <summary>
+    /// The words for <c>section restored</c> when Restore in Archived put a
+    /// section in the place of the one that was there (#1162, the mac's
+    /// <c>restoredASectionFromArchivedLine</c> word for word): the archive's
+    /// file name, and the copy made of the section first.
+    /// </summary>
+    public static string RestoredASectionFromArchivedLine(string archiveFileName, string copyFileName) =>
+        $"put the section back from {archiveFileName}, from Archived; that archive is used up; the section as it was is in Archived as {copyFileName}";
 
     /// <summary>
     /// The words for <c>section restored</c> from Restore from Backup…'s

@@ -45,7 +45,7 @@ public static class BuildMachineLines
     public static readonly IReadOnlyList<string> TrailMarkers = new[]
     {
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
-        PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker,
+        PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker, KeptByUndoLeftOffReport.Marker,
         BuildRepairReport.Marker, KeptDownloadsReport.Marker, SiteFilesReport.Marker,
         CourseFolderNotOpened.Marker, CloudflareProjectRemade.Marker,
     };
@@ -115,6 +115,14 @@ public static class BuildMachineLines
         if (HowITeachKeptOffReport.Parse(line) is { } keptOff)
         {
             ActivityTrail.Note(ActivityTrail.Event.HowITeachPageKeptOff, keptOff.TrailSentence, keptOff.Course, keptOff.Section, moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_KEPT_BY_UNDO: (#1068): how many files kept by Undo the
+        // build left off the site.
+        if (KeptByUndoLeftOffReport.Parse(line) is { } keptByUndo)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.PagesKeptByUndoLeftOff, keptByUndo.TrailSentence, keptByUndo.Course, keptByUndo.Section, moment);
             return new Read(null, null, true);
         }
 

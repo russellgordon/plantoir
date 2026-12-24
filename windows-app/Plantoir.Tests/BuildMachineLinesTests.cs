@@ -46,6 +46,8 @@ public class BuildMachineLinesTests : IDisposable
             yield return new object[] { "DATED", line, PagesDatedByTheBuild.Parse(line)!.TrailSentence };
         foreach (string line in Examples(shared["howITeachPage"]!["keptOffMarker"]!))
             yield return new object[] { "KEPT_OFF", line, HowITeachKeptOffReport.Parse(line)!.TrailSentence };
+        foreach (string line in Examples(shared["keptByUndoOffTheWebsite"]!["marker"]!))
+            yield return new object[] { "KEPT_BY_UNDO", line, KeptByUndoLeftOffReport.Parse(line)!.TrailSentence };
         foreach (string line in Examples(shared["buildRepairs"]!["marker"]!))
             yield return new object[] { "REPAIRED", line, BuildRepairReport.Parse(line)!.TrailSentence! };
         foreach (var row in shared["keptDownloads"]!["marker"]!["trailCases"]!.AsArray())
@@ -179,7 +181,7 @@ public class BuildMachineLinesTests : IDisposable
         {
             Assert.True(source.Contains("BuildMachineLines.Record(", StringComparison.Ordinal), $"{name} does not read through BuildMachineLines.Record");
             foreach (string reader in new[] { "CoverageMapsBuilt", "MyProgressBuilt", "SwiftGotReady", "PagesDatedByTheBuild",
-                                              "HowITeachKeptOffReport", "BuildRepairReport", "KeptDownloadsReport", "SiteFilesReport", "CourseFolderNotOpened", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
+                                              "HowITeachKeptOffReport", "KeptByUndoLeftOffReport", "BuildRepairReport", "KeptDownloadsReport", "SiteFilesReport", "CourseFolderNotOpened", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
             {
                 Assert.False(source.Contains(reader + ".Parse(line)", StringComparison.Ordinal), $"{name} reads {reader} by hand");
             }

@@ -816,35 +816,45 @@
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.tabCoverage"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.tab.words.tabCoverage"
+   }
   },
   "makeTheMap": {
    "label": "Make the Map",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.makeTheMap"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.tab.words.makeTheMap"
+   }
   },
   "makeTheMapAgain": {
    "label": "Make the Map Again",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.makeTheMapAgain"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.tab.words.makeTheMapAgain"
+   }
   },
   "coverageHeading": {
    "label": "Coverage if every page were published",
    "mac": {
     "say": "shared-rules#coverageTab.pageWords.heading"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.pageWords.heading"
+   }
   },
   "coverageEmptyTitle": {
    "label": "No Coverage Map Yet",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.emptyTitle"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.tab.words.emptyTitle"
+   }
   },
   "includeCoverageMap": {
    "label": "Include the curriculum coverage map",
@@ -2133,6 +2143,13 @@
    "label": "Restore",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
+   },
+   "windows": null
+  },
+  "restoreNotTidiedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "wording": "RestoreWholeCourseWording.tryAgainButton"
    },
    "windows": null
   },

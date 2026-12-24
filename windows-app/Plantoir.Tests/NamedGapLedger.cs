@@ -590,7 +590,6 @@ internal static class NamedGapLedger
     // brought, each owned by the open `windows` issue that builds it later in
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
-    private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
 
     // #868's held-by-name piece (2026-11-13): the mac's #835 part 3 and #855 merged into dev.
     private const string Reason868Sections = "a build, preview or deploy holding only its own section (a work lease's sixth line, the mac's #835 part 3) is #868's piece of v2.0.0; until it lands every Windows lease holds the whole course and a lease's sixth line is read as course-wide, so no hold here is ever on one section and the course-wide sentence is the true one";
@@ -636,8 +635,6 @@ internal static class NamedGapLedger
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        Owed(ActivityTrailEvents, 811, V200, Reason811,
-             "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences
@@ -653,9 +650,6 @@ internal static class NamedGapLedger
         // their rows, and #854's two "later" sentences, their rows and the
         // "later" trail line all landed with 828a (2026-11-13).
 
-        // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
-        Owed(MachineWordUsedIn, 811, V200, Reason811,
-             "shared-rules.json:coverageTab.tab.words.cannotShowDescription", "shared-rules.json:coverageTab.tab.words.noObsidian"),
         // #1002 f: the facts of a question this app has no screen for yet.
         Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 

@@ -83,12 +83,14 @@ public class QuestionRowsContractTests
         {
             CourseRestorer.WhatHappensToTheCourse.ArchivedFirst => "listed",
             CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups => "folderNotListed",
-            _ => "no row",
+            _ => "noFolder",
         };
         Assert.Equal(Expected(WholeCourse, new()
         {
             ["{WHEN}"] = When, ["{MADE_BY}"] = "Before an assistant chat about Section 2", ["{CODE}"] = Code,
         }, byTheTeacher ? "madeByTheTeacher" : "notMadeByTheTeacher", theCourse), question.Rows);
+        // The sentence is left out in this case only (#1163).
+        Assert.Equal(theCourse == "noFolder" ? "" : RestoreWholeCourseWording.ConfirmMessage(Code), question.Message);
         Assert.Equal("Restore", question.Action);
         Assert.Null(question.OtherAction);
         Assert.Equal("Cancel", question.Cancel);

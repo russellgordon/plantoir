@@ -124,8 +124,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
-| `roll-over` | If it does not work | The sheet says the section |  | 8 |
-| `roll-over` | The last step | (table row Custom domain) With a domain at |  | 8 |
 | `site-address` | A new address for a new class | A section can be used | issue/915-a-new-address; the roll-over page is batch 8's | 7 |
 
 ## #966
@@ -133,12 +131,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `updates` | A Mac with an earlier macOS | Plantoir 2.0.0 needs macOS 15.7.7 |  | 6 |
-
-## #992
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `share-plan` | Stop a share that is still running | If you stop a share, |  | 4 |
 
 ## #1001
 
@@ -157,8 +149,8 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
-| `reference-groups` | Rename a group | (not written yet) | ruling 213.8: Return on a selected group opens Rename Group (F2 on Windows); write it when the code merges | 211 |
-| `reference-groups` | Remove a group | (not written yet) | ruling 213.9: the − button removes the selected group, as the menu does; write it when the code merges | 211 |
+| `reference-groups` | Rename a group | (not written yet) | ruling 213.8: Return on a selected group opens Rename Group (F2 on Windows); owed: not in the code of `int/73-fourteenth-window` (read 2026-12-24); write it when the code merges | 211 |
+| `reference-groups` | Remove a group | (not written yet) | ruling 213.9: the − button removes the selected group, as the menu does; owed: on `int/73-fourteenth-window` the button's help still reads "Remove the selected course or section" (read 2026-12-24); write it when the code merges, and say with it that the Delete key removes a selected group | 211 |
 
 ## #1060
 
@@ -220,49 +212,39 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
 | `share-plan` | Before you start | Your Cloudflare Account ID. Choose |  | 4 |
 
-## #1153
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `share-plan` | Change the password | If you press Cancel while |  | 4 |
-
 ## #1154
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `course-settings` | If it does not work | A heading in the Success | the one mark wherever a box refuses an entry | 6 |
 
-## #1162
+## #487 and #691
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
-| `archive` | What else is under Archived | To go back to that | ruling 211.14 b: Restore works while the course is in the sidebar | 211 |
-| `archive` | If it does not work | A course you teach has | ruling 211.14 b; an archived section whose number is in use (ruling 213.1) and a reference course whose name is taken (ruling 213.2) are written to those rulings | 211 |
-| `archive` | If it does not work | Restore from Archive is greyed. | once 14 b is built it waits for a preview, a deploy and a copy too | 211 |
-| `backups` | Restore a backup | To take the restore back, | ruling 211.14 b | 211 |
-| `archive` | Put it back | A course goes back into | ruling 213.2: a reference course whose name is taken keeps both, named the Finder's way ("ICS3U 2") | 211 |
-| `archive` | If it does not work | (two points) The archived section's number is | ruling 213.1: the two change places; Restore is grey when the section's course is not in Courses & Clubs, and the Archived page says why | 211 |
+| `subject-technological-education` | What the pages show | (not written yet) | the page is written to what the six ready-made courses show today; add circuits (#487) and 3D (#691) when each merges, with the ready-made page that shows it | 213 |
 
-## #1163
+## Stubs, and why each waits
 
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `backups` | Restore a backup | A backup made before you | ruling 211.15: the row "Comes back as" | 211 |
-| `backups` | If it does not work | An alert says Plantoir could | ruling 211.22 | 211 |
+Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is in the code, the contracts or the menus of that tree, so each page stays a stub.
 
-## Ruling 211, issues not yet opened
+| Page | Waits on | What was looked for |
+|---|---|---|
+| `tips` | #851 | no tips switch in Settings, and no Show Tips Again in the Help menu |
+| `github-pages` | #669 | the places a course deploys to are Cloudflare Pages, Netlify and a folder |
+| `music-notation` | #679 | nothing in `scripts/` or `patches/` draws or plays notation |
+| `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
+| `models-3d` | #691 | nothing in `scripts/` or `patches/` shows a 3D file |
+| `subject-music` | #852, #679 | `support/example_content` has no Music course |
 
-The work file (`vm-tools/briefs/2026-12-24-ruling-211-WORK.md`, "New issues to
-create") lists four issues that had no number when these lines were written. Two are
-open now (#1162, #1163, above). Move each other line under its number once
-its issue is opened.
+## Words that wait for the owner
 
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `new-course` | Create the course | (step 2) Press Close. The course | new issue 1, ruling 211.13: the course opens and its first section is selected | 211 |
-| `quick-start` | Make a course | (step 7) When it has finished, | new issue 1, ruling 211.13 | 211 |
-| `quick-start` | Preview the website | (step 1) Check that Section 1 | new issue 1, ruling 211.13 | 211 |
-| `rename-remove` | Change a course's code | If the course is open | new issue 4, ruling 211.16, Windows only: when packet F lands, take the paragraph out of its Mac run; see `drafts-windows/rename-remove.md` | 211 |
+Not written in Help. Write each when he has ruled its words.
+
+| Page | Where | What waits |
+|---|---|---|
+| `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
+| `make-room` | Steps | the table's words for a new page, "new, and unpublished until you write it": writing a page does not publish it (the review of 2026-12-24, "Point for Russell"); Help does not quote them |
 
 ## Named by the reviews, with no paragraph flagged
 

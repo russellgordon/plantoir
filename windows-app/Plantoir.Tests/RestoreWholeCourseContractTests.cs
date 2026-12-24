@@ -407,7 +407,7 @@ public class RestoreWholeCourseContractTests : IDisposable
 
     /// <summary>
     /// The question's fact about the course as it is now is the contract's row whose <c>when</c> is what
-    /// truly happens: <c>listed</c>, <c>folderNotListed</c>, and no row at all with no folder.
+    /// truly happens: <c>listed</c>, <c>folderNotListed</c>, or <c>noFolder</c>, which says what it comes back as (#1163).
     /// </summary>
     [Theory]
     [MemberData(nameof(CourseAsItIs))]
@@ -416,10 +416,11 @@ public class RestoreWholeCourseContractTests : IDisposable
         var (fixture, current) = CourseThatIs(_root, way);
         var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(current, fixture.Courses, Code);
         var row = Whole["questionRows"]!.AsArray().SingleOrDefault(fact => fact!["when"]?.GetValue<string>() == way);
-        Assert.Equal(way == "noFolder", row is null);
+        Assert.NotNull(row);
+        string label = row["label"]!.GetValue<string>().Replace("{CODE}", Code);
         var said = RestoreWholeCourseWording.ConfirmRows(Code, new BackupMaker.Teacher(), ClassNoun.Class, "then", whatHappens)
-            .SingleOrDefault(fact => fact.Label == RestoreWholeCourseWording.AsItIsNowLabel(Code));
-        Assert.Equal(row?["value"]!.GetValue<string>(), said?.Value);
+            .SingleOrDefault(fact => fact.Label == label);
+        Assert.Equal(row["value"]!.GetValue<string>().Replace("{CODE}", Code), said?.Value);
     }
 
     /// <summary>The question and the restore decide "archived first" alike: the restore archives exactly when the pick says so.</summary>
@@ -458,10 +459,17 @@ public class RestoreWholeCourseContractTests : IDisposable
     /// <summary>What the replay's refusal before the swap says: a refusal's own sentence, by key.</summary>
     private static string TheReplaysRefusal => RestoreWholeCourseWording.AnotherRestoreUnderWay(Code);
 
-    /// <summary><c>anEarlierRestoreDidNotFinish</c>, filled from its template and from the app (873-6a).</summary>
+    /// <summary>The sheet for an earlier restore's leftovers that could not be tidied up (#1163): title, two paragraphs, Done.</summary>
     [Fact]
-    public void AnEarlierRestoreDidNotFinishIsTheContracts() =>
-        Assert.Equal(Filled("anEarlierRestoreDidNotFinish", ""), RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(Code));
+    public void TheEarlierRestoresSheetIsTheContracts()
+    {
+        Assert.Equal(Filled("earlierRestoreNotTidiedTitle", ""), RestoreWholeCourseWording.EarlierRestoreNotTidiedTitle(Code));
+        Assert.Equal(Filled("earlierRestoreNotTidied", ""), RestoreWholeCourseWording.EarlierRestoreNotTidied(Code));
+        Assert.Equal(Wording["doneButton"]!.GetValue<string>(), RestoreWholeCourseWording.DoneButton);
+        var said = RestoreWholeCourseWording.AlertForARefusedRestore(Code, new CourseRestorer.EarlierRestoreNotTidiedException(Code));
+        Assert.Equal(Filled("earlierRestoreNotTidiedTitle", ""), said.Title);
+        Assert.Equal(Filled("earlierRestoreNotTidied", ""), said.Message);
+    }
 
     // ---- The space check (spaceCases, 873-6b)
 
@@ -635,7 +643,7 @@ public class RestoreWholeCourseContractTests : IDisposable
     {
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         said.Add("anotherRestoreUnderWay");
-        said.Add("anEarlierRestoreDidNotFinish");
+        said.UnionWith(["earlierRestoreNotTidiedTitle", "earlierRestoreNotTidied", "doneButton"]);
         said.Add("notEnoughSpace");
         said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).

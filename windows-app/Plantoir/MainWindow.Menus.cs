@@ -546,7 +546,11 @@ public sealed partial class MainWindow
             // A course or section row's hold, or a backup or archived row's
             // course under a Rename folder (#899 W8b-19b1): one function.
             StructuralHold = folder is not null && (code ?? archived?.CourseCode) is { } heldCode
-                             && CourseActivity.StructuralHoldOn(row, folder, heldCode),
+                             && (CourseActivity.StructuralHoldOn(row, folder, heldCode)
+                                 // #1162: a copy of the archived row's course being made in this app.
+                                 || (row == Row.Archived && SidebarPane.IsZipping(folder, heldCode))
+                                 // Ruling 213 number 1: an archived section with no course in the sidebar to go into.
+                                 || (archived is not null && CourseActivity.ASectionWithoutItsCourse(archived, Workspace.Courses))),
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),
@@ -569,6 +573,7 @@ public sealed partial class MainWindow
             PreviewButtonEnabled = detail?.PreviewButtonIsEnabled == true,
             DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,
             PreviewIsShowing = detail?.HasPreview == true,
+            PreviewTakesCommands = detail?.PreviewTakesCommands != false,
             PreviewIsRunning = detail?.PreviewIsRunning == true,
             // #489: whether the menu (any window's) or the assistant is
             // changing the section.
