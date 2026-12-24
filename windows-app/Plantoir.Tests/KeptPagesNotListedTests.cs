@@ -155,6 +155,84 @@ public sealed class KeptPagesNotListedTests : IDisposable
         Assert.Equal(before, TheKeptPages());
     }
 
+    /// <summary>
+    /// The contract's names, the ordinary Day 2 standing beside a kept one and
+    /// a second inside a kept folder: publish and hide answer that there is no
+    /// such page, and never act on the ordinary one.
+    /// </summary>
+    [Fact]
+    public void AKeptPagesPlaceNeverMeansTheOrdinaryPageOfThatName()
+    {
+        JsonArray cases = Rule["askedForByNameCases"]!.AsArray();
+        Assert.True(cases.Count >= 4, $"askedForByNameCases lost cases: {cases.Count}");
+        WriteTheUnit(publish: false);
+        Write("section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2.md", publish: false);
+        var asked = cases.Select(one => one!["asked"]!.ToString()).ToList();
+        // Windows also reads a place from the working folder, with its ending or without.
+        asked.Add("courses/ICS3U/section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2");
+        asked.Add("section1\\All Classes\\Unit 1 (kept by Undo)\\Unit 1, Day 2.md");
+        var workspace = Open();
+        foreach (string name in asked)
+            foreach (bool draft in new[] { false, true })
+            {
+                var refusal = Assert.Throws<AssistRefusal>(() => workspace.PlanPublish("ICS3U", 1, new[] { name }, draft: draft));
+                Assert.Equal(AssistWording.NoPageCalled("ICS3U", "1", name), refusal.Message);
+            }
+        // The ordinary page is still found by its own place.
+        Assert.Equal("courses/ICS3U/section1/All Classes/Unit 1, Day 2.md",
+                     Assert.Single(workspace.PlanPublish("ICS3U", 1, new[] { "section1/All Classes/Unit 1, Day 2" }, draft: false).Changes)
+                           .Page.RelativePath.Replace('\\', '/'));
+    }
+
+    /// <summary>The page or unit offered as an example is never one Undo kept, though its number is the lowest.</summary>
+    [Fact]
+    public void TheExampleOfWhichPagesIsNeverAKeptPage()
+    {
+        Write("section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 1.md", publish: false);
+        Write("section1/All Classes/Unit 2, Day 1.md", publish: false);
+
+        var refusal = Assert.Throws<AssistRefusal>(() => Open().PlanPublish("ICS3U", 1, new[] { "all" }, draft: false));
+
+        Assert.Equal(AssistWording.EveryPageIsNotAPageToPublish("Publish Unit 2"), refusal.Message);
+    }
+
+    /// <summary>A kept page titled "All" does not make "all" the name of a page.</summary>
+    [Fact]
+    public void AKeptPageCalledAllIsNotAPageCalledAll()
+    {
+        Write("section1/All Classes/Unit 2, Day 1.md", publish: false);
+        Write("Concepts (kept by Undo)/All.md", publish: false);
+
+        var refusal = Assert.Throws<AssistRefusal>(() => Open().PlanPublish("ICS3U", 1, new[] { "all" }, draft: false));
+
+        Assert.Equal(AssistWording.EveryPageIsNotAPageToPublish("Publish Unit 2"), refusal.Message);
+    }
+
+    /// <summary>The links checklist: a kept page of the same name gives the ordinary one no folder after its name.</summary>
+    [Fact]
+    public void TheLinksChecklistNamesAPageAsIfNoKeptOneWereThere()
+    {
+        Write("Concepts/Loops.md", publish: false);
+        Write("Concepts (kept by Undo)/Loops.md", publish: false);
+        var row = new LinksChecklistRow("Concepts/Loops", LinksChecklist.NotReachedGroup, true,
+                                        Array.Empty<string>(), "Loops", null, null, null);
+
+        var sheet = Open().OpenLinksChecklist(new LinksChecklistOffer("ICS3U", 1, "build-1", new[] { row }));
+
+        Assert.Equal("Loops", sheet.RowTitles[LinksChecklist.Key("Concepts/Loops")]);
+    }
+
+    /// <summary>A link written with its folder does not lead into a folder Undo kept.</summary>
+    [Fact]
+    public void ALinkWithItsFolderDoesNotLeadToAKeptPage()
+    {
+        Write("Concepts (kept by Undo)/Loops.md", publish: false);
+
+        var found = Assert.Single(WikiLinks.Resolve(WikiLinks.PageLinks("Read [[Concepts (kept by Undo)/Loops]]."), CourseDirectory, 1));
+
+        Assert.Equal(LinkOutcome.NotFound, found.Outcome);
+    }
+
     [Fact]
     public async Task AWholeUnitLeavesItsKeptPagesAlone()
     {

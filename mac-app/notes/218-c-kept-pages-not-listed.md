@@ -36,7 +36,8 @@ Started 14:05 on 2026-12-24, from `int/74` a435151fc; merged with 37cd42fbc.
 ## A Windows clerk must run (written, not built)
 
 - App build; `KeptPagesNotListedTests` (new), `PageTickTreeTests`, `ClassPlanningContractTests`, `TodaysClassContractTests`, `CopyAPageTests`, `CopyAPageRenameGreysTests`, `HowITeachTests`, `SectionVerbsTests`, `ClassesDatedLaterAtDeployTests`, `AssistTests`, `PageTests`, `TimetableTests`, `CurriculumMentionsTests`, `PageVisibilityReadingTests`, `UndoWholeUnitAndByDateStepTests`, `UndoMakeRoomStepTests`, `UndoLinksChecklistStepTests`, `StartOfYearTests`, `ContractTests`.
-- Must-fail rows 6 to 18 of `vm-tools/guest/218-c-mustfail.json`; 1 to 5 are the Mac's.
+- `LinksChecklistNamingContractTests`, `DeclinedPagesAreNamedTests` and `InsertClassesTests` too, since the review.
+- Must-fail rows 6 to 18 and 20 to 25 of `vm-tools/guest/218-c-mustfail.json`; 1 to 5 and 19 are the Mac's.
 
 ## Set aside
 
@@ -49,3 +50,11 @@ Started 14:05 on 2026-12-24, from `int/74` a435151fc; merged with 37cd42fbc.
 - Red first, contract and tests only: all 8 `KeptPagesNotListedTests`, the today's class cases, and the copy cases.
 - With `int/74` 37cd42fbc merged in: 520 tests green (1 skipped) over the classes that read these lists, `UndoWriterScanTests` among them.
 - Must-fail rows 1 to 5 run here, each red; 6 to 18 (Windows) only matched.
+
+## After the review (`vm-tools/briefs/2026-12-24-review-218-c.md`)
+
+- M1, Windows: `PlanPublish` answers "no page is called" for a place inside a kept folder (`NamesAPlaceKeptByUndo`), and never falls back to the ordinary page of that name. Contract: `askedForByNameCases`, run by `KeptPagesNotListedTests` on both platforms. The Mac already did this (`pagesWhoseFileIsCalled`).
+- L2, Windows: `RewriteLinks` passes over a page it cannot read. A CLASS to be renamed or re-dated that cannot be read still stops Make Room there, where the Mac names it and makes the rest: an older, written-down difference (doc 12, W7b2-1), left.
+- L3: four Windows filters pinned (`SectionHasAPageCalled`, `ExampleOfWhichPages`, `TitlesInTheSection`, `ResolveAsPath`).
+- L4: doc 05, "A page or a folder kept by Undo never reaches a site"; doc 12, W7b2-1.
+- **For the director, left as it is (L1):** on the Mac, reading a page, adding curriculum mentions and duplicating a class ignore the folder in a place they are given, so a place inside a kept folder means the ordinary page of that name. Older than this branch, and true of every folder; Windows refuses.

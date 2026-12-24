@@ -175,6 +175,39 @@ final class KeptPagesNotListedTests: XCTestCase {
         }
     }
 
+    /// The contract's names, the ordinary Day 2 standing beside a kept one
+    /// and a second inside a kept folder: publish and hide answer that there
+    /// is no such page, and never act on the ordinary one.
+    func testAKeptPagesPlaceNeverMeansTheOrdinaryPageOfThatName() async throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try contractRule()["askedForByNameCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        for publishing in [true, false] {
+            for one in cases {
+                let name: String = try XCTUnwrap(one["asked"] as? String)
+                let made: AssistFixture.Made = try makeCourse(publish: !publishing, surface: .mcp)
+                try write(
+                    "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2.md", publish: !publishing, in: made.course
+                )
+                let ordinary: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+                let ordinaryBefore: Data = try Data(contentsOf: ordinary)
+                let keptBefore: [String: Data] = try bytes(in: made.course)
+                XCTAssertEqual(keptBefore.count, 4)
+
+                let outcome: AssistToolOutcome = await made.runner.run(call: SectionVerbs.call(
+                    publishing ? "publish_pages" : "unpublish_pages",
+                    ["course": "ICS3U", "section": 1, "pages": name]
+                ))
+
+                XCTAssertEqual(
+                    outcome.summary,
+                    AssistWording.noPageCalled(page: name, course: "ICS3U", section: "1"), name
+                )
+                XCTAssertEqual(try Data(contentsOf: ordinary), ordinaryBefore, "the ordinary page was changed: \(name)")
+                XCTAssertEqual(try bytes(in: made.course), keptBefore, "a kept page was changed: \(name)")
+            }
+        }
+    }
+
     /// A whole unit, and every page from a day: the kept pages of that unit
     /// stay exactly as they were.
     func testAWholeUnitLeavesItsKeptPagesAlone() async throws {

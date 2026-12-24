@@ -26727,7 +26727,14 @@
     "trailLine": "the build left {count} page(s) or folder(s) kept by Undo off the website",
     "notListedAsAPage": {
       "rule": "#1068, ruling 218.3 (2026-12-24): “Leave kept pages out of all of these: what an assistant lists, publishes or hides, Publish Pages, Hide Pages, and today’s class.” “Plantoir should not offer what it will not do.” A page kept by Undo, or anywhere inside a folder kept by Undo, is left out wherever a teacher or an assistant chooses pages, and is never counted as a class: list_pages; the pages publish_pages, unpublish_pages and a whole unit find, by title, by place or by date; the pages add_curriculum_mentions can write into; the section check; Publish Pages and Hide Pages, their units and folders and the counts beside them (class-planning.json, pagesToTick); Add Class, Make Room for Classes, class dates and Get Ready for the Start of the Year; the question about classes dated later; today's class (class-planning.json, todaysClassOnTheFrontPage) and the class the front page points at; and copying a page to another course (copyingAPageBetweenCourses), with the pages it brings along. A link is never followed to one, and one never makes the name of an ordinary page fit two pages.",
-      "askedForByName": "The ordinary answer for a page that is not there, never wording.howITeachIsNeverPublished: there is no sentence about kept pages here.",
+      "askedForByName": "The ordinary answer for a page that is not there, never wording.howITeachIsNeverPublished: there is no sentence about kept pages here. A place inside a kept folder is a name of nothing too: it never falls back to the ordinary page of the same name.",
+      "askedForByNameCases": [
+        {"asked": "Unit 1, Day 2 (kept by Undo)", "why": "Its own name."},
+        {"asked": "section1/All Classes/Unit 1, Day 2 (kept by Undo)", "why": "Its place, beside its original."},
+        {"asked": "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "Its place inside a kept folder: its own name is the ordinary page's, which must not be published or hidden instead."},
+        {"asked": "Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "The end of that place."}
+      ],
+      "askedForByNameCasesRead": "Each is asked of publish_pages and unpublish_pages, one at a time, in section 1 of a course whose folder All Classes holds “Unit 1, Day 2”, “Unit 1, Day 2 (kept by Undo)” and, in the folder “Unit 1 (kept by Undo)”, another “Unit 1, Day 2”. The answer is wording.noPageCalled with the name as it was asked, and no page is changed.",
       "notNarrowed": "The walk that puts links right when a class or a folder is renamed is NOT narrowed, as howITeachPage.notListedAsAPage.notNarrowed: a link in a kept page still follows the class it names, so the page works when it is opened in Obsidian. The skip is made at each listing, never inside the shared walk.",
       "cases": [
         {"path": "section1/All Classes/Unit 1, Day 1.md", "listed": true, "aClass": true, "why": "An ordinary class page."},
