@@ -121,6 +121,21 @@ final class KeptByUndoLeftOffReportTests: XCTestCase {
         }
     }
 
+    /// The app's own two name questions, over every name in the contract.
+    func testTheAppsNameQuestionsAnswerAsTheContractSays() throws {
+        let nameCases: [[String: Any]] = try XCTUnwrap(rule["nameCases"] as? [[String: Any]])
+        XCTAssertGreaterThan(nameCases.count, 20)
+        for nameCase in nameCases {
+            let name: String = try XCTUnwrap(nameCase["name"] as? String)
+            let expected: Bool = try XCTUnwrap(nameCase["keptOffTheWebsite"] as? Bool)
+            if nameCase["isAFolder"] as? Bool == true {
+                XCTAssertEqual(KeptByUndoName.isAFolderKeptByUndo(name), expected, name)
+            } else {
+                XCTAssertEqual(KeptByUndoName.isAFileKeptByUndo(name), expected, name)
+            }
+        }
+    }
+
     /// `activityTrail.mustRecord` names the event as the app writes it.
     func testTheContractNamesTheEvent() {
         XCTAssertEqual(ActivityTrail.Event.pagesKeptByUndoLeftOff.rawValue, "pages kept by Undo left off the website")

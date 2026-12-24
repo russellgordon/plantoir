@@ -71,5 +71,19 @@ public class KeptByUndoLeftOffReportTests
         Assert.True(leftOut, kept);
     }
 
+    /// <summary>The app's own two name questions, over every name in the contract.</summary>
+    [Fact]
+    public void TheAppsNameQuestionsAnswerAsTheContractSays()
+    {
+        JsonArray rows = Rule["nameCases"]!.AsArray();
+        Assert.True(rows.Count > 20);
+        foreach (JsonNode? row in rows)
+        {
+            string name = row!["name"]!.GetValue<string>();
+            bool answer = IsAFolder(row) ? KeptByUndoName.IsAFolderKeptByUndo(name) : KeptByUndoName.IsAFileKeptByUndo(name);
+            Assert.True(answer == row["keptOffTheWebsite"]!.GetValue<bool>(), name);
+        }
+    }
+
     private static bool IsAFolder(JsonNode row) => row["isAFolder"]?.GetValue<bool>() ?? false;
 }

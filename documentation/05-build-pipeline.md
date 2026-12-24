@@ -5810,29 +5810,32 @@ the same hour, so the change is VERSIONED rather than made
   same NFC-then-ASCII-only fold as `howITeachPage.matching`). Inside any other
   folder it is an ordinary page and counts; a look-alike counts.
   `filesCountedUnderRule2.cases` pins it.
+- **Rule 3** ([#1068](https://github.com/russellgordon/plantoir/issues/1068),
+  ruling 218.4, 2026-12-24) is rule 2 less everything kept by Undo: a file by
+  its own name, and every file with a kept folder anywhere above it. None of it
+  is ever on a site, so deleting a kept page once it has been looked at must not
+  send the teacher off to deploy again. Each app asks the two name questions in
+  one place, `KeptByUndoName` (Swift and C#), run over
+  `keptByUndoOffTheWebsite.nameCases`; Python's is
+  `how_i_teach.is_in_what_undo_keeps`. `filesCountedUnderRule3.cases` pins it.
 - **The stamp says which rule it was taken under**: `fingerprintRule`, absent in
-  every stamp written before #330 (and by Windows until it moves), which means
-  1. The reader compares under the stamp's own rule; a rule it does not know
-  counts as EDITED, as an unreadable stamp does. `stampRuleCases.cases` pins it.
+  every stamp written before #330, which means 1. The reader compares under the
+  stamp's own rule, so an update of Plantoir never shows "— Edited" by itself; a
+  rule it does not know counts as EDITED, as an unreadable stamp does.
+  `stampRuleCases.cases` pins it. A new publish writes rule 3.
 - **Who computes what.** The mac: Swift, in-process, interactive and launchd
-  alike — it never runs `section_fingerprint.py` — and it writes rule 2.
-  Windows interactive: C#. Windows scheduled: `section_fingerprint.py`, run by
-  the wrapper (`TaskScheduling.cs`), whose value the C# app records and later
-  compares. So the coupling that must never break is C# ↔ Python, both on
-  Windows — which is why **`section_fingerprint.py` takes `--rule 2` and KEEPS
-  rule 1 as its default**: a rule-2 value compared by the C# app under rule 1
-  would be a false "Edited" for every scheduled Windows teacher whose course
-  has the page. Windows flips the C#, the wrapper and the stamp together, in
-  one MUST issue. Do not "fix" the default on its own.
-- **The property that keeps it safe:** for a course with no How I Teach page at
-  a reserved place, rules 1 and 2 hash identically. So the upgrade costs
-  nothing there; a course WITH the page shows "— Edited" once, on the first
-  edit of that page after the upgrade (its stamp is still rule 1), and the
-  next publish writes rule 2.
-- **The accepted window.** A course folder shared by a Mac and a PC: the mac
-  reads the PC's stamps correctly as rule 1; the PC reads the mac's rule-2
-  stamps as if rule 1, a false "Edited" only for a course with the page, until
-  the PC publishes. Windows alone is unaffected.
+  alike; it never runs `section_fingerprint.py`. Windows interactive: C#.
+  Windows scheduled: `section_fingerprint.py`, run by the wrapper
+  (`TaskScheduling.cs`) with `--rule` and the C# app's own `CurrentRule`, whose
+  value the C# app records and later compares. So the coupling that must never
+  break is C# ↔ Python, both on Windows: a new rule goes into both at once. The
+  script's default stays rule 1, what a stamp naming no rule means.
+- **The property that keeps it safe:** for a course that holds nothing the newer
+  rule leaves out, both rules hash identically. A course that does shows
+  "— Edited" by the older rule until its section's next publish.
+- **The accepted window.** A course folder used by two computers whose Plantoirs
+  are of different ages: the older one meets a rule it does not know and shows
+  "— Edited" until it is updated or deploys the section itself.
 
 Rejected: changing all three unversioned (whichever lands second gives every
 teacher with the page a false "Edited" until their next publish, and a shared

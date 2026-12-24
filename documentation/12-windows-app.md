@@ -192,7 +192,9 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   the stamp moved together. Found on the way: `section_fingerprint.py` could not
   import `how_i_teach` under the bundled EMBEDDABLE Python (its `._pth` replaces
   `sys.path`), so every scheduled publish recorded no fingerprint; it now adds
-  its own folder, as `build_site.py` does.
+  its own folder, as `build_site.py` does. Rule 3 (#1068, ruling 218.4) leaves
+  out what Undo keeps too, by `KeptByUndoName`; the wrapper names
+  `SectionPublishState.CurrentRule`, so it moved with it.
 - **One folder, one id (#307).** A case variant gives the same id (`3566e628`
   both ways) and compares equal; NTFS does not normalise Unicode, so an NFD
   spelling of an NFC-named folder is another (nonexistent) folder — ids
