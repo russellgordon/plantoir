@@ -3963,7 +3963,7 @@
      "steps": [
       "The Reference Courses heading's menu (Reference Courses Actions): New Reference Course… and New Group…",
       "Course > Move to Group (for a course kept for reference)",
-      "Rename a group; Remove Group takes its courses to Archived; Start the Groups Again",
+      "Course > Rename Group and Course > Remove Group act on the selected group; Remove Group takes its courses to Archived; Start the Groups Again",
       "To swap a reference course for a newer copy, link replace-reference-course"
      ],
      "pictures": [

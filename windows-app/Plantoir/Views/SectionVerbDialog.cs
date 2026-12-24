@@ -951,8 +951,8 @@ internal sealed class SectionVerbDialog
     /// Working clears both buttons, ContentDialog's "NoneVisible" state
     /// collapses the button row (<c>CommandSpace</c>), and the dialog would
     /// still shrink by that row — so the row's height is added to the host's.
-    /// The items with a table only, as <see cref="SizeTheHost"/>: Make Room is
-    /// untouched. 0 is no hold.
+    /// The items with a table only, as <see cref="SizeTheHost"/>, Make Room
+    /// among them (#1151). 0 is no hold.
     /// </summary>
     private double HeightToHoldWhileWorking()
     {
@@ -1110,7 +1110,7 @@ internal sealed class SectionVerbDialog
         }
         void SizeTheColumns()
         {
-            var (page, date, why) = PageTableLayout.ReDateColumns(_planWidth);
+            var (page, date, why) = PageTableLayout.ReDateColumns(_planWidth, table.SaysWhatChanges);
             foreach (var grid in grids)
             {
                 grid.ColumnDefinitions[0].Width = new GridLength(page);
@@ -1566,7 +1566,7 @@ internal sealed class SectionVerbDialog
     /// problem; what could not be updated and the likely cause; what to do.
     /// Try Again is the default button, and Done closes.
     /// </summary>
-    private void ShowThatItStopped(RollOverLastStep.Record record)
+    private void ShowThatItStopped(RollOverLastStep.Stop stop)
     {
         _stage = Stage.Stopped;
         _changeThatStopped = null;
@@ -1589,7 +1589,7 @@ internal sealed class SectionVerbDialog
         Grid.SetColumn(said, 1);
         title.Children.Add(said);
 
-        var why = Words(RollOverLastStep.Sentence(record, _course.Configuration.ClassNoun) + " " + RollOverLastStep.LikelyCause(record));
+        var why = Words(RollOverLastStep.Sentence(stop, _course.Configuration.ClassNoun) + " " + RollOverLastStep.LikelyCause(stop.At));
         AutomationProperties.SetAutomationId(why, "sectionVerbStoppedWhy");
         var next = Words(AssistWording.RollOverWaitAndTryAgain);
         AutomationProperties.SetAutomationId(next, "sectionVerbStoppedNext");
@@ -1735,7 +1735,7 @@ internal sealed class SectionVerbDialog
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
             }));
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
-        if (_rollOver is not null && answer.RollOverStoppedAt is { } record) ShowThatItStopped(record);
+        if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else ShowResult(answer.Summary);
     }

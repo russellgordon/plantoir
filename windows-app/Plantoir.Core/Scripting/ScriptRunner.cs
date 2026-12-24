@@ -353,6 +353,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             Notify(nameof(HealthFindings));
             LinksChecklistMarker = null;
             ProblemsMarker = null;
+            FolderNotOpened = null;
         }
         NotifyRunState();
 
@@ -907,8 +908,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             _unscannedHealthOutput = "";
             EachLine?.Invoke(unfinishedLine);
-            // The last thing a deploy says: its Undo step needs it.
-            if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)) RecordHealthFinding(unfinishedLine);
+            // The last thing a deploy says: its Undo step needs it. And the
+            // last thing a build that could not open a folder says (#870): the
+            // dialog, the trail and the assistant's answer need it.
+            if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)
+                || Plantoir.Core.Models.CourseFolderNotOpened.Parse(unfinishedLine) is not null)
+                RecordHealthFinding(unfinishedLine);
         }
         // A report file the line never came to read (#899 Win-19): in the
         // builds folder, outside every course, so not a course write.
@@ -1145,6 +1150,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// </summary>
     public Plantoir.Core.Models.SectionProblemsMarker? ProblemsMarker { get; private set; }
 
+    /// <summary>
+    /// The course's folder this run's build could not open (#870). Said once
+    /// the run has ended, by <see cref="Plantoir.Core.Models.CourseFolderNotOpened.Reading"/>.
+    /// </summary>
+    public Plantoir.Core.Models.CourseFolderNotOpened? FolderNotOpened { get; private set; }
+
     private void RecordHealthFinding(string line)
     {
         if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(line))
@@ -1183,6 +1194,11 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             return;
         }
         var read = BuildMachineLines.Record(line);
+        if (read.FolderNotOpened is { } folder)
+        {
+            FolderNotOpened = folder;
+            return;
+        }
         if (read.Problems is { } problems)
         {
             // #734: mid-build, before Quartz (the #153 timing), so the line

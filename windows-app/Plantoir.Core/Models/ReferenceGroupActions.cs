@@ -45,6 +45,37 @@ public static class ReferenceGroupActions
         _ => "referenceYear-other",
     };
 
+    // ---- A group's row, selected (ruling 210) ----------------------------------------
+
+    /// <summary>What a selected group is stored and compared by (<c>groups.theRow</c>): <c>made-&lt;id&gt;</c>, <c>year-&lt;year&gt;</c> or <c>other</c>. A rename keeps it.</summary>
+    public static string SelectionId(ReferenceShelf.Place place) => place switch
+    {
+        ReferenceShelf.Place.Year year => "year-" + year.StartingYear.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ReferenceShelf.Place.Made made => "made-" + made.Id,
+        _ => "other",
+    };
+
+    /// <summary>The group <paramref name="selection"/> names among those <paramref name="drawn"/>; null when it names none of them.</summary>
+    public static ReferenceShelf.Group? Named(SidebarSelection? selection, IEnumerable<ReferenceShelf.Group> drawn) =>
+        selection is SidebarSelection.ReferenceGroup(var id) ? drawn.FirstOrDefault(group => SelectionId(group.Place) == id) : null;
+
+    /// <summary>
+    /// The group a command acts on: the one named, only while its row is
+    /// drawn and the shelf's heading is open. A group nobody can see is never
+    /// acted on.
+    /// </summary>
+    public static ReferenceShelf.Group? OnScreen(SidebarSelection? selection, IEnumerable<ReferenceShelf.Group> drawn, bool headingIsOpen) =>
+        headingIsOpen ? Named(selection, drawn) : null;
+
+    /// <summary>The menus' <c>groupKind</c> for a group's place; none for no group.</summary>
+    public static SubjectMenuRules.GroupKind KindOf(ReferenceShelf.Place? place) => place switch
+    {
+        null => SubjectMenuRules.GroupKind.None,
+        ReferenceShelf.Place.Year => SubjectMenuRules.GroupKind.Year,
+        ReferenceShelf.Place.Made => SubjectMenuRules.GroupKind.Made,
+        _ => SubjectMenuRules.GroupKind.NoYear,
+    };
+
     /// <summary>A year group is named by its year and offers no Rename; the no-year group and a made one do (<c>groups.whereItIsOffered</c>).</summary>
     public static bool MayBeRenamed(ReferenceShelf.Place place) => place is not ReferenceShelf.Place.Year;
 

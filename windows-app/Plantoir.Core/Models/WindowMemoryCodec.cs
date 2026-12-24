@@ -2,8 +2,9 @@ namespace Plantoir.Core.Models;
 
 /// <summary>
 /// The string forms a remembered window stores for its sidebar state
-/// (row 99): the selection as "course|CODE", "section|CODE|N", or
-/// "archived|ID", and the open course codes comma-joined (codes never
+/// (row 99): the selection as "course|CODE", "section|CODE|N",
+/// "archived|ID", "backup|ID", or "referenceGroup|ID" (a group's own row on
+/// the Reference Courses shelf, ruling 210), and the open course codes comma-joined (codes never
 /// contain commas). Unrecognized or empty stored forms decode to nothing.
 ///
 /// One deliberate divergence from the mac: an entry WITHOUT expansion
@@ -19,6 +20,8 @@ public static class WindowMemoryCodec
     public static string EncodeSection(string code, int section) => $"section|{code}|{section}";
     public static string EncodeArchived(string id) => $"archived|{id}";
     public static string EncodeBackup(string id) => $"backup|{id}";
+    /// <summary>A group's row by <see cref="ReferenceGroupActions.SelectionId"/>: the contract's stored form, the mac's too.</summary>
+    public static string EncodeReferenceGroup(string id) => $"referenceGroup|{id}";
 
     public static DecodedSelection? ParseSelection(string? stored)
     {
@@ -34,6 +37,8 @@ public static class WindowMemoryCodec
                 new DecodedSelection("archived", "", 0, id),
             ["backup", var id] when id.Length > 0 =>
                 new DecodedSelection("backup", "", 0, id),
+            ["referenceGroup", var id] when id.Length > 0 =>
+                new DecodedSelection("referenceGroup", "", 0, id),
             _ => null,
         };
     }

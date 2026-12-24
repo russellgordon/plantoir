@@ -72,7 +72,8 @@ public class MainWindowTitleTests
             // empty selection it leaves the folder's name.
             SidebarSelection?[] selections = selected switch
             {
-                "nothing" or "allBackups" => [null],
+                // A group of the shelf has the title nothing selected has (ruling 210).
+                "nothing" or "allBackups" => [null, new SidebarSelection.ReferenceGroup("made-g-1")],
                 "archive" => [new SidebarSelection.ArchivedEntry("EXC2O-archived")],
                 "backup" => [new SidebarSelection.BackupEntry("EXC2O-backup")],
                 "courseNoLongerThere" => [new SidebarSelection.CourseItem("GONE1"), new SidebarSelection.SectionItem("GONE1", 1)],

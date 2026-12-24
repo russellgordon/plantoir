@@ -161,17 +161,16 @@ public class ReferenceCourseUiTests
         using var app = new DrivenApp(WriteCourses);
         var row = app.Find("sidebar-" + Folder, "the reference course's row");
         app.RightClickMiddleOf(row);
-        var item = Retry.WhileNull(
-            () => app.Window.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("Open in Obsidian").And(cf.ByControlType(ControlType.MenuItem))),
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
-        Assert.NotNull(item);
-        // The withheld items are not in the menu at all.
         var desktop = app.Window.Automation.GetDesktop();
+        AssertTheMenuIsOpen(desktop);
+        // Left out where Obsidian is not installed (#1014).
+        var item = desktop.FindFirstDescendant(cf => cf.ByName("Open in Obsidian").And(cf.ByControlType(ControlType.MenuItem)));
+        // The withheld items are not in the menu at all.
         foreach (string withheld in new[] { "Rename", "Revise With", "Add Section…", "Keep a Copy for Reference…" })
             Assert.Null(desktop.FindFirstDescendant(cf => cf.ByName(withheld).And(cf.ByControlType(ControlType.MenuItem))));
         // Removing the whole course stays, last (#491 item 6).
         Assert.NotNull(desktop.FindFirstDescendant(cf => cf.ByName("Remove Course").And(cf.ByControlType(ControlType.MenuItem))));
-        if (!item!.IsEnabled)
+        if (item is null)
         {
             Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
             return;   // no Obsidian on this machine: the note is reached only through it
@@ -208,11 +207,9 @@ public class ReferenceCourseUiTests
         var row = app.Find("sidebar-" + Folder, "the reference course's row");
         app.RightClickMiddleOf(row);
         var desktop = app.Window.Automation.GetDesktop();
-        var item = Retry.WhileNull(
-            () => desktop.FindFirstDescendant(cf => cf.ByName("Open in Obsidian").And(cf.ByControlType(ControlType.MenuItem))),
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
-        Assert.NotNull(item);
-        if (!item!.IsEnabled)
+        AssertTheMenuIsOpen(desktop);
+        var item = desktop.FindFirstDescendant(cf => cf.ByName("Open in Obsidian").And(cf.ByControlType(ControlType.MenuItem)));
+        if (item is null)
         {
             Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
             _output.WriteLine("no Obsidian on this machine: the route is reached only through it");
@@ -241,8 +238,7 @@ public class ReferenceCourseUiTests
         MenuItemNamed MenuOf(string rowId)
         {
             app.RightClickMiddleOf(app.Find(rowId, $"the row {rowId}"));
-            Assert.NotNull(Retry.WhileNull(() => desktop.FindFirstDescendant(cf => cf.ByName("Open in Obsidian").And(cf.ByControlType(ControlType.MenuItem))),
-                                           TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result);
+            AssertTheMenuIsOpen(desktop);
             return name => desktop.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem)));
         }
 
@@ -258,4 +254,9 @@ public class ReferenceCourseUiTests
     }
 
     private delegate AutomationElement? MenuItemNamed(string name);
+
+    /// <summary>Show in File Explorer is in every row's menu, whatever is left out of it.</summary>
+    private static void AssertTheMenuIsOpen(AutomationElement desktop) =>
+        Assert.NotNull(Retry.WhileNull(() => desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
+                                       TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result);
 }

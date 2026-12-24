@@ -93,13 +93,15 @@ public sealed class AddSectionDialog : ContentDialog
 
     private void LongChangeChanged() => DispatcherQueue.TryEnqueue(RefreshValidation);
 
-    /// <summary>NaN (empty box) reads as 0, which the validator rejects with a clear message.</summary>
+    /// <summary>NaN (empty box) reads as 0, which is never added.</summary>
     private int CurrentValue => double.IsNaN(_numberBox.Value) ? 0 : (int)_numberBox.Value;
 
     private void RefreshValidation()
     {
         var existing = _course.SectionNumbers;
-        string entry = CurrentValue.ToString();
+        // An emptied box is no entry: it wears no mark and says nothing
+        // (course-management.json, entryProblems); Add Section is greyed.
+        string entry = double.IsNaN(_numberBox.Value) ? "" : CurrentValue.ToString();
         // Greyed, with the long change's reason line in the slot, before the
         // entry is judged (grey out before refusing).
         string? waits = SectionAdder.AddWaits(_course);

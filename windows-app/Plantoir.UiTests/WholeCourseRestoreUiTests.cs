@@ -309,7 +309,7 @@ public class WholeCourseRestoreUiTests
             // Released: the restore finishes, the spinner goes, and the course's acts come back.
             File.WriteAllText(release, "");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero) is not { IsOffscreen: false } shown
-                                               || string.IsNullOrEmpty(shown.Name), TimeSpan.FromSeconds(60)).Result,
+                                               || string.IsNullOrEmpty(shown.Properties.Name.ValueOrDefault), TimeSpan.FromSeconds(60)).Result,
                         "the row's spinner did not go once the archive was made; it reads \""
                         + (app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero)?.Name ?? "(none)") + "\"; archived "
                         + ArchivedCount(app) + "; dialog " + (app.OpenDialog() is { } open ? open.Name + ": " + string.Join(" | ", DrivenApp.TextsUnder(open)) : "none"));
@@ -398,7 +398,7 @@ public class WholeCourseRestoreUiTests
             File.WriteAllText(release, "");
             Assert.True(Retry.WhileFalse(() => ArchivedCount(app) == 1, TimeSpan.FromSeconds(60)).Result, "the course was not archived");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + Code + "-work", TimeSpan.Zero) is not { IsOffscreen: false } shown
-                                               || string.IsNullOrEmpty(shown.Name), TimeSpan.FromSeconds(60)).Result,
+                                               || string.IsNullOrEmpty(shown.Properties.Name.ValueOrDefault), TimeSpan.FromSeconds(60)).Result,
                         "the row's spinner did not go once the archive was made");
             if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { } ok) ok.AsButton().Invoke();
             app.SelectSection(Code, 1);

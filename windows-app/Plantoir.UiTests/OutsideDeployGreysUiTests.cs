@@ -102,6 +102,33 @@ public sealed class OutsideDeployGreysUiTests
         Keyboard.Type(VirtualKeyShort.ESCAPE);
     }
 
+    /// <summary>
+    /// Ruling 209.19: a course row's menu opened while another program deploys
+    /// leaves out Rename and Add Section…, and offers both once it has ended.
+    /// </summary>
+    [UiFact]
+    public void ACourseMenuOpenedDuringADeployLeavesOutRenameAndAddSection()
+    {
+        using var app = Started();
+        AutomationElement? Item(string name)
+        {
+            try { return app.Desktop.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem))); }
+            catch (System.Runtime.InteropServices.COMException) { return null; }
+        }
+        (bool Rename, bool AddSection) Offered()
+        {
+            app.RightClickMiddleOf(app.Find("sidebar-" + Code, "the course row"));
+            Assert.True(Becomes(() => Item("Show in File Explorer") is not null), "the course row's menu did not open");
+            var offered = (Item("Rename") is not null, Item("Add Section…") is not null);
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            Assert.True(Becomes(() => Item("Show in File Explorer") is null), "the course row's menu did not close");
+            return offered;
+        }
+        Assert.Equal((true, true), Offered());
+        using (new ADeploy(app.WorkspacePath)) Assert.Equal((false, false), Offered());
+        Assert.Equal((true, true), Offered());
+    }
+
     /// <summary>"live", "grey", or "closed" when no menu with it is open.</summary>
     private static string State(DrivenApp app)
     {

@@ -1069,6 +1069,9 @@ class WorkspaceModel {
             selectedCode = nil
         case .allBackups:
             selectedCode = nil
+        case .referenceGroup:
+            // The group itself is selected, not a course in it (ruling 210).
+            selectedCode = nil
         case nil:
             selectedCode = nil
         }
@@ -2894,13 +2897,11 @@ class WorkspaceModel {
 
     /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
     /// functions on this course, by the questions the rows' right-click menus
-    /// ask (#1014). One difference, which is the contract's: while a Rename
-    /// Folder alone holds the course, `subjectMenus.cases` keeps the
-    /// functions live in the menu bar.
+    /// ask (#1014). What waits for a Rename Folder waits for every long
+    /// change, and for an Undo or Redo moving part of the course (#1067).
     func putTheHolds(of courseCode: String, into situation: inout SubjectMenuRules.Situation) {
         situation.copying = copyOrRemovalWaits(courseCode)
-        situation.functionsHeldByAChange = isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
-            || courseRenameTarget(courseCode) != nil
+        situation.folderRenameUnderWay = longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window
@@ -3043,8 +3044,13 @@ class WorkspaceModel {
     /// `whenTheUnitWordIsRenamed` is the act's own sentence for a Rename Unit
     /// Word of the course under way in any window (#899 u7-19d, Round 19
     /// number 1); nil for a caller that asks the rename itself, first.
+    ///
+    /// `waitsForAnyDeploy` is Rename's and Add Section's (#1152, ruling
+    /// 209.19): another program's deploy of the course refuses too, read from
+    /// disk now, for a deploy that began after the item was drawn.
     func structuralRefusal(
-        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil
+        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil,
+        waitsForAnyDeploy: Bool = false
     ) -> String? {
         guard let workspacePath = workspaceURL?.path else {
             return nil
@@ -3059,6 +3065,10 @@ class WorkspaceModel {
             return CourseActivity.folderRenameIsUnderWay(course: courseCode)
         }
         if CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode) {
+            return whenBusy
+        }
+        if waitsForAnyDeploy
+            && CourseActivity.courseIsBeingDeployedAtThePress(folderPath: workspacePath, courseCode: courseCode) {
             return whenBusy
         }
         let holder: String? = CourseActivity.revisingAssistant(folderPath: workspacePath, courseCode: courseCode)
@@ -3161,7 +3171,8 @@ class WorkspaceModel {
         if let refusal = structuralRefusal(
             courseCode: course.code,
             act: "rename",
-            whenBusy: "\(course.code) is previewing or deploying right now. Stop that first, then rename."
+            whenBusy: "\(course.code) is previewing or deploying right now. Stop that first, then rename.",
+            waitsForAnyDeploy: true
         ) {
             renamingCourseCode = nil
             renameProblem = refusal

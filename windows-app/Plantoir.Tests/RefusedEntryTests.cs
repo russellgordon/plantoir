@@ -60,6 +60,8 @@ public sealed class RefusedEntryTests
             Assert.Contains(told, Source("NewCourseDialog.cs"));
         Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text, editHasEnded))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
+        // An emptied number box is the contract's "" (entryProblems), never "0".
+        Assert.Contains("string entry = double.IsNaN(_numberBox.Value) ? \"\" : CurrentValue.ToString();", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
@@ -67,6 +69,24 @@ public sealed class RefusedEntryTests
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));
         Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
         Assert.Contains("entry.Show(SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
+    }
+
+    /// <summary>
+    /// A custom domain half typed when another app comes to the front is not
+    /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
+    /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.
+    /// </summary>
+    [Fact]
+    public void AnotherAppInFrontMarksNoHalfTypedDomain() =>
+        Assert.Contains("if (!GoesOnBeingTypedIn(box)) EndTheDomainsEdit(domain);", Source("CourseSettingsView.xaml.cs"));
+
+    /// <summary>The Account ID's box has no least width: in a narrow Settings its end, where the mark is, was cut off.</summary>
+    [Fact]
+    public void TheAccountIdsBoxIsNeverWiderThanItsPane()
+    {
+        string source = Source("DeployingSettingsPane.cs");
+        Assert.DoesNotContain("MinWidth", source);
+        Assert.Contains("_entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 420 });", source);
     }
 
     /// <summary>The sentence is announced and is the box's help text; the sign is not read.</summary>

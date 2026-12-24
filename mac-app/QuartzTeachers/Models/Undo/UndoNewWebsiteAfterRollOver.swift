@@ -256,7 +256,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         // stands empty, so no deploy meanwhile starts another new website.
         if rename(kept.path, record.path) != 0 {
             let line: String = ActivityTrail.actionMetAnErrorLine(
-                action: "Undo", step: "putting last year's website record back", about: website.destination,
+                action: "Undo", step: RollOverLastStep.TrailWords.puttingTheRecordBack, about: website.destination,
                 errorKind: nil, next: "The next deploy of this section starts from the record in its place."
             )
             ActivityTrail.note(.actionMetAnError, line)

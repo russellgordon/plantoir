@@ -58,9 +58,7 @@ public sealed class DeployingSettingsPane
             Header = "Cloudflare Account ID",
             PlaceholderText = "32 letters and digits",
             Text = settings.CloudflareAccountId,
-            MaxWidth = 420,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            MinWidth = 360,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(_field, "cloudflareAccountField");
         AutomationProperties.SetName(_field, "Cloudflare Account ID");
@@ -69,6 +67,10 @@ public sealed class DeployingSettingsPane
         // here: a teacher who never deploys to Cloudflare has no reason to
         // fill it in, and the course that needs one says so itself.
         _entry = new RefusedEntry(_field, "cloudflareAccountProblem");
+        // As wide as the pane has room for, up to 420: a least width was cut
+        // off in a narrow window, the mark at the box's end with it. The limit
+        // is the column's, as a stretched box with one of its own is centred.
+        _entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 420 });
         panel.Children.Add(_entry);
 
         // Where to find it, inline (see the remarks). Opening it is recorded,
@@ -128,7 +130,7 @@ public sealed class DeployingSettingsPane
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 20, 0),   // the scrollbar's gutter, as the Assistant section has
+            Padding = SettingsWindow.PanePadding,
         };
         // Both are asked about each time the pane comes on screen.
         Root.Loaded += (_, _) =>

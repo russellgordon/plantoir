@@ -82,6 +82,16 @@ struct AssistSiteWorkResult {
             message: AssistWording.previewDidNotBuildForACallerWithNoWindow(course: course, section: section)
         )
     }
+
+    /// The answer to a rebuild that stopped at a folder Plantoir could not
+    /// open (#870): a preview's words, although the run built as a deploy's.
+    static func previewStopped(
+        at folder: CourseFolderNotOpened, course: String, section: String
+    ) -> AssistSiteWorkResult {
+        return AssistSiteWorkResult(
+            succeeded: false, message: folder.forAPreview().answer(course: course, section: section)
+        )
+    }
 }
 
 /// The two acts that leave Swift and run the toolchain: building a section's
@@ -248,6 +258,13 @@ final class AssistToolchainWork: AssistSiteWork {
                     message: AssistWording.previewBuildNeedsAnAnswer(
                         course: course.code, section: String(sectionNumber)
                     )
+                )
+            }
+            // A folder that could not be opened is said in a preview's own
+            // words (#870, ruling 211.4).
+            if let folder = CourseFolderNotOpened.reading(theEndOf: runner) {
+                return AssistSiteWorkResult.previewStopped(
+                    at: folder, course: course.code, section: String(sectionNumber)
                 )
             }
             // Read as the window reads it (`ScriptRunner.failureExplanation`),

@@ -155,9 +155,11 @@ public sealed class RollOverAddressWordTests : IDisposable
         + Sentence("rolloverSayTheWord").Replace("{example}", example) + "\n\n"
         + Sentence("rolloverUntilAWordIsChosen");
 
-    /// <summary>An assistant's three paragraphs for a word that is used, from the contract's sentences.</summary>
+    /// <summary>An assistant's three paragraphs for a word that is used, from the contract's sentences (ruling 211.6).</summary>
     private static string IsUsed(string example) =>
-        Sentence("menuRollOverWordUsed") + "\n\nSay \u201c" + AssistWording.RolloverSayToStartANewWebsite + ", " + example + "\u201d.\n\n" + Sentence("rolloverWebsiteNotDecided");
+        Sentence("menuRollOverWordUsed") + "\n\n"
+        + Sentence("rolloverSayTheWord").Replace("{example}", example) + "\n\n"
+        + Sentence("rolloverUntilAWordIsChosen");
 
     // ---- 1. The contract's cases -----------------------------------------------------
 

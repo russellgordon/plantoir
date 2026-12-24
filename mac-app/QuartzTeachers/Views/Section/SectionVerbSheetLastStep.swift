@@ -119,27 +119,28 @@ extension SectionVerbSheet {
 
     /// Page, Date now, New date and Why (What changes, for Make Room): read, not chosen, so no selection.
     func reDateRowsTable(_ table: ReDateTable) -> some View {
-        Table(sorted(table.rows), sortOrder: $reDateSortOrder) {
+        let widths: ReDateTable.LastColumn.Widths = table.lastColumn.widths
+        return Table(sorted(table.rows), sortOrder: $reDateSortOrder) {
             TableColumn(AssistWording.menuPlanPageColumn, value: \.title) { (row: ReDateTable.Row) in
                 Text(row.title)
                     .help(row.title)
             }
-            .width(min: 90, ideal: 140)
+            .width(min: widths.page.least, ideal: widths.page.opening)
             TableColumn(AssistWording.menuDateNowColumn, value: \.dateNow) { (row: ReDateTable.Row) in
                 Text(row.dateNow)
                     .monospacedDigit()
             }
-            .width(min: 80, ideal: 90, max: 120)
+            .width(min: 80, ideal: widths.date, max: 120)
             TableColumn(AssistWording.menuNewDateColumn, value: \.newDate) { (row: ReDateTable.Row) in
                 Text(row.newDate)
                     .monospacedDigit()
             }
-            .width(min: 80, ideal: 90, max: 120)
+            .width(min: 80, ideal: widths.date, max: 120)
             TableColumn(table.lastColumn.heading, value: \.why) { (row: ReDateTable.Row) in
                 Text(row.why)
                     .help(row.why)
             }
-            .width(min: 120, ideal: 180)
+            .width(min: widths.last.least, ideal: widths.last.opening)
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .flexibleTableHeight(reDateTableHeight(table))
@@ -152,7 +153,7 @@ extension SectionVerbSheet {
     /// title is in the ordinary text colour, as drawn.
     @ViewBuilder
     var rollOverCouldNotFinish: some View {
-        if let record = model.rollOverStoppedAt {
+        if let stop = model.rollOverStoppedAt {
             let title: String = AssistWording.rollOverStoppedTitle(
                 course: model.courseName, section: String(model.sectionNumber)
             )
@@ -163,7 +164,7 @@ extension SectionVerbSheet {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
-            Text(record.sentence(noun: model.noun) + " " + record.likelyCause)
+            Text(stop.sentence(noun: model.noun) + " " + stop.likelyCause)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sectionVerbSheetStoppedAt")
             Text(AssistWording.rollOverWaitAndTryAgain)
@@ -187,5 +188,34 @@ extension SectionVerbSheet {
             ? SectionVerbSheet.mostPlanRowsShown
             : SectionVerbSheet.mostRowsShownAboveOtherChanges
         return ListTableMetrics.height(forRowCount: min(table.rows.count, most), showsHeader: true)
+    }
+}
+
+extension ReDateTable.LastColumn {
+
+    // MARK: - Types
+
+    /// The columns' widths: the least a column can be made, and what it opens
+    /// at when the sheet has the room.
+    struct Widths {
+
+        // MARK: - Stored properties
+
+        let page: (least: CGFloat, opening: CGFloat)
+        let date: CGFloat
+        let last: (least: CGFloat, opening: CGFloat)
+    }
+
+    // MARK: - Computed properties
+
+    /// What changes is never narrower than "new, and unpublished until you
+    /// write it", which every Make Room plan has (231 points; #1151).
+    var widths: Widths {
+        switch self {
+        case .why:
+            return Widths(page: (least: 90, opening: 140), date: 90, last: (least: 120, opening: 180))
+        case .whatChanges:
+            return Widths(page: (least: 100, opening: 120), date: 82, last: (least: 234, opening: 240))
+        }
     }
 }

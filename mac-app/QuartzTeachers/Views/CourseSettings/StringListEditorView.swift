@@ -64,8 +64,9 @@ struct ActiveExplanation: Identifiable {
 /// entries with + and − at its lower left (issue #266). + opens a small
 /// popover to type a new name into; − removes the selected entry, and so do
 /// the Delete key and the row's menu — all three through `requestRemoval(of:)`.
-/// Nothing is asked, and all three are greyed on an entry the course needs
-/// (#986, `specialNames.neededItemsAreGreyed`).
+/// Nothing is asked. On an entry the course needs, − is greyed, Delete does
+/// nothing and the row's menu leaves Remove out (#986, ruling 209.24K,
+/// `specialNames.neededItemsAreGreyed`).
 ///
 /// For FILE lists, the ".md" extension is a storage detail the scripts
 /// need but teachers should not have to think about: it is hidden in the
@@ -330,16 +331,21 @@ struct StringListEditorView: View {
                     Button("Rename…") {
                         beginRename(of: item)
                     }
+                }
+                // Left out with its divider for what the course needs, while
+                // − under the list is greyed (ruling 209.24K).
+                if canRemove(item, protections: protections) {
                     // Remove is last, behind a divider, destructive — every
                     // context menu's removal is drawn the same way (#457, the
                     // HIG sweep) — but alone, it has nothing to be set apart
                     // from.
-                    Divider()
+                    if onRename != nil {
+                        Divider()
+                    }
+                    Button("Remove", role: .destructive) {
+                        requestRemoval(of: item)
+                    }
                 }
-                Button("Remove", role: .destructive) {
-                    requestRemoval(of: item)
-                }
-                .disabled(!canRemove(item, protections: protections))
             }
         } primaryAction: { rowIDs in
             // A double-click renames, where renaming is offered.

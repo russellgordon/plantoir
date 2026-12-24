@@ -50,6 +50,10 @@ public sealed class LauncherRunner : ILauncherRunner
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = true,
+            // Both launchers print UTF-8. Read as anything else, a folder's own
+            // name in the build's words (#870) would reach the teacher garbled.
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
         };
         // The MCP server ships beside the app, so the same bundled runtime
         // sits beside this executable too - point the launcher at it, or it
@@ -211,9 +215,10 @@ public sealed class LauncherRunner : ILauncherRunner
         IReadOnlyList<string> held = capture.HeldStepTrailLines;
 
         return process.ExitCode == 0
-            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine, held, capture.DeployReplacedLines)
+            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine, held, capture.DeployReplacedLines,
+                                capture.FolderNotOpened)
             : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine, held,
-                                capture.DeployReplacedLines);
+                                capture.DeployReplacedLines, capture.FolderNotOpened);
     }
 
     /// <summary>
@@ -306,6 +311,13 @@ public sealed class LauncherRunner : ILauncherRunner
         private readonly HashSet<string> _findingsSeen = new(StringComparer.Ordinal);
         private Plantoir.Core.Assist.LinksChecklistMarker? _linksChecklist;
         private string? _preflightChangesLine;
+        private Plantoir.Core.Models.CourseFolderNotOpened? _folderNotOpened;
+
+        /// <summary>The course's folder the run's build could not open (#870), or null.</summary>
+        internal Plantoir.Core.Models.CourseFolderNotOpened? FolderNotOpened
+        {
+            get { lock (_gate) return _folderNotOpened; }
+        }
 
         private readonly bool _holdsTheStepsTrailLines;
         private readonly List<string> _heldStepTrailLines = new();
@@ -381,6 +393,11 @@ public sealed class LauncherRunner : ILauncherRunner
                 return;
             }
             var read = Plantoir.Core.Scripting.BuildMachineLines.Record(line);
+            if (read.FolderNotOpened is { } folder)
+            {
+                lock (_gate) _folderNotOpened = folder;
+                return;
+            }
             if (read.Checklist is { } checklist)
             {
                 lock (_gate) _linksChecklist = checklist;

@@ -104,6 +104,18 @@ public sealed class MakeRoomTableTests : IDisposable
         Assert.NotEqual(table, table with { SaysWhatChanges = false });
     }
 
+    /// <summary>The new page's words, about 236 wide, fit What changes at every dialog width, and the columns fill the table. MUST FAIL with Re-date's widths.</summary>
+    [Fact]
+    public void WhatChangesHasRoomForTheNewPagesWords()
+    {
+        foreach (double width in new[] { 680.0, 800, 980 })
+        {
+            var (page, date, changes) = PageTableLayout.ReDateColumns(width, saysWhatChanges: true);
+            Assert.True(changes >= 245, $"What changes is {changes} wide at {width}");
+            Assert.Equal(PageTableLayout.CellsWidth(width), page + 2 * date + changes + 3 * PageTableLayout.ColumnSpacing, 3);
+        }
+    }
+
     /// <summary>An assistant, in the window or outside, is sent no rows, and reads the same card. MUST FAIL with the rows sent to every surface.</summary>
     [Fact]
     public void OnlyTheMenuIsGivenTheTable()

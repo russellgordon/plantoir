@@ -64,6 +64,13 @@ public sealed class ScheduledDeployTests : IDisposable
     }
 
     private AssistWorkspace Open() => new(_folder, _launcher);
+
+    /// <summary>Nothing is known of the saved tokens, whatever this machine or another test holds.</summary>
+    private AssistWorkspace OpenKnowingNoTokens() => new(_folder, _launcher)
+    {
+        TokenStates = DeployTokenPanelTests.Knowing(DeployAccountNeed.TokenState.Unknown, DeployAccountNeed.TokenState.Unknown),
+    };
+
     private static DateTime Tomorrow => DateTime.Now.AddDays(1).Date.AddHours(6).AddMinutes(30);
 
     // ---- The guard both doors share --------------------------------------
@@ -155,7 +162,8 @@ public sealed class ScheduledDeployTests : IDisposable
 
         // The account ID lives in Plantoir's settings, and an unattended run
         // has no way to be given it.
-        Assert.Contains("needs your Account ID",
+        // The one text every way to deploy gives (ruling 154, deployTokens.deployGreyed).
+        Assert.Equal(new DeployAccountNeed(DeployAccountNeed.Kind.AccountIDMissing, DeployTokenDestination.Cloudflare).AsText,
             ScheduledDeploy.Problem(course, 1, now.AddDays(1), now));
     }
 
@@ -188,7 +196,7 @@ public sealed class ScheduledDeployTests : IDisposable
         AssistWorkspace.CloudflareAccountIdOverrideForTests = () => "0123456789abcdef0123456789abcdef";
         try
         {
-            var plan = Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow);
+            var plan = OpenKnowingNoTokens().PlanScheduledDeploy("ICS3U", 1, Tomorrow);
             Assert.True(plan.Describe().Length > 0);   // did not throw AssistRefusal
         }
         finally
@@ -217,8 +225,9 @@ public sealed class ScheduledDeployTests : IDisposable
         try
         {
             var refusal = Assert.Throws<AssistRefusal>(
-                () => Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow));
-            Assert.Contains("needs your Account ID", refusal.Message);
+                () => OpenKnowingNoTokens().PlanScheduledDeploy("ICS3U", 1, Tomorrow));
+            Assert.Equal(new DeployAccountNeed(DeployAccountNeed.Kind.AccountIDMissing, DeployTokenDestination.Cloudflare).AsText,
+                refusal.Message);
         }
         finally
         {

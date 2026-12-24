@@ -186,6 +186,16 @@ final class MakeRoomTableTests: XCTestCase {
         let scroll: NSScrollView = try XCTUnwrap(PageTablesSheetTests.firstScrollView(in: window.contentView))
         let drawn: NSTableView = try XCTUnwrap(scroll.documentView as? NSTableView, "the plan is not a table")
         XCTAssertEqual(PageTablesSheetTests.titles(of: drawn), headings)
+
+        // At the size the sheet opens at, the new page's words are whole and
+        // no column is out of sight. Must fail with Re-date's widths.
+        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let words: CGFloat = (AssistWording.menuMakeRoomNewPage as NSString).size(withAttributes: [.font: font]).width
+        let widths: [CGFloat] = PageTablesSheetTests.widths(of: drawn)
+        print("MakeRoomTableTests: sheet \(window.frame.width), columns \(widths), the words \(words), "
+              + "table \(drawn.frame.width) in \(scroll.contentSize.width)")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(widths.last), words, "the words are cut off")
+        XCTAssertLessThanOrEqual(drawn.frame.width, scroll.contentSize.width + 0.5, "the table scrolls sideways")
         XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
     }
 }
