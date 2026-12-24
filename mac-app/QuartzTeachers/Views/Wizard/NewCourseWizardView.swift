@@ -1007,6 +1007,10 @@ struct NewCourseWizardView: View {
                 )
             }
             .interactiveDismissDisabled(creator.isCreating)
+            // Escape puts a finished sheet away without the Close button.
+            .onDisappear {
+                showWhatWasMade()
+            }
     }
 
     var wizardContent: some View {
@@ -1114,18 +1118,10 @@ struct NewCourseWizardView: View {
                     // Present throughout so the footer never reflows;
                     // enabled (and the default action) once work ends.
                     Button("Close") {
-                        workspace.reloadCourses()
-                        // Land the teacher inside what was just made,
-                        // rather than back at an empty window.
-                        if let exampleCode = creator.installedExampleCode {
-                            workspace.selection = SidebarSelection.section(exampleCode, 1)
+                        if !creator.madeSomething {
+                            workspace.reloadCourses()
                         }
-                        // A course kept for reference lands on the shelf,
-                        // with its groups open (#572).
-                        if let referenceFolder = creator.madeReferenceFolderName {
-                            workspace.revealReferenceCourse(folderName: referenceFolder)
-                            workspace.selection = SidebarSelection.course(referenceFolder)
-                        }
+                        showWhatWasMade()
                         dismiss()
                     }
                     .defaultButton(isEnabled: !creator.isCreating)
@@ -2067,6 +2063,16 @@ struct NewCourseWizardView: View {
             courseName = ""
         }
         lastSuggestedName = ""
+    }
+
+    /// Takes the teacher to what was just made, rather than back to an empty
+    /// window (#1165, ruling 211.13): once, however the finished sheet is put
+    /// away.
+    func showWhatWasMade() {
+        guard let madeCode = creator.takeWhatWasMade() else {
+            return
+        }
+        workspace.showNewCourse(code: madeCode)
     }
 
     /// Adds the example course. Nothing else on this form is needed for it.
