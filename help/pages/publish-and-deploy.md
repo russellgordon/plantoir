@@ -31,7 +31,7 @@ To publish a page is to mark it as one that students in a section may see. To hi
 - Publishing changes the page's settings in your course folder, and what Preview shows you. Nothing leaves your {{machine}}.
 - Students see no change until the section is next deployed.
 
-[Publish or hide pages for a section](page:publish-pages) has the steps.
+[Show or hide pages for a section](page:publish-pages) has the steps.
 
 ## Deploying sends a section's website
 

@@ -28,7 +28,7 @@ When students do not see a page you wrote, one of six things is the cause. Check
 
 ## Check these in order
 
-1. **Is the page published for that section?** A shared page is published for one section at a time. It can be hidden in the section you are looking at and shown in another. Select the section and choose {{menu:publishPages}}, which lists the pages that are hidden in that section. See [Publish or hide pages for a section](page:publish-pages). For the lines themselves, see [Which classes see a page](page:page-settings).
+1. **Is the page published for that section?** A shared page is published for one section at a time. It can be hidden in the section you are looking at and shown in another. Select the section and choose {{menu:publishPages}}, which lists the pages that are hidden in that section. See [Show or hide pages for a section](page:publish-pages). For the lines themselves, see [Which classes see a page](page:page-settings).
 2. **Can the page's settings be read?** When the settings at the top of a page cannot be read, the page is hidden in every section. The section's {{control:problemsTab}} tab names the page, in a row of the kind {{control:problemsTabKindPageSettings}}. Correct the settings in Obsidian.
 
 {{picture:missing-page-1}}

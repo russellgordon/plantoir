@@ -23,7 +23,7 @@ description: The lines at the top of a page that decide which sections' students
 ---
 The settings at the top of a page decide which sections' students see it. This page gives the lines to type and says what each one does.
 
-Plantoir's menus write these lines for you: see [Publish or hide pages for a section](page:publish-pages). They write the right line for the right section, and they publish the pages a class page links to as well. Type the lines yourself only when you want to.
+Plantoir's menus write these lines for you: see [Show or hide pages for a section](page:publish-pages). They write the right line for the right section, and they publish the pages a class page links to as well. Type the lines yourself only when you want to.
 
 ## Where the settings are
 
