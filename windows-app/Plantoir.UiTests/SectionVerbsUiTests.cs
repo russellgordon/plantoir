@@ -234,7 +234,7 @@ public class SectionVerbsUiTests
         using var app = ACourseWithTwoClasses();
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        File.WriteAllText(marker, """{"name": "uiverb-s1-2025-gordon"}""");
+        File.WriteAllText(marker, """{"site_id": "old", "name": "uiverb-s1-2025-gordon"}""");
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         var startNew = WaitFor(app, "sectionVerbRollOverWebsite-new", "the new-website answer");
