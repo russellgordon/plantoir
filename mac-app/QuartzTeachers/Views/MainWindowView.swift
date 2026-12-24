@@ -222,7 +222,13 @@ struct MainWindowView: View {
                 ContentUnavailableView {
                     Label(item.title, systemImage: item.symbolName)
                 } description: {
-                    Text("\(item.subtitle(noun: workspace.classNoun(ofCourse: item.courseCode))). A saved copy of \(item.courseCode) — restore it to put the course back the way it was then. \(item.keptDescription(noun: workspace.classNoun(ofCourse: item.courseCode))) You can delete any of them yourself.")
+                    FactsQuestionFacts(
+                        rows: item.paneRows(noun: workspace.classNoun(ofCourse: item.courseCode)), identifier: "backupPane"
+                    )
+                    // The empty view's own grey is for a sentence; these are
+                    // facts, in the label colour as the question sheets' are.
+                    .foregroundStyle(Color.primary)
+                    .frame(maxWidth: 420)
                 } actions: {
                     Button("Restore…") {
                         workspace.backupRestoreRequest = item

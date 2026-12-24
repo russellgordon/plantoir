@@ -5,6 +5,27 @@
     "assistantKeptWhy": "The assistant saves one backup per conversation whether or not anybody asked, so it clears up after itself: the five most recent of ITS backups of a course are kept, counted per course, and a backup whose stamp cannot be true is neither counted nor deleted (zipNames.couldHaveBeenStamped).",
     "teacherBackupsPruned": "never",
     "teacherBackupsPrunedWhy": "A backup made on purpose before a risky change should not vanish because ten more were made after it - deciding on a teacher's behalf that last month's copy has expired is not the app's call. The answer was never to remove them on the teacher's behalf: the Backups list lets the teacher delete several at once, and the teacher decides what goes. (#242 first showed the space they take; no backup shows a size since Russell's ruling of 2026-12-07.) A cap for teacher backups with the oldest shown before removal was the alternative considered and not chosen.",
+    "howLongItStays": {
+      "why": "Russell, 2026-12-23, ruling 200 (page nine, 6a and 7a): one backup is shown as rows, not a paragraph, and All Backups has a Kept column and no paragraph under the table. The words follow who made the backup, never the menu's name; a copy saved before an action is named as the teacher's, so it reads as 'teacher'.",
+      "label": "Kept",
+      "inThePane": {
+        "teacher": "Until you delete it",
+        "assistant": "Until there are five newer ones, or backups reach their space limit",
+        "menu": "Until there are five newer ones, or backups reach their space limit"
+      },
+      "inAllBackups": {
+        "teacher": "Until you delete it",
+        "assistant": "Until newer ones replace it",
+        "menu": "Until newer ones replace it"
+      },
+      "paneRowsWhy": "The rows of one backup's pane, in this order, under the course code: when it was made, who or what made it, how long it stays. The second is 'Made by: You' for the teacher's and 'Made: ' with zipNames' description, its first letter a capital, for the rest (rulings 178 and 200). Then Restore… and Delete Backup.",
+      "paneRowsCases": [
+        { "name": "ICS3U_backup_2026-08-11_221530.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made by", "You"], ["Kept", "Until you delete it"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_assistant-section1.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made", "Before an assistant chat about Section 1"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_menu-section1.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made", "Before a change from the Section menu to Section 1"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_classes-section2.zip", "noun": "meeting", "rows": [["Backed up", "{WHEN}"], ["Made", "Before a change from the Meetings menu to Section 2"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] }
+      ]
+    },
     "spaceLimit": {
       "why": "#1063 (Russell, 2026-12-06 and 2026-12-23, R43-80 and R43-92). The limit is on what ONE working folder's backups use on the disk, over all its courses. It is an app-level setting, kept as 'key'. After every backup Plantoir saves on its own (the assistant's, a menu's, and one saved before an action), the oldest backups of 'assistant' and 'menu' are moved to the Trash (the Recycle Bin) until the rest fit. A Back Up the teacher pressed removes nothing. A copy saved before an action is the teacher's and is never removed (Russell, 2026-12-23, ruling 180). The keep-five rules (assistantKept) run first, and ask who holds a backup in the same way (pruneHolds).",
       "key": "backupSpaceLimit",
@@ -395,8 +416,13 @@
         "folderName": "With more than one working folder open, the front one's name is above the line; its backups are the ones counted.",
         "noFolderOpen": "The menu with no total beside it: its label is the pane's title (Russell, 2026-12-23, ruling 182).",
         "overColour": "the sign and the words in the warning colour, as the other panes' warnings",
-        "over": "Backups you made with Back Up Now use {teachers}. Plantoir never removes those. To make room, delete some or choose a higher limit.",
-        "overWhen": "only while the teacher's own alone pass the limit (not at it): no alert, no banner"
+        "over": "Backups that are kept until you delete them use {teachers}, which is over the limit.",
+        "overWhen": "only while the teacher's own alone pass the limit (not at it): no alert, no banner",
+        "showAllBackups": {
+          "title": "Show All Backups…",
+          "why": "Russell, 2026-12-23, rulings 192 and 200 (8a): a button that takes the teacher to where backups are browsed and deleted. In a row of its own under the menu, always shown. It brings the window of the folder the pane counts to the front with All Backups selected and the Backups group open (Windows: opens the All Backups window); Settings stays open.",
+          "greyWhen": "no working folder is open, or the folder in front has no backups: All Backups is not in the sidebar then"
+        }
       },
       "sizeWords": {
         "why": "Decimal, as the Finder counts. The only place a backup's space is named is the pane and its alert.",
@@ -4254,7 +4280,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Classes menu to Section 2",
-        "kept": "The Classes menu made this one before a change; the five most recent the Section and Classes menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#990 (Russell, 2026-11-20: name the real menu). Add Class..., Class Dates..., Re-date Classes..., Make Room for Classes... and Roll Over to a New Year... are in the Classes menu (shared-rules.json -> subjectMenus.layout), so the copy saved before one of them says so: 'classes-section' in the name, and the Classes menu in the Backups list. A copy from a Section item keeps the 'menu-section' name every menu copy had before #990, so a copy made before the split still reads as it was written. Pruned with the Section menu's (backups.pruneCases): the menus keep their five most recent between them. A released app before #990 does not know the piece and leaves the copy unlisted, as zipNames does with any maker it does not know."
       },
       {
@@ -4266,7 +4292,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Meetings menu to Section 2",
-        "kept": "The Meetings menu made this one before a change; the five most recent the Section and Meetings menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#990 (Russell, 2026-11-20 evening: in a club the menu itself is titled Meetings, so no sentence a club's teacher reads says 'class'). The same file as the Classes case above, for a course whose class pages are meetings (`noun`, course_config.json -> class_noun): the name does not change, and the Backups list names the menus as that course's menu bar titles them (shared-rules.json -> subjectMenus.layout.titleForAMeeting). The noun is read from the course the backup belongs to when the list is drawn; a backup of a course no longer in the folder is read by its code (a club's code means meetings)."
       },
       {
@@ -4278,8 +4304,8 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Section menu to Section 2",
-        "kept": "The Section menu made this one before a change; the five most recent the Section and Meetings menus made are kept.",
-        "why": "#990: a Section copy in a club. Section keeps its title in a club; the sentence on how many the two menus keep names Meetings beside it."
+        "kept": "Until there are five newer ones, or backups reach their space limit",
+        "why": "#990: a Section copy in a club. Section keeps its title in a club."
       },
       {
         "kind": "backup",
@@ -4289,7 +4315,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Section menu to Section 2",
-        "kept": "The Section menu made this one before a change; the five most recent the Section and Classes menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#457 batch B: the copy the Section menu saves before each change it makes (Publish Pages..., Hide Pages... and the rest of the assistant's functions, run from the menu bar). Its own ending, never `_assistant-section<N>`: a teacher who declined the assistant must not see a backup said to be from an assistant chat they never had, and the Backups list says which section the change was made to. Read by both apps; one written by either is listed and restored by the other."
       },
       {

@@ -90,6 +90,8 @@ final class BackupSpaceLimitTests: BackupSpaceTestCase {
             (pane["over"] as? String)?.replacingOccurrences(of: "{teachers}", with: "1.1 GB"),
             BackupSpaceWording.overTheLimit(teachersOwn: 1_100_000_000)
         )
+        let button: [String: Any] = try XCTUnwrap(pane["showAllBackups"] as? [String: Any])
+        XCTAssertEqual(button["title"] as? String, BackupSpaceWording.showAllBackupsButton)
     }
 
     // MARK: - The pass

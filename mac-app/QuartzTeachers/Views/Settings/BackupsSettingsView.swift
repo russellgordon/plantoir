@@ -53,6 +53,17 @@ struct BackupsSettingsView: View {
                             .accessibilityIdentifier("backupsOverTheLimit")
                     }
                 }
+                HStack {
+                    Spacer()
+                    // It opens All Backups in the main window, so it takes an
+                    // ellipsis (HIG, Buttons: "when a push button opens
+                    // another window, view, or app").
+                    Button(BackupSpaceWording.showAllBackupsButton) {
+                        BackupsSettingsView.showAllBackups(in: UndoMenuState.frontmostWindowModel())
+                    }
+                    .disabled(!BackupsSettingsView.canShowAllBackups(of: frontFolder))
+                    .accessibilityIdentifier("showAllBackupsButton")
+                }
             } header: {
                 if let name = frontFolder?.name {
                     Text(name)
@@ -152,6 +163,26 @@ struct BackupsSettingsView: View {
             backupIDs.append(item.id)
         }
         return FrontFolder(coursesDirectoryURL: coursesDirectoryURL, name: name, backupIDs: backupIDs)
+    }
+
+    /// Whether there is an All Backups to show: with no folder open, or no
+    /// backups in it, the sidebar has no such row, and the button is grey.
+    static func canShowAllBackups(of folder: FrontFolder?) -> Bool {
+        guard let folder else {
+            return false
+        }
+        return !folder.backupIDs.isEmpty
+    }
+
+    /// Brings the folder's window to the front with All Backups selected.
+    /// Settings stays open.
+    static func showAllBackups(in model: WorkspaceModel?) {
+        guard let model else {
+            return
+        }
+        model.isShowingBackups = true
+        model.selection = .allBackups
+        model.window?.makeKeyAndOrderFront(nil)
     }
 
     private static func backupIDsOfEveryWindow() -> [String] {

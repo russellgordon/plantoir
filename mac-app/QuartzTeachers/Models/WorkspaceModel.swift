@@ -4391,9 +4391,10 @@ class WorkspaceModel {
     /// Every window on this folder lists the backups that are there now,
     /// after Plantoir removed some by itself.
     static func readTheBackupsAgain(inCoursesDirectory coursesDirectoryURL: URL) {
-        let folder: String = BackupSpace.comparablePath(coursesDirectoryURL)
+        let folder: String = FolderIdentity.canonicalPath(coursesDirectoryURL.standardizedFileURL.path)
         for model in WorkspaceModel.windowModels {
-            guard let theirs = model.coursesDirectoryURL, BackupSpace.comparablePath(theirs) == folder else {
+            guard let theirs = model.coursesDirectoryURL,
+                  FolderIdentity.canonicalPath(theirs.standardizedFileURL.path) == folder else {
                 continue
             }
             model.backupItems = WorkspaceModel.findBackupItems(in: theirs)

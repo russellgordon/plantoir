@@ -746,9 +746,9 @@
       },
       {
         "event": "backups moved to the Trash for space",
-        "carries": "how many backups Plantoir made on its own were moved to the Trash to keep a working folder's backups under the limit, and each file's name; or that none were because the drive has no Trash, or how many could not be moved - never a size",
-        "line": "moved {n} backups Plantoir made to the Trash to stay under the limit: {names} | moved no backups to the Trash: this drive has no Trash | could not move {n} backups to the Trash",
-        "why": "#1063. Plantoir removes these on its own, so 'my backup is gone' has to be answered. Nothing is written when nothing had to go. Windows says Recycle Bin."
+        "carries": "how many backups Plantoir made on its own were moved to the Trash to keep a working folder's backups under the limit, and each file's name; or that none were because the drive has no Trash, or because Plantoir could not tell which are still needed, or how many could not be moved - never a size",
+        "line": "moved {n} backups Plantoir made to the Trash to stay under the limit: {names} | moved no backups to the Trash: this drive has no Trash | moved no backups to the Trash: Plantoir could not tell which backups are still needed | could not move {n} backups to the Trash",
+        "why": "#1063. Plantoir removes these on its own, so 'my backup is gone' has to be answered. Nothing is written when nothing had to go. 'Could not tell' is written only by a pass that would otherwise have moved one (page eight, decision 5; spaceLimit.whenItCannotKnow). Windows says Recycle Bin."
       },
       {
         "event": "backup space limit chosen in Settings",

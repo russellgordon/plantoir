@@ -39,6 +39,10 @@ enum BackupSpaceKeeper {
         /// The drive has no Trash, so nothing was moved.
         var hasNoTrash: Bool = false
 
+        /// Something had to go, but who still needs a backup could not be
+        /// told, so nothing was moved.
+        var couldNotTell: Bool = false
+
         /// What the backups use once the pass is over.
         var inUse: Int64 = 0
     }
@@ -126,11 +130,16 @@ enum BackupSpaceKeeper {
         let limit: BackupSpaceLimit = settings.storedBackupSpaceLimitNow
         var outcome: Outcome = Outcome()
         var staying: [BackupSpace.Entry] = stillThere(measured)
-        if removes, let held = heldPaths(of: staying, inCoursesDirectory: coursesDirectoryURL) {
-            let decision: BackupSpace.Decision = BackupSpace.decide(staying, limit: limit, heldPaths: held)
-            staying = moveToTheTrash(
-                decision.toRemove, of: staying, coursesDirectoryURL: coursesDirectoryURL, outcome: &outcome
-            )
+        if removes {
+            if let held = heldPaths(of: staying, inCoursesDirectory: coursesDirectoryURL) {
+                let decision: BackupSpace.Decision = BackupSpace.decide(staying, limit: limit, heldPaths: held)
+                staying = moveToTheTrash(
+                    decision.toRemove, of: staying, coursesDirectoryURL: coursesDirectoryURL, outcome: &outcome
+                )
+            } else {
+                let ifNothingWereHeld: BackupSpace.Decision = BackupSpace.decide(staying, limit: limit, heldPaths: [])
+                outcome.couldNotTell = !ifNothingWereHeld.toRemove.isEmpty
+            }
         }
         outcome.inUse = BackupSpace.inUse(staying)
         if !outcome.moved.isEmpty || prunedByTheFives > 0 {
@@ -267,6 +276,9 @@ enum BackupSpaceKeeper {
         }
         if outcome.hasNoTrash {
             parts.append("moved no backups to the Trash: this drive has no Trash")
+        }
+        if outcome.couldNotTell {
+            parts.append("moved no backups to the Trash: Plantoir could not tell which backups are still needed")
         }
         if outcome.couldNotMove > 0 {
             let backups: String = outcome.couldNotMove == 1 ? "1 backup" : "\(outcome.couldNotMove) backups"

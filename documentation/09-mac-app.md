@@ -14013,8 +14013,8 @@ does earn a line, it belongs with a `backup made` event rather than on its
 own, and both go in `contracts/shared-rules.json` → `activityTrail` together.
 
 **What a teacher is told about such a copy was left alone**, deliberately.
-`BackupItem.keptDescription` says "The assistant made this one; its five most
-recent are kept" — which is now not quite true of a zip the pruner is skipping.
+`BackupItem.keptDescription` says "Until there are five newer ones, or backups
+reach their space limit" — which is not quite true of a zip the pruner is skipping.
 Wording it separately would mean a new sentence a teacher reads, with a home
 in the contract and a test, to describe a case that only arises for a folder
 carried from a Mac whose calendar is not Gregorian; the common sentence would
@@ -14490,7 +14490,7 @@ MODEL line 4).
 **All Backups.** A first row in the Backups group, **All Backups**
 (`SidebarSelection.allBackups`, remembered with the window like every other
 selection), opens `AllBackupsView`: a table of every backup — Course, Made,
-Made By — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
+Made By, Kept — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
 button whose label carries the count ("Delete 3 Backups…"). It goes through a
 confirmation with the single delete's honesty: for good, nothing kept, the
 courses untouched. **A backup the open assistant conversation holds** (below)
@@ -14562,7 +14562,18 @@ from the Trash had lost them.
 When the backups cannot be made to fit, nothing is removed: taking Plantoir's
 own away would cost the teacher ways back and still leave them over (R43-92).
 It is not a step on the Undo list, being no action of the teacher's; the Trash
-is the way back. Rejected: counting a picture no backup lists (the sweep takes
+is the way back.
+A pass that would have moved one but could not tell which are still needed
+says so on the trail (`Outcome.couldNotTell`): an unreadable line on the Undo
+list can last 61 days, and the limit would look broken with nothing written.
+**Where a teacher reads how long a backup stays (ruling 200;
+`backups.howLongItStays`).** One backup's pane is three rows
+(`BackupItem.paneRows`, drawn by `FactsQuestionFacts`), and All Backups has a
+Kept column in place of a paragraph. Settings ▸ Backups has Show All Backups…
+(`BackupsSettingsView.showAllBackups`): it brings forward the window of the
+folder the pane counts, with All Backups selected, and leaves Settings open.
+It is grey with no folder open, or none of its backups, because All Backups is
+not in the sidebar then. Rejected: counting a picture no backup lists (the sweep takes
 it within a day or so, and backups would go to make room for it), and the
 delete door (it is an Undo step and speaks to the teacher).
 

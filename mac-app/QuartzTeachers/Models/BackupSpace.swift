@@ -326,6 +326,8 @@ nonisolated enum BackupSpaceWording {
 
     static let openSettingsButton: String = "Open Settings…"
 
+    static let showAllBackupsButton: String = "Show All Backups…"
+
     // MARK: - Functions
 
     static func uses(_ bytes: Int64) -> String {
@@ -339,8 +341,7 @@ nonisolated enum BackupSpaceWording {
     }
 
     static func overTheLimit(teachersOwn: Int64) -> String {
-        return "Backups you made with Back Up Now use \(size(teachersOwn)). Plantoir never removes those. "
-            + "To make room, delete some or choose a higher limit."
+        return "Backups that are kept until you delete them use \(size(teachersOwn)), which is over the limit."
     }
 
     /// A size in the words of `spaceLimit.sizeWords`: whole KB and MB, GB to
