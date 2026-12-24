@@ -37,7 +37,7 @@ One code has ready-made pages: **GLC2O**, Career Studies, Grade 10. It is a half
 
 To get it, choose {{menu:newCourse}}, type GLC2O and leave {{control:newCourseSheetPrePopulateWithExampleContent}} turned on. [Make a new course](page:new-course) has the steps. It comes with its folders, its shared pages, and 42 class pages in three units for every section. GLC2O is a half credit, so its class pages are dated on the first 42 school days and not across the whole semester. All but the last are published, and the last is held back as an example of a page students do not see yet. So the first deploy may ask about classes dated later. See [Classes dated after the next class, at Deploy](page:later-classes).
 
-To read it without teaching from it, put it on the Reference Courses shelf. See [Bring in last year's courses](page:import-for-reference).
+To read it without teaching from it, put it in {{control:referenceCourses}}. See [Bring in last year's courses](page:import-for-reference).
 
 Any other Guidance and Career Education code offers a starting point for the subject instead. Its folders are Concepts, Activities, Reflections, Portfolios, Tasks, Setup, Style, Tutorials and Curriculum.
 
@@ -56,13 +56,14 @@ Each of the seven pages in Tasks closes with the heading Success criteria. Under
 {{picture:subject-guidance-and-careers-1}}
 alt: The success criteria at the end of the page The Budget, on the class website, with a box for each criterion.
 
-A section's website gains a {{control:myProgressTitle}} page when a page students can see has tick boxes under a Success criteria heading. So every section made from GLC2O has one. There is nothing to turn on.
+A section's website gains a {{control:myProgressTitle}} page when a page students can see has tick boxes under a Success criteria heading. So every section made from GLC2O has one. The switch {{control:myProgressInclude}}, in the course's settings, is on in a new course.
 
 - **Where students find it.** The page is first in Key Links, and it is pinned in the sidebar.
 - **What it counts.** It counts the boxes a student has ticked under each page's success criteria. The counts are grouped by the class that first linked each page. Each task page is linked from three or four class pages.
 - **Who sees the ticks.** Only the student. The ticks are kept in the student's own browser, and nothing reaches you. On another computer the boxes start empty.
 - **A new task page.** The page named `_DUPLICATE ME` in Tasks has the same part, so a copy of it starts with success criteria. Keep the heading's words. Settle the words of each box before students start to tick, because a box with new words starts empty again.
-- **If you do not want the page.** No switch turns it off. Take the boxes under the Success criteria headings out of the task pages.
+- **If you do not want the page.** Turn off {{control:myProgressInclude}} in the course's settings. The tick boxes on the task pages still work for students. [Let students track their progress](page:my-progress) has the steps.
+- **Other headings.** The course's settings also hold the list of headings that count, named {{control:myProgressHeadings}}.
 
 {{picture:subject-guidance-and-careers-2}}
 alt: The My Progress page on the website of a section made from GLC2O, with a count of ticked boxes for each task page.

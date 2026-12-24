@@ -56,7 +56,7 @@ Two more things to know:
 
 ## Then publish and deploy
 
-1. Publish the copied pages for each section that should have them. See [Show or hide pages for a section](page:publish-pages).
+1. Publish the copied pages for each section that should have them. See [Publish or hide pages for a section](page:publish-pages).
 2. Preview the section, then deploy it. See [Deploy a section](page:deploy).
 
 ## Pages that are not copied
@@ -73,4 +73,4 @@ The sheet says when a page will be left where it is. These are never copied:
 - **The sheet says there is no other course to copy into yet.** A page is copied into a course you teach, so you need one besides the course you selected.
 - **The sheet says the course is deploying right now.** Wait until the deploy of the course you are copying into has finished, then copy.
 - **No page matches what you typed.** The sheet says so. Type a different part of the page's name.
-- **You want the course back as it was before the copy.** Restore the backup that was saved first. See [Back up a course and restore it](page:backups).
+- **You want the course back as it was before the copy.** Choose {{menu:editUndo}}. Later on, you can restore the backup that was saved first. See [Back up a course and restore it](page:backups).

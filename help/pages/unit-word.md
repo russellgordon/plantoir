@@ -58,13 +58,19 @@ Students see no change until a section is next deployed. Plantoir reminds you wh
 
 ## Change it back
 
-Rename the word again, back to what it was. The backup Plantoir saved first is a last resort. It is listed with the course's other backups: see [Back up a course and restore it](page:backups).
+Choose {{menu:editUndo}}. The menu item names the rename, and choosing it puts the class pages, the links and the word back as they were. See [Undo and redo](page:undo).
+
+You can also rename the word again, back to what it was.
+
+The backup Plantoir saved first is a last resort. It is listed with the course's other backups: see [Back up a course and restore it](page:backups).
+
+Taking the rename back does not change a website already deployed. If you deployed a section after the rename, take back the deploy first, or deploy the section again.
 
 ## If it does not work
 
 - **{{control:unitWordRename}} is greyed.** The course numbers its pages one after another, as a club does. Its word was chosen when it was made and cannot be renamed.
 - **The course is being previewed or deployed.** Stop that first, then rename.
 - **A page is in the way.** A section already has a page with one of the new names, and nothing is renamed. Move or rename that page first.
-- **A page could not be read.** Nothing is renamed. If the course is kept in iCloud Drive, wait for it to finish downloading and try again.
+- **A page could not be read.** Nothing is renamed. Wait until the working folder has finished syncing, and try again.
 - **The rename stopped part way.** Plantoir recognises this. Open the sheet again, type the same new word, and press {{control:unitWordRenameSheetRenameButton}} to finish.
 - **The word is refused.** A word with a digit or a comma in it cannot be used. Neither can an empty field, or the word the course already uses.

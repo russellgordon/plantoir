@@ -27,6 +27,8 @@ ASSETS_FOR_THE_WEB = ["tokens.css", "help.css", "search.js"]
 def web_page_ids(source: HelpSource) -> Set[str]:
     included: Set[str] = set()
     for page in source.pages:
+        if not page.in_form("web"):
+            continue
         if not source.registries.assistant_on_the_web:
             if page.assistant or page.id in source.withheld_pages:
                 continue
@@ -77,12 +79,18 @@ def search_index(source: HelpSource, renderer: PageRenderer, included: Set[str])
 
 
 def release_refusals(source: HelpSource, renderer: PageRenderer, included: Set[str]) -> List[str]:
-    """What stops the web copy going live: any stub, any placeholder picture
+    """What stops the web copy going live: any stub, any Windows passage with
+    a token that has no Windows words yet, any sentence still owed its fill, any
+    placeholder picture
     (for website/build.py --deploy to call when #840 P6 integrates /help/)."""
     refusals: List[str] = []
     for page in source.pages:
         if page.id in included and page.is_stub:
             refusals.append(page.id + " is still a stub")
+    for file, line, message in source.registries.windows_gaps:
+        refusals.append(file + ":" + str(line) + ": " + message)
+    for file, line, reference in source.registries.fills_owed_used:
+        refusals.append(file + ":" + str(line) + ": {{say:" + reference + "}} still shows its placeholder")
     for scene_id in renderer.placeholders:
         refusals.append("scene " + scene_id + " is still a placeholder")
     return refusals

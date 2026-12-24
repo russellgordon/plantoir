@@ -23,9 +23,14 @@ keywords:
 - automatic deploy
 - deploy on its own
 - cancel scheduled deploy
+- remove scheduled deploy
+- change deploy time
+- move a scheduled deploy
 - notification
 - clock
 - asleep
+- switched off
+- shut down
 description: Schedule Deploy sets a section to deploy on its own at a date and time, as long as this {{machine}} is on and awake then.
 ---
 A scheduled deploy sends a section's website at a date and time you choose, without you pressing Deploy. This {{machine}} must be switched on and awake at that time.
@@ -37,7 +42,7 @@ A section that deploys to Netlify or Cloudflare Pages must have been deployed th
 ## Schedule the deploy
 
 1. In the sidebar, select the section.
-2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed when the section already has a deploy scheduled: see the part on changing the time, below.
+2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed in the menu bar when the section already has a deploy scheduled: see the part on changing the time, below.
 3. Set {{control:deployAt}} to the date and time. It starts at 6:30 tomorrow, and it cannot be set in the past.
 4. Read the plan under the time. It names the section, where it deploys to, and when. It says that anything you write before then goes out with the deploy. It also says what this {{machine}} needs at that moment.
 
@@ -46,7 +51,7 @@ On a Mac, the plan says three things:
 
 - The Mac must be switched on and awake, with its lid open if closing the lid puts it to sleep.
 - A Mac running on its battery goes to sleep sooner.
-- Plantoir does not wake the Mac. If it is asleep at the time, macOS runs the deploy when the Mac next wakes.
+- Plantoir does not wake the Mac. If it is asleep or switched off at the time, the deploy runs when the Mac is next awake. That could be after the class it was for.
 {{/mac}}
 
 {{picture:schedule-deploy-1}}
@@ -59,7 +64,7 @@ A clock appears beside the section in the sidebar. Hold the pointer over it to r
 {{picture:schedule-deploy-2}}
 alt: The sidebar with a clock beside one section, and the text that appears when the pointer rests on it.
 
-A section holds one scheduled deploy at a time.
+A section holds one scheduled deploy at a time. To take the schedule back, choose {{menu:editUndo}}.
 
 For a course that deploys to Netlify, the sheet also carries a note about Netlify's monthly allowance. See [Set up Netlify](page:netlify).
 
@@ -78,7 +83,7 @@ alt: The notification macOS shows after a scheduled deploy, which opens the sect
 
 ## How late a deploy may still run
 
-A {{machine}} that was asleep runs the deploy when it next wakes. You choose how long after the set time that is still worth doing.
+A {{machine}} that was asleep or switched off runs the deploy when it is next awake. You choose how long after the set time that is still worth doing.
 
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.
@@ -88,25 +93,28 @@ If the {{machine}} wakes later than that, Plantoir cancels the deploy, leaves th
 ## Remove a scheduled deploy
 
 1. Select the section and choose {{menu:removeScheduledDeploy}} from the menu bar. The command is also in the menu that opens when you right-click the section.
-2. The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}.
+2. The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}. Undo sets the deploy again only while its time is still ahead.
 
-Plantoir also turns a scheduled deploy off when you remove the section or the course, or rename the course. It does the same when you start the section on a new website for a new year. Making a copy of a course to keep for reference leaves the course's own scheduled deploys as they are.
+Plantoir also turns a scheduled deploy off when you remove the section or the course, or rename the course. It does the same when you roll the section over to a new address. Making a copy of a course to keep for reference leaves the course's own scheduled deploys as they are.
 
 ## Change the time of a scheduled deploy
 
 While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar.
 
-To move a deploy you have scheduled, choose Change Deploy Time… and pick the new time.
+1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} sheet opens, set to the time the deploy has now.
+2. Set {{control:deployAt}} to the new date and time.
+3. Press {{control:scheduleButton}}. The deploy now runs at the new time, and not at the old one.
+
+To go back to the old time, choose {{menu:editUndo}}.
 
 {{assistant}}
-The assistant can change the time in one step. Ask it to schedule a section that already has a deploy set. The new deploy takes the place of the old one, and the assistant's plan says:
-
-{{say:assist-wording#wording.scheduleReplaces}}
+The assistant can change the time in one step. Ask it to schedule a section that already has a deploy set. The new deploy takes the place of the old one. The assistant's plan says so before you accept it, and names the time of the deploy it replaces.
 {{/assistant}}
 
 ## If it does not work
 
-- **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. A Cloudflare Account ID may be missing, or the section may never have been deployed to that place.
+- **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
+- **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
 - **No notification came.** Notifications for Plantoir are turned off in macOS. The section's window still says how the deploy went.
-- **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose Change Deploy Time… and pick the new time.
+- **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
 - **{{menu:scheduleDeploy}} is greyed and the section has no clock beside it.** The course is kept for reference. Such a course is never deployed, and the menu that opens on a right-click does not offer the command.

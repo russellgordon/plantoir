@@ -114,7 +114,8 @@ public sealed class MenuSectionRestoreTests : IDisposable
             }
             checkedCases++;
         }
-        Assert.Equal(9, checkedCases);
+        // The tenth is the name Roll Over left for the next new website (#915): left as it is.
+        Assert.Equal(10, checkedCases);
         // Section 1's files outside its folder, and its folder, are byte for byte as they were.
         var section1Now = SectionSwapFixture.Snapshot(_fixture.CourseDir);
         foreach (var (path, hash) in section1Before)

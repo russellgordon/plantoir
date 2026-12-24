@@ -1,7 +1,7 @@
 import Foundation
 
 /// A re-date's plan as rows (#1118), for Re-date Classes… and the last step
-/// of Roll Over….
+/// of Roll Over…; and Make Room for Classes… (#1151).
 ///
 /// Built from the same `SectionReDatePlan` as the card's `describe()` and
 /// never parsed back out of its text, as `AssistPlanTable` is. Every page
@@ -10,7 +10,25 @@ nonisolated struct ReDateTable: Sendable, Equatable {
 
     // MARK: - Types
 
-    /// One page that would move.
+    /// What the last column says: why the page moves, or for Make Room, what
+    /// changes about it besides its date.
+    enum LastColumn: Sendable, Equatable {
+        case why
+        case whatChanges
+
+        // MARK: - Computed properties
+
+        var heading: String {
+            switch self {
+            case .why:
+                return AssistWording.menuWhyColumn
+            case .whatChanges:
+                return AssistWording.menuPlanChangeColumn
+            }
+        }
+    }
+
+    /// One page that would change.
     struct Row: Identifiable, Sendable, Equatable {
 
         // MARK: - Stored properties
@@ -27,7 +45,8 @@ nonisolated struct ReDateTable: Sendable, Equatable {
         let dateNow: String
         let newDate: String
 
-        /// Empty for a class that takes the next class date.
+        /// The last column's cell. Empty for a class that takes the next class
+        /// date, and for a page that Make Room only moves.
         let why: String
 
         // MARK: - Computed properties
@@ -39,13 +58,15 @@ nonisolated struct ReDateTable: Sendable, Equatable {
 
     // MARK: - Stored properties
 
-    /// The sentences above the table, the count of pages last.
+    /// The sentences above the table. A re-date's last is the count of pages.
     let sentences: [String]
 
     let rows: [Row]
 
-    /// The sentence under the table, about curriculum pages.
+    /// The sentence under the table, or empty for none.
     let note: String
+
+    var lastColumn: LastColumn = .why
 }
 
 extension SectionReDatePlan {
@@ -125,5 +146,119 @@ extension SectionReDatePlan {
         case .broughtBy(let classTitle):
             return AssistWording.menuWhyWithItsClass(classTitle)
         }
+    }
+}
+
+extension ClassInsertionPlan {
+
+    // MARK: - Types
+
+    /// A page of the plan, before it has its place in the table.
+    private struct ChangedPage {
+
+        // MARK: - Stored properties
+
+        let title: String
+        let dateNow: String
+        let newDate: CalendarDay?
+        let whatChanges: String
+    }
+
+    // MARK: - Functions
+
+    /// The plan as the menu's table (`class-planning.json` →
+    /// `insertion.table`), or nil when nothing would change: one row for each
+    /// page that would be added, renamed or given another day, under the name
+    /// it has now.
+    func tabulated(noun: ClassNoun) -> ReDateTable? {
+        if changesNothing {
+            return nil
+        }
+        var sentences: [String] = [AssistWording.wouldMakeRoom(
+            count: added.count, at: positionTitle, course: courseCode, section: "\(sectionNumber)", noun: noun
+        )]
+        sentences.append(contentsOf: PlanProblem.sentences(plannedProblems, noun: noun))
+
+        var rows: [ReDateTable.Row] = []
+        for page in changedPagesInTheTablesOrder() {
+            rows.append(ReDateTable.Row(
+                position: rows.count,
+                title: page.title,
+                dateNow: page.dateNow,
+                newDate: page.newDate?.text ?? AssistWording.menuNoDateNow,
+                why: page.whatChanges
+            ))
+        }
+
+        var links: String = ""
+        if !renames.isEmpty && linksToRewrite > 0 {
+            links = AssistWording.menuMakeRoomLinks(linksToRewrite)
+        }
+        return ReDateTable(sentences: sentences, rows: rows, note: links, lastColumn: .whatChanges)
+    }
+
+    /// By new date, a page with none last; on one date, the new pages, then
+    /// the renamed ones, then those that only move.
+    private func changedPagesInTheTablesOrder() -> [ChangedPage] {
+        var numbered: [(place: Int, page: ChangedPage)] = []
+        for (place, page) in changedPages().enumerated() {
+            numbered.append((place: place, page: page))
+        }
+        numbered.sort { first, second in
+            if first.page.newDate == second.page.newDate {
+                return first.place < second.place
+            }
+            guard let firstDate = first.page.newDate else {
+                return false
+            }
+            guard let secondDate = second.page.newDate else {
+                return true
+            }
+            return firstDate < secondDate
+        }
+        var ordered: [ChangedPage] = []
+        for entry in numbered {
+            ordered.append(entry.page)
+        }
+        return ordered
+    }
+
+    /// Each page once. A move carries the name the page will HAVE, which is
+    /// how a renamed page's two changes become its one row.
+    private func changedPages() -> [ChangedPage] {
+        var pages: [ChangedPage] = []
+        for new in added {
+            pages.append(ChangedPage(
+                title: new.title, dateNow: "", newDate: new.date, whatChanges: AssistWording.menuMakeRoomNewPage
+            ))
+        }
+
+        var newDates: [String: CalendarDay] = [:]
+        for move in moves {
+            newDates[move.title.lowercased()] = move.to
+        }
+        var renamedTo: Set<String> = []
+        for rename in renames.reversed() {
+            let newName: String = rename.to.lowercased()
+            renamedTo.insert(newName)
+            pages.append(ChangedPage(
+                title: rename.from,
+                dateNow: rename.date?.text ?? AssistWording.menuNoDateNow,
+                newDate: newDates[newName] ?? rename.date,
+                whatChanges: AssistWording.menuMakeRoomBecomes(rename.to)
+            ))
+        }
+        for move in moves {
+            if renamedTo.contains(move.title.lowercased()) {
+                continue
+            }
+            pages.append(ChangedPage(
+                title: move.title,
+                dateNow: move.from?.text ?? AssistWording.menuNoDateNow,
+                newDate: move.to,
+                whatChanges: ""
+            ))
+        }
+        return pages
     }
 }

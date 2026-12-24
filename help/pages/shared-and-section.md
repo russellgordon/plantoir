@@ -58,7 +58,7 @@ A section page has no need of a line for each section, because each section has 
 {{picture:shared-and-section-2}}
 alt: The settings at the top of a shared page in Obsidian, with one publish line for Section 1 and one for Section 2.
 
-You do not have to type these lines yourself. [Show or hide pages for a section](page:publish-pages) changes them from Plantoir's menus, and [Which classes see a page](page:page-settings) has the rules for typing them.
+You do not have to type these lines yourself. [Publish or hide pages for a section](page:publish-pages) changes them from Plantoir's menus, and [Which classes see a page](page:page-settings) has the rules for typing them.
 
 ## When a section's page replaces a shared one
 

@@ -30,7 +30,7 @@ description: Ask Claude, Codex or GitHub Copilot to plan a unit with you, then r
 ---
 An outside assistant can plan a unit with you: Claude, Codex or GitHub Copilot. You agree the plan in conversation, and the assistant builds it only when you say go. The finished plan shows on the course's {{control:courseDetailPlanningTab}} tab. It is never part of a class website.
 
-The {{control:courseDetailPlanningTab}} tab shows only while one of the three assistants is installed on this {{machine}}, and never for a course kept for reference. [About the assistants (optional)](page:assistants) says what an outside assistant is.
+The {{control:courseDetailPlanningTab}} tab shows only while one of the three assistants is installed on this {{machine}}, and never for a course kept for reference. Plantoir needs no assistant, and a course works whole without a unit plan. [About the assistants (optional)](page:assistants) says what an outside assistant is.
 
 ## Start a plan
 
@@ -39,7 +39,7 @@ The {{control:courseDetailPlanningTab}} tab shows only while one of the three as
    {{say:shared-rules#unitPlanning.tab.words.emptyDescription}}
 3. Press a button under it: {{control:planAUnitWithClaudeButton}}, {{control:planAUnitWithCodexButton}} or {{control:planAUnitWithGitHubCopilotButton}}. There is one button for each assistant installed.
 4. Wait for the window. A terminal window opens in your working folder with the assistant started, as it does for Revise With. An opening message has been sent, in your own words.
-5. Answer the assistant's questions. It has been told to list the course's sections and read your How I Teach page. Then it asks which unit you want to plan, which sections the plan covers, and whether a colleague teaches the unit on other dates.
+5. Answer the assistant's questions. It has been told to list the course's sections and read your How I Teach page. In its first reply it also says that it can make printed handouts. Then it asks which unit you want to plan, which sections the plan covers, and whether a colleague teaches the unit on other dates.
 6. Agree the plan in conversation. The assistant has been told to build nothing until you say go.
 7. Say go. The assistant builds the plan, and asks you in its window before it changes anything.
 
@@ -74,9 +74,8 @@ Plantoir holds the course while the assistant's session is open. [Revise a cours
 
 ## If it does not work
 
-- **The course has no {{control:courseDetailPlanningTab}} tab.** None of the three assistants was found on this {{machine}}, or the course is kept for reference.
-- **The tab is titled {{control:planningTabUnitPlansCannotBeShownTitle}}.** Plantoir says:
-  {{say:shared-rules#unitPlanning.tab.words.cannotShowDescription}}
+- **The course has no {{control:courseDetailPlanningTab}} tab.** None of the three assistants was found on this {{machine}}, or the course is kept for reference. To have Plantoir set one up, see [Set up an assistant's command-line tool](page:set-up-assistant).
+- **The tab is titled {{control:planningTabUnitPlansCannotBeShownTitle}}.** Plantoir could not get ready to show unit plans. Quit Plantoir and open it again, which may be enough.
 - **{{control:planningTabOpenInBrowserButton}} does not open the page.** When the page has gone from the plan, Plantoir says:
   {{say:shared-rules#unitPlanning.tab.words.openInBrowserPageIsGone}}
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.

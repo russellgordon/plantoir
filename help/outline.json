@@ -4,8 +4,8 @@
  "look": "Type \"Helvetica Neue\", Helvetica, Arial, sans-serif for titles (bold) and text; monospace for code only; no display face, no web font. LIGHT: --paper #FCFDFB, --paper-deep #F1F5EF, --card #FFFFFF, --rule #D9E2D6, --ink #1E2721, --ink-soft #566259, --green #1F7A3A, --green-deep #0F4A27; neutral light shadows. DARK: the site's dark values today except the two greens, which are Fern: --green-deep #7FB069, --green #9CC788. Pictures follow the reader's appearance; annotations red #d0312d in both.",
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
- "pageCount": 102,
- "sceneCount": 193,
+ "pageCount": 105,
+ "sceneCount": 200,
  "pictureFilesMac": 388,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
@@ -148,7 +148,7 @@
      ],
      "pictures": [
       {
-       "shows": "Plantoir ▸ Settings ▸ Deploying with the Account ID field",
+       "shows": "The Deploying pane of Plantoir's settings, with the Account ID field and the Token row",
        "labels": [
         "Cloudflare Account ID",
         "Where do I find this?"
@@ -156,7 +156,7 @@
        "scene": "cloudflare-1"
       },
       {
-       "shows": "Course Settings ▸ Deploying set to Cloudflare Pages",
+       "shows": "The Deploying part of Course Settings, with Deploy to set to Cloudflare Pages and the Account row under it",
        "labels": [
         "Deploy to: Cloudflare Pages",
         "Also deploy to, for redundancy"
@@ -164,7 +164,7 @@
        "scene": "cloudflare-2"
       },
       {
-       "shows": "The Connect to Cloudflare sheet asking for the token",
+       "shows": "The sheet for adding a Cloudflare token, with its steps, the token field and the button that saves it",
        "labels": [
         "Cloudflare token",
         "Continue"
@@ -792,7 +792,7 @@
     },
     {
      "anchor": "publish-pages",
-     "title": "Show or hide pages for a section",
+     "title": "Publish or hide pages for a section",
      "question": "How do I let one class see a page and keep it from another?",
      "about": "Section > Publish Pages and Hide Pages (list, Continue, plan, Publish or Hide) and Undo Last Change in this window.",
      "steps": [
@@ -823,9 +823,9 @@
        "scene": "publish-pages-2"
       },
       {
-       "shows": "The Section menu with Undo Last Change",
+       "shows": "The Edit menu open, with Undo naming the change just made",
        "labels": [
-        "Undo Last Change"
+        "Undo Publish Pages"
        ],
        "scene": "publish-pages-3"
       }
@@ -1383,13 +1383,80 @@
        "scene": "make-room-1"
       },
       {
-       "shows": "The plan for making room, with its sentence about Undo Last Change",
+       "shows": "The plan for making room, with its sentence about Undo",
        "labels": [
         "Make Room"
        ],
        "scene": "make-room-2"
       }
      ]
+    },
+    {
+     "anchor": "roll-over",
+     "title": "Roll over to a new class",
+     "question": "How do I use a section again for a new class?",
+     "about": "Classes > Roll Over… (#897, #957): new dates, the website address, the custom domain, the last step, and taking it back.",
+     "steps": [
+      "Give the section its new class dates first (link class-dates)",
+      "Select the section, then Classes > Roll Over…",
+      "Choose A new address or The same address, when it is asked",
+      "Say what happens to a custom domain, when there is one",
+      "Read the last step and press Roll Over",
+      "Preview, then deploy"
+     ],
+     "pictures": [
+      {
+       "shows": "The choice of website address for the new class",
+       "labels": [
+        "A new address",
+        "The same address"
+       ],
+       "scene": "roll-over-1"
+      },
+      {
+       "shows": "The last step before a section is rolled over",
+       "labels": [
+        "Website",
+        "Published pages",
+        "Scheduled deploy",
+        "Roll Over"
+       ],
+       "scene": "roll-over-2"
+      },
+      {
+       "shows": "The question asked after Undo when the new website had been deployed",
+       "labels": [
+        "Keep Website",
+        "Delete Website"
+       ],
+       "scene": "roll-over-3"
+      }
+     ],
+     "scenes": 3,
+     "readMinutes": 4,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. The short word for a new address waits on #915.",
+     "id": "roll-over",
+     "section": "Through the term",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-8",
+     "waitsOn": [
+      "#915"
+     ],
+     "revisitAfter": [
+      "#957"
+     ],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "roll-over-1",
+      "roll-over-2",
+      "roll-over-3"
+     ],
+     "indexed": true
     },
     {
      "anchor": "start-of-year",
@@ -1406,7 +1473,7 @@
      ],
      "pictures": [
       {
-       "shows": "The Get Ready for the Start of the Year sheet with its reasons",
+       "shows": "The Get Ready for the Start of the Year sheet, with the pages that will be hidden and the reason for each",
        "labels": [
         "Going into draft",
         "Why",
@@ -1946,6 +2013,54 @@
        "scene": "working-folder-2"
       }
      ]
+    },
+    {
+     "anchor": "right-click-menus",
+     "title": "The menus on a sidebar row",
+     "question": "What can I do by right-clicking a course or a section?",
+     "about": "What each sidebar row offers when it is right-clicked (#1014). An item that cannot be used is left out there, and dimmed in the menu bar.",
+     "steps": [
+      "Right-click a row in the sidebar",
+      "Choose an item; each is in the menu bar as well"
+     ],
+     "pictures": [
+      {
+       "shows": "The menu that opens on a course row in the sidebar",
+       "labels": [
+        "A course",
+        "Back Up Now"
+       ],
+       "scene": "right-click-menus-1"
+      },
+      {
+       "shows": "The menu that opens on a section row in the sidebar",
+       "labels": [
+        "A section",
+        "Publish Pages…"
+       ],
+       "scene": "right-click-menus-2"
+      }
+     ],
+     "scenes": 2,
+     "readMinutes": 2,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. Revise With goes in an {{assistant}} run: the web copy leaves it out (#804).",
+     "id": "right-click-menus",
+     "section": "Courses and sections",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-2",
+     "waitsOn": [],
+     "revisitAfter": [],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "right-click-menus-1",
+      "right-click-menus-2"
+     ],
+     "indexed": true
     }
    ]
   },
@@ -2181,7 +2296,7 @@
      "indexed": true,
      "pictures": [
       {
-       "shows": "The Deploying pane of Plantoir's settings, with its Netlify part and its Cloudflare Pages part, each connected",
+       "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages part and its Netlify part, each with a Token row and a status line",
        "labels": [
         "Status line",
         "Change Token…",
@@ -3764,7 +3879,7 @@
      "anchor": "keep-for-reference",
      "title": "Keep a copy of a course for reference",
      "question": "How do I keep this year's course before I change it for next year?",
-     "about": "Course > Keep a Copy for Reference: a locked copy on the Reference Courses shelf.",
+     "about": "Course > Keep a Copy for Reference: a locked copy in Reference Courses.",
      "steps": [
       "Select the course",
       "Course ▸ Keep a Copy for Reference…",
@@ -3781,7 +3896,7 @@
        "scene": "keep-for-reference-1"
       },
       {
-       "shows": "The Reference Courses shelf in the sidebar, the new copy in its school year's group",
+       "shows": "Reference Courses in the sidebar, the new copy in its school year's group",
        "labels": [
         "Reference Courses"
        ],
@@ -3815,12 +3930,12 @@
      "anchor": "school-year",
      "title": "Set the school year of a reference course",
      "question": "What does Set School Year do for a course kept for reference?",
-     "about": "Course > Set School Year for a course kept for reference: which school year it was taught, and so where it sits on the shelf.",
+     "about": "Course > Set School Year for a course kept for reference: which school year it was taught, and so where it sits in Reference Courses.",
      "steps": [
       "Select a course kept for reference (Set School Year… is greyed for a course being taught)",
       "Course > Set School Year…",
       "Answer which school year it was taught in (or Other)",
-      "It is filed under that year on the Reference Courses shelf; nothing about a course being taught changes"
+      "It is filed under that year in Reference Courses; nothing about a course being taught changes"
      ],
      "scenes": 1,
      "readMinutes": 2,
@@ -3865,7 +3980,7 @@
       "File ▸ Import Courses for Reference…",
       "Choose last year's working folder or a backup or archive file",
       "Pick the courses",
-      "They arrive on the shelf, locked"
+      "They arrive in Reference Courses, locked"
      ],
      "pictures": [
       {
@@ -3957,9 +4072,9 @@
     },
     {
      "anchor": "reference-groups",
-     "title": "Organise the Reference Courses shelf",
+     "title": "Organise Reference Courses",
      "question": "How do I group reference courses, or replace one?",
-     "about": "The Reference Courses shelf: its heading menu (New Reference Course, New Group), Move to Group, renaming and removing groups.",
+     "about": "Reference Courses: its heading menu (New Reference Course, New Group), Move to Group, renaming and removing groups.",
      "steps": [
       "The Reference Courses heading's menu (Reference Courses Actions): New Reference Course… and New Group…",
       "Course > Move to Group (for a course kept for reference)",
@@ -3976,7 +4091,7 @@
        "scene": "reference-groups-1"
       },
       {
-       "shows": "The Reference Courses shelf with a group the teacher made, a course in it",
+       "shows": "Reference Courses in the sidebar, with a group the teacher made, a course in it",
        "labels": [
         "Group"
        ],
@@ -4127,7 +4242,7 @@
       "Removing a course or a section moves it to Archived in the sidebar; nothing is deleted",
       "Select its row under Archived; File > Restore from Archive",
       "A restore from Archived that a quit or a crash interrupted is put back the next time the folder opens, and the archive is still in Archived",
-      "Or right-click > Import for Reference… to put it on the Reference Courses shelf",
+      "Or right-click > Import for Reference… to put it in Reference Courses",
       "Course > Delete Archive moves it to the Trash; Edit > Undo brings it back"
      ],
      "pictures": [
@@ -4166,6 +4281,56 @@
    "title": "When something goes wrong",
    "purpose": "What to check, in the order it usually helps.",
    "pages": [
+    {
+     "anchor": "undo",
+     "title": "Undo and redo",
+     "question": "How do I take back something I did in Plantoir?",
+     "about": "Edit > Undo and Edit > Redo (#899): what they take back, what they do not, and what happens to a website already deployed (#1071).",
+     "steps": [
+      "Open the working folder the change was made in, and bring its window to the front",
+      "Edit > Undo; the item names the action",
+      "Edit > Redo puts it back",
+      "If a website still shows what was undone, answer the offer to deploy"
+     ],
+     "pictures": [
+      {
+       "shows": "The Edit menu open, with Undo naming the last action",
+       "labels": [
+        "Undo names the action",
+        "Redo"
+       ],
+       "scene": "undo-1"
+      },
+      {
+       "shows": "The question asked after an Undo when the website still shows what was undone",
+       "labels": [
+        "Deploy",
+        "Cancel"
+       ],
+       "scene": "undo-2"
+      }
+     ],
+     "scenes": 2,
+     "readMinutes": 3,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. This page owns the sentence about Undo and a deployed website; other pages link here. Never the length or age of the list.",
+     "id": "undo",
+     "section": "When something goes wrong",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-5",
+     "waitsOn": [],
+     "revisitAfter": [],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "undo-1",
+      "undo-2"
+     ],
+     "indexed": true
+    },
     {
      "anchor": "missing-page",
      "title": "A page is missing from the site",

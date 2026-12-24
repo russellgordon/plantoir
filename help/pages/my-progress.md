@@ -5,6 +5,7 @@ covers:
 - contracts/shared-rules.json
 - contracts/file-formats.json
 - scripts/my_progress.py
+- mac-app/QuartzTeachers/Views/CourseSettings/MyProgressSettingsView.swift
 keywords:
 - progress
 - My Progress
@@ -17,14 +18,18 @@ keywords:
 - checklist
 - track progress
 - self-assessment
+- I can
+- heading
+- headings
+- turn off My Progress
 description: Tick boxes under a success-criteria heading give a section's website a My Progress page that counts each student's ticks in their own browser.
 ---
-Students can tick boxes under a page's success criteria, and a page named My Progress counts their ticks. A section's website gets that page by itself when your pages have such boxes. This page says what to write.
+Students can tick boxes under a page's success criteria, and a page named My Progress counts their ticks. A section's website gets that page when your pages have such boxes. This page says what to write, how to choose the headings that count, and how to leave the page out.
 
 ## Write the success criteria
 
 1. In Obsidian, open a page that students can see.
-2. Add a heading named Success criteria, Test of success or Tests of success. Capital letters do not matter, and a colon or other mark at the end is ignored.
+2. Add a heading named Success criteria, Test of success or Tests of success. These three count until you choose headings of your own, as described below. Capital letters do not matter, and a colon or other mark at the end is ignored.
 3. Under the heading, type the criteria as a checklist:
 
 ```text wrap
@@ -41,9 +46,38 @@ alt: A page in Obsidian with a Success criteria heading and tick boxes under it.
 
 The heading must be a heading of the page itself. A heading inside a box or a list does not count.
 
+## Choose the headings that count
+
+Your pages may use other words, such as I can or Learning goals. Give Plantoir your headings in the course's settings.
+
+1. In the sidebar, select the course itself, not one of its sections. Its settings show in the window.
+2. Find the part named {{control:courseSettingsMyProgressPart}}. It comes after {{control:courseSettingsMarksPart}}.
+3. Look at the list named {{control:myProgressHeadings}}. Until you add a heading, it shows the three headings above in grey.
+4. Press the + button. A new row opens for typing.
+5. Type the heading and press Return. The row takes its place in the list, in alphabetical order.
+
+Your headings replace the three in grey. If you add I can and still want Success criteria to count, add Success criteria as well.
+
+- **To change a heading**, double-click its row, type, and press Return. Escape leaves the heading as it was.
+- **To remove a heading**, select its row and press the - button. Plantoir does not ask first. When you remove the last one, the three headings in grey show again.
+- **A heading that is already in the list** is not added twice. The row stays open and is marked, and a sentence under the list names the heading it repeats. Type a different heading.
+
+Each change is saved as you make it. To take one back, choose {{menu:editUndo}}.
+
+## Leave the My Progress page out
+
+1. Open the course's settings, as in the steps above.
+2. In the part named {{control:courseSettingsMyProgressPart}}, turn off {{control:myProgressInclude}}.
+
+No section of the course then gets the page. The tick boxes on your pages still work for students.
+
+While the switch is off, the list of headings is greyed and cannot be changed. Your headings are kept, and they show as before when you turn the switch on again.
+
+A preview that is already running keeps the settings it started with, and a website changes when its section is next deployed. See [Change a course's settings](page:course-settings).
+
 ## What the website gains
 
-The section's website gains a page named {{control:myProgressTitle}} when at least one page that students can see has a box under such a heading. Plantoir makes it when the website is made. There is nothing to turn on.
+The section's website gains a page named {{control:myProgressTitle}} when two things are true. The switch {{control:myProgressInclude}} is on, as it is in a new course. At least one page that students can see has a box under a heading that counts. Plantoir makes the page when the website is made.
 
 - It is listed first in Key Links.
 - It is pinned in the sidebar.
@@ -76,7 +110,7 @@ A box written as `- [ ]`, as in the example above, is empty.
 
 ## If it does not work
 
-- **The website has no My Progress page.** Check the heading's words against the three names above. Check that the page with the boxes is published for this section: see [Show or hide pages for a section](page:publish-pages).
+- **The website has no My Progress page.** Check that {{control:myProgressInclude}} is on in the course's settings. Check the heading's words against the list of headings there. Check that the page with the boxes is published for this section. See [Publish or hide pages for a section](page:publish-pages).
 - **The My Progress page says this:**
   {{say:shared-rules#myProgress.words.unreadable}}
   The website was opened as a file on a computer. Open it from its web address.

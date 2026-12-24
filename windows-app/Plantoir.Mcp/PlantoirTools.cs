@@ -727,7 +727,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // cannot be taken back, from the menu or the assistant's card.
             string forTheModel = plan.Describe();
             string card = plan.Describe(noun);
-            return Proposing(forTheModel, card);
+            var proposal = Proposing(forTheModel, card);
+            // The menu's dialog reads rows (#1151); an assistant's card keeps its sentences.
+            return workspace.SpeaksFromTheMenu ? WithEveryChange(proposal, plan.Tabulate(noun), []) : proposal;
         });
 
     [McpServerTool(Name = "make_room_for_classes", Title = "Make room for classes",

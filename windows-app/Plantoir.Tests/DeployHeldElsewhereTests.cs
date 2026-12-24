@@ -50,7 +50,9 @@ public sealed class DeployHeldElsewhereTests
     public void TheHoldIsSaidInItsPlace()
     {
         Assert.Equal(Grey("not ready"), Deploy(DeployHold.AnotherProgram, notReady: "not ready"));
-        Assert.Equal(Grey(SpecialNames.RenameFolderUnderWayMenuReason), Deploy(DeployHold.AnotherProgram, renaming: true));
+        // The rename's own words are pinned in SpecialFolderRenamerTests only.
+        SectionButtons.Look renaming = Grey(SpecialNames.RenameFolderUnderWayMenuReason);
+        Assert.Equal(renaming, Deploy(DeployHold.AnotherProgram, renaming: true));
         Assert.Equal(Grey(Help), Deploy(DeployHold.AnotherProgram, foldersUsable: false));
         Assert.Equal(Grey(CourseSettingsWording.DeployFolderGone), Deploy(DeployHold.Nothing, foldersUsable: false));
         Assert.False(Deploy(DeployHold.Nothing, underWay: true).Enabled);

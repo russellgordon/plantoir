@@ -95,7 +95,6 @@ alt: A timeline on the class website of a ready-made course, drawn from a few li
 
 For a pie chart:
 
-- Keep to a few slices. A slice under about three per cent prints its label on top of its neighbour's.
 - Keep the title short. A long title is fitted in, not cut off, but a short one leaves the pie larger.
 - Do not choose colours. The website colours the slices from the section's colour scheme.
 

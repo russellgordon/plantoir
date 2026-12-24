@@ -36,7 +36,7 @@ Other pages follow the classes:
 - **A page that a class links to** takes that class's new day. If several classes use the page, the earliest one decides.
 - **The pages the section uses all year**, which are the ones its Key Links lists, take the first day of class.
 - **Curriculum pages** are not moved.
-- **A class left over when the dates run out** is moved onto the last class date and put into draft. The left-over classes then sit together, where you will see them. A page in draft is hidden: its publish line is set to `false` until you publish it again. See [Which classes see a page](page:page-settings).
+- **A class left over when the dates run out** is moved onto the last class date and hidden from students. The left-over classes then sit together, where you will see them. A hidden page has its publish line set to `false` until you publish it again. See [Which classes see a page](page:page-settings).
 
 So the list of class dates must be right before you begin.
 
@@ -47,12 +47,14 @@ So the list of class dates must be right before you begin.
 3. Choose {{menu:reDateClasses}} from the menu bar. A sheet opens, works for a moment, and then shows the plan.
 
 {{picture:redate-1}}
-alt: The Re-date Classes sheet showing its plan, with the Re-date button.
+alt: The Re-date Classes sheet showing its plan as a table of pages with their dates now and their new dates, and the Re-date button.
 
-4. Read the plan before you agree.
+4. Read the plan before you agree. Above the table, the sheet says which dates the classes run from and to, and how many pages would move. The table has a row for each page that would change. When there are more dates than classes, the sheet also gives the dates left over. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}.
 5. Press {{control:reDateButton}}. Plantoir saves a copy of the course first, and then moves the pages. To change nothing, press {{control:cancel}} instead.
 6. Read the answer and press {{control:ok}}. It counts the classes that were re-dated and, separately, the pages they use.
 7. Preview the section and look it over. Then deploy it. Students see no change until the section is deployed.
+
+In the table, {{control:whyColumn}} is empty for a class that takes a day of its own. Otherwise it gives the reason. A class uses the page, or Key Links lists it. The page goes on the first day of class, or no class date is left for it. A class with no date left goes on the last class date and is hidden. Click a column's heading to sort by it.
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
@@ -62,14 +64,14 @@ Re-date Classes does not make a new class. To put a new class in front of ones t
 
 ## A course copied from last year
 
-The same command moves a course you taught before onto this year's dates. Give the section this year's class dates, then re-date. [Get ready for the start of the year](page:start-of-year) hides the later classes from a new group of students.
+For a new group of students, use {{menu:rollOverToANewYear}}. It moves the classes the same way, and it also settles which website address the new class uses. See [Roll over to a new class](page:roll-over). [Get ready for the start of the year](page:start-of-year) hides the later classes from a new group of students.
 
 ## Take it back
 
 Choose {{menu:editUndo}}. Re-dating is one change, and it is put back as one.
 
-- A page you have edited since is left alone.
-- Undo does not change a website that is already deployed. Deploy again when you want it to match.
+- What you have written in a page since stays. If you have changed the date of one of these pages yourself since, or published or hidden it by hand, Undo changes nothing.
+- Undo does not change a website that is already deployed. Take back the deploy first, or deploy again. See [Undo and redo](page:undo).
 
 The copy saved before the change is in Plantoir's list of backups. See [Back up a course and restore it](page:backups).
 

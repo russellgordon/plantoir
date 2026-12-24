@@ -17,6 +17,8 @@ keywords:
 - go live
 - online
 - students cannot see
+- undo
+- take back
 description: Publishing marks a page to be included in a section's website. Deploying sends the section's website to where students read it.
 ---
 Publishing and deploying are two different acts. Students see a page only after both: the page is published for their section, and then their section is deployed.
@@ -29,7 +31,7 @@ To publish a page is to mark it as one that students in a section may see. To hi
 - Publishing changes the page's settings in your course folder, and what Preview shows you. Nothing leaves your {{machine}}.
 - Students see no change until the section is next deployed.
 
-[Show or hide pages for a section](page:publish-pages) has the steps.
+[Publish or hide pages for a section](page:publish-pages) has the steps.
 
 ## Deploying sends a section's website
 
@@ -53,6 +55,12 @@ To deploy a section is to send its whole website to where students read it: Clou
 2. Publish the page for the section.
 3. Preview the section and look the page over.
 4. Deploy the section.
+
+## Taking either one back
+
+{{menu:editUndo}} takes back a publish, and it takes back a deploy. They are two separate actions, so each is taken back by itself, newest first.
+
+Taking back a publish changes your course. It does not change a website that is already deployed. Take back the deploy first, or deploy the section again. [Undo and redo](page:undo) has the steps.
 
 ## Open this page from the menu bar
 

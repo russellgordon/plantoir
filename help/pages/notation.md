@@ -38,13 +38,11 @@ A = \pi r^2
 $$
 ```
 
-Three things to watch:
+Two things to watch:
 
 - **No space inside a single dollar sign.** Type `$x + 1$`, not `$ x + 1 $`. The class website typesets both, but Obsidian shows the second as plain text.
 - **A per cent sign inside mathematics** is typed `\%`.
-- **Inside a coloured box**, keep a formula on a centred line all on one line of the page: `$$ A = \pi r^2 $$`. Spread down the box, it breaks. [Tables, boxes and footnotes](page:tables-boxes-footnotes) describes the boxes.
-
-Mathematics also works inside a cell of a table.
+Mathematics also works inside a cell of a table, and inside a coloured box. [Tables, boxes and footnotes](page:tables-boxes-footnotes) describes the boxes.
 
 {{picture:notation-1}}
 alt: A formula between dollar signs as typed, beside the same formula typeset on the class website.
@@ -93,5 +91,4 @@ Obsidian draws mathematics between dollar signs itself. To see a page as student
 
 - **The rest of a sentence has turned into mathematics.** A price in it has a dollar sign with no backslash before it.
 - **A formula shows as plain text in Obsidian.** Take out the space after the first dollar sign and before the last.
-- **A formula in a box is broken.** Put the whole of it, with both pairs of dollar signs, on one line.
 - **Words have vanished from the page.** Text between two pairs of per cent signs, `%%`, is taken off the page. Do not type two per cent signs together.

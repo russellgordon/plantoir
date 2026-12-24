@@ -431,10 +431,7 @@ public static class ReferenceReplacer
                 throw new GivenUp(new NotReplaced("replaceReferenceCourse", course,
                     RefusedForAnotherChange.Said(RefusedForAnotherChange.ReplaceReferenceCourse(course, another.ListIsBusy))), "the Undo list was held");
             }
-            // Looked for only when the swap was refused as in use (openFile).
-            NotReplaced why = error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }
-                ? WhyWhenInUse(course, OpenFilesIn(place)) : CouldNotReplace(course);
-            throw new GivenUp(why,
+            throw new GivenUp(WhyRefused(course, place, error),
                               error is UndoStepRefusedException refused ? refused.Refusal.Kind.ToString() : ActivityTrail.ErrorKind(error));
         }
         finally
@@ -450,10 +447,24 @@ public static class ReferenceReplacer
     private static NotReplaced CouldNotReplace(string course) => new("couldNotReplace", course, ReferenceReplaceWording.CouldNotReplace(course));
 
     /// <summary>
-    /// What is said when the swap was refused as in use (<c>openFile</c>): a
-    /// file of the old course another program has open, by its own name; "a
-    /// file in it" when only a hidden one is open; and <c>couldNotReplace</c> when none is found, since Windows gives
-    /// the same refusal for other causes.
+    /// What is said of a swap that was refused and undone. Only when it was
+    /// refused as in use is anything looked for: an open file of the old
+    /// course first (<c>openFile</c>), then an open folder (<c>openFolder</c>).
+    /// With neither it is <c>couldNotReplace</c>, since Windows gives the same
+    /// refusal for want of permission.
+    /// </summary>
+    internal static NotReplaced WhyRefused(string course, string place, Exception error)
+    {
+        if (error is not UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }) return CouldNotReplace(course);
+        List<OpenFile> open = OpenFilesIn(place);
+        if (open.Count == 0 && AFolderIsOpenIn(place)) return new NotReplaced("folderIsOpen", course, ReferenceReplaceWording.FolderIsOpen(course));
+        return WhyWhenInUse(course, open);
+    }
+
+    /// <summary>
+    /// What is said of the open files found (<c>openFile</c>): a file of the
+    /// old course another program has open, by its own name; "a file in it"
+    /// when only a hidden one is open; and <c>couldNotReplace</c> when there is none.
     /// </summary>
     /// <param name="course">The code a teacher reads.</param>
     /// <param name="open">The open files of the old course.</param>
@@ -510,6 +521,32 @@ public static class ReferenceReplacer
             }
         }
         return open;
+    }
+
+    /// <summary>
+    /// Whether another window or program has <paramref name="folder"/>, or a
+    /// folder in it, open (<c>openFolder</c>): File Explorer showing it, a
+    /// terminal standing in it. The built website is not looked in, as in
+    /// <see cref="OpenFilesIn"/>.
+    /// </summary>
+    internal static bool AFolderIsOpenIn(string folder)
+    {
+        var pending = new Stack<string>();
+        pending.Push(folder);
+        while (pending.Count > 0)
+        {
+            string next = pending.Pop();
+            if (HeldFiles.AFolderIsOpen(next)) return true;
+            DirectoryInfo[] inside;
+            try { inside = new DirectoryInfo(next).GetDirectories("*", ReferenceLock.Unfiltered); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            foreach (DirectoryInfo one in inside)
+            {
+                if (next == folder && one.Name == ".merged_output") continue;
+                pending.Push(one.FullName);
+            }
+        }
+        return false;
     }
 
     private static bool IsOpen(string file)

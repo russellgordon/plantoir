@@ -56,7 +56,9 @@ You can publish a class for a day that is still some way off. Because you named 
 
 ## Take it back
 
-Choose {{menu:editUndo}}. The class and the pages published with it are hidden again.
+Choose {{menu:editUndo}} while the item names the change. The class and the pages published with it are hidden again.
+
+This changes your course, not a website that is already deployed. Take back the deploy first, or deploy the section again. See [Undo and redo](page:undo).
 
 ## If it does not work
 

@@ -6707,10 +6707,18 @@ final class AssistToolRunner {
             // course's own noun for the card (#267), so a club changes
             // nothing the model is given.
             let noun: ClassNoun = asked.located.course.configuration.classNoun
+            // The menu's sheet reads rows (#1151), and never offers a Make
+            // Room that would do nothing: no room for the classes is an answer.
+            if surface == .menu && asked.plan.changesNothing {
+                return AssistToolOutcome.wrote(
+                    asked.plan.describe(noun: noun), detail: asked.plan.describe(noun: .class)
+                )
+            }
             return AssistToolOutcome.planned(
                 "Worked out what making room in that unit would do.",
                 plan: AssistToolRunner.makeRoomPlan(asked.plan, noun: .class),
-                card: AssistToolRunner.makeRoomPlan(asked.plan, noun: noun, fromTheMenu: surface == .menu)
+                card: AssistToolRunner.makeRoomPlan(asked.plan, noun: noun, fromTheMenu: surface == .menu),
+                reDateTable: surface == .menu ? asked.plan.tabulated(noun: noun) : nil
             )
         }
     }
