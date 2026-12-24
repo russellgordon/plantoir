@@ -40,4 +40,4 @@ Nothing in the pages changed. The Help writer owes `reference-groups` one line e
 
 ## Proof
 
-On this Mac, 2026-12-24, one held run: the six Mac rows put in together turned every new test red; the code put back, ten classes (107 tests) passed, the real window's Return and − among them. The whole suite and `verify.sh` were not run. No Windows code has met a compiler.
+On this Mac, 2026-12-24, one held run: the six Mac rows put in together turned every new test red; the code put back, ten classes (54 tests) passed, the real window's Return and − among them. The whole suite and `verify.sh` were not run. No Windows code has met a compiler.
