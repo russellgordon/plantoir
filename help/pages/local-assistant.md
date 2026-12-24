@@ -40,7 +40,14 @@ It needs a Mac with Apple silicon.
 ## Open it
 
 1. In the sidebar, select a section.
+
+{{mac}}
 2. Choose {{menu:sectionReviseWithLocalAssistant}}. A window titled {{control:assistantWindowTitle}} opens for that section.
+{{/mac}}
+
+{{windows}}
+2. Choose {{menu:sectionReviseWithLocalAssistant}}. A window opens for that section. Its title is Revise, then the course's code and the section.
+{{/windows}}
 
 The same item is under Revise With in the menu that opens when you right-click the section's row in the sidebar.
 
@@ -52,7 +59,13 @@ Nothing is downloaded until you press that button. You can carry on working whil
 
 ## Ask for something
 
+{{mac}}
 1. Type what you want in the box, then press Return. Above the box is a shelf of examples, in groups. Clicking an example puts its words in the box and does not send them, so you can change them first.
+{{/mac}}
+
+{{windows}}
+1. Type what you want in the box, then press Enter. Above the box is a shelf of examples, in groups. Clicking an example puts its words in the box and does not send them, so you can change them first.
+{{/windows}}
 
 ```text wrap
 Publish tomorrow's class
