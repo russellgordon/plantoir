@@ -54,7 +54,7 @@ Eight codes have ready-made pages:
 
 To get one, choose {{menu:newCourse}}, type its code and leave {{control:newCourseSheetPrePopulateWithExampleContent}} turned on. [Make a new course](page:new-course) has the steps. Each comes with its folders, its shared pages, and class pages for every section, dated across the semester. Every class page but the last is published, and the last is held back as an example of a page students do not see yet. So the first deploy may ask about classes dated later. See [Classes dated after the next class, at Deploy](page:later-classes).
 
-To read one without teaching from it, put it on the Reference Courses shelf. See [Bring in last year's courses](page:import-for-reference).
+To read one without teaching from it, put it in Reference Courses. See [Bring in last year's courses](page:import-for-reference).
 
 Any other Science code offers a starting point for its subject instead: science, biology, chemistry, physics, earth and space science, or environmental science.
 

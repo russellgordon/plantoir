@@ -58,7 +58,7 @@ If the page for the next class does not exist yet, make it in Plantoir first. Se
 
 Write the page as ordinary notes, under its settings.
 
-- **Leave the settings at the top where they are.** They decide which sections' students see the page. Plantoir's menus change them for you: see [Show or hide pages for a section](page:publish-pages). [Which classes see a page](page:page-settings) has the rules for typing them yourself.
+- **Leave the settings at the top where they are.** They decide which sections' students see the page. Plantoir's menus change them for you: see [Publish or hide pages for a section](page:publish-pages). [Which classes see a page](page:page-settings) has the rules for typing them yourself.
 - **Link to a shared page by its name in double square brackets.** An example is `[[Judging Your Own Work]]`. [One lesson, written once](page:one-lesson) shows why a class page links to shared pages.
 - **Undo your typing in Obsidian.** {{menu:editUndo}} in Plantoir takes back changes that Plantoir made. It does not take back what you type in Obsidian.
 

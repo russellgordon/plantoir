@@ -90,4 +90,4 @@ Make the file smaller, or take it off the pages that use it, and deploy again. A
 - **The picture shows in the preview but students do not see it.** The section has not been deployed since you added it. See [Deploy a section](page:deploy).
 - **A file is missing from the website, and no page shows it.** Only a file that a page students can see uses is sent. Link to the file from a published page, then deploy the section.
 - **A web page of your own, kept in Media, shows without one of its pictures.** Plantoir sends the files your web page shows or links to. It does not read a program that the web page runs. Link to the picture from the web page itself as well.
-- **The page itself is missing.** It is not published for that section. See [Show or hide pages for a section](page:publish-pages).
+- **The page itself is missing.** It is not published for that section. See [Publish or hide pages for a section](page:publish-pages).

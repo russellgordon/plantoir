@@ -55,11 +55,11 @@ The place you import from does not have to be inside your home folder, because t
 
 ## From a backup or an archived course in the sidebar
 
-Right-click a backup or an archived course in the sidebar and choose {{control:sidebarRowImportForReferenceMenuItem}}. This brings that course onto the {{control:referenceCourses}} shelf.
+Right-click a backup or an archived course in the sidebar and choose {{control:sidebarRowImportForReferenceMenuItem}}. This brings that course into {{control:referenceCourses}}.
 
 ## A ready-made course, made for reference
 
-You can also put a ready-made course straight onto the shelf, to read and copy from.
+You can also put a ready-made course straight into {{control:referenceCourses}}, to read and copy from.
 
 1. Open the menu on the {{control:referenceCourses}} heading in the sidebar and choose {{control:referenceShelfNewReferenceCourseMenuItem}}. The {{control:newCourseOrClub}} sheet opens with {{control:newCourseSheetKeepThisCourseForReference}} turned on.
 2. Fill in the sheet, then press {{control:newCourseSheetCreateReferenceCourseButton}}.

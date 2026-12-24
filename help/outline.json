@@ -792,7 +792,7 @@
     },
     {
      "anchor": "publish-pages",
-     "title": "Show or hide pages for a section",
+     "title": "Publish or hide pages for a section",
      "question": "How do I let one class see a page and keep it from another?",
      "about": "Section > Publish Pages and Hide Pages (list, Continue, plan, Publish or Hide) and Undo Last Change in this window.",
      "steps": [
@@ -3879,7 +3879,7 @@
      "anchor": "keep-for-reference",
      "title": "Keep a copy of a course for reference",
      "question": "How do I keep this year's course before I change it for next year?",
-     "about": "Course > Keep a Copy for Reference: a locked copy on the Reference Courses shelf.",
+     "about": "Course > Keep a Copy for Reference: a locked copy in Reference Courses.",
      "steps": [
       "Select the course",
       "Course ▸ Keep a Copy for Reference…",
@@ -3896,7 +3896,7 @@
        "scene": "keep-for-reference-1"
       },
       {
-       "shows": "The Reference Courses shelf in the sidebar, the new copy in its school year's group",
+       "shows": "Reference Courses in the sidebar, the new copy in its school year's group",
        "labels": [
         "Reference Courses"
        ],
@@ -3930,12 +3930,12 @@
      "anchor": "school-year",
      "title": "Set the school year of a reference course",
      "question": "What does Set School Year do for a course kept for reference?",
-     "about": "Course > Set School Year for a course kept for reference: which school year it was taught, and so where it sits on the shelf.",
+     "about": "Course > Set School Year for a course kept for reference: which school year it was taught, and so where it sits in Reference Courses.",
      "steps": [
       "Select a course kept for reference (Set School Year… is greyed for a course being taught)",
       "Course > Set School Year…",
       "Answer which school year it was taught in (or Other)",
-      "It is filed under that year on the Reference Courses shelf; nothing about a course being taught changes"
+      "It is filed under that year in Reference Courses; nothing about a course being taught changes"
      ],
      "scenes": 1,
      "readMinutes": 2,
@@ -3980,7 +3980,7 @@
       "File ▸ Import Courses for Reference…",
       "Choose last year's working folder or a backup or archive file",
       "Pick the courses",
-      "They arrive on the shelf, locked"
+      "They arrive in Reference Courses, locked"
      ],
      "pictures": [
       {
@@ -4072,9 +4072,9 @@
     },
     {
      "anchor": "reference-groups",
-     "title": "Organise the Reference Courses shelf",
+     "title": "Organise Reference Courses",
      "question": "How do I group reference courses, or replace one?",
-     "about": "The Reference Courses shelf: its heading menu (New Reference Course, New Group), Move to Group, renaming and removing groups.",
+     "about": "Reference Courses: its heading menu (New Reference Course, New Group), Move to Group, renaming and removing groups.",
      "steps": [
       "The Reference Courses heading's menu (Reference Courses Actions): New Reference Course… and New Group…",
       "Course > Move to Group (for a course kept for reference)",
@@ -4091,7 +4091,7 @@
        "scene": "reference-groups-1"
       },
       {
-       "shows": "The Reference Courses shelf with a group the teacher made, a course in it",
+       "shows": "Reference Courses in the sidebar, with a group the teacher made, a course in it",
        "labels": [
         "Group"
        ],
@@ -4242,7 +4242,7 @@
       "Removing a course or a section moves it to Archived in the sidebar; nothing is deleted",
       "Select its row under Archived; File > Restore from Archive",
       "A restore from Archived that a quit or a crash interrupted is put back the next time the folder opens, and the archive is still in Archived",
-      "Or right-click > Import for Reference… to put it on the Reference Courses shelf",
+      "Or right-click > Import for Reference… to put it in Reference Courses",
       "Course > Delete Archive moves it to the Trash; Edit > Undo brings it back"
      ],
      "pictures": [

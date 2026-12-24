@@ -33,7 +33,7 @@ The question opens when you press the button that brings the course in. This hap
 
 1. Read the question. Its title names the course and where it already is.
 2. Read the facts under it:
-   - {{control:replaceReferenceCourseQuestionAlreadyThereRow}}: how many sections and pages the course on the shelf has.
+   - {{control:replaceReferenceCourseQuestionAlreadyThereRow}}: how many sections and pages the course in {{control:referenceCourses}} has.
    - {{control:replaceReferenceCourseQuestionKeptOnRow}}: the day it was kept, when Plantoir knows it.
    - {{control:replaceReferenceCourseQuestionBackedUpAsRow}}: the name its backup will have under {{control:sidebarBackupsGroup}} in the sidebar, if you replace it.
    - {{control:replaceReferenceCourseQuestionKeepBothAddsRow}}: the name the new course will have, if you keep both.
@@ -57,6 +57,6 @@ Restore its backup. It is listed under {{control:sidebarBackupsGroup}} in the si
 These stop only {{control:replaceReferenceCourseQuestionReplaceButton}}. You can still keep both.
 
 - **The backup could not be made, or it is incomplete.** Nothing is replaced, and Plantoir says so.
-- **The course on the shelf is busy.** Wait until Plantoir has finished working on it, then try again.
-- **The course on the shelf is open in Obsidian.** Close it there, then try again.
-- **The course is no longer on the shelf.** Plantoir says so, and there is nothing to replace.
+- **The reference course is busy.** Wait until Plantoir has finished working on it, then try again.
+- **The reference course is open in Obsidian.** Close it there, then try again.
+- **The course is no longer in {{control:referenceCourses}}.** Plantoir says so, and there is nothing to replace.

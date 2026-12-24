@@ -78,6 +78,6 @@ If you untick every class, all of them are hidden and the section is still deplo
 ## Related pages
 
 - [Deploy a section](page:deploy)
-- [Show or hide pages for a section](page:publish-pages)
+- [Publish or hide pages for a section](page:publish-pages)
 - [Undo and redo](page:undo)
 - [Publishing and deploying](page:publish-and-deploy)

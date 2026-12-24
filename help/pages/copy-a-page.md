@@ -56,7 +56,7 @@ Two more things to know:
 
 ## Then publish and deploy
 
-1. Publish the copied pages for each section that should have them. See [Show or hide pages for a section](page:publish-pages).
+1. Publish the copied pages for each section that should have them. See [Publish or hide pages for a section](page:publish-pages).
 2. Preview the section, then deploy it. See [Deploy a section](page:deploy).
 
 ## Pages that are not copied

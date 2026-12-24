@@ -82,7 +82,7 @@ alt: The menu that opens on a section's row in the sidebar, with Publish Pages a
 
 - {{menu:sectionOpenInObsidian}} needs Obsidian installed.
 - {{menu:sectionOpenInBrowser}} and {{menu:stopShowingDeployedFolder}} are shown only when they apply. See [Open a section's site in your browser](page:open-in-browser).
-- {{menu:publishPages}} and {{menu:hidePages}}. See [Show or hide pages for a section](page:publish-pages).
+- {{menu:publishPages}} and {{menu:hidePages}}. See [Publish or hide pages for a section](page:publish-pages).
 - {{menu:publishClassForDate}}. See [Publish the class for a date](page:publish-class-for-date).
 - {{menu:addClass}}. See [Add a class](page:add-next-class).
 - {{menu:scheduleDeploy}}, when the section has no deploy scheduled. When it has one, the menu holds {{menu:changeDeployTime}} and {{menu:removeScheduledDeploy}} in its place. See [Schedule a deploy for later](page:schedule-deploy).
@@ -110,14 +110,14 @@ A reference course cannot be changed, so its menu is shorter:
 
 - {{menu:courseOpenInObsidian}}, when Obsidian is installed.
 - {{menu:courseSetSchoolYear}}. See [Set the school year of a reference course](page:school-year).
-- {{menu:courseMoveToGroup}}. See [Organise the Reference Courses shelf](page:reference-groups).
+- {{menu:courseMoveToGroup}}. See [Organise Reference Courses](page:reference-groups).
 - {{menu:courseCopyAPageFromThisCourse}}.
 - {{menu:courseBackUpNow}}.
 - {{menu:removeCourse}}.
 
 A section of a reference course offers {{menu:sectionOpenInObsidian}} and no command that changes it.
 
-A group on the {{control:referenceCourses}} shelf has a menu too, for renaming and removing the group. Removing a group is the one item that is greyed when it cannot be used. See [Organise the Reference Courses shelf](page:reference-groups).
+A group on the {{control:referenceCourses}} shelf has a menu too, for renaming and removing the group. Removing a group is the one item that is greyed when it cannot be used. See [Organise Reference Courses](page:reference-groups).
 
 ## A backup or an archive
 

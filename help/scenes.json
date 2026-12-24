@@ -1158,7 +1158,7 @@
   },
   "keep-for-reference-2": {
    "page": "keep-for-reference",
-   "shows": "The Reference Courses shelf in the sidebar, the new copy in its school year's group",
+   "shows": "Reference Courses in the sidebar, the new copy in its school year's group",
    "labels": [
     "Reference Courses"
    ],
@@ -1237,7 +1237,7 @@
   },
   "reference-groups-2": {
    "page": "reference-groups",
-   "shows": "The Reference Courses shelf with a group the teacher made, a course in it",
+   "shows": "Reference Courses in the sidebar, with a group the teacher made, a course in it",
    "labels": [
     "Group"
    ],

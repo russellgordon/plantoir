@@ -60,12 +60,12 @@ Select a course's row to see its settings. Select a section's row to preview or 
 
 A section's row can show one small mark at its end. A spinner means the section is being deployed, or its preview is being made. A checkmark means it has been deployed since you last looked at it. Glasses mean its preview is open. A warning triangle means something needs your attention. A clock means a deploy is scheduled. Rest the pointer on a mark to read what it means.
 
-Courses you keep for reference sit apart, on a shelf named {{control:referenceCourses}}. The shelf can be sorted into groups. See [Keep a copy of a course for reference](page:keep-for-reference) and [Organise the Reference Courses shelf](page:reference-groups).
+Courses you keep for reference sit apart, under {{control:referenceCourses}}. They can be sorted into groups. See [Keep a copy of a course for reference](page:keep-for-reference) and [Organise Reference Courses](page:reference-groups).
 
 Lower down, {{control:sidebarBackupsGroup}} holds the backups of your courses, and {{control:sidebarArchived}} holds what you have removed. See [Back up a course and restore it](page:backups) and [Bring back a removed course](page:archive).
 
 {{picture:organised-1}}
-alt: Plantoir's main window, with the sidebar listing two courses, the sections under each, and the Reference Courses shelf.
+alt: Plantoir's main window, with the sidebar listing two courses, the sections under each, and Reference Courses.
 
 ## Where the writing happens
 

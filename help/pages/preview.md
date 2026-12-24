@@ -88,7 +88,7 @@ Plantoir remembers the last page for each section, and keeps it when you quit. O
 
 ## If it does not work
 
-- **A page is missing from the preview.** It is not published for this section. See [Show or hide pages for a section](page:publish-pages).
+- **A page is missing from the preview.** It is not published for this section. See [Publish or hide pages for a section](page:publish-pages).
 - **The preview does not finish.** The section's window says what went wrong.
 - **{{menu:rebuildPreview}} is greyed.** It is live only while a preview is running. Press {{control:previewButton}} instead.
 - **A sheet titled {{control:rebuildPreviewTitle}} appears.** The preview could not be made again at that moment, and the sheet says why.
