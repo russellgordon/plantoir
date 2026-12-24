@@ -32,14 +32,33 @@ nonisolated enum FrontPageWording {
 
     // MARK: - When nothing was changed
 
-    static let notChangedTitle: String = "The Front Page Was Not Changed"
+    static let notChangedTitle: String = "The front page was not changed."
 
     static func noLongerOffered(noun: String) -> String {
         return "The front page or today’s \(noun) changed while you were deciding, so it was left as it is."
     }
 
-    static func couldNotSave(shown: String) -> String {
-        return "The front page could not be saved, so it still shows \(shown)."
+    // MARK: - When the page could not be saved
+
+    static let stillShowsLabel: String = "Still shows"
+
+    static let couldNotSaveCause: String =
+        "Another program, such as Obsidian or one that syncs your files, was using the page"
+
+    /// Closes the alert, and Escape.
+    static let done: String = "Done"
+
+    /// The default: asks for the same class once more.
+    static let tryAgain: String = "Try Again"
+
+    /// The alert's message, put together as the contract's
+    /// `whenItCouldNotBeSaved` says (#1068, ruling 213.6): the facts, a line
+    /// each.
+    static func couldNotSaveMessage(shown: String, course: String, section: Int) -> String {
+        var message: String = pageLabel + ": " + pageValue(course: course, section: String(section))
+        message += "\n" + stillShowsLabel + ": " + shown
+        message += "\n" + likelyCauseLabel + ": " + couldNotSaveCause
+        return message
     }
 
     // MARK: - When another change reached the page at the same moment

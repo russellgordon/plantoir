@@ -196,6 +196,14 @@ nonisolated enum RestoreSettle {
         /// process, so that ask waited out `finishWaitSeconds` and gave up).
         /// Nil for the window's reading, which takes the lock itself.
         var heldList: UndoJournalWriter? = nil
+
+        /// At a Restore's press (#1163): a record THIS program wrote counts
+        /// as one whose writer is gone, since nothing here is restoring the
+        /// course (`WholeCourseRestore.tidyAnEarlierRestore` asks that
+        /// first). A one-section restore does not hold the course, so its
+        /// record is taken only once it says it stopped. False for the
+        /// reading of a folder, which may run beside a restore.
+        var takesItsOwnAsLeft: Bool = false
     }
 
     /// What was done with one staging folder.
@@ -439,12 +447,12 @@ nonisolated enum RestoreSettle {
             var settlerIsAlive: Bool = false
             if let claimedBy = file.claimedBy {
                 let settler: URL = staging.appendingPathComponent(RestoreSwap.settlerPrefix + String(claimedBy))
-                if let body = try? String(contentsOf: settler, encoding: .utf8), body != owner {
+                if let body = try? String(contentsOf: settler, encoding: .utf8), !isTheSameProcess(body, owner) {
                     settlerIsAlive = ownerIsAlive(body)
                 }
             }
             let writtenHere: Bool = !computer.isEmpty && record.computer == computer
-            let ownerIsGoneOrThisProcess: Bool = record.owner == owner || !ownerIsAlive(record.owner)
+            let ownerIsGoneOrThisProcess: Bool = isTheSameProcess(record.owner, owner) || !ownerIsAlive(record.owner)
             if writtenHere && ownerIsGoneOrThisProcess && !settlerIsAlive {
                 if found == nil {
                     found = .leftOver
@@ -454,6 +462,26 @@ nonisolated enum RestoreSettle {
             return .underWay
         }
         return found
+    }
+
+    /// Whether two lease bodies are one process's, by the id on their first
+    /// line, as Windows compares them. Never the whole text: a lease body
+    /// carries the moment it was taken, so this process's own body is
+    /// different each time it is made (#1163).
+    static func isTheSameProcess(_ body: String, _ otherBody: String) -> Bool {
+        guard let processID = processID(inLeaseBody: body) else {
+            return false
+        }
+        return processID == self.processID(inLeaseBody: otherBody)
+    }
+
+    /// The process id a lease body starts with.
+    private static func processID(inLeaseBody body: String) -> Int32? {
+        let unixText: String = body.replacingOccurrences(of: "\r\n", with: "\n")
+        guard let firstLine = unixText.split(separator: "\n", omittingEmptySubsequences: false).first else {
+            return nil
+        }
+        return Int32(firstLine.trimmingCharacters(in: .whitespaces))
     }
 
     /// The restores another computer wrote that this one leaves alone (the
@@ -552,6 +580,10 @@ nonisolated enum RestoreSettle {
         facts.writtenHere = record.computer == context.computer
         if facts.writtenHere {
             facts.ownerIsAlive = context.ownerIsAlive(record.owner)
+            let mayBeTaken: Bool = record.section == nil || record.phase == .stopped
+            if context.takesItsOwnAsLeft && isTheSameProcess(record.owner, context.owner) && mayBeTaken {
+                facts.ownerIsAlive = false
+            }
         }
         if let written = parsedMoment(record.writtenAt) {
             facts.ageSeconds = context.now.timeIntervalSince(written)

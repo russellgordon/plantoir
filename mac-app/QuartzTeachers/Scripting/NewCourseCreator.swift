@@ -81,6 +81,14 @@ class NewCourseCreator {
     /// shelf (#572), so the wizard's Close can land the teacher on it.
     var madeReferenceFolderName: String?
 
+    /// The code the course made by Create Course landed under, once it has:
+    /// "ICS3U 2" when another window was making ICS3U, never the code typed.
+    var landedCourseCode: String?
+
+    /// True once the sidebar has been taken to what was made, so that a
+    /// finished window put away with Close does it once.
+    private var whatWasMadeHasBeenShown: Bool = false
+
     /// Why a course made for reference did not reach the shelf, once setup
     /// has ended, in the sentence the teacher reads.
     var finishingProblem: String?
@@ -103,7 +111,34 @@ class NewCourseCreator {
     /// Safety valve so a confused run cannot send input forever.
     private var responsesSent: Int = 0
 
+    // MARK: - Computed properties
+
+    /// The code of whatever this run made: a course, the example, or a course
+    /// kept for reference (its folder's name). Nil when nothing was made.
+    private var madeCode: String? {
+        return landedCourseCode ?? installedExampleCode ?? madeReferenceFolderName
+    }
+
+    /// Whether this run made anything.
+    var madeSomething: Bool {
+        return madeCode != nil
+    }
+
     // MARK: - Functions
+
+    /// The course this run made, the first time it is asked for: the wizard
+    /// takes the sidebar to it as the finished window goes away (#1165).
+    /// Nil when nothing was made, and from the second time on.
+    func takeWhatWasMade() -> String? {
+        if whatWasMadeHasBeenShown {
+            return nil
+        }
+        guard let madeCode else {
+            return nil
+        }
+        whatWasMadeHasBeenShown = true
+        return madeCode
+    }
 
     /// Makes a new course as ONE Undo step (#899, U4c-7): claims a hidden
     /// staged folder for the course's code and writes the config INTO it
@@ -117,6 +152,7 @@ class NewCourseCreator {
     func createCourse(configuration: [String: Any], workspaceURL: URL) {
         preparationProblem = nil
         finishingProblem = nil
+        landedCourseCode = nil
         wasCancelled = false
         // BEFORE anything is claimed or written (#476): a folder whose tools
         // are still being copied, or whose copy failed, makes no course yet.
@@ -174,8 +210,13 @@ class NewCourseCreator {
                     return line
                 }
             )
-            if case .refused(let reason) = finished {
+            switch finished {
+            case .landed(let landedCode):
+                landedCourseCode = landedCode
+            case .refused(let reason):
                 finishingProblem = reason
+            case .notLanded:
+                break
             }
             isCreating = false
         }

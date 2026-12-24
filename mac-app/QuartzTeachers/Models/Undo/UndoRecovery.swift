@@ -1357,7 +1357,7 @@ nonisolated enum UndoRecovery {
                     let stepID: String = "\(computer)-\(step.seq)"
                     for op in contentsToPutBack {
                         do {
-                            try UndoReplaceContents.perform(op, direction: back, root: root, journalStep: stepID)
+                            try UndoReplaceContents.perform(op, direction: back, root: root, journalStep: stepID, in: step)
                         } catch {
                             swapRefused = true
                             leftFor = .cannotTellNow(path: op.path ?? "")

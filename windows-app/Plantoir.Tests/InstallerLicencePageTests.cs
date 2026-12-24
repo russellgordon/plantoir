@@ -166,6 +166,27 @@ public sealed class InstallerLicencePageTests
             Assert.True(cleared.Index < stop, "a choice is cleared after the Tab stop is set, which takes the stop away");
     }
 
+    // MARK: - Agreeing on the page is remembered, so Plantoir's own step never asks again (#1018)
+
+    /// <summary>
+    /// The record <c>LicenceAgreement.HasAgreed</c> looks for, once the files
+    /// are copied (before [Run] opens Plantoir), and only by an install whose
+    /// page was shown with "I accept the agreement" chosen: Plantoir's own
+    /// silent update asked nobody, so its teacher must still meet the step.
+    /// </summary>
+    [Fact]
+    public void AgreeingOnThePageIsRecordedForPlantoir()
+    {
+        string code = Code.Replace("\r\n", "\n");
+        Assert.Contains($"LicenceTermsVersion = '{Plantoir.Core.Models.LicenceAgreement.TermsVersion}';", code);
+        Assert.Contains($@"Result := ExpandConstant('{{localappdata}}\Plantoir\{Plantoir.Core.Models.LicenceAgreement.RecordName}');", code);
+        Assert.Matches(new Regex(@"if \(CurStep = ssPostInstall\) and \(not WizardSilent\) and WizardForm\.LicenseAcceptedRadio\.Checked then\s+begin\s+"
+                                 + @"ForceDirectories\(ExpandConstant\('\{localappdata\}\\Plantoir'\)\);\s+"
+                                 + @"SaveStringToFile\(LicenceAgreedRecord, LicenceTermsVersion, False\);\s+end;"), code);
+        // Written in that one place.
+        Assert.Single(Regex.Matches(code, @"SaveStringToFile\(LicenceAgreedRecord"));
+    }
+
     // MARK: - The page's words say "Licence"
 
     /// <summary>
@@ -325,6 +346,10 @@ public sealed class InstallerLicencePageTests
             if (paragraph.StartsWith("Plantoir includes vcruntime140.dll", StringComparison.Ordinal)) terms.Add(paragraph);
         Assert.Single(terms);
         Assert.Equal(PageTerms(), terms[0]);
+        // ALL of the page's terms, not only their first paragraph (#1018): what
+        // follows the notice's own opening paragraph is what follows the page's heading.
+        var page = Paragraphs(LicencePageText);
+        Assert.Equal(page.Skip(page.IndexOf("Microsoft Visual C++ runtime") + 1), section.Skip(1));
         // Said where a Mac reader of the notice meets it, not only in the heading.
         Assert.Contains(section, paragraph => paragraph.Contains("The Mac app does not carry", StringComparison.Ordinal));
         // Nowhere else in the notice, so there is one copy of the words to keep equal.

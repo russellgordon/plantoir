@@ -159,6 +159,18 @@ public class QuitGoingAheadTests
         Assert.Empty(presses.UnderWay);
     }
 
+    /// <summary>And every Make the Map (Again) whose build has not been let start (#811): the app's own quit has the app's own store.</summary>
+    [Fact]
+    public void GoingAheadAbandonsEveryPressForTheMap()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot,
+            "windows-app", "Plantoir.Core", "Models", "QuitGoingAhead.cs"));
+        Assert.Contains("new(PreviewAgainPresses.Shared, SectionCoverage.Shared);", source);
+        int goesAhead = source.IndexOf("public void GoAhead()", StringComparison.Ordinal);
+        int abandons = source.IndexOf("_quit._coverage?.AbandonEveryRefresh();", StringComparison.Ordinal);
+        Assert.True(goesAhead >= 0 && abandons > goesAhead && abandons < source.IndexOf("public void TheCloseGoesThrough()", StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// The handler sets and clears the quit only through its one pass: no
     /// other call that takes it back, so no path can be forgotten.

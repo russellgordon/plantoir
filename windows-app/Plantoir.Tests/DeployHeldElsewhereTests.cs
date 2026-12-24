@@ -22,6 +22,9 @@ public sealed class DeployHeldElsewhereTests
     private static readonly string Help = ContractLoader.LoadJson("shared-rules.json")
         ["returningToASectionMidDeploy"]!["heldElsewhere"]!["help"]!.ToString().Replace("{course}", Course);
 
+    private static readonly string HelpForSectionTwo = ContractLoader.LoadJson("shared-rules.json")
+        ["returningToASectionMidDeploy"]!["heldElsewhere"]!["helpForASection"]!.ToString().Replace("{course}", Course).Replace("{section}", "2");
+
     // ---- Functions -----------------------------------------------------------------
 
     private static SectionButtons.Look Deploy(DeployHold held, bool underWay = false, string? notReady = null, bool renaming = false,
@@ -138,6 +141,33 @@ public sealed class DeployHeldElsewhereTests
     }
 
     /// <summary>
+    /// #868: a lease that names another section leaves this one's Deploy live.
+    /// The section is said only while every lease of another program in the way
+    /// names it: one that names none greys the whole course.
+    /// </summary>
+    [Fact]
+    public void ALeaseGreysTheSectionsItNamesAndTheHelpNamesTheSection()
+    {
+        const string moment = "2026-12-24T00:00:00.0000000Z";
+        WorkLease.Other Naming(int section, int processId = Stranger) =>
+            Lease(WorkLease.Building, processId) with { Sections = [new WorkLease.SectionEntry(section, moment)] };
+        DeployHold SectionTwo(params WorkLease.Other[] leases) =>
+            DeployHolds.Of(Course, leases, processId => processId == Assistant, section: 2);
+
+        Assert.Equal(DeployHold.Nothing, SectionTwo(Naming(1)));
+        Assert.Equal(DeployHold.Nothing, SectionTwo(Naming(1, Assistant)));
+        Assert.Equal(DeployHold.ThisAppsAssistant, SectionTwo(Naming(2, Assistant)));
+        Assert.Equal(DeployHold.AnotherProgramOnThisSection, SectionTwo(Naming(1), Naming(2), Naming(2, Assistant)));
+        WorkLease.Other course = Lease(WorkLease.Publishing, Stranger);
+        Assert.Equal(DeployHold.AnotherProgram, SectionTwo(Naming(2), course));
+        Assert.Equal(DeployHold.AnotherProgram, SectionTwo(course, Naming(2)));
+        Assert.Equal(DeployHold.AnotherProgram, HoldOf(Naming(1)));
+
+        Assert.Equal(Grey(HelpForSectionTwo), SectionButtons.Deploy(false, DeployHold.AnotherProgramOnThisSection, null, false, false, Course, section: 2));
+        Assert.Equal(Grey(Help), SectionButtons.Deploy(false, DeployHold.AnotherProgram, null, false, false, Course, section: 2));
+    }
+
+    /// <summary>
     /// The button, and the offer to deploy after an Undo, give the rule the same
     /// answer; Section ▸ Deploy… reads the button; the pointer reaching Deploy,
     /// or a menu opening, has the leases looked at again.
@@ -154,10 +184,11 @@ public sealed class DeployHeldElsewhereTests
             return view[start..view.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
         }
         string drawn = MethodIn("    private void RefreshChrome(");
-        Assert.Contains("LeaseWatcher.HoldOn(heldIn, _course.Code)", drawn);
+        Assert.Contains("LeaseWatcher.HoldOn(heldIn, _course.Code, _sectionNumber)", drawn);
         Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere,", drawn);
+        Assert.Contains("accountNeed, _sectionNumber);", drawn);
         string offered = MethodIn("    internal static bool DeployIsGreyedFor(");
-        Assert.Contains("DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code);", offered);
+        Assert.Contains("DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code, section);", offered);
         Assert.Contains("SectionButtons.Deploy(underWay, heldElsewhere,", offered);
         Assert.Contains("DeployFrame.PointerEntered += (_, _) => LeaseWatcher.LookAgain();", MethodIn("    public SectionDetailView("));
 

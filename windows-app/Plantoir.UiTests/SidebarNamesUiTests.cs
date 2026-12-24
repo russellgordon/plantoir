@@ -79,7 +79,7 @@ public class SidebarNamesUiTests
 
         app.SelectSection(CourseFixtures.Renamed, 1);
         NoneUnnamed("a section");
-        Assert.Equal("Go back a page", app.Find("previewBackButton", "the toolbar's back button").Name);
+        Assert.Equal("Back", app.Find("previewBackButton", "the toolbar's back button").Name);
     }
 
     /// <summary>

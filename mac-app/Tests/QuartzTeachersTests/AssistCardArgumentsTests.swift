@@ -145,10 +145,21 @@ final class AssistCardArgumentsTests: XCTestCase {
     /// The world a card is said in. A re-date's rollover and website only
     /// change its PLAN in a section with a site whose pages are already on
     /// their days (see `AssistFixture.makeSectionAlreadyReDated`); a club's
-    /// own sentences need a club with a meeting on each day they name.
+    /// own sentences need a club with a meeting on each day they name. A
+    /// short word for the new address is read only where one is needed: a
+    /// section already on a Cloudflare website named this year (#915).
     private func makeWorld(for card: Card) async throws -> AssistFixture.Made {
         if card.command.toolName == "re_date_classes" {
-            return try await AssistFixture.makeSectionAlreadyReDated(for: self)
+            let made: AssistFixture.Made = try await AssistFixture.makeSectionAlreadyReDated(for: self)
+            if card.command.arguments[RollOverAddressWord.argument] == nil {
+                return made
+            }
+            let course: Course = try RollOverFromTheMenuTests.deployingTo("cloudflare_pages", made.course)
+            let nameThisYear: String = RollOverFromTheMenu.cloudflareNameStem(
+                courseCode: course.code, section: 1, year: made.runner.today.year
+            )
+            try RollOverFromTheMenuTests.writeCloudflareMarker(named: nameThisYear, file: "section1.json", in: course)
+            return (root: made.root, course: course, runner: made.runner, siteWork: made.siteWork)
         }
         if card.inAClub {
             return try AssistFixture.makeBusyClub()

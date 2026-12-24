@@ -318,18 +318,21 @@ public sealed class SectionRowMarkTests : IDisposable
         {
             // A lease of another kind names no section, whatever its sixth line: WorkLease reads it for these three alone.
             if (one!["kind"]?.ToString() is { } kind && kind is not (WorkLease.Building or WorkLease.Previewing or WorkLease.Publishing)) continue;
-            List<int>? expected = null;
+            List<WorkLease.SectionEntry>? expected = null;
             if (one["expect"]!["sections"] is JsonArray sections)
             {
                 named++;
-                expected = new List<int>();
-                foreach (JsonNode? section in sections) expected.Add(section!["section"]!.GetValue<int>());
+                expected = new List<WorkLease.SectionEntry>();
+                foreach (JsonNode? section in sections)
+                    expected.Add(new WorkLease.SectionEntry(section!["section"]!.GetValue<int>(), section["moment"]!.ToString(), section["port"]?.GetValue<int>()));
             }
-            IReadOnlyList<int>? read = WorkLease.ReadSections(one["body"]!.ToString());
+            IReadOnlyList<WorkLease.SectionEntry>? read = WorkLease.ReadSections(one["body"]!.ToString());
             Assert.True(expected is null ? read is null : read is not null && expected.SequenceEqual(read), one["name"]!.ToString());
         }
         Assert.True(named >= 5, $"only {named} cases name a section");
     }
+
+    private IEnumerable<int> SectionsNamed() => WorkLease.ReadSections(OwnBody(WorkLease.Building))!.Select(entry => entry.Section);
 
     private string OwnBody(string kind) => File.ReadAllText(Path.Combine(Activity, $"{Course}.{kind}.{Environment.ProcessId}.lease"));
 
@@ -342,10 +345,10 @@ public sealed class SectionRowMarkTests : IDisposable
         Assert.Matches(@"^\d+\.\d{6}$", lines[3]);
 
         WorkLease.Held second = WorkLease.Take(_folder, Course, WorkLease.Building, 2);
-        Assert.Equal(new[] { 1, 2 }, WorkLease.ReadSections(OwnBody(WorkLease.Building))!);
+        Assert.Equal(new[] { 1, 2 }, SectionsNamed());
         Assert.Equal(first.Claim.Moment, OwnBody(WorkLease.Building).Split('\n')[2]);
         second.Dispose();
-        Assert.Equal(new[] { 1 }, WorkLease.ReadSections(OwnBody(WorkLease.Building))!);
+        Assert.Equal(new[] { 1 }, SectionsNamed());
 
         // Work on the whole course beside it: no section is named while it lasts.
         using (WorkLease.Take(_folder, Course, WorkLease.Building))
@@ -354,7 +357,7 @@ public sealed class SectionRowMarkTests : IDisposable
             Assert.Equal(5, whole.Length);   // four lines, each ended
             Assert.Equal(lines[..4], whole[..4]);
         }
-        Assert.Equal(new[] { 1 }, WorkLease.ReadSections(OwnBody(WorkLease.Building))!);
+        Assert.Equal(new[] { 1 }, SectionsNamed());
         Assert.Empty(Directory.GetFiles(Activity, "*.writing"));
     }
 

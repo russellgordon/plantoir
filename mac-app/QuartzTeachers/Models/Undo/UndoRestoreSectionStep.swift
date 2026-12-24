@@ -59,6 +59,11 @@ nonisolated final class UndoRestoreSectionStep {
     /// window's.
     let stepActionKey: String
 
+    /// The archived section put back over the one that is there (#1162): its
+    /// archive goes to the held place with the step, as every restore from
+    /// Archived takes it. Nil for the other two routes.
+    private(set) var archiveMove: UndoArchiveMove?
+
     /// The two zips this step made in the held place (the assistant
     /// window's), deleted again when the step is not made.
     private var heldSides: [URL] = []
@@ -120,6 +125,27 @@ nonisolated final class UndoRestoreSectionStep {
         self.stepActionKey = UndoRestoreSectionStep.assistantWindowActionKey
     }
 
+    /// An archived section put back over the one that is there (#1162,
+    /// ruling 213.1): made as the assistant window's is, both sides held
+    /// zips, under Restore from Archive's own key, with the archive's move.
+    init(
+        fromArchived courseCode: String,
+        sectionNumber: Int,
+        coursesDirectoryURL: URL,
+        archiveURL: URL
+    ) {
+        self.courseCode = courseCode
+        self.sectionNumber = sectionNumber
+        self.coursesDirectoryURL = coursesDirectoryURL
+        self.workingFolderURL = coursesDirectoryURL.deletingLastPathComponent()
+        self.backupURL = archiveURL
+        self.archiveURL = nil
+        self.stepActionKey = CourseRestorer.restoreArchivedAction
+        self.archiveMove = UndoArchiveMove(
+            archiveURL: archiveURL, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent()
+        )
+    }
+
     // MARK: - Functions
 
     /// Writes the step's begin, before anything in the course moves: the
@@ -146,6 +172,9 @@ nonisolated final class UndoRestoreSectionStep {
                     ops.append(op)
                 }
             }
+            if let archiveMove {
+                ops.append(try archiveMove.plan())
+            }
             let draft: UndoOpsDraft = UndoOpsDraft(
                 action: UndoAction(key: stepActionKey, arguments: [:]),
                 madeBy: "menu",
@@ -164,7 +193,14 @@ nonisolated final class UndoRestoreSectionStep {
             let begun: Int = try JournaledWrite.beginOps(draft, in: journal)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
+            try archiveMove?.make()
         } catch {
+            if seq != nil {
+                // Begun, and the archive could not be moved: nothing in the
+                // course has, so the step is closed here.
+                finish(restored: false, stoppedPartWay: false)
+                throw error
+            }
             letGoOfLeftOut()
             if !askedTheList {
                 // The section's own planning keeps its own words.
@@ -335,6 +371,7 @@ nonisolated final class UndoRestoreSectionStep {
             JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
             return
         }
+        archiveMove?.putBack()
         if stoppedPartWay {
             let wait: Double = UndoSwitch.finishWaitSeconds
             let line: UndoEventLine = UndoEventLine(

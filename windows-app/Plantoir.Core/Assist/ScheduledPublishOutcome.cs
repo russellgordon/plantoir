@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Models;
@@ -201,6 +202,10 @@ public static class ScheduledPublishOutcome
     /// opened (#870), only with <see cref="Kind.BuildDidNotFinish"/>; null for
     /// every other build that did not finish.
     /// </param>
+    /// <param name="SecondsLonger">
+    /// How much longer an update of Plantoir made the run (#836), only with
+    /// <see cref="Kind.Succeeded"/>; null when the record does not say.
+    /// </param>
     /// <remarks>
     /// <b>Course and section are IN the record, not read back off its
     /// filename.</b> The name comes from
@@ -215,7 +220,7 @@ public static class ScheduledPublishOutcome
     /// </remarks>
     public sealed record Result(
         Kind Outcome, string Destination, DateTime When, string Course, int Section,
-        CourseFolderNotOpened? FolderNotOpened = null);
+        CourseFolderNotOpened? FolderNotOpened = null, int? SecondsLonger = null);
 
     // ---- The file the wrapper writes ------------------------------------
 
@@ -274,22 +279,68 @@ public static class ScheduledPublishOutcome
     {
         System.IO.Directory.CreateDirectory(directory);
         string path = RecordPath(directory, courseCode, sectionNumber, workingFolder);
+        PutInPlace(path,
+            string.Join(Environment.NewLine,
+                Word(kind), destination, courseCode, sectionNumber.ToString()) + Environment.NewLine);
+        try { File.Delete(path + NotedSuffix); } catch { }
+    }
+
+    /// <summary>What the line saying how much longer a run took begins with (#836).</summary>
+    internal const string SecondsLongerPrefix = "longer ";
+
+    /// <summary>
+    /// Add how much longer an update made this run to the record its wrapper
+    /// has just written (#836, <c>firstScheduledDeployAfterAnUpdate.theTime.record</c>),
+    /// as its fifth line. Called by the RUN, never by the app that reads the
+    /// record. Answers whether it was added.
+    /// </summary>
+    /// <remarks>
+    /// Only to a SUCCESS written since the run started: anything else there is
+    /// another run's word, and a record dismissed meanwhile does not come back.
+    /// <b>The record keeps its own moment</b>, because that date is what says
+    /// the deploy is news: a later one would make the sweep write its trail
+    /// line twice (<see cref="NotedSuffix"/>). Never throws: a time that cannot
+    /// be added leaves today's words.
+    /// </remarks>
+    public static bool AddSecondsLonger(
+        string directory, string courseCode, int sectionNumber, double seconds, DateTime writtenSince,
+        string? workingFolder = null)
+    {
+        if (seconds < LongerScheduledDeploy.LeastSecondsWorthSaying) return false;
+        try
+        {
+            string path = RecordPath(directory, courseCode, sectionNumber, workingFolder);
+            // A second's slack for the file system's clock against this one.
+            if (ReadPath(path, courseCode, sectionNumber) is not { Outcome: Kind.Succeeded } record
+                || record.When < writtenSince.AddSeconds(-1)) return false;
+            var moment = File.GetLastWriteTimeUtc(path);
+            var lines = ReadSharing(path).Replace("\r\n", "\n").Split('\n').Take(4).ToList();
+            if (lines.Count < 4) return false;
+            lines.Add(SecondsLongerPrefix + ((int)seconds).ToString(CultureInfo.InvariantCulture));
+            PutInPlace(path, string.Join(Environment.NewLine, lines) + Environment.NewLine, moment);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Write a record whole, dated <paramref name="moment"/> when it is given.</summary>
+    private static void PutInPlace(string path, string text, DateTime? moment = null)
+    {
         // Assembled OUTSIDE the directory and moved in (#218): a watch on the
         // directory fires on the create, and a record written in two steps
         // was empty at that instant on the mac, 0 of 40 times readable. One
         // move is one event carrying a whole record.
         string assembling = Path.Combine(Path.GetTempPath(), $"plantoir-record-{Guid.NewGuid():N}.txt");
-        File.WriteAllText(assembling,
-            string.Join(Environment.NewLine,
-                Word(kind), destination, courseCode, sectionNumber.ToString()) + Environment.NewLine);
-        try { File.Move(assembling, path, overwrite: true); }
+        File.WriteAllText(assembling, text);
+        // Before the move, so the record is never seen with another date.
+        if (moment is { } kept) File.SetLastWriteTimeUtc(assembling, kept);
+        try { HeldFiles.Replace(assembling, path, () => File.Move(assembling, path, overwrite: true)); }
         catch
         {
-            // A move refused: write it in place rather than lose it.
+            // Still refused past the bound: write it in place rather than lose it.
             File.Copy(assembling, path, overwrite: true);
             try { File.Delete(assembling); } catch { }
         }
-        try { File.Delete(path + NotedSuffix); } catch { }
     }
 
     /// <summary>What the mark saying a record's trail line has been written is called.</summary>
@@ -401,7 +452,9 @@ public static class ScheduledPublishOutcome
     /// (#870): the build's own <c>PLANTOIR_FOLDER_NOT_OPENED:</c> line, which
     /// the wrapper copies whole and <see cref="CourseFolderNotOpened.Parse"/>
     /// reads. A line there that is not whole is left alone, and the record
-    /// says what it said without it.</para>
+    /// says what it said without it. On a success the fifth line is how much
+    /// longer an update made the run (#836, <see cref="AddSecondsLonger"/>),
+    /// under the same rule.</para>
     ///
     /// <para><b>The old format has no kind word</b> — it was a single line
     /// holding just the destination, because a question was the only thing
@@ -453,7 +506,14 @@ public static class ScheduledPublishOutcome
             ? CourseFolderNotOpened.Parse(lines[4])
             : null;
 
-        return new Result(kind, destination, writtenAt, course, section, folder);
+        int? longer = kind == Kind.Succeeded && lines.Length > 4
+                      && lines[4].Trim() is var fifth && fifth.StartsWith(SecondsLongerPrefix, StringComparison.Ordinal)
+                      && int.TryParse(fifth[SecondsLongerPrefix.Length..], NumberStyles.None,
+                                      CultureInfo.InvariantCulture, out int seconds)
+            ? seconds
+            : null;
+
+        return new Result(kind, destination, writtenAt, course, section, folder, longer);
     }
 
     /// <summary>
@@ -715,6 +775,17 @@ public static class ScheduledPublishOutcome
 
             _ => throw new ArgumentOutOfRangeException(nameof(result)),
         };
+
+    /// <summary>
+    /// What the section's own notice says: the sentence, and after it how much
+    /// longer an update made the run (#836). The system notification keeps
+    /// <see cref="Sentence"/> alone (<c>firstScheduledDeployAfterAnUpdate.where</c>).
+    /// </summary>
+    public static string NoticeMessage(string courseCode, int sectionNumber, Result result)
+    {
+        string sentence = Sentence(courseCode, sectionNumber, result);
+        return LongerScheduledDeploy.AfterwardsSentence(result) is { } afterwards ? $"{sentence} {afterwards}" : sentence;
+    }
 
     /// <summary>Whether this outcome asks for the teacher's attention.</summary>
     /// <remarks>

@@ -313,23 +313,38 @@ gives a view its `XamlRoot` through `Loaded`.
 **Still owed** (each waits out something an event announces; inventoried for
 #1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
 
-- **WinUI's one ContentDialog slot**, six places: the guidance question's 2 s
-  timer and the quit question's 50 ms looks (`MainWindow.Guidance.cs`,
-  `MainWindow.xaml.cs`), a script's question (`TaskProgressView`, 200 ms and
-  500 ms), and the Section menu's dialog and the folder-problem dialog (150 ms
-  retries). One
-  "the slot is free" signal raised from every dialog's `Closed` would replace
-  them all; it needs the UI suites that stack dialogs.
+- **The Section menu's dialog** (`SectionVerbDialog.Show`, ten tries 150 ms
+  apart): the one dialog that has not joined the line below.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
   window's first `Activated` or `Loaded`. Every UI suite starts through them.
-- **Obsidian's processes ending** (`ObsidianProcesses.QuitAndWaitAsync`, 100 ms
-  within 3 s) and **a section's stop sweeps** (`PreviewStopper`, 120 ms within
-  20 s): the process's exit and the sweep's own task, with the same bounds.
-- **The course wizard's answer pump** (`NewCourseCreator.PumpAnswers`, 200 ms):
-  the transcript's change; its 600 ms settle is measured behaviour and stays.
 - **The sidebar's expansion timer** (`SidebarPane.ReassertExpansion`, 100 ms
   for about 2 s): each row's TreeView container being realised, which the
   TreeView announces, so the row can be set open then.
+
+**One line for a window's one dialog (#1022, #1126).** WinUI shows one
+ContentDialog in a window and throws for a second. A dialog that must not be
+lost because another is up goes through `DialogGate.InTurnAsync` (the line
+itself is `DialogLine`, in Core): first to wait, first shown, let in by the
+closing of the dialog before it. A turn lost to a dialog that opened in the
+same beat is kept, not counted as a try; one no longer wanted at its turn, or
+whose view or window has gone, is not shown. Refused with no dialog up, it is
+tried once more when the window has done what it already had to do, and is then
+the caller's to say. In the line: the guidance question, the quit question, a
+script's question, the report after a repair, the dialog of a share of unit
+plans. A window that closes empties its line. A script's question refused
+with no dialog up is asked again at the panel's next one-second tick, since
+nothing announces when it can be shown. The refusal of Preview Again is read
+again at its turn. The quit question reads the work under way again when its
+turn comes: with none left, Plantoir stays open and never quits unasked, since
+the teacher may just have agreed to a deploy in the dialog before it; a second
+press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
+and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
+Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
+
+**Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at
+most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
+3 s), and the course wizard's answers (the run's output; its 600 ms of quiet is
+measured behaviour and stays).
 
 Kept, with the reason: cadences that ARE the behaviour (the progress
 counter, output coalescing, the question's three seconds of silence,
@@ -913,8 +928,8 @@ needs a Netlify or Cloudflare destination with no saved credential, and answerin
 would reach that service; and in the same window only the in-app assistant changes
 the selection under an open dialog (a click on the sidebar is held by the modal
 dialog), which needs the local model. `QuestionAskersTests` pins the order instead. A view asking also waits
-while any other dialog is up in its window (`DialogGate.IsOpen`), asks again
-shortly if `ShowAsync` throws all the same, and a dialog whose question went away —
+while any other dialog is up in its window (`DialogGate.InTurnAsync`), keeps its
+turn if `ShowAsync` throws all the same, and a dialog whose question went away —
 the deploy cancelled from another window, or ended — is closed. A dialog
 that closes after its view left sends nothing, whichever button it reports
 (`QuestionAskers.WhatToDo`), so the left view and the new asker can never both reach
@@ -1048,7 +1063,7 @@ other programs' leases that name the section; the section's stamp;
 app's state folder). Nothing is remembered: `SidebarPane.RefreshRowMarks` reads
 it again at each notice `MainWindow` hears. So that another program's work can
 be told by section, a build, preview or publish lease of ours names its section
-on its sixth line; what a lease declines is still the whole course (#868).
+on its sixth line, and declines only work on that section (#868).
 
 The warning is shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
@@ -1084,17 +1099,32 @@ read `IsOffscreen`, not presence. The bar's own arrow keys change the tab
 (selection followed focus on the last run; one earlier run moved the focus
 only, so the UI test accepts either and says which).
 
-**Coverage, owed (#793).** The mac's section page gained a Coverage tab
-(Website | Coverage | Problems) in v2.0.0, and with it a change Windows owes
-here too: the mac now draws only the chosen tab's content, never one over
-another, because a layered tab left the preview able to take keys and browser
-commands. Windows' collapse of the covered layers already keeps them out of the
-Tab order and the UI Automation tree; whether its browser commands (Back,
-Forward, Reload) still reach the covered `WebView2` is the thing to check.
-Windows inherits the map itself from the shared Python. What it owes, case by
-case, is `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
-09's "A section's Coverage tab (#793)"; the work is the `windows` issue for
-#793.
+**Coverage (#811, the mac's #793).** The bar is Website | Coverage | Problems;
+`SectionProblems.TabsShown` is the one list. The rules and the state are in Core
+(`Models/CoverageTab.cs`, `Models/SectionCoverage.cs`), tested against every
+case of `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
+09's "A section's Coverage tab (#793)". The tab is `Views/CoverageTabView.cs`,
+its map in `GuardedSite` (the Planning tab's guarded view), and what the page
+does for it is `Views/SectionDetailView.Coverage.cs`. The mac draws only the
+chosen tab; Windows collapses the covered layers, which keeps them out of the
+Tab order, and Back, Forward and Reload ask `PreviewTakesCommands`, on the page
+and in the menu bar.
+
+Make the Map (Again) is `MakeTheMapAgain` → `SectionCoverage.MakeAgainAsync` →
+`RunTheAutomatedStart` with a `StartForTheMap`. Three things differ from the
+mac, where the start is synchronous. The start waits for old stops before it
+launches, so it asks `MayLaunch` straight before the launch: a page that left,
+or a quit that went ahead, meanwhile launches nothing. It keeps each refusal for
+the tab at the place its dialog would have shown it, a launcher that could not
+start included, rather than catching a dialog on its way. And the button is
+greyed, with the reason, for everything that would refuse the build, another
+program's preview or copy included. The build is settled by
+`NoteTheMapsBuildEnded` wherever the page's wait for its preview ends. While the
+tab shows, "the preview did not appear" and the folder that could not be opened
+wait (`alertsWait`) until the teacher leaves it; the one exception is
+`preview.ps1`'s two questions (a course code ending in zero, a section the
+settings do not list), which are input the build needs and are asked over the
+tab (Russell, 2026-11-13). The mac's `preview.sh` asks neither.
 
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the
@@ -1107,7 +1137,14 @@ table's column header, and a `ListView` exposes none; that is the limit). The
 tick rules are `TickTable`'s, called rather than copied (`TickTable.TickWithSpace`,
 `Status`, `ItemWithTheFocus`, extracted for this; the later-classes, Publish
 Pages… and Start of Year tables use the same three): Space on its way down, a
-held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. The
+held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. Each
+row is a `TickRow` (#777), a `ListViewItem` whose automation peer is also a
+toggle on the row's own box: Narrator reads an `ItemStatus` on arrival but said
+only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
+pattern of a list item that can be checked apart from being selected. The row
+raises the toggle state's property-changed event, once per change, and no
+notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
+kind, page title, what is wrong, path last. The
 builder was NOT generalised — this table's first column is a box with no title,
 its Problem cell carries a button and its headers sort — which is a deviation
 from the plan, made so the three existing tables' builder did not change. A
@@ -1193,15 +1230,15 @@ notification).
     is not told of `--state-dir`, so a redirected run hears it only on coming to the
     front.
 - **Preview** is greyed by it with "Available once deploy completed"
-  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
-  section of the course until a Windows lease names its sections (#868).
+  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on the
+  section the deploy's lease names, or on every section when it names none (#868).
 - **Deploy** is greyed by whatever would have its press refused (#828): another
-  program's build, deploy, preview or copy of the course (`DeployHolds.Of`, over the
+  program's build, deploy or preview of the section, or of the whole course, or a copy of it (`DeployHolds.Of`, over the
   press's own rule, `WorkLease.FirstInTheWay`). The watcher keeps the leases its last
   look read, off the window's thread, and `LeaseWatcher.HoldOn` answers from them, for
   the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
-  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
-  for the whole course until #868. This app's own assistant keeps "Available in a
+  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`, or
+  `helpForASection` when every lease in the way names the section (#868). This app's own assistant keeps "Available in a
   moment"; a copy being saved adds no reason. The pointer reaching the button, or a menu
   opening, has the leases looked at again. Every lease carries its holder's start on
   line 4 (`WorkLease.FirstFourLines`), so one left by a program that crashed does not
@@ -1529,43 +1566,65 @@ which a `'` in a course's name broke out of, and `wt -d "{path}"` split at a
 `;`. `OutsideTerminalTests` pins it for a folder named with `'`, `;`, `&` and a
 trailing `\`.
 
-### A third door, GitHub Copilot (#783, mac first, owed here)
+### A third door, GitHub Copilot (#783 on the mac, #884 here)
 
-The mac added Revise With ▸ GitHub Copilot…, Fix with GitHub Copilot… and
-Plan a Unit with GitHub Copilot… for v2.0.0, listed after Codex. The design,
-what was measured and what was rejected are in
-`10-local-ai-assistant.md` → "The third door: GitHub Copilot (#783)", and the
-data in `app-rules.json` → `outsideAgents.agents[copilot]`. What this side
-inherits by reading the contract: the arguments, the connection file's shape
-(`connectionFile`, with its 30-minute `timeout`), the titles, the
-`stoppedAtOnce` sentence, the identity rule's npm package name, the
-`fixWith.buttonCases`, `planAUnit.buttons`, `doorCourseHold` and `tabCases`
-entries, and the nine hold sentences in `assist-wording.json`, which since #783
-name the assistant holding the course through one `{assistant}` slot
-(`doorCourseHold.naming`). For that, every Windows door writes
-`PLANTOIR_DOOR_ASSISTANT` (its own key) in its server's environment — the
-Claude and Codex doors do since #884's first part (2026-11-13: the config's
-`env`, and a sixth `-c` pair; `AssistWorkspace.DoorAssistantVariable`), and
-`plantoir-mcp` does not read it yet — and `plantoir-mcp` owes the key as its `assist` lease's fifth line
-(`file-formats.json` → `workLease.lines`), writing line 4 first (the start, or
-an empty line): its assist lease has those four lines since #828, so the key
-follows them (`workLease.bodyCases`); until then a Windows hold names
-none and the mac's sentences list all three, which is still true. (Windows
-keeps its older "Claude or Codex" words until then, held by name: see
-"After the mac's #783, #850 and #865" below.) What it owes, and the windows issue for #783 lists:
-a `CopilotLauncher` that writes `mcp-<CODE>-copilot.json` into Plantoir's data
-folder and starts `copilot.exe` by argument vector, or npm's `copilot.cmd`
-through `OutsideDoor.CmdArguments` (the `@` path's quoting measured per parse,
-and the longest `fixWith.greetingCases` line measured against cmd's 8,191);
-detection on PATH and in WinGet's links folder, `%APPDATA%\npm` and
-`~\.local\bin`, with Windows' own way of telling GitHub's `copilot` from
-another program of the same name; a third presence flag and the three places
-in the window, keyboard reachable with Narrator labels; and never ADDING
-`COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` to the child's
-environment, because Copilot signs in from any of them ahead of the
-teacher's stored sign-in. GitHub's install page says the Windows tool's
-shell needs PowerShell 6 or later; whether a handout can be made on a stock
-PowerShell 5.1 machine is a measurement owed here.
+Revise With ▸ GitHub Copilot…, Fix with GitHub Copilot… and Plan a Unit with
+GitHub Copilot…, each after Codex's. The design, what was measured on the mac
+and what was rejected are in `10-local-ai-assistant.md` → "The third door:
+GitHub Copilot (#783)", and the data in `app-rules.json` →
+`outsideAgents.agents[copilot]`.
+
+- **The door** is `CopilotLauncher`: it writes `mcp-<CODE>-copilot.json` in
+  Plantoir's data folder and starts Copilot through `OutsideDoor`, an `.exe`
+  directly and npm's `copilot.cmd` through cmd. The `@` in front of the file's
+  path needs no quoting of its own (measured 2026-12-23), and the longest
+  greeting is about 470 characters under cmd's limit.
+- **Only GitHub's own program is offered** (`CopilotIdentity`;
+  `identity.onWindows`). A `copilot.exe` must have a valid signature whose
+  certificate names the organisation "GitHub, Inc."; the issuer and the
+  thumbprint are never compared, because the certificates are Microsoft's
+  short-lived ones and change with each release. A `copilot.cmd` cannot be
+  signed, so its text must start npm's `@github/copilot` package. Any other
+  `copilot` is passed over and the search goes on. Checking a signature reads
+  the whole program, so a program found to be GitHub's is remembered by path,
+  length and time of writing, and a menu asks `OutsideAssistantPresence`, never
+  the launcher. A press starts the last search's answer while that program is
+  unchanged, and looks again off the interface thread (`OpenAsync`,
+  `FitsAsync`). Windows may fetch a root certificate the PC lacks
+  while it checks (`VerifyFlags`): kept from it, that PC would not be offered
+  GitHub's own Copilot.
+- **Where it looks**: PATH, then winget's own Links folder (a Plantoir already
+  running does not see the PATH winget changed), `%APPDATA%\npm`, `~\.local\bin`.
+- **Stopped as soon as it started** (`stoppedAtOnce`): a `copilot.exe`'s window
+  closes with it, so the sentence cannot be printed there as the mac prints it.
+  `OutsideDoor.StartAndTell` returns at once and watches for the contract's ten
+  seconds without holding the window; a failure in that time is an alert.
+  Ctrl+C and closing the window are not failures. Through `copilot.cmd` the
+  window is cmd's and stays open with Copilot's own message, and nothing here
+  can see that the program in it stopped, so no sentence is added.
+- **No GitHub token is ever added** to its environment: Copilot signs in from
+  `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` ahead of the teacher's
+  own sign-in.
+- **PowerShell**: Copilot uses PowerShell 7 when it is there and Windows
+  PowerShell 5.1 otherwise, by its own text (1.0.129). A signed-in handout made
+  by Copilot is still to be seen on the PC.
+
+**Naming the assistant at work.** Line 4 of a lease is written before line 5,
+always: a key on line 4 is read as the owner's start, which no live process has,
+so the hold would read as gone and two assistants could change one course at
+once. `plantoir-mcp` reads `PLANTOIR_DOOR_COURSE` and `PLANTOIR_DOOR_ASSISTANT`
+once, at its start, and `AssistWorkspace.HoldForTheConversation` takes the
+`assist` lease with the door's key; `WorkLease` writes the key only on an
+`assist` lease, after `FirstFourLines`, and only when a door has it.
+`WorkLease.ReadAssistant` reads the fifth line by its index, and
+`OutsideAssistantNaming.Named` turns the keys of the live holds into the name in
+the nine sentences and the trail line (`doorCourseHold.naming`): one name,
+several joined with "or", or all three when any hold names none, which is what
+an older Plantoir's hold gives. `CourseActivity.RevisingAssistant` leaves out
+this app's own window servers, which keep the window's words. A kept backup is
+named by the session that made it (`BackupsOfSessions.AssistantNamed`).
+`OutsideAssistantNaming` is a class of its own because every member of
+`AssistWording` must be a contract key.
 
 ---
 
@@ -2341,7 +2400,7 @@ matter and is not changed here.
 
 **#953**
 
-On Windows a rename onto a file another program has open without delete sharing is refused (access denied); with no sharing at all a read is refused too (a sharing violation). `HeldFiles` is the one place that asks again: a sharing or lock violation, or an access-denied rename whose target (or temporary) cannot be opened for delete access with full sharing because of a sharing violation, is a hold; anything else (a deny rule, a read-only file, a reference lock) is a permission and is said at once, never retried. The bound is the one already accepted (`ObsidianFigureAddOns.Retrying`), not tuned. The guidance notice keeps the contract's `couldNotWrite` with the system's own sentence for the hold, and the file is named on the trail line. A refused read is its own answer, never "empty", and nothing that follows it writes.
+On Windows a rename onto a file another program has open without delete sharing is refused (access denied); with no sharing at all a read is refused too (a sharing violation). `HeldFiles` is the one place that asks again: a sharing or lock violation, or an access-denied rename whose target (or temporary) cannot be opened for delete access with full sharing because of a sharing violation, is a hold; anything else (a deny rule, a read-only file, a reference lock) is a permission and is said at once, never retried. The bound is the one already accepted (50, 100, 200 and 400 ms), not tuned, and since #1037 it is the only one: every rename that replaces a file goes through `HeldFiles.Replace` or `HeldFiles.WhileHeld` (which keeps the system's own refusal), a removal through `HeldFiles.RemoveAskingAgain`, and `HeldFilesEverywhereTests` names the few that do not, each with its reason. The guidance notice keeps the contract's `couldNotWrite` with the system's own sentence for the hold, and the file is named on the trail line. A refused read is its own answer, never "empty", and nothing that follows it writes. That holds for `settings.json`, the deploys already seen, the answers to a section's problems, Obsidian's `app.json`, the classes kept at Deploy and the shared Media store's own record (#1037): what changes after a refused read is held until Plantoir quits, and the file keeps what it had.
 
 **#874**
 
@@ -2758,6 +2817,7 @@ lease's fifth line carries, and Windows writes four (#884 item 7, with
 hold names none, and the contract's `anyAssistant` for that is "Claude, Codex
 or GitHub Copilot": a sentence naming a door a Windows teacher cannot open.
 The older "Claude or Codex" is the true sentence on Windows until #884 lands.
+(All ten closed on 2026-12-24, #884 piece 3f-2: see "A third door, GitHub Copilot".)
 
 **Four new areas** in `NamedGapLedger.cs`, each in an existing shape:
 
@@ -2814,10 +2874,8 @@ two sections above: nothing a teacher sees today differs, and every red is
 held by name against the open `windows` issue that builds it.
 
 **Held, 11 entries, all v2.0.0.** #868 (1): `wording.sectionIsBeingBuiltElsewhere`
-(`AssistWordingKeys`), the sentence for a hold on ONE section, which no
-Windows lease can be until #868 writes and reads the sixth line. It is held
-rather than added as an unused constant, so nothing the built-in assistant
-is shown changes and no member exists that nothing says. #903 (10): the nine
+(`AssistWordingKeys`), the sentence for a hold on ONE section, until #868's
+last piece (4c-3) asked by section and said it. #903 (10): the nine
 `outside assistant …` set-up events (`ActivityTrailEvents`) and the quit
 case "an outside assistant is being set up" (`QuitCases`, new).
 
@@ -2888,12 +2946,9 @@ as gone, as a three-line one does. So a live hold is never read as gone and
 a hold on section 2 is never read as free for section 2. (A mac and a
 Windows program never share leases anyway: liveness asks this machine's
 process table.) Pinned by
-`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays`,
-which runs the 14 `workLeases.declining.sections.cases` through
-`FirstInTheWay` with each lease's sections left unread: every case the
-contract declines must be declined here, and every case it allows is
-declined here too (the course-wide hold). The day #868 narrows a hold to its
-section that second half fails, saying to walk the cases exactly instead.
+`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_...` until #868, when
+`EverySectionCaseIsDecidedAsTheContractSays` took its place: the 14
+`workLeases.declining.sections.cases`, each decided exactly.
 
 **Not red, so nothing held.** #839's Help: `help/tests/test_*.py` were not
 discovered by `PythonToolchainTests` when this was written (it found
@@ -2902,7 +2957,7 @@ piece (886a) wires them in: "Plantoir Help on Windows" at the end of this
 page.
 #902's Planning tab sentences carry `{machine}` as Windows' Planning tab
 already says them. #835's `returningToASectionMidDeploy.heldElsewhere`
-cases and `helpForASection` have no Windows reader yet (#868 owes them).
+cases and `helpForASection` got their Windows reader with #828 and #868.
 
 ### After the mac's #897 C and #785a: held by name a third time (#911, #912, 2026-11-14)
 
@@ -3954,7 +4009,7 @@ Check the five things nothing pins:
    `QuestionParser.SeparateDefaultAnswer`.
 3. **Cancel cancels**, and does not hang. The run should end as cancelled
    rather than sit waiting on a question nobody can answer.
-4. "Save and Continue" sends what you typed: the site Netlify creates carries
+4. "Continue" sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
 5. The breadcrumb trail records the ask — `asked for a publishing credential`,
    with the field named.
@@ -4188,17 +4243,14 @@ The guidance-skill pins (`mustSay`, `held`, `starterMacros`, `hintsStarter`, `of
   `askTitle`, `askFound` as the explanation under it, `askWhat`,
   `askYoursStays`, an Expander (`showWhatIsAdded`) over a read-only
   monospace box with the section; Add is the default (Enter), Not Now the
-  close button (Escape). ONE dialog per window: it is asked only when
-  `DialogGate.IsOpen` says none is up, and tried again on activation and
-  every 2 s while a file waits. **The quit question takes it DOWN first**
+  close button (Escape). ONE dialog per window: it waits its turn
+  (`DialogGate.InTurnAsync`), and is asked for again on activation. **The quit question takes it DOWN first**
   (WinUI throws on a second ContentDialog — plan review M8), and a question
   taken down that way, or by the window closing, is PUT BACK unanswered:
   closing a window is not a Not Now. From just before the quit question is
-  put up until it closes, the question taken down STAYS down and the re-ask
-  is the 2 s timer's (the batch 5B review's H-1: putting it back raised
-  `GuidanceChanged`, the question came back inside the quit question's
-  50 ms waits, the quit question's `ShowAsync` threw, and the close did
-  nothing). A question up at launch also makes `UpdatePrompts` and the
+  put up until it closes, the question taken down STAYS down, and Keep
+  Working asks it again (the batch 5B review's H-1: it once came back before
+  the quit question, whose `ShowAsync` threw, and the close did nothing). A question up at launch also makes `UpdatePrompts` and the
   assistant's later-classes question hold back, through the `DialogGate`
   check each already makes. A later pass that succeeds clears the notice an
   earlier failure left, as the mac's `applyGuidance` does, and the bundled
@@ -4434,7 +4486,7 @@ Canvas is white; both clear 3:1 by a wide margin.
 
 ### Placeholder-only boxes (#1020)
 
-A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and Cloudflare Account ID were named before.
+A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and the Account ID in Settings were named before.
 
 MEASURED, VM `Windows 11 B`, 2026-11-20: on the base commit, the sidebar filter (`PlaceholderText="Filter"`, no Name) already read as "Filter" through UI Automation, so WinUI's TextBox hands its placeholder text over as the automation Name when nothing else names it. The fault on Windows is therefore sharpest where the placeholder is an example rather than a name ("e.g. ICS3U", a Google Sheets address, "For example: This site is licensed…", "If you're asked a question, type your answer here…"), which were read out as the box's name: with the names taken out and the ids kept, Course Settings' footer box read as "For example: This site is licensed under <a href="…">CC BY 4.0</a>." Naming every box keeps the two apps saying the same words and does not depend on that fallback.
 
@@ -7249,9 +7301,9 @@ in the menu bar and left out of the row's own menu.
   one under the pointer. A menu with nothing left stays greyed, not an empty
   box. The items are ruled by `SubjectMenuRules` for that row
   (`ReadsTheRuleWhileOpen`), and no grey line gives a reason.
-- **`SectionIsBeingDeployed` is course-wide for another program.** A lease here
-  names no section, and a build would be declined for the whole course, so
-  Rebuild Preview waits as the Preview button does.
+- **`SectionIsBeingDeployed` asks another program's lease by section** (#868),
+  so Rebuild Preview waits as the Preview button does; a lease that names no
+  section holds every one.
 - **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
   list from the disk, and the menus are ruled often.
 - **F2 opens Rename Group… on a selected group** (ruling 213.8). One key cannot
@@ -7633,7 +7685,8 @@ contract now carries, all as data: the way back keeps `course_config.json`
 aside over a mix (the fault cases' `settingsInTheCourse`); the third refusal
 counts every record but the asking restore's own, which Windows' door must
 be tested end to end to catch (the mac's `WholeCourseRestoreDoorTests`); a
-record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`;
+record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`
+(tidied up at the press first since #1163, `RestoreSettle.TidyAnEarlierRestore`);
 and the trail event `course restore left as it was`. One sentence differs by
 platform: `wording.unlockIt` is the placeholder `{unlockInTheFileManager}`,
 filled from `placeholders.unlockInTheFileManager.windows`, a draft for the
@@ -13591,9 +13644,13 @@ nothing false is said). And because Obsidian started by a link does NOT bring
 back the other vaults (measured: closing windows one by one unmarks all but
 the last), registration now notes the vaults open BEFORE quitting and reopens
 them after registering, this course last — the add-ons route's own reopen.
-The rename path's reason for not reopening Obsidian afterwards (the vault to
-reopen is in the folder just left) is unchanged and still holds; and the
-rename now checks too: if Obsidian is still running after the quit, the
+Since #1166 (ruling 211.16) the rename asks only when the course's folder is
+an open vault or holds one (`RenameCourseObsidianQuestion`;
+`course-management.json` → `renamingWhileOpenInObsidian`), and every vault that
+was open opens again, the course's own last and at its new place; a rename that
+failed, or a working folder changed meanwhile, opens them where they were. With
+Obsidian running and the course not open in it nothing is asked and Obsidian's
+list is not written. The rename checks too: if Obsidian is still running after the quit, the
 folder is not moved and nothing is registered, and the teacher is told "{code}
 was not renamed, because Obsidian is still open. Close Obsidian, then rename
 the course again." (an inline sentence, like the rename's other words, which
@@ -14657,11 +14714,15 @@ page's text is not.
   (Inno's own source, `Setup.WizardForm.pas`; its help: under `/SILENT` "the
   wizard and the background window are not displayed"). So Plantoir's own
   update, which runs the installer `/VERYSILENT /PLANTOIRUPDATE=1`, never
-  shows it. **A teacher already on 1.x is updated to 2.0.0 silently and is
-  not asked** (Russell, 2026-11-19, ruling 5): no page and no prompt on an
-  update, then or later. A newer installer downloaded and run by hand is a
-  visible install, so it shows the page again and asks again; only the
-  update path skips it.
+  shows it: a teacher already on 1.x is updated to 2.0.0 silently, and
+  Plantoir's own step asks them the next time they open it (#1018, below;
+  Russell's ruling 116 of 2026-12-23, in place of ruling 5 of 2026-11-19,
+  which left them unasked). A newer installer downloaded and run by hand is a
+  visible install, so it shows the page again and asks again.
+- `CurStepChanged` writes the record that this Windows account agreed
+  (`%LOCALAPPDATA%\Plantoir\licence-agreed.txt`, #1018) once the files are
+  copied, only when the page was shown (`not WizardSilent`) and "I accept the
+  agreement" is chosen, so Plantoir's own step never asks that teacher.
 - `InitializeWizard` sets `WizardForm.LicenseNotAcceptedRadio.Checked :=
   False` (and the accept radio too, for symmetry). Inno opens the page with
   "I do not accept the agreement" checked; Microsoft's Windows desktop UX
@@ -14911,8 +14972,52 @@ It inherits the root `LICENSE` (its Info.plist already says "MIT License").
 **The indemnity.** The Community terms also ask the distributor to
 "indemnify, defend, and hold harmless Microsoft" against claims about the
 program; that is Russell's own undertaking as the licence holder, recorded
-on #1010 to be confirmed with him before the v2.0.0 Windows release, and
+on #1010, accepted by him on 2026-12-23 (ruling 115 on #1018), and
 nothing in the installer or the app carries it.
+
+## The Licence Agreement step in the app (#1018)
+
+Written 2026-12-24 for [#1018](https://github.com/russellgordon/plantoir/issues/1018).
+The installer's page (above) cannot ask a teacher who unzips the portable
+copy, one whose Plantoir 1.x updated itself, or one whose Windows account is
+not the one that ran the installer. Russell ruled "Ask them to agree" (116)
+and accepted the drawings (127, prototype page four, section J). The words,
+the record and the cases are `contracts/toolchain.json` →
+`windowsNodeVcRuntime.agreeing`.
+
+**What a teacher sees.** Before any other window: the title, the installer's
+sentence with "before using Plantoir", the Microsoft part of the installer's
+page word for word, the two choices with neither made, Quit Plantoir, and
+Continue, greyed until "I accept the agreement" is chosen, and then the
+default button: Enter presses it, unless Quit Plantoir has the focus. Continue
+opens Plantoir as any launch does. Quit Plantoir, or closing the window, quits;
+nothing has been opened, and the step is there again next time.
+
+**How it is built.** `Plantoir.Core/Models/LicenceAgreement.cs` holds the
+rule, the words and the record; `Plantoir/Views/LicenceAgreementWindow.cs`
+the window. `App.OnLaunched` asks after the settings are read and before
+Undo's recovery, which may put a folder's files right; the rest of a launch
+is `App.OpenPlantoir`, which runs from Continue. The step stays open, hidden,
+until the first window is up, because the app ends with its last window.
+The notification's click handler is registered before the step, and a click
+(the one that started Plantoir included) is kept until the windows are open.
+The step's window hears the end of a session (`SessionEnding.Watch`), so a
+sign-out over it leaves the trail's "Plantoir closed" and is not read as a
+crash. The trail has one line, `licence agreement answered`.
+
+**What never waits on it.** A deploy set for later (`Program.Main` runs it
+and leaves before the app is made; drawing 42), `plantoir-mcp`, which has no
+window, and a marketing scene.
+
+**The record** is a file of its own, not a member of `settings.json`, because
+the installer writes it too. It holds the date of the terms agreed to, which
+is not compared: a later update never asks again.
+
+**Tests.** `LicenceAgreementTests` (the contract's cases and words, the
+order in `App.xaml.cs`), `InstallerLicencePageTests.AgreeingOnThePageIsRecordedForPlantoir`,
+and `LicenceAgreementUiTests` through the real window. `DrivenApp` writes the
+record for every other window test, whose state folder is a teacher who never
+agreed.
 
 ## Open in Obsidian opens the page the preview shows on Windows (#681, the mac's #518)
 
@@ -15102,7 +15207,7 @@ Obsidian was handed anything says nothing was opened (#698)"
   `DialogGate.IsOpen`): WinUI shows one ContentDialog at a time, and a second
   `ShowAsync` throws — which `ShowDialogSafelyAsync` turns into a silent Not
   Now. So the press answers `WaitingForAnAnswer` at once and runs only once
-  that dialog has closed (looked at every 300 ms on the interface thread), so
+  that dialog has closed (`DialogGate.WhenFreeAsync`, woken by its closing), so
   `wording.obsidianOpensAfterTheQuestion` is true. No trail line until the
   press actually runs. Director's ruling, 2026-10-28. The order is
   `AssistantsObsidianPress.RunAsync` (Plantoir.Core, so it is tested without a
@@ -15726,7 +15831,8 @@ the harness's logs show the order). Then:
 
 | Found under `{app}` | Updater (`/PLANTOIRUPDATE=1`) | Hand-run |
 |---|---|---|
-| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`) | ended |
+| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`), once nothing else is working (#781) | the same, and only at `ssInstall`, when the copying is about to begin |
+| what only waits for that server: its `build_site.py` python, its launcher, anything they started (#781, found by who started whom) | goes by itself once the server is ended | not asked about, and left open with the preview |
 | `llama-server.exe` | ended (the app that started it has quit) | left to the `taskkill` at `ssInstall`, as before |
 | `plantoir-mcp.exe` | **refused at once**, as `InitializeSetup` already refuses (one may be publishing in a folder the app never opened, and it serves for days) | left to the `taskkill` at `ssInstall`, as before |
 | `Plantoir.exe` | waited for when there at the first look (the app still quitting) or a scheduled run; **one opened after the first look refuses at once** | waited for only with `--run-scheduled-deploy`; a window is Restart Manager's to close, as before |
@@ -15744,6 +15850,49 @@ The second look, at `ssInstall`, refuses by `Abort`: exit **3** (measured on the
 The look repeats every second, so what was ended is seen gone and work that
 STARTS during the wait (a scheduled deploy firing) is seen and waited for too.
 
+**A preview is kept until the copying is about to begin (#781).**
+`PrepareToInstall` runs before Restart Manager's page, where the teacher can
+still Cancel, so it only looks. The preview is ended by the look at `ssInstall`,
+and there only when no work is left: the Retry/Cancel box, at either look, adds
+"A preview that is open will be closed." when one is open, and its Cancel leaves
+the preview serving. An update waits the same way: Install Later, the end of the
+ten minutes and a refusal on sight all leave the preview open, and it is ended
+only at a look that finds no other work. To do that the look must tell a preview's python from a
+build's, so it reads each process's parent (`RwParentOf`,
+`NtQueryInformationProcess(ProcessBasicInformation)`) and `RwFindPreviews`
+follows it from the server up to a `build_site.py` python and a `preview.ps1`
+launcher, and down to whatever those started. #700 rejected reading parents as
+too much trust in a process tree, and it can be wrong in two ways. A parent or a
+start time that cannot be read leaves the process counted as work, which waits
+and ends nothing. And Windows gives the id of a program that has gone to a new
+one in time, so an id alone could make a running deploy look like part of a
+preview, and it would not be waited for: a parent must therefore also have
+started before its child (`GetProcessTimes`, `RwStartedBy`). Still only the
+server itself is ever ended.
+
+**Install and Reopen shows that it is waiting (#781).** The app has quit and the
+install is `/VERYSILENT`, so up to ten minutes used to pass with nothing on the
+screen. After two seconds of work that is not the app itself quitting
+(`RunningWorkWindowAfterMs`), a small window titled "Plantoir" says "Plantoir
+will finish updating when the course it is building or deploying is done." Its
+one button, **Install Later**, refuses exactly as the time limit does: exit 7,
+nothing changed, marker `work`, the current version reopened and the update
+offered again. It is closed before any file is copied. The words, the button and
+the limits below are Russell's (2026-11-13, on #781); Windows only, since the
+mac's updater is Sparkle.
+- **Never at quit**: only with `/RELAUNCH=1`. A teacher who quit sees nothing.
+- **Never on top**: shown without taking the keyboard, then put directly behind
+  the window in use, with its own taskbar button. When only the desktop is in
+  use it stays in front of the desktop.
+- **No sound**, and no close box: closed, it would leave a wait nobody can see,
+  so Alt+F4 does nothing. Space and Enter press the button.
+- Between looks `RwWaitASecond` answers the window's messages as they arrive
+  (`MsgWaitForMultipleObjects`), so Install Later acts at once; `Sleep(1000)`
+  froze it. A window that cannot be made is logged and the wait goes on.
+- Rejected: `ShowModal` with a timer (it takes the keyboard when it opens).
+- It needs Inno Setup 6.6 or later (`CreateCustomForm` with its size); an older
+  one stops at a plain `#error`.
+
 **The hand-run wizard does not ask about a preview it has just closed.** For
 **5 s** after it ends something (`RunningWorkGraceAfterEndingMs`), the
 hand-run path looks again every second instead of showing the box; after
@@ -15756,10 +15905,9 @@ python left by itself 0.3 s later. The silent path never had this, because it
 already looks again before deciding anything (B2: nothing running 1.24 s after
 the ending). Five seconds is about four times the longest exit measured, and
 costs a teacher with a real build beside the preview only that delay before
-the same box. Rejected: not counting a preview server's PARENT as work — the
-parent is the same `python.exe` image as a deploy's, and telling them apart
-means reading a process tree the safe defaults above deliberately do not
-trust; a timer on what was ended is the smaller rule. The harness takes this
+the same box. Since #781 this is met only at `ssInstall`,
+the one place a hand-run install ends a preview; the parents that look reads
+(above) say nothing once the server they led to is gone, so the timer stays. The harness takes this
 path under `/VERYSILENT /SUPPRESSMSGBOXES` with one `#define`
 (`RunningWorkSilent=False`, never set by `installer.iss`), so the box answers
 its default, Cancel, unseen and unheard, and a box that would have been shown
@@ -15868,9 +16016,21 @@ event's `carries` in `shared-rules.json` was widened to say so. **From 1.9.3
 on the app also passes `/LOG=`** to `installer-<UTC time>.log` in its Logs
 folder, keeping that one and the one before (`AppUpdates.NextInstallerLog`);
 this helps updates FROM 1.9.3 only. The log holds paths and the image names
-it waited for, never a command line (a deploy's can name an account), and it
-is not in the problem report; if it ever joins it, `LogRedactor`'s rules
-apply.
+it waited for, never a command line (a deploy's can name an account).
+
+**The installer's log in a problem report (#781, Russell, 2026-11-13).** The
+report carries the newest one, only when it is under 30 days old, under its own
+file name, through `LogRedactor` as the trail goes, and lists it as "What the
+installer did the last time Plantoir was updated" (ruling 148) only when it is
+there. `InstallerLogForReport` counts what Inno writes once per file (a file
+entry that went as usual, a deletion) and writes "-- File entry -- (2,301)" in
+its place; an entry with any line that is not usual keeps all of them, the last
+deletion of a run is kept because a failure is the line after it, and a line it
+does not know is kept. A log alone does not make a report where there was
+nothing else to say. Windows only: the mac's updater is Sparkle.
+
+`installed-by-its-own-updater.txt` is in the same state folder as the other
+markers since #781, so a redirected copy finds its own.
 
 **What cannot be closed, and what is partly closed now.** The last look is at
 `ssInstall`, milliseconds before `[InstallDelete]`. Work that starts AFTER
@@ -16058,8 +16218,9 @@ it at every Windows cut. Results, this PC, 2026-11-12:
 | open-at-start | `Plantoir.exe` open and never quitting, `/RELAUNCH=1` | **7**, 21.1 s; no second copy started beside it; marker `work` |
 | scheduled-during-copy | a scheduled run of the harness's OWN `{app}\Plantoir.exe` started at `ssInstall`, standing down when it sees `installing.<pid>` | **0**, 2.6 s; it stood down at once, the copy completed |
 | scheduled-that-waits-breaks-it (must-fail) | the same run behaving as the first build did: WAITING while the marker is there | **5**, 6.6 s: the copy of `Plantoir.exe` met it "in use" four times, the hidden box defaulted to Abort, rollback (case B in miniature) |
-| hand-preview | the hand-run path (`RunningWorkSilent=False`), the serve shape with its python outliving the ended server by 2 s (`--linger-ms 2000`) | **0**, 3.5 s; no box asked; the python gone by itself; tree exactly version 2 |
-| hand-build-and-preview | the hand-run path, the same preview plus a build node that never ends | **7**, 6.1 s; the server ended, the box asked after the 5 s grace (Cancel, its suppressed default); the build untouched; tree byte-identical; marker `work` |
+| hand-preview | the hand-run path (`RunningWorkSilent=False`), the serve shape with its python outliving the ended server by 2 s (`--linger-ms 2000`) | **0**, 3.5 s; no box asked; the python gone by itself; tree exactly version 2. Since #781 the server is ended only after the first look (not yet run) |
+| hand-build-and-preview | the hand-run path, the same preview plus a build node that never ends | **7**, 6.1 s; the server ended, the box asked after the 5 s grace (Cancel, its suppressed default); the build untouched; tree byte-identical; marker `work`. Since #781 the box is asked at once, says the preview will be closed, and Cancel leaves it open (not yet run) |
+| hand-cancel-after-the-look, window-while-waiting, window-install-later, window-install-later-keeps-the-preview, window-not-for-quitting | #781's cases | written, not yet run |
 
 Every case also checks the markers: a refusal leaves `update-not-installed.txt`
 with its reason, a finished install leaves none, and no `installing.*` is ever
@@ -16574,8 +16735,7 @@ which is still open. The `windows` issue for #833 lists them.
 format, `outline.json`, the checks and the builder (`help/build_help.py`,
 standard library only, Python 3.9 syntax), owned by the Mac's #839 and
 explained in `help/README.md`. Windows' Help is built in pieces, in the order
-the v2.0.0 run's plan review set (its "amended split", which #886 records);
-886a is the only one landed.
+the v2.0.0 run's plan review set (its "amended split", which #886 records).
 
 ### 886a: the Help build and its tests work on Windows, and the suite runs them
 
@@ -16660,12 +16820,7 @@ already runs it on the real `help/` in the gate.
 
 ### What follows 886a, and what each waits for
 
-- **886b**, after the Mac's pages branch merged (it has, by 86ae77e53):
-  `--windows` and `--release-windows` in the shared builder, on the pages'
-  `{{machine}}` token; a token with no Windows column renders a visible
-  placeholder and is counted, never failed, so a Mac merge cannot red
-  Windows' build; `{{say:}}` fills `{machine}` and the word check reads the
-  rendered Windows HTML.
+- **886b** is built: the next section.
 - **886c**, after #790's 790b (`GuardedSite`, its proxied environment and
   the headless probe): the Help window, `Help.Open(pageId, from)`, Help ▸
   Plantoir Help and F1, the bundle target and its prerequisite, the trail
@@ -16676,6 +16831,45 @@ already runs it on the real `help/` in the gate.
 - **886e**: Help buttons on dialogs from the outline's `opensFrom`.
 - **886f**, last before the cut: Windows' own pictures at 200%, and Help's
   lines in the one Narrator sitting.
+
+### 886b: the Windows form of Help, carried beside Plantoir.exe
+
+`build_help.py --windows` writes every page in Windows' words
+(`help/README.md` → "The Windows form"), and `Plantoir.csproj` runs it with
+the runtime's own Python: `BuildPlantoirHelp` after a build, when Help's
+sources, the contracts or the mac's menu golden changed, into `$(TargetDir)Help`,
+and `PublishPlantoirHelp` after every publish, into the publish folder. The
+installer and the zip take that folder whole, so both carry it and
+`installer.iss` names no Help file. With no runtime fetched the build leaves
+it out, as it does the runtime, and `publish.ps1` refuses the bundle. Its
+`-Sign` first asks `--release-windows`, before the long build, so a signed
+release cannot carry a page with a missing name, a Mac word or a page still
+being written. The menu bar's paths and keys on the pages are held to
+`MainWindow.Menus.cs` and `SubjectMenuLayout` by `HelpMenuWordsTests`; a menu
+item renamed here is renamed in `help/menu-paths.json` in the same commit.
+A button, field or title a page names is held to the string that draws it
+(`help/controls.json` → `windows` → `file`), by every Help build and by
+`help/tests/test_windows_form.py`: one renamed here is renamed there too.
+Rejected: committing the built folder (it would go stale silently); building
+it only in `publish.ps1` (a developer's build would then have no Help to
+open); failing the app's build on a missing name (a page written on the mac
+would stop every Windows build).
+
+## How late a scheduled deploy may still run (#1172)
+
+Course Settings, at the end of Deploying, has the mac's
+`ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
+`wording.settingChoices`' words, its caption under it. It sets
+`CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
+page's autosave, so it is one Save Course Settings step for Edit > Undo.
+Nothing greys it, as on the mac. The New Course window does not have it: a
+course never deployed has nothing scheduled. The scheduled run already read
+the key at its moment (#239). Tests: `ScheduledDeployLatenessSettingTests`,
+`ScheduledDeployLatenessUiTests`.
+
+A control both apps have says the mac's words here too:
+`SameWordsAsTheMacTests` holds eight of them to `help/controls.json`, and All
+Backups' button to the contract.
 
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
@@ -18792,7 +18986,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 
 ### What Windows has built: W7b2-6, Show on Front Page as one step (#899, #949)
 
-- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its sentence, "The front page could not be saved, so it still shows {shown}.", is true: all or none). Another program's save in the same instant is `ShownOverAnotherChange` (#1068, below). A step the door left part way answers by what the page shows now: `Written` when it names the class, else `CouldNotSave`. Every other trail line is unchanged.
+- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its alert's "Still shows" is true: all or none). Another program's save in the same instant is `ShownOverAnotherChange` (#1068, below). A step the door left part way answers by what the page shows now: `Written` when it names the class, else `CouldNotSave`. Every other trail line is unchanged.
 - Today's in-memory undo (`UndoHistory`, Undo Last Change) was never told of this write and still is not: the step is made directly (`step.Make()`), not through `MakeTheUndoStep`, so Undo Last Change behaves as before.
 - Windows reads the page back only after a step left part way (the mac's `show` re-reads it after every write).
 
@@ -18803,7 +18997,15 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
   - A kept original equal to the page, or to what Plantoir read, is removed. Any other loses its Hidden attribute and is renamed `<name> (kept by Undo).md`, then `(kept by Undo) 2` and on, never over anything, with the "undo kept a page under a visible name" trail line first.
   - The step is closed `applied`: one step on Edit > Undo. `UndoActionStep.RaceLanding` says what was kept.
 - **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
+- **The likely cause** in that alert is `keptOnWindows.likelyCauseValue`, which names OneDrive; the mac's `wording.likelyCauseValue` names iCloud Drive (ruling 213.5).
 - **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
+- **Every other kept page** is too, since ruling 211.11 (`keptByUndoOffTheWebsite`, [05](05-build-pipeline.md)). The app's part is `KeptByUndoLeftOffReport`, read through `BuildMachineLines.Record`: the trail says how many the build left off, never which.
+
+### What Windows has built: the front page that could not be changed (#1068, ruling 213.6)
+
+- `class-planning.json` → `todaysClassOnTheFrontPage.whenItCouldNotBeSaved`: "The front page was not changed.", the page, what it still shows and the likely cause, with Try Again (the default) and Done (Escape). `TodaysClassOnTheFrontPage.ShowWithTryAgainAsync` holds the loop and `SectionDetailView` gives it one try (the busy checks and `ShowTodaysClass`, so each press writes its own trail line) and `ShowAlertAsync`. It ends before the preview's lease is taken, so a later try is still in time for that preview.
+- An alert that cannot be shown counts as Done.
+- `noLongerOffered` is an `AlertDescription` too, under the same title, with OK.
 
 ### What Windows has built: W7b2-7, a sheet's answer record as one step (#899, #949)
 
@@ -19345,6 +19547,14 @@ Notes: `windows-app/notes/949-e1-*.md`, `949-e1b-*`, `949-e1c-*`, `949-e1e-*`, `
 - **The words of 2026-12-17 (E3d).** Get Ready's finished text ends "To take this back, choose Edit > Undo. After that, the backup “…” is the way back."; Make Room no longer says it cannot be taken back; the later classes note is its first sentence alone; the problem report's list names the computer's own record of the crash. Each is held in the ledger until the mac's half (`2026-12-17-mac-words-approved.md`).
 - **Not under a dialog (E3b).** `ChooseEditItem` does nothing while a dialog is open (`DialogGate.IsOpen`); its keys already met `DialogGate.Holds` in `MainWindow.Invoke`. A text box in a dialog keeps its own Ctrl+Z.
 - **Cut, Copy and Paste (E3b, E3c).** Below a separator, with Ctrl+X, Ctrl+C, Ctrl+V shown and no accelerator registered (the box's own keys do the work). They act on the same box Undo does, greyed by `EditClipboardItems.Enabled` (no box; nothing selected; read-only; nothing to paste).
+
+## Restoring over what is there (#1162, #1163, the mac's)
+
+The account and the reasons are `09-mac-app.md`, "Restoring over what is
+there". Here `CourseRestorer.RestoreFromArchived` is the one door: it answers
+with the folder the course came back in and what was kept, and its callers
+select that and say it. `CourseActivity.ASectionWithoutItsCourse` and
+`RestoreFromArchivedWaits` grey Restore at every door.
 
 ## Removing and restoring ask nothing (#1002 a, the mac's)
 

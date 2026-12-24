@@ -902,7 +902,9 @@ enum CourseArchiver {
     /// The section's zip, recorded as a copy for exactly as long as it runs —
     /// ended BEFORE `beforeRemoving` asks whether the course is busy, or the
     /// removal would find its own copy in the way.
-    private static func archivingSection(
+    /// Also the copy made of the section that is there before an archived one
+    /// takes its place (#1162).
+    static func archivingSection(
         _ sectionNumber: Int,
         of course: Course,
         coursesDirectoryURL: URL

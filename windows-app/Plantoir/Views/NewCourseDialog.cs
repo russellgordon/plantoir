@@ -24,7 +24,6 @@ namespace Plantoir.Views;
 public sealed class NewCourseDialog : ContentDialog
 {
     public string? CreatedCourseCode { get; private set; }
-    public bool CreatedIsExample { get; private set; }
 
     private readonly MainWindow _window;
     private readonly NewCourseCreator _creator;
@@ -360,7 +359,8 @@ public sealed class NewCourseDialog : ContentDialog
         _structureLockedNote = FormBuilders.ExampleCaption(WizardWording.StructureFromExampleNote);
         _structureLockedNote.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(_structureLockedNote, "structureFromExampleNote");
-        _shortRow = FormBuilders.LabeledRow("Short label beside emoji (≤ 12 characters)", _shortBox);
+        _shortRow = FormBuilders.LabeledRow("Short label", _shortBox);
+        _shortRow.Children.Add(FormBuilders.ExampleCaption("Shown beside the emoji — 12 characters at most"));
         _shortRow.Visibility = Visibility.Collapsed;
 
         // Named for the UI suite, which is the only thing that reads these:
@@ -1140,7 +1140,7 @@ public sealed class NewCourseDialog : ContentDialog
             OffContent = "",
         };
         AutomationProperties.SetAutomationId(coverageNotesToggle, "curriculumCoverageNotesToggle");
-        var coverageNotesRow = FormBuilders.LabeledRow("Include explanations on Curriculum Coverage page", coverageNotesToggle);
+        var coverageNotesRow = FormBuilders.LabeledRow("Explain the map on the page", coverageNotesToggle);
         coverageNotesRow.Children.Add(FormBuilders.ExampleCaption(
             "Shows “What counts” and “Reading it honestly” sections on the page"));
         _curriculumBlock.Children.Add(coverageNotesRow);
@@ -1782,7 +1782,6 @@ public sealed class NewCourseDialog : ContentDialog
             return;
         }
         CreatedCourseCode = _creator.InstalledExampleCode;
-        CreatedIsExample = CreatedCourseCode is not null;
         FinishProgress();
     }
 

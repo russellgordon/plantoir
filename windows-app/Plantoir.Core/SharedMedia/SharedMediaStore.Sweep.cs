@@ -501,7 +501,14 @@ public sealed partial class SharedMediaStore
             }
         }
 
-        SweepRecord record = SweepRecord.Read(ReadBytesOrNull(SweepRecordPath));
+        // The sweep writes this record again whole, so one that is there and will not be
+        // read stops it (#1037): read as empty, it would forget the store is shared.
+        Plantoir.Core.Models.HeldFiles.FileBytes recordRead = Plantoir.Core.Models.HeldFiles.ReadBytes(SweepRecordPath);
+        if (recordRead.Outcome == Plantoir.Core.Models.HeldFiles.ReadOutcome.CouldNotReadNow)
+        {
+            throw new SweepGatherProblem(SweepRecordPath);
+        }
+        SweepRecord record = SweepRecord.Read(recordRead.Data);
         return new SharedMediaSweepRule.Inputs
         {
             StoreEntries = entries,

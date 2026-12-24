@@ -379,6 +379,62 @@ public sealed class ClassesDatedLaterAtDeployTests : IDisposable
     }
 
     /// <summary>
+    /// A hide that failed reads "cancelled", never "N hidden" (#1134, #533's
+    /// case): one of the two unticked classes is still published on the disk
+    /// after the hide, or the hide gave no answer at all. A hide that worked
+    /// has no such line, whatever the ticked classes show. MUST FAIL with a
+    /// class still visible not looked at, or a missing answer not looked at.
+    /// </summary>
+    [Fact]
+    public void AHideThatFailedIsWrittenAsCancelled()
+    {
+        Class("Unit 2, Day 5", Today.AddDays(3), published: true);
+        Class("Unit 2, Day 6", Today.AddDays(4), published: true);
+        Class("Unit 2, Day 7", Today.AddDays(5), published: true);
+        var flagged = ClassesDatedLater.FlaggedIn(TheCourse, 1, Today);
+        var (_, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, new[] { true, false, false });
+        Assert.Equal(new[] { "Unit 2, Day 6", "Unit 2, Day 7" }, hiding.Select(page => page.Title));
+        const string cancelled = "asked about classes dated after the next class at Deploy — 3 flagged, cancelled";
+
+        // The hide wrote one page and not the other.
+        Class("Unit 2, Day 6", Today.AddDays(4), published: false);
+        Assert.Equal(cancelled, ClassesDatedLater.LineWhenTheHideFailed(
+            "Deploy", flagged.Count, hiding, answered: true, ClassesDatedLater.ClassPages(TheCourse, 1)));
+
+        // Both are hidden now; the ticked class is still out, as asked.
+        Class("Unit 2, Day 7", Today.AddDays(5), published: false);
+        Assert.Null(ClassesDatedLater.LineWhenTheHideFailed(
+            "Deploy", flagged.Count, hiding, answered: true, ClassesDatedLater.ClassPages(TheCourse, 1)));
+
+        // No answer from the hide is a hide that failed.
+        Assert.Equal(cancelled, ClassesDatedLater.LineWhenTheHideFailed(
+            "Deploy", flagged.Count, hiding, answered: false, ClassesDatedLater.ClassPages(TheCourse, 1)));
+    }
+
+    /// <summary>
+    /// The window writes its answer's line only once the hide is known (#1134,
+    /// the mac's testTheAnswerIsWrittenOnceTheHideIsKnown): after the hide, the
+    /// failed hide's line and no deploy; only after that the line with the
+    /// counts. Read from the source, as the window cannot be built here. MUST
+    /// FAIL with the counts' line written before the hide.
+    /// </summary>
+    [Fact]
+    public void TheAnswerIsWrittenOnceTheHideIsKnown()
+    {
+        string body = MethodBody(ViewSource(Path.Combine("Views", "SectionDetailView.xaml.cs")),
+                                 "internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)");
+        int hide = body.IndexOf("await _window.HideClassesForTheDeploy(", StringComparison.Ordinal);
+        Assert.True(hide > 0, "the question hides nothing");
+        int judged = body.IndexOf("ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,", StringComparison.Ordinal);
+        int failed = body.IndexOf("ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed,", StringComparison.Ordinal);
+        int worked = body.IndexOf("ClassesDatedLater.AskedLine(", StringComparison.Ordinal);
+        Assert.True(judged > hide && failed > judged && worked > failed,
+            $"the line's order is wrong: hide {hide}, judged {judged}, failed {failed}, worked {worked}");
+        Assert.Contains("return LaterClassesAnswer.Cancelled;", body[failed..worked]);
+        Assert.Equal(worked, body.LastIndexOf("ClassesDatedLater.AskedLine(", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The window's question has ONE button beside Cancel — Deploy Ticked, the
     /// default — and its answer is <see cref="ClassesDatedLater.AnswerAtDeploy"/>
     /// of the boxes as ticked. Red on the code before #726 (Hide Ticked and

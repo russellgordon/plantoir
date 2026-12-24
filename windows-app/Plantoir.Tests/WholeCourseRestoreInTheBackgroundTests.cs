@@ -242,9 +242,10 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         string sidebar = Sidebar();
         int adds = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
         int removes = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
-        Assert.Equal(3, adds);
-        Assert.Equal(3, removes);
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
+        // Back Up Now, Restore Section N, the whole course, and Restore from Archive (#1162).
+        Assert.Equal(4, adds);
+        Assert.Equal(4, removes);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         Assert.Contains("SidebarPane.CopyMarkChanged += ActivityChanged;", window);
         Assert.Contains("SidebarPane.CopyMarkChanged += RestorePaneChanged;", window);
@@ -276,7 +277,10 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         Assert.Contains("(string title, string message) = RestoreWholeCourseWording.AlertForARefusedRestore(item.CourseCode, error);", body);
         Assert.Contains("await ShowError(title, message, waitForTheSlot: true);", body);
         var alerts = System.Text.RegularExpressions.Regex.Matches(body, @"ShowError\((?<arguments>[^;]*)\);");
-        Assert.Equal(2, alerts.Count);
+        Assert.Single(alerts);
+        // What was kept is said by the one route both restores share (#1163), which waits for the slot too.
+        Assert.Contains("await SayWhatARestoreKept(restored, item.CourseCode, askedIn);", body);
+        Assert.Contains("kept, waitForTheSlot: true, setAsideFolders: folders);", Sidebar());
         foreach (System.Text.RegularExpressions.Match alert in alerts)
             Assert.EndsWith("waitForTheSlot: true", alert.Groups["arguments"].Value);
     }

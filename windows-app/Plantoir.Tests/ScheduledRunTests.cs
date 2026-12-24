@@ -76,8 +76,8 @@ public class ScheduledRunTests : IDisposable
     [Fact]
     public void TheWindowSurvivesASaveOnWindows()
     {
-        // Preserved on write even though this app offers no control for it:
-        // losing it would silently reset a choice a teacher made on a Mac.
+        // Another setting's change leaves it alone: losing it would silently
+        // reset a choice the teacher made, here or on a Mac.
         string path = Path.Combine(_root, "course_config.json");
         File.WriteAllText(path, """{ "course_code": "ICS3U", "scheduled_deploy_may_run_late_days": 14 }""");
         var config = CourseConfiguration.FromBytes(File.ReadAllBytes(path));
@@ -478,6 +478,28 @@ public class ScheduledRunTests : IDisposable
             Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(TaskScheduling.JobPath(name), World(clock, ran)));
             Assert.Single(ran);
             Assert.Equal(new Clock().Now, clock.Now);   // not a single look again
+        }
+        finally { try { other.Kill(true); } catch { } }
+    }
+
+    /// <summary>#868: another program building and deploying Section 2 does not make Section 1's deploy wait; a lease that names Section 1 does.</summary>
+    [Theory]
+    [InlineData(2, ScheduledRun.Ending.Deployed)]
+    [InlineData(1, ScheduledRun.Ending.StoodDown)]
+    public void ADeploySetForLaterWaitsOnlyForWorkOnItsOwnSection(int held, ScheduledRun.Ending ends)
+    {
+        string folder = Folder();
+        var clock = new Clock();
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, clock.Now, "Netlify");
+        var ran = new List<string>();
+        using var other = StartALongRunningChild();
+        try
+        {
+            WriteLease(folder, "build", other, held);
+            WriteLease(folder, "publish", other, held);
+            Assert.Equal(ends, ScheduledRun.Execute(TaskScheduling.JobPath(name), World(clock, ran)));
+            Assert.Equal(ends == ScheduledRun.Ending.Deployed ? 1 : 0, ran.Count);
+            if (ends == ScheduledRun.Ending.Deployed) Assert.Equal(new Clock().Now, clock.Now);   // not a single look again
         }
         finally { try { other.Kill(true); } catch { } }
     }
@@ -969,11 +991,12 @@ public class ScheduledRunTests : IDisposable
     private static Process StartALongRunningChild() =>
         StrangerProcess.Start();
 
-    private static void WriteLease(string folder, string kind, Process owner)
+    private static void WriteLease(string folder, string kind, Process owner, int? section = null)
     {
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
         File.WriteAllText(Path.Combine(activity, $"ICS3U.{kind}.{owner.Id}.lease"),
-            $"{owner.Id}\n{owner.ProcessName}\n2026-10-01T10:29:00.0000000Z\n");
+            $"{owner.Id}\n{owner.ProcessName}\n2026-10-01T10:29:00.0000000Z\n"
+            + (section is null ? "" : $"\n\nsections {section}=2026-10-01T10:29:00.0000000Z\n"));
     }
 }

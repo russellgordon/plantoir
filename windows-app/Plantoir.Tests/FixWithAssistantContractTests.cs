@@ -43,16 +43,19 @@ public class FixWithAssistantContractTests
             row => rows.Single(r => r.Row.Id == row.Id).State == "fixedInTheSource"
                 ? SectionProblemsRules.RowState.FixedInTheSource : SectionProblemsRules.RowState.Current);
         var buttons = FixWithAssistant.Buttons(testCase["claudeInstalled"]!.GetValue<bool>(),
-            testCase["codexInstalled"]!.GetValue<bool>(), testCase["keptForReference"]!.GetValue<bool>(), handover);
+            testCase["codexInstalled"]!.GetValue<bool>(), testCase["copilotInstalled"]!.GetValue<bool>(),
+            testCase["keptForReference"]!.GetValue<bool>(), handover);
         var expect = testCase["expect"]!;
         Assert.Equal(expect["claudeShown"]!.GetValue<bool>(), buttons.ClaudeShown);
         Assert.Equal(expect["codexShown"]!.GetValue<bool>(), buttons.CodexShown);
+        Assert.Equal(expect["copilotShown"]!.GetValue<bool>(), buttons.CopilotShown);
         Assert.Equal(expect["enabled"]!.GetValue<bool>(), buttons.Enabled);
         // #990: each button separately, its assistant installed AND a row handed over.
         Assert.Equal(expect["claudeEnabled"]!.GetValue<bool>(), buttons.ClaudeEnabled);
         Assert.Equal(expect["codexEnabled"]!.GetValue<bool>(), buttons.CodexEnabled);
         Assert.Equal(expect["claudeEnabled"]!.GetValue<bool>(), buttons.CanPress(FixWithAssistant.Assistant.Claude));
         Assert.Equal(expect["codexEnabled"]!.GetValue<bool>(), buttons.CanPress(FixWithAssistant.Assistant.Codex));
+        Assert.Equal(expect["copilotEnabled"]!.GetValue<bool>(), buttons.CanPress(FixWithAssistant.Assistant.Copilot));
         // The help text says why a button cannot be pressed: not set up
         // outranks nothing ticked, and a button that can be pressed says nothing.
         bool claudeInstalled = testCase["claudeInstalled"]!.GetValue<bool>();
@@ -161,13 +164,16 @@ public class FixWithAssistantContractTests
     public void PiecesAndBoundsAreTheContracts()
     {
         var fixWith = FixWith();
-        // A door this app does not have yet (GitHub Copilot, #884) has no
+        // A door this app does not have yet (none since #884) has no
         // button here and is held open by name; the rest as before, in order.
         var held = NamedGapLedger.OutsideDoorsHeld(fixWith["buttons"]!.AsArray().Select(b => b!["key"]!.ToString()));
         var buttons = fixWith["buttons"]!.AsArray().Where(b => !held.Contains(b!["key"]!.ToString())).ToList();
-        Assert.Equal(new[] { "claude", "codex" }, buttons.Select(b => b!["key"]!.ToString()));
+        Assert.Equal(new[] { "claude", "codex", "copilot" }, buttons.Select(b => b!["key"]!.ToString()));
         Assert.Equal(FixWithAssistant.ClaudeButtonTitle, buttons[0]!["title"]!.ToString());
         Assert.Equal(FixWithAssistant.CodexButtonTitle, buttons[1]!["title"]!.ToString());
+        Assert.Equal(FixWithAssistant.CopilotButtonTitle, buttons[2]!["title"]!.ToString());
+        foreach (var assistant in Enum.GetValues<FixWithAssistant.Assistant>())
+            Assert.Equal(buttons[(int)assistant]!["title"]!.ToString(), FixWithAssistant.TitleOf(assistant));
         Assert.Equal(fixWith["notEnabledHelp"]!.ToString(), FixWithAssistant.NotEnabledHelp);
         AssertNotInstalledHelpIsTheContracts(fixWith["notInstalledHelp"]!.ToString());
 
@@ -210,6 +216,11 @@ public class FixWithAssistantContractTests
         Assert.Equal(codex["didNotOpenTitle"]!.ToString(), OutsideDoorWording.CodexDidNotOpenTitle);
         Assert.Equal(claude["couldNotStart"]!.ToString().Replace("{course}", "ICS3U"), OutsideDoorWording.ClaudeCouldNotStart("ICS3U"));
         Assert.Equal(codex["couldNotStart"]!.ToString().Replace("{course}", "ICS3U"), OutsideDoorWording.CodexCouldNotStart("ICS3U"));
+        var copilot = agents.Single(a => a!["key"]!.ToString() == "copilot")!;
+        Assert.Equal(copilot["didNotOpenTitle"]!.ToString(), OutsideDoorWording.DidNotOpenTitle(FixWithAssistant.Assistant.Copilot));
+        Assert.Equal(copilot["couldNotStart"]!.ToString().Replace("{course}", "ICS3U"),
+                     OutsideDoorWording.CouldNotStart(FixWithAssistant.Assistant.Copilot, "ICS3U"));
+        Assert.Equal(copilot["stoppedAtOnce"]!["sentence"]!.ToString(), OutsideDoorWording.CopilotStoppedAtOnce);
 
         // The How I Teach sentence inside the message is the door's own.
         Assert.Equal(ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["greetingHowITeachSentence"]!.ToString(),

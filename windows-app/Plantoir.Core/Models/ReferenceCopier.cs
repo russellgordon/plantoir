@@ -250,7 +250,8 @@ public static class ReferenceCopier
             foreach (string marker in Directory.GetFiles(directory).Where(f => SectionMarker.IsMatch(Path.GetFileName(f))))
             {
                 int section = int.Parse(Path.GetFileName(marker)["section".Length..^".json".Length]);
-                File.Move(marker, Path.Combine(directory, AssistWorkspace.ReleasedMarkerName(section, stamp)));
+                string released = Path.Combine(directory, AssistWorkspace.ReleasedMarkerName(section, stamp));
+                HeldFiles.WhileHeld(() => File.Move(marker, released), marker);
             }
             foreach (string waiting in Directory.GetFiles(directory).Where(f => NameForANewWebsite.IsMatch(Path.GetFileName(f))))
                 File.Delete(waiting);
@@ -264,7 +265,8 @@ public static class ReferenceCopier
     /// Makes Obsidian's reading view the vault's default
     /// (<c>defaultViewMode: "preview"</c> in <c>.obsidian/app.json</c>, every
     /// other key kept), so pages open rendered rather than ready to edit.
-    /// Best effort: a settings file that cannot be read is left alone, and a
+    /// Best effort: a settings file that cannot be read is left alone, one
+    /// Obsidian holds for a moment is asked for again (#1037), and a
     /// <c>.obsidian</c> that is a link is never written through.
     /// </summary>
     public static bool MakeReadingViewTheDefault(string courseFolder)
@@ -275,16 +277,17 @@ public static class ReferenceCopier
             if (Directory.Exists(obsidian) && new DirectoryInfo(obsidian).Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
             string settings = Path.Combine(obsidian, "app.json");
             JObject values = new();
-            if (File.Exists(settings))
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(settings);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) return false;
+            if (read.Outcome == HeldFiles.ReadOutcome.Read)
             {
-                if (JToken.Parse(File.ReadAllText(settings)) is not JObject existing) return false;
+                if (JToken.Parse(HeldFiles.TextOf(read.Data!)) is not JObject existing) return false;
                 values = existing;
             }
             if ((string?)values[ReadingViewKey] == ReadingView) return true;
             values[ReadingViewKey] = ReadingView;
             Directory.CreateDirectory(obsidian);
-            File.WriteAllText(settings + ".tmp", values.ToString(Formatting.Indented));
-            File.Move(settings + ".tmp", settings, overwrite: true);
+            AgentGuidance.WriteAtomically(settings, values.ToString(Formatting.Indented));
             return true;
         }
         catch { return false; }

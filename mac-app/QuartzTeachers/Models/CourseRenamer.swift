@@ -480,7 +480,7 @@ enum CourseRenamer {
     static func obsidianQuestion(openVaultCount: Int) -> String {
         let ending: String = openVaultCount > 1 ? "open your vaults again" : "open it again"
         return """
-            Renaming moves this course's folder, and Obsidian would keep showing files that are no longer there.
+            Renaming moves this course’s folder, and Obsidian would keep showing files that are no longer there.
 
             Plantoir can close Obsidian, rename the course, and \(ending).
             """

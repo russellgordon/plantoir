@@ -175,10 +175,12 @@ struct FactsQuestionSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("\(identifier)Title")
-                    Text(question.message)
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("\(identifier)Message")
+                    if !question.message.isEmpty {
+                        Text(question.message)
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("\(identifier)Message")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

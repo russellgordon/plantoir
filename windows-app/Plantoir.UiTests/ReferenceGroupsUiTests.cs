@@ -116,6 +116,28 @@ public class ReferenceGroupsUiTests
     private static bool ShowsNothingSelected(DrivenApp app) =>
         app.Window.FindFirstDescendant(cf => cf.ByName("Select a Course or Section")) is not null;
 
+    /// <summary>
+    /// A real click on a row that is not the selected one, and what it does: the row is selected
+    /// and has the keyboard. A key typed before that goes to the row that had it, and the click
+    /// then lands after the key (the pointer and the keyboard reach the window by different ways).
+    /// </summary>
+    private static void SelectTheRow(DrivenApp app, string automationId, string what)
+    {
+        app.ClickMiddleOf(app.Find(automationId, what));
+        Assert.True(Becomes(() => app.FindOrNull(automationId, TimeSpan.Zero)?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true),
+                    $"a click on {what} did not select it");
+        Assert.True(Becomes(() => app.FindOrNull(automationId, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true),
+                    $"{what} was clicked and selected but does not have the keyboard");
+    }
+
+    /// <summary>Whether the course's row is drawn under the group's: the rows of the sidebar are one flat list to UI Automation, never one inside another.</summary>
+    private static bool IsDrawnUnder(DrivenApp app, string course, string group)
+    {
+        AutomationElement? above = app.FindOrNull(group, TimeSpan.Zero), below = app.FindOrNull(course, TimeSpan.Zero);
+        return above is not null && below is not null
+               && below.Properties.BoundingRectangle.ValueOrDefault.Top > above.Properties.BoundingRectangle.ValueOrDefault.Top;
+    }
+
     private static void Undo(DrivenApp app) => EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
 
     [UiFact]
@@ -160,13 +182,16 @@ public class ReferenceGroupsUiTests
         Assert.Equal(["courseRenameGroup", "courseRemoveGroup"], LiveInTheCourseMenu(app, GroupAndCourseItems));
 
         // The arrow keys: up from the group is a course (or its section), never the group still.
-        app.ClickMiddleOf(app.Find(group, "the group's row"));
+        // The course first, so that the click on the group is seen to land before the key is typed.
+        SelectTheRow(app, course, "the course's row");
+        SelectTheRow(app, group, "the group's row");
         Keyboard.Type(VirtualKeyShort.UP);
         Assert.True(Becomes(() => !ShowsNothingSelected(app)), "the arrow key moved the highlight and not the selection");
         Assert.DoesNotContain("courseRemoveGroup", LiveInTheCourseMenu(app, GroupAndCourseItems));
 
         // A right-click on the group while a course is selected acts on the group.
-        app.ClickMiddleOf(app.Find(course, "a course's row"));
+        SelectTheRow(app, group, "the group's row");
+        SelectTheRow(app, course, "the course's row");
         Assert.Equal(["courseSetSchoolYear", "courseMoveToGroup", "courseBackUpNow", "courseRemoveCourse"], LiveInTheCourseMenu(app, GroupAndCourseItems));
         app.PressRowMenuItem(group, Said("renameGroupMenuItem"));
         NameIt(app, "Shared with me");
@@ -208,9 +233,10 @@ public class ReferenceGroupsUiTests
         Assert.Equal(aCourses, LiveInTheCourseMenu(app, GroupAndCourseItems));
 
         // Home is the first heading, "Courses & Clubs".
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U-2025", "a course's row"));
+        // From the other course's row, so that the click is seen to land before the key is typed.
+        SelectTheRow(app, "sidebar-MPM2D-2025", "the other course's row");
         Keyboard.Type(VirtualKeyShort.HOME);
-        Assert.True(Becomes(() => !app.Find("sidebar-ICS3U-2025", "a course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault),
+        Assert.True(Becomes(() => !app.Find("sidebar-MPM2D-2025", "the other course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault),
                     "Home did not move the highlight to the first heading");
         Assert.False(ShowsNothingSelected(app), "a heading reached with the keyboard closed the open page");
         Assert.Empty(LiveInTheCourseMenu(app, GroupAndCourseItems));
@@ -222,7 +248,7 @@ public class ReferenceGroupsUiTests
     {
         using var app = new DrivenApp(WriteCourses);
         string id = MakeAGroup(app, "From colleagues");
-        app.ClickMiddleOf(app.Find("referenceGroup-" + id, "the group's row"));
+        SelectTheRow(app, "referenceGroup-" + id, "the group's row");
         Keyboard.Type(VirtualKeyShort.DELETE);
         Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromMilliseconds(400)) is null, seconds: 60), "Delete did not remove the group");
         Assert.Null(app.OpenDialog());
@@ -266,12 +292,17 @@ public class ReferenceGroupsUiTests
     {
         using var app = new DrivenApp(WriteCourses);
         string id = MakeAGroup(app, "From colleagues");
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.Zero) is not null), "the group was not drawn");
+        Assert.False(IsDrawnUnder(app, "sidebar-ICS3U-2025", "referenceGroup-" + id), "the course is under the group before it is moved");
         app.RightClickMiddleOf(app.Find("sidebar-ICS3U-2025", "the course's row"));
         AutomationElement move = OpenItem(app, Said("moveToGroupMenuItem"));
         move.Patterns.ExpandCollapse.Pattern.Expand();
-        FlaUI.Core.Input.Mouse.Click(DrivenApp.MiddleOf(OpenItem(app, "From colleagues")));
+        // Pressed through its own pattern: a click by the mouse can land while the submenu is still opening.
+        AutomationElement toTheGroup = OpenItem(app, "From colleagues");
+        if (toTheGroup.Patterns.Toggle.IsSupported) toTheGroup.Patterns.Toggle.Pattern.Toggle();
+        else DrivenApp.PressMenuItem(toTheGroup);
         Assert.True(Becomes(() => (string?)Shelf(app)["placements"]?["ICS3U-2025"] == id), "the course was never moved");
-        Assert.True(Becomes(() => app.Find("referenceGroup-" + id, "the group").FindFirstDescendant(cf => cf.ByAutomationId("sidebar-ICS3U-2025")) is not null),
+        Assert.True(Becomes(() => IsDrawnUnder(app, "sidebar-ICS3U-2025", "referenceGroup-" + id)),
             "the course is not drawn in its group");
 
         app.PressRowMenuItem("referenceGroup-" + id, Said("removeGroupMenuItem"));

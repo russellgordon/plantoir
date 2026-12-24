@@ -14,6 +14,7 @@ using Plantoir.Core.Scripting;
 using Plantoir.Services;
 using Plantoir.ViewModels;
 using RemoveCourseObsidianQuestion = Plantoir.Core.Undo.RemoveCourseObsidianQuestion;
+using RenameCourseObsidianQuestion = Plantoir.Core.Undo.RenameCourseObsidianQuestion;
 
 namespace Plantoir.Views;
 
@@ -1738,8 +1739,11 @@ public sealed partial class SidebarPane : UserControl
         var restoreItem = MenuItem("Restore", RestoreGlyph, Selecting(row, () => RestoreArchived(item)));
         menu.Items.Add(restoreItem);
         // Read as the menu opens: greyed while a Rename folder of the course
-        // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
-        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
+        // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits), and
+        // for a section whose course is not in the sidebar (#1162).
+        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode)
+            && !RestoreWaits(item.CourseCode)
+            && !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses));
         // A section's archive holds no course.
         if (item.SectionNumber is null)
             menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
@@ -2298,15 +2302,13 @@ public sealed partial class SidebarPane : UserControl
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null || RestoreWaits(item.CourseCode)) return;
         string zipKey = ZipKey(askedIn, item.CourseCode);
-        string? kept;
-        PicturesMissingReport? picturesMissing;
+        RestoreSwap.Restored restored;
         try
         {
             // Even a restore has an undo: the current version is archived
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            RestoreSwap.Restored restored;
             // The archive is made off this thread (CourseRestorer.RestoreWholeCourse), so the course is marked as
             // being copied meanwhile by the one mark Back Up Now and the one-section restore set: its Restore…,
             // Back Up Now and Remove grey, its row says "Saving a copy", in every window; taken inside the try, so
@@ -2335,14 +2337,19 @@ public sealed partial class SidebarPane : UserControl
                 Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
                 _window.ApplyState();
             }
-            kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
-            picturesMissing = PicturesMissingReport.After(restored, item.CourseCode);
         }
         catch (SafetyCopyBlockedException blocked)
         {
             // A file of the course held open by another program refused the safety copy (#873 R5w, Russell's ruling
             // 5): nothing moved; Try Again runs this same restore from the same backup at once, with no question.
             if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message))
+                await RestoreWholeCourse(item);
+            return;
+        }
+        catch (CourseRestorer.EarlierRestoreNotTidiedException)
+        {
+            // What an earlier restore left could not be tidied up at the press (#1163): this same restore again.
+            if (await AskToTryAgainAfterAnEarlierRestore(item.CourseCode))
                 await RestoreWholeCourse(item);
             return;
         }
@@ -2357,17 +2364,11 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
-        // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
+        // titled restoredTitle). It names a folder Plantoir never deletes, so it waits for a dialog still
         // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
         // A restore that could not find some pictures shows ONE dialog instead, its rows the pictures and its
         // kept-files paragraph the same words (#912 night 3w, the mac's #785 pm-3): never a sentence naming one.
-        if (picturesMissing is not null)
-        {
-            await ShowWhenTheSlotIsFree(PicturesMissingDialog.Make(picturesMissing));
-            return;
-        }
-        if (kept is not null)
-            await ShowError(RestoreWholeCourseWording.RestoredTitle(item.CourseCode), kept, waitForTheSlot: true);
+        await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
     }
 
     /// <summary>
@@ -2506,37 +2507,97 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>
     /// Restore from Archive, at once (#1002, Round 42 number 4): one Undo
     /// step, and what came back is selected where it can be seen (number 24).
+    /// A course or a section that is there moves to Archived first (#1162).
     /// </summary>
-    public async void RestoreArchived(ArchivedItem item)
+    public async void RestoreArchived(ArchivedItem item) => await RestoreFromTheArchive(item);
+
+    private async Task RestoreFromTheArchive(ArchivedItem item)
     {
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
         // Never while a Rename folder of the course is under way, in any
         // window: refused at the click (#899 W8b-19a2).
-        if (Workspace.WorkspacePath is { } folder && CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming)
+        if (CourseActivity.FolderRenameRefusal(askedIn, item.CourseCode) is { } renaming)
         {
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), renaming);
             return;
         }
-
+        // A press that got through while a copy of the course is being made does nothing, as RestoreWholeCourse's.
+        if (RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(askedIn, item.CourseCode);
+        CourseRestorer.FromArchived back;
         try
         {
-            CourseRestorer.Restore(item, Workspace.CoursesDirectory(), Workspace.Courses);
-            // A whole course from Archived leaves the same event a backup's
-            // restore does (the mac's #572 review L5); a section's does not.
-            if (item.SectionNumber is null)
-                ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
-                    CourseRestorer.RestoredFromArchivedTrailLine(item, Workspace.CoursesDirectory()));
-            Workspace.Selection = null;
-            Workspace.Reload();
-            Workspace.Selection = item.SectionNumber is int number
-                ? new SidebarSelection.SectionItem(item.CourseCode, number)
-                : new SidebarSelection.CourseItem(item.CourseCode);
-            _window.ApplyState();
-            RevealTheSelection();
+            // The copy of what is there is made off this thread, so the course is marked as being copied
+            // meanwhile, as RestoreWholeCourse marks it. Taken inside the try, so it always goes away.
+            try
+            {
+                lock (_zipping) _zipping.Add(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                // Writes a whole course's trail line itself, naming the copy made first.
+                back = await CourseRestorer.RestoreFromArchived(item, Workspace.CoursesDirectory(), Workspace.Courses);
+            }
+            finally
+            {
+                lock (_zipping) _zipping.Remove(zipKey);
+                CopyMarkChanged?.Invoke();
+                _window.ApplyMenuEnablement();
+                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+            }
+            // A window that shows another folder by now keeps its own list and selection.
+            if (!TheFolderMovedUnderThisConfirmation(askedIn))
+            {
+                Workspace.Selection = null;
+                Workspace.Reload();
+                Workspace.Selection = item.SectionNumber is int number
+                    ? new SidebarSelection.SectionItem(back.CourseCode, number)
+                    : new SidebarSelection.CourseItem(back.CourseCode);
+                _window.ApplyState();
+                RevealTheSelection();
+            }
+        }
+        catch (SafetyCopyBlockedException blocked)
+        {
+            if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message)
+                && !TheFolderMovedUnderThisConfirmation(askedIn))
+                await RestoreFromTheArchive(item);
+            return;
+        }
+        catch (CourseRestorer.EarlierRestoreNotTidiedException)
+        {
+            if (await AskToTryAgainAfterAnEarlierRestore(item.CourseCode)
+                && !TheFolderMovedUnderThisConfirmation(askedIn))
+                await RestoreFromTheArchive(item);
+            return;
         }
         catch (Exception error)
         {
-            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message);
+            await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
+            return;
         }
+        if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
+    }
+
+    /// <summary>
+    /// Says once what a restore that worked kept, with Show in File Explorer
+    /// beside OK (#1163, ruling 211 number 21), or shows the pictures it could
+    /// not find, whose dialog says the same words. Nothing when it kept nothing.
+    /// </summary>
+    private async Task SayWhatARestoreKept(RestoreSwap.Restored restored, string courseCode, string workingFolder)
+    {
+        if (PicturesMissingReport.After(restored, courseCode) is { } picturesMissing)
+        {
+            await ShowWhenTheSlotIsFree(PicturesMissingDialog.Make(picturesMissing));
+            return;
+        }
+        if (RestoreWholeCourseWording.WhatWasKept(restored, courseCode) is not { } kept) return;
+        // Paths inside the working folder, as the sentence names them.
+        var folders = new List<string>();
+        foreach (string? keptAt in new[] { restored.KeptWhatWasReplacedAt, restored.KeptWhatTheArchiveMayNotHoldAt })
+            if (keptAt is not null) folders.Add(Path.Combine(workingFolder, keptAt));
+        await ShowError(RestoreWholeCourseWording.RestoredTitle(courseCode), kept, waitForTheSlot: true, setAsideFolders: folders);
     }
 
     // ---- A confirmation belongs to the folder it was asked in -------------
@@ -2843,7 +2904,6 @@ public sealed partial class SidebarPane : UserControl
         }
     }
 
-    /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
     /// <summary>
     /// The alert of a restore whose safety copy a file open in another program
     /// refused (#873 R5w, Russell's rulings 5 and 9), one for the whole course
@@ -2851,20 +2911,33 @@ public sealed partial class SidebarPane : UserControl
     /// file, Try Again (the default, Enter) and Cancel (Escape). Waits for the
     /// window's one slot rather than being dropped. True when Try Again was chosen.
     /// </summary>
-    private async Task<bool> AskToTryAgainAfterAHeldFile(string title, string message)
+    private Task<bool> AskToTryAgainAfterAHeldFile(string title, string message) => AskToTryAgain(title, message, "Cancel");
+
+    /// <summary>
+    /// The sheet for what an earlier restore left that could not be tidied up
+    /// at the press (#1163, ruling 211 number 22): Try Again (the default,
+    /// Enter) and Done (Escape). True when Try Again was chosen.
+    /// </summary>
+    private Task<bool> AskToTryAgainAfterAnEarlierRestore(string courseCode) => AskToTryAgain(
+        RestoreWholeCourseWording.EarlierRestoreNotTidiedTitle(courseCode),
+        RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode),
+        RestoreWholeCourseWording.DoneButton);
+
+    private async Task<bool> AskToTryAgain(string title, string message, string closeButton)
     {
         var dialog = new ContentDialog
         {
             Title = title,
             Content = message,
             PrimaryButtonText = RestoreWholeCourseWording.TryAgainButton,
-            CloseButtonText = "Cancel",
+            CloseButtonText = closeButton,
             DefaultButton = ContentDialogButton.Primary,
         };
         // folder-check: not needed — the restore Try Again runs asks its own questions of the folder.
         return await ShowWhenTheSlotIsFree(dialog) == ContentDialogResult.Primary;
     }
 
+    /// <summary>A sentence with OK. <paramref name="waitForTheSlot"/>: shown once no other dialog holds the slot (<see cref="ShowWhenTheSlotIsFree"/>), never dropped.</summary>
     private async Task ShowError(string title, string message, bool waitForTheSlot = false, List<string>? setAsideFolders = null, bool offersCheckAgain = false)
     {
         var dialog = new ContentDialog
@@ -2960,11 +3033,12 @@ public sealed partial class SidebarPane : UserControl
         }
         Workspace.Reload();
         _window.ApplyState();
-        if (wizard.CreatedCourseCode is { } code)
+        // The new course is opened and its Section 1 selected (#1165, ruling
+        // 211.13); a course kept for reference is selected itself.
+        if (wizard.CreatedCourseCode is { } code && AfterCreateCourse.Selects(code, Workspace.Courses) is { } made)
         {
-            Workspace.Selection = wizard.CreatedIsExample
-                ? new SidebarSelection.SectionItem(code, 1)
-                : new SidebarSelection.CourseItem(code);
+            Workspace.Selection = made;
+            RevealTheSelection();
         }
     }
 
@@ -3129,58 +3203,8 @@ public sealed partial class SidebarPane : UserControl
         string newNormalized = CourseCodeValidator.Normalize(requestedCode);
         if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return;
 
-        if (FolderActions.ObsidianIsRunning)
-        {
-            var obsidianDialog = new ContentDialog
-            {
-                Title = CourseRenamer.ObsidianHoldTitle(course.Code),
-                Content = $"Renaming moves the course folder, so Obsidian needs to close and reopen with the new course code {newNormalized}.",
-                PrimaryButtonText = "Close Obsidian and Rename",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-            };
-            if (await ShowDialogSafelyAsync(obsidianDialog) != ContentDialogResult.Primary) return;
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
-            await FolderActions.QuitObsidianAndWait();
-            // Asked AGAIN after the wait, and this is the WIDEST window in the
-            // whole rename: quitting Obsidian polls for up to about eight
-            // seconds (5 s for its windows, 3 s for its processes, #581) with
-            // NO dialog on screen at all, so the File menu and Ctrl+O are
-            // both fully live. Everything below reads the LIVE workspace — the
-            // taken-codes list, the reload, and the selection it sets — so a
-            // folder chosen during those seconds would have this rename
-            // select a course code in a folder that never had one, which is
-            // the "Course Not Found" #162 exists to remove. A check before a
-            // wait says nothing about what is true after it.
-            //
-            // What this leaves the teacher with, decided rather than
-            // overlooked: Obsidian has been QUIT and is not reopened, and
-            // nothing says so. Nothing on disk is half-done — the rename has
-            // not run at all — so the cost is an editor they have to open
-            // again. Reopening it here was rejected: the vault to reopen is
-            // the one in the folder they have just left, so Plantoir would
-            // pull them back to a folder they deliberately moved away from,
-            // and the folder they ARE in may have no vault of that name at
-            // all. Saying it was rejected too — the contract's rule is that a
-            // confirmation about a folder the window has left is silently void
-            // (workingFolderSelection.alsoCleared), and a sentence about the
-            // old folder is exactly what it forbids.
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
-            // Obsidian did not close (a question of its own on screen): never
-            // move the folder or register a vault under it (#581 review) — it
-            // would write its own list back over the new one. Nothing has been
-            // done, and the teacher is told so.
-            if (FolderActions.ObsidianIsRunning)
-            {
-                // Fired, not waited on: nothing follows it but the return, and a
-                // wait here would be one more the folder guard has to cover.
-                _ = ShowError("Obsidian didn’t close",
-                    $"{course.Code} was not renamed, because Obsidian is still open. Close Obsidian, then rename the course again.");
-                return;
-            }
-        }
+        string coursesDir = Path.Combine(folder, "courses");
+        string renamedFolder = Path.Combine(coursesDir, newNormalized);
 
         // Off the UI thread (#899 Win-27, the mac's pm-5): the step is planned
         // and made on a worker while the course is claimed under its old code
@@ -3191,23 +3215,11 @@ public sealed partial class SidebarPane : UserControl
         // before the wait and after it (the worker sets only the course's
         // settings record, FinishRecord, while the claim greys those
         // settings; the reload follows); the claim goes back once the course
-        // shows under its new code, or before a failure is shown.
-        CourseRenamer.UnderWay? run = null;
-        try
+        // shows under its new code, or as a failure leaves here.
+        async Task<bool> RenameNow()
         {
-            string coursesDir = Path.Combine(folder, "courses");
-            run = await CourseRenamer.RenameUnderWayAsync(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code).ToList());
+            using CourseRenamer.UnderWay run = await CourseRenamer.RenameUnderWayAsync(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code).ToList());
             var outcome = run.Outcome;
-
-            if (FolderActions.ObsidianIsInstalled)
-            {
-                string newVaultPath = Path.Combine(coursesDir, outcome.NewCode);
-                // Not added (its list is busy, or could not be read whole): the
-                // list is as it was, startup.log says why, and the rename is
-                // done all the same. The course's next Open in Obsidian adds
-                // it, or says why it cannot (#1008).
-                _ = FolderActions.RegisterVault(newVaultPath);
-            }
 
             // Asked again after the step (#899 Win-27 review, MEDIUM 1): the
             // step can take seconds with no dialog up, and File > Open Working
@@ -3217,8 +3229,7 @@ public sealed partial class SidebarPane : UserControl
             // Not Found"). The claim goes back either way, and what happened is
             // still told, as Get Ready and the links checklist tell what their
             // press did after the folder moved: the notice and any failure name
-            // the course, so they stay true. The vault above is registered by
-            // the renamed folder's own path, so it stays before this check.
+            // the course, so they stay true.
             if (askedIn is not null)
                 SectionVisits.Shared.FollowRename(askedIn, course.Code, outcome.NewCode, course.SectionNumbers);
             bool folderMoved = TheFolderMovedUnderThisConfirmation(askedIn);
@@ -3230,7 +3241,7 @@ public sealed partial class SidebarPane : UserControl
                 Refresh();
             }
             // The course shows under its new code (or its folder is no longer
-            // shown): the claim goes back.
+            // shown): the claim goes back. Leaving here again is harmless.
             run.Dispose();
 
             if (CourseRenamer.NoticeAfterRenaming(outcome) is { } notice)
@@ -3243,17 +3254,53 @@ public sealed partial class SidebarPane : UserControl
                 };
                 _ = ShowDialogSafelyAsync(noticeDialog);
             }
+            return true;
+        }
+
+        try
+        {
+            // Asked only when this course is open there (#1166, ruling 211.16).
+            IReadOnlyList<string> openVaults = ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry());
+            if (!RenameCourseObsidianQuestion.Asks(course.DirectoryPath, openVaults))
+            {
+                // A running Obsidian writes its own list back when it quits, so
+                // its list is left alone then (#581 review). Not added, then or
+                // because the list could not be read whole: the course's next
+                // Open in Obsidian adds it, or says why it cannot (#1008).
+                if (await RenameNow() && FolderActions.ObsidianIsInstalled && !FolderActions.ObsidianIsRunning)
+                    _ = FolderActions.RegisterVault(renamedFolder);
+                return;
+            }
+
+            var obsidianDialog = new ContentDialog
+            {
+                Title = RenameCourseObsidianQuestion.TitleText(course.Code),
+                Content = FormBuilders.DialogExplanation(RenameCourseObsidianQuestion.QuestionText(openVaults.Count)),
+                PrimaryButtonText = RenameCourseObsidianQuestion.ButtonText,
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            AutomationProperties.SetAutomationId(obsidianDialog, "renameCourseObsidianQuestion");
+            // The folder is asked about after the yes, and again once Obsidian
+            // has closed: that wait is up to about eight seconds (#581) with no
+            // dialog on screen, so Ctrl+O is live. Another folder chosen by
+            // then: nothing is renamed, and Obsidian's vaults open again where
+            // they were, as the question said they would.
+            RenameCourseObsidianQuestion.Ended ended = await RenameCourseObsidianQuestion.AskThenRenameAsync(
+                course.DirectoryPath, renamedFolder, openVaults,
+                ask: async () => await ShowDialogSafelyAsync(obsidianDialog) == ContentDialogResult.Primary,
+                quit: () => FolderActions.QuitObsidianAndWait(),
+                stillRunning: () => FolderActions.ObsidianIsRunning,
+                register: renamedTo => { if (FolderActions.ObsidianIsInstalled) _ = FolderActions.RegisterVault(renamedTo); },
+                reopen: FolderActions.ReopenVaults,
+                stillHere: () => !TheFolderMovedUnderThisConfirmation(askedIn),
+                rename: async () => !TheFolderMovedUnderThisConfirmation(askedIn) && await RenameNow());
+            if (ended == RenameCourseObsidianQuestion.Ended.ObsidianDidNotClose)
+                await ShowError(RenameCourseObsidianQuestion.DidNotCloseTitle, RenameCourseObsidianQuestion.DidNotCloseText(course.Code));
         }
         catch (Exception ex)
         {
-            // Given back BEFORE the failure is shown (a refusal or a failed
-            // step has given it back already; twice is harmless).
-            run?.Dispose();
             await ShowError("Could not rename course", ex.Message);
-        }
-        finally
-        {
-            run?.Dispose();
         }
     }
 }

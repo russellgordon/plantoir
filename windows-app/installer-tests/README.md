@@ -17,9 +17,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File windows-app\installer-tests\
 powershell -NoProfile -ExecutionPolicy Bypass -File windows-app\installer-tests\run-harness.ps1 -MustFail
 ```
 
-About three minutes for the cases and two for the must-fails on the build PC. Needs Inno Setup 6 (`ISCC.exe`, where `publish.ps1` finds it). Exit 0 when
+About three minutes for the cases and two for the must-fails on the build PC. Needs Inno Setup 6.6 or later (`ISCC.exe`, where `publish.ps1` finds it). Exit 0 when
 every case passed, 1 otherwise, 2 when it could not run. Every installer run is
-`/VERYSILENT /SUPPRESSMSGBOXES`, so no wizard, no box and no sound. The real
+`/VERYSILENT /SUPPRESSMSGBOXES`, so no wizard, no box and no sound. The
+`window-*` and `*-relaunch` cases do show the installer's own waiting window
+(#781) for some seconds: leave the machine alone while
+they run, since what has the keyboard is one of the things they check. The real
 Plantoir's folder and uninstall key are fingerprinted before and after, and the
 run fails if either changed.
 
@@ -28,7 +31,8 @@ compiled with `RunningWorkSilent=False` (a `#define` `installer.iss` never
 sets), so a `/VERYSILENT /SUPPRESSMSGBOXES` run takes the hand-run wizard's
 path: the Retry/Cancel box is suppressed and answers its default, Cancel, so a
 box that would have been shown is "the teacher chose Cancel" and exit 7 in the
-setup log. No window, no sound.
+setup log. No window, no sound. `hand-cancel-after-the-look` stops setup after
+the first look (`/HARNESSCANCELS=1`), where a teacher's Cancel would (#781).
 
 **Not part of `dotnet test`, deliberately.** It installs and uninstalls a
 program, takes minutes, ends processes it started, and uses a fixed folder, so

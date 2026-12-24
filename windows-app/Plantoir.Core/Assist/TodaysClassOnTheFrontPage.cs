@@ -44,12 +44,31 @@ public static class TodaysClassOnTheFrontPage
     public const string Show = "Show on Front Page";
     /// <summary>The decline: "Not Now" on an offer Plantoir raised by itself (#987; it was "Not Today"). The key keeps its name.</summary>
     public const string NotToday = "Not Now";
-    public const string NotChangedTitle = "The Front Page Was Not Changed";
+    public const string NotChangedTitle = "The front page was not changed.";
     public static string NoLongerOffered(ClassNoun noun) =>
         $"The front page or today’s {Noun(noun)} changed while you were deciding, so it was left as it is.";
-    public static string CouldNotSave(string shown) => $"The front page could not be saved, so it still shows {shown}.";
 
     private static string Noun(ClassNoun noun) => noun == ClassNoun.Meeting ? "meeting" : "class";
+
+    // ---- When the page could not be saved (whenItCouldNotBeSaved; #1068, ruling 213.6)
+
+    /// <summary><c>wording.stillShowsLabel</c>.</summary>
+    public const string StillShowsLabel = "Still shows";
+
+    /// <summary><c>wording.couldNotSaveCause</c>.</summary>
+    public const string CouldNotSaveCause = "Another program, such as Obsidian or one that syncs your files, was using the page";
+
+    /// <summary><c>wording.done</c>: closes the alert, and Escape.</summary>
+    public const string Done = "Done";
+
+    /// <summary><c>wording.tryAgain</c>: the default.</summary>
+    public const string TryAgain = "Try Again";
+
+    /// <summary>The alert's message: the facts, each on a line of its own (<c>whenItCouldNotBeSaved</c>).</summary>
+    public static string CouldNotSaveMessage(string shown, string course, int section) =>
+        $"{PageLabel}: {PageValue(course, section.ToString(CultureInfo.InvariantCulture))}\n" +
+        $"{StillShowsLabel}: {shown}\n" +
+        $"{LikelyCauseLabel}: {CouldNotSaveCause}";
 
     // ---- When another change reached the page at the same moment (#1068, page four drawing f2; ruling 127)
     //
@@ -74,8 +93,8 @@ public static class TodaysClassOnTheFrontPage
     /// <summary><c>wording.likelyCauseLabel</c>.</summary>
     public const string LikelyCauseLabel = "Likely cause";
 
-    /// <summary><c>wording.likelyCauseValue</c>.</summary>
-    public const string LikelyCauseValue = "Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment";
+    /// <summary><c>keptOnWindows.likelyCauseValue</c>: here the usual sync service is OneDrive (ruling 213.5), where the mac's <c>wording.likelyCauseValue</c> names iCloud Drive.</summary>
+    public const string LikelyCauseValue = "Obsidian, or a sync service such as OneDrive, saved the page at the same moment";
 
     /// <summary><c>wording.alsoKeptLabel</c>.</summary>
     public const string AlsoKeptLabel = "Also kept";
@@ -147,6 +166,36 @@ public static class TodaysClassOnTheFrontPage
     /// <summary>The <c>keptOnWindows.keptGone</c> alert: the sentences alone, with OK (the mac's NSAlert; WinUI's title is optional).</summary>
     public static AlertDescription GoneAlert(string keptGoneSentences) =>
         new(null, keptGoneSentences, null, "OK", AlertButton.Close);
+
+    /// <summary>The alert when the page could not be saved: Try Again is the action and the default, Done closes it (Escape).</summary>
+    public static AlertDescription CouldNotSaveAlert(Offering offer, string course, int section) =>
+        new(NotChangedTitle, CouldNotSaveMessage(offer.Shows, course, section), TryAgain, Done, AlertButton.Action);
+
+    /// <summary>The alert when the question no longer fits: the sentence, with OK.</summary>
+    public static AlertDescription NoLongerOfferedAlert(ClassNoun noun) =>
+        new(NotChangedTitle, NoLongerOffered(noun), null, "OK", AlertButton.Close);
+
+    /// <summary>
+    /// Show on Front Page, and Try Again for as long as the page cannot be
+    /// saved and the teacher asks (<c>whenItCouldNotBeSaved</c>). Ends before
+    /// the preview starts, so a later try is still in time for it. Another
+    /// program's save in the same instant is the caller's to say
+    /// (<see cref="AnotherChangeAlertFor"/>).
+    /// </summary>
+    /// <param name="tryOnce">One try: the same offer for the day it was asked, the busy checks included, with its trail line.</param>
+    /// <param name="show">Shows an alert and answers the button pressed; null when it could not be shown, which tries nothing more.</param>
+    /// <returns>What the last try did.</returns>
+    public static async Task<Outcome> ShowWithTryAgainAsync(Offering offer, ClassNoun noun, string course, int section,
+                                                            Func<Outcome> tryOnce, Func<AlertDescription, Task<AlertButton?>> show)
+    {
+        while (true)
+        {
+            Outcome outcome = tryOnce();
+            if (outcome is Outcome.NoLongerOffered) await show(NoLongerOfferedAlert(noun));
+            if (outcome is not Outcome.CouldNotSave) return outcome;
+            if (await show(CouldNotSaveAlert(offer, course, section)) != AlertButton.Action) return outcome;
+        }
+    }
 
     /// <summary>
     /// What Open Folder does (the mac's <c>FolderActions.showInFinder(files:)</c>

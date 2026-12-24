@@ -189,6 +189,29 @@ Contract: `shared-rules.json` → `folderNotOpened`. Tests:
 
 <a name="how-i-teach"></a>
 
+### A copy kept by Undo never reaches a site (#1068, ruling 211.11)
+
+When another program holds a page's place, Undo keeps the other version beside
+it as `index (kept by Undo).md`, then `(kept by Undo) 2` and on. No build puts
+such a file on a site (`shared-rules.json` → `keptByUndoOffTheWebsite`), and it
+stays in the teacher's folder untouched. Preview, deploy, a deploy set for later
+and an assistant's rebuild all run `build_section_site`, so the rule is there
+once: `how_i_teach.is_a_copy_kept_by_undo` is asked by discovery, by the
+settings' lists (a listed one is dropped and written back), by the walk that
+copies the shared folders and by `copy_the_per_section_folders`, at any depth.
+It is asked **before** the copy rather than swept afterwards, because `Media`
+in the merged content is a link to the teacher's own folder and a recursive
+sweep could follow it on Windows; and so no list, link, coverage map or date
+pass ever sees the file. Any extension counts: a kept `course_config.json`
+would otherwise ship as a file of the course. The build says one sentence, with
+no page named, and `PLANTOIR_KEPT_BY_UNDO: {course, section, count}`, which both
+apps write on the trail (`pages kept by Undo left off the website`). A FOLDER
+kept so is still built: a consequence of the ruling of 2026-11-19, which gave
+the folder its name and did not speak of the website. What a restore keeps ("ICS3U
+before a restore") lies in `courses/_backups/`, outside every course, and is
+never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
+far as the end of its copying) and `verify.sh`'s 6h.
+
 ### The teacher's How I Teach page never reaches a site (#209)
 
 `How I Teach.md` at the top of a course folder is the teacher's own account of
@@ -4569,18 +4592,41 @@ and its rename were two steps, so both could see the page unchanged and the
 second rename threw away the first's date while both said "written" (100 of
 300 in the measurer's stand-in; 266 to 281 of 300 in the test's, which starts
 the two on a barrier). The look and the rename now run under one exclusive
-`fcntl.flock` for the course (`_HoldingTheCourseDatingLock`), on
+lock for the course: `fcntl.flock`, or `LockFileEx` on Windows, which waits the
+same way (`_HoldingTheCourseDatingLock`), on
 `.merged_output/.dating.lock`, the course's built-website folder, never among
 the teacher's files; with no built-website folder yet, a file in the temporary
 folder named for the course's path (both builds of a working folder run in its
 one builder, so they share it). Held, the second build sees the first's write
 and declines, and its next build dates the page again: a "changed after the
 build began" rebuild once, which already happens inside one app. 0 lost with
-the lock. Windows has no `fcntl`: there it goes ahead unlocked, as before.
+the lock. Windows had none until #868, and lost 48 to 66 of about 360 dates in
+three runs of `--measure-dates` in a VM (2026-12-24). Rejected there:
+`msvcrt.locking`, which looks once a second and gives up after ten.
+The wait has an end (`_LONGEST_WAIT_FOR_THE_COURSES_LOCK`, 60 s, reached only
+when the holder is frozen); past it the build goes on unlocked, as it does when
+the lock's file cannot be opened. The 60 s are for the whole build, not for
+each page: once a wait has been given up, the rest of that build takes the lock
+where it is free and otherwise goes on at once.
 One lock for the course rather than one per page: it is held for the length
 of one read and one rename, so serialising two different pages costs nothing
 a teacher could notice, and there is one file to look for. Rejected: a lock
 file in the course folder, which is the teacher's vault.
+
+**The three that were left (#868's review, 2026-12-24).** Each was read,
+changed and written with no guard. What `scripts/test_shared_writes_two_at_once.py`
+counts, two processes at a time, on a Mac:
+
+| File | Before | Now |
+|---|---|---|
+| A folder's `index.md`, given the excluded-folder note. It was emptied and filled again, so a second build could write the note over nothing | 88 to 98 of 1,000 pages lost the teacher's words; 50 of 50 dates written in between were erased | 0 of 5,000; 0 of 50. Through `_replace_the_page_safely`, worked out again when the page changed (`_write_the_changed_note`) |
+| `course_config.json`, when each section finds a new folder. F2 stopped a half-written file, not a lost write | 79 to 100 of 100 lost one folder | 0 of 500. `_preflight` holds the course's lock around its second read, the compare and the write; the other build then starts again from the new file |
+| `courses/.gitignore`, emptied and written again by every deploy | 173 to 229 of 2,000 lost a line of the teacher's | 0 of 5,000. Missing lines are added at the end; a whole file is not written |
+
+The lock is on an open file, so nothing that holds it may take it: the comment
+at `_HoldingTheCourseDatingLock` names the two functions that do, and a test
+reads the source to see that neither can reach it again. The apps' own writers
+of these files do not take the lock; they compare and rename.
 
 ## Stage 4: Configuration patching
 

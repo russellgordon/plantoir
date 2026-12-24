@@ -467,7 +467,11 @@ internal static class Steps_
                     return control;
             }
         }
-        catch { }
+        catch (Exception error)
+        {
+            // #1018: a look that failed has not found the page without its choice.
+            throw Stopped.Driver($"the driver could not look for \"{choice}\" on the installer's Licence Agreement page: {error.GetType().Name}: {error.Message}");
+        }
         return null;
     }
 

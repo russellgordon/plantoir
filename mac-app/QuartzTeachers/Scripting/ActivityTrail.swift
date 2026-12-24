@@ -1570,6 +1570,10 @@ nonisolated enum ActivityTrail {
         /// (`machineLineLength`, #666, #704) names only its first pages,
         /// possibly none, and the number is its `count`.
         case howITeachPageKeptOff = "How I Teach page kept off the website"
+        /// A build left files kept by Undo off the website (#1068, ruling
+        /// 211.11): how many, never a name. Read from the build's
+        /// `PLANTOIR_KEPT_BY_UNDO:` line.
+        case pagesKeptByUndoLeftOff = "pages kept by Undo left off the website"
         /// Course Settings made an EMPTY How I Teach page (#329) — or could
         /// not, and why: carries the course. A page the teacher did not
         /// write appears in the course folder, and the assistant then calls
@@ -1939,6 +1943,14 @@ nonisolated enum ActivityTrail {
             }
         }
         return nil
+    }
+
+    /// The words for `sectionRestored` when Restore in Archived put a section
+    /// in the place of the one that was there (#1162): the archive's file
+    /// name, and the copy made of the section first. File names, never a page.
+    static func restoredASectionFromArchivedLine(archiveFileName: String, copyFileName: String) -> String {
+        return "put the section back from \(archiveFileName), from Archived; that archive is used up; "
+             + "the section as it was is in Archived as \(copyFileName)"
     }
 
     /// The words for `sectionRestored` when Restore from Backup… put ONE

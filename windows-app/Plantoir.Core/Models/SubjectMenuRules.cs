@@ -39,7 +39,7 @@ public static class SubjectMenuRules
     public enum GroupKind { None, Year, NoYear, Made }
 
     /// <summary>The outside assistants and the local one, for the Revise With items.</summary>
-    public enum ReviseTarget { Claude, Codex, LocalAssistant }
+    public enum ReviseTarget { Claude, Codex, Copilot, LocalAssistant }
 
     /// <summary>Every item whose enablement is decided here, in the contract's order.</summary>
     public enum Item
@@ -65,6 +65,7 @@ public static class SubjectMenuRules
         RestoreFromBackup,
         CourseReviseWithClaude,
         CourseReviseWithCodex,
+        CourseReviseWithCopilot,
         CourseReviseWithLocalAssistant,
         CourseOpenInObsidian,
         CourseShowInFinder,
@@ -86,6 +87,7 @@ public static class SubjectMenuRules
         PublishPagesLinksLeadTo,
         SectionReviseWithClaude,
         SectionReviseWithCodex,
+        SectionReviseWithCopilot,
         SectionReviseWithLocalAssistant,
         SectionOpenInObsidian,
         SectionShowInFinder,
@@ -159,6 +161,8 @@ public static class SubjectMenuRules
         public bool DeployButtonEnabled { get; init; }
         /// <summary>The section window is showing a preview.</summary>
         public bool PreviewIsShowing { get; init; }
+        /// <summary>The preview is the tab on screen: Back, Forward and Reload never reach one under Coverage or Problems (<c>coverageTab.tab.notLayered</c>).</summary>
+        public bool PreviewTakesCommands { get; init; } = true;
         /// <summary>A preview of the selected section is running, building or showing.</summary>
         public bool PreviewIsRunning { get; init; }
         /// <summary>One of the assistant's functions is running on the selected section.</summary>
@@ -216,7 +220,7 @@ public static class SubjectMenuRules
             DeployButtonEnabled = false,
             Deploying = true,
             VerbIsRunning = true,
-            ReviseBlocked = new HashSet<ReviseTarget> { ReviseTarget.Claude, ReviseTarget.Codex, ReviseTarget.LocalAssistant },
+            ReviseBlocked = new HashSet<ReviseTarget> { ReviseTarget.Claude, ReviseTarget.Codex, ReviseTarget.Copilot, ReviseTarget.LocalAssistant },
         };
     }
 
@@ -280,6 +284,7 @@ public static class SubjectMenuRules
         {
             if (!situation.ReviseBlocked.Contains(ReviseTarget.Claude)) enabled.Add(Item.CourseReviseWithClaude);
             if (!situation.ReviseBlocked.Contains(ReviseTarget.Codex)) enabled.Add(Item.CourseReviseWithCodex);
+            if (!situation.ReviseBlocked.Contains(ReviseTarget.Copilot)) enabled.Add(Item.CourseReviseWithCopilot);
             // The local assistant works per SECTION: never live on a course row.
         }
         if (isCourse && situation.ObsidianInstalled) enabled.Add(Item.CourseOpenInObsidian);
@@ -319,6 +324,7 @@ public static class SubjectMenuRules
             {
                 if (!situation.ReviseBlocked.Contains(ReviseTarget.Claude)) enabled.Add(Item.SectionReviseWithClaude);
                 if (!situation.ReviseBlocked.Contains(ReviseTarget.Codex)) enabled.Add(Item.SectionReviseWithCodex);
+                if (!situation.ReviseBlocked.Contains(ReviseTarget.Copilot)) enabled.Add(Item.SectionReviseWithCopilot);
                 if (!situation.ReviseBlocked.Contains(ReviseTarget.LocalAssistant)) enabled.Add(Item.SectionReviseWithLocalAssistant);
             }
             // The assistant's functions: each writes to the section, so none on
@@ -353,7 +359,7 @@ public static class SubjectMenuRules
         }
 
         // View: the embedded preview's own navigation.
-        if (situation.PreviewIsShowing)
+        if (situation.PreviewIsShowing && situation.PreviewTakesCommands)
         {
             enabled.Add(Item.ReloadPage);
             if (situation.CanGoBack) enabled.Add(Item.Back);
@@ -462,6 +468,7 @@ public static class SubjectMenuRules
     {
         Item.CourseReviseWithClaude or Item.SectionReviseWithClaude => ReviseTarget.Claude,
         Item.CourseReviseWithCodex or Item.SectionReviseWithCodex => ReviseTarget.Codex,
+        Item.CourseReviseWithCopilot or Item.SectionReviseWithCopilot => ReviseTarget.Copilot,
         _ => null,
     };
 

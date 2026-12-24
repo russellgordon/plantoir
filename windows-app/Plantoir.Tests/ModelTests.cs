@@ -338,7 +338,7 @@ public class ArchiveRoundTripTests
     }
 
     [Fact]
-    public void RestoreNeverOverwrites()
+    public void ASectionWithNoCourseToGoIntoIsNotRestored()
     {
         string root = Path.Combine(Path.GetTempPath(), "arch-" + Guid.NewGuid());
         try
@@ -357,8 +357,8 @@ public class ArchiveRoundTripTests
             var item = ArchivedItem.From(zipPath, "ICS3U")!;
 
             var refusal = Assert.Throws<CourseRestorer.RestoreException>(
-                () => CourseRestorer.Restore(item, coursesDir, new[] { course }));
-            Assert.Equal("Section 1 of ICS3U already exists. Remove it first if you want the archived copy back.", refusal.Message);
+                () => CourseRestorer.Restore(item, coursesDir, Array.Empty<Course>()));
+            Assert.Equal("ICS3U is not in Courses & Clubs. Restore the course first, then restore this section into it.", refusal.Message);
             Assert.True(File.Exists(zipPath));   // refusal leaves the archive alone
         }
         finally { try { Directory.Delete(root, recursive: true); } catch { } }

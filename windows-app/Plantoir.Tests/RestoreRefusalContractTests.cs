@@ -102,7 +102,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
     {
         Assert.Equal(RestoreWholeCourseWording.AnotherRestoreUnderWay(Code),
             CourseRestorer.RefusalSentence(CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay, Folder, Code));
-        Assert.Equal(RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(Code),
+        Assert.Equal(RestoreWholeCourseWording.EarlierRestoreNotTidied(Code),
             CourseRestorer.RefusalSentence(CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish, Folder, Code));
         Assert.Equal(AssistWording.CourseIsBeingBuiltElsewhere(Code),
             CourseRestorer.RefusalSentence(CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere, Folder, Code));
@@ -113,15 +113,70 @@ public sealed class RestoreRefusalContractTests : IDisposable
 
     // MARK: - Functions: the door's own facts
 
+    private static JsonArray TidyCases =>
+        ContractLoader.LoadJson("course-management.json")["backups"]!["restoreWholeCourse"]!["tidyCases"]!.AsArray();
+
+    public static IEnumerable<object[]> TidyCaseNames() => TidyCases.Select(row => new object[] { row!["name"]!.GetValue<string>() });
+
+    /// <summary>#1163, <c>tidyCases</c>: what an earlier restore left here is tidied at the press, this very program's own record included, and the restore goes ahead.</summary>
+    [Theory]
+    [MemberData(nameof(TidyCaseNames))]
+    public void EveryTidyCase(string name)
+    {
+        var row = TidyCases.Single(node => node!["name"]!.GetValue<string>() == name)!.AsObject();
+        using var other = row["leftBy"]!.GetValue<string>() == "anotherRunningProgram" ? StrangerProcess.Start() : null;
+        try
+        {
+            string owner = row["leftBy"]!.GetValue<string>() switch
+            {
+                "thisProgram" => WorkLease.LeaseBody(withStart: true),
+                "aProgramThatIsGone" => GoneOwner,
+                "anotherRunningProgram" => $"{other!.Id}\n{other.ProcessName}\n2026-10-01T10:29:00.0000000Z\n",
+                var unknown => throw new Xunit.Sdk.XunitException("a leftBy this replay does not know: " + unknown),
+            };
+            string staging = WriteRecord(ThisComputer.Id, owner, RestoreRecord.Stopped);
+            string aside = Path.Combine(staging, RestoreSwap.AsideName, "index.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+            File.WriteAllText(aside, "set aside\n");
+            // Another program using the file: a folder that holds an open file cannot be renamed.
+            using FileStream? held = row["filesCanBeMoved"]!.GetValue<bool>() ? null : new FileStream(aside, FileMode.Open, FileAccess.Read, FileShare.None);
+
+            if (row["restoreGoesAhead"]!.GetValue<bool>())
+            {
+                Restore();
+                Assert.Equal("BACKUP front page\n", File.ReadAllText(Path.Combine(CourseFolder, "index.md")));
+                Assert.False(Directory.Exists(staging), "the earlier restore's folder is still there");
+                Assert.Contains(Directory.EnumerateFiles(Path.Combine(Courses, "_backups"), "index.md", SearchOption.AllDirectories),
+                    kept => File.ReadAllText(kept) == "set aside\n");
+                return;
+            }
+            var before = CourseFiles();
+            var refused = Assert.ThrowsAny<CourseRestorer.RestoreException>(Restore);
+            Assert.Equal(held is null ? RestoreWholeCourseWording.AnotherRestoreUnderWay(Code) : RestoreWholeCourseWording.EarlierRestoreNotTidied(Code), refused.Message);
+            Assert.Equal(held is not null, refused is CourseRestorer.EarlierRestoreNotTidiedException);
+            Assert.True(File.Exists(aside), "what was set aside was lost");
+            Assert.Equal(before, CourseFiles());
+            Assert.Empty(Archives());
+        }
+        finally
+        {
+            if (other is { HasExited: false }) { other.Kill(); other.WaitForExit(); }
+        }
+    }
+
     [Fact]
-    public void ARecordThisComputerWroteWhoseWriterIsGoneSaysAnEarlierRestoreDidNotFinishAndNothingIsArchived()
+    public void ARefusedRestoreForAnEarlierOneArchivesNothingAndLetsGoOfItsLease()
     {
         var before = CourseFiles();
-        WriteRecord(ThisComputer.Id, GoneOwner);
+        string staging = WriteRecord(ThisComputer.Id, GoneOwner, RestoreRecord.Stopped);
+        string aside = Path.Combine(staging, RestoreSwap.AsideName, "index.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+        File.WriteAllText(aside, "set aside\n");
+        using var held = new FileStream(aside, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(Restore);
+        var refused = Assert.Throws<CourseRestorer.EarlierRestoreNotTidiedException>(Restore);
 
-        Assert.Equal(RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(Code), refused.Message);
+        Assert.Equal(RestoreWholeCourseWording.EarlierRestoreNotTidied(Code), refused.Message);
         Assert.Equal(before, CourseFiles());
         Assert.Empty(Archives());
         Assert.False(File.Exists(OwnLease), "the restore's own lease is still there after it was refused");
@@ -274,7 +329,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
     }
 
     /// <summary>A record of the course in a staging folder of its own; its folder is returned.</summary>
-    private string WriteRecord(string computer, string owner)
+    private string WriteRecord(string computer, string owner, string phase = RestoreRecord.Unpacking)
     {
         string staging = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
         Directory.CreateDirectory(staging);
@@ -283,7 +338,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
             Course = Code,
             Backup = "ICS3U backup.zip",
             From = "backups",
-            Phase = RestoreRecord.Unpacking,
+            Phase = phase,
             Computer = computer,
             Owner = owner,
             WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),

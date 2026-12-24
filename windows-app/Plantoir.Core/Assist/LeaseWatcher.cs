@@ -90,14 +90,15 @@ public static class LeaseWatcher
     /// <c>LeaseWatcher.holding</c>). Nothing for a folder no window shows, and
     /// before its first look has ended: the press asks the leases again itself.
     /// </summary>
-    public static DeployHold HoldOn(string workingFolder, string courseCode)
+    /// <param name="section">The section whose Deploy it is; null asks about the whole course.</param>
+    public static DeployHold HoldOn(string workingFolder, string courseCode, int? section = null)
     {
         List<FolderWatch> watches;
         lock (Gate) watches = new List<FolderWatch>(Watches);
         FolderWatch? watch = watches.Find(one => WorkingFolder.IsTheSame(one.WorkingFolderPath, workingFolder));
         return watch is null
             ? DeployHold.Nothing
-            : DeployHolds.Of(courseCode, watch.HeldByOthers, processId => WindowServers.Find(processId) is not null);
+            : DeployHolds.Of(courseCode, watch.HeldByOthers, processId => WindowServers.Find(processId) is not null, section);
     }
 
     /// <summary>Begins listening for the notice, unless it is listened for already or no folder is shown any more.</summary>

@@ -94,18 +94,12 @@ catch (Exception error)
 // (fix round ruling 3; the Codex door since #468): held, never locked, so
 // #283's backup protection, the second-session guard and the hold on
 // structural work survive #430.
-string? held = workspace.CourseToHoldForTheConversation(
-    Environment.GetEnvironmentVariable(AssistWorkspace.DoorCourseVariable));
-IDisposable? lease = held is not null
-    ? Plantoir.Core.Assist.WorkLease.Take(workspace.FolderPath, held,
-        Plantoir.Core.Assist.WorkLease.Assisting)
-    : null;
-// A DOOR's session says so on the trail (#468, "outside session held a
-// course"); this app's own window's server, locked with --course, holds its
-// course too and must not be written up as "a Claude or Codex session".
-if (AssistWorkspace.NotesAnOutsideHold(held, workspace.ServesTheLocalWindow))
-    Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.OutsideSessionHeldACourse,
-        AssistWorkspace.HoldingTrailLine(held!));
+// The door's own key goes on the lease with it (#884), so the app's busy
+// sentences name the assistant; and a DOOR's session says so on the trail
+// (#468, "outside session held a course").
+IDisposable? lease = workspace.HoldForTheConversation(
+    Environment.GetEnvironmentVariable(AssistWorkspace.DoorCourseVariable),
+    Environment.GetEnvironmentVariable(AssistWorkspace.DoorAssistantVariable));
 // Its own work stops BEFORE any lease goes (#289): a build this server started
 // must not keep writing the section's folder after the course reads as free.
 AppDomain.CurrentDomain.ProcessExit += (_, _) =>

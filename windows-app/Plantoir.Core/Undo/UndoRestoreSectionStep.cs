@@ -39,6 +39,10 @@ internal sealed class UndoRestoreSectionStep
     private UndoDoor? _door;
     private long? _seq;
     private string? _leftOutZip;
+
+    /// <summary>Restore in Archived over a section that is there (#1162): the teacher's archive, which the step moves from Archived to this place in the held place. Null for the other restores.</summary>
+    private string? _archiveHeldAt;
+    private bool _archiveIsHeld;
     private string? _why;
 
     // MARK: - Computed properties
@@ -69,6 +73,20 @@ internal sealed class UndoRestoreSectionStep
     /// <summary>The assistant window's Restore Section N (the mac's <c>init(assistantWindowRestoreOf:)</c>): no safety archive; both sides are held zips made at the begin.</summary>
     internal static UndoRestoreSectionStep ForTheAssistantWindow(string workingFolder, string courseCode, int section, string backupZip, UndoForThisProcess? undo) =>
         new(workingFolder, courseCode, section, backupZip, null, AssistantWindowActionKey, undo);
+
+    /// <summary>
+    /// Restore in Archived over a section that is there (#1162, ruling 213
+    /// number 1), action <c>restoreFromArchive</c>: the assistant window's
+    /// shape, both sides held zips made at the begin with the files outside
+    /// the section as they are now, since the archive holds the section's
+    /// folder alone; and one <c>move</c> more, the archive out of Archived.
+    /// </summary>
+    internal static UndoRestoreSectionStep FromArchived(string workingFolder, string courseCode, int section, string archive, UndoForThisProcess? undo)
+    {
+        var step = new UndoRestoreSectionStep(workingFolder, courseCode, section, archive, null, UndoRestoreBackupStep.FromArchivedActionKey, undo);
+        step._archiveHeldAt = Path.Combine(step._root, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar), Path.GetFileName(step._backup));
+        return step;
+    }
 
     /// <summary>The assistant window's key: "Undo Restore Section" (Round 27 number 1).</summary>
     internal const string AssistantWindowActionKey = "restoreSectionInTheAssistant";
@@ -126,6 +144,14 @@ internal sealed class UndoRestoreSectionStep
                 blobs.Add(page.After);
             }
         }
+        if (_archiveHeldAt is { } heldAt)
+        {
+            ops.Add(new JsonObject
+            {
+                ["kind"] = UndoOp.Move, ["from"] = CourseArchiver.RelativeTo(_root, _backup), ["to"] = CourseArchiver.RelativeTo(_root, heldAt),
+                ["sha"] = UndoCheck.Sha(File.ReadAllBytes(_backup)),
+            });
+        }
         var draft = new UndoOpsDraft
         {
             ActionKey = _actionKey,
@@ -152,6 +178,7 @@ internal sealed class UndoRestoreSectionStep
         if (begun.Kind == UndoOutcomeKind.Applied)
         {
             _seq = begun.Seq;
+            HoldTheArchive();
             return $"{_door!.Journal.ComputerId()}-{_seq}";
         }
         LetGoOfTheLeftOutZip();
@@ -177,10 +204,42 @@ internal sealed class UndoRestoreSectionStep
         if (error is CourseRestorer.SectionRestoreStoppedPartWay)
         {
             _door.CloseBegun(seq, "interrupted", "begin", UndoRestoreSetAside.Reason, [Place]);
+            PutTheArchiveBack();
             return;
         }
         _door.CloseBegun(seq, "failed", "begin", "actionStopped");
         LetGoOfTheLeftOutZip();
+        PutTheArchiveBack();
+    }
+
+    /// <summary>As <see cref="UndoRestoreBackupStep"/>'s: out of Archived once the step is begun and before the section's first move; one that cannot be moved refuses with nothing changed.</summary>
+    private void HoldTheArchive()
+    {
+        if (_archiveHeldAt is not { } heldAt) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(heldAt)!);
+            HeldFiles.WhileHeld(() => File.Move(_backup, heldAt), _backup);
+            _archiveIsHeld = true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _door!.CloseBegun(_seq!.Value, "failed", "begin", "actionStopped");
+            _seq = null;
+            LetGoOfTheLeftOutZip();
+            throw Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+        }
+    }
+
+    private void PutTheArchiveBack()
+    {
+        if (!_archiveIsHeld || _archiveHeldAt is not { } heldAt) return;
+        try
+        {
+            HeldFiles.WhileHeld(() => File.Move(heldAt, _backup), heldAt);
+            _archiveIsHeld = false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The menu's section op: before, the safety archive with what it leaves out INSIDE the section held; after, the backup.</summary>

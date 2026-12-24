@@ -408,6 +408,24 @@ public static partial class CourseArchiver
         Archive(course.DirectoryPath, course.Code, coursesDirectory, course.Code);
 
     /// <summary>
+    /// The copy Restore in Archived makes of a section that is there before
+    /// the archived one takes its place (#1162, ruling 213 number 1): named
+    /// and listed in Archived as Remove Section's is, the section left where
+    /// it is. A file held open refuses as <see cref="SafetyCopyBeforeRestoring"/> does.
+    /// </summary>
+    internal static string SafetyCopyOfASection(Course course, int sectionNumber, string coursesDirectory)
+    {
+        try
+        {
+            return Archive(course.SectionDirectory(sectionNumber), $"{course.Code}-section{sectionNumber}", coursesDirectory, course.Code);
+        }
+        catch (FileHeldOpenException held)
+        {
+            throw new SafetyCopyBlockedException(course.Code, Path.GetFileName(held.FilePath));
+        }
+    }
+
+    /// <summary>
     /// The safety copy a restore makes of the whole course before it begins
     /// (the whole-course restore and Restore Section N, #873 R5w, Russell's
     /// rulings 5 and 9): <see cref="ArchiveCourseWithoutRemoving"/>, and when
@@ -598,7 +616,7 @@ public static partial class CourseArchiver
         string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(heldPlace);
         string heldArchive = Path.Combine(heldPlace, Path.GetFileName(archivePath));
-        File.Move(archivePath, heldArchive);
+        HeldFiles.WhileHeld(() => File.Move(archivePath, heldArchive), archivePath);
         try
         {
             step.MoveAFile(heldArchive, archivePath);
@@ -620,7 +638,7 @@ public static partial class CourseArchiver
     private static void PutTheArchiveBack(string heldArchive, string archivePath)
     {
         if (!File.Exists(heldArchive) || File.Exists(archivePath) || Directory.Exists(archivePath)) return;
-        try { File.Move(heldArchive, archivePath); }
+        try { HeldFiles.WhileHeld(() => File.Move(heldArchive, archivePath), heldArchive); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 

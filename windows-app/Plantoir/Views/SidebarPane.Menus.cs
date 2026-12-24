@@ -398,11 +398,11 @@ public sealed partial class SidebarPane
     /// <para>Returns what the press came to as soon as it is known - the
     /// assistant's reply is made from it (#690); every other caller drops it.</para>
     /// </summary>
-    public Task<OpenInObsidianPress> OpenInObsidian(Course course, int? section)
+    public Task<OpenInObsidianPress> OpenInObsidian(Course course, int? section, PreviewedPageSource.Page? chosen = null)
     {
         string reveal = section is int number ? course.SectionDirectory(number) : course.DirectoryPath;
-        PreviewedPageSource.Answer? answer = null;
-        if (section is int pressed)
+        PreviewedPageSource.Answer? answer = chosen;   // #811: a code clicked on the Coverage tab names its page
+        if (chosen is null && section is int pressed)
         {
             string? address = _window.PreviewedAddressFor(course.Code, pressed);
             var list = address is null || Workspace.WorkspacePath is not { } folder

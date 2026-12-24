@@ -1673,7 +1673,7 @@ public sealed partial class AssistWorkspace
         // nothing is restarted. Read once, here, for the sentence at the end.
         var asker = IsOutside ? WorkLease.Asker.AnOutsideDeploy : WorkLease.Asker.ABuild;
         bool aPreviewWasOpenElsewhere = IsOutside &&
-            WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code) == WorkLease.OutsideMeeting.AServedPreview;
+            WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section) == WorkLease.OutsideMeeting.AServedPreview;
         RefuseIfAnotherProgramStandsInTheWay(course, section, "an assistant's deploy", asker);
 
         var destinations = course.Configuration.AllDeployDestinations;
@@ -1965,7 +1965,7 @@ public sealed partial class AssistWorkspace
         string message = AppendingFindings(course, section, build, result.Message);
         // Said to an outside assistant, which has no window to see the preview
         // close in (#436): appended to the success sentence, "if" because
-        // leases name the course and the open preview may be another section's.
+        // a lease may name no section, and the preview may have ended meanwhile.
         if (aPreviewWasOpenElsewhere && result.Succeeded)
         {
             NoteAnOutsideAssistantMetAServedPreview(course, section, "deployed, which may have closed that section's preview");
@@ -1985,7 +1985,7 @@ public sealed partial class AssistWorkspace
         // serving preview, and the outside door restarting it by any means
         // was rejected by Russell — the teacher stops and starts it. A build
         // in flight holds it back like anything else (below).
-        if (IsOutside && WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code) == WorkLease.OutsideMeeting.AServedPreview)
+        if (IsOutside && WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section) == WorkLease.OutsideMeeting.AServedPreview)
         {
             NoteAnOutsideAssistantMetAServedPreview(course, section, "asked for a rebuild, and nothing was built");
             return new AssistResult(true,
@@ -2699,7 +2699,7 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// A first look, before anything is written or backed up: decline a BUILD
-    /// while another program builds, publishes or PREVIEWS this course
+    /// while another program builds, publishes or PREVIEWS this section, or holds the whole course
     /// (<c>shared-rules.json</c> → <c>workLeases.declining</c>, #289).
     /// </summary>
     /// <remarks>
@@ -2714,16 +2714,16 @@ public sealed partial class AssistWorkspace
     private void RefuseIfAnotherProgramStandsInTheWay(Course course, int section, string asked,
                                                       WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
-        if (WorkLease.InTheWay(asker, _folder, course.Code, claim: null) is not { } other) return;
+        if (WorkLease.InTheWay(asker, _folder, course.Code, claim: null, section: section) is not { } other) return;
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), course.Code, section);
+            WorkLease.DeclineTrailLine(asked, other, section), course.Code, section);
         throw new AssistRefusal(IsOutside
             ? WorkLease.HeldBackForAnOutsideAssistant(course.Code, other.Kind)
             : WorkLease.DeclinedForTheAssistant(course.Code, other.Kind));
     }
 
     /// <summary>
-    /// Whether this server answers an OUTSIDE assistant (Claude or Codex) —
+    /// Whether this server answers an OUTSIDE assistant —
     /// every caller but Plantoir's own window, which sets
     /// <see cref="ServesTheLocalWindow"/>. The outside rules of #436 (mac
     /// #433) apply only here: by the director's ruling the in-app window KEEPS
@@ -2794,7 +2794,7 @@ public sealed partial class AssistWorkspace
         }
 
         string sectionText = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        switch (WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code))
+        switch (WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section))
         {
             case WorkLease.OutsideMeeting.ABuild:
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
@@ -2828,11 +2828,11 @@ public sealed partial class AssistWorkspace
                                                                      WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
         var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building, section);
-        if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim) is not { } other)
+        if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim, section) is not { } other)
             return (claim, null);
         claim.Dispose();
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), course.Code, section);
+            WorkLease.DeclineTrailLine(asked, other, section), course.Code, section);
         return (null, other.Kind);
     }
 
@@ -3492,7 +3492,7 @@ public sealed partial class AssistWorkspace
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -4003,7 +4003,7 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing, _folder) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
@@ -4182,7 +4182,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, [], _folder);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
@@ -6231,6 +6231,11 @@ public sealed partial class AssistWorkspace
     /// Makes the step, then tells today's in-memory undo (<c>UndoHistory</c>)
     /// exactly what <see cref="Save"/> used to: each file's text before and
     /// after, the front page as the door re-derived it included.
+    ///
+    /// <para>A front page that is there and could not be read is never taken
+    /// for one that is not there (#1037): told as absent, "undo that" would
+    /// delete it. Before the step it refuses the change, with nothing written
+    /// or recorded; after the step it is left out of what is recorded.</para>
     /// </summary>
     /// <returns>Whether the step changed any file, the re-derived front page included.</returns>
     internal bool MakeTheUndoStep(UndoActionStep step, IReadOnlyList<string>? frontPages = null)
@@ -6240,9 +6245,9 @@ public sealed partial class AssistWorkspace
         var frontBefore = new List<(string Path, string? Text)>();
         foreach (string page in frontPages ?? step.FrontPages)
         {
-            string? text = null;
-            try { if (File.Exists(page)) text = File.ReadAllText(page); } catch { }
-            frontBefore.Add((page, text));
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(page);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw step.CouldNotReadNow(page);
+            frontBefore.Add((page, TextIn(read)));
         }
         step.Make();
         foreach (var (path, before, after, beforeBytes) in changes)
@@ -6266,9 +6271,7 @@ public sealed partial class AssistWorkspace
         foreach (var (from, to, kind) in step.MovesTodaysUndoKeeps)
         {
             if (_undo is null) break;
-            string? content = null;
-            try { content = File.ReadAllText(to); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-            if (content is null) continue;
+            if (TextIn(HeldFiles.ReadBytes(to)) is not { } content) continue;
             UndoHistory.StandsApart apart = kind switch
             {
                 UndoOp.MoveApart => UndoHistory.StandsApart.Website,
@@ -6283,8 +6286,9 @@ public sealed partial class AssistWorkspace
         }
         foreach (var (path, before) in frontBefore)
         {
-            string? after = null;
-            try { if (File.Exists(path)) after = File.ReadAllText(path); } catch { }
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) continue;
+            string? after = TextIn(read);
             if (after == before) continue;
             changedAny = true;
             _undo?.Touch(path, before);
@@ -6293,11 +6297,15 @@ public sealed partial class AssistWorkspace
         return changedAny;
     }
 
+    /// <summary>A read's text, or null when there is none: the caller has asked first whether the file could not be read.</summary>
+    private static string? TextIn(HeldFiles.FileBytes read) => read.Data is { } data ? HeldFiles.TextOf(data) : null;
+
+    /// <summary>Writes a page and tells today's undo of it; one that is there and cannot be read is refused, never written or recorded (#1037).</summary>
     private void Save(string path, string text)
     {
-        string? before = null;
-        try { if (File.Exists(path)) before = File.ReadAllText(path); } catch { }
-        _undo?.Touch(path, before);
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
+        _undo?.Touch(path, TextIn(read));
         File.WriteAllText(path, text);
         _undo?.Wrote(path, text);
     }

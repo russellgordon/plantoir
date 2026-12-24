@@ -434,30 +434,36 @@ def _ensure_courses_gitignore():
     Ensure /teaching/courses/.gitignore exists and ignores:
       - /.internal/ (hidden store for small prefs)
       - /_backups/  (backups should never be committed)
-    Idempotent: only adds missing lines.
+    Idempotent: only adds missing lines, after whatever the file holds. The
+    file is never emptied and written again: every deploy did that, so of two
+    at once one could read it empty and leave only Plantoir's lines of it
+    (#868). A file with every line already there is not written.
     """
     try:
         COURSES_ROOT.mkdir(parents=True, exist_ok=True)
         gi_path = COURSES_ROOT / ".gitignore"
-        to_add = [
-            "# Dockerized Quartz for Teachers (auto-ignore)",
-            "/.internal/",
-            "/_backups/",
-            "",  # trailing newline
+        wanted = [
+            b"# Dockerized Quartz for Teachers (auto-ignore)",
+            b"/.internal/",
+            b"/_backups/",
         ]
-        existing = []
+        # Bytes, so a file in another encoding keeps every line it has.
+        existing = b""
         if gi_path.exists():
-            try:
-                existing = gi_path.read_text(encoding="utf-8").splitlines()
-            except Exception:
-                existing = []
-        new_lines = existing[:]
-        def ensure(line: str):
-            if line not in new_lines:
-                new_lines.append(line)
-        for line in to_add:
-            ensure(line)
-        gi_path.write_text("\n".join(new_lines) + ("\n" if not new_lines or new_lines[-1] != "" else ""), encoding="utf-8")
+            existing = gi_path.read_bytes()
+        lines_there = existing.splitlines()
+        to_add = b""
+        for line in wanted:
+            if line not in lines_there:
+                to_add += line + b"\n"
+        if not to_add:
+            return
+        if existing and not existing.endswith(b"\n"):
+            to_add = b"\n" + to_add
+        # In one write at the end of the file. Two deploys that both find a
+        # line missing may each add it, which git reads as once.
+        with open(gi_path, "ab") as handle:
+            handle.write(to_add)
     except Exception:
         # Non-fatal: continue silently if we cannot write .gitignore
         pass

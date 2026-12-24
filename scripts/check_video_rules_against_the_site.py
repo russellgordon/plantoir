@@ -22,7 +22,8 @@ patch_picture_embed_size and patch_youtube_addresses made over a copy beside
 the original, so its other imports still resolve. The `OWN_VIDEOS` cases below
 are the teacher's own files, `![[clip.mp4|400]]` and `![words|400](clip.mp4)`,
 and what the site's `<video>` must carry (#1081); the `OWN_PICTURES` cases are
-the same for a picture's `<img>` (#1140).
+the same for a picture's `<img>` (#1140). A sound file's `<audio>` and a PDF's
+`<iframe>`, and what a screen reader hears for each, are contract cases (#1168).
 
 Also held to the contract: the fallback titles, every player attribute, and
 the notAVideo sentences, as videoRules.js carries them.
@@ -197,6 +198,17 @@ for (const c of block.cases) {
     if (videos.length !== 1) { failures.push(`${c.name}: ${videos.length} videos, expected one (${html.slice(0, 160)})`); continue }
     const label = videos[0].properties.ariaLabel
     if (label !== expect.video.label) failures.push(`${c.name}: a screen reader hears ${JSON.stringify(label)}, the contract's ${JSON.stringify(expect.video.label)}`)
+  } else if (expect.sound || expect.pdf) {
+    const [what, tag, name] = expect.sound ? ["sound players", "audio", "ariaLabel"] : ["frames", "iframe", "title"]
+    const shown = elements.filter((node) => node.tagName === tag)
+    if (shown.length !== 1) { failures.push(`${c.name}: ${shown.length} ${what}, expected one (${html.slice(0, 160)})`); continue }
+    const label = shown[0].properties[name]
+    const wanted = (expect.sound ?? expect.pdf).label
+    if (label !== wanted) failures.push(`${c.name}: a screen reader hears ${JSON.stringify(label)}, the contract's ${JSON.stringify(wanted)}`)
+    // Nothing else of the tag changes: the page looks as it did.
+    const others = Object.keys(shown[0].properties).filter((key) => key !== name).sort().join(" ")
+    const stock = expect.sound ? "controls src" : "className src"
+    if (others !== stock) failures.push(`${c.name}: the tag carries ${others}, expected ${stock}`)
   } else if (expect.link) {
     if (frames.length !== 0 || links.length !== 1) failures.push(`${c.name}: ${frames.length} players and ${links.length} links`)
   } else if (expect.unchanged !== undefined) {

@@ -78,7 +78,7 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
     {
         Item.Preview, Item.Deploy, Item.RebuildPreview, Item.PublishPages, Item.HidePages, Item.AddClass,
         Item.GetReadyForTheStartOfTheYear, Item.RemoveSection,
-        Item.SectionReviseWithClaude, Item.SectionReviseWithCodex, Item.SectionReviseWithLocalAssistant,
+        Item.SectionReviseWithClaude, Item.SectionReviseWithCodex, Item.SectionReviseWithCopilot, Item.SectionReviseWithLocalAssistant,
     };
 
     private static readonly Item[] CourseItems =

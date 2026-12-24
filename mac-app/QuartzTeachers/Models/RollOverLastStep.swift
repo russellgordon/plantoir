@@ -37,6 +37,13 @@ nonisolated enum RollOverLastStep {
         case aPage
     }
 
+    /// What is wrong with the page itself, when the Mac says (the contract's
+    /// `whenItCannotFinish.aPageLockedOrReadOnly`, ruling 216).
+    enum PageProblem: String, Sendable {
+        case locked
+        case readOnly
+    }
+
     /// What a rollover stopped at.
     struct Stop: Equatable, Sendable {
 
@@ -46,6 +53,10 @@ nonisolated enum RollOverLastStep {
 
         /// The page's title, from the plan; empty for every other record.
         var page: String = ""
+
+        /// Why the page could not be changed; nil when the Mac did not say,
+        /// and for every other record.
+        var problem: PageProblem? = nil
 
         // MARK: - Computed properties
 
@@ -57,6 +68,21 @@ nonisolated enum RollOverLastStep {
         }
 
         // MARK: - Functions
+
+        /// What the sheet says under its title, a paragraph each: a locked or
+        /// read-only page says which and how to put it right (ruling 216);
+        /// anything else says what could not be changed and its likely
+        /// cause, then to wait.
+        func paragraphs(noun: ClassNoun) -> [String] {
+            switch problem {
+            case .locked:
+                return [AssistWording.rollOverPageLocked(page)]
+            case .readOnly:
+                return [AssistWording.rollOverPageReadOnly(page)]
+            case nil:
+                return [sentence(noun: noun) + " " + likelyCause, AssistWording.rollOverWaitAndTryAgain]
+            }
+        }
 
         /// What Plantoir could not update or change.
         func sentence(noun: ClassNoun) -> String {
@@ -161,10 +187,26 @@ nonisolated enum RollOverLastStep {
         let ending: String = "/" + path.precomposedStringWithCanonicalMapping
         for page in pages {
             if page.fileURL.path.precomposedStringWithCanonicalMapping.hasSuffix(ending) {
-                return Stop(record: .aPage, page: page.title)
+                return Stop(record: .aPage, page: page.title, problem: problem(of: page.fileURL, error: error))
             }
         }
         return nil
+    }
+
+    /// What is wrong with the page itself (`UndoRefusal.problemOfTheFileItself`);
+    /// nil when it is neither locked nor read-only.
+    static func problem(of page: URL, error: Error) -> PageProblem? {
+        guard case JournaledStepError.refused(let refusal, _) = error else {
+            return nil
+        }
+        switch refusal.problemOfTheFileItself(at: page) {
+        case .locked:
+            return .locked
+        case .readOnly:
+            return .readOnly
+        case .notTold:
+            return nil
+        }
     }
 
     static func record(atPath path: String, section: Int) -> Record? {

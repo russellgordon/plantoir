@@ -87,7 +87,6 @@ final class AccessibilityNamesTests: XCTestCase {
             ("Views/Section/SectionVerbSheet.swift", "planTable", "sectionVerbSheetPlanTable"),
             ("Views/Section/SectionVerbSheet.swift", "sourceTable", "sectionVerbSheetSourceTable"),
             ("Views/Section/SectionVerbSheet.swift", "pagesTable", "sectionVerbSheetPickerTable"),
-            ("Views/Section/SectionVerbSheetRollOver.swift", "rollOverWebsite", "sectionVerbSheetRollOverWebsite"),
             ("Views/Section/StartOfYearSheet.swift", "planTable", "startOfYearPlanTable"),
             ("Views/Wizard/AddSectionSheet.swift", "sectionNumber", "addSectionNumberField"),
         ]
@@ -101,6 +100,17 @@ final class AccessibilityNamesTests: XCTestCase {
                 AccessibilityNamesTests.modifier(named, comesJustBefore: entry.identifier, in: view),
                 "\(entry.identifier) in \(entry.file) is not named \(entry.name)"
             )
+        }
+        // Roll Over's website question is one group of choices, or two with the
+        // address word's box between them (#915). Both are drawn by one
+        // function, which names the group whatever identifier it is given.
+        let rollOver: String = try AccessibilityNamesTests.source("Views/Section/SectionVerbSheetRollOver.swift")
+        let namesEachGroup: String = ".accessibilityLabel(Text(AccessibilityNames.rollOverWebsite))\n"
+            + "        .accessibilityIdentifier(identifier)"
+        XCTAssertEqual(AccessibilityNamesTests.count(of: namesEachGroup, in: rollOver), 1)
+        XCTAssertEqual(AccessibilityNamesTests.count(of: ".pickerStyle(.radioGroup)", in: rollOver), 1, "no group is drawn beside it")
+        for identifier in ["sectionVerbSheetRollOverWebsite", "sectionVerbSheetRollOverSameWebsite"] {
+            XCTAssertNotNil(rollOver.range(of: "identifier: \"\(identifier)\")"), identifier)
         }
         // The dates box is AppKit's text view since #997, named on the text
         // view itself (`ClassDatesTextBox`); the tree test reads the name.

@@ -93,7 +93,10 @@ final class QuestionRowsContractTests: XCTestCase {
             }
             let asked: FactsQuestion = WorkspaceModel().backupRestoreQuestion(for: item, offering: nil).question
             XCTAssertEqual(asked.title, "Restore ICS3U from this backup?")
-            XCTAssertEqual(asked.message, QuestionRowsContractTests.filled(try XCTUnwrap(wording["confirmMessage"] as? String), values))
+            let sentence: String = QuestionRowsContractTests.filled(try XCTUnwrap(wording["confirmMessage"] as? String), values)
+            XCTAssertEqual(RestoreWholeCourseWording.confirmMessage(course: "ICS3U", courseNow: .listed), sentence)
+            XCTAssertEqual(RestoreWholeCourseWording.confirmMessage(course: "ICS3U", courseNow: .folderNotListed), sentence)
+            XCTAssertEqual(asked.message, "", "no course of that name is there: nothing goes back to how it was (#1163)")
             XCTAssertEqual(asked.cancel, "Cancel")
             XCTAssertEqual(asked.action, "Restore")
             XCTAssertNil(asked.otherAction, "two buttons")

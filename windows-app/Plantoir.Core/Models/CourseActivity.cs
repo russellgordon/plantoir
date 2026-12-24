@@ -184,12 +184,12 @@ public static partial class CourseActivity
 
     /// <summary>
     /// Whether ANOTHER program is deploying the course: its live publish
-    /// lease (#1152). It counts for every section, whichever its lease names:
-    /// a preview of any of them would be refused, until #868
-    /// (<c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// lease (#1152), or a section of it: a lease that names no section holds
+    /// every one (<c>previewWhileItsSectionDeploys.layers.button</c>).
     /// </summary>
-    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
-        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+    /// <param name="sectionNumber">Only a deploy that holds this section (#868); null for one of any section.</param>
+    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode, int? sectionNumber = null) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing, sectionNumber);
 
     /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the
@@ -197,7 +197,7 @@ public static partial class CourseActivity
     /// <c>shared-rules.json → previewWhileItsSectionDeploys</c>, layer
     /// <c>window</c>). The SECTION, not the course: section 1 may still be
     /// previewed while section 2 deploys from the same app. Another program's
-    /// deploy is the work leases' to refuse, course-wide.
+    /// deploy is the work leases' to refuse.
     /// </summary>
     public static bool IsPublishingSection(string folderPath, string courseCode, int sectionNumber)
     {
@@ -210,13 +210,12 @@ public static partial class CourseActivity
     /// Whether a deploy stands in the way of THIS section's preview, so that
     /// Rebuild Preview waits (<c>subjectMenus.situationKeys.sectionDeploying</c>,
     /// ruling 209.19): this app deploying the section itself, or another
-    /// program deploying the course, whichever section, because a build here
-    /// would be declined for the whole course until #868. The question the
+    /// program whose lease holds this section (#868). The question the
     /// section's Preview button is greyed by.
     /// </summary>
     public static bool SectionIsBeingDeployed(string folderPath, string courseCode, int sectionNumber) =>
         IsPublishingSection(folderPath, courseCode, sectionNumber)
-        || IsBeingDeployedElsewhere(folderPath, courseCode);
+        || IsBeingDeployedElsewhere(folderPath, courseCode, sectionNumber);
 
     /// <summary>
     /// True when an assistant is working on this course in another process.
@@ -234,8 +233,9 @@ public static partial class CourseActivity
     /// while asking the assistant to change it is the intended way to use both,
     /// and only the few seconds of an actual build are exclusive.
     /// </summary>
-    public static bool IsBuildingElsewhere(string folderPath, string courseCode) =>
-        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Building);
+    /// <param name="sectionNumber">Only a build that holds this section (#868); null for one of any section.</param>
+    public static bool IsBuildingElsewhere(string folderPath, string courseCode, int? sectionNumber = null) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Building, sectionNumber);
 
     /// <summary>
     /// The reason under an item greyed while this course deploys (the mac's
@@ -285,23 +285,36 @@ public static partial class CourseActivity
     // ---- Who holds a course's assist lease (#468, mac #458) ---------------
 
     /// <summary>
-    /// True when a Claude or Codex session — an outside <c>plantoir-mcp</c>,
+    /// True when an outside assistant's session — an outside <c>plantoir-mcp</c>,
     /// not one of this app's window servers (<see cref="Assist.WindowServers"/>)
     /// — holds a live assist lease on the course. The mac's
     /// <c>isRevisedElsewhere</c>.
     /// </summary>
     public static bool IsRevisedElsewhere(string folderPath, string courseCode) =>
-        AssistLeases(folderPath, courseCode).Any(pid => Assist.WindowServers.Find(pid) is null);
+        RevisingAssistant(folderPath, courseCode) is not null;
+
+    /// <summary>
+    /// The name a busy sentence says for the outside sessions holding the
+    /// course (<c>doorCourseHold.naming</c>), or null when none does. The
+    /// mac's <c>revisingAssistant</c>.
+    /// </summary>
+    public static string? RevisingAssistant(string folderPath, string courseCode)
+    {
+        var keys = AssistLeases(folderPath, courseCode)
+            .Where(lease => Assist.WindowServers.Find(lease.Pid) is null)
+            .Select(lease => lease.Assistant)
+            .ToList();
+        return keys.Count == 0 ? null : Assist.OutsideAssistantNaming.Named(keys);
+    }
 
     /// <summary>This app's assistant window holding the course through its own server, or null.</summary>
     public static Assist.WindowServers.Entry? WindowRevising(string folderPath, string courseCode) =>
-        AssistLeases(folderPath, courseCode).Select(Assist.WindowServers.Find).FirstOrDefault(entry => entry is not null);
+        AssistLeases(folderPath, courseCode).Select(lease => Assist.WindowServers.Find(lease.Pid)).FirstOrDefault(entry => entry is not null);
 
-    private static IEnumerable<int> AssistLeases(string folderPath, string courseCode) =>
+    private static IEnumerable<Assist.WorkLease.Other> AssistLeases(string folderPath, string courseCode) =>
         Assist.WorkLease.LiveLeasesOfOthers(folderPath)
             .Where(lease => lease.Kind == Assist.WorkLease.Assisting
-                            && string.Equals(lease.Course, courseCode, StringComparison.OrdinalIgnoreCase))
-            .Select(lease => lease.Pid);
+                            && string.Equals(lease.Course, courseCode, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The sentence under a greyed item while an assistant holds the course,
@@ -311,26 +324,28 @@ public static partial class CourseActivity
     /// </summary>
     public static string? ReviseHoldReason(string folderPath, string courseCode)
     {
-        if (IsRevisedElsewhere(folderPath, courseCode)) return Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude;
+        if (RevisingAssistant(folderPath, courseCode) is { } assistant)
+            return Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude(assistant);
         if (WindowRevising(folderPath, courseCode) is { } window)
             return Assist.WindowHoldWording.AvailableOnceTheAssistantCloses(window.CourseCode, window.SectionNumber);
         return null;
     }
 
-    /// <summary>The three Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
-    public enum ReviseItem { Claude, Codex, Local }
+    /// <summary>The four Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
+    public enum ReviseItem { Claude, Codex, Copilot, Local }
 
     /// <summary>
     /// The pure rule of <c>doorCourseHold.reviseCases</c> on Windows: an
-    /// outside session greys ALL THREE items with
+    /// outside session greys EVERY item with
     /// <see cref="Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude"/>.
     /// The mac's <c>reviseUnavailableReason</c> minus its <c>active</c> half,
     /// which describes the mac's lease-less, one-at-a-time window; Windows'
     /// window holds a lease of its own and is answered by
     /// <see cref="ReviseHoldReason"/>.
     /// </summary>
-    public static string? ReviseUnavailableReason(ReviseItem item, bool revisedElsewhere) =>
-        revisedElsewhere ? Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude : null;
+    /// <param name="revisingAssistant">The assistant's name for the slot, or null when nothing holds the course.</param>
+    public static string? ReviseUnavailableReason(ReviseItem item, string? revisingAssistant) =>
+        revisingAssistant is null ? null : Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude(revisingAssistant);
 
     /// <summary>The structural work an assist lease holds (<c>doorCourseHold.holds.structuralWork</c>).</summary>
     public enum StructuralWork { Rename, Restore, AddSection }
@@ -344,12 +359,12 @@ public static partial class CourseActivity
     /// </summary>
     public static string? AssistHoldRefusal(string folderPath, string courseCode, StructuralWork work)
     {
-        if (IsRevisedElsewhere(folderPath, courseCode))
+        if (RevisingAssistant(folderPath, courseCode) is { } assistant)
             return work switch
             {
-                StructuralWork.Rename => Assist.AssistWording.ClaudeIsRevisingTheCourseRename(courseCode),
-                StructuralWork.Restore => Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
-                _ => Assist.AssistWording.ClaudeIsRevisingTheCourseAddSection(courseCode),
+                StructuralWork.Rename => Assist.AssistWording.ClaudeIsRevisingTheCourseRename(courseCode, assistant),
+                StructuralWork.Restore => Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode, assistant),
+                _ => Assist.AssistWording.ClaudeIsRevisingTheCourseAddSection(courseCode, assistant),
             };
         if (WindowRevising(folderPath, courseCode) is { } window)
             return work switch
@@ -537,15 +552,45 @@ public static partial class CourseActivity
     /// as the mac's <c>SidebarView</c> sets it: a course or section row's is
     /// <see cref="BusyReason"/>; a backup or archived row's is a Rename folder
     /// of the row's course (the mac's <c>restoreOfABackupWaits</c>, less the
-    /// copy, which <c>copying</c> carries, and <c>restoreFromArchivedWaits</c>).
+    /// copy, which <c>copying</c> carries); an archived row's is
+    /// <see cref="RestoreFromArchivedWaits(string, string)"/>.
     /// </summary>
     public static bool StructuralHoldOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
         row switch
         {
             SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
-            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => LongChangeIsUnderWay(folderPath, courseCode),
+            SubjectMenuRules.Row.Backup => LongChangeIsUnderWay(folderPath, courseCode),
+            SubjectMenuRules.Row.Archived => RestoreFromArchivedWaits(folderPath, courseCode),
             _ => false,
         };
+
+    /// <summary>
+    /// The facts Restore in Archived waits for (#1162,
+    /// <c>restoreWholeCourse.fromArchivedWaitsCases</c>), since the course that
+    /// is there now is replaced: each is something that would refuse it.
+    /// </summary>
+    internal sealed record RestoreFromArchivedFacts(bool BusyHere = false, bool LongChange = false, bool Undoing = false, bool HeldByASession = false);
+
+    /// <summary>
+    /// Whether an archived row is a SECTION whose course is not in the sidebar
+    /// (<c>fromArchivedSectionCases</c>, ruling 213 number 1): there is nothing
+    /// to put it into, so its Restore is grey at every door.
+    /// </summary>
+    public static bool ASectionWithoutItsCourse(ArchivedItem item, IEnumerable<Course> courses) =>
+        item.SectionNumber is not null && !courses.Any(course => string.Equals(course.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether Restore in Archived is grey, given <paramref name="facts"/>.</summary>
+    internal static bool RestoreFromArchivedWaits(RestoreFromArchivedFacts facts) =>
+        facts.BusyHere || facts.LongChange || facts.Undoing || facts.HeldByASession;
+
+    /// <summary>Whether Restore in Archived is grey for this course now: the row's, the pane's and the File menu's alike (the mac's <c>restoreFromArchivedWaits</c>).</summary>
+    public static bool RestoreFromArchivedWaits(string folderPath, string courseCode) =>
+        RestoreFromArchivedWaits(new RestoreFromArchivedFacts(
+            BusyHere: IsPreviewingOrPublishing(folderPath, courseCode),
+            LongChange: LongChangeIsUnderWay(folderPath, courseCode)
+                        || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying),
+            Undoing: CourseIsBeingUndone(folderPath, courseCode),
+            HeldByASession: AssistHoldRefusal(folderPath, courseCode, StructuralWork.Restore) is not null));
 
     /// <summary>
     /// The menus' <c>subjectMenus.situationKeys.folderRenameUnderWay</c> for a

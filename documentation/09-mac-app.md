@@ -1090,8 +1090,7 @@ the two-sections test; the address avoidance removed fails the address test;
 a reader that ignores line 6 fails 5 body cases.
 
 **What was not measured.** Two copies of Plantoir side by side (no app is
-launched on this run); Windows (it reads and writes no sixth line yet: GitHub
-#868).
+launched on this run). Windows holds one section too since GitHub #868.
 
 ## A section's Problems tab, its marker and its alert (#717)
 
@@ -1811,7 +1810,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
@@ -2284,7 +2284,9 @@ run (`CoverageTabTests` here); this section says why they are what they are.
 **When the tab is there.** `SectionTabs.shown`: Website, then Coverage, then
 Problems, and no bar when Website would be alone. Coverage is in the bar when
 the course has a curriculum folder holding an expectation page
-(`CurriculumFolderRule.resolvedFolders`, the build's own rule), or when the
+(`CurriculumFolderRule.mappedFolders`, the build's own rule; never
+`resolvedFolders`, which falls back to an EMPTY curriculum folder so that Course
+Settings can protect it, and would bring a tab with nothing to map), or when the
 section's last map names at least one map (a curriculum folder inside a
 section folder, which the course root does not show). It is there whatever the
 section's WEBSITE says about its coverage map (Russell, 2026-11-12: that
@@ -2520,7 +2522,9 @@ review's LOW).
 **Nothing pops up over the tab** (Russell, 2026-11-12). While Coverage shows,
 `SectionTabs.alertsWait` holds what could be raised: what a build found is a
 line in the band above the tabs (#991), which interrupts nothing, and a late "the preview did not appear" (`showALateRefusal`, which arrives long
-after any press) is held until the teacher leaves the tab. The refusal of the
+after any press) is held until the teacher leaves the tab, and so is the sheet
+about a folder a preview or a deploy could not open (#870,
+`showAVerbResultIfWaiting`). The refusal of the
 tab's own START is said in the tab instead, and only that: it is taken only
 while the start's own synchronous call runs (`SectionTabs.refusalIsTheTabs`,
 `ownStartRunning`), so a refusal of anybody else's press, in this window or
@@ -8747,7 +8751,13 @@ being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
 refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 `AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
-is never named; the sheet never reads the sentence. A full disk keeps the
+is never named; the sheet never reads the sentence. A page that is itself locked
+or read-only says so, and how to put it right (ruling 216,
+`aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
+system's reason (EPERM, or EACCES) and the page as it is on the disk (the
+Finder's Locked flag, or no write permission in a folder that can be written).
+A page whose permissions alone say Read only stops nothing: a Mac replaces it
+through its folder. A full disk keeps the
 assistant's words with OK, since no other program caused it, and so does any
 other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
@@ -10283,7 +10293,10 @@ cannot tell), and "Add Them" otherwise. When the course was closed as the
 offer was shown and is open by the time Add Them is pressed, the reopen
 question asks rather than closing straight away (it used to close at once).
 
-**The rename** already asked, with "Close Obsidian and Rename"; unchanged.
+**The rename** already asked, with "Close Obsidian and Rename", and only when
+the course is open there; since #1166 (ruling 211.16) its words and cases are in
+`contracts/course-management.json` → `renamingWhileOpenInObsidian`, and Windows
+does the same (`RenameCourseAsksAboutObsidianTests` on both).
 
 **Words and cases:** `contracts/shared-rules.json` → `obsidianNeverClosedUnasked`
 (`closeCases`, `wording`, `knownLimits`, `rejected`). Tests:
@@ -15371,8 +15384,10 @@ was reproduced first; each fix has a test proven red on 7769cb7a7.
   names the kept folder whenever anything was kept, hidden folders included
   (M-c). A record this computer wrote that nothing is restoring (its writer
   gone, or this very process after a stop whose kept folder could not be
-  moved) is refused with `anEarlierRestoreDidNotFinish`, never "being
-  restored somewhere else" (M-d). What the settles say is added after a
+  moved) is refused as `anEarlierRestoreDidNotFinish`, never "being
+  restored somewhere else" (M-d); since #1163 it is tidied up at the press
+  first, and only what still cannot be is refused ("Restoring over what is
+  there", below). What the settles say is added after a
   problem the alert already shows, not dropped (M-e). M-f and M-g are under
   Known limits above. M-h: when this was written nothing wrote a small
   backup yet, so the Media guard covered every door; 785b-6c and 785b-6d then
@@ -18541,8 +18556,13 @@ follows the class (#275), every other byte as it was. Then it reads the file
 back. The outcomes: `.shown` ("put today's class on the front page"),
 `.alreadyRight` (the page now shows today's class; nothing written),
 `.noLongerOffered` (anything else changed; nothing written, and the teacher is
-told `noLongerOffered` under "The Front Page Was Not Changed"), `.couldNotSave`
-(said with `couldNotSave`). Not Today is recorded in
+told `noLongerOffered` under "The front page was not changed."), `.couldNotSave`
+(the same title, the page, what it still shows and the likely cause, with Try
+Again, the default, and Done; `whenItCouldNotBeSaved`, #1068, ruling 213.6).
+Try Again is `answerTodaysClass` with the same offer, so the guards, the rule
+and the trail line all run again. That one alert is shown BEFORE the preview
+starts (`afterThePreviewAlert`, `frontPageToTryAgain`): a try made after it
+would change the page behind a preview already being built. Not Today is recorded in
 `.publish_state/section<N>.front-page-not-today.json` (`file-formats.json` →
 `frontPageNotToday`) — per section, calendar day and class, so a class
 published later the same day is a new question and the record expires by
@@ -25324,7 +25344,7 @@ Remove Course and Remove Section (`ScheduledDeployCleanup.removeCourse` and `rem
 
 ### u7-4: Restore from Archived is one step
 
-Restore for an archived course or section (`CourseRestorer.restore(_:coursesDirectoryURL:courses:)`) unpacks the archive ONCE, into a hidden staging folder beside the courses on the same volume, and checks it holds what its name promised (`unpack`); then ONE step (`restoreFromArchive`, made by `menu`, holding the course's lease) takes the unpacked folder in as a `createTree` held by that archive (`JournaledStep.takeInTree(from:at:heldBy:heldAt:inZip:)`, u7-2's `heldBy`), MOVES the archive into the hidden held place `courses/_backups/.plantoir-undo-held/` as a `move` op rather than deleting it, and plans the shelf's arrival record for a course (`ReferenceShelfStore.planArrival`, the same change as an arrival with no group, inside the shelf's lock) or the settings' `section_numbers` and `num_sections` for a section, all or none. `heldBy.zip` names the zip where the step leaves it (the held place); going forward (Redo) the zip is still at the step's own move's `from`, in Archived, so `UndoHeldByZip.zipNow(of:in:direction:)` reads it there, and the backups prune leaves both places alone while the step is on the list. Undo takes the folder out and moves the archive back into Archived, byte for byte and listed again; Redo restores it again from it; the list's prune deletes the held archive for good only once the step leaves the list (`releaseZipsInTheHeldPlace`). A page edited in the restored course greys Undo (`UndoMadeFolderCheck`: content made since). Since a course from Archived can only arrive (one already there is refused), the whole-course swap engine (`WholeCourseRestore`, `RestoreSwap` with `Source.archived`) is no longer used for it: a killed step is settled by the list's recovery alone, and the staging folder is removed when the step ends. While Undo is not live, no list would ever release the held archive, so it is deleted after the step as it always was. Nothing a teacher sees changes.
+Restore for an archived course or section (`CourseRestorer.restore(_:coursesDirectoryURL:courses:)`) unpacks the archive ONCE, into a hidden staging folder beside the courses on the same volume, and checks it holds what its name promised (`unpack`); then ONE step (`restoreFromArchive`, made by `menu`, holding the course's lease) takes the unpacked folder in as a `createTree` held by that archive (`JournaledStep.takeInTree(from:at:heldBy:heldAt:inZip:)`, u7-2's `heldBy`), MOVES the archive into the hidden held place `courses/_backups/.plantoir-undo-held/` as a `move` op rather than deleting it, and plans the shelf's arrival record for a course (`ReferenceShelfStore.planArrival`, the same change as an arrival with no group, inside the shelf's lock) or the settings' `section_numbers` and `num_sections` for a section, all or none. `heldBy.zip` names the zip where the step leaves it (the held place); going forward (Redo) the zip is still at the step's own move's `from`, in Archived, so `UndoHeldByZip.zipNow(of:in:direction:)` reads it there, and the backups prune leaves both places alone while the step is on the list. Undo takes the folder out and moves the archive back into Archived, byte for byte and listed again; Redo restores it again from it; the list's prune deletes the held archive for good only once the step leaves the list (`releaseZipsInTheHeldPlace`). A page edited in the restored course greys Undo (`UndoMadeFolderCheck`: content made since). Since a course that is added can only arrive (one already there is swapped since #1162, "Restoring over what is there" below), the whole-course swap engine (`WholeCourseRestore`, `RestoreSwap` with `Source.archived`) is no longer used for it: a killed step is settled by the list's recovery alone, and the staging folder is removed when the step ends. While Undo is not live, no list would ever release the held archive, so it is deleted after the step as it always was. Nothing a teacher sees changes.
 
 ### u7-9: deploy-later-is-a-step
 
@@ -25609,7 +25629,7 @@ Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
 - **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
-- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only (`editUndoFileLocked`, `editUndoFileReadOnly`). When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
+- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only, (`editUndoFileLocked`, `editUndoFileReadOnly`). It gives the steps too (`…WithSteps`, ruling 216) only when the file itself is, by the check Roll Over makes: a locked or read-only folder keeps the words without them. When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
 - **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.
@@ -25617,6 +25637,51 @@ Notes: `mac-app/notes/`, by issue number.
 - **A refused move of a deploy's folder (#1111).** The files already moved are put back, each judged on its own; a move that cannot be put back stays in flight, and choosing the item again finishes it. A folder move cut off part way is put back when Plantoir next starts. A file changed by hand is never moved or overwritten.
 - **The archive of a removal (#1114).** The prune knows the archive a removal made, and never deletes one a step on the list still names. A new archive never takes a name already in Archived or in the held place: the time in its name steps on one second until the name is free (Windows waits for the clock instead).
 - **The deploy's record (#1098, #1099).** A run ends only after its last line has been read, so the line saying what a deploy replaced is not lost; and a folder deploy records the section's folder, not the one above it.
+
+## Restoring over what is there (#1162, #1163)
+
+Russell, 2026-12-24 (ruling 211, questions 14b, 15, 21 and 22; ruling 213,
+numbers 1 and 2). Until then Restore from Archive refused a course or a
+section that was there, "Remove it first if you want the archived copy back",
+which was work Plantoir could do.
+
+- **A course** (`WorkspaceModel.restoreOverWhatIsThere`,
+  `CourseRestorer.restoreOverTheCourseThere`): the one there is copied into
+  Archived, then the archive takes its place by the whole-course restore's
+  one staged swap. One Undo step under Restore from Archive's own key: a
+  `replaceContents` and one `move` of the archive into the held place
+  (`UndoArchiveMove`), made once the step has begun and put back when the
+  restore did not happen. The op names the zip where the step LEAVES it, so
+  Redo reads it at the move's `from` (`UndoReplaceContents.zipPlaceNow`), and
+  the list's prune knows the archive by that move
+  (`UndoHeldByZip.releaseAnArchive`).
+- **A section** (`restoreOverTheSectionThere`): the same, by the one-section
+  swap, both sides held zips as for the assistant's window. Its course must be
+  in the sidebar: else Restore is grey at every door and the Archived page
+  says which course to restore first (`isASectionWithoutItsCourse`). The trail
+  names the copy made of the section first
+  (`ActivityTrail.restoredASectionFromArchivedLine`), then says where a folder
+  archives leave out, such as `.git`, was kept. Nothing is shown for that: the
+  words for it name a backup as the cause.
+- **A folder of that name that is not a listed course** is still refused, as
+  `leftAsItWas` with the system's own reason for a name already taken.
+- **The list's prune never deletes the archive of a restore that was never
+  wholly made.** When it cannot be moved back to Archived it stays in the held
+  place, and the trail says so (`action met an error`, once per launch).
+- **A course kept for reference** never replaces one: it comes back beside it
+  under the next free name, folder and `reference_copy_number` both
+  (`ReferenceStaging.claimTheNextFreeName(passingOverAFolderThere:)`,
+  `copyNumberComingBack`). `course_code` never changes. The archive then no
+  longer holds the course as it lands, so the step's `heldBy` is a zip of the
+  renumbered copy, and the archive still makes its move.
+- **When Restore waits**: a preview, a deploy, a copy, a rename, another
+  restore, an Undo or an outside session (`fromArchivedWaitsCases`), since it
+  can now replace pages those are using.
+- **An earlier restore's leftovers** are tidied up at the press
+  (`WholeCourseRestore.tidyAnEarlierRestore`), under the restore's own hold,
+  so a restore that is at work is never taken for one. Only files that still
+  cannot be moved show the sheet, with Done and Try Again. Rejected: the
+  sentence that said to quit Plantoir and open it again.
 
 ## Removing and restoring ask nothing (#1002 a)
 

@@ -22,18 +22,31 @@ public sealed class OutsideDeployGreysUiTests
     private const string PublishPages = "Publish Pages…";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
-    private static DrivenApp Started() => new(courses =>
+    private static DrivenApp Started(bool twoSections = false) => new(courses =>
     {
-        EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" });
+        // To a folder on this PC: a website's deploy greys for a sign-in that is not saved, which
+        // Plantoir finds out a moment after it opens, in the middle of what is asked here.
+        string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
+        Directory.CreateDirectory(published);
+        string course = EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" }, config =>
+        {
+            EndToEnd.PublishesTo(published)(config);
+            if (!twoSections) return;
+            config["num_sections"] = 2;
+            config["section_numbers"] = new System.Text.Json.Nodes.JsonArray(1, 2);
+        });
+        if (!twoSections) return;
+        Directory.CreateDirectory(Path.Combine(course, "section2", "All Classes"));
+        File.Copy(Path.Combine(course, "section1", "index.md"), Path.Combine(course, "section2", "index.md"));
     });
 
     private static bool Becomes(Func<bool> so) => Retry.WhileFalse(so, Patience).Result;
 
     /// <summary>What a deploy by another program holds, both let go together.</summary>
-    private sealed class ADeploy(string workingFolder) : IDisposable
+    private sealed class ADeploy(string workingFolder, int? section = null) : IDisposable
     {
-        private readonly WorkLease.Held _build = WorkLease.Take(workingFolder, Code, WorkLease.Building);
-        private readonly WorkLease.Held _publish = WorkLease.Take(workingFolder, Code, WorkLease.Publishing);
+        private readonly WorkLease.Held _build = WorkLease.Take(workingFolder, Code, WorkLease.Building, section);
+        private readonly WorkLease.Held _publish = WorkLease.Take(workingFolder, Code, WorkLease.Publishing, section);
 
         public void Dispose()
         {
@@ -76,10 +89,41 @@ public sealed class OutsideDeployGreysUiTests
                 Assert.True(Becomes(() => Deploy().Properties.HelpText.ValueOrDefault == SectionButtons.DeployIsHeldElsewhere(Code)),
                             $"during another program's {what} Deploy's help is \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
             }
-            Assert.True(Becomes(() => Deploy().IsEnabled), $"Deploy stayed greyed after another program's {what} ended");
+            Assert.True(Becomes(() => Deploy().IsEnabled), $"Deploy stayed greyed after another program's {what} ended: \"{Deploy().Properties.HelpText.ValueOrDefault}\"");
         }
         GreysDuring(() => new ADeploy(app.WorkspacePath), "deploy");
         GreysDuring(() => WorkLease.Take(app.WorkspacePath, Code, WorkLease.Previewing), "preview");
+    }
+
+    /// <summary>
+    /// #868: another program deploys Section 1. Section 1's Deploy is grey and
+    /// its help names the section; Section 2's is live, and a real click on it
+    /// begins its deploy.
+    /// </summary>
+    [UiFact]
+    public void ADeployOfOneSectionLeavesTheOtherSectionsDeployPressable()
+    {
+        using var app = Started(twoSections: true);
+        AutomationElement Deploy() => app.Find("deployButton", "the section's Deploy button");
+        app.SelectSection(Code, 1);
+        Assert.True(Becomes(() => Deploy().IsEnabled), "Deploy was not live before the other program began");
+        using var elsewhere = new ADeploy(app.WorkspacePath, section: 1);
+        Assert.True(Becomes(() => !Deploy().IsEnabled), "Section 1's Deploy stayed live while another program deployed Section 1");
+        Assert.True(Becomes(() => Deploy().Properties.HelpText.ValueOrDefault == SectionButtons.DeployIsHeldElsewhere(Code, 1)),
+                    "Section 1's Deploy says \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
+
+        app.SelectSection(Code, 2);
+        Assert.True(Becomes(() => Deploy().IsEnabled), "Section 2's Deploy is grey: \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
+        Deploy().Click();
+        // Its own build lease names Section 2: the press was taken, not refused.
+        Assert.True(Becomes(() =>
+        {
+            foreach (WorkLease.Other lease in WorkLease.LiveLeasesOfOthers(app.WorkspacePath))
+            {
+                if (lease.Kind == WorkLease.Publishing && lease.Names(2)) return true;
+            }
+            return false;
+        }), "the press on Section 2's Deploy began nothing");
     }
 
     [UiFact]

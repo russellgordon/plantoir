@@ -47,9 +47,7 @@ What changes and what does not:
 - A backup made before the rename keeps the old code. Restoring it brings back a course with the old code, beside the renamed one.
 - If a section of the course was set to deploy on a schedule, the rename turns that off, and an alert tells you. Schedule it again with {{menu:scheduleDeploy}} if you still want it. See [Schedule a deploy for later](page:schedule-deploy).
 
-{{mac}}
 If the course is open in Obsidian, an alert says so. Press {{control:renameCourseCloseObsidianAndRename}}: Plantoir closes Obsidian, renames the course, and opens Obsidian again.
-{{/mac}}
 
 ## Remove a course
 

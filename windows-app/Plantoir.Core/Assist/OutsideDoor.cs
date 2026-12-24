@@ -9,10 +9,10 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// How both outside doors (Revise With ▸ Claude… and Codex…, and Fix with
-/// Claude… and Fix with Codex… on a section's Problems tab, #736) START their
-/// program: one process, built here, so the two doors and the two flows
-/// cannot quote differently.
+/// How the outside doors (Revise With ▸ Claude…, Codex… and GitHub Copilot…,
+/// Fix with… on a section's Problems tab, #736, and Plan a Unit with…) START
+/// their program: one process, built here, so no two doors and no two flows
+/// can quote differently.
 /// </summary>
 /// <remarks>
 /// <para><b>What everything handed over is: HOSTILE text.</b> The message
@@ -41,8 +41,8 @@ namespace Plantoir.Core.Assist;
 /// <c>;</c>. Each would need neutralising in the message, and the first
 /// cannot be without changing the text.</para>
 ///
-/// <para><b>A <c>.cmd</c>/<c>.bat</c> shim</b> (npm's <c>claude.cmd</c> and
-/// <c>codex.cmd</c>) cannot be started without cmd, so it goes through
+/// <para><b>A <c>.cmd</c>/<c>.bat</c> shim</b> (npm's <c>claude.cmd</c>,
+/// <c>codex.cmd</c> and <c>copilot.cmd</c>) cannot be started without cmd, so it goes through
 /// <c>cmd.exe /v:off /s /k "…"</c> (<see cref="CmdArguments"/>), still with
 /// no Windows Terminal in front. <c>/v:off</c> makes <c>!</c> ordinary even
 /// for a teacher whose registry turns delayed expansion on; cmd's
@@ -58,9 +58,26 @@ public static class OutsideDoor
     /// <summary>
     /// What a door hands its program and writes on the trail once it opened:
     /// the argv after the program, and the "assistant opened" line
-    /// (<see cref="ClaudeCodeLauncher.Prepare"/>, <see cref="CodexLauncher.Prepare"/>).
+    /// (<see cref="ClaudeCodeLauncher.Prepare"/>, <see cref="CodexLauncher.Prepare"/>,
+    /// <see cref="CopilotLauncher.Prepare"/>).
     /// </summary>
     public sealed record Session(IReadOnlyList<string> Arguments, string TrailText);
+
+    /// <summary>
+    /// What came of starting a door that tells of a program which stops at
+    /// once (<c>agents[copilot].stoppedAtOnce</c>): whether it started, and,
+    /// once that is known, whether it stopped by failing within the time the
+    /// contract gives. The second is never waited for before the first is
+    /// answered, so the click returns at once.
+    /// </summary>
+    public sealed record Opening(bool Opened, Task<bool> StoppedAtOnce)
+    {
+        /// <summary>Nothing started.</summary>
+        public static Opening DidNotOpen { get; } = new(false, Task.FromResult(false));
+
+        /// <summary>A door that says only whether it opened (<see cref="Start"/>).</summary>
+        public static Opening Of(bool opened) => opened ? new Opening(true, Task.FromResult(false)) : DidNotOpen;
+    }
 
     /// <summary>cmd itself, by its full path, never whatever is called cmd.exe on PATH.</summary>
     public static string Cmd => Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -227,6 +244,60 @@ public static class OutsideDoor
         }
         catch { return false; }
     }
+
+    /// <summary>
+    /// Starts it and returns at once; <see cref="Opening.StoppedAtOnce"/> is
+    /// true when it then stopped by failing within <paramref name="within"/>.
+    /// Its window is gone with it, so the caller says so. A shim's window is
+    /// cmd's own under <c>/k</c>: it stays open with whatever the program said,
+    /// and nothing here can tell that the program in it stopped.
+    /// </summary>
+    internal static Opening StartAndTell(ProcessStartInfo info, TimeSpan within)
+    {
+        Process? process;
+        try { process = Process.Start(info); }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return Opening.DidNotOpen;
+        }
+        if (process is null) return Opening.DidNotOpen;
+        if (string.Equals(info.FileName, Cmd, StringComparison.OrdinalIgnoreCase))
+        {
+            process.Dispose();
+            return Opening.Of(true);
+        }
+        return new Opening(true, StoppedByFailing(process, within));
+    }
+
+    private static async Task<bool> StoppedByFailing(Process process, TimeSpan within)
+    {
+        using (process)
+        using (var bound = new CancellationTokenSource(within))
+        {
+            try
+            {
+                await process.WaitForExitAsync(bound.Token).ConfigureAwait(false);
+                return IsAFailure(process.ExitCode);
+            }
+            catch (OperationCanceledException) { return false; }   // still running: it started
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                return false;   // cannot be watched (no handle through the shell): taken as started
+            }
+        }
+    }
+
+    /// <summary>What Windows gives a program ended by Ctrl+C or by its window being closed.</summary>
+    private const int EndedByTheTeacher = unchecked((int)0xC000013A);
+
+    /// <summary>
+    /// Whether an exit code is a program's own failure
+    /// (<c>stoppedAtOnce.why</c>): 1 to 127, or Windows' own code for one that
+    /// crashed or lacks a file, which is negative. Not 128 and up, a program's
+    /// way of saying it was interrupted, and not the teacher closing it.
+    /// </summary>
+    internal static bool IsAFailure(int exitCode) =>
+        exitCode is >= 1 and <= 127 || (exitCode < 0 && exitCode != EndedByTheTeacher);
 
     /// <summary>
     /// The whole command line <see cref="StartInfo"/> starts, in UTF-16 units:

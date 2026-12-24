@@ -65,6 +65,7 @@ public class ContractTests
         Assert.Equal(wording["courseIsBusy"]!.ToString(), AssistWording.CourseIsBusy("{course}"));
         var heldAndAsked = new HashSet<string>(StringComparer.Ordinal);
         SaidAsTheContract(wording, "courseIsBeingBuiltElsewhere", AssistWording.CourseIsBeingBuiltElsewhere("{course}"), heldAndAsked);
+        Assert.Equal(wording["sectionIsBeingBuiltElsewhere"]!.ToString(), AssistWording.SectionIsBeingBuiltElsewhere("{course}", "{section}"));
         Assert.Equal(wording["deployWentOutTo"]!.ToString(), AssistWording.DeployWentOutTo("{destinations}"));
 
         Assert.Equal(wording["previewIsRebuilding"]!.ToString(), AssistWording.PreviewIsRebuilding("{course}", "{section}"));
@@ -266,22 +267,19 @@ public class ContractTests
         // #468 (mac #458): both doors hold the course — rendered with the
         // contract's own placeholder, and the generator's count of 2.
         Assert.Equal(wording["courseIsAlreadyBeingRevised"]!.ToString(), AssistWording.CourseIsAlreadyBeingRevised("{course}"));
-        // Since the mac's #783 these nine carry {assistant}, held here as said
-        // in the older "Claude or Codex" words until #884 item 7 lands (see
-        // NamedGapLedger, Reason884Naming). The two constants are asked here
-        // too, and the value walk below leaves a held key to this call.
-        SaidAsTheContract(wording, "availableOnceYouFinishRevisingWithClaude", AssistWording.AvailableOnceYouFinishRevisingWithClaude, heldAndAsked);
-        SaidAsTheContract(wording, "finishTheClaudeSessionFirst", AssistWording.FinishTheClaudeSessionFirst, heldAndAsked);
-        SaidAsTheContract(wording, "claudeIsRevisingTheCourseRename", AssistWording.ClaudeIsRevisingTheCourseRename("{course}"), heldAndAsked);
-        SaidAsTheContract(wording, "claudeIsRevisingTheCourseRestore", AssistWording.ClaudeIsRevisingTheCourseRestore("{course}"), heldAndAsked);
-        SaidAsTheContract(wording, "claudeIsRevisingTheCourseAddSection",
-                          AssistWording.ClaudeIsRevisingTheCourseAddSection("{course}"), heldAndAsked);
-        SaidAsTheContract(wording, "backupKeptForAClaudeSession", AssistWording.BackupKeptForAClaudeSession("{course}"), heldAndAsked);
-        SaidAsTheContract(wording, "backupsKeptForAClaudeSession", AssistWording.BackupsKeptForAClaudeSession("{course}", 2), heldAndAsked);
-        SaidAsTheContract(wording, "finishTheClaudeSessionToDeleteItsBackup",
-                          AssistWording.FinishTheClaudeSessionToDeleteItsBackup("{course}"), heldAndAsked);
-        SaidAsTheContract(wording, "finishTheClaudeSessionToDeleteItsBackups",
-                          AssistWording.FinishTheClaudeSessionToDeleteItsBackups("{course}"), heldAndAsked);
+        // Since the mac's #783 these nine carry {assistant}, filled by
+        // OutsideAssistantNaming (doorCourseHold.naming; DoorCourseHoldTests).
+        Assert.Equal(wording["availableOnceYouFinishRevisingWithClaude"]!.ToString(), AssistWording.AvailableOnceYouFinishRevisingWithClaude("{assistant}"));
+        Assert.Equal(wording["finishTheClaudeSessionFirst"]!.ToString(), AssistWording.FinishTheClaudeSessionFirst("{assistant}"));
+        Assert.Equal(wording["claudeIsRevisingTheCourseRename"]!.ToString(), AssistWording.ClaudeIsRevisingTheCourseRename("{course}", "{assistant}"));
+        Assert.Equal(wording["claudeIsRevisingTheCourseRestore"]!.ToString(), AssistWording.ClaudeIsRevisingTheCourseRestore("{course}", "{assistant}"));
+        Assert.Equal(wording["claudeIsRevisingTheCourseAddSection"]!.ToString(), AssistWording.ClaudeIsRevisingTheCourseAddSection("{course}", "{assistant}"));
+        Assert.Equal(wording["backupKeptForAClaudeSession"]!.ToString(), AssistWording.BackupKeptForAClaudeSession("{course}", "{assistant}"));
+        Assert.Equal(wording["backupsKeptForAClaudeSession"]!.ToString(), AssistWording.BackupsKeptForAClaudeSession("{course}", 2, "{assistant}"));
+        Assert.Equal(wording["finishTheClaudeSessionToDeleteItsBackup"]!.ToString(),
+                     AssistWording.FinishTheClaudeSessionToDeleteItsBackup("{course}", "{assistant}"));
+        Assert.Equal(wording["finishTheClaudeSessionToDeleteItsBackups"]!.ToString(),
+                     AssistWording.FinishTheClaudeSessionToDeleteItsBackups("{course}", "{assistant}"));
 
         // #467 (mac #439): a deploy refused while its section was still being deployed.
         SaidAsTheContract(wording, "deployRefusedWhileALaterDeployWorks",
@@ -452,6 +450,7 @@ public class ContractTests
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
         Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverPageReadOnlyOnWindows"]!.ToString(), AssistWording.RollOverPageReadOnlyOnWindows("{page}"));
         Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
@@ -620,7 +619,7 @@ public class ContractTests
     /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
     /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
     /// </summary>
-    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin"];
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
@@ -1717,9 +1716,9 @@ public class ContractTests
         string Title(string key) => agents.Single(a => a!["key"]!.ToString() == key)!["menuItem"]!.ToString();
         Assert.Equal(Title("claude"), ClaudeCodeLauncher.MenuItemTitle);
         Assert.Equal(Title("codex"), CodexLauncher.MenuItemTitle);
-        // GitHub Copilot's door is held open by name (#884).
+        Assert.Equal(Title("copilot"), CopilotLauncher.MenuItemTitle);
         var held = NamedGapLedger.OutsideDoorsHeld(agents.Select(a => a!["key"]!.ToString()));
-        Assert.Equal(2, agents.Count - held.Count);
+        Assert.Equal(3, agents.Count - held.Count);
     }
 
     /// <summary>
