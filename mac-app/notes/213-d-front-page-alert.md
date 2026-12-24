@@ -22,7 +22,7 @@ Read live first: Apple, Alerts ("Prefer verbs and verb phrases that relate direc
 ## Windows (written, not built)
 
 - `TodaysClassOnTheFrontPage.cs`: `ShowWithTryAgainAsync` (the loop), `CouldNotSaveAlert`, `NoLongerOfferedAlert`, `LikelyCauseValue`. `SectionDetailView.xaml.cs`: `OfferTodaysClassAsync` gives it one try and `ShowAlertAsync`; it was already before the preview.
-- **For a clerk:** the app build (`windows-app/Plantoir/`); classes `TodaysClassContractTests`, `UndoTodaysClassStepTests`, `ClassPlanningContractTests`, `QuestionDialogScanTests`, `UndoWriterScanTests`; rows 6 to 11 of `vm-tools/guest/213-d-mustfail.json` (rows 1 to 5 are the Mac's, through `mac-proof.py`).
+- **For a clerk:** the app build (`windows-app/Plantoir/`); classes `TodaysClassContractTests`, `UndoTodaysClassStepTests`, `ClassPlanningContractTests`, `QuestionDialogScanTests`, `DialogTitleScanTests` (its census is 17 now), `UndoWriterScanTests`; rows 6 to 11 of `vm-tools/guest/213-d-mustfail.json` (rows 1 to 5 are the Mac's, through `mac-proof.py`).
 
 ## Set aside (not built)
 
@@ -33,3 +33,10 @@ Read live first: Apple, Alerts ("Prefer verbs and verb phrases that relate direc
 - Red first, with three breaks in place (Try Again only closes; a refusal not held; the cause reworded): `testTheWordingIsTheContracts`, `testTheCouldNotSaveAlertIsTheContractsLines`, `testTryAgainComesBeforeThePreview` and the window test failed. `testTryAgainAsksForTheSameClassOnceMore` was not seen red; row 5 is its proof.
 - Green, 79 unit and 4 window tests: `TodaysClassOnTheFrontPageTests`, `PreviewStartPageTests`, `UndoActionStepsTests`, `UndoKeptCopiesTests`, `TodaysClassOnTheFrontPageUITests`.
 - `help/build_help.py --check`: 0 failures. The whole suite was not run.
+
+## After the review (2026-12-24)
+
+- Windows: `DialogTitleScanTests` counts 17 dialogs in `SectionDetailView.xaml.cs` (18 before; counted with the test's own pattern). Not built.
+- `TodaysClassOnTheFrontPageUITests` is `@MainActor`, so the compiler proves its calls: 199 warnings before, 0 after, from a clean build.
+- The Try Again cases also say, on both platforms, that a page never saved is as it was and leaves nothing for Undo.
+- `origin/int/73-fourteenth-window` (600e34ab6) merged in, no conflicts. The same classes ran green again: 79 unit, 4 window.

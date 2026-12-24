@@ -618,6 +618,8 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
             let offer: TodaysClassOnTheFrontPage.Offer = try XCTUnwrap(
                 TodaysClassOnTheFrontPage.offer(forSection: 1, in: course, today: today)
             )
+            let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: course)
+            let before: String = try String(contentsOf: indexURL, encoding: .utf8)
             for index in 0..<tries.count {
                 UndoKillPoints.stagingWriteFailsAt = nil
                 if tries[index] == "refused" {
@@ -641,11 +643,22 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
                 let line: String = TodaysClassOnTheFrontPage.trailLine(for: outcome, offer: offer).what
                 XCTAssertTrue(line.hasPrefix(expectedTrail[index]), "\(name), press \(index + 1): \(line)")
             }
-            let after: String = try String(
-                contentsOf: SectionIndexPointer.indexURL(forSection: 1, in: course), encoding: .utf8
-            )
+            let after: String = try String(contentsOf: indexURL, encoding: .utf8)
             let shows: String = try XCTUnwrap(row["expectShows"] as? String, name)
             XCTAssertTrue(after.contains("![[\(shows)]]"), "\(name): \(after)")
+            // Undo has a step for a page that went in, and nothing otherwise.
+            var stepsOnTheList: Int = 0
+            if let journal = UndoJournalLocation.existingJournal(forWorkingFolderAt: course.workingFolderURL) {
+                stepsOnTheList = try journal.withLock(waitingAtMost: 5) { writer in
+                    return writer.fold.stepsOnTheList.count
+                }
+            }
+            if shows == offer.classTitle {
+                XCTAssertEqual(stepsOnTheList, 1, name)
+            } else {
+                XCTAssertEqual(stepsOnTheList, 0, name)
+                XCTAssertEqual(after, before, name)
+            }
         }
     }
 

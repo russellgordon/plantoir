@@ -170,6 +170,7 @@ public sealed class UndoTodaysClassStepTests : IDisposable
         ActivityTrail.SetCustomLogPathForTesting(trail);
         try
         {
+            byte[] before = File.ReadAllBytes(FrontPage);
             bool refuses = false;
             AssistWorkspace workspace = Open(new UndoSeams { StagingWriteFailsAt = index => refuses && index == 0 });
             var offer = Offered(workspace);
@@ -215,6 +216,12 @@ public sealed class UndoTodaysClassStepTests : IDisposable
             for (int i = 0; i < said.Count; i++) Assert.Contains(expectedTrail[i]!.ToString(), said[i], StringComparison.Ordinal);
 
             Assert.Contains("![[" + row["expectShows"] + "]]", File.ReadAllText(FrontPage), StringComparison.Ordinal);
+            if (row["expectShows"]!.ToString() != offer.Show)
+            {
+                // Nothing went in: the page is as it was and Undo has nothing to take back.
+                Assert.Equal(before, File.ReadAllBytes(FrontPage));
+                Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+            }
         }
         finally { ActivityTrail.SetCustomLogPathForTesting(null); }
     }

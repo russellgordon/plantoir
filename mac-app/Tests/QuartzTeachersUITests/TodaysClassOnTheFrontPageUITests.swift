@@ -5,6 +5,7 @@ import XCTest
 /// remembered and the preview starts. A synthetic course in the runner's own
 /// temporary folder, `--state-dir` (IsolatedLaunch) and a STUB `preview.sh` —
 /// nothing is built, and no container is used.
+@MainActor
 final class TodaysClassOnTheFrontPageUITests: XCTestCase {
 
     // MARK: - Stored properties
@@ -13,12 +14,12 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
 
     // MARK: - Set up and tear down
 
-    override func tearDown() {
+    override func tearDown() async throws {
         if let pidFileURL = stubPreviewPIDFileURL {
             StubLaunchers.reap(pidFileURL: pidFileURL, expectingNamePrefix: "python")
         }
         stubPreviewPIDFileURL = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Tests
