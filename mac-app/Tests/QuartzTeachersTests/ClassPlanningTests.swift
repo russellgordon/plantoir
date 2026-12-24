@@ -281,7 +281,9 @@ final class ClassPlanningTests: XCTestCase {
         let said: String = AssistWording.pagesAChangeCouldNotFinish(
             AssistPublishPlan.listingAFew(["Unit 1, Day 2"]), count: 1
         )
-        XCTAssertTrue(outcome.message.hasSuffix(said), outcome.message)
+        // No page was made, so the answer speaks of none (ruling 221.8).
+        XCTAssertEqual(outcome.message, "Renamed 0, moved 1 onto later class days, and updated 0 links. "
+            + AssistWording.lookTheSectionOverBeforePublishing + " " + said)
         XCTAssertTrue(try text(ofClass: "Unit 1, Day 2", in: course).contains("day two"),
                       "The lesson stays under its own name.")
         XCTAssertEqual(try text(ofClass: "Unit 1, Day 3", in: course), squatterBefore,

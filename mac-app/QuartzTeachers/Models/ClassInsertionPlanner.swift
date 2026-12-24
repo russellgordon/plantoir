@@ -486,8 +486,16 @@ enum ClassInsertionPlanner {
             try await step.makeTryingAgain()
         }
 
-        var message: String = "Made room for \(created.count) class\(created.count == 1 ? "" : "es") at \(plan.positionTitle). Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
-        message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
+        // When every new page's place was taken after the plan was shown, no
+        // room was made and there is no new page to speak of.
+        var message: String = ""
+        if !created.isEmpty {
+            message = AssistWording.madeRoom(count: created.count, at: plan.positionTitle) + " "
+        }
+        message += "Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
+        if !created.isEmpty {
+            message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
+        }
         message += " " + AssistWording.lookTheSectionOverBeforePublishing
         var leftUndone: [String] = []
         if !notDated.isEmpty {

@@ -5257,7 +5257,7 @@ public sealed partial class AssistWorkspace
                 $"Renamed {Renamed}, moved {Moved} onto " +
                 $"later class days, and updated {Links} link" +
                 $"{(Links == 1 ? "" : "s")}. " +
-                (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " " +
+                (Created == 0 ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 
