@@ -1820,7 +1820,10 @@ with Cancel grey, and the sheet closes by itself or says it could not
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
 `PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
-before each look. Each run's end is settled once (`owesAnEnd`), because the
+before each look. When a try ends or a look clears a notice, the share bar has the
+open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
+nothing is left to tell. A try after a failed one is on the trail only if it succeeds
+(`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
 share bar and the quit may both notice it. Over a Stop Sharing or a Change Password, which nothing
 puts back, the question keeps "The unit plans may be left partly shared until
 you share them again." (`messageForOtherPlanWork`). `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`

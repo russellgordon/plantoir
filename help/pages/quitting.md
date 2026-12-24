@@ -35,7 +35,7 @@ It also asks while it is sharing a course's unit plans, changing the password fo
 
 ## What the question says
 
-The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named. When several deploys are under way, it names each.
+The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named.
 
 Under that, it says what quitting now could leave unfinished.
 

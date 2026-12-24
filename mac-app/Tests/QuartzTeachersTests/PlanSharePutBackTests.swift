@@ -466,4 +466,258 @@ final class PlanSharePutBackTests: XCTestCase {
         )
         XCTAssertEqual(openings, [true, false, false])
     }
+
+    // MARK: - Tests: what is still true (the review of 2026-12-23)
+
+    /// Cancels a share whose putting back ends as `putBack` says, and leaves
+    /// the sheet open saying it could not be put back.
+    private func aSheetThatCouldNotPutThingsBack(putBack: String) async throws -> (runner: PlanShareRunner, course: Course) {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(putBack: putBack))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        planRunner.cancel()
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertEqual(planRunner.stopping, .notPutBack)
+        XCTAssertTrue(planRunner.isShowingSheet)
+        return (runner: planRunner, course: course)
+    }
+
+    /// M1: a later try is finishing a share, and its launcher has not said so
+    /// yet. The quit does not promise the plans stay as they were.
+    func testAQuitWhileALaterTryFinishesAShareDoesNotPromiseItIsTakenBack() async throws {
+        let course: Course = try course(
+            launcher: "read -r _\necho 'PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel'\nexit 1\n"
+        )
+        try Data(#"{"phase": "closing"}"#.utf8).write(
+            to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        )
+        let tries: PlanShareLaterTries = PlanShareLaterTries()
+        let round: Task<Void, Never> = Task { @MainActor in
+            await tries.round(folder: self.folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
+        }
+        while PlanShareRunner.sharesUnderWay.first?.runner.isRunning != true {
+            await Task.yield()
+        }
+        XCTAssertEqual(PlanShareRunner.sharesUnderWay.first?.runner.planShareSteps, [])
+        XCTAssertTrue(PlanShareRunner.anyShareIsPastTakingBack)
+        XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit))
+        XCTAssertNotEqual(QuitConfirmation.explanation(), QuitConfirmation.shareMessage)
+        XCTAssertNil(QuitConfirmation.rows())
+        PlanShareRunner.sharesUnderWay.first?.runner.send(line: "")
+        await round.value
+    }
+
+    /// M1, after a Cancel that came just too late: nothing says it is being
+    /// put back, before the putting back's first line as well.
+    func testACancelThatCameTooLateNeverSaysItIsPuttingBack() async throws {
+        let course: Course = try course(launcher: """
+            before=courses/SNC2D/.cloudflare_sites/plans-2026.before
+            case " $* " in
+              *" --put-back "*)
+                read -r _
+                echo "PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel"; rm "$before"; exit 0 ;;
+            esac
+            echo '{"phase": "sending", "asked": "open"}' > "$before"
+            echo "PLANTOIR_PLAN_STEP: SNC2D sending"
+            read -r _
+            exit 1
+            """)
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        planRunner.cancel()
+        _ = await planRunner.runner.waitUntilFinished()
+        // What the share wrote just before the Cancel reached it.
+        try Data(#"{"phase": "closing"}"#.utf8).write(
+            to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        )
+        planRunner.finished()
+        XCTAssertTrue(planRunner.runner.isRunning)
+        XCTAssertEqual(planRunner.runner.planShareSteps, [])
+        XCTAssertTrue(planRunner.isPastTakingBack)
+        XCTAssertEqual(planRunner.statusLines, [])
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertTrue(planRunner.isShowingSheet, "it is shared, and the sheet says so")
+    }
+
+    /// A new share started over an earlier one still to be finished is not
+    /// itself past anything: its Cancel works.
+    func testANewShareIsNotPastTakingBackForAnEarlierOnesFile() async throws {
+        let course: Course = try course(launcher: "read -r _\nexit 0\n")
+        try Data(#"{"phase": "closing"}"#.utf8).write(
+            to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        )
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        planRunner.start(
+            course: course, folder: folder, choice: .removePassword, includeAnswerKeys: false, year: 2026,
+            cloudflareAccountID: ""
+        )
+        XCTAssertTrue(planRunner.runner.isRunning)
+        XCTAssertFalse(planRunner.cancelIsGrey)
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+    }
+
+    /// M2: a later try puts the share back while the sheet that could not is
+    /// still open: the sheet stops saying so, and closes.
+    func testTheOpenSheetHearsOfALaterTry() async throws {
+        let sheet: (runner: PlanShareRunner, course: Course) = try await aSheetThatCouldNotPutThingsBack(
+            putBack: #"if [ -e online ]; then echo '{"phase": "putBack", "cancelled": true}' > "$before"; exit 0; fi; exit 1"#
+        )
+        let tries: PlanShareLaterTries = PlanShareLaterTries()
+        await tries.round(folder: folder, courses: [sheet.course], cloudflareAccountID: "", isTheOpening: false)
+        sheet.runner.lookAgain()
+        XCTAssertNotNil(sheet.runner.notPutBackNotice, "a try that failed changes nothing")
+        XCTAssertTrue(sheet.runner.isShowingSheet)
+
+        try Data().write(to: folder.appendingPathComponent("online"))
+        await tries.round(folder: folder, courses: [sheet.course], cloudflareAccountID: "", isTheOpening: false)
+        sheet.runner.lookAgain()
+        XCTAssertNil(sheet.runner.notPutBackNotice)
+        XCTAssertFalse(sheet.runner.isShowingSheet)
+        XCTAssertNil(sheet.runner.runner.lastExitCode, "no \"Something went wrong\" as the sheet closes")
+    }
+
+    /// M2's twin (#1087): the look saw the address closed, and the sheet that
+    /// said it may still be open stops saying so, and closes.
+    func testTheOpenSheetHearsThatTheAddressHasClosed() async throws {
+        let marker: String = #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "stillOpen": ["https://x.pages.dev/"]}"#
+        let course: Course = try course(launcher: """
+            echo "PLANTOIR_PLAN_STOPPED: SNC2D 2026 https://x.pages.dev/ unconfirmed"
+            exit 1
+            """)
+        let markerURL: URL = PlanSharing.markerURL(courseDirectory: course.directoryURL, year: 2026)
+        try Data(marker.utf8).write(to: markerURL)
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        planRunner.start(
+            course: course, folder: folder, choice: .stop, includeAnswerKeys: false, year: 2026, cloudflareAccountID: ""
+        )
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertNotNil(planRunner.runner.planStillOpenNotice)
+
+        planRunner.lookAgain()
+        XCTAssertNotNil(planRunner.runner.planStillOpenNotice, "the marker still says so")
+        XCTAssertTrue(planRunner.isShowingSheet)
+
+        try FileManager.default.removeItem(at: markerURL)
+        planRunner.lookAgain()
+        XCTAssertNil(planRunner.runner.planStillOpenNotice)
+        XCTAssertFalse(planRunner.isShowingSheet)
+        XCTAssertNil(planRunner.runner.lastExitCode, "no \"Something went wrong\" as the sheet closes")
+    }
+
+    /// A sheet that says neither is left alone by a look or a try.
+    func testAnotherEndingsSheetStaysOpen() async throws {
+        let course: Course = try course(launcher: "exit 1\n")
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        planRunner.start(
+            course: course, folder: folder, choice: .shareAgain, includeAnswerKeys: false, year: 2026, cloudflareAccountID: ""
+        )
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        planRunner.lookAgain()
+        XCTAssertTrue(planRunner.isShowingSheet)
+        XCTAssertEqual(planRunner.runner.lastExitCode, 1)
+    }
+
+    /// The sheet's Try Again is grey while a later try has the course.
+    func testTheSheetsTryAgainIsGreyDuringALaterTry() async throws {
+        let sheet: (runner: PlanShareRunner, course: Course) = try await aSheetThatCouldNotPutThingsBack(
+            putBack: "if [ -e waits ]; then read -r _; fi; exit 1"
+        )
+        XCTAssertFalse(sheet.runner.aLaterTryHasTheCourse)
+        try Data().write(to: folder.appendingPathComponent("waits"))
+        let round: Task<Void, Never> = Task { @MainActor in
+            await PlanShareLaterTries.shared.round(
+                folder: self.folder, courses: [sheet.course], cloudflareAccountID: "", isTheOpening: false
+            )
+        }
+        while PlanShareRunner.sharesUnderWay.first?.runner.isRunning != true {
+            await Task.yield()
+        }
+        XCTAssertTrue(sheet.runner.aLaterTryHasTheCourse)
+        PlanShareRunner.sharesUnderWay.first?.runner.send(line: "")
+        await round.value
+        XCTAssertFalse(sheet.runner.aLaterTryHasTheCourse)
+    }
+
+    /// The bar, under the open sheet, passes both on to it.
+    func testTheBarTellsTheOpenSheetToLookAgain() throws {
+        let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
+        for what in ["PlanShareWatcher.shared.noticesCleared", "PlanShareLaterTries.shared.triesEnded"] {
+            XCTAssertTrue(bar.contains("""
+                    .onChange(of: \(what)) {
+                        lookAgain()
+                        planRunner.lookAgain()
+                    }
+            """), what)
+        }
+        let sheet: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareConsoleSheet.swift")
+        XCTAssertTrue(sheet.contains(".defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)"))
+    }
+
+    /// L2: a share never proved and put back says so in its sheet.
+    func testAShareNeverProvedSaysThePlansAreAsTheyWere() {
+        XCTAssertEqual(
+            FailureExplainer.explanation(in: "Sending…\n❌ " + PlanSharingWording.putBackAfterStopping
+                + "\nPLANTOIR_PLAN_REFUSED: SNC2D notAnsweringYet\n"),
+            "The last share did not finish, so the unit plans are as they were before it."
+        )
+    }
+
+    /// L3: the website builder did not start, so Cloudflare is not blamed; the
+    /// builder's own words follow in the sheet.
+    func testTheSheetDoesNotBlameCloudflareForTheWebsiteBuilder() async throws {
+        let sheet: (runner: PlanShareRunner, course: Course) = try await aSheetThatCouldNotPutThingsBack(
+            putBack: "echo \"❌ \(BuilderTrouble.couldNotStartMarker)\"; exit 1"
+        )
+        XCTAssertEqual(TaskProgressView.builderTrouble(of: sheet.runner.runner), .couldNotStart)
+        XCTAssertEqual(sheet.runner.notPutBackNotice?.lines, [
+            "The new version may be open to anyone with the address.",
+            "Plantoir also tries again every few minutes while it is open.",
+        ])
+        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
+        XCTAssertTrue(panel.contains("""
+                                PlanNotPutBackSummary(notice: notPutBackNotice)
+                                if let builderTrouble {
+                                    BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
+        """))
+    }
+
+    /// L4: offline, the tries every three minutes leave one pair of lines and
+    /// one record, not twenty an hour; the one that works is there too.
+    func testOnlyTheFirstFailedLaterTryIsOnTheTrail() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(
+            putBack: #"if [ -e online ]; then echo '{"phase": "putBack"}' > "$before"; exit 0; fi; exit 1"#
+        ))
+        try Data(#"{"phase": "sending", "asked": "open"}"#.utf8).write(
+            to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        )
+        let tries: PlanShareLaterTries = PlanShareLaterTries()
+        for _ in 1...3 {
+            await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: false)
+        }
+        XCTAssertEqual(asked().count, 3)
+        XCTAssertEqual(trailLines(saying: "started deploy.sh"), 1)
+        XCTAssertEqual(trailLines(saying: "deploy.sh — failed (exit 1)"), 1)
+        try Data().write(to: folder.appendingPathComponent("online"))
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: false)
+        XCTAssertEqual(trailLines(saying: "deploy.sh — finished"), 1)
+    }
+
+    private func trailLines(saying words: String) -> Int {
+        var count: Int = 0
+        for line in ActivityTrail.store.activityText(includingPrompts: true).split(separator: "\n") {
+            if line.contains(words) {
+                count += 1
+            }
+        }
+        return count
+    }
 }

@@ -230,6 +230,11 @@ class ScriptRunner {
     /// `PlanShareRunner` beside the course's folder.
     var planShareYear: Int = 0
 
+    /// Set for a later try at a stopped share whose last one failed (#992):
+    /// it is on the trail and in the records only if it succeeds. Offline
+    /// there is one every three minutes, and problem reports carry both.
+    var isRecordedOnlyIfItSucceeds: Bool = false
+
     /// How far this run's share, or its putting back, has got (#992).
     var planShareSteps: [PlanShareStep] = []
 
@@ -587,6 +592,9 @@ class ScriptRunner {
             ScriptRunner.refreshHelperVersions()
         }
         writeRecordOfRun(exitCode: nil)
+        if isRecordedOnlyIfItSucceeds {
+            return
+        }
         ActivityTrail.note(.taskStarted, "started " + LogRedactor.redacting(([scriptName] + arguments).joined(separator: " ")))
     }
 
@@ -595,6 +603,9 @@ class ScriptRunner {
     /// run comes through.
     private func noteItCouldNotBeLaunched(_ scriptName: String, because detail: String) {
         launchProblemDetail = detail
+        if isRecordedOnlyIfItSucceeds {
+            return
+        }
         ActivityTrail.note(
             .runCouldNotBeLaunched,
             LogRedactor.redacting(scriptName + " could not be launched: " + detail)
@@ -1228,11 +1239,7 @@ class ScriptRunner {
         if let course = planShareCourseDirectory,
            PlanSharing.saysAnAddressMayBeOpen(in: completeLines.joined(separator: "\n")) {
             // The marker is written before the line is printed.
-            for marker in PlanSharing.markers(courseDirectory: course) {
-                if marker.year == planShareYear {
-                    planStillOpenNotice = PlanSharing.sheetNotice(for: marker)
-                }
-            }
+            planStillOpenNotice = PlanSharing.sheetNotice(courseDirectory: course, year: planShareYear)
         }
         planShareSteps.append(contentsOf: PlanShareStep.steps(in: completeLines))
         for line in completeLines {
@@ -1882,17 +1889,19 @@ class ScriptRunner {
         // there now. (This task's own record keeps the earlier answer, which
         // was true when it was taken.)
         ScriptRunner.refreshHelperVersions()
-        ActivityTrail.note(
-            .taskFinished,
-            runScriptName + " — "
-            + ScriptRunner.outcomeDescription(
-                exitCode: exitCode,
-                wasStoppedByUser: wasStoppedByUser,
-                wasCancelled: wasCancelled,
-                wasClosedForADeploy: wasClosedForADeploy
-            ).lowercased()
-            + String(format: " after %.1fs", Date().timeIntervalSince(startedAt ?? Date()))
-        )
+        if !isRecordedOnlyIfItSucceeds || exitCode == 0 {
+            ActivityTrail.note(
+                .taskFinished,
+                runScriptName + " — "
+                + ScriptRunner.outcomeDescription(
+                    exitCode: exitCode,
+                    wasStoppedByUser: wasStoppedByUser,
+                    wasCancelled: wasCancelled,
+                    wasClosedForADeploy: wasClosedForADeploy
+                ).lowercased()
+                + String(format: " after %.1fs", Date().timeIntervalSince(startedAt ?? Date()))
+            )
+        }
 
         // Wake every `waitUntilFinished()` caller now, on this same
         // synchronous step — not on their next poll. See that function's
@@ -1978,7 +1987,7 @@ class ScriptRunner {
     /// failure legible is the run before it that worked — and a task that
     /// "succeeded" while doing the wrong thing leaves no other trace at all.
     private func writeRecordOfRun(exitCode: Int32?) {
-        if runScriptName.isEmpty {
+        if runScriptName.isEmpty || (isRecordedOnlyIfItSucceeds && exitCode != 0) {
             return
         }
         let transcriptText: String = transcript.displayText

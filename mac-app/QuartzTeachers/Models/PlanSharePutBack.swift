@@ -191,7 +191,11 @@ nonisolated extension PlanSharing {
 
     /// What is said while Plantoir could not put the plans back: the sheet
     /// gives the cause and the advice, the Planning tab only what may be open.
-    static func notPutBackNotice(askedForProtection: Bool, inTheSheet: Bool) -> Notice {
+    /// `cloudflareIsTheCause` is false when the website builder could not be
+    /// used, whose own words the sheet then gives.
+    static func notPutBackNotice(
+        askedForProtection: Bool, inTheSheet: Bool, cloudflareIsTheCause: Bool = true
+    ) -> Notice {
         var lines: [String] = []
         if askedForProtection {
             lines.append(PlanSharingWording.notPutBackPassword)
@@ -199,7 +203,9 @@ nonisolated extension PlanSharing {
             lines.append(PlanSharingWording.notPutBackOpen)
         }
         if inTheSheet {
-            lines.append(PlanSharingWording.notPutBackAdvice)
+            if cloudflareIsTheCause {
+                lines.append(PlanSharingWording.notPutBackAdvice)
+            }
             lines.append(PlanSharingWording.notPutBackKeepsTrying)
         } else {
             lines.append(PlanSharingWording.notPutBackKeepsTryingInTheTab)
