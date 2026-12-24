@@ -67,8 +67,8 @@
  {
   "row": 6,
   "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
-  "find": "before == .refused {\n            return .refused",
-  "replace": "before == .refused {\n            return .saved",
+  "find": "isRemembered(before) {\n            return before",
+  "replace": "isRemembered(before) {\n            return .saved",
   "classes": [
    "DeployAccountNeedTests"
   ],
@@ -298,5 +298,110 @@
    "testTheCustomAddressBanner"
   ],
   "breaks": "ruling 154: the banner shows before anything was deployed"
+ },
+ {
+  "row": 24,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "        change(to: state, for: destination)\n        remember(state, for: destination)",
+  "replace": "        change(to: state, for: destination)",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.3: a refusal is forgotten at a quit"
+ },
+ {
+  "row": 25,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "            change(to: .saved, for: .cloudflare)\n            remember(.saved, for: .cloudflare)",
+  "replace": "            change(to: .saved, for: .cloudflare)",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.2: after a quit the changed Account ID is greyed for the old one"
+ },
+ {
+  "row": 26,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "    func read(in folder: URL) async {\n        bringInWhatIsKept()",
+  "replace": "    func read(in folder: URL) async {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAReadingBeginsFromWhatIsKeptNow"
+  ],
+  "breaks": "ruling 209.3: an assistant does not know what the app has learned since"
+ },
+ {
+  "row": 27,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "return state == .refused || state == .cannotUseAccount",
+  "replace": "return state == .refused",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.2: the store asked at the next opening takes it back"
+ },
+ {
+  "row": 28,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "keptIn: ProblemReportStore.isRunningTests ? nil : PlantoirDefaults.shared",
+  "replace": "keptIn: PlantoirDefaults.shared",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheAppsOwnStatesKeepNothingUnderTests"
+  ],
+  "breaks": "a unit test could leave a word in the real preferences"
+ },
+ {
+  "row": 29,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountNeed.swift",
+  "find": "            return DeployAccountNeed(kind: .tokenCannotUseAccount, destination: destination)",
+  "replace": "            return nil",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryGreyingCase",
+   "testEveryAccountRowCaseAndWord"
+  ],
+  "breaks": "ruling 209.2: Deploy is not greyed"
+ },
+ {
+  "row": 30,
+  "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+  "find": "            if committedCloudflareAccountID != oldValue {",
+  "replace": "            if committedCloudflareAccountID != committedCloudflareAccountID {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAStoredChangeOfTheAccountIDIsTold"
+  ],
+  "breaks": "ruling 209.2: a changed Account ID leaves Deploy grey"
+ },
+ {
+  "row": 31,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenWording.swift",
+  "find": "        if places.count > 1 {\n            title = filled(sitesNotCheckedTitle",
+  "replace": "        if places.count > 9 {\n            title = filled(sitesNotCheckedTitle",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testEveryAnswerShowsTheContractsWords"
+  ],
+  "breaks": "ruling 209, 24A: three websites are said to be one"
  }
 ]

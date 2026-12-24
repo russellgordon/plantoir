@@ -1266,8 +1266,20 @@ saved` asks the store alone (`security find-generic-password` without `-w`:
 no request, the secret is never read, and only status 44 means "not there").
 It is read when a working folder opens and before and after each deploy, and
 every answer the Settings pane gets is taken too. Unknown never greys Deploy.
-It is kept in memory, so a refusal learned in Settings is forgotten at a quit;
-the next deploy or the pane finds it again.
+
+*A token known not to work is remembered across a quit* (ruling 209): refused,
+or good but not able to use the account (`cannotUseAccount`, a banner of its
+own). One word for each service, Netlify as well as Cloudflare, is kept in the
+app's own preferences beside the token's end date
+(`cloudflareTokenNotWorking`, `netlifyTokenNotWorking`;
+`deployGreyed.remembered`), never the token and never in a file of its own. So
+Deploy is grey and the Account row says "Not set up" as soon as Plantoir
+opens. It goes when the service accepts the token, or the token is changed or
+removed; the second goes too when the stored Account ID changes, by typing or
+by an Undo. The token store saying "there is one" takes neither back. "Saved"
+and "not saved" are not remembered: the store is asked again at each opening,
+and a token removed outside Plantoir would otherwise still read as saved. An
+assistant's own process reads the same words before each deploy.
 
 *A deploy never stops part-way to ask.* One the app starts for the teacher to
 watch passes `--accounts-from-settings`: where the launcher would ask for a

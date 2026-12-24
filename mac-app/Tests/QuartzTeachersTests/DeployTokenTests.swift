@@ -213,12 +213,17 @@ final class DeployTokenTests: XCTestCase {
             let timeZone: TimeZone = try XCTUnwrap(TimeZone(identifier: try XCTUnwrap(testCase["timeZone"] as? String)))
             let now: Date = try DeployTokenTests.instant(try XCTUnwrap(testCase["now"] as? String))
             let isStatus: Bool = testCase["action"] as? String == "status"
+            let countOfPlaces: Int = testCase["places"] as? Int ?? 1
+            var places: [String] = []
+            for number in 1...countOfPlaces {
+                places.append("ICS3U/\(number)")
+            }
             let answer: DeployTokenAnswer = DeployTokenAnswer(
                 saved: isStatus && word != "notSaved", answer: word, endsOn: endsOn, problem: problem,
-                unreachable: problem == "tokenCannotReachSites" ? ["ICS3U/1"] : [],
-                unchecked: problem == "sitesNotChecked" ? ["ICS3U/1"] : []
+                unreachable: problem == "tokenCannotReachSites" ? places : [],
+                unchecked: problem == "sitesNotChecked" ? places : []
             )
-            var values: [String: String] = ["service": destination.serviceName]
+            var values: [String: String] = ["service": destination.serviceName, "count": String(countOfPlaces)]
             if let endDate = DeployTokenEndDate.instant(from: endsOn) {
                 values["date"] = DeployTokenWording.shownDate(endDate, in: timeZone, locale: english)
             }
@@ -240,7 +245,7 @@ final class DeployTokenTests: XCTestCase {
             let question: FactsQuestion = problem == "sitesNotChecked"
                 ? DeployTokenWording.sitesNotCheckedQuestion(places: answer.unchecked, destination: destination)
                 : DeployTokenWording.unreachableQuestion(places: answer.unreachable, destination: destination)
-            XCTAssertEqual(question.title, title, name)
+            XCTAssertEqual(question.title, DeployTokenWording.filled(title, values), name)
         }
     }
 

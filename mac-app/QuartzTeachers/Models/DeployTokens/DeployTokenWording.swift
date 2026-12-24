@@ -90,7 +90,8 @@ nonisolated enum DeployTokenWording {
     nonisolated static let linksValue: String = "Would stop working"
     nonisolated static let causeLabel: String = "Likely cause"
     nonisolated static let unreachableCause: String = "The token belongs to another {service} account"
-    nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check one of your class websites"
+    nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check {count} of your class websites"
+    nonisolated static let sitesNotCheckedTitleOne: String = "Plantoir could not check one of your class websites"
     nonisolated static let sitesNotCheckedMessage: String =
         "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address."
     nonisolated static let sitesNotCheckedCause: String = "{service} is slow, or not answering properly just now"
@@ -177,6 +178,7 @@ nonisolated enum DeployTokenWording {
             "causeLabel": causeLabel,
             "unreachableCause": unreachableCause,
             "sitesNotCheckedTitle": sitesNotCheckedTitle,
+            "sitesNotCheckedTitleOne": sitesNotCheckedTitleOne,
             "sitesNotCheckedMessage": sitesNotCheckedMessage,
             "sitesNotCheckedCause": sitesNotCheckedCause,
             "whatToDoLabel": whatToDoLabel,
@@ -387,8 +389,12 @@ nonisolated enum DeployTokenWording {
         }
         rows.append(FactsQuestionRow(label: causeLabel, value: filled(sitesNotCheckedCause, service)))
         rows.append(FactsQuestionRow(label: whatToDoLabel, value: filled(sitesNotCheckedWhatToDo, service)))
+        var title: String = sitesNotCheckedTitleOne
+        if places.count > 1 {
+            title = filled(sitesNotCheckedTitle, ["count": String(places.count)])
+        }
         return FactsQuestion(
-            title: sitesNotCheckedTitle,
+            title: title,
             message: filled(sitesNotCheckedMessage, service),
             rows: rows,
             action: tryAgainButton,

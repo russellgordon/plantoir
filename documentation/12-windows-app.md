@@ -9995,8 +9995,16 @@ the deploy's own dialog.
   cannot be an address and the section has been deployed there. So it stays
   until the domain is corrected or removed, across a quit too.
 - **Rejected:** checking the token with its service before every deploy (a
-  network wait, and the launcher checks anyway); keeping the states on disk (a
-  token removed in Credential Manager would still read as saved).
+  network wait, and the launcher checks anyway); keeping
+  every state on disk (a token removed in Credential Manager would still read
+  as saved). Only that a token is known NOT to work is kept (ruling 209):
+  `refused` or `cannotUseAccount`, in `settings.json` as
+  `CloudflareTokenNotWorking` and `NetlifyTokenNotWorking`, never the token.
+  `KeptTokenStates` writes it on the thread the app changes its settings on;
+  `Plantoir.Mcp` reads the file afresh before each reading and never writes it,
+  because its copy would be saved over what the app has changed since.
+  `AppSettings.CloudflareAccountIdStored` (a commit, an Undo, a Redo; not
+  typing) ends `cannotUseAccount`.
 
 ## The Settings window, Plantoir Help and the Account ID's refusals (#491 part A, #490)
 

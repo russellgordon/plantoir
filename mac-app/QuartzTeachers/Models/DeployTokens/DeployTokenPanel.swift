@@ -239,7 +239,7 @@ final class DeployTokenPanel {
             return knowsATokenIsSaved
         }
         switch states.tokens.state(of: destination) {
-        case .saved, .refused:
+        case .saved, .refused, .cannotUseAccount:
             return true
         case .notSaved:
             return false

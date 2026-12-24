@@ -74,11 +74,12 @@ public class DeployTokenWordingContractTests : IDisposable
             string name = (string)row!["name"]!;
             var destination = Destination(row);
             bool isStatus = (string)row["action"]! == "status";
+            string[] places = Enumerable.Range(1, (int?)row["places"] ?? 1).Select(number => $"ICS3U/{number}").ToArray();
             var answer = new DeployTokenAnswer(isStatus, (string)row["answer"]!, (string?)row["endsOn"], (string?)row["problem"],
-                                               new[] { "ICS3U/2" }, new[] { "MPM2D/plans-2026" });
+                                               places, places);
             JsonNode expect = row["expect"]!;
             string date = DeployTokenEndDate.Reading(answer.EndsOn, Moment(row), Zone(row)).LocalDate is { } day ? DeployTokenWording.ShownDate(day, English) : "";
-            string Wanted(string key) => DeployTokenWording.Filled(ContractWord(key), ("service", DeployTokenAnswer.ServiceName(destination)), ("date", date));
+            string Wanted(string key) => DeployTokenWording.Filled(ContractWord(key), ("service", DeployTokenAnswer.ServiceName(destination)), ("date", date), ("count", places.Length.ToString()));
             if (isStatus)
             {
                 string said = DeployTokenWording.StatusLine(answer, destination, Moment(row), Zone(row), English);
@@ -92,7 +93,7 @@ public class DeployTokenWordingContractTests : IDisposable
             Assert.True(question == (expect["question"] is { } title ? Wanted((string)title!) : null), $"{name}: the question is \"{question}\"");
             Assert.DoesNotContain("{", (sheet ?? "") + question);
         }
-        Assert.True(seen >= 38, $"only {seen} cases");
+        Assert.True(seen >= 40, $"only {seen} cases");
         Assert.Null(DeployTokenWording.SheetProblem(DeployTokenAnswer.NotAnswered with { Saved = true, Answer = "accepted" }, DeployTokenDestination.Netlify));
     }
 

@@ -28764,7 +28764,8 @@
        "linksValue": "Would stop working",
        "causeLabel": "Likely cause",
        "unreachableCause": "The token belongs to another {service} account",
-       "sitesNotCheckedTitle": "Plantoir could not check one of your class websites",
+       "sitesNotCheckedTitle": "Plantoir could not check {count} of your class websites",
+       "sitesNotCheckedTitleOne": "Plantoir could not check one of your class websites",
        "sitesNotCheckedMessage": "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.",
        "sitesNotCheckedCause": "{service} is slow, or not answering properly just now",
        "whatToDoLabel": "What to do",
@@ -28779,7 +28780,7 @@
       "openSettingsButton": "Open Settings…"
     },
      "shownFor": {
-       "rule": "Which of words an answer shows (GitHub #924). A status answer shows expect.status on the token's own line; a save that kept nothing shows expect.sheet under the box, or opens the question whose title is expect.question and shows no line. Every place in a question's case is one website.",
+       "rule": "Which of words an answer shows (GitHub #924). A status answer shows expect.status on the token's own line; a save that kept nothing shows expect.sheet under the box, or opens the question whose title is expect.question and shows no line. A question's case is about one website, or about places of them when it says so (ruling 209, 24A), and {count} is that number.",
        "cases": [
          {"name": "netlify: no token", "destination": "netlify", "action": "status", "answer": "notSaved", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusNotConnected"}},
          {"name": "netlify: accepted, no end date", "destination": "netlify", "action": "status", "answer": "accepted", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnected"}},
@@ -28805,7 +28806,8 @@
          {"name": "netlify: a new token, couldNotSave", "destination": "netlify", "action": "save", "answer": "accepted", "problem": "couldNotSave", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemCouldNotSave"}},
          {"name": "netlify: a new token, notAnswered", "destination": "netlify", "action": "save", "answer": "notAnswered", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemNotAnswered"}},
          {"name": "netlify: a new token that cannot reach a website", "destination": "netlify", "action": "save", "answer": "accepted", "problem": "tokenCannotReachSites", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "unreachableTitleOne"}},
-         {"name": "netlify: a new token, a website not checked", "destination": "netlify", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitle"}},
+         {"name": "netlify: a new token, a website not checked", "destination": "netlify", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitleOne"}},
+         {"name": "netlify: a new token, three websites not checked", "destination": "netlify", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "places": 3, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitle"}},
          {"name": "cloudflare: a new token, tokenEmpty", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "tokenEmpty", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenEmpty"}},
          {"name": "cloudflare: a new token, tokenHasSpaces", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "tokenHasSpaces", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenHasSpaces"}},
          {"name": "cloudflare: a new token, tokenNotPlainText", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "tokenNotPlainText", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenNotPlainText"}},
@@ -28814,7 +28816,8 @@
          {"name": "cloudflare: a new token, couldNotSave", "destination": "cloudflare", "action": "save", "answer": "accepted", "problem": "couldNotSave", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemCouldNotSave"}},
          {"name": "cloudflare: a new token, notAnswered", "destination": "cloudflare", "action": "save", "answer": "notAnswered", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemNotAnswered"}},
          {"name": "cloudflare: a new token that cannot reach a website", "destination": "cloudflare", "action": "save", "answer": "accepted", "problem": "tokenCannotReachSites", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "unreachableTitleOne"}},
-         {"name": "cloudflare: a new token, a website not checked", "destination": "cloudflare", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitle"}},
+         {"name": "cloudflare: a new token, a website not checked", "destination": "cloudflare", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitleOne"}},
+         {"name": "cloudflare: a new token, three websites not checked", "destination": "cloudflare", "action": "save", "answer": "unheard", "problem": "sitesNotChecked", "places": 3, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"question": "sitesNotCheckedTitle"}},
          {"name": "cloudflare: a new token, tokenExpired", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenExpired", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenExpired"}},
          {"name": "cloudflare: a new token, tokenDisabled", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenDisabled", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenDisabled"}},
          {"name": "cloudflare: a new token, tokenCannotUseAccount", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenCannotUseAccount", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenCannotUseAccount"}},
@@ -28838,6 +28841,7 @@
          { "destinations": ["cloudflare_pages", "netlify"], "row": "netlify", "expect": "Plantoir uses one Cloudflare account and one Netlify account for all your courses. You set them up once, in Settings." }
        ],
        "cases": [
+         {"name": "a token that cannot use the account", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "cannotUseAccount", "expect": "notSetUp"},
          { "name": "an ID and a saved token", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "saved", "expect": "connected" },
          { "name": "no ID", "destination": "cloudflare_pages", "accountID": "", "token": "saved", "expect": "notSetUp" },
          { "name": "no token", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "notSaved", "expect": "notSetUp" },
@@ -28877,17 +28881,45 @@
        ]
      },
      "deployGreyed": {
-       "rule": "GitHub #1129 (Russell, 2026-12-23: \"No alert; greyed with banner\"). Deploy, a deploy set for later and an assistant's deploy ask this one rule before anything starts; nothing pops up. While something is missing Deploy is greyed and a banner gives the title, the message and words.openSettingsButton. Read from the last answer kept, never from the network when a screen opens. A token's state: notSaved (the launcher said notSaved); refused (refused with tokenRefused, tokenExpired or tokenDisabled); saved (accepted, notChecked, or refused with tokenCannotUseAccount, whose banner has no accepted words); unknown (anything else). A pasted token that was refused and not saved says nothing about the saved one: refused and saved are only learned from an answer whose saved is true. A notChecked answer leaves a token already known to be refused as refused: nobody has said otherwise. The state is read by --token saved when a working folder opens, and before and after each deploy, and from every answer the Settings pane gets. An assistant, a deploy set for later and Deploy at… say the same as one text: the title, a space, and the message with its paragraph break as a space. A deploy that runs by itself does not ask about the token: it stops with its own sentence. Only notSaved and refused grey Deploy. bothMissing is for a course on both services with no Account ID and neither token. Otherwise the destinations are taken in the course's order and the first thing short is the one said: the Account ID before the token.",
-       "bannersFrom": "The accepted accounts page's table of titles and messages, without its ending \"then choose Deploy again\", which a greyed button cannot do. Ruling 154 (page five, D1): each message is one line, with no blank line in it.",
+       "rule": "GitHub #1129 (Russell, 2026-12-23: \"No alert; greyed with banner\"). Deploy, a deploy set for later and an assistant's deploy ask this one rule before anything starts; nothing pops up. While something is missing Deploy is greyed and a banner gives the title, the message and words.openSettingsButton. Read from the last answer kept, never from the network when a screen opens. A token's state: notSaved (the launcher said notSaved); refused (refused with tokenRefused, tokenExpired or tokenDisabled); cannotUseAccount (refused with tokenCannotUseAccount: the token works, but not for the account); saved (accepted or notChecked); unknown (anything else). A pasted token that was refused and not saved says nothing about the saved one: refused, cannotUseAccount and saved are only learned from an answer whose saved is true. A notChecked answer leaves a token already known to be refused, or not to be able to use the account, as it was: nobody has said otherwise. Both are remembered across a quit (remembered). The state is read by --token saved when a working folder opens, and before and after each deploy, and from every answer the Settings pane gets. An assistant, a deploy set for later and Deploy at… say the same as one text: the title, a space, and the message with its paragraph break as a space. A deploy that runs by itself does not ask about the token: it stops with its own sentence. Only notSaved, refused and cannotUseAccount grey Deploy (ruling 209, 2026-12-24). bothMissing is for a course on both services with no Account ID and neither token. Otherwise the destinations are taken in the course's order and the first thing short is the one said: the Account ID before the token.",
+       "bannersFrom": "The accepted accounts page's table of titles and messages, without its ending \"then choose Deploy again\", which a greyed button cannot do. Ruling 154 (page five, D1): each message is one line, with no blank line in it. tokenCannotUseAccount is ruling 209.2; only Cloudflare's token is ever checked against an account.",
        "banners": {
          "accountAndTokenMissing": ["Plantoir needs your Cloudflare account to deploy.", "Add your Account ID and token in Settings."],
          "accountIDMissing": ["Plantoir needs your Cloudflare Account ID to deploy.", "Add it in Settings."],
          "tokenMissing": ["Plantoir needs your {service} token to deploy.", "Add it in Settings."],
          "accountIDNotRight": ["The Cloudflare Account ID in Settings isn’t right.", "An Account ID is 32 letters and digits. Copy it from Cloudflare again and paste it in Settings."],
          "tokenNotAccepted": ["{service} didn’t accept your token.", "It may have expired or been turned off. Change it in Settings."],
+         "tokenCannotUseAccount": ["Your {service} token can’t deploy to your account.", "Change it in Settings."],
          "bothMissing": ["Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings."]
        },
+       "remembered": {
+         "rule": "Ruling 209.3 (Russell, 2026-12-24): Plantoir remembers that the token was refused until you change it, or until Cloudflare accepts it again. The same for Netlify. For each service one word is kept, refused or cannotUseAccount, and nothing else: never the token, and no other state. It is kept in the app's own settings, where the token's end date is, under keys; never in a file of its own. It goes when the token is accepted, changed or removed. cannotUseAccount goes too when the Cloudflare Account ID is changed (typed and stored, or by an Undo or a Redo): the token is then saved. Read as the app starts, so Deploy is grey and the Account row says accountRow.notSetUp before anything is asked; an assistant's own process reads the same words before each deploy. In a case, steps are the launcher's answers in order, quit (the app is closed and opened again) and accountIDChanged; expect is the state then.",
+         "keys": {"cloudflare": "cloudflareTokenNotWorking", "netlify": "netlifyTokenNotWorking"},
+         "words": ["refused", "cannotUseAccount"],
+         "cases": [
+           {"name": "cloudflare: a refusal is known after a quit, before anything is asked", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit"], "expect": "refused"},
+           {"name": "cloudflare: the store saying a token is there takes nothing back", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenExpired"}, "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "refused"},
+           {"name": "cloudflare: accepted again", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit", {"answer": "accepted", "saved": true, "problem": null}, "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "saved"},
+           {"name": "cloudflare: the token is removed", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, {"answer": "notSaved", "saved": false, "problem": null}, "quit"], "expect": "unknown"},
+           {"name": "netlify: a refusal is known after a quit, before anything is asked", "service": "netlify", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit"], "expect": "refused"},
+           {"name": "netlify: the store saying a token is there takes nothing back", "service": "netlify", "steps": [{"answer": "refused", "saved": true, "problem": "tokenExpired"}, "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "refused"},
+           {"name": "netlify: accepted again", "service": "netlify", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit", {"answer": "accepted", "saved": true, "problem": null}, "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "saved"},
+           {"name": "netlify: the token is removed", "service": "netlify", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, {"answer": "notSaved", "saved": false, "problem": null}, "quit"], "expect": "unknown"},
+           {"name": "a token that was accepted is not remembered", "service": "cloudflare", "steps": [{"answer": "accepted", "saved": true, "problem": null}, "quit"], "expect": "unknown"},
+           {"name": "no answer from the service changes nothing", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit", {"answer": "unheard", "saved": true, "problem": null}], "expect": "refused"},
+           {"name": "a refused paste says nothing of the saved token", "service": "cloudflare", "steps": [{"answer": "accepted", "saved": true, "problem": null}, {"answer": "refused", "saved": false, "problem": "tokenRefused"}, "quit"], "expect": "unknown"},
+           {"name": "a token that cannot use the account is known after a quit", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenCannotUseAccount"}, "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "cannotUseAccount"},
+           {"name": "accepted for the account after all", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenCannotUseAccount"}, "quit", {"answer": "accepted", "saved": true, "problem": null}], "expect": "saved"},
+           {"name": "the Account ID changed", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenCannotUseAccount"}, "accountIDChanged"], "expect": "saved"},
+           {"name": "the Account ID changed, then a quit", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenCannotUseAccount"}, "quit", "accountIDChanged", "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "saved"},
+           {"name": "a changed Account ID does not make a refused token work", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "accountIDChanged", "quit", {"answer": "notChecked", "saved": true, "problem": null}], "expect": "refused"},
+           {"name": "the Cloudflare Account ID has nothing to do with Netlify", "service": "netlify", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "accountIDChanged"], "expect": "refused"}
+         ]
+       },
        "cases": [
+         {"name": "the Cloudflare token cannot use the account", "destinations": ["cloudflare_pages"], "accountID": "0123456789abcdef0123456789abcdef", "tokens": {"cloudflare": "cannotUseAccount", "netlify": "unknown"}, "expect": {"greyed": true, "banner": "tokenCannotUseAccount", "service": "Cloudflare"}},
+         {"name": "no Account ID comes before a token that cannot use the account", "destinations": ["cloudflare_pages"], "accountID": "", "tokens": {"cloudflare": "cannotUseAccount", "netlify": "unknown"}, "expect": {"greyed": true, "banner": "accountIDMissing", "service": "Cloudflare"}},
+         {"name": "a Cloudflare token that cannot use the account, on a course that deploys to Netlify alone", "destinations": ["netlify"], "accountID": "0123456789abcdef0123456789abcdef", "tokens": {"cloudflare": "cannotUseAccount", "netlify": "saved"}, "expect": {"greyed": false}},
          {"name": "nothing set up for Cloudflare", "destinations": ["cloudflare_pages"], "accountID": "", "tokens": {"cloudflare": "notSaved", "netlify": "notSaved"}, "expect": {"greyed": true, "banner": "accountAndTokenMissing", "service": "Cloudflare"}},
          {"name": "only the Account ID is missing", "destinations": ["cloudflare_pages"], "accountID": "", "tokens": {"cloudflare": "saved", "netlify": "notSaved"}, "expect": {"greyed": true, "banner": "accountIDMissing", "service": "Cloudflare"}},
          {"name": "spaces are no Account ID", "destinations": ["cloudflare_pages"], "accountID": "   ", "tokens": {"cloudflare": "saved", "netlify": "notSaved"}, "expect": {"greyed": true, "banner": "accountIDMissing", "service": "Cloudflare"}},
@@ -28911,8 +28943,8 @@
     "placeholders": {
       "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section} and {year}. The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
       "deployingSettings": {"mac": "Plantoir ▸ Settings ▸ Deploying", "windows": "File ▸ Settings ▸ Deploying"},
-      "passwordStore": {"mac": "keychain", "windows": "Credential Manager", "windowsWords": "proposed: the accepted drawing names only the Mac's."},
-       "paragraphs": "A blank line in a sentence of words parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",
+      "passwordStore": {"mac": "keychain", "windows": "Credential Manager", "windowsWords": "Accepted: ruling 209, 24C (2026-12-24)."},
+       "paragraphs": "A blank line in a sentence of words parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle, or sitesNotCheckedTitleOne for one website), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",
        "apps": "The unreachable question's buttons (#987, Apple's HIG, Alerts): cancelButton, which answers Escape and Command-Period, then useNewToken, drawn plain, never red (#1129); neither is the default, so Return does nothing, because the new token would move students' links. cancelButton replaced keepOldToken (\"Keep My Old Token\") and dontSaveNewToken (\"Don't Save It\"): \"Always use 'Cancel' to title a button that cancels the alert's action.\" Its trail line still depends on whether a token was saved before the change: keptOld when one was, refused with tokenCannotReachSites when none was (review M7). notAnswered (answerShape.fields.answer) is shown with statusNotAnswered and problemNotAnswered (review M2)."
     },
     "trail": {
@@ -51263,6 +51295,8 @@
         "assistantToldAboutConfirmationSetting",
         "backupSpaceLimitTold",
         "cloudflareTokenEndsOn",
+        "cloudflareTokenNotWorking",
+        "netlifyTokenNotWorking",
         "the deploy tokens (in the Keychain or the launcher's token store)",
         "the chosen Settings pane",
         "every window's memory"

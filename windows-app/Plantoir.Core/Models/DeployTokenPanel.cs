@@ -76,7 +76,7 @@ public sealed class DeployTokenPanel(
     /// </summary>
     public bool? KnownToBeSaved => _savedByOwnAnswer ?? states.Tokens.StateOf(destination) switch
     {
-        DeployAccountNeed.TokenState.Saved or DeployAccountNeed.TokenState.Refused => (bool?)true,
+        DeployAccountNeed.TokenState.Saved or DeployAccountNeed.TokenState.Refused or DeployAccountNeed.TokenState.CannotUseAccount => (bool?)true,
         DeployAccountNeed.TokenState.NotSaved => false,
         _ => null,
     };

@@ -42,6 +42,7 @@ public sealed class DeployTokenPanelTests : IDisposable
         {
             if (state == State.NotSaved) states.Learn(Said(false, "notSaved"), destination);
             if (state == State.Saved) states.Learn(Said(true, "accepted"), destination);
+            if (state == State.CannotUseAccount) states.Learn(Said(true, "refused", "tokenCannotUseAccount"), destination);
             if (state == State.Refused) states.Learn(Said(true, "refused", "tokenRefused"), destination);
         }
         return states;
@@ -130,6 +131,7 @@ public sealed class DeployTokenPanelTests : IDisposable
 
     [Theory]
     [InlineData(true, "notChecked", State.Refused, State.Refused)]     // the store takes back no refusal
+    [InlineData(true, "notChecked", State.CannotUseAccount, State.CannotUseAccount)]
     [InlineData(true, "notChecked", State.NotSaved, State.Saved)]
     [InlineData(true, "accepted", State.Refused, State.Saved)]
     [InlineData(false, "notSaved", State.Refused, State.NotSaved)]
@@ -139,6 +141,90 @@ public sealed class DeployTokenPanelTests : IDisposable
     [InlineData(false, "refused", State.Saved, State.Saved)]           // a refused paste
     public void WhatIsKnownAfterAnAnswer(bool saved, string answer, State before, State after) =>
         Assert.Equal(after, DeployTokenStates.StateAfter(Said(saved, answer, answer == "refused" ? "tokenRefused" : null), before));
+
+    /// <summary>
+    /// Ruling 209: what is remembered across a quit, from the contract's own
+    /// cases. Opening the app again is new states on the settings as the file
+    /// holds them.
+    /// </summary>
+    [Fact]
+    public void WhatIsRememberedAcrossAQuit()
+    {
+        var remembered = ContractLoader.LoadJson("shared-rules.json")["deployTokens"]!["deployGreyed"]!["remembered"]!;
+        var cases = remembered["cases"]!.AsArray();
+        Assert.True(cases.Count >= 17);
+        foreach (var c in cases)
+        {
+            string name = (string)c!["name"]!;
+            var destination = Enum.Parse<DeployTokenDestination>((string)c["service"]!, ignoreCase: true);
+            var other = destination == DeployTokenDestination.Cloudflare ? DeployTokenDestination.Netlify : DeployTokenDestination.Cloudflare;
+            var settings = new AppSettings();
+            DeployTokenStates Opened()
+            {
+                settings = Newtonsoft.Json.JsonConvert.DeserializeObject<AppSettings>(Newtonsoft.Json.JsonConvert.SerializeObject(settings))!;
+                var opened = new DeployTokenStates((_, _) => Task.FromResult<DeployTokenAnswer?>(null));
+                opened.RememberIn(new KeptTokenStates(() => settings, write => write()));
+                return opened;
+            }
+            string Kept(DeployTokenDestination service) =>
+                service == DeployTokenDestination.Cloudflare ? settings.CloudflareTokenNotWorking : settings.NetlifyTokenNotWorking;
+
+            var states = Opened();
+            foreach (var step in c["steps"]!.AsArray())
+            {
+                if (step is System.Text.Json.Nodes.JsonObject said)
+                    states.Learn(Said((bool)said["saved"]!, (string)said["answer"]!, (string?)said["problem"]), destination);
+                else if ((string)step! == "quit") states = Opened();
+                else
+                {
+                    Assert.Equal("accountIDChanged", (string)step!);
+                    states.AccountIdChanged();
+                }
+            }
+            string expected = (string)c["expect"]!;
+            Assert.True(Enum.Parse<State>(expected, ignoreCase: true) == states.Tokens.StateOf(destination), $"{name}: {states.Tokens.StateOf(destination)}");
+            bool isKept = remembered["words"]!.AsArray().Any(word => (string)word! == expected);
+            Assert.True(Kept(destination) == (isKept ? expected : ""), $"{name}: kept \"{Kept(destination)}\"");
+            Assert.Equal("", Kept(other));
+        }
+    }
+
+    /// <summary>An assistant's own process reads what the app has learned since, and writes nothing.</summary>
+    [Fact]
+    public async Task AProcessThatOnlyReadsBeginsEachReadingFromWhatIsKept()
+    {
+        var settings = new AppSettings { NetlifyTokenNotWorking = "refused" };
+        DeployTokenAnswer answer = Said(true, DeployTokenAnswer.NotCheckedWord);
+        var states = new DeployTokenStates((_, _) => Task.FromResult<DeployTokenAnswer?>(answer));
+        states.RememberIn(new KeptTokenStates(() => settings, writing: null));
+        await states.ReadAsync("F");
+        Assert.Equal(new SavedDeployTokens(State.Saved, State.Refused), states.Tokens);
+
+        settings = new AppSettings { CloudflareTokenNotWorking = "cannotUseAccount" };
+        await states.ReadAsync("F");
+        Assert.Equal(new SavedDeployTokens(State.CannotUseAccount, State.Saved), states.Tokens);
+
+        answer = Said(false, "notSaved");
+        await states.ReadAsync("F");
+        Assert.Equal(new SavedDeployTokens(State.NotSaved, State.NotSaved), states.Tokens);
+        Assert.Equal("cannotUseAccount", settings.CloudflareTokenNotWorking);
+    }
+
+    /// <summary>A write that waited for the app's thread keeps what is known by then, not what was known when it was asked for.</summary>
+    [Fact]
+    public void AWriteThatWaitedNeverPutsBackSomethingOlder()
+    {
+        var settings = new AppSettings();
+        var waiting = new Queue<Action>();
+        var states = new DeployTokenStates((_, _) => Task.FromResult<DeployTokenAnswer?>(null));
+        states.RememberIn(new KeptTokenStates(() => settings, waiting.Enqueue));
+        states.Learn(Said(false, "notSaved"), DeployTokenDestination.Netlify);
+        states.Learn(Said(true, "refused", "tokenRefused"), DeployTokenDestination.Netlify);
+        var (older, newer) = (waiting.Dequeue(), waiting.Dequeue());
+        newer();
+        older();
+        Assert.Equal("refused", settings.NetlifyTokenNotWorking);
+    }
 
     /// <summary>No unit test reads this PC's own token store.</summary>
     [Fact]

@@ -16,6 +16,8 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         case refused
         /// Not asked yet, or no answer: never greys Deploy.
         case unknown
+        /// The token works, but not for the account in Settings (ruling 209).
+        case cannotUseAccount
     }
 
     /// What is short, by its key in `deployGreyed.banners`.
@@ -25,6 +27,7 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         case tokenMissing
         case accountIDNotRight
         case tokenNotAccepted
+        case tokenCannotUseAccount
         case bothMissing
     }
 
@@ -43,7 +46,7 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
 
     /// Whether the token is what is short, the Account ID being right.
     var isAboutTheToken: Bool {
-        return kind == .tokenMissing || kind == .tokenNotAccepted
+        return kind == .tokenMissing || kind == .tokenNotAccepted || kind == .tokenCannotUseAccount
     }
 
     /// Title and message as one text, for an assistant and for the sheet that
@@ -122,14 +125,15 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
             return DeployAccountNeed(kind: .tokenMissing, destination: destination)
         case .refused:
             return DeployAccountNeed(kind: .tokenNotAccepted, destination: destination)
+        case .cannotUseAccount:
+            return DeployAccountNeed(kind: .tokenCannotUseAccount, destination: destination)
         case .saved, .unknown:
             return nil
         }
     }
 
     /// The state the launcher's answer about the SAVED token leaves, never a
-    /// refused paste's (`deployGreyed.rule`). A token
-    /// that cannot use the account is a saved one: no banner has words for it.
+    /// refused paste's (`deployGreyed.rule`).
     static func tokenState(from answer: DeployTokenAnswer) -> TokenState {
         switch answer.answer {
         case "notSaved":
@@ -140,7 +144,7 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
             if !answer.saved {
                 return .unknown
             }
-            return answer.problem == "tokenCannotUseAccount" ? .saved : .refused
+            return answer.problem == "tokenCannotUseAccount" ? .cannotUseAccount : .refused
         default:
             return .unknown
         }
@@ -163,6 +167,8 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
             )
         case .tokenNotAccepted:
             return ("{service} didn’t accept your token.", "It may have expired or been turned off. Change it in Settings.")
+        case .tokenCannotUseAccount:
+            return ("Your {service} token can’t deploy to your account.", "Change it in Settings.")
         case .bothMissing:
             return ("Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings.")
         }

@@ -10,7 +10,7 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 - **One button.** The window's button is Save for a first token and for a change (`changeConfirm`). The accepted sentence ends "then choose Save again", which would be untrue beside "Check and Save".
 - The paste stays in the box after Save, hidden, or "Save again" would have nothing to send.
 - `answerShape.unchecked` is new: `sitesNotChecked` named no website, and #925's sheet needs them.
-- `tokenCannotUseAccount` does not grey Deploy: no accepted banner says it.
+- `tokenCannotUseAccount` greys Deploy with a banner of its own since ruling 209 (at first it did not: no accepted banner said it).
 - `problemSitesNotChecked` is gone: its question replaced it.
 - T6 (#923): no trail line is written for a refusal at a deploy's paste.
 - HIG, Sheets, read live 2026-12-24, whole: "Display only one sheet at a time from the main interface. … If something people do within a sheet results in another sheet appearing, close the first sheet before displaying the new one. If necessary, you can display the first sheet again after people dismiss the second one." So a question about the class websites takes the paste box's place in the one sheet, and the box comes back with what was pasted (review LOW 3). HIG, Alerts: "Always place the default button on the trailing side of a row"; "up to three buttons".
@@ -25,7 +25,7 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 - The row, with an ID and a token not yet known: no value, because neither accepted value would be true.
 - HIG, Popovers, read live: "a popover generally closes when people click or tap outside its bounds"; "If you need to warn people, use an alert instead": the ⓘ only explains.
 
-**Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) A refusal learned in Settings is forgotten at a quit, so after a restart the Account row reads "Cloudflare, connected" again for a token already refused, until Settings is opened or a deploy fails (for the owner). (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
+**Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) Built since, ruling 209: a refusal learned in Settings is remembered across a quit, in the app's own preferences. (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
 
 ## Words Help still has to change (#839; not changed here)
 `help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` lines 30 and 85 (an alert for a missing Account ID), `deploy.md` line 80 (the same), `destinations.md` line 41 (the ID in Course Settings): each says a deploy asks for a token, or "Not connected".

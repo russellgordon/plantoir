@@ -29,7 +29,7 @@ public class DeployAccountNeedContractTests
             Assert.True((need is null ? null : KeyOf(need.What)) == (string?)expect["banner"], $"{name}: {need?.What}");
             if (need is not null) Assert.True(DeployTokenAnswer.ServiceName(need.Destination) == (string)expect["service"]!, $"{name}: {need.Destination}");
         }
-        Assert.True(seen >= 18, $"only {seen} cases");
+        Assert.True(seen >= 21, $"only {seen} cases");
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class DeployAccountNeedContractTests
     [InlineData(true, "accepted", null, DeployAccountNeed.TokenState.Saved)]
     [InlineData(true, "refused", "tokenRefused", DeployAccountNeed.TokenState.Refused)]
     [InlineData(true, "refused", "tokenExpired", DeployAccountNeed.TokenState.Refused)]
-    [InlineData(true, "refused", "tokenCannotUseAccount", DeployAccountNeed.TokenState.Saved)]
+    [InlineData(true, "refused", "tokenCannotUseAccount", DeployAccountNeed.TokenState.CannotUseAccount)]
     [InlineData(true, "unheard", null, DeployAccountNeed.TokenState.Unknown)]
     [InlineData(false, "notAnswered", null, DeployAccountNeed.TokenState.Unknown)]
     [InlineData(false, "refused", "tokenRefused", DeployAccountNeed.TokenState.Unknown)]   // a refused paste, not the saved token

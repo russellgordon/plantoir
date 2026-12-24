@@ -41,7 +41,7 @@ public class DeployAccountWordingContractTests
     public void TheAccountRowsValueIsTheContracts()
     {
         var cases = Tokens["accountRow"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 11);
+        Assert.True(cases.Count >= 12);
         foreach (var c in cases)
         {
             var destination = Service(c!["destination"]);

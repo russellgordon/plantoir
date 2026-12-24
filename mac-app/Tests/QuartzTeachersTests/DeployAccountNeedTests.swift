@@ -45,8 +45,8 @@ final class DeployAccountNeedTests: XCTestCase {
         }
     }
 
-    /// A token that cannot use the account does not grey Deploy, and an
-    /// answer that is no answer never does.
+    /// A token that cannot use the account has a state of its own (ruling
+    /// 209.2), and an answer that is no answer never greys Deploy.
     func testTheStateEachAnswerLeaves() {
         func state(_ answer: String, _ problem: String? = nil) -> DeployAccountNeed.TokenState {
             return DeployAccountNeed.tokenState(
@@ -56,7 +56,7 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(state("notSaved"), .notSaved)
         XCTAssertEqual(state("accepted"), .saved)
         XCTAssertEqual(state("refused", "tokenExpired"), .refused)
-        XCTAssertEqual(state("refused", "tokenCannotUseAccount"), .saved)
+        XCTAssertEqual(state("refused", "tokenCannotUseAccount"), .cannotUseAccount)
         XCTAssertEqual(state("unheard"), .unknown)
         XCTAssertEqual(state(DeployTokenAnswer.notAnsweredWord), .unknown)
     }
@@ -81,6 +81,99 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(DeployTokenStates.state(after: answer("unheard", saved: true), from: .notSaved), .unknown)
         XCTAssertEqual(DeployAccountNeed.tokenState(from: answer("refused", saved: false, problem: "tokenRefused")), .unknown)
         XCTAssertEqual(DeployAccountNeed.tokenState(from: answer("accepted", saved: false, problem: "couldNotSave")), .unknown)
+    }
+
+    /// Ruling 209.3: what is remembered across a quit, from the contract's
+    /// own cases. Opening the app again is a new `DeployTokenStates` on the
+    /// same store of settings.
+    func testWhatIsRememberedAcrossAQuit() throws {
+        let remembered: [String: Any] = try XCTUnwrap(try section()["remembered"] as? [String: Any])
+        let keys: [String: String] = try XCTUnwrap(remembered["keys"] as? [String: String])
+        let words: [String] = try XCTUnwrap(remembered["words"] as? [String])
+        let cases: [[String: Any]] = try XCTUnwrap(remembered["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let service: String = try XCTUnwrap(testCase["service"] as? String, name)
+            let destination: DeployTokenDestination = try XCTUnwrap(DeployTokenDestination(rawValue: service), name)
+            let store: UserDefaults = TestDefaults.make()
+            var states: DeployTokenStates = DeployTokenStates(keptIn: store)
+            for step in try XCTUnwrap(testCase["steps"] as? [Any], name) {
+                if let said = step as? [String: Any] {
+                    let given: DeployTokenAnswer = answer(
+                        try XCTUnwrap(said["answer"] as? String, name),
+                        saved: try XCTUnwrap(said["saved"] as? Bool, name),
+                        problem: said["problem"] as? String
+                    )
+                    states.learn(given, for: destination)
+                } else if step as? String == "quit" {
+                    states = DeployTokenStates(keptIn: store)
+                } else {
+                    XCTAssertEqual(step as? String, "accountIDChanged", name)
+                    states.accountIDChanged()
+                }
+            }
+            XCTAssertEqual(states.tokens.state(of: destination).rawValue, testCase["expect"] as? String, name)
+            // One word for a service, never anything else.
+            for (keptFor, key) in keys {
+                let kept: String? = store.string(forKey: key)
+                if keptFor == service && words.contains(states.tokens.state(of: destination).rawValue) {
+                    XCTAssertEqual(kept, states.tokens.state(of: destination).rawValue, name)
+                } else {
+                    XCTAssertNil(kept, name)
+                }
+            }
+        }
+    }
+
+    /// Another process (an assistant's own) sees what the app has learned
+    /// since: a refusal, and one that was taken back.
+    func testAReadingBeginsFromWhatIsKeptNow() async throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("token-states-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try Data("#!/bin/bash\n".utf8).write(to: folder.appendingPathComponent("deploy.sh"))
+        let store: UserDefaults = TestDefaults.make()
+        let app: DeployTokenStates = DeployTokenStates(keptIn: store)
+        let assistants: DeployTokenStates = DeployTokenStates(keptIn: store)
+        let stored: DeployTokenAnswer = answer("notChecked", saved: true)
+        assistants.runLauncher = { _, _ in
+            return stored
+        }
+        app.learn(answer("refused", saved: true, problem: "tokenRefused"), for: .netlify)
+        await assistants.read(in: folder)
+        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .refused))
+        app.learn(answer("accepted", saved: true), for: .netlify)
+        await assistants.read(in: folder)
+        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .saved))
+    }
+
+    /// The unit tests' own app-wide states remember nothing on this Mac.
+    func testTheAppsOwnStatesKeepNothingUnderTests() {
+        XCTAssertFalse(DeployTokenStates.shared.remembers)
+    }
+
+    /// A stored change of the Account ID is told once, by the commit and by
+    /// an Undo alike; what is only typed is not.
+    func testAStoredChangeOfTheAccountIDIsTold() {
+        let store: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: store)
+        var timesTold: Int = 0
+        settings.whenTheAccountIDChanges = {
+            timesTold += 1
+        }
+        settings.cloudflareAccountID = String(repeating: "a", count: 32)
+        XCTAssertEqual(timesTold, 0, "typed, not stored")
+        settings.commitCloudflareAccountID()
+        XCTAssertEqual(timesTold, 1)
+        settings.commitCloudflareAccountID()
+        XCTAssertEqual(timesTold, 1, "nothing changed")
+        TestDefaults.open(store).set(String(repeating: "b", count: 32), forKey: AppSettings.cloudflareAccountIDKey)
+        XCTAssertEqual(settings.cloudflareAccountID, String(repeating: "b", count: 32))
+        XCTAssertEqual(timesTold, 2, "as an Undo stores it")
     }
 
     /// The store is asked for both services with no network action, and an

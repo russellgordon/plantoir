@@ -64,7 +64,8 @@ public static class DeployTokenWording
     public const string LinksValue = "Would stop working";
     public const string CauseLabel = "Likely cause";
     public const string UnreachableCause = "The token belongs to another {service} account";
-    public const string SitesNotCheckedTitle = "Plantoir could not check one of your class websites";
+    public const string SitesNotCheckedTitle = "Plantoir could not check {count} of your class websites";
+    public const string SitesNotCheckedTitleOne = "Plantoir could not check one of your class websites";
     public const string SitesNotCheckedMessage = "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.";
     public const string SitesNotCheckedCause = "{service} is slow, or not answering properly just now";
     public const string WhatToDoLabel = "What to do";
@@ -137,6 +138,7 @@ public static class DeployTokenWording
         ["causeLabel"] = CauseLabel,
         ["unreachableCause"] = UnreachableCause,
         ["sitesNotCheckedTitle"] = SitesNotCheckedTitle,
+        ["sitesNotCheckedTitleOne"] = SitesNotCheckedTitleOne,
         ["sitesNotCheckedMessage"] = SitesNotCheckedMessage,
         ["sitesNotCheckedCause"] = SitesNotCheckedCause,
         ["whatToDoLabel"] = WhatToDoLabel,
@@ -302,7 +304,8 @@ public static class DeployTokenWording
         if (places.Count > 0) rows.Add(WebsitesRow(places));
         rows.Add(new FactsQuestionRow(CauseLabel, For(SitesNotCheckedCause, destination)));
         rows.Add(new FactsQuestionRow(WhatToDoLabel, For(SitesNotCheckedWhatToDo, destination)));
-        return new FactsQuestion(SitesNotCheckedTitle, For(SitesNotCheckedMessage, destination), rows, TryAgainButton, CancelButton, UseNewToken);
+        string title = places.Count > 1 ? Filled(SitesNotCheckedTitle, ("count", places.Count.ToString(CultureInfo.InvariantCulture))) : SitesNotCheckedTitleOne;
+        return new FactsQuestion(title, For(SitesNotCheckedMessage, destination), rows, TryAgainButton, CancelButton, UseNewToken);
     }
 
     private static FactsQuestionRow WebsitesRow(IReadOnlyList<string> places) =>

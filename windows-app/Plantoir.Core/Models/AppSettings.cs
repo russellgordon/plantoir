@@ -78,6 +78,17 @@ public sealed class AppSettings
     public DateTime? CloudflareTokenEndReadAt { get; set; }
 
     /// <summary>
+    /// <c>refused</c> or <c>cannotUseAccount</c> when the saved Cloudflare
+    /// token is known not to work, otherwise empty
+    /// (<c>deployTokens.deployGreyed.remembered</c>, ruling 209). Never the
+    /// token, and never a Settings step. Written by <see cref="KeptTokenStates"/> only.
+    /// </summary>
+    public string CloudflareTokenNotWorking { get; set; } = "";
+
+    /// <summary><see cref="CloudflareTokenNotWorking"/> for the Netlify token.</summary>
+    public string NetlifyTokenNotWorking { get; set; } = "";
+
+    /// <summary>
     /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
     /// Deploying, or set by an Undo or a Redo), on the thread that changed it,
     /// so every read-only display (a course's Deploying section, the new-course
@@ -92,6 +103,20 @@ public sealed class AppSettings
 
     /// <summary>The listeners of <see cref="CloudflareAccountIdChanged"/>, each heard on its own thread (#949 E4).</summary>
     private static readonly ListenersOnTheirThreads<Action> s_cloudflareAccountIdChanged = new();
+
+    /// <summary>
+    /// Raised after the STORED Account ID changes, by a commit, an Undo or a
+    /// Redo; never for one only typed. What was known of the Cloudflare token
+    /// and the old account is over then (ruling 209).
+    /// </summary>
+    public static event Action? CloudflareAccountIdStored
+    {
+        add => s_cloudflareAccountIdStored.Add(value);
+        remove => s_cloudflareAccountIdStored.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="CloudflareAccountIdStored"/>, each heard on its own thread (#949 E4).</summary>
+    private static readonly ListenersOnTheirThreads<Action> s_cloudflareAccountIdStored = new();
 
     /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
     public sealed record AccountIdChange(string Before, string After);
@@ -143,7 +168,9 @@ public sealed class AppSettings
                 return new PlannedChange(nameof(CloudflareAccountId), new Undo.UndoJson.Text(before), new Undo.UndoJson.Text(after));
             },
             () => _accountIdAtLastCommit = null);
-        return made ? committed : null;
+        if (!made || committed is null) return null;
+        s_cloudflareAccountIdStored.Raise(listener => listener());
+        return committed;
     }
 
     /// <summary>
@@ -767,6 +794,7 @@ public sealed class AppSettings
         {
             // The stored ID changed: what is typed and not committed gives way to it.
             _accountIdAtLastCommit = null;
+            s_cloudflareAccountIdStored.Raise(listener => listener());
             s_cloudflareAccountIdChanged.Raise(listener => listener());
             _accountIdFollowedTheStore.Raise(listener => listener());
         }

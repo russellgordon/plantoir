@@ -12,11 +12,15 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenDestination Destination)
 {
-    /// <summary>What the last answer said about a saved token. Unknown never greys Deploy.</summary>
-    public enum TokenState { Unknown, Saved, NotSaved, Refused }
+    /// <summary>
+    /// What the last answer said about a saved token. Unknown never greys
+    /// Deploy; CannotUseAccount is a token that works, but not for the account
+    /// in Settings (ruling 209).
+    /// </summary>
+    public enum TokenState { Unknown, Saved, NotSaved, Refused, CannotUseAccount }
 
     /// <summary>What is short, by its key in <c>deployGreyed.banners</c>.</summary>
-    public enum Kind { AccountAndTokenMissing, AccountIDMissing, TokenMissing, AccountIDNotRight, TokenNotAccepted, BothMissing }
+    public enum Kind { AccountAndTokenMissing, AccountIDMissing, TokenMissing, AccountIDNotRight, TokenNotAccepted, TokenCannotUseAccount, BothMissing }
 
     public string Title => Fill(Words(What).Title);
     public string Message => Fill(Words(What).Message);
@@ -25,7 +29,7 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
     public string AsText => $"{Title} {Message}".Replace("\n\n", " ");
 
     /// <summary>Whether what is short is a token rather than the Account ID.</summary>
-    public bool IsAboutTheToken => What is Kind.TokenMissing or Kind.TokenNotAccepted;
+    public bool IsAboutTheToken => What is Kind.TokenMissing or Kind.TokenNotAccepted or Kind.TokenCannotUseAccount;
 
     /// <summary>Whether this is what stops a deploy to one kind of destination.</summary>
     public bool IsAbout(string destinationType) => destinationType switch
@@ -77,20 +81,20 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
     {
         TokenState.NotSaved => new DeployAccountNeed(Kind.TokenMissing, destination),
         TokenState.Refused => new DeployAccountNeed(Kind.TokenNotAccepted, destination),
+        TokenState.CannotUseAccount => new DeployAccountNeed(Kind.TokenCannotUseAccount, destination),
         _ => null,
     };
 
     /// <summary>
     /// The state the launcher's answer about the SAVED token leaves; a refused
-    /// paste's answer says nothing about it. A token that cannot use the
-    /// account is a saved one: no banner has words for it.
+    /// paste's answer says nothing about it.
     /// </summary>
     public static TokenState StateFrom(DeployTokenAnswer status) => status.Answer switch
     {
         "notSaved" => TokenState.NotSaved,
         "accepted" when status.Saved => TokenState.Saved,
         DeployTokenAnswer.NotCheckedWord when status.Saved => TokenState.Saved,
-        "refused" when status.Saved => status.Problem == "tokenCannotUseAccount" ? TokenState.Saved : TokenState.Refused,
+        "refused" when status.Saved => status.Problem == "tokenCannotUseAccount" ? TokenState.CannotUseAccount : TokenState.Refused,
         _ => TokenState.Unknown,
     };
 
@@ -107,6 +111,8 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
             "An Account ID is 32 letters and digits. Copy it from Cloudflare again and paste it in Settings."),
         Kind.TokenNotAccepted => ("{service} didn’t accept your token.",
             "It may have expired or been turned off. Change it in Settings."),
+        Kind.TokenCannotUseAccount => ("Your {service} token can’t deploy to your account.",
+            "Change it in Settings."),
         _ => ("Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings."),
     };
 }

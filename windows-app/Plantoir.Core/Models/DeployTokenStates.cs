@@ -106,12 +106,68 @@ public static class DeployTokenLauncher
 }
 
 /// <summary>
+/// Where a token known not to work is remembered across a quit (ruling 209,
+/// <c>deployTokens.deployGreyed.remembered</c>): one word for each service in
+/// the app's own settings, beside the token's end date. Never the token.
+/// </summary>
+/// <param name="settings">The settings to read, and to write to.</param>
+/// <param name="writing">
+/// Runs a write on the thread the app changes its settings on. Null for a
+/// process that only reads them, an assistant's own: it would save over what
+/// the app has changed since.
+/// </param>
+public sealed class KeptTokenStates(Func<AppSettings> settings, Action<Action>? writing)
+{
+    public bool OnlyReads => writing is null;
+
+    /// <summary>What is kept about one token, or null when nothing is.</summary>
+    public DeployAccountNeed.TokenState? StateOf(DeployTokenDestination destination)
+    {
+        AppSettings now = settings();
+        return (destination == DeployTokenDestination.Cloudflare ? now.CloudflareTokenNotWorking : now.NetlifyTokenNotWorking) switch
+        {
+            "refused" => DeployAccountNeed.TokenState.Refused,
+            "cannotUseAccount" => DeployAccountNeed.TokenState.CannotUseAccount,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Keeps what is known of one token. <paramref name="known"/> is asked as
+    /// the write is made, so a write that waited its turn never puts back
+    /// something older.
+    /// </summary>
+    public void Keep(DeployTokenDestination destination, Func<DeployAccountNeed.TokenState> known) => writing?.Invoke(() =>
+    {
+        string word = known() switch
+        {
+            DeployAccountNeed.TokenState.Refused => "refused",
+            DeployAccountNeed.TokenState.CannotUseAccount => "cannotUseAccount",
+            _ => "",
+        };
+        AppSettings now = settings();
+        if (destination == DeployTokenDestination.Cloudflare)
+        {
+            if (now.CloudflareTokenNotWorking == word) return;
+            now.CloudflareTokenNotWorking = word;
+        }
+        else
+        {
+            if (now.NetlifyTokenNotWorking == word) return;
+            now.NetlifyTokenNotWorking = word;
+        }
+        now.Save();
+    });
+}
+
+/// <summary>
 /// The last answer kept about each saved token (#1129), so Deploy can be
 /// greyed without asking anyone when a screen is drawn
 /// (<c>deployTokens.deployGreyed</c>; the mac's <c>DeployTokenStates</c>).
 /// Read with <c>--token saved</c>, which asks the token store alone, when a
 /// working folder opens and before and after a deploy; Settings hands over
-/// every answer it gets. In memory only.
+/// every answer it gets. In memory, except that a token is known not to work:
+/// that is remembered across a quit (<see cref="KeptTokenStates"/>).
 /// </summary>
 /// <param name="launcher">Who is asked: a working folder and arguments. A test gives its own.</param>
 public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<DeployTokenAnswer?>> launcher)
@@ -120,6 +176,7 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     private SavedDeployTokens _tokens = SavedDeployTokens.Unknown;
     private int _started;
     private int _cloudflareIsFrom, _netlifyIsFrom;
+    private KeptTokenStates? _kept;
 
     /// <summary>
     /// The app's own. Asks nobody until <see cref="AskTheRealLauncher"/>, which
@@ -131,6 +188,58 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     private static volatile bool _asksTheRealLauncher;
 
     public static void AskTheRealLauncher() => _asksTheRealLauncher = true;
+
+    /// <summary>
+    /// Remembers in <paramref name="kept"/> from now on, and begins with what
+    /// it holds. The app and an assistant's own process call it as they start;
+    /// a unit test's states remember nothing unless it does.
+    /// </summary>
+    public void RememberIn(KeptTokenStates kept)
+    {
+        lock (_gate) _kept = kept;
+        BringInWhatIsKept(kept);
+    }
+
+    /// <summary>What is kept is the truth: a refusal not kept any more has been taken back.</summary>
+    private void BringInWhatIsKept(KeptTokenStates kept)
+    {
+        lock (_gate)
+        {
+            var before = _tokens;
+            foreach (var destination in new[] { DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify })
+            {
+                if (kept.StateOf(destination) is { } state) _tokens = _tokens.With(destination, state);
+                else if (IsKeptAcrossAQuit(_tokens.StateOf(destination))) _tokens = _tokens.With(destination, DeployAccountNeed.TokenState.Unknown);
+            }
+            if (_tokens == before) return;
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The stored Cloudflare Account ID changed: a token that could not use the
+    /// old account is a saved one again. A refused token stays refused.
+    /// </summary>
+    public void AccountIdChanged()
+    {
+        lock (_gate)
+        {
+            if (_tokens.Cloudflare != DeployAccountNeed.TokenState.CannotUseAccount) return;
+            _tokens = _tokens with { Cloudflare = DeployAccountNeed.TokenState.Saved };
+        }
+        Remember(DeployTokenDestination.Cloudflare);
+        Changed?.Invoke();
+    }
+
+    private void Remember(DeployTokenDestination destination)
+    {
+        KeptTokenStates? kept;
+        lock (_gate) kept = _kept;
+        kept?.Keep(destination, () => Tokens.StateOf(destination));
+    }
+
+    private static bool IsKeptAcrossAQuit(DeployAccountNeed.TokenState state) =>
+        state is DeployAccountNeed.TokenState.Refused or DeployAccountNeed.TokenState.CannotUseAccount;
 
     /// <summary>What is known now.</summary>
     public SavedDeployTokens Tokens { get { lock (_gate) return _tokens; } }
@@ -151,8 +260,14 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     /// before a token was changed in Settings never lands on top of the change,
     /// nor a slow reading on a newer one.
     /// </summary>
-    public Task ReadAsync(string folder, IReadOnlyList<DeployTokenDestination>? services = null) =>
-        Task.WhenAll((services ?? [DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify]).Select(service => ReadOneAsync(folder, service)));
+    public Task ReadAsync(string folder, IReadOnlyList<DeployTokenDestination>? services = null)
+    {
+        KeptTokenStates? kept;
+        lock (_gate) kept = _kept;
+        // The app may have learned something since this process last looked.
+        if (kept is { OnlyReads: true }) BringInWhatIsKept(kept);
+        return Task.WhenAll((services ?? [DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify]).Select(service => ReadOneAsync(folder, service)));
+    }
 
     private async Task ReadOneAsync(string folder, DeployTokenDestination destination)
     {
@@ -182,6 +297,7 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
             if (now == _tokens && !isFromSettings) return;
             _tokens = now;
         }
+        Remember(destination);
         Changed?.Invoke();
     }
 
@@ -193,7 +309,7 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     /// </summary>
     public static DeployAccountNeed.TokenState StateAfter(DeployTokenAnswer answer, DeployAccountNeed.TokenState before)
     {
-        if (answer.Answer == DeployTokenAnswer.NotCheckedWord && before == DeployAccountNeed.TokenState.Refused) return before;
+        if (answer.Answer == DeployTokenAnswer.NotCheckedWord && IsKeptAcrossAQuit(before)) return before;
         var state = DeployAccountNeed.StateFrom(answer);
         if (state != DeployAccountNeed.TokenState.Unknown) return state;
         return answer.Saved && before == DeployAccountNeed.TokenState.NotSaved ? DeployAccountNeed.TokenState.Unknown : before;

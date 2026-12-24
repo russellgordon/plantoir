@@ -220,6 +220,16 @@ public partial class App : Application
             AppSettings.Current = Settings;
         }
 
+        // A token known not to work is remembered across a quit (ruling 209),
+        // so Deploy is grey from the first window. Written on this thread only.
+        var settingsThread = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        DeployTokenStates.Shared.RememberIn(new KeptTokenStates(() => Settings, write =>
+        {
+            if (settingsThread.HasThreadAccess) write();
+            else settingsThread.TryEnqueue(() => write());
+        }));
+        AppSettings.CloudflareAccountIdStored += DeployTokenStates.Shared.AccountIdChanged;
+
         Settings.FrontmostWorkingFolder = FrontmostWorkingFolder;
         BackupSpaceNews.Listen(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 

@@ -12,8 +12,6 @@ Written 2026-12-24 from 03:55; hard stop 07:55. Branch `batch/win-3d-5` from `ba
 | one rule, every way in | `DeployAccountNeed.cs`, `ScheduledDeploy.cs`, `AssistWorkspace.cs`, `SectionButtons.cs`, `SectionDetailView.xaml(.cs)`, `SidebarPane.xaml.cs` | `EveryWayToDeployRefusesWithTheOneText`, `HeadlessCloudflareDeployTests` |
 | `accountRow`, `accountIDBox`, `customAddressNotValid` | `DeployAccountWording.cs`, `PublishingChoiceView.cs`, `DeployingSettings.cs` | `DeployAccountWordingContractTests` |
 
-`deployTokens.words.sitesNotCheckedMessage` is used as it is, in one place (`DeployTokenWording`); it is parked for Russell.
-
 Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; errors inline), InfoBar (stays until the condition is put right; closed and opened again for new words), Flyout, PasswordBox.
 
 ## The clerk's list, 3d-4 and 3d-5 together
@@ -45,7 +43,6 @@ For the clerk by eye, besides the list above: the ring in Deploy, on its own and
 
 - **W8: PowerShell module logging would record the token.** Only where an administrator has turned that policy on, reasoned and not measured, and older than this piece: `New-Object ... AuthenticationHeaderValue('Bearer', $Token)` and `Invoke-RestMethod -Headers` in `Get-CloudflareAccountId` hand the token to a cmdlet as a parameter, which the policy writes to the event log. What would close it: `[System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $Token)`, and the accounts lookup through `Invoke-TokenCheck`.
 
-- A refusal learned in Settings is forgotten at a quit, so the Account row reads "connected" until Settings is opened or a deploy fails.
 - A custom address that cannot be one, written by hand, is still built into the pages.
 - A token in the old tokens file that Settings refuses still reads as saved to the store question.
 - An outside assistant's deploy does not teach the app the token's end date.
@@ -61,3 +58,10 @@ As in `mac-app/notes/3d-deploy-accounts.md`; nothing more for Windows.
 - "Part of it may have been missed when it was copied." is gone; the Account ID and refused-token banners are one line each, with no blank line.
 - The Account row is drawn label, i, value, Open Settings… at the far end, and Netlify has one too, with its own words, and the words for both services when a course uses both.
 - For the clerk by eye: the row under each service, as the first destination and as one more; the i's pop-up is wrapped, not cut off.
+
+## Ruling 209, packet P1 (2026-12-24), written, not built
+
+- A token that cannot use the account has a state and a banner of its own (`TokenState.CannotUseAccount`, `Kind.TokenCannotUseAccount`); changing the stored Account ID ends it.
+- It and a refusal are remembered across a quit, for Netlify too: `KeptTokenStates`, in `settings.json`. `Plantoir.Mcp` reads them.
+- Several websites not checked have a title with their number.
+- Classes: `DeployTokenPanelTests`, `DeployAccountNeedContractTests`, `DeployAccountWordingContractTests`, `DeployTokenWordingContractTests`, `HeadlessCloudflareDeployTests`, `UndoSettingsStepTests`, `CloudflareAccountInSettingsTests`. Must-fail rows 40 to 46.
