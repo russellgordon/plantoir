@@ -84,6 +84,7 @@ for _row in RUNNER_LANGUAGES.values():
 # The file the site's code reads: the words, the limits and the engines this
 # site carries (codeRunnerBlocks.siteDisagrees), written on every build.
 RUNNER_WORDS_FILE = "plantoir_code_runner.json"
+PICTURE_ENLARGER_WORDS_FILE = "plantoir_picture_enlarger.json"
 
 # Which engine each opt-in key pulls into a site. The engine's folder under
 # VENDOR_DIR, and under the site's quartz/static, has the same name. Every
@@ -441,6 +442,30 @@ def runner_words() -> dict:
             "answerCharacters": rules["liveInput"]["answerCharacters"],
         },
     }
+
+
+def write_picture_enlarger_words(output_dir) -> bool:
+    """
+    Write quartz/plantoir_picture_enlarger.json - the words of a picture
+    opened larger over the page (#1060) - where the page's script reads them.
+    Same input, same bytes; answers whether the file changed. If the contract
+    cannot be read, there are no words and the site offers no picture.
+    """
+    words = {}
+    try:
+        for key, text in contracts.section("shared-rules", "pictureEnlarger")["words"].items():
+            if key != "note":
+                words[key] = text
+    except Exception as error:  # a stale contract must not stop a build
+        print(f"⚠️ Could not read the words for enlarging a picture: {error}")
+        words = {}
+    data = (json.dumps({"words": words}, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+    path = Path(output_dir) / "quartz" / PICTURE_ENLARGER_WORDS_FILE
+    if path.is_file() and path.read_bytes() == data:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return True
 
 
 def write_runner_words(output_dir, carried) -> bool:

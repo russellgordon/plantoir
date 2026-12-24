@@ -48213,6 +48213,15 @@
       "Google Drive, Loom and Stream: each has its own sharing pitfalls, and #692 proposed Vimeo now and the rest later."
     ]
   },
+  "pictureEnlarger": {
+    "appliesOn": ["mac", "windows"],
+    "note": "A picture on a class page shown smaller than it is opens larger, over the page (#1060). Built once, in support/quartz (pictureEnlarger.inline.ts), so both platforms' sites have it and neither app holds any of it. Which pictures, and why, is in that file and in documentation/06-quartz-customizations.md, section U.",
+    "words": {
+      "note": "close is the button in the view. noDescription is heard, never seen: what a screen reader calls a picture whose teacher typed no description. It awaits the teacher's confirmation.",
+      "close": "Close",
+      "noDescription": "Picture"
+    }
+  },
   "siteFiles": {
     "note": "GitHub #901 (piece 901a), Russell's ruling 2026-11-13: 'We should only copy files into the built site that are linked from published pages.' A built site carries a course file (anything in content/ that is not a page) only when a page students can see uses it. documentation/05-build-pipeline.md -> 'A site carries only the files its published pages use (#901)' has what was measured and rejected.",
     "rule": "The site's emitter, support/quartz/plugins/emitters/plantoirAssets.ts (rules in siteFilesRules.ts), replaces Quartz's own Assets emitter in every section's quartz.config.ts (build_site._wire_site_files_emitter, ALWAYS section, idempotent, marker PLANTOIR-SITE-FILES). It walks content/ exactly as Assets did (glob '**', Quartz's ignore patterns, no dotted names, symlinks followed) and copies a file to the address Assets would have used (slugifyFilePath) only when a published page uses it, by any way in whatNamesAFile. Preview and deploy run the same emitter in the same build, so a preview shows exactly the files a deploy sends (ticked means included).",

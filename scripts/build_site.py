@@ -12260,6 +12260,12 @@ def build_section_site(
         page_features.write_runner_words(output_dir, carried_runner_engines)
     except OSError as error:
         print(f"⚠️ Could not set up the code students run: {error}")
+    # The words of a picture opened larger over the page (#1060), ALWAYS: the
+    # page's script bundles them.
+    try:
+        page_features.write_picture_enlarger_words(output_dir)
+    except OSError as error:
+        print(f"⚠️ Could not set up enlarging a picture: {error}")
     # What the site's emitter needs to say a block it shows as plain code as a
     # folder problem (#567), ALWAYS, beside the runner's words.
     _write_site_said(output_dir, content_root, course_code, section_number, swift_here,
