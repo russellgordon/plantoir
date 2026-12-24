@@ -160,11 +160,7 @@ final class SidebarRowInTheListTests: XCTestCase {
         }
         let window: NSWindow = try XCTUnwrap(workspace.window)
         // A field holds the keyboard only while its app is active.
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-        try await until("the window is the key window of the active app") {
-            return NSApp.isActive && window.isKeyWindow
-        }
+        try await bringToTheFront(window)
         workspace.expandedCourseCodes.insert("ICS3U")
         workspace.selection = selected
         try await until("the selected row is highlighted") {
@@ -205,6 +201,9 @@ final class SidebarRowInTheListTests: XCTestCase {
         }
         let window: NSWindow = try XCTUnwrap(workspace.window)
         let course: URL = root.appendingPathComponent("courses/ICS3U")
+        // The list sends Delete to the key window.
+        try await bringToTheFront(window)
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
         workspace.selection = .course("ICS3U")
         try await until("the selected row is highlighted") {
             return (ReferenceGroupRowTests.sidebar(in: window)?.selectedRow ?? -1) >= 0
@@ -220,8 +219,8 @@ final class SidebarRowInTheListTests: XCTestCase {
         // after anything the first press began, so ICS3U would be gone by then.
         let shownCourse: URL = root.appendingPathComponent("courses/MPM2D")
         workspace.selection = .course("MPM2D")
-        try await until("the shown course's row is highlighted") {
-            return list.selectedRow >= 0
+        try await until("the shown course's row is highlighted, and what removes it is live") {
+            return list.selectedRow >= 0 && AccessibilityInspector.isEnabled(identifier: "removeSelectedButton")
         }
         try pressDelete(on: list, in: window)
         try await until("the shown course is in Archived") {
@@ -343,6 +342,14 @@ final class SidebarRowInTheListTests: XCTestCase {
         let shelf: URL = UndoReferenceShelfStepTests.shelfURL(in: root)
         try FileManager.default.createDirectory(at: shelf.deletingLastPathComponent(), withIntermediateDirectories: true)
         try ReferenceShelf.encoded(filed).write(to: shelf)
+    }
+
+    private func bringToTheFront(_ window: NSWindow) async throws {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        try await until("the window is the key window of the active app") {
+            return NSApp.isActive && window.isKeyWindow
+        }
     }
 
     private func pressReturn(on list: NSTableView, in window: NSWindow) throws {
