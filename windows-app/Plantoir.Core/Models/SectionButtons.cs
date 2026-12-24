@@ -57,7 +57,7 @@ public static class SectionButtons
     /// <summary>
     /// Why Deploy is greyed while another program holds the course (#828):
     /// <c>shared-rules.json</c> → <c>returningToASectionMidDeploy.heldElsewhere.help</c>.
-    /// The whole course: a lease names no section on Windows until #868.
+    /// The whole course: what a lease declines on Windows is the whole course until #868.
     /// </summary>
     public static string DeployIsHeldElsewhere(string courseCode) =>
         $"{courseCode} is being previewed or deployed somewhere else on this computer, "

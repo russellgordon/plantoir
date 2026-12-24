@@ -1081,14 +1081,21 @@ nonisolated final class JournaledStep: Sendable {
     /// its own lock (#1094), so the compiler checks the hand-over. The caller
     /// plans it, then awaits this before it plans or reads it again.
     func makeOffTheMainActor() async throws {
+        _ = try await makeOffTheMainActor(settlingARace: false)
+    }
+
+    /// `makeOffTheMainActor()`, for a caller that says what became of
+    /// another program's change to the step's one file (#1068): the answer
+    /// is nil when there was none.
+    func makeOffTheMainActor(settlingARace: Bool) async throws -> UndoRaceLanding? {
         if isEmpty {
-            return
+            return nil
         }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UndoRaceLanding?, Error>) in
             let thread: Thread = Thread {
                 do {
-                    try self.make()
-                    continuation.resume()
+                    let landing: UndoRaceLanding? = try self.make(settlingARace: settlingARace)
+                    continuation.resume(returning: landing)
                 } catch {
                     continuation.resume(throwing: error)
                 }
@@ -1103,11 +1110,19 @@ nonisolated final class JournaledStep: Sendable {
     /// Off the main actor only: a main-actor caller awaits
     /// `makeOffTheMainActor()`.
     func make() throws {
+        _ = try make(settlingARace: false)
+    }
+
+    /// `make()`, for a caller that says what became of another program's
+    /// change to the step's one file (`undo.rule.aRaceOnOneFile`, #1068): the
+    /// answer is nil when there was none. Such a step is made and is on the
+    /// Undo list like any other.
+    func make(settlingARace: Bool) throws -> UndoRaceLanding? {
         // One copy of the plan, made from with no lock held (#1094): nothing
         // plans into a step while it is made.
         let plan: Planned = copyOfThePlan()
         if plan.isEmpty {
-            return
+            return nil
         }
         // A step with no working folder holds external ops alone: anything
         // that names a path is refused before anything is written (#899
@@ -1119,7 +1134,7 @@ nonisolated final class JournaledStep: Sendable {
         // carries a course, the ops draft may not (U4c-2).
         guard !plan.isMixed, let courseCode, let holds else {
             try makeAsOps(plan)
-            return
+            return nil
         }
         guard let root = workingFolderURL, let changes = plan.recordableChanges(under: root) else {
             noteAPathThatCannotBeNamed()
@@ -1162,14 +1177,18 @@ nonisolated final class JournaledStep: Sendable {
         defer {
             JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(
+            draft, in: journal, settlingARace: settlingARace
+        )
         switch outcome {
         case .applied, .changedNothing:
-            return
+            return nil
+        case .appliedOverAnotherChange(_, let landing):
+            return landing
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and
             // writes never does); it was made, without a record, as above.
-            return
+            return nil
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
@@ -1384,7 +1403,7 @@ nonisolated final class JournaledStep: Sendable {
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: plan.places)
         switch outcome {
-        case .applied, .changedNothing:
+        case .applied, .appliedOverAnotherChange, .changedNothing:
             return
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and

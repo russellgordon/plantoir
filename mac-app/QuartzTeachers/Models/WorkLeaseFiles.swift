@@ -52,6 +52,11 @@ nonisolated enum WorkLeaseFiles {
         /// work, a line that does not read): then it holds the WHOLE course.
         var sections: [SectionEntry]? = nil
 
+        /// A publish lease's seventh line (#836): its owner is a deploy set
+        /// for later, running now. Nothing about who may build follows from
+        /// it; it is what the window tells the teacher by.
+        var isAScheduledDeploy: Bool = false
+
         // MARK: - Functions
 
         /// The entry for one section, or nil when the lease names sections
@@ -266,7 +271,8 @@ nonisolated enum WorkLeaseFiles {
         coursesDirectory: URL,
         moment: Date = Date(),
         assistant: String? = nil,
-        sections: [SectionEntry]? = nil
+        sections: [SectionEntry]? = nil,
+        isAScheduledDeploy: Bool = false
     ) -> (url: URL, moment: String)? {
         var isDirectory: ObjCBool = false
         let exists: Bool = FileManager.default.fileExists(
@@ -291,6 +297,12 @@ nonisolated enum WorkLeaseFiles {
         // written empty here, so the sections are always the sixth line.
         if let sections, !sections.isEmpty, kindsThatMayNameSections.contains(kind) {
             body += "\n" + WorkLeaseFiles.sectionsLine(sections) + "\n"
+        } else if isAScheduledDeploy, kind == publishKind {
+            // Lines 5 and 6, empty, so the next is always the seventh.
+            body += "\n\n"
+        }
+        if isAScheduledDeploy, kind == publishKind {
+            body += scheduledLine + "\n"
         }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -587,7 +599,8 @@ nonisolated enum WorkLeaseFiles {
                     pid: parsed.pid,
                     moment: WorkLeaseFiles.momentLine(in: text),
                     assistant: parsed.kind.lowercased() == assistKind ? WorkLeaseFiles.assistantLine(in: text) : nil,
-                    sections: WorkLeaseFiles.sections(ofALeaseOfKind: parsed.kind, text: text)
+                    sections: WorkLeaseFiles.sections(ofALeaseOfKind: parsed.kind, text: text),
+                    isAScheduledDeploy: WorkLeaseFiles.isAScheduledDeploy(ofALeaseOfKind: parsed.kind, text: text)
                 )
             ))
         }
@@ -772,6 +785,20 @@ nonisolated enum WorkLeaseFiles {
             return nil
         }
         return key
+    }
+
+    /// What a publish lease's seventh line says when its owner is a deploy
+    /// set for later (#836, `file-formats.json` → `workLease.lines`).
+    static let scheduledLine: String = "scheduled"
+
+    /// Whether a lease says it is a scheduled deploy's own.
+    static func isAScheduledDeploy(ofALeaseOfKind kind: String, text: String) -> Bool {
+        if kind.lowercased() != publishKind {
+            return false
+        }
+        let unixText: String = text.replacingOccurrences(of: "\r\n", with: "\n")
+        let lines: [Substring] = unixText.split(separator: "\n", omittingEmptySubsequences: false)
+        return lines.count >= 7 && lines[6].trimmingCharacters(in: .whitespaces) == scheduledLine
     }
 
     /// The door keys the OTHER live programs' `assist` leases record, by the

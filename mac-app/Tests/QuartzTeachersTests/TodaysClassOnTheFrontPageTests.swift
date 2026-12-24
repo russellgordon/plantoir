@@ -106,8 +106,14 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
             "notChangedTitle": FrontPageWording.notChangedTitle,
             "noLongerOffered": FrontPageWording.noLongerOffered(noun: "{noun}"),
             "couldNotSave": FrontPageWording.couldNotSave(shown: "{shown}"),
-            "keptTitle": FrontPageWording.keptTitle(class: "{class}"),
-            "kept": FrontPageWording.keptSentence(kept: "{kept}"),
+            "anotherChangeTitle": FrontPageWording.anotherChangeTitle(noun: "{noun}"),
+            "anotherChange": FrontPageWording.anotherChange(class: "{class}"),
+            "pageLabel": FrontPageWording.pageLabel,
+            "pageValue": FrontPageWording.pageValue(course: "{course}", section: "{section}"),
+            "likelyCauseLabel": FrontPageWording.likelyCauseLabel,
+            "likelyCauseValue": FrontPageWording.likelyCauseValue,
+            "alsoKeptLabel": FrontPageWording.alsoKeptLabel,
+            "alsoKeptValue": FrontPageWording.alsoKeptValue(kept: "{kept}"),
             "showKept": FrontPageWording.showKept,
             "keptGone": FrontPageWording.keptGoneSentence(kept: "{kept}")
         ]
@@ -129,8 +135,10 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
             FrontPageWording.notChangedTitle,
             FrontPageWording.noLongerOffered(noun: "class"),
             FrontPageWording.couldNotSave(shown: "Unit 2, Day 4"),
-            FrontPageWording.keptTitle(class: "Unit 2, Day 5"),
-            FrontPageWording.kept(["KEPT"]),
+            FrontPageWording.anotherChangeTitle(noun: "class"),
+            FrontPageWording.anotherChangeMessage(
+                class: "Unit 2, Day 5", course: "ICS3U", section: 1, namesKept: ["KEPT"]
+            ),
             FrontPageWording.showKept,
             FrontPageWording.keptGone(["KEPT"])
         ]
@@ -148,6 +156,20 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         let plain: String = try XCTUnwrap(try TodaysClassOnTheFrontPageTests.contractSection()["plainWordsCheck"] as? String)
         XCTAssertTrue(plain.contains("transclude"))
         XCTAssertTrue(plain.contains("embed"))
+    }
+
+    /// The alert is put together as `whenAnotherChangeArrives` says, and says
+    /// nothing of a second version when none was kept (#1068).
+    func testTheAnotherChangeAlertIsTheContractsLines() {
+        let lines: String = "The front page now shows Unit 2, Day 5. Open it in Obsidian to check it.\n\n"
+            + "Page: Front page, ICS3U Section 1\n"
+            + "Likely cause: Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment"
+        XCTAssertEqual(FrontPageWording.anotherChangeMessage(
+            class: "Unit 2, Day 5", course: "ICS3U", section: 1, namesKept: []
+        ), lines)
+        XCTAssertEqual(FrontPageWording.anotherChangeMessage(
+            class: "Unit 2, Day 5", course: "ICS3U", section: 1, namesKept: ["index (kept by Undo)"]
+        ), lines + "\nAlso kept: “index (kept by Undo)”, the page as the other program saved it")
     }
 
     /// The transclude family is on the label scan's list, and "embed" is

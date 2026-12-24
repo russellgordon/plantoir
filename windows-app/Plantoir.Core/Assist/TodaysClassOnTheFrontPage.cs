@@ -51,23 +51,37 @@ public static class TodaysClassOnTheFrontPage
 
     private static string Noun(ClassNoun noun) => noun == ClassNoun.Meeting ? "meeting" : "class";
 
-    // ---- The kept-file alert (#899 W7b2-9; the mac's U3c, Russell's ruling of 2026-11-25 (a))
+    // ---- When another change reached the page at the same moment (#1068, page four drawing f2; ruling 127)
     //
-    // When Show on Front Page went in but what the page held could not be
-    // put back (Outcome.ShownWithWhatItHeldKept), ONE alert names the kept
-    // file: keptTitle, then kept and the hidden-items sentence, with OK, the
-    // default, and Open Folder, which opens the front page's folder. The
-    // file stays hidden on Windows, so the alert says how to see hidden
-    // items rather than selecting a file File Explorer would not show.
+    // Show on Front Page went in while another program saved the front page
+    // (Outcome.ShownOverAnotherChange): ONE alert, put together as
+    // whenAnotherChangeArrives says. OK is the default; Open Folder, which
+    // opens the front page's folder, is there only when the other program's
+    // version was kept beside the page.
 
-    /// <summary><c>wording.keptTitle</c>: a complete sentence, so it ends with a full stop.</summary>
-    public static string KeptTitle(string @class) => $"The front page now shows {@class}.";
+    /// <summary><c>wording.anotherChangeTitle</c>.</summary>
+    public static string AnotherChangeTitle(ClassNoun noun) => $"Another change reached the front page as today’s {Noun(noun)} was added";
 
-    /// <summary><c>wording.kept</c>, for one kept name.</summary>
-    public static string KeptSentence(string kept) => $"What the front page held a moment before is kept beside it, hidden, as “{kept}”.";
+    /// <summary><c>wording.anotherChange</c>.</summary>
+    public static string AnotherChange(string @class) => $"The front page now shows {@class}. Open it in Obsidian to check it.";
 
-    /// <summary><c>keptOnWindows.hiddenItems</c>: true in File Explorer on Windows 10 and 11 alike (View, then Hidden items).</summary>
-    public const string HiddenItems = "To see it, open View in File Explorer and turn on Hidden items.";
+    /// <summary><c>wording.pageLabel</c>.</summary>
+    public const string PageLabel = "Page";
+
+    /// <summary><c>wording.pageValue</c>.</summary>
+    public static string PageValue(string course, string section) => $"Front page, {course} Section {section}";
+
+    /// <summary><c>wording.likelyCauseLabel</c>.</summary>
+    public const string LikelyCauseLabel = "Likely cause";
+
+    /// <summary><c>wording.likelyCauseValue</c>.</summary>
+    public const string LikelyCauseValue = "Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment";
+
+    /// <summary><c>wording.alsoKeptLabel</c>.</summary>
+    public const string AlsoKeptLabel = "Also kept";
+
+    /// <summary><c>wording.alsoKeptValue</c>, for one page kept beside the front page, as Obsidian names it.</summary>
+    public static string AlsoKeptValue(string kept) => $"“{kept}”, the page as the other program saved it";
 
     /// <summary><c>keptOnWindows.showKept</c>: the path bar's open-the-folder action (<c>workingFolderPathBar</c>, its <c>windowsLabel</c>).</summary>
     public const string OpenKeptFolder = "Open Folder";
@@ -75,17 +89,18 @@ public static class TodaysClassOnTheFrontPage
     /// <summary>
     /// <c>keptOnWindows.keptGone</c>, for one kept name: said in place of the
     /// mac's <c>wording.keptGone</c>, because here the button opens the folder
-    /// and the file stays hidden (Russell's ruling 9 of 2026-11-26).
+    /// (Russell's ruling 9 of 2026-11-26).
     /// </summary>
     public static string KeptGoneSentence(string kept) => $"“{kept}” is no longer there, so the folder was not opened.";
 
-    /// <summary>The alert's message: one <c>kept</c> sentence per name, then <see cref="HiddenItems"/>.</summary>
-    public static string KeptMessage(IReadOnlyList<string> keptNames)
+    /// <summary>The alert's message: what happened, a blank line, then the facts, each on a line of its own (<c>whenAnotherChangeArrives</c>).</summary>
+    public static string AnotherChangeMessage(string @class, string course, int section, IReadOnlyList<string> namesKept)
     {
-        var sentences = new List<string>();
-        foreach (string name in keptNames) sentences.Add(KeptSentence(name));
-        sentences.Add(HiddenItems);
-        return string.Join(" ", sentences);
+        var message = new StringBuilder(AnotherChange(@class));
+        message.Append("\n\n").Append(PageLabel).Append(": ").Append(PageValue(course, section.ToString(CultureInfo.InvariantCulture)));
+        message.Append('\n').Append(LikelyCauseLabel).Append(": ").Append(LikelyCauseValue);
+        foreach (string name in namesKept) message.Append('\n').Append(AlsoKeptLabel).Append(": ").Append(AlsoKeptValue(name));
+        return message.ToString();
     }
 
     /// <summary>An alert's two buttons, as the section window renders them: the action, and the one that closes (Escape).</summary>
@@ -100,34 +115,34 @@ public static class TodaysClassOnTheFrontPage
     public sealed record AlertDescription(string? Title, string Message, string? ActionButton, string CloseButton, AlertButton Default);
 
     /// <summary>
-    /// The kept-file alert: what it shows (<see cref="Shows"/>) and what a
-    /// press does (<see cref="PressedAsync"/>).
+    /// The alert after another change: what it shows (<see cref="Shows"/>) and
+    /// what a press does (<see cref="PressedAsync"/>).
     /// </summary>
-    public sealed record KeptAlert(AlertDescription Shows, IReadOnlyList<string> KeptOriginals)
+    public sealed record AnotherChangeAlert(AlertDescription Shows, IReadOnlyList<string> VersionsKept)
     {
         /// <summary>
         /// A press: Open Folder (the action) opens the folder that holds the
-        /// kept file, or says <c>keptOnWindows.keptGone</c> through <paramref name="show"/>;
+        /// kept page, or says <c>keptOnWindows.keptGone</c> through <paramref name="show"/>;
         /// OK, Escape, or an alert that was never shown (null) does nothing.
         /// </summary>
         public Task PressedAsync(AlertButton? pressed, Func<AlertDescription, Task> show, Action<string> openFolder)
         {
             if (pressed != AlertButton.Action) return Task.CompletedTask;
-            return OpenTheKeptFolderAsync(KeptOriginals, gone => show(GoneAlert(gone)), openFolder);
+            return OpenTheKeptFolderAsync(VersionsKept, gone => show(GoneAlert(gone)), openFolder);
         }
     }
 
     /// <summary>
-    /// The ONE alert for a front page left part way (#899 W7b2-9; the mac's
-    /// U3c alert; Russell's ruling of 2026-11-25 (a)): titled with the class
-    /// the page now shows, <see cref="Offering.Show"/>; <see cref="KeptMessage"/>;
-    /// Open Folder as the action; OK as the closing button AND the default, so
-    /// Enter and Escape are both OK (an informational alert: the HIG's Alerts;
-    /// Microsoft's dialog guidance puts the safe button rightmost, on Escape).
+    /// The ONE alert when another program saved the front page as today's
+    /// class went in (#1068). OK is the closing button AND the default, so
+    /// Enter and Escape are both OK (an informational alert); Open Folder is
+    /// the action, only when a version was kept.
     /// </summary>
-    public static KeptAlert KeptAlertFor(Offering offer, Outcome.ShownWithWhatItHeldKept kept) =>
-        new(new AlertDescription(KeptTitle(offer.Show), KeptMessage(kept.KeptNames), OpenKeptFolder, "OK", AlertButton.Close),
-            kept.KeptOriginals);
+    public static AnotherChangeAlert AnotherChangeAlertFor(Offering offer, Outcome.ShownOverAnotherChange landed, ClassNoun noun,
+                                                           string course, int section) =>
+        new(new AlertDescription(AnotherChangeTitle(noun), AnotherChangeMessage(offer.Show, course, section, landed.NamesKept),
+                                 landed.VersionsKept.Count > 0 ? OpenKeptFolder : null, "OK", AlertButton.Close),
+            landed.VersionsKept);
 
     /// <summary>The <c>keptOnWindows.keptGone</c> alert: the sentences alone, with OK (the mac's NSAlert; WinUI's title is optional).</summary>
     public static AlertDescription GoneAlert(string keptGoneSentences) =>
@@ -135,24 +150,23 @@ public static class TodaysClassOnTheFrontPage
 
     /// <summary>
     /// What Open Folder does (the mac's <c>FolderActions.showInFinder(files:)</c>
-    /// and its plan): a kept file no longer there is said with
+    /// and its plan): a kept page no longer there is said with
     /// <c>keptOnWindows.keptGone</c>, one sentence per name, before anything opens; the
-    /// FOLDER that holds the kept files still there is then opened, once.
-    /// The file itself is never selected or revealed (Russell's ruling of
-    /// 2026-11-25 (a)), and with nothing left no folder is opened.
+    /// FOLDER that holds the kept pages still there is then opened, once.
+    /// The page itself is never selected or revealed, and with nothing left no folder is opened.
     /// </summary>
-    /// <param name="keptOriginals">Each kept file's full path (<see cref="Outcome.ShownWithWhatItHeldKept.KeptOriginals"/>).</param>
+    /// <param name="versionsKept">Each kept page's full path (<see cref="Outcome.ShownOverAnotherChange.VersionsKept"/>).</param>
     /// <param name="sayGone">Shows the <c>keptOnWindows.keptGone</c> sentences in an alert with OK.</param>
     /// <param name="openFolder">Opens a folder in File Explorer (the path bar's <c>FolderActions.OpenFolder</c>).</param>
-    public static async Task OpenTheKeptFolderAsync(IReadOnlyList<string> keptOriginals,
+    public static async Task OpenTheKeptFolderAsync(IReadOnlyList<string> versionsKept,
                                                     Func<string, Task> sayGone, Action<string> openFolder)
     {
         var gone = new List<string>();
         string? folder = null;
-        foreach (string kept in keptOriginals)
+        foreach (string kept in versionsKept)
         {
             if (File.Exists(kept)) folder ??= System.IO.Path.GetDirectoryName(kept);
-            else gone.Add(KeptGoneSentence(System.IO.Path.GetFileName(kept)));
+            else gone.Add(KeptGoneSentence(System.IO.Path.GetFileNameWithoutExtension(kept)));
         }
         if (gone.Count > 0) await sayGone(string.Join(" ", gone));
         if (folder is not null) openFolder(folder);
@@ -170,28 +184,17 @@ public static class TodaysClassOnTheFrontPage
         public sealed record Written : Outcome;
 
         /// <summary>
-        /// The front page went in and now shows the class asked about, but
-        /// what it held just before (another program edited it as it was
-        /// saved) could not be put back over it, so it is kept beside it as a
-        /// hidden file under each name in <see cref="KeptOriginals"/> (#899
-        /// W7b2-6; the mac's <c>shownKeepingWhatItHeld</c>, U3c). Never
-        /// <see cref="CouldNotSave"/>, which would say the page is as it was.
-        /// The section window says it in ONE alert that names the kept file
-        /// (<see cref="KeptTitle"/>, <see cref="KeptMessage"/>, W7b2-9).
+        /// The front page now shows the class asked about, and another program
+        /// saved it in the same instant (#1068; the mac's
+        /// <c>shownOverAnotherChange</c>): that program's version is kept
+        /// beside it under a name the teacher can see, or nothing is kept
+        /// when both were the same. Said in ONE alert (<see cref="AnotherChangeAlertFor"/>).
         /// </summary>
-        /// <param name="KeptOriginals">Each kept file's full path.</param>
-        public sealed record ShownWithWhatItHeldKept(IReadOnlyList<string> KeptOriginals) : Outcome
+        /// <param name="VersionsKept">Each kept page's full path.</param>
+        public sealed record ShownOverAnotherChange(IReadOnlyList<string> VersionsKept) : Outcome
         {
-            /// <summary>Each kept file's name, as the alert and the trail say it.</summary>
-            public IReadOnlyList<string> KeptNames
-            {
-                get
-                {
-                    var names = new List<string>();
-                    foreach (string kept in KeptOriginals) names.Add(System.IO.Path.GetFileName(kept));
-                    return names;
-                }
-            }
+            /// <summary>Each kept page's name, as the alert and the trail say it.</summary>
+            public IReadOnlyList<string> NamesKept => UndoRaceLanding.NamesOf(VersionsKept);
         }
 
         /// <summary>The front page already showed today's class: nothing was written.</summary>
@@ -354,14 +357,7 @@ public static class TodaysClassOnTheFrontPage
         var again = Offer(course, section, classPages, indexPath, askedOn);
         if (again is null)
         {
-            bool showsIt = false;
-            try
-            {
-                showsIt = string.Equals(SectionIndex.CurrentlyShowing(File.ReadAllText(indexPath),
-                    classPages.Select(p => System.IO.Path.GetFileNameWithoutExtension(p)).ToList()),
-                    asked.Show, StringComparison.OrdinalIgnoreCase);
-            }
-            catch { }
+            bool showsIt = ShowsNow(indexPath, classPages, asked.Show);
             Note(course, section, showsIt
                 ? $"left the front page as it was — already showed today's class: {asked.Show} offered, it showed {asked.Show}"
                 : $"left the front page as it was — it changed while the teacher was asked: {asked.Show} offered, it showed {asked.Shows}");
@@ -373,6 +369,7 @@ public static class TodaysClassOnTheFrontPage
             return new Outcome.NoLongerOffered();
         }
 
+        UndoRaceLanding? landing;
         string placed = $"put today's class on the front page — {asked.Show} in place of {again.Shows}";
         try
         {
@@ -385,30 +382,46 @@ public static class TodaysClassOnTheFrontPage
             if (SectionIndex.PointedAndDated(text, pointerFor(again.ShowPath), day, tail) is not { } written)
                 throw new IOException("the front page's class line could not be rewritten");
             var step = newStep();
+            step.SettlesARace = true;
             step.Write(indexPath, written);
             step.Make();
+            landing = step.RaceLanding;
         }
-        catch (UndoStepLeftPartWayException partWay)
+        catch (UndoStepLeftPartWayException) when (ShowsNow(indexPath, classPages, asked.Show))
         {
-            // The page went in and what it held could not be put back over
-            // it: it shows the class asked about, and what it held just
-            // before is kept beside it. Never "could not be saved" (the
-            // mac's shownKeepingWhatItHeld and its trail line).
-            var keptOutcome = new Outcome.ShownWithWhatItHeldKept(partWay.KeptOriginals);
-            var line = new StringBuilder(placed);
-            foreach (string kept in keptOutcome.KeptNames)
-                line.Append($". What “{UndoSwap.PlaceOfStagedName(kept) ?? kept}” held just before is kept beside it as the hidden file “{kept}”");
-            ActivityTrail.Note(ActivityTrail.Event.PutTodaysClassOnTheFrontPage, line.ToString(), course.Code, section);
-            return keptOutcome;
+            // Not settled: another program has saved the page since, and it
+            // names the class asked about. Recovery settles the step (#1068).
+            landing = null;
         }
         catch
         {
-            // Refused before anything changed (all or none): the page is as it was.
+            // Refused before anything changed (all or none), or the page
+            // holds what another program has saved since.
             Note(course, section, $"left the front page as it was — could not be saved: {asked.Show} offered, it showed {asked.Shows}");
             return new Outcome.CouldNotSave();
         }
-        ActivityTrail.Note(ActivityTrail.Event.PutTodaysClassOnTheFrontPage, placed, course.Code, section);
-        return new Outcome.Written();
+        if (landing is null)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.PutTodaysClassOnTheFrontPage, placed, course.Code, section);
+            return new Outcome.Written();
+        }
+        var overAnother = new Outcome.ShownOverAnotherChange(landing.VersionsKept);
+        var line = new StringBuilder(placed).Append(". Another program saved the front page at the same moment");
+        foreach (string name in overAnother.NamesKept) line.Append($"; its version is kept beside it as “{name}”");
+        ActivityTrail.Note(ActivityTrail.Event.PutTodaysClassOnTheFrontPage, line.ToString(), course.Code, section);
+        return overAnother;
+    }
+
+    /// <summary>Whether the front page's class line names this class now; false when the page cannot be read.</summary>
+    private static bool ShowsNow(string indexPath, IReadOnlyList<string> classPages, string @class)
+    {
+        try
+        {
+            var names = new List<string>();
+            foreach (string page in classPages) names.Add(System.IO.Path.GetFileNameWithoutExtension(page));
+            return string.Equals(SectionIndex.CurrentlyShowing(File.ReadAllText(indexPath), names), @class, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
     }
 
     private static void Note(Course course, int section, string what) =>

@@ -154,9 +154,9 @@ struct SectionDetailView: View {
         case refusal(title: String, sentence: String)
         case todaysClass(TodaysClassOnTheFrontPage.Offer)
         /// Informational, OK the default, with Show in Finder beside it
-        /// (#899 U3c, Russell's rulings of 2026-11-20, night): Yes to
-        /// today's class went in, and what the front page held a moment
-        /// before is kept in the named hidden file, `keptFiles`.
+        /// when there is a page to show (#1068): Yes to today's class went
+        /// in as another program saved the front page, whose version is kept
+        /// beside it in `keptFiles`, or in none when both were the same.
         case notice(title: String, sentence: String, keptFiles: [URL])
     }
 
@@ -676,6 +676,9 @@ struct SectionDetailView: View {
                     dismiss: dismissScheduledPublishNotice
                 )
             }
+            // The next scheduled deploy will take longer, because Plantoir
+            // was updated (#836).
+            longerScheduledDeployNotice
             // While this section's deployed folder is open in the browser,
             // with Stop (#850).
             deployedFolderNotice
@@ -1117,13 +1120,14 @@ struct SectionDetailView: View {
                     // OK is the default, on the trailing side: the alert is
                     // informational, and closing it is what most teachers
                     // want. Show in Finder closes it too and shows the kept
-                    // file selected in its folder, which Finder does for a
-                    // hidden file without showing hidden files (measured
-                    // 2026-11-20, night; the HIG's Alerts page, read then).
+                    // page selected in its folder; it is there only when a
+                    // page was kept (#1068).
                     Button("OK") { }
                         .keyboardShortcut(.defaultAction)
-                    Button(FrontPageWording.showKept) {
-                        FolderActions.showInFinder(files: keptFiles)
+                    if !keptFiles.isEmpty {
+                        Button(FrontPageWording.showKept) {
+                            FolderActions.showInFinder(files: keptFiles)
+                        }
                     }
                 }
             } message: {
@@ -1723,18 +1727,16 @@ struct SectionDetailView: View {
         )
         ActivityTrail.note(line.event, line.what, course: course.code, section: sectionNumber)
         switch outcome {
-        case .shown, .shownKeepingWhatItHeld:
-            if case .shownKeepingWhatItHeld(_, let shown, let keptOriginals, let folder) = outcome {
-                // One alert naming the kept file (Russell's ruling of
-                // 2026-11-20, night), shown once the question has gone.
-                var keptFiles: [URL] = []
-                for name in keptOriginals {
-                    keptFiles.append(folder.appendingPathComponent(name))
-                }
+        case .shown, .shownOverAnotherChange:
+            if case .shownOverAnotherChange(_, let shown, let landing) = outcome {
+                // Shown once the question has gone (#1068).
                 frontPageKept = .notice(
-                    title: FrontPageWording.keptTitle(class: shown),
-                    sentence: FrontPageWording.kept(keptOriginals),
-                    keptFiles: keptFiles
+                    title: FrontPageWording.anotherChangeTitle(noun: offer.noun.singular),
+                    sentence: FrontPageWording.anotherChangeMessage(
+                        class: shown, course: course.displayCode, section: sectionNumber,
+                        namesKept: landing.namesKept
+                    ),
+                    keptFiles: landing.versionsKept
                 )
             }
             refreshEditedMarker()

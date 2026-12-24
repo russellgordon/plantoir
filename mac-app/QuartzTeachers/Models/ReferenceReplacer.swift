@@ -98,6 +98,10 @@ enum ReferenceReplacer {
         /// name its row has in Backups.
         case backupIsIncomplete(course: String, folder: String)
         case couldNotReplace(course: String)
+        /// The swap was refused because a file is open in another program
+        /// (`openFile`): the file's own name, or nil when it cannot be told
+        /// which or it is a hidden one.
+        case fileIsOpen(course: String, file: String?)
         case couldNotPutBackYet(course: String)
         /// Refused because the Undo list was held by another change (#899
         /// u7-24, Round 23 number 3): nothing was changed. `listIsBusy`
@@ -122,6 +126,11 @@ enum ReferenceReplacer {
                 return ReferenceReplaceWording.backupIsIncomplete(course: course, folder: folder)
             case .couldNotReplace(let course):
                 return ReferenceReplaceWording.couldNotReplace(course: course)
+            case .fileIsOpen(let course, let file):
+                guard let file else {
+                    return ReferenceReplaceWording.aFileIsOpen(course: course)
+                }
+                return ReferenceReplaceWording.fileIsOpen(course: course, file: file)
             case .couldNotPutBackYet(let course):
                 return ReferenceReplaceWording.couldNotPutBackYet(course: course)
             case .anotherChangeIsUnderWay(let course, let listIsBusy):
@@ -149,6 +158,8 @@ enum ReferenceReplacer {
                 return "backupIsIncomplete"
             case .couldNotReplace:
                 return "couldNotReplace"
+            case .fileIsOpen(_, let file):
+                return file == nil ? "aFileIsOpen" : "fileIsOpen"
             case .couldNotPutBackYet:
                 return "couldNotPutBackYet"
             case .anotherChangeIsUnderWay:
@@ -203,6 +214,11 @@ enum ReferenceReplacer {
         /// list's lock never holds a thread of the shared pool.
         var swap: @MainActor (_ step: JournaledStep) async throws -> Void
 
+        /// The files inside a folder that another program has open, by their
+        /// paths inside it (`FilesOpenElsewhere`), asked only when the swap
+        /// was refused as in use.
+        var openFiles: @MainActor (_ folderURL: URL) async -> [String]
+
         /// Removes a folder, unlocked first; says whether it is gone.
         var removeTree: @MainActor (_ folderURL: URL) -> Bool
 
@@ -234,6 +250,9 @@ enum ReferenceReplacer {
             }
             swap = { step in
                 try await step.makeOffTheMainActor()
+            }
+            openFiles = { folderURL in
+                return await FilesOpenElsewhere.lookingOffTheMainActor(inside: folderURL)
             }
             removeTree = { folderURL in
                 return ReferenceStaging.remove(at: folderURL)
@@ -452,13 +471,23 @@ enum ReferenceReplacer {
         coursesDirectoryURL: URL,
         on day: CalendarDay = CalendarDay.today()
     ) -> String {
+        return ReferenceReplacer.group(of: course, coursesDirectoryURL: coursesDirectoryURL, on: day).label
+    }
+
+    /// The same, and whether it is the group with no school year, whatever
+    /// the teacher called that one.
+    static func group(
+        of course: Course,
+        coursesDirectoryURL: URL,
+        on day: CalendarDay = CalendarDay.today()
+    ) -> (label: String, hasNoYear: Bool) {
         let arrangement: ReferenceShelf.Arrangement = ReferenceShelfStore.read(
             inCoursesDirectory: coursesDirectoryURL
         ).arrangement
         let place: ReferenceShelf.Place = ReferenceShelf.place(
             ofFolder: course.code, schoolYear: course.schoolYear(on: day), in: arrangement
         )
-        return ReferenceShelf.title(of: place, in: arrangement)
+        return (label: ReferenceShelf.title(of: place, in: arrangement), hasNoYear: place == .noYear)
     }
 
     /// The name of the group the course in that folder sits in, as the shelf
@@ -500,8 +529,11 @@ enum ReferenceReplacer {
 
     /// Why a window that was answered Replace cannot go ahead, or nil, asked
     /// BEFORE anything is made so the teacher is still in that window.
+    /// `course` is the code being brought in, which is the one the course in
+    /// the way is shown under.
     static func refusal(
         toReplace folderName: String,
+        course: String,
         folderNumber: UInt64?,
         inTheWayNow: ReferenceCourseRule.TakenName?,
         coursesDirectoryURL: URL,
@@ -511,7 +543,7 @@ enum ReferenceReplacer {
             folderName: folderName, folderNumber: folderNumber,
             inTheWayNow: inTheWayNow?.folderName, coursesDirectoryURL: coursesDirectoryURL
         ) {
-            return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            return ReferenceReplaceWording.notTheCourseInTheWay(course: course)
         }
         return ReferenceReplacer.refusal(
             toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
@@ -567,7 +599,9 @@ enum ReferenceReplacer {
         }
         let folderNumber: UInt64? = ReferenceReplacer.folderNumber(of: old.directoryURL)
         let course: String = old.displayCode
-        let group: String = ReferenceReplacer.groupLabel(for: old, coursesDirectoryURL: coursesDirectoryURL)
+        let group: (label: String, hasNoYear: Bool) = ReferenceReplacer.group(
+            of: old, coursesDirectoryURL: coursesDirectoryURL
+        )
         let counted: (files: Int, pages: Int, bytes: Int64) = await ReferenceReplacer.counting(
             courseDirectoryPath: old.directoryURL.path
         )
@@ -581,7 +615,9 @@ enum ReferenceReplacer {
             date = formatter.string(from: created)
         }
         let question: FactsQuestion = FactsQuestion(
-            title: ReferenceReplaceWording.title(course: course, group: group),
+            title: group.hasNoYear
+                ? ReferenceReplaceWording.titleInNoYear(course: course, group: group.label)
+                : ReferenceReplaceWording.title(course: course, group: group.label),
             message: ReferenceReplaceWording.message,
             rows: ReferenceReplaceWording.rows(
                 sections: ReferenceReplaceWording.sections(old.sectionNumbers.count),
@@ -783,8 +819,12 @@ enum ReferenceReplacer {
                 )
             }
             let detail: String = error.localizedDescription
+            var problem: Problem = .couldNotReplace(course: course)
+            if case JournaledStepError.refused(.fileIsInUse, _) = error {
+                problem = ReferenceReplacer.whyWhenInUse(course: course, open: await world.openFiles(oldURL))
+            }
             throw ReferenceReplacer.givingUp(
-                .couldNotReplace(course: course), asked: asked, group: group, stagingURL: stagingURL,
+                problem, asked: asked, group: group, stagingURL: stagingURL,
                 world: world, detail: detail
             )
         }
@@ -818,6 +858,42 @@ enum ReferenceReplacer {
             )
         )
         return replaced
+    }
+
+    /// What is said when the swap was refused as in use (`openFile`): a file
+    /// of the old course another program has open, by its own name; "a file
+    /// in it" when only a hidden one is open; and `couldNotReplace` when none is found, since the same refusal is
+    /// given for causes that are not an open file.
+    static func whyWhenInUse(course: String, open: [String]) -> Problem {
+        if open.isEmpty {
+            return .couldNotReplace(course: course)
+        }
+        for path in open.sorted() {
+            if !ReferenceReplacer.isHidden(path) {
+                return .fileIsOpen(course: course, file: (path as NSString).lastPathComponent)
+            }
+        }
+        return .fileIsOpen(course: course, file: nil)
+    }
+
+    /// A name, or a folder on the way to it, that begins with a full stop,
+    /// and the "~$" file Word keeps beside an open document.
+    static func isHidden(_ path: String) -> Bool {
+        for part in path.components(separatedBy: "/") {
+            if part.hasPrefix(".") || part.hasPrefix("~$") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// What the trail says for an error a teacher reads: the same sentence,
+    /// but never an open file's name, which can be its title.
+    static func sentenceForTheTrail(_ error: Error) -> String {
+        if case Problem.fileIsOpen(let course, _) = error {
+            return ReferenceReplaceWording.aFileIsOpen(course: course)
+        }
+        return error.localizedDescription
     }
 
     /// The line for a course that was replaced.
@@ -1276,7 +1352,7 @@ enum ReferenceReplacer {
             course = named
         case .anotherChangeIsUnderWay(let named, _):
             course = named
-        case .backupIsIncomplete(let named, _):
+        case .backupIsIncomplete(let named, _), .fileIsOpen(let named, _):
             course = named
         }
         ActivityTrail.note(
@@ -1286,7 +1362,7 @@ enum ReferenceReplacer {
                 course: course,
                 group: group,
                 source: asked.source,
-                sentence: problem.errorDescription ?? "",
+                sentence: ReferenceReplacer.sentenceForTheTrail(problem),
                 detail: detail
             )
         )

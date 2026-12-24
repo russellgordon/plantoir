@@ -28,6 +28,7 @@ Run with:
 """
 import contextlib
 import io
+import json
 import re
 import shutil
 import tempfile
@@ -55,7 +56,8 @@ ol.overflow {
 }
 '''
 
-STOCK_OFM = '''                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp"].includes(ext)) {
+STOCK_OFM = '''const videoExtensionRegex = new RegExp(/\\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp"].includes(ext)) {
                     const match = wikilinkImageEmbedRegex.exec(alias ?? "")
                     const alt = match?.groups?.alt ?? ""
                   } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
@@ -138,8 +140,16 @@ class VideoEmbedSizeTests(OneFilePatch):
         self.assertNotIn('<video src="${url}" controls>', text)
         self.assertIn("max-width: 100%", text)
         # The picture's branch, and all else before the video's, is Quartz's own.
-        before_the_video = STOCK_OFM[:STOCK_OFM.index("                    return {")]
-        self.assertTrue(text.startswith(before_the_video))
+        branches = STOCK_OFM.index("                  if ([")
+        self.assertIn(STOCK_OFM[branches:STOCK_OFM.index("                    return {")], text)
+
+    def test_both_forms_say_what_the_video_is(self):
+        # Ruling 209.24L. What a screen reader is given for each way of typing
+        # it is in scripts/check_video_rules_against_the_site.py.
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        self.assertEqual(text.count("const plantoirVideoLabel = "), 1)
+        self.assertIn('<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls>', text)
+        self.assertIn('<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}>', text)
 
     def test_the_picture_form_reads_a_size_by_the_same_expression(self):
         # #1128: ![words|400](Media/clip.mp4), whose words Quartz hands over
@@ -206,6 +216,20 @@ class YouTubeAddressTests(OneFilePatch):
 
     def test_made_once_and_only_where_it_fits(self):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_youtube_addresses, STOCK_OFM)
+
+
+class NotAVideoTests(unittest.TestCase):
+
+    def test_the_site_says_the_contracts_sentence_for_each_host(self):
+        # Ruling 209.22. Which addresses get it is in
+        # scripts/check_video_rules_against_the_site.py.
+        shared = json.loads((REPOSITORY / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))
+        sentences = shared["videoEmbeds"]["notes"]["notAVideo"]
+        self.assertEqual(sorted(sentences), ["vimeo", "youtube"])
+        rules = (REPOSITORY / "support" / "quartz" / "plugins" / "transformers" / "videoRules.js").read_text(
+            encoding="utf-8")
+        for host, sentence in sentences.items():
+            self.assertIn(f'  {host}:\n    "{sentence}",\n', rules, host)
 
 
 class WatcherPathTests(OneFilePatch):

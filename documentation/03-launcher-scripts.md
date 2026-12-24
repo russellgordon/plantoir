@@ -899,6 +899,8 @@ copy>]` and `PLANTOIR_BUILDER_CREATED: <seeded|downloaded|seed-refused-then-down
 become the trail events "helper programs installed" and "website builder
 created" (`contracts/shared-rules.json`; `HelperBootstrapReport`), read by
 `ScriptRunner` and by a scheduled publish's log, and kept out of the console.
+A third, `PLANTOIR_BUILDER_BUILT: <seconds>` (#836), is printed after the
+website builder was built; only a scheduled run reads it, from its own log.
 
 **What a teacher reads.** "📦 Getting what your website builder needs ready…"
 when copying; the download lines as before; after the unchanged first-start

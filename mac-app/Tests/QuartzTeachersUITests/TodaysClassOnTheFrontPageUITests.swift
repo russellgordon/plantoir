@@ -96,9 +96,9 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
 
     /// #899 U3c, Russell's rulings of 2026-11-20, night: Show on Front Page
     /// goes in while another program edits the page at the same instant (the
-    /// app's debug-only `--ui-test-edit-races-the-swap`), so what the page
-    /// held a moment before is kept in a hidden file beside it. ONE alert
-    /// names that file, with OK and Show in Finder; never "The Front Page Was
+    /// app's debug-only `--ui-test-edit-races-the-swap`), so the other
+    /// version is kept beside it as "index (kept by Undo)" (#1068). ONE alert
+    /// names that page, with OK and Show in Finder; never "The Front Page Was
     /// Not Changed". OK is the default, on the trailing side of a row (or on
     /// top of a stack): Return closes the alert without showing anything,
     /// and the preview starts.
@@ -229,20 +229,27 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 15), "Preview did not ask about today's class")
         show.click()
 
-        // The one alert, naming the hidden file that is really on the disk.
-        let titleText: String = "The front page now shows Unit 9, Day 2."
+        // The one alert, naming the kept page that is really on the disk
+        // (`class-planning.json` → `whenAnotherChangeArrives`, #1068).
+        let titleText: String = "Another change reached the front page as today’s class was added"
         let title: XCUIElement = application.staticTexts[titleText].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 15), "no alert naming what was kept")
         let names: [String] = try FileManager.default.contentsOfDirectory(atPath: sectionURL.path)
-        var keptName: String? = nil
-        for name in names where name.hasPrefix(".index.md.plantoir-undo-") && name.hasSuffix("-orig") {
-            keptName = name
+        for name in names {
+            XCTAssertFalse(name.contains(".plantoir-undo-"), "a hidden file was left beside the front page: \(name)")
         }
-        let kept: String = try XCTUnwrap(keptName, "no kept file beside the front page: \(names)")
+        let kept: String = "index (kept by Undo).md"
+        XCTAssertTrue(names.contains(kept), "no kept page beside the front page: \(names)")
         let keptText: String = try String(contentsOf: sectionURL.appendingPathComponent(kept), encoding: .utf8)
         XCTAssertTrue(keptText.contains("Edited in Obsidian as the change went in."), keptText)
-        let message: String = "What the front page held a moment before is kept beside it, hidden, as “\(kept)”."
-        XCTAssertTrue(application.staticTexts[message].firstMatch.exists, "the alert does not name \(kept)")
+        let message: String = "The front page now shows Unit 9, Day 2. Open it in Obsidian to check it.\n"
+            + "\nPage: Front page, EXC2O Section 1"
+            + "\nLikely cause: Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment"
+            + "\nAlso kept: “index (kept by Undo)”, the page as the other program saved it"
+        // By predicate: a name longer than 128 characters cannot be asked for
+        // by subscript.
+        let saysIt: NSPredicate = NSPredicate(format: "label == %@ OR value == %@", message, message)
+        XCTAssertTrue(application.staticTexts.matching(saysIt).firstMatch.exists, "the alert does not say: \(message)")
         XCTAssertFalse(application.staticTexts["The Front Page Was Not Changed"].firstMatch.exists)
         let afterYes: String = try String(contentsOf: indexURL, encoding: .utf8)
         XCTAssertTrue(afterYes.contains("![[Unit 9, Day 2]]"), afterYes)

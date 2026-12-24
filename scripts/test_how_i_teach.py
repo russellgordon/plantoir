@@ -208,6 +208,23 @@ class AnnouncementTests(unittest.TestCase):
         self.assertEqual(payload, {"course": "ICS4U", "section": 2,
                                    "pages": ["How I Teach", "section2/How I Teach"]})
 
+    def test_a_version_kept_by_undo_is_kept_off_the_website(self):
+        """#1068: every case of howITeachPage.keptByUndo, through the copy
+        list, the final sweep and what is said of a look-alike."""
+        cases = rule("keptByUndo", "cases")
+        self.assertGreaterEqual(len(cases), 8)
+        for case in cases:
+            name = case["name"]
+            kept, dropped = how_i_teach.keep_off_the_site([name])
+            self.assertEqual(dropped == [name], case["keptOffTheWebsite"], name)
+            with tempfile.TemporaryDirectory() as folder:
+                (Path(folder) / name).write_text("My own words.", encoding="utf-8")
+                removed = how_i_teach.remove_from_content_root(Path(folder))
+                self.assertEqual(removed == [name], case["keptOffTheWebsite"], name)
+            if case["keptOffTheWebsite"]:
+                self.assertFalse(how_i_teach.looks_like_the_page(name), name)
+                self.assertFalse(how_i_teach.is_the_how_i_teach_page(name), name)
+
     def test_the_marker_matches_the_contracts_own_example(self):
         example = rule("keptOffMarker", "examples")[0]
         lines = self.said(course="ICS4U", section_number=1, found_here=True,

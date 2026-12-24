@@ -650,7 +650,8 @@ and do not print:
 - A video file of the teacher's own goes in `Media` and is shown with
   `![[clip.mp4]]`. `![[clip.mp4|400]]` sets its width in pixels, as for a
   picture, and the height follows; without a number it fills the page's
-  width.
+  width. Say what the video is, as in `![[clip.mp4|The finished game|400]]`: a
+  screen reader hears those words, or the file's name when there are none.
 - For a graph students read rather than an applet they play with, prefer
   the figures in `plantoir-math-graphs`: they work offline and print.
 - A page that also has runnable code that reads input: read

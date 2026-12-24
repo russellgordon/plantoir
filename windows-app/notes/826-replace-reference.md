@@ -47,4 +47,4 @@ The review of b4ff7a047 (`vm-tools/briefs/2026-12-24-review-826-win.md`): M1 is 
 - A teacher deletes the backup after a replace: Undo of the replace has nothing to put back.
 - A page whose name is not whole Unicode text cannot be matched in a zip, so its course is not replaced.
 - Another window lands a course of the same code between the question and the arrival: two courses can both read "ICS3U 2", in different folders.
-- With no school year the title reads "…in Reference Courses for Other." (the contract's words).
+- With no school year the title read "…in Reference Courses for Other."; it says "…in Reference Courses, in Other." since ruling 209.24J.

@@ -460,7 +460,7 @@ public sealed partial class SidebarPane
                 {
                     // Before the copy is made, so nobody waits for one that would then be refused.
                     var inTheWayNow = await InTheWayNow();
-                    string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world));
+                    string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(shown, chosen, inTheWayNow, coursesDirectory, world));
                     if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
                     if (refused is not null) { SayWhyItWasNotReplaced(refused); continue; }
                 }
@@ -753,7 +753,7 @@ public sealed partial class SidebarPane
             if (answer is not ReferenceReplacer.Answer.Replace replace) break;
             // Before the import starts, so nobody waits for one that would then be refused.
             var inTheWayNow = await InTheWayNow();
-            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world));
+            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(CourseCodeValidator.Normalize(only.Course.CourseCode), replace, inTheWayNow, coursesDirectory, world));
             if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (notReplaced is null) break;
             Validate();

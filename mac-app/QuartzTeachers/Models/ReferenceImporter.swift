@@ -168,7 +168,7 @@ enum ReferenceImporter {
                     folderName: askedFolder, folderNumber: askedNumber,
                     inTheWayNow: inTheWay?.folderName, coursesDirectoryURL: coursesDirectoryURL
                 ) {
-                    let reason: String = ReferenceReplaceWording.notTheCourseInTheWay(folder: askedFolder)
+                    let reason: String = ReferenceReplaceWording.notTheCourseInTheWay(course: displayCode)
                     ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reason)
                     outcomes.append(.notImported(course: displayCode, reason: reason))
                     continue
@@ -372,7 +372,9 @@ enum ReferenceImporter {
                     stagingURL, course: displayCode, broughtInFrom: sourceFolderURL
                 )
                 let reason: String = error.localizedDescription
-                ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reason)
+                ReferenceImporter.noteNotImported(
+                    displayCode, from: sourceFolderURL, because: ReferenceReplacer.sentenceForTheTrail(error)
+                )
                 outcomes.append(.notImported(course: displayCode, reason: reason))
             }
         }
@@ -385,7 +387,7 @@ enum ReferenceImporter {
     /// refused by the shelf rule, a folder of that name already there, being
     /// imported somewhere else right now, a leftover that could not be
     /// cleared, or a copy that failed part way. The reason is the sentence
-    /// the teacher read in the summary. Every early `continue` in
+    /// the teacher read in the summary, without an open file's name. Every early `continue` in
     /// `importCourses` that appends `.notImported` must call this first; a
     /// course the teacher STOPPED writes `courseImportForReferenceStopped`
     /// instead.

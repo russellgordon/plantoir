@@ -34,7 +34,10 @@ public sealed class ReferenceReplacerTests : IDisposable
         ["couldNotBackUp"] = ReferenceReplaceWording.CouldNotBackUp("{course}"),
         ["backupIsIncomplete"] = ReferenceReplaceWording.BackupIsIncomplete("{course}", "{folder}"),
         ["couldNotReplace"] = ReferenceReplaceWording.CouldNotReplace("{course}"),
+        ["fileIsOpen"] = ReferenceReplaceWording.FileIsOpen("{course}", "{file}"),
+        ["aFileIsOpen"] = ReferenceReplaceWording.AFileIsOpen("{course}"),
         ["title"] = ReferenceReplaceWording.Title("{course}", "{group}"),
+        ["titleInNoYear"] = ReferenceReplaceWording.TitleInNoYear("{course}", "{group}"),
         ["message"] = ReferenceReplaceWording.Message,
         ["alreadyThereLabel"] = ReferenceReplaceWording.AlreadyThereLabel,
         ["alreadyThereValue"] = ReferenceReplaceWording.AlreadyThereValue("{sections}", "{pages}"),
@@ -45,7 +48,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         ["keepBothButton"] = ReferenceReplaceWording.KeepBothButton,
         ["stopButton"] = ReferenceReplaceWording.StopButton,
         ["confirmButton"] = ReferenceReplaceWording.ConfirmButton,
-        ["notTheCourseInTheWay"] = ReferenceReplaceWording.NotTheCourseInTheWay("{folder}"),
+        ["notTheCourseInTheWay"] = ReferenceReplaceWording.NotTheCourseInTheWay("{course}"),
         ["alreadyBeingReplaced"] = ReferenceReplaceWording.AlreadyBeingReplaced("{folder}"),
         ["replacedNote"] = ReferenceReplaceWording.ReplacedNote("{course}", "{group}", "{folder}"),
         ["couldNotPutBackYet"] = ReferenceReplaceWording.CouldNotPutBackYet("{course}"),
@@ -113,7 +116,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         new() { ObsidianHoldsIt = _ => false, Undo = list, Door = door };
 
     private ReferenceReplacer.Replaced Replace(ReferenceReplacer.World world) =>
-        ReferenceReplacer.Replace(new ReferenceReplacer.Asked(Old, "a copy of ICS3U"), Staging, Courses, world);
+        ReferenceReplacer.Replace(new ReferenceReplacer.Asked(Old, "ICS3U", "a copy of ICS3U"), Staging, Courses, world);
 
     /// <summary>Edit > Undo or Redo as the app runs it, with the course held and locked again after.</summary>
     private static UndoOutcomeKind Move(UndoForThisProcess list, bool backward) =>
@@ -316,6 +319,8 @@ public sealed class ReferenceReplacerTests : IDisposable
             TheOldCourseAndTheNewOne(reference: theCase["live"] is null);
             if (theCase["asideAlreadyThere"] is not null) Directory.CreateDirectory(Path.Combine(Courses, ReferenceReplacer.AsidePrefix + Old));
             string failAt = theCase["failAt"]?.ToString() ?? "";
+            string openFile = theCase["openFile"]?.ToString() ?? "";
+            if (openFile.Length > 0) AddAFile(openFile);
             string busy = theCase["busy"]?.ToString() ?? "", obsidian = theCase["obsidian"]?.ToString() ?? "";
             bool backedUp = false;
             FileStream? held = null;
@@ -346,7 +351,8 @@ public sealed class ReferenceReplacerTests : IDisposable
                     try
                     {
                         if (failAt == "replaceAsOneStep") throw new IOException("refused");
-                        // Held open with no delete sharing: a rename of its folder is refused.
+                        // Held open with no delete sharing, as Word holds a document: a rename of its folder is refused.
+                        if (failAt == "takeOutOld") held = OpenAsWordDoes(openFile);
                         if (failAt == "takeInNew")
                             held = new FileStream(Path.Combine(Staging, "course_config.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
                         step.Make();
@@ -367,13 +373,14 @@ public sealed class ReferenceReplacerTests : IDisposable
             };
             using CourseActivity.FolderRenameClaim? renaming = theCase["folderRename"] is null ? null : CourseActivity.BeginFolderRename(_folder, Old);
 
-            string? said = null;
+            string? said = null, sentence = null;
             try { Replace(world); }
-            catch (ReferenceReplacer.NotReplaced refused) { said = refused.WordingKey; }
+            catch (ReferenceReplacer.NotReplaced refused) { (said, sentence) = (refused.WordingKey, refused.Message); }
 
             JsonNode expect = theCase["expect"]!;
             Assert.True(expect["steps"]!.AsArray().Select(step => step!.ToString()).SequenceEqual(_steps), $"{name}: {string.Join(", ", _steps)}");
             Assert.True(expect["said"]?.ToString() == said, $"{name}: said {said}");
+            if (openFile.Length > 0) Assert.Equal(ReferenceReplaceWording.FileIsOpen("ICS3U", Path.GetFileName(openFile)), sentence);
             bool replaced = expect["new"]!.ToString() == "inPlace";
             Assert.True(PageAtThePlace() == (replaced ? "# New\n" : "# Old\n"), name);
             Assert.False(Directory.Exists(Staging), name);
@@ -382,7 +389,120 @@ public sealed class ReferenceReplacerTests : IDisposable
             Assert.True(Trail().Split('\n').Count(text => text.Contains(line, StringComparison.Ordinal)) == 1, $"{name}: {Trail()}");
             replayed++;
         }
-        Assert.Equal(13, replayed);
+        Assert.Equal(14, replayed);
+    }
+
+    /// <summary>A file put in the old course, which is then locked again as Plantoir leaves it.</summary>
+    private void AddAFile(string inside)
+    {
+        ReferenceLock.Clear(Place);
+        string full = Path.Combine(Place, inside.Replace('/', '\\'));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, "something");
+        ReferenceLock.Lock(Place);
+    }
+
+    private FileStream OpenAsWordDoes(string inside) =>
+        new(Path.Combine(Place, inside.Replace('/', '\\')), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    /// <summary>Every <c>openFile</c> case: which sentence, and which file it names; the trail's never names one.</summary>
+    [Fact]
+    public void AnOpenFileIsNamedAsTheContractSays()
+    {
+        int replayed = 0;
+        foreach (JsonNode? theCase in Replacing["openFile"]!["cases"]!.AsArray())
+        {
+            string key = theCase!["said"]!.ToString();
+            ReferenceReplacer.NotReplaced why = ReferenceReplacer.WhyWhenInUse("ICS3U", OpenFilesOf(theCase));
+            string sentence = Replacing["wording"]![key]!.ToString().Replace("{course}", "ICS3U", StringComparison.Ordinal)
+                .Replace("{file}", theCase["file"]?.ToString() ?? "", StringComparison.Ordinal);
+            Assert.True(key == why.WordingKey && sentence == why.Message, $"{theCase["name"]}: {why.Message}");
+            string onTheTrail = Replacing["wording"]![key == "couldNotReplace" ? key : "aFileIsOpen"]!.ToString();
+            Assert.Equal(onTheTrail.Replace("{course}", "ICS3U", StringComparison.Ordinal), why.ForTheTrail);
+            replayed++;
+        }
+        Assert.Equal(6, replayed);
+    }
+
+    private static List<ReferenceReplacer.OpenFile> OpenFilesOf(JsonNode theCase)
+    {
+        var hidden = new List<string>();
+        if (theCase["hiddenOnWindows"] is { } marked)
+        {
+            foreach (JsonNode? path in marked.AsArray()) hidden.Add(path!.ToString());
+        }
+        var open = new List<ReferenceReplacer.OpenFile>();
+        foreach (JsonNode? path in theCase["open"]!.AsArray())
+        {
+            string inside = path!.ToString();
+            open.Add(new ReferenceReplacer.OpenFile(inside, hidden.Contains(inside)));
+        }
+        return open;
+    }
+
+    /// <summary>A file Windows hides by its attribute, or by its folder's, is found and never named.</summary>
+    [Theory]
+    [InlineData("Media/Thumbs.db", "Media/Thumbs.db", FileAttributes.Hidden)]
+    [InlineData("Media/desktop.ini", "Media/desktop.ini", FileAttributes.System)]
+    [InlineData("Kept/Notes.docx", "Kept", FileAttributes.Hidden)]
+    public void AnOpenFileWindowsHidesIsNeverNamed(string inside, string marked, FileAttributes attribute)
+    {
+        TheOldCourseAndTheNewOne();
+        AddAFile(inside);
+        ReferenceLock.Clear(Place);
+        string hides = Path.Combine(Place, marked.Replace('/', '\\'));
+        File.SetAttributes(hides, File.GetAttributes(hides) | attribute);
+        ReferenceLock.Lock(Place);
+        using FileStream held = OpenAsWordDoes(inside);
+        List<ReferenceReplacer.OpenFile> open = ReferenceReplacer.OpenFilesIn(Place);
+        Assert.Equal(new ReferenceReplacer.OpenFile(inside, true), Assert.Single(open));
+        Assert.Equal(ReferenceReplaceWording.AFileIsOpen("ICS3U"), ReferenceReplacer.WhyWhenInUse("ICS3U", open).Message);
+    }
+
+    /// <summary>The built website in an older course's folder is no part of the course.</summary>
+    [Fact]
+    public void AnOpenFileOfTheBuiltWebsiteIsNotLookedFor()
+    {
+        TheOldCourseAndTheNewOne();
+        AddAFile(".merged_output/section1/index.html");
+        using FileStream held = OpenAsWordDoes(".merged_output/section1/index.html");
+        Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
+    }
+
+    /// <summary>Found by a sharing violation though the file is locked, and only while it is open.</summary>
+    [Fact]
+    public void AnOpenFileOfALockedCourseIsFound()
+    {
+        TheOldCourseAndTheNewOne();
+        AddAFile("section1/Unit 2 Handout.docx");
+        Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
+        using (OpenAsWordDoes("section1/Unit 2 Handout.docx"))
+            Assert.Equal(new ReferenceReplacer.OpenFile("section1/Unit 2 Handout.docx", false), Assert.Single(ReferenceReplacer.OpenFilesIn(Place)));
+        Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
+    }
+
+    /// <summary>The door says the file's name; neither the replace's line nor the door's carries it.</summary>
+    [Fact]
+    public void TheTrailNeverNamesTheOpenFile()
+    {
+        TheOldCourseAndTheNewOne();
+        ReferenceStaging.Remove(Staging);
+        AddAFile("section1/Unit 2 Handout.docx");
+        string live = Path.Combine(Courses, "ICS3U");
+        WriteCourse(live, "# New\n", reference: false);
+        var course = new Course("ICS3U", live, CourseConfiguration.Load(Path.Combine(live, "course_config.json")));
+        ReferenceCopier.NotMade refused;
+        using (OpenAsWordDoes("section1/Unit 2 Handout.docx"))
+        {
+            refused = Assert.Throws<ReferenceCopier.NotMade>(() => ReferenceCopier.KeepACopyReplacing(course, new ReferenceReplacer.Answer.Replace(Old), 2025,
+                Courses, [new ReferenceCourse.Shelved("ICS3U", 2025, Old)], World(List())));
+        }
+        Assert.Equal(ReferenceReplaceWording.FileIsOpen("ICS3U", "Unit 2 Handout.docx"), refused.Message);
+        Assert.Contains("could not replace " + Old, Trail());
+        Assert.Contains("could not keep a copy of ICS3U", Trail());
+        Assert.Contains(ReferenceReplaceWording.AFileIsOpen("ICS3U"), Trail());
+        Assert.DoesNotContain("Handout", Trail());
+        Assert.Equal("# Old\n", PageAtThePlace());
     }
 
     /// <summary>

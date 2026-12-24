@@ -335,10 +335,10 @@ public static class ReferenceImport
             var request = requests[index];
             string shown = CourseCodeValidator.Normalize(request.Course.CourseCode);
 
-            Outcome NotImported(string reason)
+            Outcome NotImported(string reason, string? forTheTrail = null)
             {
                 ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeImportedForReference,
-                    $"could not import {shown} for reference from {sourceFolderName} — {reason}");
+                    $"could not import {shown} for reference from {sourceFolderName} — {forTheTrail ?? reason}");
                 return new Outcome(shown, null, reason, false);
             }
 
@@ -356,7 +356,7 @@ public static class ReferenceImport
             {
                 if (!ReferenceReplacer.IsStillInTheWay(toReplace, ReferenceCourse.CourseInTheWay(shown, ReferenceShelf.Place.ForYear(request.SchoolYear), shelf)?.FolderName, coursesDirectory))
                 {
-                    outcomes.Add(NotImported(ReferenceReplaceWording.NotTheCourseInTheWay(toReplace.FolderName)));
+                    outcomes.Add(NotImported(ReferenceReplaceWording.NotTheCourseInTheWay(shown)));
                     continue;
                 }
             }
@@ -397,7 +397,8 @@ public static class ReferenceImport
             catch (Exception failure)
             {
                 ReferenceStaging.Remove(staging);
-                outcomes.Add(NotImported(failure is ReferenceCopier.NotMade or ReferenceReplacer.NotReplaced ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message)));
+                outcomes.Add(NotImported(failure is ReferenceCopier.NotMade or ReferenceReplacer.NotReplaced ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message),
+                    (failure as ReferenceReplacer.NotReplaced)?.ForTheTrail));
             }
             finally
             {
@@ -433,7 +434,7 @@ public static class ReferenceImport
         if (request.Answer is ReferenceReplacer.Answer.Replace replace)
         {
             stop.ThrowIfCancellationRequested();   // nothing of the old course is touched before here
-            var replaced = ReferenceReplacer.Replace(new ReferenceReplacer.Asked(folderName, $"a course imported from {sourceFolderName}", Folder: replace.Folder), staging, coursesDirectory,
+            var replaced = ReferenceReplacer.Replace(new ReferenceReplacer.Asked(folderName, shown, $"a course imported from {sourceFolderName}", Folder: replace.Folder), staging, coursesDirectory,
                 replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"), () => stop.IsCancellationRequested);
             return (staged with { FolderName = folderName }, survey.Bytes, replaced);
         }

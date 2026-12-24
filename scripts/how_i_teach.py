@@ -85,6 +85,34 @@ def is_the_how_i_teach_page(name: str) -> bool:
     return folded(name) == folded(file_name())
 
 
+def is_a_version_kept_by_undo(name: str) -> bool:
+    """
+    Whether one file NAME is another program's version of the page, kept
+    beside it when both saved at once: "How I Teach (kept by Undo).md", then
+    "How I Teach (kept by Undo) 2.md" and on (`howITeachPage.keptByUndo`,
+    #1068). The same private page, so it is kept off the website too.
+    """
+    stem = folded(file_name())
+    if stem.endswith(".md"):
+        stem = stem[:-3]
+    start = stem + " (kept by undo)"
+    lowered = folded(name)
+    if not lowered.startswith(start) or not lowered.endswith(".md"):
+        return False
+    rest = lowered[len(start):-3]
+    if rest == "":
+        return True
+    digits = rest[1:]
+    if not rest.startswith(" ") or digits == "" or digits == "1" or digits.startswith("0"):
+        return False
+    return all("0" <= character <= "9" for character in digits)
+
+
+def is_kept_off_the_website(name: str) -> bool:
+    """The page itself, or a version of it kept by Undo."""
+    return is_the_how_i_teach_page(name) or is_a_version_kept_by_undo(name)
+
+
 def looks_like_the_page(name: str) -> bool:
     """
     A `.md` name that starts like the page and is NOT it — "How I Teach 1.md",
@@ -92,7 +120,7 @@ def looks_like_the_page(name: str) -> bool:
     build says so, because a teacher who meant it to be private is otherwise
     told nothing.
     """
-    if is_the_how_i_teach_page(name):
+    if is_kept_off_the_website(name):
         return False
     lowered = folded(name)
     if not lowered.endswith(".md"):
@@ -128,7 +156,7 @@ def keep_off_the_site(names) -> tuple:
     kept = []
     dropped = []
     for name in names or []:
-        if is_the_how_i_teach_page(str(name)):
+        if is_kept_off_the_website(str(name)):
             dropped.append(name)
         else:
             kept.append(name)
@@ -140,7 +168,7 @@ def pages_at_the_top(folder: Path) -> list:
     found = []
     try:
         for entry in sorted(folder.iterdir()):
-            if entry.is_file() and is_the_how_i_teach_page(entry.name):
+            if entry.is_file() and is_kept_off_the_website(entry.name):
                 found.append(entry.name)
     except OSError:
         pass

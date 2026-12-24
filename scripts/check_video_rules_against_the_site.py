@@ -25,7 +25,7 @@ and what the site's `<video>` must carry (#1081); the `OWN_PICTURES` cases are
 the same for a picture's `<img>` (#1140).
 
 Also held to the contract: the fallback titles, every player attribute, and
-the notAVideo sentence, as videoRules.js carries them.
+the notAVideo sentences, as videoRules.js carries them.
 """
 import json
 import os
@@ -183,15 +183,20 @@ for (const c of block.cases) {
     if (notes.length !== 0) failures.push(`${c.name}: printed ${JSON.stringify(notes)}`)
   } else if (expect.picture) {
     if (frames.length !== 0 || pictures.length !== 1) failures.push(`${c.name}: ${frames.length} players and ${pictures.length} pictures, expected the picture alone`)
-    if ((notes.length === 1) !== expect.note || notes.length > 1) failures.push(`${c.name}: printed ${JSON.stringify(notes)}`)
+    if (notes.length !== (expect.note ? 1 : 0)) failures.push(`${c.name}: printed ${JSON.stringify(notes)}`)
     for (const name of ["width", "alt"]) {
       if (expect[name] !== undefined && String(pictures[0]?.properties[name]) !== expect[name]) failures.push(`${c.name}: ${name} ${JSON.stringify(pictures[0]?.properties[name])}, the contract's ${JSON.stringify(expect[name])}`)
     }
     if (expect.note && notes.length === 1) {
       const address = pictures[0]?.properties.src ?? ""
-      const wanted = "plantoir: note: " + block.notes.notAVideo.replace("{page}", "Units/Videos.md").replace("{line}", "1").replace("{address}", address)
+      const wanted = "plantoir: note: " + block.notes.notAVideo[expect.note].replace("{page}", "Units/Videos.md").replace("{line}", "1").replace("{address}", address)
       if (notes[0] !== wanted) failures.push(`${c.name}: the note reads ${JSON.stringify(notes[0])}`)
     }
+  } else if (expect.video) {
+    const videos = elements.filter((node) => node.tagName === "video")
+    if (videos.length !== 1) { failures.push(`${c.name}: ${videos.length} videos, expected one (${html.slice(0, 160)})`); continue }
+    const label = videos[0].properties.ariaLabel
+    if (label !== expect.video.label) failures.push(`${c.name}: a screen reader hears ${JSON.stringify(label)}, the contract's ${JSON.stringify(expect.video.label)}`)
   } else if (expect.link) {
     if (frames.length !== 0 || links.length !== 1) failures.push(`${c.name}: ${frames.length} players and ${links.length} links`)
   } else if (expect.unchanged !== undefined) {
@@ -223,7 +228,7 @@ for (const c of block.ownPictures) {
 }
 if (JSON.stringify(site.rules.FALLBACK_TITLES) !== JSON.stringify(block.titles)) failures.push(`titles: videoRules.js has ${JSON.stringify(site.rules.FALLBACK_TITLES)}`)
 if (JSON.stringify(site.rules.PLAYER_ATTRIBUTES) !== JSON.stringify(block.player.attributes)) failures.push(`attributes: videoRules.js has ${JSON.stringify(site.rules.PLAYER_ATTRIBUTES)}`)
-if (site.rules.NOT_A_VIDEO !== block.notes.notAVideo) failures.push("notAVideo: videoRules.js says it differently")
+if (JSON.stringify(site.rules.NOT_A_VIDEO) !== JSON.stringify(block.notes.notAVideo)) failures.push("notAVideo: videoRules.js says it differently")
 console.log(JSON.stringify(failures))
 """
 

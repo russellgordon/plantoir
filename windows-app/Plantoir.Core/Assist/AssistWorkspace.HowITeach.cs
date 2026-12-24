@@ -254,10 +254,12 @@ public sealed partial class AssistWorkspace
         // the plan (the backup can take a while), so the before the step
         // holds is the page the plan read, or the swap refuses it.
         bool created = !planned.ExistingIsWritten;
+        UndoRaceLanding? landing;
         using (var recording = UndoHistory.Record(_undo,
                    created ? "wrote a new How I Teach page" : "replaced the How I Teach page"))
         {
             var step = NewCourseUndoStep("writeHowITeach", planned.Course.Code);
+            step.SettlesARace = true;
             try
             {
                 step.Write(path, newText);
@@ -283,14 +285,12 @@ public sealed partial class AssistWorkspace
                 // reason (review 2, MEDIUM).
                 throw new AssistRefusal(AssistWording.HowITeachChangedSincePlanned(planned.Course.Code));
             }
-            catch (UndoStepLeftPartWayException partWay)
+            catch (UndoStepLeftPartWayException)
             {
-                // The mac's saidWhenTheStepStopped with aSectionsCopyPutsItBack
-                // false: the page sits at the top of the course, outside every
-                // section, so no Restore Section puts it back and none is
-                // named (W7b2-4 review 1, MEDIUM).
-                NoteAChangeWithNoUndoEntry();
-                throw new AssistRefusal(AssistWording.PublishStoppedPartWay("the How I Teach page", ReasonItStopped(partWay)));
+                // The page holds what another program has saved since, not the
+                // new text (UndoRaceOnOneFile settles every other race), so
+                // nothing of this write is in it (#1068).
+                throw new AssistRefusal(AssistWording.HowITeachChangedSincePlanned(planned.Course.Code));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -299,6 +299,7 @@ public sealed partial class AssistWorkspace
                 throw new AssistRefusal(NothingWasSaved(error));
             }
             recording.Done();
+            landing = step.RaceLanding;
         }
 
         int? wordsBefore = planned.ExistingIsWritten ? HowITeachPage.WordCount(planned.ExistingText!) : null;
@@ -306,7 +307,14 @@ public sealed partial class AssistWorkspace
             ActivityTrail.Place(planned.Course.Code, 0) + HowITeachPage.TrailLineForAWrite(
                 wordsBefore, HowITeachPage.WordCount(newText), backup is null ? null : Path.GetFileName(backup)));
 
-        return new AssistResult(true, AssistWording.HowITeachSaved(planned.Course.Code), backup);
+        string saved = AssistWording.HowITeachSaved(planned.Course.Code);
+        if (landing is not null)
+        {
+            // Another program saved the page in the same instant (#1068).
+            saved = AssistWording.HowITeachAnotherChange;
+            foreach (string name in landing.NamesKept) saved += " " + AssistWording.HowITeachOtherVersionKept(name);
+        }
+        return new AssistResult(true, saved, backup);
     }
 
     /// <summary>

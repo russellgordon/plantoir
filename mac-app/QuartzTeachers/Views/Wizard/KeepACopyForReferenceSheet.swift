@@ -259,7 +259,7 @@ struct KeepACopyForReferenceSheet: View {
         }
         let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
         if let refusal = ReferenceReplacer.refusal(
-            toReplace: folderName, folderNumber: folderNumber,
+            toReplace: folderName, course: course.displayCode, folderNumber: folderNumber,
             inTheWayNow: takenName(in: coursesDirectoryURL),
             coursesDirectoryURL: coursesDirectoryURL, world: world
         ) {

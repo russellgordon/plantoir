@@ -259,6 +259,52 @@ final class DeployAccountNeedTests: XCTestCase {
         ), need.title)
     }
 
+    /// What Deploy's help says when more than one thing greys it
+    /// (`deployGreyed.helpOrder`), and that each greys it. MUST FAIL with the
+    /// order of `deployHelp` changed.
+    func testEveryHelpOrderCase() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try section()["helpOrderCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 6)
+        let notReadyReason: String = "The folder is not ready."
+        let run: SectionDeployRun = SectionDeployRun()
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let isNotReady: Bool = try XCTUnwrap(testCase["notReady"] as? Bool, name)
+            let isHeld: Bool = try XCTUnwrap(testCase["heldElsewhere"] as? Bool, name)
+            let foldersAreUsable: Bool = try XCTUnwrap(testCase["foldersUsable"] as? Bool, name)
+            var need: DeployAccountNeed? = nil
+            if let banner = testCase["banner"] as? String {
+                need = DeployAccountNeed(
+                    kind: try XCTUnwrap(DeployAccountNeed.Kind(rawValue: banner), name), destination: .cloudflare
+                )
+            }
+
+            let expectedHelp: String
+            switch try XCTUnwrap(testCase["help"] as? String, name) {
+            case "notReady":
+                expectedHelp = notReadyReason
+            case "heldElsewhere":
+                expectedHelp = SectionDetailView.deployIsHeldElsewhere(course: "ICS3U")
+            case "deployFolderGone":
+                expectedHelp = CourseSettingsWording.deployFolderGone
+            case "bannerTitle":
+                expectedHelp = try XCTUnwrap(need, name).title
+            case let other:
+                XCTFail("\(name): no such help as \(other)")
+                continue
+            }
+            XCTAssertEqual(SectionDetailView.deployHelp(
+                folderReadinessReason: isNotReady ? notReadyReason : nil, heldElsewhere: isHeld,
+                courseCode: "ICS3U", deployFoldersAreUsable: foldersAreUsable, accountNeed: need
+            ), expectedHelp, name)
+            XCTAssertEqual(SectionDetailView.deployIsAvailable(
+                run: run, folderPath: nil, courseCode: "ICS3U", sectionNumber: 1, isBeingCopied: false,
+                folderIsGettingReady: isNotReady, heldElsewhere: isHeld, deployFoldersAreUsable: foldersAreUsable,
+                accountNeed: need
+            ), testCase["deployAvailable"] as? Bool, name)
+        }
+    }
+
     /// `tokens` has a default, for a run with no app; so every place in the
     /// app that decides is checked to hand over what is known.
     func testEveryWayToDeployHandsOverTheTokens() throws {

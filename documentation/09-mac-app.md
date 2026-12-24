@@ -13198,9 +13198,21 @@ busy, which would leave a grey button in a question with no reason beside it.
    for #351).
 5. Rename the old course aside to `.plantoir-replacing-ICS3U-2025`.
 6. Rename the new course to `ICS3U-2025`. If that fails, the old course is
-   renamed back BEFORE the staged one is removed (`couldNotReplace`); if that
+   renamed back BEFORE the staged one is removed (`couldNotReplace`, or the
+   open file's sentence, below); if that
    fails too, `couldNotPutBackYet`, and the next reading puts it back.
 7. Remove the aside folder, unlocked first, and the built site.
+
+**A file open in another program** (ruling 209.14, `openFile`). When the swap
+is refused as in use, `FilesOpenElsewhere` asks the system which files of the
+old course another program has open, and `whyWhenInUse` names the first that is
+not hidden (`fileIsOpen`), says "a file in it" for a hidden one
+(`aFileIsOpen`), never looks in the staged copy, and keeps `couldNotReplace` when none is open:
+`UndoRefusal.fileIsInUse` is given for every error that is not a full disk or a
+permission, so it proves nothing by itself. macOS renames a folder while a file
+in it is open, so the sentence is rare on a Mac, and the file named may then not
+be what refused the swap. The trail's lines always say
+"a file in it" (`sentenceForTheTrail`): a file's name can be its title.
 
 Nothing on a failure path deletes the old course. Every case, with the steps
 run and what is on disk afterwards, is `sequence.cases`, and
@@ -15747,10 +15759,30 @@ launcher and a mirror of the recipe made by `WorkspaceModel.copyToolchainFiles`
 tag (a hash of the recipe) is the one every working folder's launchers look
 for. A plain `Process` with `HelperPrograms.environment()`, so it installs
 from the app's own helpers; its output goes to `getting-ready/last-run.log`.
-A run that prints `BUILDER_READY=<name>` writes that name to
-`getting-ready/ready-for.txt`; nothing else does, so a failed or interrupted
-run is tried again at the next launch, and a launch whose recipe's name
-matches it starts nothing.
+Every launcher writes the builder's name to `getting-ready/ready-for.txt`
+once it has found or built it (`note_the_builder_is_ready`, #836), so a
+preview, a deploy or a scheduled run counts as this one does. A failed or
+interrupted run writes nothing and is tried again at the next launch, and a
+launch whose recipe's name matches it starts nothing.
+
+**When it did not finish, and a deploy is scheduled (#836).** The next
+scheduled deploy will build the builder first, so a line above the section's
+website says so, with Get Ready Now, which is this same run
+(`BuilderWarmUp.getReadyForTheTeacher`). `LongerScheduledDeploy.line` is the
+rule (`contracts/shared-rules.json` → `firstScheduledDeployAfterAnUpdate`):
+worked out from `BuilderWarmUp.readiness`, the section's jobs and the other
+programs' leases, each followed by its own event (`FolderChanges` on
+`getting-ready/` and on the LaunchAgents folder, `LeaseWatcher`), with no
+clock. The folder's own `.toolchain/` is not asked about, because the run
+brings it up to date before it starts. While the run itself gets ready, the
+same place says that. The run is known by its publish lease, whose seventh
+line says `scheduled` (`file-formats.json` → `workLease.lines`), and never by
+its job's plist: the run's script removes that file in its second line, before
+it builds anything. The lease lasts as long as the run, and an outside
+assistant's deploy holds one without that line. Afterwards the run adds
+the seconds it measured to its own record (`longer <seconds>`, the record's
+moment kept): the tools copy when it changed something, plus each
+`PLANTOIR_BUILDER_BUILT:` line in its log.
 
 **When it runs** (`contracts/app-rules.json` → `builderWarmUp.startsWhen`,
 `BuilderWarmUp.decide`): from `applicationDidFinishLaunching`, never in the
@@ -23073,13 +23105,13 @@ what it replaced", from the first review's fix round).
   remembered." naming the kept file, whose OK calls `onRemembered` and
   closes the sheet, so a verb waiting on the dates (`afterTheDates`)
   continues; before, it was a `.blocking` status line and nothing waiting
-  ran. Today's class answers `.shownKeepingWhatItHeld`, and its trail line
-  names the kept file. The Section window shows one alert naming it
-  (Russell's ruling of 2026-11-20, night): "The front page now shows
-  {class}." / "What the front page held a moment before is kept beside it,
-  hidden, as “{kept}”." with OK and Show in Finder, never "The Front Page
-  Was Not Changed" (`class-planning.json` → `todaysClassOnTheFrontPage.wording`,
-  `keptTitle`, `kept` and `showKept`). Apple's HIG Alerts page, read that
+  ran. Today's class was the same until #1068: now a race on the front page
+  (and on How I Teach) is settled at once (`UndoRaceOnOneFile`, contract
+  `undo.rule.aRaceOnOneFile`). The change is one ordinary step; a version
+  the other program saved that differs is kept beside the page as
+  "index (kept by Undo)", no hidden file is left, and the one alert says
+  what happened, the likely cause and what was kept
+  (`class-planning.json` → `todaysClassOnTheFrontPage.whenAnotherChangeArrives`). Apple's HIG Alerts page, read that
   night: a title that is a complete sentence takes sentence-style capitals
   and a full stop; "OK" for acceptance in an informational alert; a button
   title is a verb phrase naming its result, title-style; the default button

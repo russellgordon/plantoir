@@ -464,7 +464,7 @@ public sealed class NewCourseDialog : ContentDialog
             if (answer is ReferenceReplacer.Answer.Replace replace)
             {
                 var world = SidebarPane.ReplaceWorld();
-                string? notNow = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world));
+                string? notNow = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.RefusalAtThePress(asked.Code, replace, taken, coursesDirectory, world));
                 if (notNow is null) return true;
                 ShowValidation(notNow);
                 (_notReplaced, _saysWhyNotReplaced) = (asked, true);
