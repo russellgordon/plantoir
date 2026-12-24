@@ -148,12 +148,17 @@ public class ReferenceNameTakenUiTests
         Assert.Equal(3, CoursesHere(app));
 
         // Twice round Undo and Redo: one whole course at its place each time.
+        // Each item is pressed once it names this step: the files are in place a moment before the step is
+        // finished, and until then Redo is greyed and Undo still names the course made before.
+        var titles = EndToEnd.Contract("shared-rules.json")["undo"]!["menuTitleCases"]!.AsArray()
+            .Single(one => (string?)one!["action"] == "replaceReferenceCourse")!;
+        string undo = titles["undo"]!.ToString(), redo = titles["redo"]!.ToString();
         for (int round = 1; round <= 2; round++)
         {
-            EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+            EndToEnd.PressEditItemOnceLit(app, "editUndo", undo);
             Assert.True(Becomes(() => PageIs(app, old: true), seconds: 60), $"Undo {round} did not bring the old course back");
             Assert.True(app.OpenDialog() is null, "Undo asked or said something: " + app.OpenDialog()?.Name);
-            EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
+            EndToEnd.PressEditItemOnceLit(app, "editRedo", redo);
             Assert.True(Becomes(() => PageIs(app, old: false), seconds: 60), $"Redo {round} did not replace it again");
             Assert.True(HasABackup(app), "the backup has gone");
         }
@@ -295,16 +300,8 @@ public class ReferenceNameTakenUiTests
     /// <summary>The one course's sheet, from the backup's row, and Import pressed.</summary>
     private static void OpenTheImport(DrivenApp app)
     {
-        AutomationElement group = app.Find("backupsGroup", "the Backups group");
-        AutomationElement backup = Retry.WhileNull(() =>
-            {
-                try { group.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
-                return group.FindAllDescendants().FirstOrDefault(row =>
-                    row.Properties.AutomationId.ValueOrDefault is { } id && id.StartsWith("backup-", StringComparison.Ordinal)
-                    && id.EndsWith(".zip", StringComparison.Ordinal) && !id.Contains(Old, StringComparison.Ordinal));
-            }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result
-            ?? throw new Xunit.Sdk.XunitException("the backup never appeared");
-        app.PressRowMenuItem(backup.AutomationId, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
+        string backup = EndToEnd.BackupRow(app, "ICS3U");
+        app.PressRowMenuItem(backup, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
     }
 
     private static void PressImport(DrivenApp app)

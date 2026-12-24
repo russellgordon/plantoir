@@ -27,4 +27,27 @@ public static class SidebarTreePath
         IReadOnlyList<TRow> path = To(roots, children, isIt);
         return path.Count > 0 && path.Take(path.Count - 1).All(isOpen) ? path[^1] : null;
     }
+
+    /// <summary>
+    /// Whether every row of <paramref name="path"/> has its node in a TreeView, <paramref name="roots"/> being the
+    /// outermost. A group's rows have none until the group has been drawn, and a row highlighted before it has one is
+    /// never drawn as selected, though the TreeView says it is (#1165). False for an empty path.
+    /// </summary>
+    public static bool IsInTheTree<TRow, TNode>(IReadOnlyList<TRow> path, IEnumerable<TNode> roots,
+                                                Func<TNode, object?> rowOf, Func<TNode, IEnumerable<TNode>> below)
+        where TRow : class where TNode : class
+    {
+        IEnumerable<TNode> level = roots;
+        foreach (TRow row in path)
+        {
+            TNode? found = null;
+            foreach (TNode node in level)
+            {
+                if (ReferenceEquals(rowOf(node), row)) found = node;
+            }
+            if (found is null) return false;
+            level = below(found);
+        }
+        return path.Count > 0;
+    }
 }
