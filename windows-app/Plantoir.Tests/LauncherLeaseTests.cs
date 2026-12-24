@@ -51,7 +51,7 @@ public sealed class LauncherLeaseTests : IDisposable
     public void EveryOwnDescendantsCaseIsDecidedAsTheContractSays()
     {
         var cases = Rules["workLeases"]!["ownDescendants"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 15, $"only {cases.Count} cases were read");
+        Assert.True(cases.Count >= 18, $"only {cases.Count} cases were read");
         var wrong = new List<string>();
         foreach (var c in cases)
         {
