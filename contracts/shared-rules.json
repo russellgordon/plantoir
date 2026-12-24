@@ -2964,7 +2964,7 @@
         "skipped": [".merged_output", "merged_output", ".internal", ".obsidian", "node_modules", "Media", ".git"],
         "skippedWhy": "Build output, Plantoir's own bookkeeping, and `Media`. Skipped at ANY depth, and never walked INTO. `Media` is defensible either way \u2014 a teacher grading video portfolios might want it \u2014 and stays out because media is not assessed work in either app today, and differing here would change what the coverage map says. The two build-output names are skipped even where built websites are kept outside the course folder, so a folder left behind from before that move cannot turn up in the list.",
         "skippedMatching": "EXACT, case included. A teacher's own folder called `media` is offered.",
-        "keptByUndo": "A folder kept by Undo is never offered and never walked into, at any depth (#1068, ruling 220.6: “Leave kept folders out of this list.” “Plantoir should not offer a choice that does nothing.”). Its pages are never on a class website, so ticking it would count nothing, and nor would a `Tasks` inside it. The two copy lists are asked the same question as the walk, because an older settings file may name such a folder. The name is decided by the one rule for a FOLDER, `keptByUndoOffTheWebsite` (`matching`, `nameCases` with `isAFolder`); there is no second rule here.",
+        "keptByUndo": "A folder kept by Undo is never offered and never walked into, at any depth (#1068, ruling 220.6: “Leave kept folders out of this list.” “Plantoir should not offer a choice that does nothing.”). Its pages are never on a class website, so ticking it would count nothing, and nor would a `Tasks` inside it. The published coverage page does not name one among the folders that count either, whatever `graded_folders` holds. The two copy lists are asked the same question as the walk, because an older settings file may name such a folder. The name is decided by the one rule for a FOLDER, `keptByUndoOffTheWebsite` (`matching`, `nameCases` with `isAFolder`); there is no second rule here.",
         "hidden": "A folder whose name begins with a dot, or which the platform marks hidden, is never offered and never walked into.",
         "links": "A symbolic link or junction is not followed — but a folder is only treated as one when it genuinely has a LINK TARGET, rather than merely carrying a reparse point. The distinction is a Windows caution: the Cloud Files API documents a sync provider's unmaterialised placeholders as reparse points, so an attribute test could skip every folder in a cloud-synced working folder and put that course straight back on the top-level-only list this rule exists to fix. NOT reproduced on the machine this was written on — probing its OneDrive with Files On-Demand on found no reparse-point directories at all — so read it as a hazard the narrower test costs nothing to avoid, rather than as a measured fault.",
         "sectionFolders": "A `sectionN` folder is NOT offered, at any depth, and its children ARE walked — with the PER-SECTION exclusion scope, wherever the section folder was found. Its contents are merged into the site and its own name never appears in a page's path there, so ticking it would count nothing \u2014 while a graded folder inside it certainly does count.",
@@ -3278,7 +3278,19 @@
           "graded": null,
           "directories": ["Concepts", "Tasks", "Tasks (kept by Undo)", "Tasks (kept by Undo)/Old Tasks"],
           "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
-          "why": "The historical rule would infer `Tasks (kept by Undo)` and the `Old Tasks` inside it, because both names contain “task”." }
+          "why": "The historical rule would infer `Tasks (kept by Undo)` and the `Old Tasks` inside it, because both names contain “task”." },
+        { "name": "F20: whether the walk found nothing is decided before the removal",
+          "sharedFolders": ["Tests", "Tests (kept by Undo)"], "perSectionFolders": [],
+          "graded": ["Tests", "Labs"],
+          "directories": ["Tests", "Tests (kept by Undo)"],
+          "gesture": {"remove": {"name": "Tests", "scope": "shared"}}, "expect": "refused",
+          "why": "Removing the last real folder leaves nothing in the walk. That is not F11's unreadable course: `Tests` was found before, so `Labs`, whose folder has been deleted, still does not count." },
+        { "name": "F21: a kept folder the settings file lists is not in the pool a course never asked is left with",
+          "sharedFolders": ["Tasks", "Tasks (kept by Undo)"], "perSectionFolders": [],
+          "graded": null,
+          "directories": ["section1"],
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
+          "why": "The lists alone, as in F11, where every pooled name counts as found. What is offered after the removal is the checklist's own list, so `Tasks (kept by Undo)` is not on it; joining the two lists without the checklist's check would allow the removal." }
       ]
     },
     "rerunningSetup": {
