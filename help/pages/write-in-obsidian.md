@@ -60,13 +60,14 @@ Write the page as ordinary notes, under its settings.
 
 - **Leave the settings at the top where they are.** They decide which sections' students see the page. Plantoir's menus change them for you: see [Show or hide pages for a section](page:publish-pages). [Which classes see a page](page:page-settings) has the rules for typing them yourself.
 - **Link to a shared page by its name in double square brackets.** An example is `[[Judging Your Own Work]]`. [One lesson, written once](page:one-lesson) shows why a class page links to shared pages.
+- **Undo your typing in Obsidian.** {{menu:editUndo}} in Plantoir takes back changes that Plantoir made. It does not take back what you type in Obsidian.
 
 ## See the page on the website
 
 1. In Plantoir, select the section and press {{control:previewButton}}. The section's website opens in Plantoir's window.
 2. If a preview was already running, choose {{menu:rebuildPreview}}. A preview shows the pages as they were when it was made. A change made since is not in it.
 
-The preview shows only the pages that are published for the section. A class page made with {{menu:addClass}} starts unpublished. Publish it when it is written, and it appears in the preview. [Preview a section](page:preview) has more.
+The preview shows only the pages that are published for the section. A class page made with {{menu:addClass}} starts hidden. Publish it when it is written, and it appears in the preview. [Preview a section](page:preview) has more.
 
 Students see the page after two more things: the page is published for their section, and the section is deployed. [Publishing and deploying](page:publish-and-deploy) explains both.
 
@@ -75,4 +76,4 @@ Students see the page after two more things: the page is published for their sec
 - **{{control:openInObsidian}} is greyed.** Obsidian is not installed on this {{machine}}. Install it from [obsidian.md](https://obsidian.md), then press the button again.
 - **An offer of add-ons for Obsidian appears.** It may appear the first time you open a course that has diagrams or graphs. See [See diagrams and graphs in Obsidian too](page:obsidian-addons).
 - **A change is not in the preview.** Choose {{menu:rebuildPreview}}. {{control:reload}} does not show a change made in Obsidian.
-- **The page is not in the preview at all.** It is not published for that section. Publish it, then look again.
+- **The page is not in the preview at all.** It is hidden in that section. Publish it, then look again.

@@ -13,6 +13,9 @@ keywords:
 - section
 - sections
 - sidebar
+- undo
+- reference courses
+- marks
 - organised
 - organized
 - how it works
@@ -51,9 +54,15 @@ Each section gets a website of its own. On Cloudflare Pages or Netlify, each sec
 
 ## The sidebar
 
-The sidebar, at the left of Plantoir's window, lists the courses in your working folder. Under each course are its sections, as rows named Section 1, Section 2 and so on.
+The sidebar is at the left of Plantoir's window. It lists the courses in your working folder under {{control:sidebarCoursesAndClubsGroup}}. Under each course are its sections, as rows named Section 1, Section 2 and so on.
 
-Courses you keep for reference sit apart, on a shelf named {{control:referenceCourses}}. See [Keep a copy of a course for reference](page:keep-for-reference).
+Select a course's row to see its settings. Select a section's row to preview or deploy that section.
+
+A section's row can show one small mark at its end. A spinner means the section is being deployed, or its preview is being made. A checkmark means it has been deployed since you last looked at it. Glasses mean its preview is open. A warning triangle means something needs your attention. A clock means a deploy is scheduled. Rest the pointer on a mark to read what it means.
+
+Courses you keep for reference sit apart, on a shelf named {{control:referenceCourses}}. The shelf can be sorted into groups. See [Keep a copy of a course for reference](page:keep-for-reference) and [Organise the Reference Courses shelf](page:reference-groups).
+
+Lower down, {{control:sidebarBackupsGroup}} holds the backups of your courses, and {{control:sidebarArchived}} holds what you have removed. See [Back up a course and restore it](page:backups) and [Bring back a removed course](page:archive).
 
 {{picture:organised-1}}
 alt: Plantoir's main window, with the sidebar listing two courses, the sections under each, and the Reference Courses shelf.
@@ -69,3 +78,9 @@ Plantoir does the rest. It previews a section, which shows you that section's we
 - [Deploy a section](page:deploy)
 
 Before students see a page, it must also be published for their section. [Publishing and deploying](page:publish-and-deploy) explains the difference between the two.
+
+## Undo belongs to a working folder
+
+Most changes Plantoir makes to your courses can be taken back with {{menu:editUndo}}. The menu names the change it would take back.
+
+Each working folder has its own list of changes to undo. {{menu:editUndo}} acts on the working folder of the window in front. With two windows open on two working folders, an Undo in one never changes the other. [Undo and redo](page:undo) has the whole account.
