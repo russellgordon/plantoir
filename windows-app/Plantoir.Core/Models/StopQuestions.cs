@@ -37,8 +37,14 @@ public static class StopQuestionWording
     public const string DeploySettingLabel = "Ask before stopping a deploy";
 
     public const string ShareTitle = "Stop this share?";
-    /// <summary>True today; becomes <c>messageOnceAllOrNothing</c> when #992's all-or-nothing share lands.</summary>
-    public const string ShareMessage = "The unit plans may be left partly shared until you share them again.";
+    /// <summary>True of every share: a stopped one is put back as it was (#992, ruling 191).</summary>
+    public const string ShareMessage = "The unit plans stay as they were before this share began.";
+    /// <summary>
+    /// The same question over a Stop Sharing or a Change Password, which
+    /// nothing puts back (<c>questions.share.messageForOtherPlanWork</c>).
+    /// Asked once Windows shares unit plans (#824).
+    /// </summary>
+    public const string MessageForOtherPlanWork = "The unit plans may be left partly shared until you share them again.";
     public const string ShareStopButton = "Stop Share";
     public const string ShareSettingLabel = "Ask before stopping a share of unit plans";
 

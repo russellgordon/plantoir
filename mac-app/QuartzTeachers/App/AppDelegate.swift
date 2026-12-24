@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import UserNotifications
 
@@ -234,8 +235,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // saved (#912 pm-7) is waited for the same way: killed part way
             // it would leave pages in draft and no undo held. Nothing is
             // asked; its sheet keeps its wheel turning.
-            if AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans() {
+            //
+            // A share of unit plans is put back first (#992, ruling 191), as
+            // the question promised: about ten seconds, its sheet saying so.
+            // A log out holds nothing up; the next opening puts it back.
+            let waitsForWork: Bool = AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans()
+            let putsSharesBack: Bool = PlanShareRunner.aQuitPutsSomethingBack(reason: reason)
+            if waitsForWork || putsSharesBack {
                 Task { @MainActor in
+                    if putsSharesBack {
+                        await PlanShareRunner.putBackEveryShareForAQuit()
+                    }
                     await AppDelegate.waitForWorkUnderWay()
                     if AppDelegate.finishTerminating() == .terminateNow {
                         NSApp.reply(toApplicationShouldTerminate: true)
@@ -509,8 +519,18 @@ extension AppDelegate {
     @MainActor
     static func quitAlert(about workUnderWay: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
-        alert.messageText = QuitConfirmation.question(about: workUnderWay)
+        alert.messageText = QuitConfirmation.title(about: workUnderWay)
         alert.informativeText = QuitConfirmation.explanation()
+        // A row for each thing when several kinds of work are under way
+        // (ruling 207). Alerts: "Append a custom view if it's necessary to
+        // provide additional information."
+        if let rows = QuitConfirmation.rows() {
+            let facts: NSHostingView<some View> = NSHostingView(
+                rootView: FactsQuestionFacts(rows: rows, identifier: "quitQuestion").frame(width: 420)
+            )
+            facts.setFrameSize(facts.fittingSize)
+            alert.accessoryView = facts
+        }
         alert.alertStyle = .warning
         for button in QuitConfirmation.buttonsInOrder {
             let added: NSButton = alert.addButton(withTitle: button.title)

@@ -2350,10 +2350,14 @@ main address answered the new deployment 0.2 to 2.2 s after wrangler returned,
 and the second full run met the case that makes retrying all of them
 necessary: after Change Password the OLD deployment also answers 401 without a
 password, so only the new password's 200 tells the two apart, and a proof that
-stopped at the first wrong answer refused a share that was fine. A protected
-share that is not proved by 60 s is `refusals.notProtectedYet`: the marker
-records `protected: false` with `asked: protected`, so the bar does not show
-it as protected and the next Share Again asks for protection again.
+stopped at the first wrong answer refused a share that was fine. A share that
+is not proved by 60 s is put back exactly as it was before it began (ruling
+204, #992): the copy that was live is rolled back to, the older copy never
+having been deleted, or a first share's project goes. The Planning tab then
+says `words.putBackAfterStopping` until the next share, and the trail keeps
+why. Rejected: deleting the older copy and asking for a Share Again, which
+left nothing that worked. `refusals.notProtectedYet` in words is now only for
+a share that was proved and whose older copies were then not all seen closed.
 
 ### Older deployments are deleted
 
@@ -2411,8 +2415,13 @@ and the folder at once and again on every way out, even when the upload fails.
 The first version used one fixed `/tmp/plan_cred`, and one website builder
 serves a whole working folder, so two courses shared at once could read each
 other's password (review M4); `test_deploy_sh_plans.py` now shares two at
-once. The credential is read first in `main()`, and SIGTERM (the app's Cancel)
-and SIGHUP leave through the same clean-up as ^C; a share killed outright
+once. The credential is read first in `main()`, and a SIGTERM or SIGHUP that
+reaches it leaves through the same clean-up as ^C (one sent to `deploy.sh`
+alone does not reach it: measured 2026-12-23, #992, so after every stop the
+app runs `deploy.sh <CODE> --plans --put-back`, which ends what is left of the
+share and puts the address, the password protection and the marker back as they
+were, or finishes a share already past its point of no return:
+`unitPlanning.share.stopPutsBack`); a share killed outright
 leaves its folder, which the next share removes (only a folder named
 `plan_cred.` and six letters or digits, older than ten minutes). The app's
 password sheet sends a plan's password exactly as typed, as the command line
@@ -2439,12 +2448,19 @@ keys were left out while the address may still serve one (fix review M1);
 after the proof with the older copies counted, and their own addresses in
 `notSeenClosed`, before the deletes (`state: shared` for a share without a
 password, still `sending` for one with, #1087); and before a Stop Sharing with
-`state: stopping`. The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
+`state: stopping`. A share stopped before its point of no return is then put
+back exactly as it was before it began, and one stopped after it is finished
+(`stopPutsBack`, #992): beside the marker, `plans-<year>.before` holds what the
+putting back needs, and while it says `sending` the bar shows
+`words.notPutBackTitle` whatever the marker says. What could not be put back at
+once is tried again as the working folder next opens and every three minutes
+(`stopPutsBack.laterTries`, the app's `PlanShareLaterTries`). Otherwise the bar reads
+`sending` as "may be open" (`words.lastShareUnfinished`, with
 Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
 banner with Try Again (#1087), and
 shows `refusals.oldCopyStillThere` while `oldCopies` is above 0 (M2). Every
 point a share can stop at is a case (`interruptionCases`, 11, run by
-`test_share_plan.py`; `barCases`, 16, by `PlanSharingTests`); seven of the first eight
+`test_share_plan.py`; `barCases`, 19, by `PlanSharingTests`); seven of the first eight
 failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside
@@ -2520,6 +2536,12 @@ it is `notProtectedYet`, and the bar's "did not finish". A copy Cloudflare
 refuses to delete is looked at like the rest, so a password is called on beside
 one only when that copy asks for it too. An earlier school year is never shared
 again, so its banner names Stop Sharing and no Try Again.
+
+While Plantoir is open it looks at those addresses again every three minutes, and
+once as a folder opens (`lookAgain`, ruling 187): a look only, by the app itself,
+which takes the banner away when all are closed. `provedProtected` beside
+`stillOpen` says the share itself was proved and every copy was listed, so the
+plans may then be called protected; without it the bar goes to "did not finish".
 
 Stop Sharing asks for every copy's own address before it deletes anything; when
 Cloudflare will not list them it deletes nothing and says it failed.

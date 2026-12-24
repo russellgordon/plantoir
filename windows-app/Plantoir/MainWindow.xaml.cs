@@ -676,7 +676,7 @@ public sealed partial class MainWindow : Window
             if (!_quitConfirmed)
             {
                 // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
-                var underWay = CourseActivity.UnderWay() with { CopiesBeingSaved = SidebarPane.CopiesBeingSaved() };
+                var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
                 var reason = Services.SessionEnding.IsEnding
                     ? QuitConfirmation.Reason.TheSystemIsEnding
                     : QuitConfirmation.Reason.TheTeacherAskedToQuit;
@@ -693,18 +693,31 @@ public sealed partial class MainWindow : Window
                         TakeTheGuidanceQuestionDown();
                         for (int look = 0; look < 20 && DialogGate.IsOpen(Content.XamlRoot); look++) await Task.Delay(50);
                         var (title, message) = QuitConfirmation.Question(underWay);
-                        var dialog = new ContentDialog
+                        var rows = QuitConfirmation.Rows(underWay);
+                        ContentDialog dialog;
+                        if (rows.Count > 0)
                         {
-                            Title = title,
-                            Content = message,
-                            PrimaryButtonText = QuitConfirmation.QuitAnyway,
-                            CloseButtonText = QuitConfirmation.KeepWorking,
-                            XamlRoot = Content.XamlRoot,
-                        };
-                        // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
-                        // No default, and the focus starts on Cancel, so Enter never quits (#979).
-                        DialogButtons.AskWithNoDefault(dialog);
-                        AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
+                            // Two or more kinds of work: a row for each (#992, ruling 207).
+                            dialog = FactsQuestionDialog.Make(
+                                new FactsQuestion(title, message, rows, QuitConfirmation.QuitAnyway, QuitConfirmation.KeepWorking),
+                                "quitQuestionDialog");
+                            dialog.XamlRoot = Content.XamlRoot;
+                        }
+                        else
+                        {
+                            dialog = new ContentDialog
+                            {
+                                Title = title,
+                                Content = message,
+                                PrimaryButtonText = QuitConfirmation.QuitAnyway,
+                                CloseButtonText = QuitConfirmation.KeepWorking,
+                                XamlRoot = Content.XamlRoot,
+                            };
+                            // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
+                            // No default, and the focus starts on Cancel, so Enter never quits (#979).
+                            DialogButtons.AskWithNoDefault(dialog);
+                            AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
+                        }
                         quit = await dialog.ShowAsync() == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
