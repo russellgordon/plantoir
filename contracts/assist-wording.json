@@ -20,6 +20,7 @@
   },
   "staysClass" : {
     "howITeachDraftingBrief" : "read only by the model: it is appended to a tool result's detail",
+    "instructionsSayMeeting" : "read only by the model, in a club: the line that tells it to say meeting",
     "menuAddClassGreyedRenameHoldsANewUnit" : "about a new unit: a club numbers its pages without units",
     "menuAddClassInANewUnitInAModuleCourse" : "a course whose unit word is module only",
     "menuAddClassNextInThisUnitInAModuleCourse" : "a course whose unit word is module only",
@@ -177,6 +178,7 @@
     "howITeachRead" : "Here is the How I Teach page for {course}: the teacher's own account of how this course is taught. Keep to it in anything you draft or revise for {course}. It is never put on the website.\n\n{text}",
     "howITeachSaved" : "Saved the How I Teach page for {course}. It’s in the course folder beside your other pages, so you can change it in Obsidian any time. It’s never put on your website.",
     "howITeachTooLong" : "Nothing was saved: that is longer than a How I Teach page can be (8000 characters). Make it shorter and show the teacher again.",
+    "instructionsSayMeeting" : "In this course a class is called a meeting. When you write to the teacher, say \"meeting\" and \"meetings\", never \"class\" or \"classes\".",
     "laterClassesAtDeploy" : "These classes are published but dated after Friday, 2026-10-09, the next class. Ticked ones go to students when this section is deployed. Untick any class that should not go yet: it is hidden first, with any page only it links to, so the preview shows what students will see.",
     "laterClassesAtDeployForAMeeting" : "These meetings are published but dated after Friday, 2026-10-09, the next meeting. Ticked ones go to students when this section is deployed. Untick any meeting that should not go yet: it is hidden first, with any page only it links to, so the preview shows what students will see.",
     "laterClassesDay" : "Wednesday, 2026-10-14",

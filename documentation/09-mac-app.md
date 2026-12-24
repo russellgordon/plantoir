@@ -921,16 +921,11 @@ in reserve was not built.
   deployed cannot be deployed again (#439)"). Since #829 a deploy typed in
   Terminal takes a build and a publish lease from `deploy.sh` itself, naming
   its section, so the button greys for it like any other program's ([03](03-launcher-scripts.md) → "A
-  deploy typed in Terminal takes a work lease (#829)"). The app's own children
-  take none: `HelperPrograms.environment` hands every launcher
-  `PLANTOIR_LEASES_HELD_BY`, the app's own id.
-- A leftover run of a deploy set for later (#439) whose `deploy.sh` was
-  already running when its app was ended. That `deploy.sh` read a live app
-  in the variable at its start and holds no lease (measured by the #829
-  implementation review: leases held `[]`); only a leg that starts after the
-  app has gone takes its own. The press meets the guard, in words. A
-  follow-up would have the app count a lease whose holder descends from it as
-  its own.
+  deploy typed in Terminal takes a work lease (#829)"). Since #962 every
+  `deploy.sh` takes them, the app's own children included, and the app reads
+  the leases of a launcher it started as its own, so a run left behind by a
+  Plantoir that was ended greys the button too ([03](03-launcher-scripts.md) →
+  "Whoever starts it, and whose lease it is (#962)").
 - The help sentence does not name
   a Terminal deploy among the programs it lists (a question for Russell on
   #829).
@@ -17190,7 +17185,10 @@ beside it, so read the orders of magnitude rather than the digits):
 | `https://a:b ` then `c ` repeated, no `@` | `urlUserinfo` | 0.001 s | 0.007 s | 0.011 s |
 
 Every rule, on 26 such lines at 10,000 and at 100,000 characters (the best
-of three), now grows by at most 10.7 times, which is linear.
+of three), now grows by at most 10.7 times, which is linear. One shape is not,
+and is older than this work: `Authorization:` followed by spaces and nothing
+else, in `basicAuthHeader` (2,000 spaces 0.08 s, 8,000 1.6 to 2.0 s, measured
+by the review of #942's batch). No product line has it, so it is left.
 
 The email rule could start a match at every character of a long run of
 address characters and read the rest of the run again from each; it now
@@ -17216,7 +17214,7 @@ seconds, which a slower machine or a busy one would fail.
 printed by the product today): `curl -U` and `--proxy-user`; an
 `Authorization: Token …` or `Digest …` header; `Cookie:` and `Set-Cookie:`
 lines; a JSON `"password": "…"` or `"token": "…"`, where the quote between
-the label and the colon defeats `labelledSecret`; a JSON-escaped address
+the label and the colon defeats `labelledSecret` (closed by #942, below); a JSON-escaped address
 (`https:\/\/name:…@`), whose username stays; a password with a double
 space or a tab in it; a Basic value on the line after its header when lines
 are redacted one at a time (a whole report redacted at once catches it); a
@@ -17337,7 +17335,7 @@ copy and for the next reader to check.
 
 Measured again after the change: all 50 cases, 15 redacted-again cases and
 both order cases pass, and in Windows' current order they all pass too
-(only the name check tells that order from the pinned one). The 30,009
+(only the name check told that order from the pinned one, until #943). The 30,009
 corpus lines come out exactly as round 3 wrote them (1,436 leaking, all
 nested; 12 changing on a second pass). The pair harness: 3,149 lines, none
 leaking through the whole redactor, and the same 51 lines in 14 pair-orders
@@ -17347,6 +17345,58 @@ of #696's branch: none rewritten that `dev` leaves alone. The linear-time
 harness, 20 runs on one core: the largest growth 10.6, against 50.
 `password: ` followed by `Basic ` repeated, and `password: Basic token: `
 repeated, grew 8.7 and 9.3 times from 10,000 to 100,000 characters.
+
+**A quote round a label or before its value (#942), a third order case
+(#943), and one caller for the rule order (#944).** `labelledSecret` now reads
+a quote after the label (`"password": "…"`, as JSON and a Python dict write
+it) and one before the value (`password: "Basic …"`), so each of those shapes
+loses its value. The opening quote goes with the value, inside the same
+atomic group as `Basic`, so a second pass over `"token": "[removed: token]"`
+cannot give the quote up and take it as the value. With a quoted label read,
+`"secret": {"token": "…"}` would have lost `{"token":` and kept the secret, so
+the refusals of all three label rules look past opening brackets and quotes
+(`[{\[("']*`) for another rule's label.
+
+Measured with the old and the new file compiled alone side by side, every
+value invented: six of the seven new cases that remove something and one of
+the four new redacted-again cases are red on the old patterns; every other
+case comes out as before. Two corpora, 25 shapes put two at a time into frames
+with and without quotes and brackets. Of 8,750 lines with spaces between the
+fields, 3,848 kept a piece of a secret before and 446 do now; of 5,000 compact
+JSON lines, 2,508 before and 2,062 now. No line changes on a second pass.
+Lines of quotes, commas and labels repeated grew at most 9.1 times from 10,000
+to 100,000 characters.
+
+Some lines come out worse than before (186 and 437 of those), of two kinds,
+and no product line was found with either:
+- A command line's `-u name:password` or `--user` as a quoted label's own
+  value: the label takes the flag and leaves the pair, as a bare
+  `password: -u …` always has.
+- **A known miss:** compact JSON with a quoted label first and a secret in a
+  later field, `{"token":null,"note":"password: …"}`. The value runs to the
+  next space, so the first label takes `null` and the second label with it, and
+  what follows is kept. An unquoted `token:` always did this.
+
+Rejected: ending the value at the next JSON field (`,"note":`), which closes
+that miss. It was built in this batch, and the follow-up review found it kept
+the secret in `token={"id":"1","value":"…"}`, which the old patterns removed
+and which is a likelier line. The seventh new case pins that one.
+
+Still missed, named: a value in quotes with a space in it keeps its later
+words (`password: "two words"`), as before; a label whose quotes are escaped
+(`\"password\": \"…\"`); a JSON `"account_id"`, which `accountIdentifier` does
+not read (an identifier, not a credential); and a compact JSON line whose
+`Bearer …` value is followed by a labelled one, because the two header rules
+still read to the next space, as before.
+
+`ruleOrder.cases` has a third line, `password: teacher@school.example`: the
+pinned order says a password was removed, and an order with `emailAddress`
+moved before `labelledSecret` says an address was. Such an order passes every
+other case (measured again with these patterns), so it was caught by name
+only. And `SharedRulesContractTests
+.testProductCodeNeverPassesARuleOrderOfItsOwn` reads the product's source and
+fails when anything but `LogRedactor.redacting(_:)` passes an order, applies
+a rule or builds a list of rules.
 
 Beside the task records sits **one breadcrumb trail**, `activity.txt`: a line
 for each thing a teacher would recognise as something they did — the app

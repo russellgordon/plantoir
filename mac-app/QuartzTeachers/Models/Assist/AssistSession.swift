@@ -44,8 +44,10 @@ final class AssistSession {
 
     /// What the course calls one of its class pages — "meeting" in a club
     /// (#267) — and how it names them, read once when the window opens.
-    /// Only what the WINDOW says takes these (the shelf, the dates card, the
-    /// answer to declining it); nothing here reaches the model.
+    /// What the WINDOW says takes these (the shelf, the dates card, the
+    /// answer to declining it). The model is told the noun once, in its
+    /// instructions (`AssistAgent.systemPrompt`, #1041), and no tool result
+    /// says it.
     let classNoun: ClassNoun
     let classPageNaming: ClassPageNaming
 
@@ -407,7 +409,8 @@ final class AssistSession {
             sectionNumber: sectionNumber,
             client: AssistModelClient(baseURL: baseURL),
             tools: runner,
-            planMode: AssistPlanMode(tier: tier)
+            planMode: AssistPlanMode(tier: tier),
+            noun: classNoun
         )
         self.agent = agent
         // While this conversation works, the Section menu's functions on the
@@ -480,7 +483,9 @@ final class AssistSession {
             definitions.append(definition.namingTheRealCourse(courseCode))
         }
         let priming: [AssistMessage] = [
-            AssistMessage.system(AssistAgent.systemPrompt(course: courseCode, section: sectionNumber)),
+            AssistMessage.system(
+                AssistAgent.systemPrompt(course: courseCode, section: sectionNumber, noun: classNoun)
+            ),
             AssistMessage.user("Say only: ready"),
         ]
         _ = try? await client.respond(messages: priming, tools: definitions)

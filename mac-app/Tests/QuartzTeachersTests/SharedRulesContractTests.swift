@@ -588,7 +588,7 @@ final class SharedRulesContractTests: XCTestCase {
         let section: [String: Any] = try SharedRulesContractTests.section("problemReportRedaction")
         let ruleOrder: [String: Any] = try XCTUnwrap(section["ruleOrder"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(ruleOrder["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        XCTAssertGreaterThanOrEqual(cases.count, 3)
         for testCase in cases {
             let template: String = try XCTUnwrap(testCase["input"] as? String)
             let input: String = try SharedRulesContractTests.assembledRedactionInput(for: testCase)
@@ -605,6 +605,38 @@ final class SharedRulesContractTests: XCTestCase {
                 "with \(moved) before \(before), input \(template.debugDescription) should come out differently"
             )
         }
+    }
+
+    /// Product code runs the rules in one order only (#944). `redacting(_:
+    /// applyingInOrder:)`, `applying(_:to:)` and `RedactionRule` are there
+    /// for `LogRedactor.redacting(_:)` and for these tests, so this reads the
+    /// product's source, as `RealHomeTripwireTests` does, and fails on a use
+    /// anywhere else. In `LogRedactor.swift` itself it counts them: one call
+    /// of the seam, and one list of rules.
+    func testProductCodeNeverPassesARuleOrderOfItsOwn() throws {
+        let needles: [String] = ["applyingInOrder", "RedactionRule", "LogRedactor.patternRules", "LogRedactor.applying"]
+        let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
+        let productFiles: [URL] = ActivityTrailWiringTests.swiftFiles(under: productFolder)
+        XCTAssertGreaterThan(productFiles.count, 50, "The scan found no product source at \(productFolder.path), so it checked nothing.")
+        var usesElsewhere: [String] = []
+        var readTheRedactor: Bool = false
+        for fileURL in productFiles {
+            if fileURL.lastPathComponent == "LogRedactor.swift" {
+                readTheRedactor = true
+                let calls: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["redacting(text, applyingInOrder: patternRules)"], in: fileURL)
+                XCTAssertEqual(calls.count, 1, "LogRedactor.redacting(_:) should pass patternRules, once.")
+                let seam: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["applyingInOrder"], in: fileURL)
+                XCTAssertEqual(seam.count, 2, "The seam should be declared once and called once.")
+                let lists: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["[RedactionRule] ="], in: fileURL)
+                XCTAssertEqual(lists.count, 1, "There should be one list of rules, patternRules.")
+                continue
+            }
+            for hit in try RealHomeTripwireTests.hits(of: needles, in: fileURL) {
+                usesElsewhere.append("\(fileURL.lastPathComponent):\(hit.lineNumber) uses `\(hit.lookup)`")
+            }
+        }
+        XCTAssertTrue(readTheRedactor, "LogRedactor.swift was not found, so its own calls were not checked.")
+        XCTAssertEqual(usesElsewhere, [], "Product code redacts with LogRedactor.redacting(_:), which runs the rules in the contract's order.")
     }
 
     /// The app's pattern rules with the one named `moving` taken out and

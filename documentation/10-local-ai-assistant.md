@@ -9029,10 +9029,22 @@ the piece, and every rule below exists because of it:
 
 A club says "meeting" (`class_noun: "meeting"`, [08](08-course-config-reference.md)).
 The assistant says it back — in the plan cards, the one-line results, the
-dates card, the answer to "When are my next meetings?" — and **the model is
-never shown the word.** That is the whole design, and it is why this needed no
-routing measurement: a routing change is a change to what the model reads, and
-nothing the model reads moves.
+dates card, the answer to "When are my next meetings?" — and **no tool ever
+shows the model the word.** That is why #267 needed no routing measurement: a
+routing change is a change to what the model reads, and nothing the model read
+moved.
+
+**The model is told once, since #1041** (Russell, 2026-11-25), because what it
+writes in its own words said "class" to a club's teacher. In a club its
+instructions end with `AssistWording.instructionsSayMeeting`
+(`AssistAgent.systemPrompt(course:section:noun:)`), and the warm-up request
+sends the same instructions, so the first turn does not read them twice. In a
+course whose pages are classes nothing is added, byte for byte
+(`AssistUndoIsEditUndoTests.testTheModelFacingBytesAreUnchanged`), so the
+routing measurements stand for it. How the line moves routing in a CLUB is not
+measured: a small model can read an extra clause as new signal, so it is last,
+it speaks only of what is written to the teacher, and it is owed a hand
+measurement with the club phrasings. An outside assistant is told nothing new.
 
 **How the two audiences are kept apart.** `AssistToolOutcome` already had
 them: `detail` goes to the model (and is the only thing `--mcp-stdio` returns

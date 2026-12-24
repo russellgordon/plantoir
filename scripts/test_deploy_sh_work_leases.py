@@ -9,8 +9,8 @@ cases; contracts/file-formats.json -> workLease the shape. This file:
   * runs the REAL deploy.sh, copied into a scratch working folder, deploying
     to a folder with a stand-in preview.sh that copies out the activity
     folder at the moment the deploy's own build runs, for every case that
-    deploys (what PLANTOIR_LEASES_HELD_BY says decides whether it holds a
-    lease);
+    deploys (it holds its leases whoever started it, #962; what
+    PLANTOIR_LEASES_HELD_BY says decides only the two trail lines);
   * checks the six lines against what the process table says of the bash
     that wrote them (its name, its start in whole seconds);
   * checks the leases are given back on the ways out a trap can see (a
@@ -19,7 +19,8 @@ cases; contracts/file-formats.json -> workLease the shape. This file:
     process that is gone;
   * checks the two trail lines (activityTrail.mustRecord "task started" and
     "task finished", their launcher lines): written by a run that took the
-    leases, once each, and never by one the app started;
+    leases, once each, and never by one the app started, unless the app has
+    ended by the time the leases are given back: then the second alone;
   * checks the start is read in UTC, with a fixed clock in the hour the
     clocks go back, and that a start that cannot be read means no lease;
   * checks a course code it cannot find is refused before any lease or trail
@@ -199,6 +200,17 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
                                 timeout=180, env=self._environment(held_by))
         return result
 
+    def _deploy_while_its_app_is_ended(self, stand_in_app):
+        """The process the variable names is running when deploy.sh takes its
+        leases, and is ended while the deploy's own build waits for `go`."""
+        process = self._start_and_wait_for_the_build(new_group=True, held_by=str(stand_in_app.pid))
+        self.assertIsNone(stand_in_app.poll(), "still running when the leases were taken")
+        stand_in_app.kill()
+        stand_in_app.wait(timeout=30)
+        (self.folder / "go").write_text("", encoding="utf-8")
+        process.wait(timeout=180)
+        return subprocess.CompletedProcess(process.args, process.returncode, b"", b"")
+
     def _seen(self):
         seen = self.folder / "seen"
         if not seen.exists():
@@ -221,6 +233,11 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
             "gone": str(_a_process_id_nobody_has()),
             "notANumber": "the app",
         }
+        # The stand-in build ends this one while the deploy works.
+        stand_in_app = subprocess.Popen(["/bin/sleep", "600"])
+        self.addCleanup(stand_in_app.wait)
+        self.addCleanup(stand_in_app.kill)
+        held["endsDuringTheDeploy"] = str(stand_in_app.pid)
         held_line, let_go_line = _the_trail_lines()
         for case in _the_rule()["cases"]:
             if case["arguments"][0] != "--to-folder" or "start" in case or "course" in case:
@@ -233,7 +250,10 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
                 # Each run builds: the edit is made again after the last build.
                 with open(self.course / "notes" / "day-1.md", "a", encoding="utf-8") as handle:
                     handle.write("again\n")
-                result = self._deploy(held[case["heldBy"]])
+                if case["heldBy"] == "endsDuringTheDeploy":
+                    result = self._deploy_while_its_app_is_ended(stand_in_app)
+                else:
+                    result = self._deploy(held[case["heldBy"]])
                 self.assertEqual(result.returncode, 0, result.stdout.decode("utf-8", "replace"))
                 self.assertTrue((self.folder / "building").exists(), "the deploy's own build ran")
                 self.assertEqual(self._kinds_seen(), sorted(case["expect"]))
@@ -243,7 +263,9 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
                 for line in self._trail():
                     if "outside Plantoir" in line:
                         ours.append(line)
-                if case["expect"]:
+                if case.get("linesOnTheTrail") == "secondOnly":
+                    self.assertEqual(ours, [let_go_line], "its app ended, so only it can say the section is free")
+                elif case["expect"] and case.get("linesOnTheTrail", True):
                     self.assertEqual(ours, [held_line, let_go_line], "once each, in order")
                 else:
                     self.assertEqual(ours, [], "a deploy the app started writes neither line")
@@ -381,12 +403,12 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
             self.assertEqual(self._seen(), {}, typed)
             self.assertFalse((self.tmp / "published").exists(), typed)
 
-    def _start_and_wait_for_the_build(self, new_group: bool):
-        for leftover in (self.folder / "go", self.folder / "stand-in-pid"):
+    def _start_and_wait_for_the_build(self, new_group: bool, held_by=None):
+        for leftover in (self.folder / "go", self.folder / "stand-in-pid", self.folder / "building"):
             if leftover.exists():
                 leftover.unlink()
         process = subprocess.Popen(self._command(), cwd=str(self.folder), stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, env=self._environment(None),
+                                   stderr=subprocess.DEVNULL, env=self._environment(held_by),
                                    start_new_session=new_group)
         deadline = time.monotonic() + 60
         while not (self.folder / "building").exists():
@@ -459,8 +481,7 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
     def test_the_call_is_guarded_and_after_the_guard(self):
         text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
         outer = 'if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" ]]; then\n'
-        call = ('  if this_run_takes_work_leases "${PLANTOIR_LEASES_HELD_BY:-}"; then\n'
-                '    take_the_work_leases "$COURSE_CODE" "$SECTION_NUM"\n')
+        call = '  take_the_work_leases "$COURSE_CODE" "$SECTION_NUM" "${PLANTOIR_LEASES_HELD_BY:-}"\n'
         self.assertEqual(text.count(call), 1)
         self.assertEqual(text.count('take_the_work_leases "'), 1)
         # The call sits inside the outer condition, with only the refusal of
@@ -470,6 +491,9 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
         self.assertNotIn("\nfi\n", between)
         self.assertIn("refuse_a_course_folder_not_found\n", between)
         self.assertNotIn("take_", between)
+        # Whatever the variable says (#962): nothing but the refusal's own
+        # condition stands before the call.
+        self.assertTrue(between.endswith("    refuse_a_course_folder_not_found\n  fi\n"), between[-200:])
         guard = 'refuse_while_this_section_deploys "$COURSE_CODE" "$SECTION_NUM" deploy\n'
         self.assertLess(text.index(guard), text.index(call))
         self.assertIn('    --reset-token|--logout)\n      RESET_TOKEN="true" ;;\n', text)
@@ -485,7 +509,7 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
             if case.get("course") == "notFound":
                 empty[-1] = "course not found"
         self.assertEqual(sorted(empty), ["--logout", "--plans", "--reset-token", "course not found",
-                                         "running", "unreadable start"])
+                                         "unreadable start"])
 
     def test_every_later_exit_trap_gives_them_back(self):
         """A later `trap … EXIT` replaces an earlier one, so every EXIT trap

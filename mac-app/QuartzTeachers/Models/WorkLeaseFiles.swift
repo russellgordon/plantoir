@@ -500,21 +500,31 @@ nonisolated enum WorkLeaseFiles {
         return formatter.date(from: String(text.prefix(19)))
     }
 
+    /// Whether a lease's holder was started by this process, directly or
+    /// through another process it started (`ProcessLiveness.descends`).
+    static func isStarted(_ holder: Int32, by owner: Int32) -> Bool {
+        return ProcessLiveness.descends(holder, from: owner)
+    }
+
     /// The leases OTHER live processes hold on a course.
     ///
     /// This process's own are left out — a process is never in its own way;
     /// the in-process rules (`CourseActivity`, `PreviewLeases`) decide that —
-    /// and so is any lease whose owner `ProcessLiveness` says is gone.
+    /// and so are those of the launchers it started (#962), and any lease
+    /// whose owner `ProcessLiveness` says is gone. A launcher left running by
+    /// a Plantoir that was ended is nobody's child, so its leases count.
     /// Unreadable files and names that are not leases are ignored.
     static func heldElsewhere(
         courseCode: String,
         coursesDirectory: URL,
         ownPID: Int32 = getpid(),
-        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive
+        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive,
+        isStartedBy: (Int32, Int32) -> Bool = WorkLeaseFiles.isStarted(_:by:)
     ) -> [Holding] {
         var holdings: [Holding] = []
         let held: [(course: String, holding: Holding)] = WorkLeaseFiles.everyLeaseHeldElsewhere(
-            coursesDirectory: coursesDirectory, ownPID: ownPID, ownerIsAlive: ownerIsAlive
+            coursesDirectory: coursesDirectory, ownPID: ownPID, ownerIsAlive: ownerIsAlive,
+            isStartedBy: isStartedBy
         )
         for entry in held where entry.course.lowercased() == courseCode.lowercased() {
             holdings.append(entry.holding)
@@ -528,7 +538,8 @@ nonisolated enum WorkLeaseFiles {
     static func everyLeaseHeldElsewhere(
         coursesDirectory: URL,
         ownPID: Int32 = getpid(),
-        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive
+        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive,
+        isStartedBy: (Int32, Int32) -> Bool = WorkLeaseFiles.isStarted(_:by:)
     ) -> [(course: String, holding: Holding)] {
         var held: [(course: String, holding: Holding)] = []
         let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectory)
@@ -561,6 +572,12 @@ nonisolated enum WorkLeaseFiles {
                 continue
             }
             if !ownerIsAlive(parsed.pid, judgedName, facts.start) {
+                continue
+            }
+            // The launcher this process started (#962): deploy.sh takes a
+            // build and a publish lease of its own whoever starts it, and
+            // this process already holds both for the same deploy.
+            if isStartedBy(parsed.pid, ownPID) {
                 continue
             }
             held.append((

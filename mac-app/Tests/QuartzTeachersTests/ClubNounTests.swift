@@ -87,6 +87,46 @@ final class ClubNounTests: XCTestCase {
         }
     }
 
+    // MARK: - What the model is told once (#1041)
+
+    /// A club's instructions are a class course's with the contract's one
+    /// line after them, and a class course's say nothing about meetings.
+    func testAClubsInstructionsSayMeetingAndAClassCoursesAreUnchanged() throws {
+        let wording: [String: Any] = try XCTUnwrap(AssistContract.wording()["wording"] as? [String: Any])
+        let line: String = try XCTUnwrap(wording["instructionsSayMeeting"] as? String)
+        let ordinary: String = AssistAgent.systemPrompt(course: "ICS3U", section: 1)
+        XCTAssertEqual(AssistAgent.systemPrompt(course: "ICS3U", section: 1, noun: .class), ordinary)
+        XCTAssertFalse(ordinary.contains("meeting"), ordinary)
+        XCTAssertEqual(AssistAgent.systemPrompt(course: "ICS3U", section: 1, noun: .meeting), ordinary + "\n" + line)
+    }
+
+    /// The conversation the window opens on a club starts with those
+    /// instructions, and so does the request that warms the assistant up:
+    /// if the two differed, the first turn would pay for reading them twice.
+    func testTheConversationAndItsWarmUpAreBothToldTheNoun() throws {
+        let club = try makeClub(noun: .meeting)
+        defer { try? FileManager.default.removeItem(at: club.root) }
+        let session: AssistSession = AssistSession(courseCode: "ICS3U", sectionNumber: 1, workingFolder: club.root)
+        XCTAssertEqual(session.classNoun, .meeting)
+
+        let agent: AssistAgent = AssistAgent(
+            courseCode: "ICS3U", sectionNumber: 1,
+            client: AssistModelClient(baseURL: URL(fileURLWithPath: "/")),
+            tools: club.runner, planMode: AssistPlanMode(tier: .small, settings: AppSettings(store: TestDefaults.makeStore())), noun: session.classNoun
+        )
+        XCTAssertEqual(
+            agent.messages.first?.content,
+            AssistAgent.systemPrompt(course: "ICS3U", section: 1, noun: .meeting)
+        )
+        let source: String = try String(
+            contentsOf: ActivityTrailWiringTests.productSourceFolderURL()
+                .appendingPathComponent("Models/Assist/AssistSession.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("systemPrompt(course: courseCode, section: sectionNumber, noun: classNoun)"), "the warm-up")
+        XCTAssertTrue(source.contains("            noun: classNoun\n        )\n        self.agent = agent"), "the conversation")
+    }
+
     /// An unpublish that stops at a linked meeting (#201) names it on the
     /// card as "a meeting of its own", and tells the model "a class of its
     /// own" — the reason is decided when the plan is made and put into words

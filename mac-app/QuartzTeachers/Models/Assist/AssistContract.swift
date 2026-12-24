@@ -554,7 +554,9 @@ enum AssistContract {
             // named, the page's shape ("Unit 3, Day 4" against "Week 5"), so
             // the difference between the two keys is the noun and nothing else.
             // None of the twins is ever part of what a model reads; see
-            // documentation/10-local-ai-assistant.md.
+            // documentation/10-local-ai-assistant.md. The one line a model
+            // does read is the last of its instructions in a club (#1041).
+            "instructionsSayMeeting": AssistWording.instructionsSayMeeting,
             "otherClassesWouldMoveAndLinksFollowForAMeeting": AssistWording.otherClassesWouldMove(
                 moving: 2, renaming: 1, noun: .meeting
             ),
@@ -1103,6 +1105,7 @@ enum AssistContract {
     /// tests fail on a class key that is on neither list.
     static let wordingThatStaysClass: [String: String] = [
         "howITeachDraftingBrief": "read only by the model: it is appended to a tool result's detail",
+        "instructionsSayMeeting": "read only by the model, in a club: the line that tells it to say meeting",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
             + "before arguments; the model asks again in a narrower way",
         "menuAddClassGreyedRenameHoldsANewUnit": "about a new unit: a club numbers its pages without units",

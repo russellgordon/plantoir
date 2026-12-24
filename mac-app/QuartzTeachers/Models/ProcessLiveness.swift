@@ -71,7 +71,31 @@ nonisolated enum ProcessLiveness {
         case found(name: String, isZombie: Bool, startTime: String)
     }
 
+    /// Who started a process, and when it started itself (#962).
+    struct Parentage: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let parent: Int32
+        let seconds: Int
+        let microseconds: Int
+
+        // MARK: - Functions
+
+        /// Whether this process started later than the other one did.
+        func startedAfter(_ other: Parentage) -> Bool {
+            if seconds != other.seconds {
+                return seconds > other.seconds
+            }
+            return microseconds > other.microseconds
+        }
+    }
+
     // MARK: - Stored properties
+
+    /// How many parents `descends` asks about before it gives up. The app's
+    /// deploy.sh is one or two below it; the bound only keeps the walk finite.
+    static let longestDescent: Int = 32
 
     /// How many characters of its name the system keeps for a process
     /// (`MAXCOMLEN`). "plantoir-mcp" is 12, so nothing of ours is cut off,
@@ -252,6 +276,68 @@ nonisolated enum ProcessLiveness {
             seconds: Int(started.tv_sec), microseconds: Int(started.tv_usec)
         )
         return .found(name: name, isZombie: isZombie, startTime: startTime)
+    }
+
+    /// The process that started this one, and when this one started, or nil
+    /// when the table has no such process or cannot be asked.
+    static func parentage(ofProcess pid: Int32) -> Parentage? {
+        var information: kinfo_proc = kinfo_proc()
+        var size: Int = MemoryLayout<kinfo_proc>.stride
+        var request: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        let result: Int32 = sysctl(&request, UInt32(request.count), &information, &size, nil, 0)
+        if result != 0 || size == 0 {
+            return nil
+        }
+        let started: timeval = information.kp_proc.p_starttime
+        return Parentage(
+            parent: information.kp_eproc.e_ppid,
+            seconds: Int(started.tv_sec),
+            microseconds: Int(started.tv_usec)
+        )
+    }
+
+    /// Whether `ancestor` started this process, or started the process that
+    /// did, and so on up (#962). It is how a program tells the lease of a
+    /// launcher it started from a stranger's: `contracts/shared-rules.json` →
+    /// `workLeases.ownDescendants`.
+    ///
+    /// A process whose parent has ended belongs to launchd (id 1) from then
+    /// on, so a launcher left behind by a Plantoir that was ended stops being
+    /// anybody's descendant with no step of its own. A parent that started
+    /// AFTER its child is not the parent: the id was handed on between the
+    /// two questions. Anything the table does not answer is a stranger.
+    static func descends(
+        _ pid: Int32,
+        from ancestor: Int32,
+        parentageOf: (Int32) -> Parentage? = ProcessLiveness.parentage(ofProcess:)
+    ) -> Bool {
+        // 0 is the kernel and 1 is launchd: everything descends from them,
+        // and neither is a program that holds a lease.
+        if ancestor <= 1 || pid == ancestor {
+            return false
+        }
+        var current: Int32 = pid
+        var steps: Int = 0
+        while steps < longestDescent {
+            guard let child = parentageOf(current) else {
+                return false
+            }
+            if child.parent <= 1 {
+                return false
+            }
+            guard let parent = parentageOf(child.parent) else {
+                return false
+            }
+            if parent.startedAfter(child) {
+                return false
+            }
+            if child.parent == ancestor {
+                return true
+            }
+            current = child.parent
+            steps += 1
+        }
+        return false
     }
 
     /// When a process started, as a lease writes it — or nil when there is

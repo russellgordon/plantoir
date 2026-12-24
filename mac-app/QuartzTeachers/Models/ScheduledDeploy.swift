@@ -2653,8 +2653,10 @@ enum ScheduledDeploy {
     /// meant: their new deploy goes out once the old one has.
     ///
     /// Its own loop rather than one more holder in `waitForTheCourse`: that
-    /// wait reads work leases, and a leftover run's leases name the app that
-    /// was ended, so they read as stale — the whole fault.
+    /// wait reads work leases, and the leases of the app that was ended read
+    /// as stale. A leftover run holds live ones of its own only while its
+    /// `deploy.sh` runs (#962), not while it builds. This wait comes first
+    /// and is the longer one, so those leases never cut it short.
     nonisolated static func waitForTheEarlierDeploy(
         script: String,
         now: () -> Date = { return Date() },

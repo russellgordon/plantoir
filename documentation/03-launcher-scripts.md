@@ -2665,33 +2665,42 @@ finished" → `launcherLineWhenItLetsItsSectionGo`; course code and section
 only). A forgotten Terminal window sitting at one of `deploy.sh`'s questions
 now greys that section until it is closed, and "Deploy was grey all
 afternoon" needs a line to start from (CLAUDE.md rule 5, the review's I2). A
-deploy the app started takes no lease and so writes neither line, so nothing
-is written twice; `kill -9` writes no second line, and its lease reads as gone
+deploy the app started writes neither line, so nothing is written twice: the
+app sets `PLANTOIR_LEASES_HELD_BY` to its own id on every launcher it starts
+(`HelperPrograms.environment`), and each line is left out while that process
+is running. When it has ended by the time the leases are given back, the second
+line is written alone (#962): that run was greying the section, and the app's
+own "started deploy.sh" line will never have a finish. `kill -9` writes no second line, and its lease reads as gone
 at once.
 
 **When it takes none.** For `--reset-token` and `--logout` (nothing is
-deployed), for `--plans` (course-wide sharing, left as it was), and when
-`PLANTOIR_LEASES_HELD_BY` names a process that is running. The app sets that
-variable to its own id on every launcher it starts
-(`HelperPrograms.environment`), because each door of the app that runs
-`deploy.sh` (the window, the in-app assistant, `--mcp-stdio`, a deploy set for
-later) already holds both leases, and a second pair under the child's id would
-be a stranger's to the app: its window would grey its own other sections in
-another program's words.
+deployed) and for `--plans` (course-wide sharing, left as it was).
 
-**A leftover scheduled run is covered only in part.** The variable is read
-once, when `deploy.sh` starts. A leftover run (#439) is one whose app was
-ended while its script carried on, and that usually happens while `deploy.sh`
-is already running, since a scheduled run spends most of its time there. Such
-a `deploy.sh` saw a live app at its start and holds no lease for the rest of
-its run: measured by the #829 implementation review, the holder alive at the
-start and killed during the deploy's build, leases held `[]`. Only a
-`deploy.sh` that STARTS after its app has gone (the deploy leg after the app
-was ended during the build leg) takes its own. The rest err the old way:
-Deploy stays pressable and the guard refuses in words. Closing it for real
-means the app counting a lease whose holder descends from it as its own (the
-process table gives each process's parent), so the child could always take
-its leases; that is a follow-up issue, not this piece.
+**Whoever starts it, and whose lease it is (#962).** Until #962 a `deploy.sh`
+the app started took none, because each door of the app that runs it (the
+window, the in-app assistant, `--mcp-stdio`, a deploy set for later) already
+holds both leases, and a second pair under the child's id would have been a
+stranger's to the app. The answer was read once, when `deploy.sh` started. A
+leftover run (#439) is one whose app was ended while its script carried on,
+usually while `deploy.sh` was already running, so it held no lease for the
+rest of its run (measured by the #829 implementation review: the holder killed
+during the deploy's build, leases held `[]`), and Deploy stayed pressable.
+
+Now `deploy.sh` always takes them, and the app asks the process table whose
+child a holder is, at the moment it reads the leases
+(`ProcessLiveness.descends`, `workLeases.ownDescendants`): a lease whose holder
+this program started, directly or through a script it started, is its own. When
+the app is ended, macOS hands its launcher to launchd at once, so the launcher
+is nobody's child, and its leases grey Deploy with nothing for the script or
+the next Plantoir to do. That holds once `deploy.sh` is running. A scheduled
+run builds first (`preview.sh --build-only`), which takes no lease, so when the
+app is ended during that build Deploy can be pressed until `deploy.sh` starts,
+and the press is refused in words, as before. A parent that started after its child is not its
+parent (the id was handed on); macOS cannot show one, Windows can. The rule
+sits in `WorkLeaseFiles.everyLeaseHeldElsewhere`, the one reader, so the Deploy
+button, the declines, a scheduled deploy's wait and the update gate all follow
+it. Another copy of Plantoir reading the folder counts both pairs as another
+program's, which they are.
 
 **Given back on every way out a trap sees.** A later `trap … EXIT` replaces an
 earlier one, so the two EXIT traps set after the leases (the getting-ready
@@ -2719,11 +2728,9 @@ kernel's `p_starttime.tv_sec` 20 of 20.
 **Rejected.** Line 4 left empty (judged on the name alone, an id handed to any
 other `bash` would grey Deploy for that process's life); reading the
 microseconds with perl or osascript (not a launcher's tools, and no host
-Python on a teacher's Mac); the child taking leases beside the app's and the
-app telling its own child's from a stranger's (it does not know its children's
-ids at the moment it reads the folder, for the scheduled wrapper's legs; the
-review found the process table can answer that through each holder's parent,
-which is the follow-up above);
+Python on a teacher's Mac); deciding from
+the variable whether to take the leases (#829's first build; the app it names
+can end later);
 leases from `preview.sh --build-only` typed in Terminal too (not #829's case;
 the guard still refuses it in words). Known limits: the moment is to the
 second, so an app lease taken later in the same second reads the Terminal
