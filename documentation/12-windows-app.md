@@ -3095,7 +3095,7 @@ Two of the 19 are not the mac's requests:
 | #921 | 9 | `ActivityTrailEvents`: the four `deploy token …` events and `Cloudflare token end date learned`; `MachineWordUsedIn`: `deployTokens.words.problemCouldNotSave`; `CredentialRequestsSaidDifferently`: `cloudflareToken` (the TTL step now promises an end date in Settings and a warning, which Windows does not show yet); `FailureExplanationCases`: the two #696 refusals |
 | #936 | 8 | `ActivityTrailEvents`: `files for the site downloaded`, `… could not be downloaded`; `FailureExplanationCases`: the five PhET stops; `SectionProblemKinds`: `phetSimulationsNotReady` |
 | #899 | 2 | `ActivityTrailEvents`: `undo could not record a step`, `undo rolled back` (as #949 asks: the owner is the whole of Undo, of which #949 is the first Windows piece) |
-| #920 | 3 | `CredentialRequestsSaidDifferently`: `teacherSurname`, `siteName`, `siteNameConflict` (the invented sample names) |
+| #920 | 3 | `CredentialRequestsSaidDifferently`: `teacherSurname`, `siteName`, `siteNameConflict` (the invented sample names); released 2026-12-24 |
 | #927 | 35 | `SubjectMenuItemsUnderAnOlderName`: `addClass`, said here as `addNextClass`; `AssistWordingKeys`: the 34 Add Class… sentences |
 | #946 | 1 | `AgentGuidanceWordsSaidDifferently`: `askFound` (it names GitHub Copilot) |
 
@@ -3135,16 +3135,15 @@ Classes ▸ Add Class… replaced Add Next Class).
   by key). A held sentence must still differ, it is still checked for the
   machinery, and the count met must equal the entries.
 
-**Fixed in test code only, small and certain (#920 items 3 and 5).**
-`WizardSkeletonToggleTests` and `ClubWizardTests` read a case without
-`usesLCSTerminology` as the switch off, which is what the contract now means
-(there is no switch). A case that still carries the key is read as before.
-The toggle's floor is 15 cases (`contracts/README.md`'s census), and the
-school's list is compared only while the contract carries one: it has
-`factory` alone now. Every case's outcome is still compared exactly, and all
-15 pass with this app's switch off. `PreviewAppearanceTests.TheCloudflareMarkersExamplesAreRead`
-expects the marker example's new invented project name. No product code
-changed.
+**#920, built 2026-12-24.** The switch stays, as "Use Grove-specific
+terminology" (`WizardWording.TerminologySwitchLabel`), with no caption; turned
+while "This is a club" is on, it leaves the club without a curriculum folder
+(`ClubFill.SharedFoldersAfterTheTerminologySwitch`). Both colour pickers list
+Grove Colours once (`ColourSchemeCatalog.SchemesToList`, `RowsFor`), and a
+stored id in no entry is shown as no choice. The surname and website-address
+sheets carry the invented sample names, so no request is held for #920.
+`TerminologyTests`, `ColourSchemePickerTests`, `WizardSkeletonToggleTests`
+(all 17 cases) and `ClubWizardTests` pin it.
 
 **A defect, not held: the redactor (#941).** `LogRedactorTests` is red. Two
 of its tests fail: `LogRedactor_AllContractCases_Pass` (24 of the 50
@@ -3243,7 +3242,7 @@ has one since #955), and the trail lines `deploy.sh` writes beside `task started
 **Unrun rather than red**, read by key with no Windows reader yet:
 `activityTrail.lineShape.placeCases` (#946), `subjectMenus.addClassSheet` and
 `class-planning.json` → `duplicatingAsTheNextClass` (#927),
-`colourSchemePicker` (#920), `deployTokens` (#921), `keptDownloads`,
+`deployTokens` (#921), `keptDownloads`,
 `phetFences` and `buildOutputLocation.keptDownloadsSurviveTheSweep` (#936),
 `videoEmbeds` (#939), `quittingWhileWorkIsUnderWay.previewBuildRecord` (#928),
 `undo` and `undo-traces.json` (#949), and the `undoListDays` of 61 (#912).
