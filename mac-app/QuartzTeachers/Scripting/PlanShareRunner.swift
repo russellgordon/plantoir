@@ -68,6 +68,16 @@ final class PlanShareRunner {
         return "Sharing the \(PlanSharing.yearLabel(year)) unit plans"
     }
 
+    /// The sheet's own title: the run's name when it ended with an address
+    /// still open (#1087, ruling 187), and what every run has otherwise.
+    var sheetTitle: String {
+        if runner.planStillOpenNotice == nil {
+            return PlanSharingWording.consoleSheetTitle
+        }
+        let title: String = choice == .stop ? PlanSharingWording.stoppingSheetTitle : PlanSharingWording.sharingSheetTitle
+        return title.replacingOccurrences(of: "{year}", with: PlanSharing.yearLabel(year))
+    }
+
     // MARK: - Functions
 
     /// Starts a share. `includeAnswerKeys` is only read by a share without a
@@ -116,6 +126,7 @@ final class PlanShareRunner {
         // and the public-address warning comes after them (#833).
         runner.planShareCourseDirectory = course.directoryURL
         runner.planShareWarns = warns
+        runner.planShareYear = year
         runner.run(scriptNamed: "deploy.sh", arguments: arguments, workingDirectory: folder)
         if !runner.isRunning {
             // The launcher did not start (a missing launcher, the app
@@ -143,13 +154,20 @@ final class PlanShareRunner {
     /// as the bar's button, the two tables first.
     func shareAgain() {
         isAskingAboutNewPassword = false
+        startAgain(.shareAgain)
+    }
+
+    /// Runs a choice for the course and year of the last run: Share Again
+    /// above, and Try Again on the sheet, which asks nothing a second time
+    /// (#1087, ruling 187).
+    func startAgain(_ choice: PlanSharing.Choice) {
         guard let course = lastCourse, let folder = lastFolder else {
             return
         }
         start(
             course: course,
             folder: folder,
-            choice: .shareAgain,
+            choice: choice,
             includeAnswerKeys: lastIncludeAnswerKeys,
             year: year,
             cloudflareAccountID: lastAccountID

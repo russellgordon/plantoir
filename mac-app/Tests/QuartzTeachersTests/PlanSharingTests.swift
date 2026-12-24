@@ -150,6 +150,203 @@ final class PlanSharingTests: XCTestCase {
         }
     }
 
+    static func marker(_ json: String) throws -> PlanSharing.Marker {
+        return try XCTUnwrap(PlanSharing.marker(from: Data(json.utf8), year: 2026))
+    }
+
+    /// The marker of a protected share whose older copy still opened.
+    static let stillOpenMarker: String = """
+        {"address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false,
+         "oldCopies": 1, "newPasswordWaiting": true,
+         "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"]}
+        """
+
+    /// #1087, drawing 14: the banner's words and what its Try Again does.
+    func testTheBannerWaitsThenSaysWhatIsStillOpen() throws {
+        let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
+        let shared: PlanSharing.Marker = try PlanSharingTests.marker(
+            #"{"address": "https://x.pages.dev/", "state": "shared", "asked": "protected", "protected": true}"#
+        )
+        XCTAssertNil(PlanSharing.notice(for: shared, isStoppingNow: false, isEarlierYear: false))
+        XCTAssertEqual(
+            PlanSharing.notice(for: shared, isStoppingNow: true, isEarlierYear: false),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stoppingTitle"]), lines: [try XCTUnwrap(words["stoppingMessage"])],
+                tryAgain: nil, isCaution: false
+            )
+        )
+        let stopping: PlanSharing.Marker = try PlanSharingTests.marker("""
+            {"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false,
+             "stillOpen": ["https://x.pages.dev/"]}
+            """)
+        for isEarlierYear in [false, true] {
+            XCTAssertEqual(
+                PlanSharing.notice(for: stopping, isStoppingNow: false, isEarlierYear: isEarlierYear),
+                PlanSharing.Notice(
+                    title: try XCTUnwrap(words["stopUnconfirmedTitle"]),
+                    lines: [
+                        try XCTUnwrap(words["stopUnconfirmedMessage"]), try XCTUnwrap(words["stopUnconfirmedAdvice"]),
+                    ],
+                    tryAgain: .stop, isCaution: true
+                )
+            )
+        }
+        XCTAssertEqual(
+            PlanSharing.notice(
+                for: try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker),
+                isStoppingNow: false, isEarlierYear: false
+            ),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stillOpenTitle"]),
+                lines: [try XCTUnwrap(words["stillOpenMessage"]), try XCTUnwrap(words["stillOpenAdvice"])],
+                tryAgain: .shareAgain, isCaution: true
+            )
+        )
+    }
+
+    /// "But the address still opens" is said only when it was seen open
+    /// (review M3 of #1087): offline, and after a Cancel, Plantoir does not know.
+    func testAStopThatCouldNotBeCheckedNeverSaysTheAddressOpens() throws {
+        let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
+        let notChecked: PlanSharing.Marker = try PlanSharingTests.marker(
+            #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false}"#
+        )
+        XCTAssertEqual(
+            PlanSharing.notice(for: notChecked, isStoppingNow: false, isEarlierYear: false),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stopUnconfirmedTitle"]),
+                lines: [try XCTUnwrap(words["stopNotCheckedMessage"]), try XCTUnwrap(words["stopUnconfirmedAdvice"])],
+                tryAgain: .stop, isCaution: true
+            )
+        )
+    }
+
+    /// No banner names a button it does not have (review M4 of #1087).
+    func testAnEarlierYearsBannerNamesNoTryAgain() throws {
+        let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
+        let notice: PlanSharing.Notice = try XCTUnwrap(PlanSharing.notice(
+            for: try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker),
+            isStoppingNow: false, isEarlierYear: true
+        ))
+        XCTAssertNil(notice.tryAgain)
+        XCTAssertTrue(notice.isCaution)
+        XCTAssertEqual(notice.lines.last, try XCTUnwrap(words["stillOpenAdvice"]))
+        for line in notice.lines {
+            XCTAssertFalse(line.contains(PlanSharingWording.tryAgain), line)
+        }
+    }
+
+    /// A banner hides neither the older copy's line nor the waiting
+    /// password's (review M5 of #1087).
+    func testABannerKeepsTheLinesUnderIt() throws {
+        let marker: PlanSharing.Marker = try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker)
+        XCTAssertEqual(
+            PlanSharing.furtherLines(for: marker, isStoppingNow: false), [.newPasswordNotInUse, .oldCopyStillThere]
+        )
+        XCTAssertEqual(PlanSharing.furtherLines(for: marker, isStoppingNow: true), [])
+        let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
+        XCTAssertNotNil(
+            bar.range(of: "            plainStatusLines(marker)\n        }\n        ForEach(furtherLines(for: marker)"),
+            "the lines are drawn after the banner or the status, whichever is shown"
+        )
+    }
+
+    /// unitPlanning.share.courseRowMark: the warning beside the course.
+    func testEveryCourseRowMarkCase() throws {
+        let jsonByBar: [String: String] = [
+            "stopping": #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "stillOpen": ["https://x.pages.dev/"]}"#,
+            "stopNotChecked": #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open"}"#,
+            "stillOpen": PlanSharingTests.stillOpenMarker,
+            "protected": #"{"address": "https://x.pages.dev/", "state": "shared", "asked": "protected", "protected": true}"#,
+            "unfinished": #"{"address": "https://x.pages.dev/", "state": "sending", "asked": "open"}"#,
+            "open": #"{"address": "https://x.pages.dev/", "state": "shared", "asked": "open"}"#,
+        ]
+        let watcher: PlanShareWatcher = PlanShareWatcher()
+        for (number, testCase) in try PlanSharingTests.cases("courseRowMark").enumerated() {
+            let folder: URL = scratchFolderURL.appendingPathComponent("case\(number)/SNC2D", isDirectory: true)
+            let markers: [String: String] = try XCTUnwrap(testCase["markers"] as? [String: String])
+            for (year, bar) in markers {
+                let markerURL: URL = PlanSharing.markerURL(courseDirectory: folder, year: try XCTUnwrap(Int(year)))
+                try FileManager.default.createDirectory(
+                    at: markerURL.deletingLastPathComponent(), withIntermediateDirectories: true
+                )
+                try XCTUnwrap(jsonByBar[bar]).write(to: markerURL, atomically: true, encoding: .utf8)
+            }
+            let course: Course = Course(
+                code: "SNC2D", directoryURL: folder,
+                configuration: CourseConfiguration(values: ["course_code": "SNC2D"], lastSavedData: Data())
+            )
+            watcher.read(course)
+            var expected: String?
+            if let year = testCase["year"] as? String {
+                expected = PlanSharingWording.courseRowMark.replacingOccurrences(of: "{year}", with: year)
+            }
+            XCTAssertEqual(watcher.courseRowMark(for: course), expected, "\(testCase)")
+        }
+    }
+
+    func testTheCourseRowWearsTheSectionRowsWarning() throws {
+        let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
+        XCTAssertTrue(sidebar.contains("plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course)"))
+        XCTAssertTrue(sidebar.contains("""
+                            SectionRowWarningBadge()
+                                .help(plansStillOpen)
+                                .accessibilityLabel(Text(plansStillOpen))
+        """))
+    }
+
+    /// unitPlanning.share.stillOpenSheet: the notice's own words, and
+    /// nothing for a run that failed some other way.
+    func testTheSheetSaysTheNoticeAndNotThatSomethingWentWrong() throws {
+        let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
+        let stopping: PlanSharing.Marker = try PlanSharingTests.marker(
+            #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "stillOpen": ["https://x.pages.dev/"]}"#
+        )
+        let afterAStop: PlanSharing.Notice = try XCTUnwrap(PlanSharing.sheetNotice(for: stopping))
+        XCTAssertEqual(afterAStop.title, words["stopUnconfirmedTitle"])
+        XCTAssertEqual(afterAStop.lines, [
+            try XCTUnwrap(words["stopUnconfirmedMessage"]), try XCTUnwrap(words["keepsChecking"]),
+        ])
+        XCTAssertEqual(afterAStop.tryAgain, .stop)
+        let afterAPassword: PlanSharing.Notice = try XCTUnwrap(
+            PlanSharing.sheetNotice(for: try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker))
+        )
+        XCTAssertEqual(afterAPassword.lines, [
+            try XCTUnwrap(words["stillOpenMessage"]), try XCTUnwrap(words["stillOpenAdvice"]),
+        ])
+        XCTAssertEqual(afterAPassword.tryAgain, .shareAgain)
+
+        XCTAssertTrue(PlanSharing.saysAnAddressMayBeOpen(in: "PLANTOIR_PLAN_STOPPED: SNC2D 2026 https://x.pages.dev/ unconfirmed\n"))
+        XCTAssertTrue(PlanSharing.saysAnAddressMayBeOpen(in: "PLANTOIR_PLAN_REFUSED: SNC2D stillOpenWithoutPassword\n"))
+        for other in ["PLANTOIR_PLAN_STOPPED: SNC2D 2026 https://x.pages.dev/ failed", "PLANTOIR_PLAN_REFUSED: SNC2D cloudflareSaidNo", "unconfirmed"] {
+            XCTAssertFalse(PlanSharing.saysAnAddressMayBeOpen(in: other), other)
+        }
+    }
+
+    /// The sheet's title and buttons for that ending, and only then.
+    func testTheSheetIsNamedForTheRunOnlyWhenAnAddressIsStillOpen() throws {
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        planRunner.year = 2026
+        planRunner.choice = .stop
+        XCTAssertEqual(planRunner.sheetTitle, PlanSharingWording.consoleSheetTitle)
+        planRunner.runner.planStillOpenNotice = PlanSharing.sheetNotice(
+            for: try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker)
+        )
+        XCTAssertEqual(planRunner.sheetTitle, "Stopping Sharing the 2026-27 Unit Plans")
+        planRunner.choice = .shareAgain
+        XCTAssertEqual(planRunner.sheetTitle, "Sharing the 2026-27 Unit Plans")
+        let sheet: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareConsoleSheet.swift")
+        XCTAssertTrue(sheet.contains("planRunner.startAgain(choice)"))
+        XCTAssertTrue(sheet.contains(".keyboardShortcut(.cancelAction)"))
+    }
+
+    /// Every reason `share_plan.py` can print reaches the trail.
+    func testAStillOpenShareIsOnTheTrail() {
+        let lines = PlanShareReport.lines(in: "PLANTOIR_PLAN_REFUSED: SNC2D stillOpenWithoutPassword\n")
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines.first?.event, .unitPlanShareRefused)
+    }
+
     func testTheInterruptionCasesNameOnlyBarsTheBarKnows() throws {
         for testCase in try PlanSharingTests.cases("interruptionCases") {
             let bar: String = try XCTUnwrap(testCase["bar"] as? String)
@@ -352,6 +549,37 @@ final class PlanSharingTests: XCTestCase {
                        "  spaced password  ")
         XCTAssertEqual(CredentialRequestSheet.answerToSend("  abc  ", for: CredentialRequest.cloudflareToken), "abc")
         XCTAssertEqual(CredentialRequestSheet.answerToSend(" science ", for: CredentialRequest.unitPlanUsername), "science")
+    }
+
+    /// #922, drawing 8: a password that cannot be used is said at once, and
+    /// Continue waits.
+    func testEveryPasswordCheckCase() throws {
+        let credential: [String: Any] = try XCTUnwrap(try PlanSharingTests.share()["credential"] as? [String: Any])
+        let check: [String: Any] = try XCTUnwrap(credential["passwordCheck"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(check["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 15)
+        for testCase in cases {
+            let typed: String = try XCTUnwrap(testCase["typed"] as? String)
+            XCTAssertEqual(PlanPasswordCheck.problem(in: typed)?.rawValue, testCase["problem"] as? String, "\(testCase)")
+            XCTAssertEqual(
+                CredentialRequestSheet.canSend(typed, for: CredentialRequest.unitPlanPassword),
+                testCase["canContinue"] as? Bool,
+                "\(testCase)"
+            )
+        }
+        let words: [String: [String]] = try XCTUnwrap(check["words"] as? [String: [String]])
+        XCTAssertEqual(words.count, 3)
+        for (name, paragraphs) in words {
+            let problem: PlanPasswordCheck.Problem = try XCTUnwrap(PlanPasswordCheck.Problem(rawValue: name), name)
+            XCTAssertEqual(PlanPasswordCheck.words(for: problem), paragraphs)
+        }
+    }
+
+    func testOnlyAPlansPasswordIsCheckedAsItIsTyped() {
+        XCTAssertTrue(CredentialRequestSheet.canSend("abc", for: CredentialRequest.cloudflareToken))
+        XCTAssertTrue(CredentialRequestSheet.canSend("sci", for: CredentialRequest.unitPlanUsername))
+        XCTAssertFalse(CredentialRequestSheet.canSend("  ", for: CredentialRequest.cloudflareToken))
+        XCTAssertFalse(CredentialRequestSheet.canSend("abc", for: CredentialRequest.unitPlanPassword))
     }
 
     func testThePlansQuestionsAreTheirOwnRequests() {

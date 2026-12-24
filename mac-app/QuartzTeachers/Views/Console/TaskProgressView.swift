@@ -23,6 +23,12 @@ struct TaskProgressView: View {
     /// link instead; a single-destination deploy (the overwhelming
     /// majority) never sets this and looks exactly as it always has.
     let hidesSiteLink: Bool
+
+    /// What a share of unit plans says when it ended with their address
+    /// still open, in place of "Something went wrong" (#1087, ruling 187);
+    /// nil for every other task and every other ending.
+    let stillOpenNotice: PlanSharing.Notice?
+
     /// Every leg of a multi-destination deploy, in order — used TWICE:
     /// rendered as `DeployDestinationLinks` in place of the single-leg link
     /// section (right where `hidesSiteLink` skips it), and passed through
@@ -89,6 +95,7 @@ struct TaskProgressView: View {
         stopQuestion: StopQuestion? = nil,
         settings: AppSettings = AppSettings.shared,
         hidesSiteLink: Bool = false,
+        stillOpenNotice: PlanSharing.Notice? = nil,
         allLegs: [MultiDestinationDeployRunner.Leg]? = nil,
         onCancel: (() -> Void)? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
@@ -103,6 +110,7 @@ struct TaskProgressView: View {
         self.settings = settings
         self._asking = State(initialValue: StopQuestionAsking(question: stopQuestion, settings: settings))
         self.hidesSiteLink = hidesSiteLink
+        self.stillOpenNotice = stillOpenNotice
         self.allLegs = allLegs
         self.onCancel = onCancel
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
@@ -349,6 +357,15 @@ struct TaskProgressView: View {
         refreshTracker.lastRefreshAt = date
     }
 
+    /// The accepted sheet of #1087 spells it as a button; everywhere else it
+    /// is as it was.
+    var detailsButtonTitle: String {
+        if stillOpenNotice != nil {
+            return isShowingDetails ? "Hide Details" : "Show Details"
+        }
+        return isShowingDetails ? "Hide details" : "Show details"
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -458,6 +475,8 @@ struct TaskProgressView: View {
                         if hidesSiteLink, let allLegs {
                             DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
                         }
+                    } else if let stillOpenNotice, runner.lastExitCode != nil {
+                        PlanStillOpenSummary(notice: stillOpenNotice)
                     } else if let exitCode = runner.lastExitCode {
                         HStack(spacing: 8) {
                             Text(title)
@@ -596,7 +615,7 @@ struct TaskProgressView: View {
                 HStack(spacing: 4) {
                     Image(systemName: isShowingDetails ? "chevron.down" : "chevron.right")
                         .font(.caption)
-                    Text(isShowingDetails ? "Hide details" : "Show details")
+                    Text(detailsButtonTitle)
                         .font(.callout)
                 }
                 .foregroundStyle(.secondary)
@@ -705,5 +724,35 @@ struct TaskProgressView: View {
                 }
             }
         }
+    }
+}
+
+/// What a share's sheet says when it ended with the plans' address still open
+/// (#1087, ruling 187): the notice's title in bold beside the caution symbol,
+/// then its sentences, a paragraph each.
+struct PlanStillOpenSummary: View {
+
+    // MARK: - Stored properties
+
+    let notice: PlanSharing.Notice
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: StatusColour.warning.symbolName)
+                    .foregroundStyle(StatusColour.warning.style)
+                    // Decorative: the words beside it say it all (#993, D20).
+                    .accessibilityHidden(true)
+                Text(notice.title)
+                    .bold()
+            }
+            ForEach(notice.lines, id: \.self) { (line: String) in
+                Text(line)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planStillOpenSummary")
     }
 }

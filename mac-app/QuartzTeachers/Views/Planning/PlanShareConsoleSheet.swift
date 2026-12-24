@@ -22,21 +22,35 @@ struct PlanShareConsoleSheet: View {
                 // question turned off, they stop the share at once.
                 stopQuestion: .share,
                 hidesSiteLink: true,
+                stillOpenNotice: planRunner.runner.planStillOpenNotice,
                 onCancel: {
                     planRunner.cancel()
                 }
             )
             HStack {
                 Spacer()
-                Button("Done") {
-                    planRunner.isShowingSheet = false
+                if let choice = planRunner.runner.planStillOpenNotice?.tryAgain, !planRunner.runner.isRunning {
+                    Button("Done") {
+                        planRunner.isShowingSheet = false
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("planShareDone")
+                    Button(PlanSharingWording.tryAgain) {
+                        planRunner.startAgain(choice)
+                    }
+                    .defaultButton(isEnabled: true)
+                    .accessibilityIdentifier("planShareSheetTryAgain")
+                } else {
+                    Button("Done") {
+                        planRunner.isShowingSheet = false
+                    }
+                    .defaultButton(isEnabled: !planRunner.runner.isRunning)
+                    .accessibilityIdentifier("planShareDone")
                 }
-                .defaultButton(isEnabled: !planRunner.runner.isRunning)
-                .accessibilityIdentifier("planShareDone")
             }
         }
         .padding([.horizontal, .bottom], 20)
-        .sheetTitle(PlanSharingWording.consoleSheetTitle)
+        .sheetTitle(planRunner.sheetTitle)
         .frame(minWidth: 520, minHeight: 320)
         // After Change Password (#833): the teacher must answer.
         .factsQuestionSheet(isPresented: Binding(

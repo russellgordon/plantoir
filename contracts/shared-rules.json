@@ -1428,7 +1428,7 @@
       },
       {
         "event": "unit plans shared",
-        "carries": "the course, the school year, how many units, with a password or open to anyone with the link, answer keys left out, what a flood would do (protected only, from the marker's failClosed), and that an earlier copy could not be removed; since #833, how many documents went and how many were held back, never a file's name. NEVER the address (its random suffix is a line of defence, and the trail goes into problem reports), a username or a password. Written by the app from share_plan.py's PLANTOIR_PLAN_SHARED: line (PlanShareReport).",
+        "carries": "the course, the school year, how many units, with a password or open to anyone with the link, answer keys left out, what a flood would do (protected only, from the marker's failClosed), and that an earlier copy could not be removed; since #833, how many documents went and how many were held back, never a file's name. NEVER the address (its random suffix is a line of defence, and the trail goes into problem reports), a username or a password. Written by the app from share_plan.py's PLANTOIR_PLAN_SHARED: line (PlanShareReport), and from the year's marker when Plantoir looks again and sees every address ask for the password (unitPlanning.share.lookAgain).",
         "line": "{course} · unit plans for {year} shared to Cloudflare Pages, {units}, {with a password | open to anyone with the link}{, answer keys left out}{, the plans close if flooded | , the plans would open if flooded}{, an earlier copy could not be removed}{, {n} document(s) shared and {m} held back}",
         "why": "#709. A shared plan is something a teacher's colleagues can open from anywhere, and 'my colleague says the plans ask for no password' or 'the answer keys are not there' is answerable only from what the share did. The warning and a changed password are not on the line: the marker does not carry them (a known gap, documentation/09-mac-app.md)."
       },
@@ -1447,7 +1447,7 @@
       },
       {
         "event": "unit plan sharing stopped",
-        "carries": "the course, the school year, and how it ended: deleted, already gone, or failed with the address still working. Never the address.",
+        "carries": "the course, the school year, and how it ended: deleted, already gone, or failed with the address still working. Also written, as already gone, when Plantoir looks again and sees every address of a stopped year closed (unitPlanning.share.lookAgain). Never the address.",
         "line": "{course} · stopped sharing the {year} unit plans ({deleted | already gone | failed, so the address still works | not confirmed, so the address may still work})",
         "why": "#709. 'I stopped sharing and my colleague can still open it' is answerable only if the trail says whether the delete worked."
       },
@@ -43444,7 +43444,7 @@
         "shareButton": "Share"
       },
       "interruptionCases": {
-        "rule": "A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `state` shared and `oldCopies` counted before the deletes; and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
+        "rule": "A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `oldCopies` counted, and the older copies' addresses in `notSeenClosed`, before the deletes: `state` shared for a share without a password, still sending and not protected for one with a password, until every address is seen to be closed (#1087); and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
         "cases": [
           {
             "name": "a first share stopped after its project was made",
@@ -43530,13 +43530,28 @@
             "choice": "shareProtected",
             "point": "duringTheDeletes",
             "marker": {
-              "state": "shared",
-              "protected": true,
+              "state": "sending",
+              "protected": false,
               "address": true,
-              "oldCopies": true
+              "oldCopies": true,
+              "notSeenClosed": true
             },
-            "bar": "protected",
-            "nextShare": "protected, and it deletes the older copy"
+            "bar": "unfinished",
+            "nextShare": "protected, as last asked; it deletes the older copy and looks at every address on the list"
+          },
+          {
+            "name": "a protected share stopped while it waits for the older copy to close",
+            "before": "open",
+            "choice": "shareProtected",
+            "point": "duringTheWait",
+            "marker": {
+              "state": "sending",
+              "protected": false,
+              "address": true,
+              "notSeenClosed": true
+            },
+            "bar": "unfinished",
+            "nextShare": "protected, as last asked; Cloudflare no longer lists the older copy, so it is looked at from the marker's list"
           },
           {
             "name": "Stop Sharing stopped after the delete",
@@ -43548,7 +43563,7 @@
               "protected": false,
               "address": true
             },
-            "bar": "stopping",
+            "bar": "stopNotChecked",
             "nextShare": "Stop Sharing again"
           },
           {
@@ -43582,7 +43597,7 @@
         ]
       },
       "barCases": {
-        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus): no marker, or one with no address, is notShared; state sending is unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); state stopping is stopping (words.stopUnconfirmed, with Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status until a later share deletes the older copy (review M2).",
+        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus): no marker, or one with no address, is notShared; state stopping comes next, and is stopping when `stillOpen` names an address (words.stopUnconfirmedTitle, stopUnconfirmedMessage and stopUnconfirmedAdvice) and stopNotChecked when it does not (the same, with stopNotCheckedMessage in place of stopUnconfirmedMessage: Plantoir does not know), either with Try Again, which is Stop Sharing without asking a second time; a marker that asked for a password and whose `stillOpen` names an address is stillOpen, whatever its state (words.stillOpenTitle, stillOpenMessage and stillOpenAdvice, with Try Again, which is Share Again, and Stop Sharing; #1087); state sending is otherwise unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). An earlier school year has Stop Sharing only, so its stillOpen has no Try Again; its words are the same, and name none. `notSeenClosed` alone changes nothing on the bar. oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status, a banner included, until a later share deletes the older copy (review M2); words.newPasswordNotInUse is shown under a banner too. Neither is shown while a Stop Sharing runs.",
         "cases": [
           {
             "marker": null,
@@ -43612,12 +43627,54 @@
           {
             "marker": {
               "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stillOpen",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stopping",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "unfinished",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
               "state": "stopping",
               "protected": true,
               "asked": "protected",
               "oldCopies": 0
             },
-            "bar": "stopping",
+            "bar": "stopNotChecked",
             "oldCopiesLine": false
           },
           {
@@ -43662,11 +43719,167 @@
             },
             "bar": "protected",
             "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 1,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ],
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stillOpen",
+            "oldCopiesLine": true
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "unfinished",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://x.pages.dev/"
+              ]
+            },
+            "bar": "stopping",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stopNotChecked",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "shared",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "open",
+            "oldCopiesLine": false
           }
         ]
       },
+      "watchedAddresses": {
+        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown.",
+        "inARow": 3,
+        "cases": [
+          { "answer": "200", "mainWithAPassword": "open", "copyWithAPassword": "open", "mainWhenStopping": "open", "copyWhenStopping": "open" },
+          { "answer": "401", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "open", "copyWhenStopping": "open" },
+          { "answer": "404", "mainWithAPassword": "unknown", "copyWithAPassword": "closed", "mainWhenStopping": "unknown", "copyWhenStopping": "closed" },
+          { "answer": "522", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "530", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "nameNotFound", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "nameNotFoundOffline", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "noAnswer", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "403", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "502", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "503", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" }
+        ],
+        "mainAddress": {
+          "rule": "The main address is called closed only after at least `watchedAtLeast` seconds, the last `closedForTheLast` seconds of looks all closed (an unknown answer starts them again, as an open one does) and three in a row; it is given up on at `giveUpAt` seconds, which ends in the \"may still be open\" words. It applies to every Stop Sharing and to a password added where the earlier version did not ask for one. Every address goes on being looked at until all are closed together; a copy that has closed counts as open again only if it opens.",
+          "watchedAtLeast": 60,
+          "closedForTheLast": 30,
+          "giveUpAt": 90,
+          "measured": "2026-12-23, on the real service (#992): after a roll-back the main address gave the version before, already deleted, now and then for up to about 36 s, with up to 24 s of good answers between, in one run of four. Whether a password added and a project deleted do the same has not been measured.",
+          "casesHow": "The main address is asked at 0, 2, 4 … seconds and is closed at every look but those in `openAt` and `unknownAt`. `closedAt` is the second it is called closed; null is given up on.",
+          "cases": [
+            { "name": "closed from the first look", "openAt": [], "unknownAt": [], "closedAt": 60 },
+            { "name": "the version before at 12 s and at 36 s, as measured", "openAt": [12, 36], "unknownAt": [], "closedAt": 68 },
+            { "name": "the version before at 58 s", "openAt": [58], "unknownAt": [], "closedAt": 90 },
+            { "name": "no readable answer at 50 s", "openAt": [], "unknownAt": [50], "closedAt": 82 },
+            { "name": "the version before at 40 s and at 62 s: too late to be sure", "openAt": [40, 62], "unknownAt": [], "closedAt": null }
+          ]
+        },
+        "aNewProject": {
+          "rule": "A new project's copies fail the secure handshake at their own addresses for its first 120 to 135 s (measured), which is unknown, never closed. So while all that is missing is copies that give no readable answer, the wait runs on until the project is `settledAt` seconds old, by the `created_on` Cloudflare gives for it.",
+          "settledAt": 150
+        },
+        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23)."
+      },
+      "lookAgain": {
+        "rule": "While Plantoir is open it looks again at the plans that show a \"may still be open\" or \"still open\" notice (barCases: stopping, stopNotChecked, stillOpen), once as a working folder opens and then `everyMinutes` minutes after each round ends (Russell, 2026-12-23, ruling 187). It is a LOOK only: GET, never an upload, never a delete, nothing changed on a website; and in the year's marker it changes nothing but the notice, and that only once the main address and every address in `notSeenClosed` and `stillOpen` are seen closed together. What an answer means is watchedAddresses.cases, and the same three agreeing answers are asked for: every address at every turn, `turnSeconds` apart, three closed turns in a row, over the main address's minute (watchedAddresses.mainAddress.watchedAtLeast). The first answer that is not closed ends the look, with nothing written, until the next one. nameNotFound is closed only when Cloudflare's service answers about the project in the same turn, which needs the saved token; with no token it is unknown. Closed after a Stop Sharing: the marker is removed, as a Stop Sharing that succeeded removes it, and the tab offers Share Unit Plans. Closed after a password: `stillOpen`, `notSeenClosed` and `provedProtected` go; with `provedProtected` true the marker becomes shared and protected, and without it, it stays sending, so the bar says words.lastShareUnfinished and never that the plans are protected. A saved username and password are left as they are. No look starts, goes on or writes while a deploy or share of that course runs, in this Plantoir or another program, and nothing is written when the marker is no longer byte for byte the one the look began with. Never two rounds at once; a round stops when its window's folder closes.",
+        "everyMinutes": 3,
+        "everyMinutesNote": "Russell, 2026-12-23, ruling 197: the \"every few minutes\" the words say.",
+        "turnSeconds": 2,
+        "trail": "The two lines there are: \"unit plan sharing stopped\" with \"already gone\" when a stopped year is seen closed, and \"unit plans shared\" from the marker when a protected one is. A look that finds nothing to say writes nothing.",
+        "casesHow": "One marker, the year 2026. `main` and `copy` are what the main address and the copy's own answer at each turn, the last repeated, in watchedAddresses' words. `held` is when a share of the course runs: before the look, or from its second turn. `recordChanges`: the marker is rewritten at the second turn, and stays as rewritten. `after` is the marker afterwards: unchanged (byte for byte), removed, protected (state shared, protected true) or unfinished (state sending, protected false), the last two with `stillOpen`, `notSeenClosed` and `provedProtected` gone and every other key as it was. `looks`, when given, is how many addresses were asked.",
+        "cases": [
+          {"name": "stopped plans whose address has closed", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "stillOpen": ["https://x.pages.dev/"]}, "main": ["530"], "after": "removed"},
+          {"name": "stopped plans, a copy's own address closed as well", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "notSeenClosed": ["https://abcd1234.x.pages.dev/"]}, "main": ["522"], "copy": ["404"], "after": "removed"},
+          {"name": "the name is gone and Cloudflare's service answers", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["nameNotFound"], "after": "removed"},
+          {"name": "the name is gone and Cloudflare's service does not answer, or there is no token", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["nameNotFoundOffline"], "after": "unchanged"},
+          {"name": "the address still opens", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "stillOpen": ["https://x.pages.dev/"]}, "main": ["200"], "after": "unchanged"},
+          {"name": "a stopped address that still asks for the password", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "protected", "protected": false, "oldCopies": 0}, "main": ["401"], "after": "unchanged"},
+          {"name": "closed twice, then the plans once more", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530", "530", "200", "530"], "after": "unchanged"},
+          {"name": "closed for half a minute, then no answer", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "530", "noAnswer", "530"], "after": "unchanged"},
+          {"name": "the address has closed, a copy has not", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "notSeenClosed": ["https://abcd1234.x.pages.dev/"]}, "main": ["530"], "copy": ["200"], "after": "unchanged"},
+          {"name": "a school filter's 403", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["403"], "after": "unchanged"},
+          {"name": "every address asks for the password", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false, "oldCopies": 0, "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"], "provedProtected": true}, "main": ["401"], "copy": ["401"], "after": "protected"},
+          {"name": "the main address asks, the older copy is gone", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false, "oldCopies": 0, "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"], "provedProtected": true}, "main": ["401"], "copy": ["404"], "after": "protected"},
+          {"name": "a new password is still waiting: the line about it stays", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false, "oldCopies": 0, "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"], "provedProtected": true, "newPasswordWaiting": true}, "main": ["401"], "copy": ["404"], "after": "protected"},
+          {"name": "the older copy still opens", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false, "oldCopies": 0, "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"], "provedProtected": true}, "main": ["401"], "copy": ["200"], "after": "unchanged"},
+          {"name": "every address asks, but the share itself was never proved", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false, "oldCopies": 0, "stillOpen": ["https://abcd1234.x.pages.dev/"], "notSeenClosed": ["https://abcd1234.x.pages.dev/"]}, "main": ["401"], "copy": ["401"], "after": "unfinished"},
+          {"name": "a share of the course is running", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530"], "held": "before", "after": "unchanged"},
+          {"name": "a share of the course starts while Plantoir looks", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530"], "held": "during", "after": "unchanged"},
+          {"name": "the record is written by something else while Plantoir looks", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530"], "recordChanges": true, "after": "unchanged"},
+          {"name": "plans with no notice are not looked at", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "shared", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["200"], "looks": 0, "after": "unchanged"},
+          {"name": "a share that did not finish is not looked at", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "sending", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["530"], "looks": 0, "after": "unchanged"}
+        ]
+      },
+      "courseRowMark": {
+        "rule": "The sidebar's COURSE row wears the warning symbol a section's row wears while any school year of the course has one of those notices, with words.courseRowMark as its tooltip and its spoken name (Russell, 2026-12-23, ruling 187); {year} is the newest such year's, written 2026-27. It goes when the last notice does. A share that did not finish does not show it.",
+        "cases": [
+          {"markers": {}, "year": null},
+          {"markers": {"2026": "stopping"}, "year": "2026-27"},
+          {"markers": {"2026": "stopNotChecked"}, "year": "2026-27"},
+          {"markers": {"2025": "stillOpen", "2026": "protected"}, "year": "2025-26"},
+          {"markers": {"2025": "stillOpen", "2026": "stopping"}, "year": "2026-27"},
+          {"markers": {"2026": "unfinished"}, "year": null},
+          {"markers": {"2026": "open"}, "year": null}
+        ]
+      },
+      "stillOpenSheet": {
+        "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold beside the caution symbol, its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is as it was."
+      },
       "stopCases": {
-        "rule": "What Stop Sharing says, from what the address answers after the delete (fix review M2). It says stopped only on an answer that PROVES the site is gone: 522 or 530 (measured after a delete), or the name no longer resolving. Anything else is unknown (no answer at all, a timeout, a school filter's 403, a 5xx, a 404) and is fetched again every 2 s for up to 30 s; 200, 401 or any answer carrying X-Plantoir-Share is the plans still answering. Not proven by 30 s: words.stopUnconfirmed, the outcome unconfirmed, exit 1, the marker kept as stopping, the row kept with Stop Sharing, and the saved username and password kept (deploy.sh deletes them only after a Stop Sharing that exited 0). `delete` is what Cloudflare answered to the delete; `answers` is what the address says, in order, the last repeated.",
+        "goneInARow": 3,
+        "rule": "What Stop Sharing says, from what the addresses answer after the delete (fix review M2; watchedAddresses says what each answer means). It says stopped only once the main address AND every copy's own address are closed together: three closed answers in a row from a copy (`goneInARow`), and from the main address at least 60 s of looks, the last 30 s all closed (watchedAddresses.mainAddress; #1087: seen once, stopped was said while the address still answered). They are fetched every 2 s, for up to 90 s. Not proven by then: words.stopUnconfirmedTitle; then words.stopUnconfirmedMessage when an address last answered as open, or words.stopNotCheckedMessage when none did, because Plantoir then does not know; then words.stopUnconfirmedAdvice; the outcome unconfirmed, exit 1, the marker kept as stopping, the row kept with Stop Sharing, and the saved username and password kept (deploy.sh deletes them only after a Stop Sharing that exited 0). `delete` is what Cloudflare answered to the delete; `answers` is what the main address says, in order, the last repeated; `copy`, when given, is the same for the copy's own address (otherwise it answers 530); `says` is the message's key in an unconfirmed case. nameNotFoundOffline is a name that does not resolve while Cloudflare's API does not answer either.",
         "cases": [
           {
             "name": "530 straight after the delete",
@@ -43686,6 +43899,27 @@
             "outcome": "deleted"
           },
           {
+            "name": "gone once, then the plans again from another of Cloudflare's servers, then gone",
+            "delete": "deleted",
+            "answers": [
+              "530",
+              "200",
+              "530"
+            ],
+            "outcome": "deleted"
+          },
+          {
+            "name": "gone every other time: never three in a row",
+            "delete": "deleted",
+            "answers": [
+              "530",
+              "530",
+              "200"
+            ],
+            "repeats": "all",
+            "outcome": "unconfirmed"
+          },
+          {
             "name": "the name no longer resolves",
             "delete": "deleted",
             "answers": [
@@ -43699,7 +43933,8 @@
             "answers": [
               "noAnswer"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a school filter's 403",
@@ -43707,7 +43942,8 @@
             "answers": [
               "403"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a 502",
@@ -43715,7 +43951,8 @@
             "answers": [
               "502"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a 404",
@@ -43723,7 +43960,8 @@
             "answers": [
               "404"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "the delete says 404 and the plans still answer: another account",
@@ -43731,7 +43969,8 @@
             "answers": [
               "200"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopUnconfirmedMessage"
           },
           {
             "name": "the delete says 404 and the address is offline",
@@ -43739,7 +43978,8 @@
             "answers": [
               "noAnswer"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "the delete says 404 and the address answers 530",
@@ -43748,6 +43988,50 @@
               "530"
             ],
             "outcome": "alreadyGone"
+          },
+          {
+            "name": "the name does not resolve because the computer is offline",
+            "delete": "deleted",
+            "answers": [
+              "nameNotFoundOffline"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address still opens",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "200"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopUnconfirmedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address gives no answer",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "noAnswer"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address answers 404",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "404"
+            ],
+            "outcome": "deleted"
           }
         ]
       },
@@ -44066,7 +44350,7 @@
         "measured": "The main address answered the new deployment 0.2 to 2.2 s after wrangler returned, every time (2026-11-12); one open re-share still met the old protected deployment for 2.2 s."
       },
       "oldDeployments": {
-        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true). A delete that fails: the plans are shared as asked, refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again.",
+        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true); each one's own address is written to the marker's `notSeenClosed` BEFORE its delete, because Cloudflare then lists it no longer. A delete that fails: refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again. Since #1087 a protected share then looks, every 2 s, at its main address and at every address in `notSeenClosed` (a copy whose delete was refused, and one from an earlier share, included), as a visitor with no password, until all are closed together: three closed answers in a row from a copy, and from the main address the longer watch of watchedAddresses.mainAddress when the marker had an address that did not ask for a password (a first share, and a protected one over a protected one, need three answers only, for up to 60 s), because a delete Cloudflare has accepted can take a while to reach all of its servers. All closed: shared, protected true. Otherwise the marker says state sending and protected false and keeps every address not seen closed: with an address that last opened, `stillOpen` names it and refusals.stillOpenWithoutPassword is the reason; with none that did, or when Cloudflare did not list the copies, refusals.notProtectedYet. A protected share whose proof failed is not waited for: every address is looked at once. A share without a password looks at the listed copies for about 4 s, only to take off the list those that give three closed answers. The current deployment's own address is not looked at: it is the same deployment, with the same worker, that the proof has just seen ask for the password.",
         "why": "Measured 2026-11-12 (S3): every deploy is also a deployment with an address of its own, and after an open share was re-shared protected, the OLD open deployment's own address still served the list of plans and a PDF with 200 and no password, while the main address answered 401. After its delete the old address answered 404 within 10 s (S4). The active production deployment cannot be deleted (400, 8000034)."
       },
       "warningSheet": {
@@ -44290,17 +44574,113 @@
           "documents",
           "documentsShared",
           "documentsHeldBack",
-          "newPasswordWaiting"
+          "newPasswordWaiting",
+          "stillOpen",
+          "notSeenClosed",
+          "provedProtected"
         ],
-        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
+        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes, but for a notice lookAgain clears; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). `provedProtected` (ruling 187) is true beside `stillOpen` when the share itself was proved to ask for the password and Cloudflare listed every copy, so that the open addresses are all that is missing; it is what lets lookAgain call the plans protected. Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
       },
       "credential": {
-        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Never in argv beyond the Keychain store's instant, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
+        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Saved by keychain_save_secret, so it is never in any program's arguments (#922). Never in argv, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
         "usernamePattern": "^[A-Za-z0-9._-]{1,32}$",
-        "passwordRule": "8 to 64 printable ASCII characters (space to ~)"
+        "passwordRule": "8 to 64 printable ASCII characters (space to ~)",
+        "passwordCheck": {
+          "why": "#922 (ruling 103, drawing 8): the app's box is marked at once and Continue is greyed while the password cannot be used. The first that fits is said: a line break, another character that cannot be used, too long. A password still too short greys Continue and is not marked, because it is not wrong yet. The launcher asks again for any it cannot use, in its own prompt.",
+          "words": {
+            "lineBreak": [
+              "This password has a line break in it, probably picked up when it was copied.",
+              "Type the password instead."
+            ],
+            "otherCharacter": [
+              "Type a password of 8 to 64 letters, digits, spaces or symbols."
+            ],
+            "tooLong": [
+              "This password is too long. Use 8 to 64 characters."
+            ]
+          },
+          "lineBreaks": "U+000A to U+000D, U+0085, U+2028 and U+2029",
+          "cases": [
+            {
+              "typed": "",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "short12",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "exactly8",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": " two spaces ",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": "tooLong",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-pass\nword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-password\r\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u2028password",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u000bpassword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "motdepass\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\tpassword",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            }
+          ]
+        }
       },
       "stopSharing": {
-        "rule": "--plans --stop-sharing [--year YYYY] marks the year's marker stopping, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed). After a delete, or a 404, the address is fetched every 2 s for up to 30 s, and stopped is said only once it no longer answers with the plans (200, 401, or any answer carrying X-Plantoir-Share): a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Still answering at 30 s: words.stopUnconfirmed, the marker kept as stopping, the outcome unconfirmed, and the bar keeps the row with Stop Sharing.",
+        "rule": "--plans --stop-sharing [--year YYYY] asks Cloudflare for every copy's own address (it has no list afterwards; no answer is words.stopFailed with nothing deleted), marks the year's marker stopping with those addresses in `notSeenClosed`, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed), with the addresses. After a delete, or a 404, the main address and every copy's own are fetched every 2 s (#1087), and stopped is said only once all are closed together: the main address watched as watchedAddresses.mainAddress says, and three closed answers in a row from each copy (stopCases): one is not enough, because while Cloudflare is slow one of its servers can say gone while another still answers with the plans; a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Not proven in that time: the words in stopCases, the marker kept as stopping, the outcome unconfirmed, and the bar shows them as a banner with Try Again (words.tryAgain), which stops again without asking a second time. While a Stop Sharing runs the bar shows words.stoppingTitle and stoppingMessage in the same place.",
         "measured": "2026-11-12: a project holding 2 deployments deleted with 200 and nothing deleted first; the address answered 530 or 522 within 5 s, stopped resolving after about 100 s, and never answered 200 again in 3 minutes. A deleted project's *.pages.dev name could later be taken by another account; the suffix makes that a matter of chance, not of guessing (not measured: it needs a second account)."
       },
       "markers": {
@@ -44309,6 +44689,14 @@
         "refused": "PLANTOIR_PLAN_REFUSED: <CODE+> <refusal key> [<count>] (notConfirmed when the teacher said no to the lists; listNotShareable when the lists the app settled named a file the share would never send)",
         "stopped": "PLANTOIR_PLAN_STOPPED: <CODE+> <year> <address|none> <deleted|alreadyGone|failed|unconfirmed>",
         "rule": "Printed by share_plan.py for the app to read and keep out of the console (app-rules.json -> markerOrigins, origin shared-python). <CODE+> is the course with its one permitted space written +, as every other marker writes it."
+      },
+      "wordsRuled": {
+        "note": "Ruled by Russell word for word, 2026-12-23 (#1087): do not reword.",
+        "stopNotCheckedMessage": "ruling 156",
+        "stopUnconfirmedAdvice": "ruling 187",
+        "stillOpenAdvice": "ruling 187, which extends ruling 169's line to every year",
+        "keepsChecking": "ruling 187",
+        "courseRowMark": "ruling 187"
       },
       "words": {
         "sharedThroughCloudflare": "Unit plans are shared as a small website of their own on Cloudflare Pages, one for each school year.",
@@ -44348,7 +44736,20 @@
         "courseBusy": "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished.",
         "consoleSheetTitle": "Sharing unit plans",
         "lastShareUnfinished": "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing.",
-        "stopUnconfirmed": "Plantoir asked Cloudflare to stop sharing these plans, but the address still answers, so they may still be open. Try Stop Sharing again in a few minutes.",
+        "stoppingTitle": "Stopping sharing…",
+        "stoppingMessage": "Waiting for the address to close.",
+        "stopUnconfirmedTitle": "These plans may still be open.",
+        "stopUnconfirmedMessage": "Plantoir asked Cloudflare to stop sharing them, but the address still opens. Cloudflare may be slow right now.",
+        "stopNotCheckedMessage": "Plantoir asked Cloudflare to stop sharing them, but could not check that the address has closed.",
+        "stopUnconfirmedAdvice": "Plantoir checks again every few minutes while it is open. To check now, choose Try Again.",
+        "stillOpenTitle": "These plans still open without the password.",
+        "stillOpenMessage": "Cloudflare has the new password but may be slow to use it.",
+        "stillOpenAdvice": "Plantoir checks again every few minutes while it is open. To close them now, choose Stop Sharing.",
+        "keepsChecking": "Plantoir checks again every few minutes while it is open.",
+        "courseRowMark": "The {year} unit plans may still be open. See the Planning tab.",
+        "stoppingSheetTitle": "Stopping Sharing the {year} Unit Plans",
+        "sharingSheetTitle": "Sharing the {year} Unit Plans",
+        "tryAgain": "Try Again",
         "newPasswordSavedTitle": "Share the plans again with the new password?",
         "newPasswordSavedMessage": "The new password is not in use yet.",
         "askedForNowLabel": "Asked for now",
@@ -44369,6 +44770,7 @@
         "stillSharing": "These unit plans are already being shared, so they cannot be shared again until that has finished.",
         "notToAFolder": "Unit plans are shared through Cloudflare Pages, not to a folder.",
         "netlifyNever": "Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password.",
+        "stillOpenWithoutPassword": "words.stillOpenTitle, stillOpenMessage and stillOpenAdvice",
         "notAnsweringYet": "These plans were sent, but their address did not answer yet, so Plantoir cannot say they are shared. Share Again in a minute.",
         "cloudflareSaidNo": "Cloudflare did not take these plans, so they were not shared. The reason Cloudflare gave is above.",
         "referenceCourse": "referenceCourses.refusal.sentence, unchanged",
@@ -44386,7 +44788,7 @@
         "a share without --protect removing the password: protection is sticky, and only --remove-password drops it, after the warning",
         "functions/_middleware.js instead of _worker.js: wrangler takes functions/ from the folder it runs in, not the uploaded one",
         "PBKDF2 at 100,000 iterations: 16.1 ms against a 10 ms CPU limit",
-        "the credential in argv (beyond the Keychain store's instant), an environment variable, a file under courses/, or the marker",
+        "the credential in argv, an environment variable, a file under courses/, or the marker",
         "staging under the builds root: a temp folder in the website builder is never backed up and needs no link",
         "a new work-lease kind for sharing: publish already means sending something somewhere to every reader of a lease",
         "the account id or project id in the marker: every call is by name",

@@ -1217,7 +1217,14 @@ the Direct Upload page says whether an upload with `wrangler pages deploy`
 counts. **So the app makes no claim about Cloudflare's limits on deploys** —
 only that its free plan has no limit on visitors, which its pricing page says
 in so many words. The 100-project cap, which a teacher who rolls over many
-sections a year could reach in about seven years, is #723.
+sections a year could reach in about seven years, is #723: some accounts seem
+to be held to fewer, so the message names no number (ruling 142).
+`cloudflare_api` raises `CloudflareAccountFull` on Cloudflare's code 8000027,
+never on its words, and the deploy prints the ruled lines, which
+`FailureExplainer` lifts. **Unproven:** the code comes from the titles of
+Cloudflare's community forum; no refusal has been seen, and none is to be made
+by filling a real account. If the code is another, the teacher sees Cloudflare's
+own words, as before.
 
 **What the teacher is told.** No figures in the app — the hosts change them;
 the dated figures are here and on plantoir.app's deploying page. The one
@@ -1583,7 +1590,10 @@ vertical tab and a form feed are refused with it: `security -i` was measured
 to keep both inside a quoted argument (the second fix review read them as
 separators, which was its probe's line splitting, not the tool's), so this is
 a second guard behind the paste rule, which refuses all whitespace, and the
-only guard for a plans password, which has no paste rule.
+only guard for a plans password typed at a prompt, which has no paste rule.
+Since #922 the unit plans' username and password and the Account ID are saved
+through it too, and `verify-deploy.sh` cuts the same function out for its own
+invented ones: neither script starts the store tool with a value to save.
 
 **One line is at most 4096 bytes.** `security -i` reads a line of up to 4096
 bytes before its line break as one command and splits a longer one, running
@@ -2426,13 +2436,15 @@ it is written before the upload with `state: sending`, the address, `protected:
 false`, and the answer keys counted as in when this share or the last one
 carried them, and `answerKeysLeftOut` 0 in that case, so the bar never says
 keys were left out while the address may still serve one (fix review M1);
-after the proof with `state: shared` and the older copies
-counted before the deletes; and before a Stop Sharing with `state: stopping`.
-The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
-Share Again and Stop Sharing) and `stopping` as `words.stopUnconfirmed`, and
+after the proof with the older copies counted, and their own addresses in
+`notSeenClosed`, before the deletes (`state: shared` for a share without a
+password, still `sending` for one with, #1087); and before a Stop Sharing with
+`state: stopping`. The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
+Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
+banner with Try Again (#1087), and
 shows `refusals.oldCopyStillThere` while `oldCopies` is above 0 (M2). Every
-point a share can stop at is a case (`interruptionCases`, 8, run by
-`test_share_plan.py`; `barCases`, 8, by `PlanSharingTests`); seven of them
+point a share can stop at is a case (`interruptionCases`, 11, run by
+`test_share_plan.py`; `barCases`, 16, by `PlanSharingTests`); seven of the first eight
 failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside
@@ -2445,18 +2457,90 @@ and nothing reads a name of that shape.
 200 with nothing deleted first. The address answered 530 or 522 within 5 s,
 stopped resolving after about 100 s, and never answered 200 again in 3
 minutes. So Stop Sharing says stopped only on an answer that PROVES the site is gone
-(`stopCases`): 522 or 530, or the name no longer resolving, fetched every 2 s
-for up to 30 s. A 404 from the delete proves nothing on its own, because the
+(`stopCases`): 522 or 530, or the name no longer resolving while Cloudflare's
+API still answers, fetched every 2 s: three such answers in a row from every
+copy's own address, and a longer watch of the main one (#1087, below). A 404 from the delete proves nothing on its own, because the
 token or `--account` may now reach another account while the site in the
 first is still up (review M5); and no answer at all, a school filter's 403, a
 5xx or a 404 from the address prove nothing either (fix review M2: the first
 fix read all of those as stopped, and deploy.sh then deleted the saved
-password). Not proven at 30 s:
-`words.stopUnconfirmed`, the marker kept as `stopping`, Stop Sharing still on
-the bar, and the saved username and password kept. A deleted project's `*.pages.dev` name could later be taken by
+password). Not proven at 90 s:
+`words.stopUnconfirmedTitle` and the two sentences after it (the first of them
+`stopNotCheckedMessage` when no address was seen open), the marker kept as
+`stopping`, the bar's banner with Try Again (which stops again without asking a
+second time), and the saved username and password kept. A deleted project's `*.pages.dev` name could later be taken by
 another account, so an old link could one day show somebody else's site; the
 suffix makes that a matter of chance, not of guessing (not measured: it needs
 a second account).
+
+### An address that is slow to close (#1087)
+
+On 2026-12-17, while Cloudflare reported degraded performance for Workers, the
+deploy check saw two things said too soon: a password was on while the open
+copy's own address still answered 200 to a visitor with none, and Stop Sharing
+had stopped while the main address still answered (it closed within 30 s). One
+"gone" answer comes from one of Cloudflare's servers, and a delete it has
+accepted takes a while to reach the rest. So a copy's own address needs three
+agreeing answers in a row, 2 s apart.
+
+**The main address needs longer, by a measurement** (2026-12-23, real service,
+#992): after a roll-back it gave the version before, already deleted, now and
+then for up to about 36 s, with up to 24 s of good answers between, in one run
+of four. So it is watched for at least 60 s, the last 30 s all closed (an
+unknown answer starts them again), and given up on at 90 s
+(`watchedAddresses.mainAddress`). A bare minute is not enough: a bad answer at
+58 s would be called closed 6 s later. Every Stop Sharing takes at least a
+minute for this, and so does a password added to plans that were open; a first
+share, and new plans behind a password that was already on, do not. A copy's
+own address closed within 2 s and stayed closed, so it keeps the shorter rule.
+
+A new project's copies fail the secure handshake for 120 to 135 s, which is
+unknown and never closed. While that is all that is missing, the wait runs on
+until the project is 150 s old, by the `created_on` Cloudflare gives.
+
+**The rule that decides every case: "could not check" is never "gone".** What
+each answer means is `watchedAddresses`: closed, open, or unknown, and unknown
+(no answer, a timeout, a 403, a 5xx) starts that address's count again. A name
+that does not resolve counts only while Cloudflare's API answers about the
+project in the same turn, because some systems say "no such name" when they
+are offline; "try again" from the resolver is always unknown.
+
+A protected share looks, as a visitor with no password, at its main address and
+at every address in the marker's `notSeenClosed`: each older copy's own address
+(`url` in Cloudflare's list), written there BEFORE its delete, because
+Cloudflare then lists it no longer. Every share and every Stop Sharing carries
+that list on, a share without a password included (it looks for about 4 s, to
+take off the closed ones, so the list does not grow), and only three closed
+answers take an address off it, so neither a Cancel nor a silent network can
+lose a copy. Until all are closed the marker says `sending` and not protected.
+At the end of the wait: an address last seen open is named in `stillOpen`,
+the refusal key is `stillOpenWithoutPassword`, and the bar shows the
+`words.stillOpen…` banner, whose Try Again is Share Again; with none seen open
+it is `notProtectedYet`, and the bar's "did not finish". A copy Cloudflare
+refuses to delete is looked at like the rest, so a password is called on beside
+one only when that copy asks for it too. An earlier school year is never shared
+again, so its banner names Stop Sharing and no Try Again.
+
+While Plantoir is open it looks at those addresses again every three minutes, and
+once as a folder opens (`lookAgain`, ruling 187): a look only, by the app itself,
+which takes the banner away when all are closed. `provedProtected` beside
+`stillOpen` says the share itself was proved and every copy was listed, so the
+plans may then be called protected; without it the bar goes to "did not finish".
+
+Stop Sharing asks for every copy's own address before it deletes anything; when
+Cloudflare will not list them it deletes nothing and says it failed.
+
+**Not measured** (it needs a real account and Russell's leave; ten runs or more
+of each, the main address and the copy's own asked twice a second for three
+minutes, noting the last 200 without a password and the longest good gap before
+it): an open share, then a protected one, then the delete of the open copy; the
+delete of a whole project, and what the copy's own address answers then; the
+same delete within two minutes of a first share. A made-up name under a project
+that never existed does not resolve (2026-12-23).
+
+Not measured: a slow day itself. The rules were tested against a stand-in
+Cloudflare (`StillOpenTests`, `VerifiedStopTests`); the real deploy check runs
+them on an ordinary day.
 
 ### Measured timings (2026-11-12, the teacher's free account, wrangler 4.156.0)
 
