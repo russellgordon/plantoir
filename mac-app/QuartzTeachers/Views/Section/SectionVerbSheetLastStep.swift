@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The plan of a re-date and the last step of Roll Over… as rows (#1118,
-/// #957), and the sheet when a rollover could not be done (#958).
+/// The plan of a re-date, of Make Room (#1151) and the last step of
+/// Roll Over… as rows (#1118, #957), and the sheet when a rollover could not be done (#958).
 extension SectionVerbSheetModel {
 
     // MARK: - Computed properties
@@ -101,10 +101,12 @@ extension SectionVerbSheet {
             }
             reDateRowsTable(table)
                 .layoutPriority(1)
-            Text(table.note)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetReDateNote")
+            if !table.note.isEmpty {
+                Text(table.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("sectionVerbSheetReDateNote")
+            }
         } else {
             Text(model.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -115,7 +117,7 @@ extension SectionVerbSheet {
         }
     }
 
-    /// Page, Date now, New date and Why: read, not chosen, so no selection.
+    /// Page, Date now, New date and Why (What changes, for Make Room): read, not chosen, so no selection.
     func reDateRowsTable(_ table: ReDateTable) -> some View {
         Table(sorted(table.rows), sortOrder: $reDateSortOrder) {
             TableColumn(AssistWording.menuPlanPageColumn, value: \.title) { (row: ReDateTable.Row) in
@@ -133,7 +135,7 @@ extension SectionVerbSheet {
                     .monospacedDigit()
             }
             .width(min: 80, ideal: 90, max: 120)
-            TableColumn(AssistWording.menuWhyColumn, value: \.why) { (row: ReDateTable.Row) in
+            TableColumn(table.lastColumn.heading, value: \.why) { (row: ReDateTable.Row) in
                 Text(row.why)
                     .help(row.why)
             }

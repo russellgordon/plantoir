@@ -8444,8 +8444,8 @@ them exactly as the assistant does. The ellipsis items show the plan twin's
 plan before anything changes — the assistant's plan card in the menu's form:
 Publish Pages…, Hide Pages… and Publish Class for a Date… as a table of every
 page (`planTable`, next section), Re-date Classes… and Roll Over… as a table
-of dates (`reDateTable`, #1118), Make Room for Classes… as the card's own text
-(`forTheCard`) — and a twin that refuses
+of dates (`reDateTable`, #1118), Make Room for Classes… as the same table with
+its own last column (#1151) — and a twin that refuses
 ends the sheet with its sentence and OK alone. Pages are named by their folder AND name, as a JSON array
 (`section1/All Classes/Unit 2, Day 3`): every shipped course has five to nine
 `_DUPLICATE ME` pages, which a bare name refuses as ambiguous, and a name
@@ -8708,6 +8708,17 @@ of the table. Back is on this step; it returns to the step shown before with
 every choice kept and drops the plan (`SectionVerbSheetModel.goBack`). An
 assistant's card keeps its sentences.
 
+**Make Room for Classes… is the same table** (#1151; rulings 200, 209.9 and
+209.10; contract `class-planning.json` → `insertion.table`), built by
+`ClassInsertionPlan.tabulated`, its last column headed What changes. One row
+for each page that would be added, renamed or given another day, under the name
+it has NOW: a new page says so and has nothing under Date now, a renamed page
+says what it becomes, and a page that only moves has nothing in the last
+column. The plan holds a renamed page twice, in `renames` and in `moves` under
+its new name; the table joins the two. Above it are the plan's sentences, under
+it the line about links, or nothing when no link would change. A plan with no
+room for the classes is the sentence with OK alone, never Make Room.
+
 Measured at 560 points wide (`RollOverLastStepTests`, against the 620 a 13-inch
 screen allows): a re-date of thirty pages is 570 with twelve rows showing; the
 last step with five rows of other changes is 595 with SIX, which is why it shows
@@ -8950,7 +8961,7 @@ same pieces. The three plan sites in `AssistToolRunner` put the table on
 outcome carries nil, so MCP, the local model and the assistant's Go/Cancel
 card are exactly what they were. `planTheChoice` copies it onto
 `SectionVerbSheetModel.planTable` beside `body`; Re-date and Make Room carry
-no table and keep the text card.
+a table of dates of their own (`reDateTable`).
 
 **The card had a cap the table does not.** `describe()` lists at most 15
 changes and then "…and N more" — so a whole unit ticked from the menu showed

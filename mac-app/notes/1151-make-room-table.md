@@ -1,12 +1,15 @@
-# Make Room for Classes… as a table (#1151): not built, questions first
+# #1151: Make Room for Classes… shows its plan as a table
 
-Read 2026-12-24. Accepted (ruling 200, page nine 3a): one flat sortable table, one row a page, the page under its OLD name, "new, and unpublished until you write it", "becomes Unit 1, Day 3", and under it "2 links to the renamed pages would be updated to match."
+**Invariant: every page Make Room for Classes… would add, rename or give another day is exactly one row of one sortable table, under the name it has now, and a page it would leave alone has none; what Make Room then does is what the rows say.**
 
-Not settled:
+Rulings 200 (3a), 209.9 and 209.10. Contract: `class-planning.json` → `insertion.table`, words in `assist-wording.json` (`menuMakeRoomNewPage`, `menuMakeRoomBecomes`, `menuMakeRoomLinks`, `menuMakeRoomLinksOneLink`).
 
-1. **The last column's heading.** The accepted drawing 3a says "What changes". The ruling and the issue say "Why", as Re-date's does. What the column holds ("becomes Unit 1, Day 3") is a change and not a reason, so "What changes" is recommended.
-2. **The links line when it is one, or none.** Only the line for 2 is drawn. Proposed: "1 link to the renamed pages would be updated to match."; for none, no line at all (today: "No links point at any of those names, so nothing else needs changing.").
-3. **A page that only moves to a later day** and keeps its name: nothing drawn. Proposed: the last column empty, as for a class in Re-date's table.
-4. **A renamed page whose date stays**: nothing drawn. Proposed: New date shows the same date.
+- **One table, two uses.** `ReDateTable` gained the kind of its last column (Mac `lastColumn`, Windows `SaysWhatChanges`): Why for Re-date and Roll Over, What changes here. An empty note draws no line under the table.
+- **A renamed page is in the plan twice**, in the renames and, under its new name, in the moves. The table joins the two into one row.
+- **Date now is empty for a new page** (ruling 200's drawing 3a) and "no date" for a page that is there without one. The later sketch had "no date" for both.
+- **The sheet does not say "The new pages start hidden…"**: the drawing has no such line, and each new page's row says it. The assistant's card is unchanged.
+- **No room for the classes is an answer, not a plan, on the menu**: OK alone, no Make Room button. Windows had it so already; the Mac offered a button that did nothing.
+- **Windows' plan held an undated page's new date as its old one** (`DateMove.From`), so the card too said it moved from the day it was moving to. It is null now, as on the Mac.
+- REJECTED: reading the rows out of the card's text, which stops at ten pages.
 
-The table itself (dates in rows, the columns, "no date") is on `issue/957-roll-over-last-step`, not on `dev`: build on it once it has merged.
+Tests: `MakeRoomTableTests` on both platforms, and on Windows the window test `SectionVerbsUiTests.MakeRoomShowsItsPlanAsATable_ThenDoesIt`. Must-fail rows: `vm-tools/guest/1151-mustfail.json`.

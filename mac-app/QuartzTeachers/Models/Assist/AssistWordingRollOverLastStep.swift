@@ -74,6 +74,22 @@ nonisolated extension AssistWording {
         return "\(domain), which you set up in \(service)"
     }
 
+    // MARK: - Make Room for Classes… (#1151)
+
+    /// The cells under "What changes", and the line under the table.
+    static let menuMakeRoomNewPage: String = "new, and unpublished until you write it"
+
+    static func menuMakeRoomBecomes(_ page: String) -> String {
+        return "becomes \(page)"
+    }
+
+    static func menuMakeRoomLinks(_ count: Int) -> String {
+        if count == 1 {
+            return "1 link to the renamed pages would be updated to match."
+        }
+        return "\(count) links to the renamed pages would be updated to match."
+    }
+
     // MARK: - Roll Over… could not be done
 
     static func rollOverStoppedTitle(course: String, section: String) -> String {
