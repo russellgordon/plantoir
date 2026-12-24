@@ -8,7 +8,7 @@
 | 25b | `AssistToolRunner.swift` 2477, `saidWhenTheStepStopped`: "Only part of … was changed before this stopped", naming a hidden file. | "Only some of Unit 3 was published" (53: "… was hidden"), Published, Hidden, Likely cause; the same three buttons. | The same three; the words are 131's and 132's. |
 | 25c | Nothing on the section. The step waited for the next launch's recovery. | A banner with the title, Put Everything Back and Finish, until one has worked; Plantoir keeps trying meanwhile. | None. It is a neighbour of the banners in `SectionDetailView.sectionLayout`. |
 
-HIG, Alerts (read live): up to three buttons, the default trailing, Cancel leading.
+HIG, Alerts (read live): up to three buttons, the default trailing, Cancel leading; one above another, as macOS 26 lays three out, the default is at the top and Cancel at the bottom (Finish, Put Everything Back, Not Now).
 
 ## What was built
 
@@ -17,6 +17,10 @@ HIG, Alerts (read live): up to three buttons, the default trailing, Cancel leadi
 - A button that cannot work says the same message again, its rows as they are now. The banner's buttons are grey during a deploy.
 - The window's assistant says the facts as sentences and the banner is there at once. An outside assistant has no Undo list: one try to put back at once, then the facts without "Plantoir can put everything back…".
 - Help's start-of-year page and `help/controls.json` say the new buttons.
+
+Pictures: `vm-tools/runs/b2c-only-partly-done/` (`26b.png`, `25b.png`, `25c.png`), from the test host with its windows put on the display by a scratch change that is not committed. `25b.png` is cut below the first buttons by the picture program, not by Plantoir.
+
+Every new test was seen red first. NOT measured: macOS 15, VoiceOver, a drive really taken out.
 
 ## For the owner (stopped, not built)
 

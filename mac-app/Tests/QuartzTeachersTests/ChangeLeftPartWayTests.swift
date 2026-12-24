@@ -283,6 +283,17 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let alert: NSWindow = try XCTUnwrap(host.sheet?.attachedSheet)
         let keys: [String: String] = StoppedChangeAlertTests.keys(in: alert)
         XCTAssertEqual(keys, ["Not Now": "\u{1b}", "Put Everything Back": "", "Finish": "\r"])
+        // One above another (HIG, Alerts): the default at the top, and
+        // Cancel's own at the bottom.
+        var heights: [String: CGFloat] = [:]
+        for button in StoppedChangeAlertTests.buttons(in: alert) {
+            heights[button.title] = button.convert(button.bounds, to: nil).midY
+        }
+        let finish: CGFloat = try XCTUnwrap(heights["Finish"])
+        let putBack: CGFloat = try XCTUnwrap(heights["Put Everything Back"])
+        let notNow: CGFloat = try XCTUnwrap(heights["Not Now"])
+        XCTAssertGreaterThan(finish, putBack)
+        XCTAssertGreaterThan(putBack, notNow)
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
         XCTAssertTrue(words.contains("Only some of Unit 1 was published."), words)
         XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")

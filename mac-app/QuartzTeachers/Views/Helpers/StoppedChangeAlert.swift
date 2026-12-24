@@ -93,15 +93,15 @@ struct StoppedChangeAlert: ViewModifier {
                     answer = .leave
                 }
                 .keyboardShortcut(.cancelAction)
+                Button(said?.tryAgainButton ?? "") {
+                    answer = .tryAgain
+                }
+                .keyboardShortcut(.defaultAction)
                 if said?.leftPartWay != nil {
                     Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
                         answer = .putEverythingBack
                     }
                 }
-                Button(said?.tryAgainButton ?? "") {
-                    answer = .tryAgain
-                }
-                .keyboardShortcut(.defaultAction)
             } message: {
                 Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
             }
