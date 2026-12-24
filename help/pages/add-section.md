@@ -21,7 +21,15 @@ When you pick up another class of a subject you already teach, add a section to 
 ## Steps
 
 1. In the sidebar, select the course or one of its sections.
+
+{{mac}}
 2. Choose {{menu:addSection}} ({{key:addSection}}). A sheet opens. Its title names the course, and a line under the title says which sections the course already has.
+{{/mac}}
+
+{{windows}}
+2. Choose {{menu:addSection}}. A dialog opens. Its title names the course, and a line under the title says which sections the course already has.
+{{/windows}}
+
 3. Check {{control:addSectionSheetSectionNumber}}. Plantoir has filled in a suggested number. Type another, or use the stepper beside the field, so that it matches your timetable.
 
 {{picture:add-section-1}}

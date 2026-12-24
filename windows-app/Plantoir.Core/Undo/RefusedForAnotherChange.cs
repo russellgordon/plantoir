@@ -107,6 +107,22 @@ public static class RefusedForAnotherChange
     public static string MakeRoomForClasses(string nouns, int section, string course, bool listIsBusy) =>
         $"Room for new {nouns} could not be made in Section {section} {Ending(course, listIsBusy)}";
 
+    /// <summary><c>publishPages</c> (ruling 220.2): <paramref name="what"/> is the pages asked for, as the title of <c>SaveThatStopped</c> names them.</summary>
+    public static string PublishPages(string what, string course, bool listIsBusy) =>
+        $"{what} could not be published {Ending(course, listIsBusy)}";
+
+    /// <summary><c>hidePages</c>: <paramref name="what"/> as for <see cref="PublishPages"/> (ruling 220.2).</summary>
+    public static string HidePages(string what, string course, bool listIsBusy) =>
+        $"{what} could not be hidden {Ending(course, listIsBusy)}";
+
+    /// <summary><c>duplicatePage</c> (ruling 220.2).</summary>
+    public static string DuplicatePage(string course, bool listIsBusy) =>
+        $"The page could not be duplicated {Ending(course, listIsBusy)}";
+
+    /// <summary><c>getReadyForTheStartOfTheYear</c> (ruling 220.2).</summary>
+    public static string GetReadyForTheStartOfTheYear(int section, string course, bool listIsBusy) =>
+        $"{course} Section {section} could not be made ready for the start of the year {Ending(course, listIsBusy)}";
+
     /// <summary><c>restoreCourseTrailLine</c> or its <c>WhenTheListIsBusy</c> form: the support log's, never on screen.</summary>
     public static string RestoreCourseTrailLine(string course, bool listIsBusy) =>
         listIsBusy

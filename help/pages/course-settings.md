@@ -59,7 +59,13 @@ The parts come in this order.
 | {{control:courseSettingsSidebarVisibilityPart}} | A table with three columns: {{control:sidebarVisibilityHideColumn}}, {{control:sidebarVisibilityExpandableColumn}} and {{control:sidebarVisibilityFolderOrFileColumn}}. Each folder or file has a row, with a tick box in the first two columns. |
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
+{{mac}}
 A club has one more part, {{control:courseSettingsClassPagesPart}}, after the first. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
+{{/mac}}
+
+{{windows}}
+A club's first part also shows the words chosen when the club was made, and they cannot be changed there. It has a field for the club's short label as well.
+{{/windows}}
 
 {{picture:course-settings-2}}
 alt: The Content Structure and Marks parts of a course's settings, with the lists of shared folders and the folders whose work counts for marks.
@@ -97,8 +103,16 @@ The {{control:courseSettingsMyProgressPart}} part decides whether each section's
 
 Until you add a heading of your own, the list shows Plantoir's usual headings in grey.
 
+{{mac}}
 1. To add a heading, press + under the list, type the heading, and press Return.
 2. To change a heading, double-click it, type the new words, and press Return. Pressing Escape leaves the heading as it was.
+{{/mac}}
+
+{{windows}}
+1. To add a heading, press + under the list, type the heading, and press Enter.
+2. To change a heading, double-click it, type the new words, and press Enter. Pressing Escape leaves the heading as it was.
+{{/windows}}
+
 3. To remove a heading, select it and press − under the list.
 
 The usual headings, shown in grey, cannot be removed. When you remove the last heading of your own, they come back.

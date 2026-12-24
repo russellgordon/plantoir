@@ -448,7 +448,13 @@ struct StartOfYearSheet: View {
         case .problem(let sentence):
             Text(sentence)
         case .saveStopped(let stopped, _):
-            SaveThatStoppedFacts(stopped: stopped, identifier: "startOfYear")
+            if stopped.isForAnotherChange {
+                Text(stopped.asSentences)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("startOfYearStoppedForAnotherChange")
+            } else {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "startOfYear")
+            }
         case .ready:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()

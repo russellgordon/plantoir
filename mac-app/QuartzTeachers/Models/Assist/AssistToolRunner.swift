@@ -2472,7 +2472,7 @@ final class AssistToolRunner {
 
     /// The refusal of a change of several pages whose step did not go in
     /// (#1068): what was not done, that nothing was changed, and the page in
-    /// the way, which the menu's sheet shows with Try Again. The model reads
+    /// the way or why, which the menu's sheet shows with Try Again. The model reads
     /// the class form, the teacher the course's own word. A step left part
     /// way keeps its own sentence (`saidWhenTheStepStopped`).
     private func refusedWhenTheSaveStopped(
@@ -2481,9 +2481,11 @@ final class AssistToolRunner {
     ) -> AssistToolOutcome {
         let noun: ClassNoun = course.configuration.classNoun
         guard let stopped = SaveThatStopped.from(
-                  error, change: change, noun: noun, workingFolder: course.workingFolderURL
+                  error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
               ),
-              let forTheModel = SaveThatStopped.from(error, change: change, workingFolder: course.workingFolderURL) else {
+              let forTheModel = SaveThatStopped.from(
+                  error, change: change, course: course.displayCode, workingFolder: course.workingFolderURL
+              ) else {
             return AssistToolOutcome.refused(
                 saidWhenTheStepStopped(error, nothing: nothing, what: what, sectionNumber: sectionNumber)
             )
@@ -3437,7 +3439,7 @@ final class AssistToolRunner {
             )
             if let stopped = SaveThatStopped.from(
                 error, change: .madeReady(course: course.displayCode, section: sectionNumber),
-                workingFolder: course.workingFolderURL
+                course: course.displayCode, workingFolder: course.workingFolderURL
             ) {
                 return (AssistToolOutcome.refused(stopped.asSentences), false)
             }
@@ -7290,7 +7292,7 @@ final class AssistToolRunner {
                     )
                 }
                 return refusedWhenTheSaveStopped(
-                    error, change: .added, course: asked.located.course,
+                    error, change: .added(count: asked.plan.classes.count), course: asked.located.course,
                     nothing: "Nothing was created", what: "the classes you asked for", sectionNumber: asked.located.sectionNumber
                 )
             }

@@ -2,7 +2,9 @@ import Foundation
 
 /// What a teacher reads when a change of several pages could not be saved and
 /// every page was put back (#1068; page four, drawings 25 and 26): what was
-/// not done, that nothing was changed, and the page that stood in the way.
+/// not done, that nothing was changed, and the page that stood in the way, or
+/// why, whenever Plantoir knows: a page locked or read-only, a full disk, or
+/// another change still being made (rulings 216, 220.1 and 220.2).
 /// In the contract as `shared-rules.json` → `undo.savesOfSeveralPages`.
 nonisolated struct SaveThatStopped: Equatable, Sendable {
 
@@ -21,6 +23,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         static let inUse: String = "In use"
         static let couldNotBeSaved: String = "Could not be saved"
         static let frontPage: String = "Front page"
+        static let diskIsFull: String = "This Mac’s disk is full. Make some room, then choose Try Again."
         static let cancelButton: String = "Cancel"
         static let tryAgainButton: String = "Try Again"
 
@@ -46,6 +49,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return "The \(noun) was not added."
         }
 
+        static func severalAdded(nouns: String) -> String {
+            return "The \(nouns) were not added."
+        }
+
         static func madeReady(course: String, section: String) -> String {
             return "\(course) Section \(section) was not made ready for the start of the year."
         }
@@ -62,7 +69,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case duplicated
         case madeRoom
         case reDated
-        case added
+        case added(count: Int)
         case madeReady(course: String, section: Int)
 
         // MARK: - Functions
@@ -79,10 +86,30 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return Wording.madeRoom(nouns: noun.plural)
             case .reDated:
                 return Wording.reDated(nouns: noun.plural)
-            case .added:
-                return Wording.added(noun: noun.singular)
+            case .added(let count):
+                return count > 1 ? Wording.severalAdded(nouns: noun.plural) : Wording.added(noun: noun.singular)
             case .madeReady(let course, let section):
                 return Wording.madeReady(course: course, section: String(section))
+            }
+        }
+
+        /// What is said in place of the title when another change is still
+        /// being made (ruling 220.2); nil for the three whose callers say
+        /// their own sentence before they come here.
+        func refusedForAnotherChange(course: String, listIsBusy: Bool) -> String? {
+            switch self {
+            case .published(let asked):
+                return RefusedForAnotherChange.publishPages(what: asked.what, course: course, listIsBusy: listIsBusy)
+            case .hidden(let asked):
+                return RefusedForAnotherChange.hidePages(what: asked.what, course: course, listIsBusy: listIsBusy)
+            case .duplicated:
+                return RefusedForAnotherChange.duplicatePage(course: course, listIsBusy: listIsBusy)
+            case .madeReady(let shownCourse, let section):
+                return RefusedForAnotherChange.getReadyForTheStartOfTheYear(
+                    section: section, course: shownCourse, listIsBusy: listIsBusy
+                )
+            case .madeRoom, .reDated, .added:
+                return nil
             }
         }
     }
@@ -100,6 +127,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     // MARK: - Stored properties
 
+    /// What was not done; with `isForAnotherChange`, that change's own
+    /// sentence, which says why as well.
     let title: String
 
     /// The page that could not be saved, or none when there is no page a
@@ -109,11 +138,24 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// Whether the page itself is locked or read-only.
     var problem: UndoWriteProblem = .notTold
 
+    /// Whether the disk was full, at the page or at the Undo list, which is
+    /// written before any page: then there is no row.
+    var diskIsFull: Bool = false
+
+    /// Whether another change was still being made (ruling 220.2): `title`
+    /// and `RefusedForAnotherChange.waitAMoment` are then the whole of it,
+    /// and "Nothing was changed." is not said.
+    var isForAnotherChange: Bool = false
+
     // MARK: - Computed properties
 
-    /// For a page that is locked or read-only, which it is and how to put it
-    /// right (ruling 216): the sheet says it in place of the row.
+    /// For a full disk, and for a page that is locked or read-only, which it
+    /// is and how to put it right (rulings 216 and 220.1): the sheet says it
+    /// in place of the row.
     var howToPutItRight: String? {
+        if diskIsFull {
+            return Wording.diskIsFull
+        }
         guard let row else {
             return nil
         }
@@ -129,6 +171,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     /// The same facts for an assistant, which has no sheet.
     var asSentences: String {
+        if isForAnotherChange {
+            return RefusedForAnotherChange.said(title)
+        }
         var said: String = title + " " + Wording.nothingChanged
         if let row {
             said += " \(row.label): \(row.value)."
@@ -141,10 +186,19 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// What to say for `error`, or nil when this is not a change whose every
     /// page was put back: a step left part way or not finished, and any error
     /// that is not the door's, keep their own sentences. The page is looked
-    /// at in `workingFolder`, to say when it is locked or read-only.
+    /// at in `workingFolder`, to say when it is locked or read-only. `course`
+    /// is the course's code as the sidebar shows it.
     static func from(
-        _ error: Error, change: Change, noun: ClassNoun = .class, workingFolder: URL
+        _ error: Error, change: Change, noun: ClassNoun = .class, course: String, workingFolder: URL
     ) -> SaveThatStopped? {
+        if error is NoRoomToRecordTheStep {
+            return SaveThatStopped(title: change.title(noun: noun), row: nil, diskIsFull: true)
+        }
+        if RefusedForAnotherChange.isAnotherChangeUnderWay(error), let sentence = change.refusedForAnotherChange(
+            course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+        ) {
+            return SaveThatStopped(title: sentence, row: nil, isForAnotherChange: true)
+        }
         guard let stepError = error as? JournaledStepError else {
             return nil
         }
@@ -153,7 +207,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             let path: String = JournaledStep.path(in: refusal)
             return SaveThatStopped(
                 title: change.title(noun: noun), row: row(forPath: path, program: nil),
-                problem: refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path))
+                problem: refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)),
+                diskIsFull: FullDisk.isTheReason(for: stepError)
             )
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
             return SaveThatStopped(title: change.title(noun: noun), row: nil)
@@ -277,6 +332,8 @@ nonisolated extension JournaledStep {
     /// so each try begins from the teacher's own pages, and the door checks
     /// each of them again. The pause is the point here, not a wait for
     /// something to settle: another program lets go of a page when it is done.
+    /// A list with no room for the step throws `NoRoomToRecordTheStep`, so
+    /// what the teacher reads can say so.
     func makeTryingAgain() async throws {
         let clock: ContinuousClock = ContinuousClock()
         let patience: Patience = JournaledStep.patience
@@ -289,6 +346,8 @@ nonisolated extension JournaledStep {
                 guard JournaledStep.mayPassByItself(refusal), clock.now < giveUpAt, !Task.isCancelled else {
                     throw JournaledStepError.refused(refusal, fileName: fileName)
                 }
+            } catch JournaledStepError.couldNotRecordTheStep where theListHadNoRoom {
+                throw NoRoomToRecordTheStep()
             }
             try? await Task.sleep(for: patience.between)
         }

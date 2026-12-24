@@ -61,7 +61,13 @@ The page of the curriculum map is named Curriculum Coverage. A course with a sec
 
 ## Renaming one
 
+{{mac}}
 Rename a folder in the course's settings, not in Finder or Obsidian. Plantoir then renames it in every section and points your pages' links at the new name. [Shared folders and section folders in Course Settings](page:course-folders) has the steps.
+{{/mac}}
+
+{{windows}}
+Rename a folder in the course's settings, not in File Explorer or Obsidian. Plantoir then renames it in every section and points your pages' links at the new name. [Shared folders and section folders in Course Settings](page:course-folders) has the steps.
+{{/windows}}
 
 Nothing else can be named Media, because Plantoir looks after that folder itself.
 
