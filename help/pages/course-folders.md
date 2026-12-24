@@ -50,6 +50,10 @@ If the folder is not on this {{machine}} yet, Plantoir makes it at once, and tel
 2. Type the name in the {{control:folderRenameSheetNewName}} field.
 3. Press {{control:folderRenameSheetRenameButton}}.
 
+{{windows}}
+Pressing F2 with the folder selected opens the same dialog.
+{{/windows}}
+
 {{picture:course-folders-2}}
 alt: The {{sheet}} that renames a folder, with its explanation, the New name field and the Rename button.
 
