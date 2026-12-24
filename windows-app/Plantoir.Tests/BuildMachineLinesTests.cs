@@ -48,6 +48,13 @@ public class BuildMachineLinesTests : IDisposable
             yield return new object[] { "KEPT_OFF", line, HowITeachKeptOffReport.Parse(line)!.TrailSentence };
         foreach (string line in Examples(shared["buildRepairs"]!["marker"]!))
             yield return new object[] { "REPAIRED", line, BuildRepairReport.Parse(line)!.TrailSentence! };
+        foreach (var row in shared["keptDownloads"]!["marker"]!["trailCases"]!.AsArray())
+            yield return new object[] { "DOWNLOADED", row!["line"]!.GetValue<string>(), row["sentence"]!.GetValue<string>() };
+        foreach (var row in shared["siteFiles"]!["marker"]!["trailCases"]!.AsArray())
+        {
+            if (row!["written"]!.GetValue<bool>())
+                yield return new object[] { "SITE_FILES", row["line"]!.GetValue<string>(), row["sentence"]!.GetValue<string>() };
+        }
         foreach (string line in Examples(shared["codeRunnerBlocks"]!["swift"]!["windows"]!["marker"]!))
             yield return new object[] { "SWIFT", line, "" };
         foreach (var entry in shared["activityTrail"]!["mustRecord"]!.AsArray())
@@ -163,7 +170,7 @@ public class BuildMachineLinesTests : IDisposable
         {
             Assert.True(source.Contains("BuildMachineLines.Record(", StringComparison.Ordinal), $"{name} does not read through BuildMachineLines.Record");
             foreach (string reader in new[] { "CoverageMapsBuilt", "MyProgressBuilt", "SwiftGotReady", "PagesDatedByTheBuild",
-                                              "HowITeachKeptOffReport", "BuildRepairReport", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
+                                              "HowITeachKeptOffReport", "BuildRepairReport", "KeptDownloadsReport", "SiteFilesReport", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
             {
                 Assert.False(source.Contains(reader + ".Parse(line)", StringComparison.Ordinal), $"{name} reads {reader} by hand");
             }

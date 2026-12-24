@@ -43,6 +43,7 @@ public static class SectionProblemsRules
         "runnableCodeShownAsPlainCode",
         "quizzesReadDifferently",
         "geogebraSketchesNotReady",
+        "phetSimulationsNotReady",
     };
 
     /// <summary><c>rowState.notAboutThePage</c>: reasons that say something about the machine, not the page.</summary>
