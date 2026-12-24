@@ -408,8 +408,8 @@ public class SectionAndClassesUiTests
     public void TheClassesMenuIsTitledMeetingsWhileAClubIsSelected()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
-        const string ForACourse = "File, Course, Section, Classes, View, Help";
-        const string ForAClub = "File, Course, Section, Meetings, View, Help";
+        const string ForACourse = "File, Edit, Course, Section, Classes, View, Help";
+        const string ForAClub = "File, Edit, Course, Section, Meetings, View, Help";
 
         app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
         Assert.True(MenuBarComesToRead(app, ForACourse), $"a course's menu bar reads {MenuBarTitles(app)}");
@@ -467,7 +467,7 @@ public class SectionAndClassesUiTests
         // as a menu bar.
         var titles = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem))
             .Where(e => e.Parent?.ControlType == ControlType.MenuBar && e.Name != "System").Select(e => e.Name).ToList();
-        Assert.Equal(new[] { "File", "Course", "Section", "Classes", "View", "Help" }, titles);
+        Assert.Equal(new[] { "File", "Edit", "Course", "Section", "Classes", "View", "Help" }, titles);
 
         // A COURSE row selected: the rule greys every Section and Classes item,
         // and every one is still drawn, in the layout's order and groups.
@@ -508,6 +508,8 @@ public class SectionAndClassesUiTests
         var section = MenuBar.Open(app, "Section", "sectionRemoveSection");
         Assert.Equal("Remove Section", section["sectionRemoveSection"].Name);
         Assert.Equal("Remove Scheduled Deploy", section["sectionCancelScheduledDeploy"].Name);
+        Assert.Equal("Change Deploy Time…", section["sectionChangeDeployTime"].Name);
+        Assert.False(section["sectionChangeDeployTime"].IsEnabled, "Section > Change Deploy Time… was live with no deploy scheduled");
         MenuBar.Close();
 
         // Classes > Class Dates… opens the section's class dates, as the row's menu does.

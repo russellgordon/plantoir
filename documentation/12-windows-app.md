@@ -8816,8 +8816,11 @@ replaced Add Next Class) were gaps here until each was built on 2026-11-21. `Sub
 menus from the contract less those gaps and compares them with
 `SubjectMenuLayout`; the day a gap closes, the item must be added to the
 Windows lists, in its place, or the test goes red. The two Undo items stay in
-Section, last in the publishing group, until W11b. Change Deploy Time… (#525)
-has its place reserved in `layout.reservedPlaces`.
+Section, last in the publishing group, until W11b. Change Deploy Time… (#525,
+2026-12-23) is between Schedule Deploy… and Remove Scheduled Deploy, live only
+with a deploy scheduled. It and the row's command, which lost its time, open
+the Schedule Deploy dialog holding the time that was set; the step is
+`changeDeployTime` (ruling 143), an assistant's set stays `scheduleDeploy`.
 
 **Ellipses.** Remove Section and Remove Scheduled Deploy lost theirs (ruled
 on #990: a command that only asks for a confirmation takes none), in the
@@ -8941,12 +8944,10 @@ does not apply, and the item opened section 1 without saying so. Not a
 teacher's only route: every section row offers it, and so does Section ▸
 Revise With ▸ Local AI Assistant….
 
-**One deliberate disagreement with the contract's reasoning, in the row, in
-the `mac` issue:** the section row keeps **Change Deploy Time (…)…**, which
-`subjectMenus` has no item for (the menu bar follows the contract: Schedule
-Deploy… greyed while one is set, Cancel live).
+**Until #525 (2026-12-23)** the section row's Change Deploy Time, with the time
+in its title, was a disagreement with the contract, which had no such item.
 
-**There were two until #527 (2026-11-13).** A reference section's row also
+**There was another until #527 (2026-11-13).** A reference section's row also
 kept **Remove Scheduled Deploy…** (then Cancel Scheduled Deploy…), which the menu bar greys, on the reasoning
 (written for #488 on 2026-10-15) that Windows did not turn such a schedule off
 by itself and the row was the teacher's only way to stop it. That reasoning
@@ -14843,21 +14844,20 @@ Settings' How I Teach row (the last two called it directly).
 
 **Where it is now.** `FolderActions.OpenInObsidian` never closes Obsidian: a
 course Obsidian does not know, while Obsidian runs, hands nothing over and
-answers false. Every open goes through `ObsidianOpenRoute`
+answers `MustCloseFirst`. Every open goes through `ObsidianOpenRoute`
 (`OpenThenReportAsync`): when `ObsidianClosingRule.MustAsk` says so (Obsidian
 running and no vault in its list is the file's folder or holds it; a list that
-cannot be read holds nothing), or when the open answers false because Obsidian
+cannot be read holds nothing), or when the open answers that because Obsidian
 started after the check, the route asks "Close Obsidian to open {course}?"
 (`ObsidianWorld.AskClosingAsync`: the sentence and its three facts, Close
 Obsidian and Open as the default, Cancel, Escape is Cancel). The reference
 course and the How I Teach row take `OpenWithoutTheScanAsync`, the same
 question without the add-ons scan. At the answer the route reads the situation
 again (Obsidian quit, or came to know the course: it just opens); otherwise
-`FolderActions.CloseObsidianAndRegister` runs `ObsidianClosingRule.CloseAndRegisterAsync`:
 what Obsidian's list marks open is noted (`VaultsOpen`, so a hidden Obsidian's
-courses come back), Obsidian is quit and waited for, and only once it is gone
-are the defaults seeded, auto-reveal patched, the course registered and the
-other vaults reopened; the course opens last. One trail line per answer
+courses come back), Obsidian is asked to quit and waited for (below), and only
+once it is gone are the defaults seeded, auto-reveal patched, the course
+registered and the other vaults reopened; the course opens last. One trail line per answer
 ("asked to close Obsidian to open a course"; the ledger entry is gone).
 
 **The add-ons offer.** Its yes reads "Close Obsidian and Add Them" when it
@@ -14867,23 +14867,45 @@ instead of a quit, because the button pressed said Add Them. The reopen
 question's button is "Close and Reopen Obsidian" (Russell's ruling 1 on #995,
 2026-11-19; the contract, both apps and `help/controls.json` changed together).
 
-**When the answer cannot finish** (Obsidian did not close, or it closed and the
-course still could not be added to its list), Windows shows "Could not open
-{course} in Obsidian", one sentence and OK (`ShowCouldNotOpenAsync`, after the
-trail line), following "Could not rename course". That is Russell's ruling 2
-on #995 (2026-11-19); the words are `obsidianNeverClosedUnasked.couldNotOpen`,
-written from Windows first. The mac owes the same alert. The second sentence,
-`notAdded`, was not his: it was written in the shape of his `didNotClose`, and
-he was asked to confirm it.
+**Waiting for Obsidian to close, and a list that cannot be written (#1008,
+2026-12-23; rulings 127, 132, 144, 157 and 173).** The reasons are in
+`09-mac-app.md` → "Waiting for Obsidian to close (#1008)"; the contract is
+`waiting`, `couldNotOpen` and `afterClosing`.
+
+- *The list is never replaced.* `ObsidianVaultList.Add` (Core) is the only
+  writer. A list that is cut short, is not text, or keeps its courses in a
+  shape Plantoir does not know is left byte for byte as it is, and the answer
+  is no. Until #1008 Windows started a new list then, which lost every course
+  the teacher had in Obsidian. The write is a file beside the list, flushed to
+  the disk and moved over it. The rename and Edit ▸ Undo go on when the course
+  cannot be added (the mac's do): the list is as it was, `startup.log` says why.
+- *The wait* is on each Obsidian process's own handle (`ProgramsGone.WaitAsync`),
+  all of them taken at the look, so no end is missed and no number Windows has
+  given to another program is waited on.
+  All the processes, not only the windows: a list written before the last has
+  gone could be written over (#581). There is no limit and nothing is forced.
+  A dialog in the way of the waiting dialog is waited out, and with no window
+  to show it in the wait ends as Cancel does. So does a wait whose window
+  closes (`MainWindow`'s `Closed` handler): it is never without an end.
+  `ObsidianProcesses.AskToQuit` asks once. The add-ons', rename's, Undo's and
+  Remove Course's closes still use `QuitAndWaitAsync` and its bounded looks.
+- *One wait in a window:* `SidebarPane` keeps one `ObsidianOpenRoute`, which
+  holds the `ObsidianWait`. A wait lets go of `BeingOpened`, so a later press
+  of the same course takes its place. After Cancel the press is over and
+  `WorkAfterCancel` goes on behind it for at most 60 seconds.
+- *Handed over only when added:* `OpenAsync` answers `NotAdded` when Obsidian
+  is not running and its list did not take the course. That was the first try;
+  four more follow, then "Could not open {course} in Obsidian", Try Again and
+  Cancel, shown once no other dialog is up.
 
 **What holds it.** `ObsidianNeverClosedUnaskedTests` (every `closeCases` case,
-every word against the contract, the trail lines, the close's order through
-stand-ins, and a source scan: only `FolderActions` (its definition and the
-close), `ObsidianWorld.QuitAndWaitAsync` and the rename call
+every word against the contract, the trail lines, the wait against real
+programs, and a source scan: only `FolderActions` (its definition), `ObsidianWorld.QuitAndWaitAsync` and the rename call
 `QuitObsidianAndWait`, and `FolderActions.OpenInObsidian` calls neither) and
 the "#1003" block of `ObsidianOpenRouteTests` (the question before any close,
-Cancel, the second look, the two failures and their alert, the backstop, the
-scanned route, How I Teach). `ObsidianRouteSourceTests` now allows one caller
+Cancel, the second look, the backstop, the scanned route, How I Teach) and its
+"#1008" block (every `afterClosing` case, and two presses with Cancel between);
+`ObsidianVaultListTests` holds the list. `ObsidianRouteSourceTests` now allows one caller
 of `FolderActions.OpenInObsidian(`, the world. Checked by mutation on the
 Windows VM: with the behaviours removed (the rule always "no", the backstop,
 the second look, the order of the close, the button titles, a trail line and

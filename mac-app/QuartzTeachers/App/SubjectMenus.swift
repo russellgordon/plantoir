@@ -296,6 +296,10 @@ struct SectionMenu: Commands {
             return "Deploy…"
         case .scheduleDeploy:
             return "Schedule Deploy…"
+        case .changeDeployTime:
+            // #525: one title in the menu bar and the row's menu, on both
+            // platforms, with no time in it.
+            return "Change Deploy Time…"
         case .cancelScheduledDeploy:
             // #987: Remove, not Cancel, and the same title whether or not it
             // can be used; the time is in the question it opens.

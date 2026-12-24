@@ -148,6 +148,7 @@ internal static class UndoMenuTitles
         ["rollOver"] = "Roll Over to a New Year",
         ["getReadyForTheStartOfTheYear"] = "Get Ready",
         ["scheduleDeploy"] = "Schedule Deploy",
+        ["changeDeployTime"] = "Change Deploy Time",
         ["cancelScheduledDeploy"] = "Remove Scheduled Deploy",
         ["deploySection"] = "Deploy",
         ["setSchoolYear"] = "Set School Year",

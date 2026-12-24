@@ -646,6 +646,12 @@ struct SectionVerbSheet: View {
     /// The picker's and the later-classes list's selected row (#608): what
     /// Space ticks. Selecting a row is not ticking it.
     @State var pickedRowID: String? = nil
+
+    /// The picker's Folder and Date columns' widths, in that order: the
+    /// widths they open at, until a person drags them (#1025).
+    @State var pickerSetWidths: [CGFloat] = [
+        SectionVerbSheet.pickerFolderColumnWidth, SectionVerbSheet.pickerDateColumnWidth,
+    ]
     @State var pickedLaterClassID: String? = nil
 
     static let tallestList: CGFloat = 340
@@ -1083,21 +1089,18 @@ struct SectionVerbSheet: View {
         .accessibilityIdentifier("sectionVerbSheetSourceTable")
     }
 
-    /// The picker's Folder and Date columns (#997, D48): set widths, the
-    /// widths they came to at the sheet's opening size (135 and 175), so
-    /// Page is the one column that takes the table's width as it changes.
-    /// With all three flexible (Folder 80 to 140, Date 120 to 180) the
-    /// table shared each change between them, and when the rows arrived
-    /// after it was drawn, with the scroll bars a mouse shows, the shares
-    /// came out in half points (146.5, 134.5, 174.5) ending at 501.5 in a
-    /// table showing 501, and a sideways scroll bar appeared under the
-    /// rows. Folder and Date could be dragged 5 pt wider at most, so set
-    /// widths cost a teacher almost nothing; Page, the column that holds
-    /// long titles, still resizes. HIG, Lists and tables: "Consider ways to
-    /// preserve readability of text that might otherwise get clipped or
-    /// truncated."
+    /// The widths the picker's Folder and Date columns open at (#997, D48):
+    /// set widths, so Page is the one column that takes the table's width as
+    /// it changes. With all three flexible the table shared each change
+    /// between them in half points, and a sideways scroll bar appeared under
+    /// the rows. A person can still drag them wider (#1025):
+    /// `DraggableTableColumns` sees to it that Page gives the room up. They
+    /// are also the narrowest the two can be dragged.
     static let pickerFolderColumnWidth: CGFloat = 135
     static let pickerDateColumnWidth: CGFloat = 175
+
+    /// The narrowest Page may be.
+    static let pickerPageColumnLeast: CGFloat = 90
 
     /// The pages to tick (#608): a bordered, banded table — Page (with its
     /// checkbox), Folder and Date — the look of the plan that follows it, so
@@ -1113,18 +1116,18 @@ struct SectionVerbSheet: View {
                     .help(row.title)
                     .accessibilityIdentifier("sectionVerbRow-\(row.name)")
             }
-            .width(min: 90, ideal: 130)
+            .width(min: SectionVerbSheet.pickerPageColumnLeast, ideal: 130)
             TableColumn(AssistWording.menuPlanFolderColumn) { (row: SectionVerbSheetModel.PageRow) in
                 Text(row.folder)
                     .foregroundStyle(.secondary)
                     .help(row.folder)
             }
-            .width(SectionVerbSheet.pickerFolderColumnWidth)
+            .width(pickerSetWidths[0])
             TableColumn(AssistWording.menuPickDateColumn) { (row: SectionVerbSheetModel.PageRow) in
                 Text(dateCell(for: row))
                     .foregroundStyle(.secondary)
             }
-            .width(SectionVerbSheet.pickerDateColumnWidth)
+            .width(pickerSetWidths[1])
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .flexibleTableHeight(pickerTableHeight)
@@ -1135,6 +1138,14 @@ struct SectionVerbSheet: View {
             model.flipTick(ofRowWithID: pickedRowID)
             return .handled
         }
+        .background(DraggableTableColumns(
+            widths: $pickerSetWidths,
+            leastWidths: [
+                SectionVerbSheet.pickerPageColumnLeast,
+                SectionVerbSheet.pickerFolderColumnWidth,
+                SectionVerbSheet.pickerDateColumnWidth,
+            ]
+        ))
         .accessibilityLabel(Text(AccessibilityNames.pagesTable))
         .accessibilityIdentifier("sectionVerbSheetPickerTable")
     }

@@ -1273,10 +1273,9 @@ public sealed partial class SidebarPane : UserControl
             : null;
         if (scheduled is { } when)
         {
-            // Windows' own: the menu bar has no Change Deploy Time… (the
-            // contract's subjectMenus names none, and a `mac` issue asks which
-            // side moves), so the row keeps the one route to it.
-            menu.Items.Add(MenuItem($"Change Deploy Time ({when:h:mm tt})…", Glyphs.Clock,
+            // #525: the same dialog, already holding the time that was set,
+            // and the menu bar's own words.
+            menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
             menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
                                      Selecting(row, () => RemoveScheduledDeploy(course, number))));
@@ -1398,7 +1397,6 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         var initial = existing ?? DateTime.Today.AddDays(1).AddHours(6).AddMinutes(30);
-        bool isChange = existing is not null;
 
         var day = new CalendarDatePicker
         {
@@ -1445,9 +1443,9 @@ public sealed partial class SidebarPane : UserControl
 
         var dialog = new ContentDialog
         {
-            Title = isChange ? "Change the scheduled deploy" : "Schedule a deploy",
+            Title = "Schedule a deploy",
             Content = body,
-            PrimaryButtonText = isChange ? "Save" : "Schedule",
+            PrimaryButtonText = "Schedule",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
@@ -1493,7 +1491,8 @@ public sealed partial class SidebarPane : UserControl
         try
         {
             failure = TaskScheduling.ScheduleDeployAsAStep(folder, course.Code, number, when,
-                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet");
+                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet",
+                                                           actionKey: existing is null ? TaskScheduling.SetActionKey : TaskScheduling.ChangeActionKey);
         }
         catch (DeployLaterRefusedForAnotherChangeException another) { failure = another.Message; }
         if (failure is not null)
@@ -3046,7 +3045,11 @@ public sealed partial class SidebarPane : UserControl
             if (FolderActions.ObsidianIsInstalled)
             {
                 string newVaultPath = Path.Combine(coursesDir, outcome.NewCode);
-                FolderActions.RegisterVault(newVaultPath);
+                // Not added (its list is busy, or could not be read whole): the
+                // list is as it was, startup.log says why, and the rename is
+                // done all the same. The course's next Open in Obsidian adds
+                // it, or says why it cannot (#1008).
+                _ = FolderActions.RegisterVault(newVaultPath);
             }
 
             // Asked again after the step (#899 Win-27 review, MEDIUM 1): the

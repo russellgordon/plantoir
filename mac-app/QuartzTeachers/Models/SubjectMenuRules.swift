@@ -82,6 +82,9 @@ nonisolated enum SubjectMenuRules {
         /// Stop Showing Deployed Folder (#850).
         case stopShowingDeployedFolder
         case scheduleDeploy
+        /// Change Deploy Time… (#525): the Schedule Deploy sheet, already
+        /// holding the time that was set.
+        case changeDeployTime
         case cancelScheduledDeploy
         case getReadyForTheStartOfTheYear
         case publishPagesLinksLeadTo
@@ -377,6 +380,7 @@ nonisolated enum SubjectMenuRules {
                 enabled.insert(.scheduleDeploy)
             }
             if isLive && situation.hasSchedule {
+                enabled.insert(.changeDeployTime)
                 enabled.insert(.cancelScheduledDeploy)
             }
             // The start-of-the-year group waits for a deploy and for a
