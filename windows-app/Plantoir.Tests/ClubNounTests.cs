@@ -133,7 +133,8 @@ public sealed class ClubNounTests : IDisposable
         var published = await tools.PublishClassOn("ICS3U", 1, "2025-09-18",
             new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }), default, preview: false);
 
-        Assert.Equal(AssistWording.PublishedTheClassOnForAMeeting("2025-09-18"), TeacherCopy(published));
+        // How many, in the club's word (ruling 223.13).
+        Assert.Equal("Published the 2 meetings on 2025-09-18.", TeacherCopy(published));
         Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 1.md")));
         Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 2.md")));
         Assert.Contains("publish: false", File.ReadAllText(Path.Combine(meetings, "Week 3.md")));

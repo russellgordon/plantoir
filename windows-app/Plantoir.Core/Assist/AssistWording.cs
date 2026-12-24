@@ -186,6 +186,13 @@ public static partial class AssistWording
         "from it puts the whole course back as it is right now.";
 
     /// <summary>
+    /// A section could not be put back, because the backup could not be read.
+    /// The backup is named by when it was made (ruling 223.3).
+    /// </summary>
+    public static string BackupCouldNotBeRead(string fileName) =>
+        Plantoir.Core.SharedMedia.SharedMediaWording.WithBackup("The backup of {CODE} made {WHEN} could not be read.", fileName);
+
+    /// <summary>
     /// Said instead of the briefing when this section has already had it, in
     /// this conversation.
     /// </summary>
@@ -775,6 +782,14 @@ public static partial class AssistWording
         $"“{page}” moves to {day} and is hidden from students because it has no class date.";
 
     public static string PublishedTheClassOn(string day) => $"Published the class on {day}.";
+
+    /// <summary>
+    /// The same line when a day has more than one class (ruling 223.13).
+    /// <paramref name="count"/> is how many of them this answer published; for
+    /// one, or none (only a page they link to needed it), today's sentence stays.
+    /// </summary>
+    public static string PublishedTheClassesOn(int count, string day) =>
+        count < 2 ? PublishedTheClassOn(day) : $"Published the {count} classes on {day}.";
 
     public static string ReDatingOntoTheDatesOnFile(string course, string section) =>
         $"{course} Section {section}: re-dating onto the class dates on file.";
