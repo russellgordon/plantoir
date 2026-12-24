@@ -81,6 +81,8 @@ enum LinksChecklistPublisher {
     enum Result: Equatable {
         case published(Outcome)
         case refused(String)
+        /// A page could not be saved and every page was put back (#1068).
+        case saveStopped(SaveThatStopped)
     }
 
     // MARK: - Stored properties
@@ -542,9 +544,9 @@ enum LinksChecklistPublisher {
         // another change holds the Undo list the window keeps answering, the
         // sheet open with Publish and Not Now greyed.
         do {
-            try await step.makeOffTheMainActor()
+            try await step.makeTryingAgain()
         } catch {
-            return .refused(sentence(forRefused: error, of: step, graph: graph, offer: offer, in: course))
+            return refusal(for: error, of: step, graph: graph, offer: offer, in: course)
         }
         ActivityTrail.note(
             .pagesPublishedFromLinksChecklist, publishedLine(outcome),
@@ -575,26 +577,27 @@ enum LinksChecklistPublisher {
     /// page; a file that really cannot be read just now is the
     /// unreadable-page sentence, as before; a file that could not be put
     /// back is said as part way; anything else (a full disk, a file in use, a
-    /// list that could not take the step while Undo is live) is the
-    /// runner's "Nothing was changed: …" with Foundation's could-not-be-saved
-    /// sentence for the file (`JournaledStepError`), as a re-date says it.
-    static func sentence(
-        forRefused error: Error, of step: JournaledStep, graph: AssistSectionGraph,
+    /// list that could not take the step) names the page that could not be
+    /// saved, with Try Again (#1068, `SaveThatStopped`).
+    static func refusal(
+        for error: Error, of step: JournaledStep, graph: AssistSectionGraph,
         offer: LinksChecklistOffer, in course: Course
-    ) -> String {
+    ) -> Result {
         if case JournaledStepError.leftPartWay = error {
             // A file could not be put back: some of the press went in, and
             // the earlier content is kept beside its page (the second review
             // of U3a, MEDIUM a).
-            return AssistWording.publishStoppedPartWay(what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription)
+            return .refused(AssistWording.publishStoppedPartWay(
+                what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription
+            ))
         }
         guard case JournaledStepError.refused(let refusal, _) = error else {
-            return nothingWasChanged(error.localizedDescription)
+            return theSaveStopped(error)
         }
         switch refusal {
         case .changedSince(let firstPath, _):
             if let name = pageName(atStepPath: firstPath, of: step, graph: graph, offer: offer, in: course) {
-                return LinksChecklistWording.pageChangedSince(name: name)
+                return .refused(LinksChecklistWording.pageChangedSince(name: name))
             }
         case .cannotTellNow(let path):
             // "Could not be read" only for a file that really cannot be read
@@ -602,12 +605,24 @@ enum LinksChecklistPublisher {
             // so is not written, which the could-not-be-saved sentence says
             // (the second review of U3a, LOW 3).
             if UndoItem.read(at: stepURL(atStepPath: path, of: step)) == .unreadable {
-                return AssistToolRefusal.unreadablePage(offer.course).message
+                return .refused(AssistToolRefusal.unreadablePage(offer.course).message)
             }
         case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable, .websiteBeforeUnknown:
             break
         }
-        return nothingWasChanged(error.localizedDescription)
+        return theSaveStopped(error)
+    }
+
+    /// The press's own title over the page that could not be saved: always
+    /// "The pages you ticked" (page four, row 5).
+    private static func theSaveStopped(_ error: Error) -> Result {
+        let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+            what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true
+        )
+        guard let stopped = SaveThatStopped.from(error, change: .published(ticked)) else {
+            return .refused(nothingWasChanged(error.localizedDescription))
+        }
+        return .saveStopped(stopped)
     }
 
     /// "Nothing was changed: " before what went wrong: the one place the

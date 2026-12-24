@@ -895,7 +895,7 @@ enum StartOfYearPlanner {
         step.keepsTheFrontPageTrue(
             of: plan.sectionNumber, at: SectionIndexPointer.indexURL(forSection: plan.sectionNumber, in: course)
         )
-        try await step.makeOffTheMainActor()
+        try await step.makeTryingAgain()
         // Repointed once every page is written, so a class that carried the
         // stray key is not still embedded (the review's H2, measured: the
         // first repoint ran before that pass).

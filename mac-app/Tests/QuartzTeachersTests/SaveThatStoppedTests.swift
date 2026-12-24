@@ -1,0 +1,406 @@
+import Synchronization
+import XCTest
+@testable import QuartzTeachers
+
+/// A change of several pages that could not be saved (#1068, places 4, 5, 6
+/// and 8; page four, drawings 25 and 26): every page is as it was, and the
+/// teacher is told what was not done and which page stood in the way, with
+/// Try Again. The words and cases are `shared-rules.json` →
+/// `undo.savesOfSeveralPages`.
+@MainActor
+final class SaveThatStoppedTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    private var roots: [URL] = []
+    private var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    /// Tries that do not make a test wait three seconds.
+    private let brief: JournaledStep.Patience = JournaledStep.Patience(
+        tryFor: .milliseconds(60), between: .milliseconds(10)
+    )
+
+    // MARK: - Set up
+
+    override func setUp() async throws {
+        previousTrail = ActivityTrail.store
+    }
+
+    override func tearDown() async throws {
+        UndoKillPoints.fileInUseAtSwap = nil
+        ActivityTrail.store = previousTrail
+        for root in roots {
+            try? FileManager.default.removeItem(at: root)
+        }
+        roots = []
+    }
+
+    // MARK: - Helpers
+
+    private func rules() throws -> [String: Any] {
+        return try XCTUnwrap(UndoContractReplay.undoBlock()["savesOfSeveralPages"] as? [String: Any])
+    }
+
+    private func keep(_ made: AssistFixture.Made) {
+        roots.append(made.root)
+        ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
+    }
+
+    /// Three classes of Unit 1 on the class days before two more.
+    private func aSection(surface: AssistToolRunner.Surface) throws -> AssistFixture.Made {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: surface)
+        keep(made)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        let days: [String] = ["2026-09-08", "2026-09-10", "2026-09-14"]
+        for number in 1...3 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "false", date: days[number - 1], body: "Body.", in: made.course
+            )
+        }
+        try DuplicateAsNextClassTests.rememberTimetable(days + ["2026-09-16", "2026-09-18"], in: made.course)
+        return made
+    }
+
+    /// Every page of the course, by its path.
+    private func pages(of course: Course) -> [String: Data] {
+        var held: [String: Data] = [:]
+        let walk: FileManager.DirectoryEnumerator? = FileManager.default.enumerator(
+            at: course.directoryURL, includingPropertiesForKeys: nil
+        )
+        while let url = walk?.nextObject() as? URL {
+            if url.pathExtension == "md", let data = try? Data(contentsOf: url) {
+                held[url.path] = data
+            }
+        }
+        return held
+    }
+
+    // MARK: - The contract
+
+    func testTheWordingIsTheContracts() throws {
+        let wording: [String: String] = try XCTUnwrap(rules()["wording"] as? [String: String])
+        let said: [String: String] = [
+            "onePublished": SaveThatStopped.Wording.published("{what}", several: false),
+            "severalPublished": SaveThatStopped.Wording.published("{what}", several: true),
+            "oneHidden": SaveThatStopped.Wording.hidden("{what}", several: false),
+            "severalHidden": SaveThatStopped.Wording.hidden("{what}", several: true),
+            "pagesYouTicked": SaveThatStopped.Wording.pagesYouTicked,
+            "pagesYouNamed": SaveThatStopped.Wording.pagesYouNamed,
+            "duplicated": SaveThatStopped.Wording.duplicated,
+            "madeRoom": SaveThatStopped.Wording.madeRoom(nouns: "{nouns}"),
+            "reDated": SaveThatStopped.Wording.reDated(nouns: "{nouns}"),
+            "added": SaveThatStopped.Wording.added(noun: "{noun}"),
+            "madeReady": SaveThatStopped.Wording.madeReady(course: "{course}", section: "{section}"),
+            "nothingChanged": SaveThatStopped.Wording.nothingChanged,
+            "inUse": SaveThatStopped.Wording.inUse,
+            "inUseBy": SaveThatStopped.Wording.inUseBy(page: "{page}", program: "{program}"),
+            "couldNotBeSaved": SaveThatStopped.Wording.couldNotBeSaved,
+            "frontPage": SaveThatStopped.Wording.frontPage,
+            "cancelButton": SaveThatStopped.Wording.cancelButton,
+            "tryAgainButton": SaveThatStopped.Wording.tryAgainButton,
+            // Its shape is pinned by `sentenceCases`.
+            "asSentences": "{title} {nothingChanged} {label}: {value}.",
+        ]
+        XCTAssertEqual(said, wording)
+    }
+
+    func testEveryTitleNamesWhatWasAskedFor() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
+        keep(made)
+        for title in ["Unit 3, Day 1", "Unit 3, Day 2", "Unit 3, Day 3", "Unit 4, Day 1"] {
+            try AssistFixture.write(page: title, publish: "false", body: "Body.", in: made.course)
+        }
+        let classes: [ClassPageSummary] = ClassPages.list(forSection: 1, in: made.course)
+        XCTAssertEqual(classes.count, 4)
+        let cases: [[String: Any]] = try XCTUnwrap(rules()["whatCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for each in cases {
+            let name: String = try XCTUnwrap(each["name"] as? String)
+            var files: [URL] = []
+            for title in try XCTUnwrap(each["pages"] as? [String]) {
+                files.append(AssistFixture.pageURL(of: title, in: made.course))
+            }
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
+                for: files, classes: classes, unitWord: "Unit", fromASheet: each["from"] as? String == "sheet"
+            )
+            XCTAssertEqual(asked.what, each["expect"] as? String, name)
+            XCTAssertEqual(asked.isSeveral, each["several"] as? Bool, name)
+        }
+    }
+
+    func testTheRowNamesAPageAndNeverAHiddenFile() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(rules()["rowCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for each in cases {
+            let name: String = try XCTUnwrap(each["name"] as? String)
+            let row: FactsQuestionRow? = SaveThatStopped.row(
+                forPath: try XCTUnwrap(each["path"] as? String), program: each["program"] as? String
+            )
+            let expected: [String: String]? = each["expect"] as? [String: String]
+            XCTAssertEqual(row?.label, expected?["label"], name)
+            XCTAssertEqual(row?.value, expected?["value"], name)
+        }
+    }
+
+    func testAnAssistantSaysTheSameFacts() throws {
+        for each in try XCTUnwrap(rules()["sentenceCases"] as? [[String: String]]) {
+            var row: FactsQuestionRow?
+            if let label = each["label"], let value = each["value"] {
+                row = FactsQuestionRow(label: label, value: value)
+            }
+            let stopped: SaveThatStopped = SaveThatStopped(title: try XCTUnwrap(each["title"]), row: row)
+            XCTAssertEqual(stopped.asSentences, each["expect"])
+        }
+    }
+
+    func testWhatIsTriedAgainIsTheContracts() throws {
+        let retry: [String: Any] = try XCTUnwrap(rules()["retry"] as? [String: Any])
+        let patience: JournaledStep.Patience = JournaledStep.Patience.aFewSeconds
+        XCTAssertEqual(patience.tryFor, .seconds(try XCTUnwrap(retry["forSeconds"] as? Int)))
+        XCTAssertEqual(patience.between, .milliseconds(try XCTUnwrap(retry["everyMilliseconds"] as? Int)))
+        XCTAssertEqual(JournaledStep.patience, patience, "a task that says nothing is patient")
+        for each in try XCTUnwrap(retry["cases"] as? [[String: Any]]) {
+            let name: String = try XCTUnwrap(each["refusal"] as? String)
+            let refusal: UndoRefusal
+            switch name {
+            case "fileIsInUse":
+                refusal = .fileIsInUse(path: "a.md")
+            case "cannotTellNow":
+                refusal = .cannotTellNow(path: "a.md")
+            case "couldNotWrite":
+                refusal = .couldNotWrite(path: "a.md", diskIsFull: each["diskIsFull"] as? Bool ?? false)
+            case "changedSince":
+                refusal = .changedSince(firstPath: "a.md", others: 0)
+            case "contentMissing":
+                refusal = .contentMissing(path: "a.md")
+            default:
+                return XCTFail("a refusal this test does not know: \(name)")
+            }
+            XCTAssertEqual(JournaledStep.mayPassByItself(refusal), each["triedAgain"] as? Bool, name)
+        }
+    }
+
+    // MARK: - Tried again by itself
+
+    /// A page held for two tries and then let go: the teacher sees nothing,
+    /// and the change is one entry to undo.
+    func testAPageLetGoAMomentLaterIsPublishedWithNothingSaid() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let tries: SaveTries = SaveTries()
+        UndoKillPoints.fileInUseAtSwap = { (index: Int) -> Bool in
+            return index == 1 && tries.countOne() <= 2
+        }
+        let patient: JournaledStep.Patience = JournaledStep.Patience(tryFor: .seconds(20), between: .milliseconds(10))
+        let depth: Int = made.runner.changeCount
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(patient) {
+            return await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: made.runner
+            )
+        }
+        XCTAssertNil(outcome.saveStopped, outcome.summary)
+        XCTAssertEqual(tries.count, 3, "two refused, one that went in")
+        XCTAssertEqual(made.runner.changeCount, depth + 1)
+        for title in ["Unit 1, Day 1", "Unit 1, Day 2"] {
+            let text: String = try String(contentsOf: AssistFixture.pageURL(of: title, in: made.course), encoding: .utf8)
+            XCTAssertNotEqual(PageVisibilityReader.answer(in: text, forSection: 1), .hidden, title)
+        }
+    }
+
+    // MARK: - Each place, with a page that is never let go
+
+    /// Runs `call` with the page at `index` held, and checks that no page
+    /// changed, nothing joined Undo, and what is said is `title` with a page.
+    private func assertStops(
+        _ tool: String, with arguments: [String: Any], title: String, held index: Int = 0,
+        surface: AssistToolRunner.Surface = .menu, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let made: AssistFixture.Made = try aSection(surface: surface)
+        if tool == "unpublish_pages" {
+            for number in 1...3 {
+                try AssistFixture.write(page: "Unit 1, Day \(number)", publish: "true", body: "Body.", in: made.course)
+            }
+        }
+        let before: [String: Data] = pages(of: made.course)
+        let depth: Int = made.runner.changeCount
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == index }
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(brief) {
+            return await AssistFixture.run(tool, with: arguments, on: made.runner)
+        }
+        UndoKillPoints.fileInUseAtSwap = nil
+        let stopped: SaveThatStopped = try XCTUnwrap(outcome.saveStopped, "\(tool): \(outcome.summary)", file: file, line: line)
+        XCTAssertEqual(stopped.title, title, file: file, line: line)
+        XCTAssertEqual(stopped.row?.label, "Could not be saved", file: file, line: line)
+        XCTAssertEqual(outcome.summary, stopped.asSentences, file: file, line: line)
+        XCTAssertEqual(pages(of: made.course), before, "\(tool) left a page changed", file: file, line: line)
+        XCTAssertEqual(made.runner.changeCount, depth, "\(tool) left something to undo", file: file, line: line)
+
+        // Try Again, the page let go: the same request goes in.
+        let again: AssistToolOutcome = await AssistFixture.run(tool, with: arguments, on: made.runner)
+        XCTAssertNil(again.saveStopped, again.summary, file: file, line: line)
+        XCTAssertNotEqual(pages(of: made.course), before, "\(tool): Try Again did nothing", file: file, line: line)
+    }
+
+    func testAUnitThatWasNotPublishedSaysSo() async throws {
+        try await assertStops(
+            "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2", "Unit 1, Day 3"]],
+            title: "Unit 1 was not published.", held: 1
+        )
+        try await assertStops("publish_pages", with: ["pages": "Unit 1"], title: "Unit 1 was not published.", held: 2, surface: .local)
+    }
+
+    func testPagesThatWereNotPublishedOrHiddenSaySo() async throws {
+        try await assertStops(
+            "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]],
+            title: "The pages you ticked were not published.", held: 1
+        )
+        try await assertStops(
+            "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]],
+            title: "The pages you named were not published.", held: 1, surface: .local
+        )
+        try await assertStops(
+            "unpublish_pages", with: ["pages": ["Unit 1, Day 2", "Unit 1, Day 3"]],
+            title: "The pages you ticked were not hidden.", held: 1
+        )
+    }
+
+    func testRoomThatWasNotMadeSaysSo() async throws {
+        try await assertStops(
+            "make_room_for_classes", with: ["unit": 1, "atDay": 2], title: "Room was not made for classes.", held: 1
+        )
+    }
+
+    func testAClassThatWasNotAddedSaysSo() async throws {
+        try await assertStops("add_next_class", with: [:], title: "The class was not added.")
+    }
+
+    func testAClassThatWasNotDuplicatedSaysSo() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let before: [String: Data] = pages(of: made.course)
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 0 }
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(brief) {
+            return await made.runner.run(call: SectionVerbs.duplicateAsNextClass(
+                course: "ICS3U", section: 1, sourcePath: "section1/All Classes/Unit 1, Day 1.md", planning: false
+            ))
+        }
+        UndoKillPoints.fileInUseAtSwap = nil
+        XCTAssertEqual(outcome.saveStopped?.title, "The page was not duplicated.", outcome.summary)
+        XCTAssertEqual(pages(of: made.course), before)
+    }
+
+    func testClassesThatWereNotReDatedSaySo() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeSectionNeedingReDating(surface: .menu, for: self)
+        keep(made)
+        let before: [String: Data] = pages(of: made.course)
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 0 }
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(brief) {
+            return await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
+        }
+        UndoKillPoints.fileInUseAtSwap = nil
+        XCTAssertEqual(outcome.saveStopped?.title, "The classes were not re-dated.", outcome.summary)
+        XCTAssertEqual(pages(of: made.course), before)
+    }
+
+    /// The model reads the class form, the teacher the course's own word.
+    func testAClubSaysItsOwnWord() {
+        let error: JournaledStepError = JournaledStepError.anotherChangeIsUnderWay
+        let titles: [(change: SaveThatStopped.Change, title: String)] = [
+            (.madeRoom, "Room was not made for meetings."),
+            (.reDated, "The meetings were not re-dated."),
+            (.added, "The meeting was not added."),
+        ]
+        for each in titles {
+            XCTAssertEqual(SaveThatStopped.from(error, change: each.change, noun: .meeting)?.title, each.title)
+        }
+    }
+
+    /// Left part way, a page does hold the new content: never said here.
+    func testAStepLeftPartWayIsNeverSaidAsNothingChanged() {
+        let error: JournaledStepError = JournaledStepError.leftPartWay(
+            .fileIsInUse(path: "a.md"), fileName: "a.md", keptOriginals: []
+        )
+        XCTAssertNil(SaveThatStopped.from(error, change: .added))
+        XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added))
+    }
+
+    // MARK: - The sheets
+
+    /// The Section menu's sheet: the plan is kept to compare the next one
+    /// with, and the default button is Try Again.
+    func testTheMenusSheetOffersTryAgain() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1, title: "Publish Pages", item: .publishPages
+        )
+        model.body = "the plan"
+        let stopped: SaveThatStopped = SaveThatStopped(
+            title: "Unit 1 was not published.", row: FactsQuestionRow(label: "Could not be saved", value: "Unit 1, Day 2")
+        )
+        model.show(finished: AssistToolOutcome(
+            summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, saveStopped: stopped
+        ))
+        XCTAssertEqual(model.saveStopped, stopped)
+        XCTAssertEqual(model.body, "the plan")
+        XCTAssertEqual(model.defaultButtonTitle, "Try Again")
+        XCTAssertTrue(model.defaultButtonIsEnabled)
+
+        model.show(finished: AssistToolOutcome.refused("Another sentence."))
+        XCTAssertNil(model.saveStopped)
+        XCTAssertEqual(model.body, "Another sentence.")
+        XCTAssertEqual(model.defaultButtonTitle, AssistWording.menuDoneButton)
+    }
+
+    /// The links checklist: the ticks stand, and Try Again publishes them.
+    func testTheLinksChecklistTriesAgain() async throws {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        keep(made)
+        _ = try LinksChecklistTests.layOut(testCase, made: made)
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
+            answered: nil, occasion: .fromTheBand
+        )
+        model.ticked = ["Concepts/Glossary"]
+        let before: [String: Data] = pages(of: made.course)
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 0 }
+        await JournaledStep.$patience.withValue(brief) {
+            await model.publish()
+        }
+        UndoKillPoints.fileInUseAtSwap = nil
+        guard case .saveStopped(let stopped) = model.stage else {
+            return XCTFail("not stopped: \(model.stage)")
+        }
+        XCTAssertEqual(stopped.title, "The pages you ticked were not published.")
+        XCTAssertEqual(pages(of: made.course), before)
+        await model.publish()
+        guard case .done = model.stage else {
+            return XCTFail("Try Again did not publish: \(model.stage)")
+        }
+        XCTAssertNotEqual(pages(of: made.course), before)
+    }
+}
+
+/// How often the door was asked, counted on the door's own thread.
+nonisolated final class SaveTries: Sendable {
+
+    // MARK: - Stored properties
+
+    private let made: Mutex<Int> = Mutex(0)
+
+    // MARK: - Computed properties
+
+    var count: Int {
+        return made.withLock { (held: inout Int) -> Int in
+            return held
+        }
+    }
+
+    // MARK: - Functions
+
+    func countOne() -> Int {
+        return made.withLock { (held: inout Int) -> Int in
+            held += 1
+            return held
+        }
+    }
+}

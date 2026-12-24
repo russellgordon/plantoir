@@ -35,6 +35,10 @@ enum StartOfYearPreparation {
         /// Nothing was written, and this sentence says why.
         case refused(String)
 
+        /// A page could not be saved and every page was put back (#1068,
+        /// drawing 26): the sheet says so and offers Try Again.
+        case saveStopped(SaveThatStopped)
+
         /// The door stopped PART WAY (#899, Russell's ruling of 2026-11-26):
         /// some pages went into draft and at least one could not be put
         /// back, so the section is neither as it was nor as planned. The
@@ -260,6 +264,11 @@ enum StartOfYearPreparation {
             noteNotDone("writeFailed", course: course, section: sectionNumber)
             if wasRunning, let controller {
                 controller.startPreview()
+            }
+            if let stopped = SaveThatStopped.from(
+                error, change: .madeReady(course: course.displayCode, section: sectionNumber)
+            ) {
+                return .saveStopped(stopped)
             }
             return .refused(StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent))
         }

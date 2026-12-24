@@ -33,6 +33,9 @@ final class StartOfYearSheetModel {
         case working
         case done(StartOfYearPreparation.Done)
         case problem(String)
+        /// A page could not be saved and every page was put back (#1068),
+        /// with the plan Try Again carries out.
+        case saveStopped(SaveThatStopped, StartOfYearPlan)
 
         /// Go stopped part way: the offer to restore the course (#899).
         case stoppedPartWay(StartOfYearPreparation.StoppedPartWay)
@@ -135,6 +138,19 @@ final class StartOfYearSheetModel {
         guard case .ready(let plan) = stage else {
             return
         }
+        await carryOut(plan)
+    }
+
+    /// Press Try Again: the same plan from the start, held to the pages as
+    /// they are now, so one that has changed is shown before it is carried out.
+    func tryAgain() async {
+        guard case .saveStopped(_, let plan) = stage else {
+            return
+        }
+        await carryOut(plan)
+    }
+
+    private func carryOut(_ plan: StartOfYearPlan) async {
         stage = .working
         let outcome: StartOfYearPreparation.Outcome = await StartOfYearPreparation.carryOut(
             shownFingerprint: plan.fingerprint,
@@ -152,6 +168,8 @@ final class StartOfYearSheetModel {
             stage = .ready(fresh)
         case .refused(let sentence):
             stage = .problem(sentence)
+        case .saveStopped(let stopped):
+            stage = .saveStopped(stopped, plan)
         case .stoppedPartWay(let stopped):
             stage = .stoppedPartWay(stopped)
         }
@@ -422,6 +440,8 @@ struct StartOfYearSheet: View {
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
+        case .saveStopped(let stopped, _):
+            SaveThatStoppedFacts(stopped: stopped, identifier: "startOfYear")
         case .ready:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
@@ -693,6 +713,14 @@ struct StartOfYearSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("startOfYearRestoreCourse")
+            case .saveStopped:
+                SaveThatStoppedButtons(identifier: "startOfYear") {
+                    dismiss()
+                } tryAgain: {
+                    Task { @MainActor in
+                        await model.tryAgain()
+                    }
+                }
             case .problem:
                 Button("Done") {
                     dismiss()

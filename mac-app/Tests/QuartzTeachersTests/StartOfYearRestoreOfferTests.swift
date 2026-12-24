@@ -5,7 +5,7 @@ import XCTest
 /// the course (#899, Russell's ruling of 2026-11-26): the same sheet says
 /// what happened and offers the backup Go made, with Leave As It Is (Escape)
 /// and Restore Course (Return). A stop that changed nothing stays
-/// `writeFailed`. The cases are `shared-rules.json` →
+/// `saveStopped` (#1068). The cases are `shared-rules.json` →
 /// `startOfYear.stoppedPartWayCases`, run from the JSON.
 @MainActor
 final class StartOfYearRestoreOfferTests: XCTestCase {
@@ -100,13 +100,19 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
             XCTAssertEqual(inDraft, testCase["expectInDraft"] as? Int, "\(name): pages in draft afterwards")
 
             let expect: String = try XCTUnwrap(testCase["expect"] as? String)
-            if expect == "writeFailed" {
-                guard case .problem(let sentence) = model.stage else {
-                    XCTFail("\(name): not writeFailed: \(model.stage)")
+            if expect == "saveStopped" {
+                guard case .saveStopped(let stopped, _) = model.stage else {
+                    XCTFail("\(name): not saveStopped: \(model.stage)")
                     continue
                 }
-                XCTAssertTrue(sentence.hasPrefix(try XCTUnwrap(wording["writeFailed"]?.components(separatedBy: "{backup}").first)), "\(name): \(sentence)")
-                XCTAssertFalse(sentence.contains(UndoSwap.stagedMarker), "\(name) names a hidden file: \(sentence)")
+                XCTAssertEqual(stopped.title, "ICS3U Section 1 was not made ready for the start of the year.", name)
+                XCTAssertEqual(stopped.row?.label, "Could not be saved", name)
+                // Try Again, the page let go: the section is made ready.
+                await model.tryAgain()
+                guard case .done = model.stage else {
+                    XCTFail("\(name): Try Again did not make it ready: \(model.stage)")
+                    continue
+                }
                 continue
             }
 

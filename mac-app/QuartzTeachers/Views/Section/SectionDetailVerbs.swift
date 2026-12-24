@@ -373,7 +373,7 @@ extension SectionDetailView {
             answerAtDeploy(model)
         case .planned:
             goAhead(model)
-        case .finished where model.rollOverStoppedAt != nil:
+        case .finished where model.rollOverStoppedAt != nil || model.saveStopped != nil:
             tryAgain(model)
         case .finished:
             verbSheet = nil
@@ -489,7 +489,13 @@ extension SectionDetailView {
     /// Try Again on a rollover a held record stopped (#958): the same
     /// answers, planned again first. A plan the teacher has read is carried
     /// out; one that differs is shown, since the pages changed meanwhile.
+    /// A page that could not be saved is tried again the same way (#1068);
+    /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
+        if model.saveStopped != nil && model.planningCall == nil {
+            goAhead(model)
+            return
+        }
         guard let verbs = workspace.sectionVerbs(), let planCall = model.planningCall else {
             verbSheet = nil
             return
@@ -502,6 +508,7 @@ extension SectionDetailView {
                 return
             }
             model.rollOverStoppedAt = nil
+            model.saveStopped = nil
             show(outcome, in: model)
         }
     }

@@ -1656,7 +1656,7 @@ enum AssistPublishPlanner {
         // All the pages or none: a page that cannot be read stops the plan
         // above before anything is written, and the door writes every page
         // together, so `StoppedAfterWriting` is no longer thrown from here.
-        try await step.makeOffTheMainActor()
+        try await step.makeTryingAgain()
         var saved: [AssistSavedFile] = planned.saved
 
         // The section's landing page follows its most recent visible class.

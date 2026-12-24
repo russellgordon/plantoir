@@ -197,7 +197,7 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
         )
         UndoKillPoints.fileInUseAtSwap = nil
 
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day "), outcome.detail)
         let after: [String] = [
             try pageText("Unit 1, Day 1", in: folder.made.course),
             try pageText("Unit 1, Day 2", in: folder.made.course),

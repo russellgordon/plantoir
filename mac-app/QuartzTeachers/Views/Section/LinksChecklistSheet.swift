@@ -20,6 +20,9 @@ final class LinksChecklistSheetModel: Identifiable {
         case writing
         case done(LinksChecklistPublisher.Outcome)
         case problem(String)
+        /// A page could not be saved and every page was put back (#1068):
+        /// the ticks stand, and Try Again presses Publish once more.
+        case saveStopped(SaveThatStopped)
     }
 
     // MARK: - Stored properties
@@ -320,13 +323,22 @@ final class LinksChecklistSheetModel: Identifiable {
         )
     }
 
-    /// Press Publish. Only from the choosing stage: a second press while
+    /// Whether Publish, or Try Again after a page could not be saved, can be
+    /// pressed now.
+    private var canPublish: Bool {
+        if case .saveStopped = stage {
+            return true
+        }
+        return stage == .choosing
+    }
+
+    /// Press Publish. Only from the choosing stage, or as Try Again: a second press while
     /// the copy is saved or the pages wait does nothing (the pm-8 review,
     /// LOW 2). Once the copy is saved the stage is `.writing` while the
     /// pages' step waits for the Undo list off the main actor (#899 mac-c).
     /// The press runs through `publishWait`, so a quit waits for it.
     func publish() async {
-        guard stage == .choosing else {
+        guard canPublish else {
             return
         }
         stage = .savingACopy
@@ -354,6 +366,8 @@ final class LinksChecklistSheetModel: Identifiable {
             stage = .done(outcome)
         case .refused(let sentence):
             stage = .problem(sentence)
+        case .saveStopped(let stopped):
+            stage = .saveStopped(stopped)
         }
     }
 
@@ -493,6 +507,8 @@ struct LinksChecklistSheet: View {
         case .problem(let sentence):
             Text(sentence)
                 .fixedSize(horizontal: false, vertical: true)
+        case .saveStopped(let stopped):
+            SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
         }
     }
 
@@ -563,6 +579,15 @@ struct LinksChecklistSheet: View {
                 }
                 .defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isWaitingForThePress)
                 .accessibilityIdentifier("linksChecklistPublish")
+            case .saveStopped:
+                SaveThatStoppedButtons(identifier: "linksChecklist") {
+                    dismiss()
+                } tryAgain: {
+                    Task { @MainActor in
+                        await model.publish()
+                        onPublished()
+                    }
+                }
             case .done, .problem:
                 Button("Done") {
                     dismiss()
