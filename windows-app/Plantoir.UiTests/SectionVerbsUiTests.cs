@@ -234,7 +234,7 @@ public class SectionVerbsUiTests
         using var app = ACourseWithTwoClasses();
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        File.WriteAllText(marker, """{"site_id": "old", "name": "uiverb-s1-2025-gordon"}""");
+        File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         var startNew = WaitFor(app, "sectionVerbRollOverWebsite-new", "the new-website answer");
@@ -289,7 +289,7 @@ public class SectionVerbsUiTests
         configuration.Write(settings);
         Assert.Equal("netlify", configuration.DeployTarget);
         Directory.CreateDirectory(Path.Combine(course, ".netlify_sites"));
-        File.WriteAllText(Path.Combine(course, ".netlify_sites", "section1.json"), """{"site_id": "old", "name": "uiverb-s1-2025-gordon"}""");
+        File.WriteAllText(Path.Combine(course, ".netlify_sites", "section1.json"), """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
