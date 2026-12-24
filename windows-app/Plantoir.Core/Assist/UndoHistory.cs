@@ -34,6 +34,9 @@ public sealed class UndoHistory
         /// <summary>The course and section the entry's own words leave out ("ICS3U Section 1"); null when nobody named them.</summary>
         internal string? Where { get; init; }
 
+        /// <summary><see cref="Description"/> in the course's own noun (#1031); null where the two are the same words.</summary>
+        internal string? ForTheTeacher { get; init; }
+
         /// <summary>
         /// The entry for a place that has not named the section, such as the
         /// list of recent changes (the mac's <c>AssistChange.description</c>);
@@ -76,6 +79,7 @@ public sealed class UndoHistory
     private Dictionary<string, FileState>? _open;
     private string _description = "";
     private string? _where;
+    private string? _forTheTeacher;
 
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
@@ -97,6 +101,7 @@ public sealed class UndoHistory
         _open = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
         _description = description;
         _where = null;
+        _forTheTeacher = null;
         return true;
     }
 
@@ -143,10 +148,12 @@ public sealed class UndoHistory
         /// classes it wrote). A nested scope names nothing: the outermost
         /// call's name stands.
         /// </summary>
-        internal void Describe(string description)
+        /// <param name="forTheTeacher">The same in the course's own noun (#1031), or null when it is the same words.</param>
+        internal void Describe(string description, string? forTheTeacher = null)
         {
             if (_settled || !_owns) return;
             _history!._description = description;
+            _history!._forTheTeacher = forTheTeacher;
         }
 
         /// <summary>Say which course and section the entry is about, for the list of recent changes only.</summary>
@@ -217,7 +224,7 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            _entries.Add(new Entry(_description, DateTime.Now, touched) { Where = _where });
+            _entries.Add(new Entry(_description, DateTime.Now, touched) { Where = _where, ForTheTeacher = _forTheTeacher });
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
         _open = null;
@@ -241,7 +248,7 @@ public sealed class UndoHistory
             if (later.Contains(path)) second[path] = state;
             else first[path] = state;
         }
-        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where });
+        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, ForTheTeacher = _forTheTeacher });
         if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
         while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         _open = null;
@@ -325,6 +332,7 @@ public sealed class UndoHistory
         {
             LeftApart = leftApart,
             TheNewWebsiteIsOnline = theNewWebsiteIsOnline,
+            DescriptionForTheTeacher = entry.ForTheTeacher ?? entry.Description,
         };
     }
 
@@ -433,6 +441,9 @@ public sealed record UndoResult(
 
     /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
     public bool TheNewWebsiteIsOnline { get; init; }
+
+    /// <summary><see cref="Description"/> as the teacher reads it, in the course's own noun (#1031).</summary>
+    public string DescriptionForTheTeacher { get; init; } = Description;
 
     /// <summary>
     /// Every file back → undid (even when this press wrote nothing, its files

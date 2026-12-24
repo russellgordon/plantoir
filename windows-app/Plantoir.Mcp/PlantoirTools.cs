@@ -490,8 +490,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // the card said tomorrow. Issue #144's family, read end.
             if (ScheduledDeploy.ReadTheMoment(Settled(when)) is not { } moment)
                 throw new AssistRefusal($"“{when}” isn't a time I can read. Use YYYY-MM-DD HH:MM.");
-            return Proposing(workspace.PlanScheduledDeploy(course, section, moment, ClassTitles(classes))
-                .Describe());
+            ScheduledDeploy planned = workspace.PlanScheduledDeploy(course, section, moment, ClassTitles(classes));
+            return Proposing(planned.Describe(), planned.Describe(workspace.NounForCourse(course)));
         });
 
     /// <summary>
@@ -1196,7 +1196,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // "Recorded" (the mac's saidWhenTheStepStopped, "the class dates";
             // #899 W7b1 review 1, MEDIUM 1).
             if (written.StoppedPartWay is { } partWay)
-                throw new AssistRefusal(workspace.StoppedPartWay("the class dates", partWay, number));
+                throw workspace.PartWayRefusal(PartWayWhat.TheClassDates, partWay, found.Configuration.ClassNoun, number);
 
             var stored = TimetableMemory.Read(workspace.FolderPath, found.Code, number)!;
             return $"Recorded {stored.Dates.Count} class dates for {found.Code} Section {number}, " +
@@ -2225,10 +2225,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // exactly like one when the count is zero.
         if (result.Answer == UndoAnswer.CouldNotUndo)
         {
-            string refusal = AssistWording.CouldNotUndo(result.Description, leftAsTheyAre.Count) +
-                             "\n\n" + Listing(leftAsTheyAre);
-            if (result.Skipped.Count > 0) refusal += "\n\n" + stillAvailable;
-            return Answering(refusal);
+            string rest = "\n\n" + Listing(leftAsTheyAre);
+            if (result.Skipped.Count > 0) rest += "\n\n" + stillAvailable;
+            string forTheModel = AssistWording.CouldNotUndo(result.Description, leftAsTheyAre.Count) + rest;
+            string forTheTeacher = AssistWording.CouldNotUndo(result.DescriptionForTheTeacher, leftAsTheyAre.Count) + rest;
+            return forTheTeacher == forTheModel ? Answering(forTheModel) : Answering(forTheTeacher, forTheModel);
         }
 
         // The new website has been deployed since (#959, Round 42 number 13):
@@ -2241,14 +2242,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // told about an undo is one of the sentences both apps must say
         // identically — see contracts/assist-wording.json. Every file back,
         // even when this press found them all already back, is "undid".
-        string summary = result.Answer switch
+        string Said(string description) => result.Answer switch
         {
-            UndoAnswer.Undid => AssistWording.Undid(result.Description),
+            UndoAnswer.Undid => AssistWording.Undid(description),
             UndoAnswer.GaveUpOnTheWebsite => UndoNewWebsiteAfterRollOver.StillOnline,
-            _ => AssistWording.UndidPartly(result.Description, leftAsTheyAre.Count),
+            _ => AssistWording.UndidPartly(description, leftAsTheyAre.Count),
         };
 
-        var detail = new StringBuilder(summary);
+        // The teacher's in the course's own noun, the model's the class form (#1031).
+        string summary = Said(result.DescriptionForTheTeacher);
+        var detail = new StringBuilder(Said(result.Description));
         if (result.Answer == UndoAnswer.UndidPartly)
             detail.Append("\n\nThe ones I left alone:\n").Append(Listing(leftAsTheyAre));
         if (result.Skipped.Count > 0) detail.Append("\n\n").Append(stillAvailable);

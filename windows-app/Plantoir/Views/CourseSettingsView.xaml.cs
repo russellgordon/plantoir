@@ -1333,7 +1333,7 @@ public sealed partial class CourseSettingsView : UserControl
             // A club's word was chosen in the wizard with its folder, heading
             // and noun (#274): Rename… is DISABLED, and says why beneath it.
             renameUnitWord.IsEnabled = false;
-            Form.Children.Add(FormBuilders.ExampleCaption(UnitWordRenameWording.RowCaptionNumbered(Config.UnitWord)));
+            Form.Children.Add(FormBuilders.ExampleCaption(UnitWordRenameWording.RowCaptionNumbered(Config.UnitWord, Config.ClassNoun)));
             var locked = FormBuilders.ExampleCaption(UnitWordRenameWording.RenameLockedNumbered);
             AutomationProperties.SetAutomationId(locked, "renameLockedNumbered");
             Form.Children.Add(locked);

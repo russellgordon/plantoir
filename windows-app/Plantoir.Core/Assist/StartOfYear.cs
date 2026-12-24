@@ -313,7 +313,8 @@ public static class StartOfYearWording
         count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? singular : plural);
 
     public static string PagesCounted(int count) => Counted(count, "page", "pages");
-    public static string ClassesCounted(int count) => Counted(count, "class", "classes");
+    public static string ClassesCounted(int count, ClassNoun noun = ClassNoun.Class) =>
+        noun == ClassNoun.Meeting ? Counted(count, "meeting", "meetings") : Counted(count, "class", "classes");
     public static string LinksCounted(int count) => Counted(count, "link", "links");
 
     /// <summary>

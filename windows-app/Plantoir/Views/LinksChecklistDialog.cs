@@ -77,9 +77,9 @@ public sealed class LinksChecklistDialog
             {
                 Text = group switch
                 {
-                    LinksChecklist.FromAClassGroup => LinksChecklistWording.FromAClassHeading,
+                    LinksChecklist.FromAClassGroup => ClassPageSchemes.Say(sheet.Noun, LinksChecklistWording.FromAClassHeading, LinksChecklistWording.FromAClassHeadingForAMeeting),
                     LinksChecklist.NotReachedGroup => LinksChecklistWording.NotReachedHeading,
-                    _ => LinksChecklistWording.ClassesHeading,
+                    _ => ClassPageSchemes.Say(sheet.Noun, LinksChecklistWording.ClassesHeading, LinksChecklistWording.ClassesHeadingForAMeeting),
                 },
                 Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
                 Margin = new Thickness(0, 10, 0, 0),
@@ -104,7 +104,7 @@ public sealed class LinksChecklistDialog
             }
         }
         if (sheet.Rows.Any(r => r.IsClass))
-            list.Children.Add(new TextBlock { Text = LinksChecklistWording.FrontPageStaysPut, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+            list.Children.Add(new TextBlock { Text = ClassPageSchemes.Say(sheet.Noun, LinksChecklistWording.FrontPageStaysPut, LinksChecklistWording.FrontPageStaysPutForAMeeting), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
         list.Children.Add(new TextBlock { Text = LinksChecklistWording.NothingChangesUntilYouDeploy, TextWrapping = TextWrapping.Wrap });
 
         // While Publish saves the safety copy (#1079, the mac's #912 pm-8; Russell's

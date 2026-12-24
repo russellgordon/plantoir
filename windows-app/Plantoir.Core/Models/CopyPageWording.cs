@@ -34,15 +34,19 @@ public static class CopyPageWording
         ["thePageYouChose"] = "the page you chose",
         ["willBeLeftAsItIs"] = "\u201C{page}\u201D is already in this course, so it will be left as it is \u2014 links will lead to the one that is here.",
         ["aClassPageWillBeLeftAlone"] = "\u201C{page}\u201D is one of that course's classes, so it will be left where it is.",
+        ["aClassPageWillBeLeftAloneForAMeeting"] = "\u201C{page}\u201D is one of that course's meetings, so it will be left where it is.",
         ["anIndexPageWillNotBeCopied"] = "\u201C{page}\u201D is the way in to a folder rather than a page, so it will not be copied.",
         ["aPageAtTheCourseRootWillNotBeCopied"] = "\u201C{page}\u201D sits outside the course's folders, so it will not be copied.",
         ["aPageInsideOneSectionsFolderWillNotBeCopied"] = "\u201C{page}\u201D belongs to one section's classes, so it will not be copied.",
+        ["aPageInsideOneSectionsFolderWillNotBeCopiedForAMeeting"] = "\u201C{page}\u201D belongs to one section's meetings, so it will not be copied.",
         ["thePageCouldNotBeRead"] = "\u201C{page}\u201D could not be read, so it will not be copied.",
         ["embeddedPagesAlwaysComeAlong"] = "This page is shown inside another one, so it comes along.",
         ["aClassPageWasLeftAlone"] = "\u201C{page}\u201D is one of that course's classes, so it was left where it is.",
+        ["aClassPageWasLeftAloneForAMeeting"] = "\u201C{page}\u201D is one of that course's meetings, so it was left where it is.",
         ["anIndexPageIsNotCopied"] = "\u201C{page}\u201D is the way in to a folder rather than a page, so it was not copied.",
         ["aPageAtTheCourseRootIsNotCopied"] = "\u201C{page}\u201D sits outside the course's folders, so it was not copied.",
         ["aPageInsideOneSectionsFolderIsNotCopied"] = "\u201C{page}\u201D belongs to one section's classes, so it was not copied.",
+        ["aPageInsideOneSectionsFolderIsNotCopiedForAMeeting"] = "\u201C{page}\u201D belongs to one section's meetings, so it was not copied.",
         ["savingACopyFirst"] = "Saving a copy of {course} first\u2026",
         ["theBackupTaken"] = "A copy of {course} from before this is saved as {named}.",
         ["copiedInto"] = "Copied {pages} pages into {course}, in {folder}.",
@@ -62,6 +66,17 @@ public static class CopyPageWording
         ["thePageCouldNotBeWritten"] = "\u201C{page}\u201D could not be copied.",
         ["aPictureCouldNotBeCopied"] = "\u201C{name}\u201D could not be copied, so the page that shows it will not find it.",
     };
+
+    /// <summary>
+    /// The key whose sentence uses <paramref name="noun"/>, the word of the
+    /// course copied FROM: its <c>ForAMeeting</c> twin in a club, where the
+    /// contract has one (#1031).
+    /// </summary>
+    public static string KeyFor(string key, ClassNoun noun)
+    {
+        string twin = key + "ForAMeeting";
+        return noun == ClassNoun.Meeting && Templates.ContainsKey(twin) ? twin : key;
+    }
 
     /// <summary>The sentence for <paramref name="key"/>, with each placeholder filled in turn.</summary>
     /// <remarks>

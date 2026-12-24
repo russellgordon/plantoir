@@ -1287,7 +1287,7 @@ public static class CourseRestorer
             switch (OneSectionRestore.Naming.Of(liveConfiguration).DifferenceFromBackup(OneSectionRestore.Naming.Of(backedUpConfiguration)))
             {
                 case OneSectionRestore.NamingDifference.ClassPages:
-                    throw new RestoreException(OneSectionRestoreWording.NamingChanged(sectionNumber, item.CourseCode));
+                    throw new RestoreException(OneSectionRestoreWording.NamingChanged(sectionNumber, item.CourseCode, liveConfiguration.ClassNoun));
                 case OneSectionRestore.NamingDifference.Folders:
                     throw new RestoreException(OneSectionRestoreWording.FoldersChanged(sectionNumber, item.CourseCode));
             }
