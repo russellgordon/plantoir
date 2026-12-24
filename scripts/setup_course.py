@@ -10,6 +10,7 @@ import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import class_pages
 import course_names
+import machine_line
 import markdown_code
 import page_visibility
 import toolchain_paths
@@ -373,6 +374,7 @@ def clear_screen():
 
 def getch():
     """Read single keypress (supports arrow left/right) without Enter."""
+    machine_line.name_the_question("newCourseSettings", asks="a key")
     if termios is None:
         # Windows console: a locally-typed arrow arrives as a two-character
         # sequence with a \x00 or \xe0 prefix ('M' right, 'K' left). Under
@@ -494,6 +496,12 @@ def interactive_pick_scheme_for_section(schemes, section_number, default_id=None
 
 # ---------- Original helpers (preserved) ------------------------------------
 
+def answer_to(words):
+    """Every question of this wizard, asked in one place (#1019). Under the
+    app they are all one question, `newCourseSettings`: the app answers each
+    from the settings the teacher already chose."""
+    return machine_line.ask("newCourseSettings", words, asks=course_names.cleaned(words).strip())
+
 def prompt_with_default(prompt_text, default_value):
     # The default is SHOWN cleaned of control characters (#780), because it
     # is often a saved value from course_config.json (a font, a short label,
@@ -501,7 +509,7 @@ def prompt_with_default(prompt_text, default_value):
     # terminal. What is returned is the value itself: cleaning a stored
     # value is each reader's decision, not this prompt's.
     shown_default = course_names.cleaned(str(default_value))
-    response = input(f"{prompt_text} [Default: {shown_default}]: ").strip()
+    response = answer_to(f"{prompt_text} [Default: {shown_default}]: ").strip()
     return response if response else default_value
 
 # ---------- Course codes (GitHub #402) ----------------------------------------
@@ -683,7 +691,7 @@ def prompt_select_multiple(prompt_text, options, default_selection=None):
     else:
         print("Enter comma-separated numbers (e.g., 1,3,5) or leave blank for none:")
 
-    selection = input("> ").strip()
+    selection = answer_to("> ").strip()
     if not selection and default_selection is not None:
         return default_selection
     if not selection:
@@ -708,7 +716,7 @@ def prompt_type_list(prompt_text, default_list=None, add_md_extension=False, for
         for item in default_list:
             print(f" - {item}")
     print("Enter comma-separated names or leave blank to accept default:")
-    entry = input("> ").strip()
+    entry = answer_to("> ").strip()
     if not entry:
         # Remove forbidden names from defaults silently but warn if they were present
         defaults = default_list if default_list else []
@@ -763,11 +771,11 @@ def get_course_name_from_json(course_code):
         # usually keeps. The formal name is the ministry's string, correct
         # and rarely wanted on a website — offering it first only means it
         # gets deleted. Same order as the app's New Course wizard.
-        if input(f"Use short name \"{short}\"? (y/n): ").strip().lower() == "y":
+        if answer_to(f"Use short name \"{short}\"? (y/n): ").strip().lower() == "y":
             return short
-        if input(f"Use formal name \"{formal}\"? (y/n): ").strip().lower() == "y":
+        if answer_to(f"Use formal name \"{formal}\"? (y/n): ").strip().lower() == "y":
             return formal
-        return input("Enter a custom course name: ").strip()
+        return answer_to("Enter a custom course name: ").strip()
     except Exception:
         return None
 
@@ -780,7 +788,7 @@ def capture_multiline() -> str:
     lines = []
     while True:
         try:
-            line = input()
+            line = answer_to("")
         except EOFError:
             break
         if line.strip() == "EOF":
@@ -793,7 +801,7 @@ def prompt_footer_html_stateful(saved_config: dict) -> str:
     if current:
         preview = current
         print(f"\n🦶 A custom footer is already set (blank lines added above and below for clarity within this series of prompts):\n\n{preview}\n")
-        choice = input("Press ENTER to keep it, 'e' to edit, or 'c' to clear: ").strip().lower()
+        choice = answer_to("Press ENTER to keep it, 'e' to edit, or 'c' to clear: ").strip().lower()
         if choice == "":
             print("✅ Keeping existing footer.")
             return current
@@ -818,7 +826,7 @@ def prompt_footer_html_stateful(saved_config: dict) -> str:
         return new_html
 
     # No footer set yet — original y/n flow
-    yn = input("\nWould you like to add custom footer HTML? (y/n) [Default: n]: ").strip().lower()
+    yn = answer_to("\nWould you like to add custom footer HTML? (y/n) [Default: n]: ").strip().lower()
     if yn == "y":
         print("\nEnter the full HTML content you want to display in the footer (example shown):")
         print('The resources on this site by Russell Gordon are licensed under '
@@ -887,7 +895,7 @@ def prompt_yes_no_default(prompt_text: str, default: bool) -> bool:
     Displays [Default: y] or [Default: n] accordingly.
     """
     default_label = "y" if default else "n"
-    resp = input(f"\n{prompt_text} (y/n) [Default: {default_label}]: ").strip().lower()
+    resp = answer_to(f"\n{prompt_text} (y/n) [Default: {default_label}]: ").strip().lower()
     if resp == "":
         return default
     if resp in ("y", "yes"):
@@ -914,7 +922,7 @@ def prompt_explorer_expansion_behavior(saved_config: dict) -> bool:
     print(f"  1. Expand when chevron or name is clicked{'  ← default' if default_idx == 1 else ''}")
     print(f"  2. Expand only when chevron is clicked{'  ← default' if default_idx == 2 else ''}")
 
-    choice = input(f"Select 1-2 [Default: {default_idx}]: ").strip()
+    choice = answer_to(f"Select 1-2 [Default: {default_idx}]: ").strip()
     if choice == "":
         return default
     if choice == "1":
@@ -1069,7 +1077,7 @@ def prompt_quartz_locale(saved_config: dict) -> str:
     prompt_label = f"Select 1-{len(LOCALE_CODES)} or type a code [Default: {default_code}]: "
 
     while True:
-        choice = input(prompt_label).strip()
+        choice = answer_to(prompt_label).strip()
         if choice == "":
             return default_code
         if choice.isdigit():
@@ -1132,7 +1140,7 @@ def prompt_font_pairing(previous_default: dict | None) -> tuple[str, str]:
 
     prompt_label = f"Select 1-8 [Default: {default_idx}]: "
     while True:
-        choice = input(prompt_label).strip()
+        choice = answer_to(prompt_label).strip()
         if choice == "":
             # User accepts the default
             if 1 <= default_idx <= 6:
@@ -1183,7 +1191,7 @@ def prompt_code_font(previous_default: str | None) -> str:
 
     prompt_label = f"Select 1-7 [Default: {default_idx}]: "
     while True:
-        choice = input(prompt_label).strip()
+        choice = answer_to(prompt_label).strip()
         if choice == "":
             # Accept default
             if 1 <= default_idx <= 6:
@@ -1236,7 +1244,7 @@ def select_fonts_for_sections(section_numbers: list[int], saved_config: dict) ->
         if prior:
             print(f"(Last time you used: header='{prior.get('header')}', body='{prior.get('body')}', code='{prior.get('code')}')")
 
-        use_default = input("Keep defaults for this section? (y/ENTER to keep, 'n' to customize): ").strip().lower()
+        use_default = answer_to("Keep defaults for this section? (y/ENTER to keep, 'n' to customize): ").strip().lower()
         if use_default in ("", "y", "yes"):
             fonts["sections"][section_key] = {"header": header, "body": body, "code": code_font}
         else:
@@ -1285,7 +1293,7 @@ def prompt_single_emoji(prompt_text: str, default_emoji: str) -> str:
     for i, emo in enumerate(PRESET_HEADER_EMOJIS, start=1):
         print(f"  {i:>2}. {emo}")
     print("  13. Enter a custom emoji")
-    choice = input(f"Select 1-13 [Default: {default_emoji}]: ").strip()
+    choice = answer_to(f"Select 1-13 [Default: {default_emoji}]: ").strip()
 
     if choice == "":
         return default_emoji
@@ -1294,7 +1302,7 @@ def prompt_single_emoji(prompt_text: str, default_emoji: str) -> str:
         if 1 <= n <= 12:
             return PRESET_HEADER_EMOJIS[n - 1]
         if n == 13:
-            custom = input("Enter a single emoji: ").strip()
+            custom = answer_to("Enter a single emoji: ").strip()
             if _looks_like_single_emoji(custom):
                 return custom
             print("⚠️ That doesn't look like a single emoji. Keeping default.")
@@ -2454,7 +2462,7 @@ def prompt_unit_word(saved_config: dict, has_been_set_up_before: bool) -> str:
         return current
     print("\nClass pages are named like “Unit 1, Day 1”.")
     print("Some teachers organise by Module or Thread instead.")
-    entry = input(f"What do you call a unit? [Default: {course_names.cleaned(str(current))}]: ").strip()
+    entry = answer_to(f"What do you call a unit? [Default: {course_names.cleaned(str(current))}]: ").strip()
     chosen = entry if entry else current
     # A word with a digit in it would make "Module2 1, Day 1", and a word with
     # a comma would make a name no rule can read back. Refusing is kinder than
@@ -2725,7 +2733,7 @@ def prompt_section_numbers(num_sections: int, saved_config: dict) -> list[int]:
 
     print(f"\nYou indicated you teach {num_sections} section(s).")
     print("Enter the timetable section numbers for YOUR sections (e.g., 1,3,4).")
-    entry = input(f"> [Default: {default_str}]: ").strip()
+    entry = answer_to(f"> [Default: {default_str}]: ").strip()
 
     if not entry:
         return default_list
@@ -3207,7 +3215,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         # Enforce 12 characters max
         while len(user_input) > 12:
             print("⚠️  Please keep this label to 12 characters or fewer.")
-            user_input = course_names.cleaned(input("Short label (≤12 chars, or Enter to skip): ")).strip()
+            user_input = course_names.cleaned(answer_to("Short label (≤12 chars, or Enter to skip): ")).strip()
         custom_short_name = user_input
     else:
         # Preserve previously saved value if present, cleaned

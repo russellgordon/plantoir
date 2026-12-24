@@ -1,0 +1,121 @@
+[
+  {
+    "row": 1,
+    "file": "deploy.sh",
+    "find": "        courseCodeZero|settingsToken) exit 3 ;;",
+    "replace": "        settingsToken) exit 3 ;;",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_a_launcher_stops_at_exactly_the_questions_nobody_answers",
+      "test_the_course_code_question_stops_and_takes_no_default"
+    ],
+    "breaks": "a deploy waits at a question the app cannot show"
+  },
+  {
+    "row": 2,
+    "file": "preview.sh",
+    "find": "        courseCodeZero) exit 3 ;;",
+    "replace": "        noSuchQuestion) exit 3 ;;",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_course_code_question_stops_and_takes_no_default"
+    ],
+    "breaks": "a preview waits at a question the app cannot show"
+  },
+  {
+    "row": 3,
+    "file": "setup.sh",
+    "find": "  if [[ \"${PLANTOIR_RUN_BY_APP:-}\" == \"1\" ]]; then exit 3; fi\n",
+    "replace": "",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_no_backup_question_stops"
+    ],
+    "breaks": "New Course waits at the question about no backup"
+  },
+  {
+    "row": 4,
+    "file": "deploy.sh",
+    "find": "    name_the_question unitPlanPassword course \"$COURSE_CODE\"\n    IFS=",
+    "replace": "    IFS=",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_plans_username_and_password_are_named_at_every_try"
+    ],
+    "breaks": "a second try at the password has no name"
+  },
+  {
+    "row": 5,
+    "file": "deploy.sh",
+    "find": "  -e PLANTOIR_RUN_BY_APP=\"${PLANTOIR_RUN_BY_APP:-}\" \\\n  -e TEAM_SLUG=",
+    "replace": "  -e TEAM_SLUG=",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_variable_reaches_the_scripts_in_the_website_builder"
+    ],
+    "breaks": "deploy.py never learns the app runs it"
+  },
+  {
+    "row": 6,
+    "file": "scripts/machine_line.py",
+    "find": "    name_the_question(question, **facts)\n",
+    "replace": "",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_last_name",
+      "test_new_courses_questions_all_go_by_one_name"
+    ],
+    "breaks": "no question of a Python script has its name"
+  },
+  {
+    "row": 7,
+    "file": "scripts/machine_line.py",
+    "find": "    if os.environ.get(RUN_BY_APP_VARIABLE) != \"1\":\n        return\n",
+    "replace": "",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_the_last_name"
+    ],
+    "breaks": "the line is printed by hand in Terminal too"
+  },
+  {
+    "row": 8,
+    "file": "scripts/setup_course.py",
+    "find": "    return machine_line.ask(\"newCourseSettings\", words, asks=course_names.cleaned(words).strip())",
+    "replace": "    return input(words)",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_no_python_script_reads_typing_outside_the_helper"
+    ],
+    "breaks": "a script reads typing outside the helper"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Scripting/HelperPrograms.swift",
+    "find": "        result[runByAppVariable] = runByAppValue\n",
+    "replace": "",
+    "classes": [
+      "HelperProgramsTests"
+    ],
+    "mustFail": [
+      "testEveryScriptIsToldTheAppIsRunningIt"
+    ],
+    "breaks": "the app never says it is running the script"
+  }
+]

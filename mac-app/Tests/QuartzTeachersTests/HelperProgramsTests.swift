@@ -148,6 +148,35 @@ final class HelperProgramsTests: XCTestCase {
         XCTAssertEqual(launchers["variable"] as? String, HelperPrograms.leasesHeldByVariable)
     }
 
+    /// Every script the app starts is told the app is running it (#1019), by
+    /// the contract's name and value, so it names its questions.
+    func testEveryScriptIsToldTheAppIsRunningIt() throws {
+        let environment: [String: String] = HelperPrograms.environment(
+            basedOn: ["HOME": "/Users/pretend", "PLANTOIR_RUN_BY_APP": "0"],
+            inHomeFolder: URL(fileURLWithPath: "/Users/pretend"), bundledHelpers: nil
+        )
+        let contractURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/app-rules.json")
+        let rules: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: contractURL)) as? [String: Any]
+        )
+        let questions: [String: Any] = try XCTUnwrap(rules["scriptQuestions"] as? [String: Any])
+        let variable: String = try XCTUnwrap(questions["variable"] as? String)
+        let value: String = try XCTUnwrap(questions["value"] as? String)
+        XCTAssertEqual(environment[variable], value)
+    }
+
+    /// The line naming a question is for the app, never for the teacher
+    /// reading the console (#1019).
+    @MainActor func testTheLineNamingAQuestionIsNeverShown() {
+        var transcript: TranscriptBuilder = TranscriptBuilder()
+        transcript.append(rawText: "Working…\nPLANTOIR_QUESTION: siteName {\"suggested\": \"ics3u-s1\"}\nEnter Netlify site name [ics3u-s1]: ")
+        XCTAssertFalse(transcript.displayText.contains("PLANTOIR_QUESTION"), transcript.displayText)
+        XCTAssertTrue(transcript.displayText.contains("Enter Netlify site name"), transcript.displayText)
+    }
+
     /// Left to its default, the folder is the one `ActivityTrail` writes to
     /// right now — under a test run, the test's throwaway trail — so the
     /// unit suite's real launchers never write into the teacher's trail.

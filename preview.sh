@@ -98,15 +98,53 @@ for _early_arg in "$@"; do
   if [[ "$_early_arg" == "--non-interactive" ]]; then NON_INTERACTIVE="true"; fi
 done
 
-# Called immediately before every question this script asks. Exit code 3 means
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $1 is the id, then its facts as name and value pairs.
+# Run by hand in Terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; scripts/test_script_questions.py holds them equal.
+name_the_question() {
+  [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]] || return 0
+  local id="$1" facts="" value backslash='\' quote='"'
+  shift
+  while [[ $# -ge 2 ]]; do
+    value="$(printf '%s' "$2" | tr -d '[:cntrl:]')"
+    value="${value//"$backslash"/$backslash$backslash}"
+    value="${value//"$quote"/$backslash$quote}"
+    [[ -z "$facts" ]] || facts="$facts, "
+    facts="$facts\"$1\": \"$value\""
+    shift 2
+  done
+  printf 'PLANTOIR_QUESTION: %s {%s}\n' "$id" "$facts"
+}
+# <<< NAME THE QUESTION <<<
+
+# Called immediately before every question this script asks: $1 its id in
+# contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
+# instead, then the question's facts as name and value pairs. Exit code 3 means
 # "a question went unanswered" and nothing else, matching deploy.sh and
 # deploy.py's NEEDS_AN_ANSWER.
+#
+# Run by the app, the question is named first, and one the app has no sheet
+# for stops there with the same status: it can never sit waiting (#1019).
 assert_can_ask() {
-  [[ "$NON_INTERACTIVE" == "true" ]] || return 0
+  local id="$1" question="$2" instead="$3"
+  shift 3
+  name_the_question "$id" "$@"
+  if [[ "$NON_INTERACTIVE" != "true" ]]; then
+    if [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]]; then
+      case "$id" in
+        courseCodeZero) exit 3 ;;
+      esac
+    fi
+    return 0
+  fi
   echo ""
   echo "This build was set to happen on its own, so nobody is here to answer:"
-  echo "   $1"
-  echo " $2"
+  echo "   $question"
+  echo " $instead"
   echo " Nothing was built."
   exit 3
 }
@@ -199,7 +237,7 @@ if [[ "$COURSE" =~ ^[A-Z]{3}[0-9]0$ ]]; then
   if [[ -f "courses/$SUGGESTED/course_config.json" && ! -f "courses/$COURSE/course_config.json" ]]; then
     echo "   I see setup data for '$SUGGESTED' on disk."
   fi
-  assert_can_ask "Fix course code to '$SUGGESTED'? [Y/n]" "Preview this section once from Plantoir, where you can answer it."
+  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "Preview this section once from Plantoir, where you can answer it." course "$COURSE" suggested "$SUGGESTED"
   read -rp "   Fix course code to '$SUGGESTED'? [Y/n]: " _ans
   _ans="${_ans:-Y}"
   if [[ "$_ans" =~ ^[Yy]$ ]]; then

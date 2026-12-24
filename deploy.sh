@@ -1459,7 +1459,7 @@ token_mode_answer() {
 # exit 3 is the script's (#1034). The answer is left in
 # TOKEN_TYPED_ON_THE_TERMINAL, which the caller takes and clears.
 ask_for_the_token_on_the_terminal() {
-  assert_can_ask "Paste the token" "Save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying."
+  assert_can_ask settingsToken "Paste the token" "Save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying."
   read -rsp "Paste the token: " TOKEN_TYPED_ON_THE_TERMINAL; echo >&2
 }
 
@@ -1744,7 +1744,32 @@ say_token_end() {
   echo "PLANTOIR_TOKEN_ENDS: cloudflare ${ends}"
 }
 
-# Called immediately before every question this script asks. Under
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $1 is the id, then its facts as name and value pairs.
+# Run by hand in Terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; scripts/test_script_questions.py holds them equal.
+name_the_question() {
+  [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]] || return 0
+  local id="$1" facts="" value backslash='\' quote='"'
+  shift
+  while [[ $# -ge 2 ]]; do
+    value="$(printf '%s' "$2" | tr -d '[:cntrl:]')"
+    value="${value//"$backslash"/$backslash$backslash}"
+    value="${value//"$quote"/$backslash$quote}"
+    [[ -z "$facts" ]] || facts="$facts, "
+    facts="$facts\"$1\": \"$value\""
+    shift 2
+  done
+  printf 'PLANTOIR_QUESTION: %s {%s}\n' "$id" "$facts"
+}
+# <<< NAME THE QUESTION <<<
+
+# Called immediately before every question this script asks: $1 its id in
+# contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
+# instead, then the question's facts as name and value pairs. Under
 # --non-interactive there is nobody to answer it — the publish was set to
 # happen on its own, at half six, with the app closed — so it REFUSES and says
 # which question it could not ask, rather than waiting for an answer that will
@@ -1752,12 +1777,25 @@ say_token_end() {
 #
 # Exit code 3 means that and nothing else, matching deploy.py's
 # NEEDS_AN_ANSWER. Every other exit in this script is 0 or 1.
+#
+# Run by the app, the question is named first, and one the app has no sheet
+# for stops there with the same status: it can never sit waiting (#1019).
 assert_can_ask() {
-  [[ "$NON_INTERACTIVE" == "true" ]] || return 0
+  local id="$1" question="$2" instead="$3"
+  shift 3
+  name_the_question "$id" "$@"
+  if [[ "$NON_INTERACTIVE" != "true" ]]; then
+    if [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]]; then
+      case "$id" in
+        courseCodeZero|settingsToken) exit 3 ;;
+      esac
+    fi
+    return 0
+  fi
   echo ""
   echo "This deploy was set to happen on its own, so nobody is here to answer:"
-  echo "   $1"
-  echo " $2"
+  echo "   $question"
+  echo " $instead"
   echo " Nothing was deployed."
   exit 3
 }
@@ -1840,7 +1878,7 @@ if [[ "$COURSE_CODE" =~ ^[A-Z]{3}[0-9]0$ ]]; then
   if [[ -f "courses/$SUGGESTED/course_config.json" && ! -f "courses/$COURSE_CODE/course_config.json" ]]; then
     echo " I see setup data for '$SUGGESTED' on disk."
   fi
-  assert_can_ask "Fix course code to '$SUGGESTED'? [Y/n]" "Deploy this section once from Plantoir, where you can answer it."
+  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "Deploy this section once from Plantoir, where you can answer it." course "$COURSE_CODE" suggested "$SUGGESTED"
   read -rp " Fix course code to '$SUGGESTED'? [Y/n]: " _ans
   _ans="${_ans:-Y}"
   if [[ "$_ans" =~ ^[Yy]$ ]]; then
@@ -3571,7 +3609,7 @@ this computer.
      paste it below. Nothing appears as you paste; that is normal.
 
 MSG
-    assert_can_ask "Paste Cloudflare token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
+    assert_can_ask cloudflareToken "Paste Cloudflare token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
     read -rsp "Paste Cloudflare token: " cf_pasted; echo
     # The paste rule (#696, deployTokens.paste) before anything is sent.
     if ! tidy_pasted_token "$cf_pasted"; then
@@ -3654,7 +3692,7 @@ MSG
     # ordinary failure and leave no note. Found by review; the other three
     # guards in this file are at the top level and are unaffected.
     assert_not_kept_in_settings "Cloudflare Account ID"
-    assert_can_ask "Paste Cloudflare Account ID" "Add your Cloudflare Account ID in Plantoir ▸ Settings ▸ Deploying, then deploy again."
+    assert_can_ask cloudflareAccountID "Paste Cloudflare Account ID" "Add your Cloudflare Account ID in Plantoir ▸ Settings ▸ Deploying, then deploy again."
     CF_ACCOUNT="$(prompt_for_cf_account)" || exit 1
     set_cf_account_keychain "$CF_ACCOUNT"
   fi
@@ -3750,7 +3788,7 @@ this computer.
 
 MSG
   echo ""
-  assert_can_ask "Paste Netlify token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
+  assert_can_ask netlifyToken "Paste Netlify token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
   read -rsp "Paste Netlify token: " pasted; echo
   # The paste rule (#696, deployTokens.paste) before anything is sent.
   if ! tidy_pasted_token "$pasted"; then
@@ -3835,7 +3873,7 @@ the_plans_were_protected() {
 
 ask_for_the_plan_credential() {
   local username password
-  assert_can_ask "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards."
+  assert_can_ask unitPlanUsername "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards." course "$COURSE_CODE"
   echo ""
   echo "Colleagues will be asked for this username and password before the plans open."
   echo "Choose ones made for them, not the password to your own accounts."
@@ -3844,10 +3882,13 @@ ask_for_the_plan_credential() {
   # spaces at either end included.
   IFS= read -rsp "Choose a username for these unit plans: " username; echo
   while [[ ! "$username" =~ ^[A-Za-z0-9._-]{1,32}$ ]]; do
+    name_the_question unitPlanUsername course "$COURSE_CODE"
     IFS= read -rsp "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: " username; echo
   done
+  name_the_question unitPlanPassword course "$COURSE_CODE"
   IFS= read -rsp "Choose a password for these unit plans (8 to 64 characters): " password; echo
   while ! printf '%s' "$password" | LC_ALL=C grep -Eq '^[ -~]{8,64}$'; do
+    name_the_question unitPlanPassword course "$COURSE_CODE"
     IFS= read -rsp "Please choose a password of 8 to 64 letters, digits, spaces or symbols: " password; echo
   done
   PLAN_CRED="${username}:${password}"
@@ -6334,6 +6375,7 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   _marker_before="$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)"
   docker exec $_EXEC_TTY \
     -e HOST_TZ_OFFSET="${HOST_TZ_OFFSET}" \
+    -e PLANTOIR_RUN_BY_APP="${PLANTOIR_RUN_BY_APP:-}" \
     -e CF_ACCOUNT="${CF_ACCOUNT}" \
     -e PLAN_COURSE="${COURSE_CODE}" \
     -e PAT_FILE="${DEPLOY_PAT_FILE}" \
@@ -6387,6 +6429,7 @@ docker exec $_EXEC_TTY \
   -e HOST_TZ_OFFSET="${HOST_TZ_OFFSET}" \
   -e DIAGNOSE="${DIAGNOSE}" \
   -e NON_INTERACTIVE="${NON_INTERACTIVE}" \
+  -e PLANTOIR_RUN_BY_APP="${PLANTOIR_RUN_BY_APP:-}" \
   -e TEAM_SLUG="${TEAM_SLUG}" \
   -e TARGET="${TARGET}" \
   -e CF_ACCOUNT="${CF_ACCOUNT}" \

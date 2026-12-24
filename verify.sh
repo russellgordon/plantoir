@@ -722,6 +722,15 @@ else
   cat /tmp/verify_deploy_words_test.log
 fi
 
+# Every question a script asks is named for the app, and one the app has no
+# answer for stops the run (#1019, app-rules.json -> scriptQuestions).
+if (cd scripts && python3 "$(ran_by_name test_script_questions.py)") >/tmp/verify_script_questions_test.log 2>&1; then
+  pass "every question a script can ask carries its name (scripts/test_script_questions.py)"
+else
+  fail "every question a script can ask carries its name (scripts/test_script_questions.py)"
+  cat /tmp/verify_script_questions_test.log
+fi
+
 # RUNS deploy.sh, where the test above only reads it. That distinction is the
 # reason this exists: the flag was written on a machine with no bash, and
 # starting the script found two things in prompt_for_cf_account that reading it

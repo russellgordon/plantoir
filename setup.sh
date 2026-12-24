@@ -3118,6 +3118,29 @@ else
   run_container_with_mount
 fi
 
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $1 is the id, then its facts as name and value pairs.
+# Run by hand in Terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; scripts/test_script_questions.py holds them equal.
+name_the_question() {
+  [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]] || return 0
+  local id="$1" facts="" value backslash='\' quote='"'
+  shift
+  while [[ $# -ge 2 ]]; do
+    value="$(printf '%s' "$2" | tr -d '[:cntrl:]')"
+    value="${value//"$backslash"/$backslash$backslash}"
+    value="${value//"$quote"/$backslash$quote}"
+    [[ -z "$facts" ]] || facts="$facts, "
+    facts="$facts\"$1\": \"$value\""
+    shift 2
+  done
+  printf 'PLANTOIR_QUESTION: %s {%s}\n' "$id" "$facts"
+}
+# <<< NAME THE QUESTION <<<
+
 # -------------------- Backup confirmation (pass-through option) --------------------
 HOST_TZ_OFFSET=$(date +%z)
 echo "🕒 Detected host timezone offset: $HOST_TZ_OFFSET"
@@ -3127,6 +3150,9 @@ echo "🛟 Backups will be written to: $(pwd)/courses/_backups"
 if ((${#PASSTHRU_ARGS[@]})) && printf '%s\n' "${PASSTHRU_ARGS[@]}" | grep -q -- "--no-backup"; then
   echo "⚠️ You are running with --no-backup."
   echo "   This will skip creating a safety ZIP before modifying course folders."
+  # The app never passes --no-backup, so it has no sheet for this question.
+  name_the_question noBackup
+  if [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]]; then exit 3; fi
   read -p "❓ Are you sure you want to proceed without a backup? (yes/no) " CONFIRM
   case "$CONFIRM" in
     yes|y|Y) echo "Proceeding without backup...";;
@@ -3151,7 +3177,7 @@ if ((${#PASSTHRU_ARGS[@]})); then
 fi
 PASSTHRU_ARGS+=("--host-os" "mac")
 
-docker exec -e HOST_TZ_OFFSET="$HOST_TZ_OFFSET" -it "$CONTAINER_NAME" \
+docker exec -e HOST_TZ_OFFSET="$HOST_TZ_OFFSET" -e PLANTOIR_RUN_BY_APP="${PLANTOIR_RUN_BY_APP:-}" -it "$CONTAINER_NAME" \
   python3 /opt/scripts/setup_course.py ${PASSTHRU_ARGS+"${PASSTHRU_ARGS[@]}"}
 
 # The wizard may have made a course, or several. Point each one's built

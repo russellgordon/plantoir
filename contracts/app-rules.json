@@ -9895,6 +9895,177 @@
       }
     }
   },
+  "scriptQuestions" : {
+    "note" : "AUTHORED (#1019, S1). Every question a script can ask, by name, so that an app never guesses one from its words. Run with `variable` set to `value`, a script prints `line` on standard output, on one line of its own, directly before EACH time it asks (a second try included). The JSON holds the row's `facts` and nothing else, never a credential; `protected` is true or false and every other fact is text. The apps already keep PLANTOIR_ lines out of what a teacher reads. Without the variable, by hand in Terminal, no line is printed and every question is asked as it always was. The question the row's `asks` quotes is for a reader of this file.",
+    "variable" : "PLANTOIR_RUN_BY_APP",
+    "value" : "1",
+    "line" : "PLANTOIR_QUESTION: <id> <json>",
+    "exitCode" : 3,
+    "answeredBy" : {
+      "nobody" : "The app has nothing to answer it with: the script prints the line and stops with exitCode at once. It never waits, takes no default, and adds no sentence of its own.",
+      "settings" : "The app types the answers the teacher already chose: the script prints the line and reads the answer.",
+      "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
+    },
+    "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
+    "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
+    "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
+    "questions" : [
+      {
+        "id" : "courseCodeZero",
+        "scripts" : [
+          "deploy.sh",
+          "preview.sh",
+          "deploy.ps1",
+          "preview.ps1"
+        ],
+        "facts" : [
+          "course",
+          "suggested"
+        ],
+        "answeredBy" : "nobody",
+        "asks" : "Fix course code to '<suggested>'? [Y/n]"
+      },
+      {
+        "id" : "sectionNotListed",
+        "scripts" : [
+          "preview.ps1"
+        ],
+        "facts" : [
+          "course",
+          "section"
+        ],
+        "answeredBy" : "nobody",
+        "asks" : "Continue anyway? [y/N]"
+      },
+      {
+        "id" : "netlifyToken",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Netlify token"
+      },
+      {
+        "id" : "cloudflareToken",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Cloudflare token"
+      },
+      {
+        "id" : "cloudflareAccountID",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Cloudflare Account ID"
+      },
+      {
+        "id" : "settingsToken",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [],
+        "answeredBy" : "nobody",
+        "asks" : "Paste the token",
+        "why" : "Settings pipes the token in, which is not a question."
+      },
+      {
+        "id" : "unitPlanUsername",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [
+          "course"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a username for these unit plans"
+      },
+      {
+        "id" : "unitPlanPassword",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [
+          "course"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a password for these unit plans (8 to 64 characters)"
+      },
+      {
+        "id" : "unitPlanLists",
+        "scripts" : [
+          "share_plan.py"
+        ],
+        "facts" : [
+          "protected"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "shared-rules.json's openShareLists question or questionProtected"
+      },
+      {
+        "id" : "teacherSurname",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "First time setup... what is your last name? (letters only)"
+      },
+      {
+        "id" : "siteName",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Enter Netlify site name [<suggested>]"
+      },
+      {
+        "id" : "siteNameConflict",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "taken",
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a different Netlify site name (or 'q' to cancel) [<suggested>]"
+      },
+      {
+        "id" : "noBackup",
+        "scripts" : [
+          "setup.sh",
+          "setup.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "nobody",
+        "asks" : "Are you sure you want to proceed without a backup? (yes/no)",
+        "why" : "Neither app passes --no-backup."
+      },
+      {
+        "id" : "newCourseSettings",
+        "scripts" : [
+          "setup_course.py"
+        ],
+        "facts" : [
+          "asks"
+        ],
+        "answeredBy" : "settings",
+        "asks" : "every question of the New Course questionnaire, and each key its colour picker reads (asks: 'a key')"
+      }
+    ]
+  },
   "sidebarRowMarks" : {
     "appliesOn" : [
       "mac",
