@@ -1721,7 +1721,6 @@ struct GroupTickBox: NSViewRepresentable {
     func update(_ box: NSButton) {
         box.title = title
         box.state = GroupTickBox.controlState(for: state)
-        box.setAccessibilityLabel(title)
         box.setAccessibilityIdentifier(identifier)
     }
 

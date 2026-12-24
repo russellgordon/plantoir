@@ -419,12 +419,31 @@ final class PageTickTreeTests: XCTestCase {
         XCTAssertEqual(try PageTickTreeTests.spokenState(of: box), 2, "VoiceOver is not told the box is mixed")
         XCTAssertFalse((box.accessibilityValueDescription() ?? "").contains("ticked"),
                        "the count is spoken in place of the box's state")
-        PageTablesSheetTests.click(box, in: host)
+        PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked.count, 3, "a click on a mixed box did not tick every page")
         XCTAssertEqual(box.state, .on)
-        PageTablesSheetTests.click(box, in: host)
+        PageTickTreeTests.click(box, in: host)
         XCTAssertTrue(model.ticked.isEmpty, "a click on a ticked box did not clear its pages")
         XCTAssertEqual(box.state, .off)
+    }
+
+    /// The box is what a mouse over its square meets: nothing in the table's
+    /// row lies over it. Asked of the window, with no mouse event sent.
+    func testAMouseOverTheBoxMeetsTheBox() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        roots.append(made.root)
+        let model: SectionVerbSheetModel = PageTickTreeTests.unitModel(course: made.course, classes: 3, pages: 2)
+        let sheet: SectionVerbSheet = SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
+        let host: TableHost = TableHost(sheet, size: PageTablesSheetTests.fittingSize(of: sheet))
+        defer {
+            host.close()
+        }
+        let box: NSButton = try XCTUnwrap(PageTickTreeTests.button(identified: "sectionVerbGroup-unit 1", in: host.window))
+        let frame: NSRect = box.convert(box.bounds, to: nil)
+        let square: NSPoint = NSPoint(x: frame.minX + 8, y: frame.midY)
+        let frameView: NSView = try XCTUnwrap(host.window.contentView?.superview)
+        let met: NSView = try XCTUnwrap(frameView.hitTest(square), "a mouse over the box meets nothing")
+        XCTAssertTrue(met === box, "a mouse over the box meets \(type(of: met))")
     }
 
     /// The DRAWN box follows what it does not itself cause (the
@@ -470,7 +489,7 @@ final class PageTickTreeTests: XCTestCase {
         host.pump()
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window), "the search hid Unit 1")
         XCTAssertEqual(box.state, .mixed, "the drawn box did not follow the search, or was read over the shown page only")
-        PageTablesSheetTests.click(box, in: host)
+        PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked.count, 3, "the box did not tick the one page the search shows")
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
         XCTAssertEqual(box.state, .on)
@@ -479,7 +498,7 @@ final class PageTickTreeTests: XCTestCase {
         model.search = "Day 1"
         host.pump()
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
-        PageTablesSheetTests.click(box, in: host)
+        PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked, ["section1/All Classes/Unit 1, Day 2", "section1/All Classes/Unit 1, Day 3"],
                        "a click after a change of search changed a page the search hides")
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
@@ -645,6 +664,14 @@ final class PageTickTreeTests: XCTestCase {
             pages[SectionVerbs.coursePath(ofPageAt: url, in: course)] = try Data(contentsOf: url)
         }
         return pages
+    }
+
+    /// AppKit's own click on the box. Never a mouse-down sent to it: the
+    /// button then follows the mouse until a mouse-up comes, which in a test
+    /// can be for ever.
+    static func click(_ box: NSButton, in host: TableHost) {
+        box.performClick(nil)
+        host.pump()
     }
 
     /// The state VoiceOver is told a box has: 0 off, 1 on, 2 mixed.
