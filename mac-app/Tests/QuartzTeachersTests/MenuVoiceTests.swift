@@ -38,7 +38,7 @@ final class MenuVoiceTests: XCTestCase {
         ("pagesAChangeCouldNotFinishNamingSeveral", "pagesAChangeCouldNotFinishFromTheMenuNamingSeveral"),
         // #897: Section ▸ Duplicate as Next Class…'s copy that cannot be made hidden.
         ("theCopyCouldNotBeMadeHidden", "theCopyCouldNotBeMadeHiddenFromTheMenu"),
-        // #897 piece B: Classes ▸ Roll Over to a New Year…'s marker that cannot be moved.
+        // #897 piece B: Classes ▸ Roll Over…'s marker that cannot be moved.
         ("rolloverCouldNotStartANewWebsite", "rolloverCouldNotStartANewWebsiteFromTheMenu"),
         // #899 night-2: the record that cannot be read (Russell, 2026-12-12).
         ("rolloverCouldNotTell", "rolloverCouldNotTellFromTheMenu"),

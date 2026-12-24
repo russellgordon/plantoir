@@ -163,6 +163,9 @@ final class SettingsAutosave {
     /// The settings as this last looked at them.
     private var lastSeen: [String: Any]
 
+    /// The file as this last looked at it.
+    private var fileLastSeen: Data
+
     /// Finished changes not written yet, oldest first.
     private var waiting: [Change] = []
 
@@ -244,6 +247,7 @@ final class SettingsAutosave {
         self.everythingIsKept = everythingIsKept
         self.pause = pause
         self.lastSeen = course.configuration.savedValues
+        self.fileLastSeen = course.configuration.lastSavedData
         SettingsAutosave.everyAutosave.add(self)
         if let earlier {
             if earlier.writesToTheSameFile(as: course) {
@@ -416,9 +420,23 @@ final class SettingsAutosave {
         course.configuration.putRightAtTheEndOfAnEdit(key, lastGood: lastSeen)
     }
 
+    /// When something else wrote the file (a rollover), the custom domains
+    /// in it are the last good ones from then on (#957): a box that had the
+    /// keyboard meanwhile otherwise put the old domain back as it was left.
+    /// Not while a change of the same setting is on its way to the file.
+    private func followTheFilesDomains() {
+        let key: String = RollOverCustomDomain.settingKey
+        if course.configuration.lastSavedData == fileLastSeen || writing != nil || notKept.contains(key) {
+            return
+        }
+        fileLastSeen = course.configuration.lastSavedData
+        lastSeen[key] = course.configuration.savedValues[key]
+    }
+
     /// Lines up what changed since the last look as ONE change, leaving out
     /// every setting still being typed except `finished`.
     private func takeWhatChanged(evenWhileEdited finished: String?) {
+        followTheFilesDomains()
         let typedEarlier: [String: HalfTyped] = typedBeforeTheCourseWasReadAgain
         typedBeforeTheCourseWasReadAgain = [:]
         for (key, typed) in typedEarlier where CourseConfiguration.sameValue(course.configuration.values[key], lastSeen[key]) {

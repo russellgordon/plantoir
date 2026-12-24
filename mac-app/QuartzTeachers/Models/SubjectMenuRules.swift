@@ -111,7 +111,7 @@ nonisolated enum SubjectMenuRules {
         case reDateClasses
         case makeRoomForClasses
         case classDates
-        /// Roll Over to a New Year… (#897 piece B): the rollover only the
+        /// Roll Over… (#897 piece B): the rollover only the
         /// built-in assistant's window offered before, its website question
         /// asked in a sheet (`RollOverFromTheMenu`). Greyed exactly as
         /// Re-date Classes… is, since it is a re-date first.

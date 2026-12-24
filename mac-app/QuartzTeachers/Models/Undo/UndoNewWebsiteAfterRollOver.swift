@@ -66,7 +66,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// an outside assistant's undo that gives up on the website answers with
     /// these words alone (#959, Round 42 number 13).
     static let stillOnline: String = "The new website you deployed is still online, and this section still uses it. "
-        + "Last year's website was not changed."
+        + "The old website was not changed."
 
     static let keepButton: String = "Keep Website"
 
@@ -188,6 +188,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// trail line. `ask` answers true for Delete Website; `tellNotDeleted`
     /// shows the alert of a deletion that failed and answers true for Try
     /// Again.
+    @MainActor
     static func afterTheUndo(
         step: UndoStep,
         leftApart: [String],
@@ -209,6 +210,9 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             let deletion: (answer: Answer, why: String?) = await delete(website, root: root, host: host)
             answer = deletion.answer
             why = deletion.why
+            if answer == Answer.deleted {
+                putTheDomainBack(with: step, website: website, section: section, root: root)
+            }
             if answer != Answer.notDeleted {
                 break
             }
@@ -219,6 +223,23 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         }
         note(answer, why: why, course: course, section: section)
         return answer
+    }
+
+    /// The section uses the old website again, so the custom domain it had
+    /// there goes back in the course's settings (#957).
+    @MainActor
+    private static func putTheDomainBack(with step: UndoStep, website: NewWebsite, section: Int, root: URL) {
+        do {
+            try RollOverCustomDomain.putBack(
+                with: step, destination: website.destination, forSection: section, root: root
+            )
+        } catch {
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: "Undo", step: "putting the old website's custom domain back", about: website.destination,
+                errorKind: nil, next: "The section's settings keep the domain chosen in Roll Over."
+            )
+            ActivityTrail.note(.actionMetAnError, line)
+        }
     }
 
     /// Deletes the website on its host, then puts last year's record back in
@@ -252,7 +273,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// The trail line, with why in brackets after "not deleted" (#899
     /// u7-11b-3): "offered, not deleted (no token)".
     static func trailLine(_ answer: Answer, why: String?) -> String {
-        var line: String = "Undo Roll Over to a New Year: the new website " + answer.rawValue
+        var line: String = "Undo Roll Over: the new website " + answer.rawValue
         if let why {
             line += " (" + why + ")"
         }
