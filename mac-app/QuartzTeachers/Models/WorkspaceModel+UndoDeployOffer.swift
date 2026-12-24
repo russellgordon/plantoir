@@ -61,9 +61,14 @@ extension WorkspaceModel {
         let run: SectionDeployRun = SectionRuns.shared.deploy(folder: folder, courseCode: courseCode, sectionNumber: section)
         let heldElsewhere: Bool = LeaseWatchers.shared.watcher(forFolder: folder)?.holding(forCourse: courseCode, section: section) != nil
         var foldersAreUsable: Bool = true
+        var accountNeed: DeployAccountNeed?
         for course in courses where course.code.lowercased() == courseCode.lowercased() {
             foldersAreUsable = DeployFolderLooks.shared.everyFolderIsUsable(
                 in: course.configuration.savedDeployDestinations ?? []
+            )
+            accountNeed = DeployAccountNeed.first(
+                destinations: course.configuration.savedDeployDestinations ?? [],
+                accountID: AppSettings.shared.cloudflareAccountID, tokens: DeployTokenStates.shared.tokens
             )
         }
         let available: Bool = SectionDetailView.deployIsAvailable(
@@ -75,7 +80,8 @@ extension WorkspaceModel {
                 || isBeingUndone(courseCode, section: section),
             folderIsGettingReady: folderIsGettingReady,
             heldElsewhere: heldElsewhere,
-            deployFoldersAreUsable: foldersAreUsable
+            deployFoldersAreUsable: foldersAreUsable,
+            accountNeed: accountNeed
         )
         return !available
     }

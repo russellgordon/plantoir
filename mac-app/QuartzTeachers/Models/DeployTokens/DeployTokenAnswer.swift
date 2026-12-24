@@ -56,6 +56,10 @@ nonisolated struct DeployTokenAnswer: Equatable, Decodable {
     /// about the token then (review M2).
     nonisolated static let notAnsweredWord: String = "notAnswered"
 
+    /// The answer of `--token saved` when there is one (#1129): nobody was
+    /// asked whether it works.
+    nonisolated static let notCheckedWord: String = "notChecked"
+
     /// What such a launcher is read as: not answered, nothing saved.
     nonisolated static let notAnswered: DeployTokenAnswer = DeployTokenAnswer(
         saved: false, answer: notAnsweredWord, endsOn: nil, problem: nil, unreachable: []

@@ -41,6 +41,10 @@ final class SectionDeployRun {
     /// `SectionDetailView.deployAndWait`, which clears it on every return.
     var isPreparing: Bool = false
 
+    /// Whether the last deploy went out while the section's saved custom
+    /// address could not be one (`deployTokens.customAddressNotValid`).
+    var wentOutWithACustomAddressThatCannotBeOne: Bool = false
+
     /// The working folder this deploy's work belongs to, so a Cancel pressed
     /// on a view that came back later is aimed at the right place.
     var folder: URL?

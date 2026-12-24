@@ -704,7 +704,7 @@ usage() {
   cat <<USAGE
 🧰 Usage:
   ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
-  ${SELF_CMD} --token status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
+  ${SELF_CMD} --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
   ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
 
 Examples:
@@ -877,6 +877,20 @@ validate_token() {
 CF_KEYCHAIN_SERVICE="containerized-quartz-cloudflare"
 CF_ACCOUNT_KEYCHAIN_SERVICE="containerized-quartz-cloudflare-account"
 
+# Whether a token is saved, answered from the store alone (#1129): no request
+# to the service, and the secret is never read (no -w), so nothing is asked
+# for a password. Prints saved, notSaved, or unheard when the store itself
+# did not answer. 44 is the store tool's "could not be found".
+token_store_answer() {
+  local service="$KEYCHAIN_SERVICE" status=0
+  if [[ "$1" == "cloudflare" ]]; then service="$CF_KEYCHAIN_SERVICE"; fi
+  /usr/bin/security find-generic-password -s "$service" -a "$USER" >/dev/null 2>&1 || status=$?
+  case "$status" in
+    0) echo "saved" ;;
+    44) echo "notSaved" ;;
+    *) echo "unheard" ;;
+  esac
+}
 get_cf_token_keychain() {
   /usr/bin/security find-generic-password -s "$CF_KEYCHAIN_SERVICE" -a "$USER" -w 2>/dev/null || true
 }
@@ -1069,7 +1083,7 @@ PY
 }
 
 # -------------------- Deploy tokens from Settings (#696) ---------------
-# `deploy.sh --token status|save|remove --target netlify|cloudflare
+# `deploy.sh --token saved|status|save|remove --target netlify|cloudflare
 # [--account <ID>] [--use-anyway]` looks after the teacher's saved token
 # without a course or a section: Plantoir ▸ Settings ▸ Deploying runs it to
 # say whether a token is saved and accepted and when it ends, to change it
@@ -1478,7 +1492,7 @@ run_token_mode() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --non-interactive) NON_INTERACTIVE="true" ;;
-      status|save|remove) [[ -z "$action" ]] || { echo "❌ --token takes one of status, save or remove."; exit 1; }; action="$1" ;;
+      saved|status|save|remove) [[ -z "$action" ]] || { echo "❌ --token takes one of saved, status, save or remove."; exit 1; }; action="$1" ;;
       --target) [[ $# -ge 2 ]] || { echo "❌ Missing value for --target"; exit 1; }; target="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift ;;
       --target=*) target="$(printf '%s' "${1#*=}" | tr '[:upper:]' '[:lower:]')" ;;
       --account) [[ $# -ge 2 ]] || { echo "❌ Missing value for --account"; exit 1; }; account="$2"; shift ;;
@@ -1488,7 +1502,7 @@ run_token_mode() {
     esac
     shift
   done
-  if [[ -z "$action" ]]; then echo "❌ --token takes one of status, save or remove."; exit 1; fi
+  if [[ -z "$action" ]]; then echo "❌ --token takes one of saved, status, save or remove."; exit 1; fi
   if [[ "$target" != "netlify" && "$target" != "cloudflare" ]]; then
     echo "❌ --token needs --target netlify or --target cloudflare."
     exit 1
@@ -1519,6 +1533,21 @@ run_token_mode() {
       delete_cf_token_keychain
     fi
     token_mode_answer false notSaved - - ""
+    exit 0
+  fi
+
+  # Whether there is a token, with no network (#1129): what the app greys
+  # Deploy by. A folder's old tokens file counts, as the next deploy uses it.
+  if [[ "$action" == "saved" ]]; then
+    answer="$(token_store_answer "$target")"
+    if [[ "$answer" == "notSaved" && "$target" == "netlify" && -n "$(old_tokens_file_token)" ]]; then
+      answer="saved"
+    fi
+    case "$answer" in
+      saved) token_mode_answer true notChecked - - "" ;;
+      notSaved) token_mode_answer false notSaved - - "" ;;
+      *) token_mode_answer false unheard - - "" ;;
+    esac
     exit 0
   fi
 
@@ -1706,6 +1735,18 @@ assert_can_ask() {
   exit 3
 }
 
+# Called immediately before each question about an account or a token. A
+# deploy the app started is never stopped part-way to ask for one (#1129):
+# they are added in Settings only, so it stops and says where. $1 is what is
+# missing. contracts/shared-rules.json -> deployTokens.partWay.
+assert_not_kept_in_settings() {
+  [[ "$ACCOUNTS_FROM_SETTINGS" == "true" ]] || return 0
+  echo ""
+  echo "❌ Plantoir needs your $1 to deploy."
+  echo "   Add it in Settings."
+  exit 1
+}
+
 # >>> TOKEN MODE DISPATCH >>>
 if [[ "${1:-}" == "--token" ]]; then
   shift
@@ -1755,6 +1796,7 @@ COURSE_CODE="$(printf '%s' "$COURSE_CODE" | tr '[:lower:]' '[:upper:]')"
 # asks afterwards. The loop below also accepts the flag, so it is not reported
 # as an unknown option; this pre-scan only makes it visible early.
 NON_INTERACTIVE="false"
+ACCOUNTS_FROM_SETTINGS="false"
 for _early_arg in "$@"; do
   if [[ "$_early_arg" == "--non-interactive" ]]; then NON_INTERACTIVE="true"; fi
 done
@@ -1985,6 +2027,7 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "$REPORT_PREFLIGHT_CHANGES" ]]; then echo "❌ Missing value for ${1%%=*}"; echo; usage; exit 1; fi ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
+    --accounts-from-settings) ACCOUNTS_FROM_SETTINGS="true" ;;
     --team|--team-slug)
       if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       TEAM_SLUG="$2"; shift ;;
@@ -3473,6 +3516,7 @@ if [[ "$TARGET" == "cloudflare" ]]; then
     esac
   fi
   if [[ -z "$CF_TOKEN" ]]; then
+    assert_not_kept_in_settings "Cloudflare token"
     cat <<'MSG'
 
 Connect to Cloudflare.
@@ -3583,6 +3627,7 @@ MSG
     # launchd wrapper the mac is being asked to build would read it as an
     # ordinary failure and leave no note. Found by review; the other three
     # guards in this file are at the top level and are unaffected.
+    assert_not_kept_in_settings "Cloudflare Account ID"
     assert_can_ask "Paste Cloudflare Account ID" "Add your Cloudflare Account ID in Plantoir ▸ Settings ▸ Deploying, then deploy again."
     CF_ACCOUNT="$(prompt_for_cf_account)" || exit 1
     set_cf_account_keychain "$CF_ACCOUNT"
@@ -3664,6 +3709,7 @@ fi
 
 # If still no token, prompt user to create one (quote-safe via here-doc)
 if [[ -z "$TOKEN" ]]; then
+  assert_not_kept_in_settings "Netlify token"
   cat <<'MSG'
 
 Connect to Netlify.

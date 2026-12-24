@@ -151,7 +151,7 @@
         "carries": "the course and section, and whether the ID is MISSING or NOT A WHOLE ID - never the ID itself. Written only when the refusal the teacher was shown is the Account ID's: a folder refused first writes nothing here, and a deploy that goes ahead writes nothing.",
         "event": "deploy refused for the Cloudflare Account ID",
         "line": "ICS3U/1 · deploy refused: no Cloudflare Account ID is saved in Settings",
-        "why": "GitHub #668. Since Cloudflare Pages is the default for every new course (app-rules.json -> publishingDestinations), the new-course window no longer stops a teacher with no Account ID; the first DEPLOY does, before anything runs. That refusal is now the ordinary path for every new teacher, and a report of 'Deploy said Cannot Deploy Yet' was answered by an empty trail. The other line is 'deploy refused: the Cloudflare Account ID in Settings is not a whole ID'. Both are pinned with the refusal itself in publishingDestinations.deployWithoutAnAccountID. Written where a window is open: the Deploy button and the assistant in that window (one path, SectionDetailView.deployAndWait). A deploy asked for by an MCP client with no window open (AssistSiteWork.deploy) is refused with the same sentence and writes NO line — named here so a report from that path is not read as the trail missing something; a refused SCHEDULE has its own sentence and is not this event either."
+        "why": "GitHub #668. Since Cloudflare Pages is the default for every new course (app-rules.json -> publishingDestinations), the new-course window no longer stops a teacher with no Account ID; the first DEPLOY does, before anything runs. Since #1129 the button is greyed then and a banner says why, so this line is written when the assistant in that window is asked to deploy, or when an answer changed as the button was pressed. The other line is 'deploy refused: the Cloudflare Account ID in Settings is not a whole ID'. Written where a window is open: the Deploy button and the assistant in that window (one path, SectionDetailView.deployAndWait). A deploy asked for by an MCP client with no window open (AssistSiteWork.deploy) is refused with the same sentence and writes NO line — named here so a report from that path is not read as the trail missing something; a refused SCHEDULE says the same sentence and is not this event either."
       },
       {
         "carries": "the destination (Netlify or Cloudflare), and with 'though it cannot reach N class website(s)' when the teacher chose Use the New Token after the check said so. Never the token, the Account ID, a site's name or an address.",
@@ -24361,7 +24361,7 @@
     "couldNotBeSavedMessage": "Make sure your working folder is available and has free space, then try again.",
     "deployFolderGone": "Select a new folder to make it possible to deploy your site.",
     "deployFolderGoneWhen": "Russell's words exactly (2026-12-22, Round 42 item 40): under the deploy folder's trail in Course Settings and in the new-course window when the folder is missing, is a file or cannot be written to, and the help of a Deploy button greyed for it. app-rules.json → configurationRules.deployFolderRow has the cases.",
-    "missingAccountID": "Course Settings shows no sentence for a missing Cloudflare Account ID: “Not set yet” with Open Settings… beside it stands alone (Round 42 item 20). The new-course window keeps its sentence and “it can wait”; an ID that is set but malformed keeps its sentence in both.",
+    "missingAccountID": "Course Settings and the new-course window show no Account ID and no sentence about one (#1129). Course Settings has the Account row instead: deployTokens.accountRow.",
     "printingHeader": "Printing",
     "printingSchoolName": "School name",
     "printingBlanks": "Blanks to fill in",
@@ -28508,15 +28508,15 @@
   "deployTokens": {
     "note": "GitHub #696 (Russell, 2026-10-27 and two rulings on 2026-11-13). Plantoir > Settings > Deploying shows the teacher's Netlify and Cloudflare Pages tokens: whether one is saved and accepted, when it ends where the service says, a Change Token... that checks the new one BEFORE saving it, and a Remove Token. First ruling: a token's end date shows beside 'Connected' in Settings where the service gives one (Cloudflare; Netlify gives none; GitHub is #669's to measure), and when it is under 30 days away the course's Deploy screen says so too. Second ruling: a pasted token that cannot reach the course's existing sites is checked before saving, the teacher is told, and offered to keep the old token. The plan was amended by its Opus review (the review won where they differed: the deploy's own paste is checked too, the warning is on the section's Deploy screen from a remembered date, deploy.ps1 is Windows' to write). documentation/07-deployment.md -> 'Deploy tokens in Settings, and a token checked before it is saved (#696)' says why, what was measured and what was rejected; documentation/09-mac-app.md -> 'Settings > Deploying: the tokens (#696)' says what the pane does. The mac runs the launcher half in scripts/test_deploy_tokens.py (the real deploy.sh, with the Keychain and the network stubbed) and the app half in DeployTokenTests.",
     "launcherMode": {
-      "arguments": "deploy.sh --token <status|save|remove> --target <netlify|cloudflare> [--account <ACCOUNT_ID>] [--use-anyway]",
-      "rule": "A mode of its own, with no course and no section: the token belongs to the teacher. It runs before every course-shaped step, so it never starts the website builder. save reads the token from standard input (all of it, one token), never from an argument or the environment. It answers with exactly ONE line of JSON on standard output, in answerShape, and nothing else; it never prints, logs or passes on the token, and status never clears a token, refused or not. --account is the Account ID from Settings (32 letters and digits); with it a Cloudflare check also asks whether the token can see that account's Pages projects. An --account that is not 32 letters and digits is refused by a Cloudflare save (notSent, accountNotValid: nothing is sent and nothing saved), because saving would skip the account and project checks without saying so; status makes the checks it can without it, since Settings already says the ID is not whole. Every request the mode makes hands the token to the request tool on its standard input, never in its arguments, where other programs on the computer can read it while the request runs. --use-anyway is the teacher's 'Use the New Token' after a save answered tokenCannotReachSites: the reachability check is skipped and the token saved. remove deletes the saved token (for Netlify it also prunes the old tokens file's entry, as --reset-token does) and leaves the Cloudflare account entry alone, because the Account ID belongs to Settings (#457). --reset-token keeps its meaning at the command line.",
+      "arguments": "deploy.sh --token <saved|status|save|remove> --target <netlify|cloudflare> [--account <ACCOUNT_ID>] [--use-anyway]",
+      "rule": "A mode of its own, with no course and no section: the token belongs to the teacher. It runs before every course-shaped step, so it never starts the website builder. save reads the token from standard input (all of it, one token), never from an argument or the environment. It answers with exactly ONE line of JSON on standard output, in answerShape, and nothing else; it never prints, logs or passes on the token, and status never clears a token, refused or not. --account is the Account ID from Settings (32 letters and digits); with it a Cloudflare check also asks whether the token can see that account's Pages projects. An --account that is not 32 letters and digits is refused by a Cloudflare save (notSent, accountNotValid: nothing is sent and nothing saved), because saving would skip the account and project checks without saying so; status makes the checks it can without it, since Settings already says the ID is not whole. Every request the mode makes hands the token to the request tool on its standard input, never in its arguments, where other programs on the computer can read it while the request runs. --use-anyway is the teacher's 'Use the New Token' after a save answered tokenCannotReachSites: the reachability check is skipped and the token saved. remove deletes the saved token (for Netlify it also prunes the old tokens file's entry, as --reset-token does) and leaves the Cloudflare account entry alone, because the Account ID belongs to Settings (#457). --reset-token keeps its meaning at the command line. saved (#1129) asks the store alone whether a token is there: no request, the secret is not read, and nothing is cleared. It answers notChecked (a token is saved; for Netlify the old tokens file counts), notSaved, or unheard when the store itself did not answer, which is never read as notSaved.",
       "why": "The app never reads or writes the token store itself. The entries were made by the launcher's own store tool, whose access list names that tool, so an app reading the secret can raise the system's 'wants to use your confidential information' prompt; reading it would also put toolchain logic in the app, and Windows would write a second copy of it. One launcher mode gives both platforms one behaviour and one set of cases."
     },
     "answerShape": {
       "example": "{\"saved\":true,\"answer\":\"accepted\",\"endsOn\":\"2027-07-01T00:00:00Z\",\"problem\":null,\"unreachable\":[],\"unchecked\":[]}",
       "fields": {
         "saved": "true when a token is saved once this has run",
-        "answer": "accepted | refused | unheard | notSaved (no token is saved) | notSent (save: the paste rule, or a malformed --account, refused it before anything was sent). The apps add one value of their own, notAnswered, for a launcher that gave no answer in this shape; the launcher never prints it.",
+        "answer": "accepted | refused | unheard | notSaved (no token is saved) | notChecked (saved: there is one, and nobody was asked about it) | notSent (save: the paste rule, or a malformed --account, refused it before anything was sent). The apps add one value of their own, notAnswered, for a launcher that gave no answer in this shape; the launcher never prints it.",
         "endsOn": "the token's end date as the service wrote it (an ISO 8601 date and time), or null: no end date, or the service gives none (Netlify)",
         "problem": "null, or one of the problem keys below",
         "unreachable": "save only: the sections the new token cannot reach, each as \"COURSE/SECTION\"",
@@ -28793,8 +28793,51 @@
          {"name": "cloudflare: a new token, accountNotValid", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "accountNotValid", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemAccountNotValid"}}
        ]
      },
+     "accountRow": {
+       "rule": "Course Settings, under Cloudflare Pages wherever it is chosen (#1129; Russell, 2026-12-23): one quiet row with words.openSettingsButton, and a button drawn as an i in a circle that shows the explanation in a small pop-up beside it, closed by a click elsewhere. No Account ID, no token, no end date and no sentence about them. notSetUp when deployGreyed's rule finds anything short for Cloudflare alone; connected when nothing is short and the token is saved; no value while the token's state is not known. The new-course window has no such row and refuses nothing over an account.",
+       "label": "Account",
+       "connected": "Cloudflare, connected",
+       "notSetUp": "Not set up",
+       "explanationFrom": "proposed (asked of Russell).",
+       "explanation": "Plantoir uses one Cloudflare account for all your courses. You set it up once, in Settings.",
+       "explanationButton": "About this account",
+       "cases": [
+         { "name": "an ID and a saved token", "accountID": "0123456789abcdef0123456789abcdef", "token": "saved", "expect": "connected" },
+         { "name": "no ID", "accountID": "", "token": "saved", "expect": "notSetUp" },
+         { "name": "no token", "accountID": "0123456789abcdef0123456789abcdef", "token": "notSaved", "expect": "notSetUp" },
+         { "name": "neither", "accountID": "", "token": "notSaved", "expect": "notSetUp" },
+         { "name": "an ID that cannot be one", "accountID": "abc", "token": "saved", "expect": "notSetUp" },
+         { "name": "a token Cloudflare turned away", "accountID": "0123456789abcdef0123456789abcdef", "token": "refused", "expect": "notSetUp" },
+         { "name": "the token's state is not known: nothing is claimed", "accountID": "0123456789abcdef0123456789abcdef", "token": "unknown", "expect": null }
+       ]
+     },
+     "partWay": {
+       "rule": "A deploy the app starts for a teacher to watch is given --accounts-from-settings (after --non-interactive's place), so a token refused while it runs is never asked for part-way (#1129): the launcher prints these two lines, {need} being 'Netlify token', 'Cloudflare token' or 'Cloudflare Account ID', and stops with exit code 1. The apps lift and join them into the sentence the teacher reads. Without the flag a deploy typed in a terminal still asks. Sharing unit plans is not given it yet.",
+       "flag": "--accounts-from-settings",
+       "lines": ["Plantoir needs your {need} to deploy.", "Add it in Settings."]
+     },
+     "customAddressNotValid": {
+       "rule": "R43-65: after a deploy that went out while the SAVED custom address of the section cannot be an address (savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress), a banner on the section says so until the address is changed or another deploy starts. A value only typed is never saved, so this is an address written some other way, or by an older Plantoir.",
+       "wordsFrom": "proposed (asked of Russell). {place} is the course and section, as 'ICS3U Section 1'.",
+       "title": "{place}’s custom address isn’t valid.",
+       "message": "Students cannot reach the website at that address. Correct it in Course Settings.",
+       "button": "Course Settings"
+     },
+     "accountIDBox": {
+       "rule": "Settings ▸ Deploying's Account ID box (ruling 90, part 4): marked at once for what can never be right (anything but a letter or a digit, spaces round it aside), and on leaving the box for what is only unfinished. Empty is not marked.",
+       "sentence": "An Account ID is 32 letters and digits.",
+       "markedCases": [
+         { "typed": "0123", "editHasEnded": false, "marked": false },
+         { "typed": "0123", "editHasEnded": true, "marked": true },
+         { "typed": "0123 4567", "editHasEnded": false, "marked": true },
+         { "typed": "0123-4567", "editHasEnded": false, "marked": true },
+         { "typed": " 0123 ", "editHasEnded": false, "marked": false },
+         { "typed": "0123456789abcdef0123456789abcdef", "editHasEnded": true, "marked": false },
+         { "typed": "", "editHasEnded": true, "marked": false }
+       ]
+     },
      "deployGreyed": {
-       "rule": "GitHub #1129 (Russell, 2026-12-23: \"No alert; greyed with banner\"). Deploy, a deploy set for later and an assistant's deploy ask this one rule before anything starts; nothing pops up. While something is missing Deploy is greyed and a banner gives the title, the message and words.openSettingsButton. Read from the last answer kept, never from the network when a screen opens. A token's state: notSaved (the launcher said notSaved); refused (refused with tokenRefused, tokenExpired or tokenDisabled); saved (accepted, or refused with tokenCannotUseAccount, whose banner has no accepted words); unknown (anything else). Only notSaved and refused grey Deploy. bothMissing is for a course on both services with no Account ID and neither token. Otherwise the destinations are taken in the course's order and the first thing short is the one said: the Account ID before the token.",
+       "rule": "GitHub #1129 (Russell, 2026-12-23: \"No alert; greyed with banner\"). Deploy, a deploy set for later and an assistant's deploy ask this one rule before anything starts; nothing pops up. While something is missing Deploy is greyed and a banner gives the title, the message and words.openSettingsButton. Read from the last answer kept, never from the network when a screen opens. A token's state: notSaved (the launcher said notSaved); refused (refused with tokenRefused, tokenExpired or tokenDisabled); saved (accepted, notChecked, or refused with tokenCannotUseAccount, whose banner has no accepted words); unknown (anything else). A notChecked answer leaves a token already known to be refused as refused: nobody has said otherwise. The state is read by --token saved when a working folder opens, and before and after each deploy, and from every answer the Settings pane gets. An assistant, a deploy set for later and Deploy at… say the same as one text: the title, a space, and the message with its paragraph break as a space. A deploy that runs by itself does not ask about the token: it stops with its own sentence. Only notSaved and refused grey Deploy. bothMissing is for a course on both services with no Account ID and neither token. Otherwise the destinations are taken in the course's order and the first thing short is the one said: the Account ID before the token.",
        "bannersFrom": "The accepted accounts page's table of titles and messages, without its ending \"then choose Deploy again\", which a greyed button cannot do. proposed.",
        "banners": {
          "accountAndTokenMissing": ["Plantoir needs your Cloudflare account to deploy.", "Add your Account ID and token in Settings."],

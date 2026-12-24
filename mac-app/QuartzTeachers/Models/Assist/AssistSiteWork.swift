@@ -26,17 +26,23 @@ struct AssistSiteWorkResult {
     /// from another app, since the program building is the one it talks to.
     let wasBuiltElsewhere: Bool
 
+    /// True when what refused it is a missing account or token (#1129): said
+    /// in a conversation, and in a window by the banner, never by an alert.
+    let isAboutAnAccount: Bool
+
     // MARK: - Initializer
 
     init(
         succeeded: Bool,
         message: String,
         isAboutTheDestination: Bool = false,
+        isAboutAnAccount: Bool = false,
         wasBuiltElsewhere: Bool = false
     ) {
         self.succeeded = succeeded
         self.message = message
         self.isAboutTheDestination = isAboutTheDestination
+        self.isAboutAnAccount = isAboutAnAccount
         self.wasBuiltElsewhere = wasBuiltElsewhere
     }
 
@@ -323,7 +329,18 @@ final class AssistToolchainWork: AssistSiteWork {
             )
         }
 
+        // The one rule for a missing account or token (#1129), asked before
+        // anything is built.
+        await DeployTokenStates.shared.read(in: workspaceURL)
         let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations
+        if let need = DeployAccountNeed.first(
+            destinations: destinations, accountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
+        ) {
+            return AssistSiteWorkResult(
+                succeeded: false, message: need.asText, isAboutTheDestination: true, isAboutAnAccount: true
+            )
+        }
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)
         // `course` here is already the saved copy — #322's reading at the
         // call — so the deploy follows the file.

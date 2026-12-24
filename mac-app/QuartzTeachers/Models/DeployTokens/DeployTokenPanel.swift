@@ -128,6 +128,7 @@ final class DeployTokenPanel {
         didSet {
             if case .answered(let answer) = status, answer.answer != DeployTokenAnswer.notAnsweredWord {
                 knowsATokenIsSaved = answer.saved
+                states.learn(answer, for: destination)
             }
         }
     }
@@ -199,6 +200,10 @@ final class DeployTokenPanel {
     @ObservationIgnored var findWorkingFolder: () -> URL? = {
         return DeployTokenLauncher.workingFolder()
     }
+
+    /// Who keeps the last answer for the Deploy buttons (#1129); a test gives
+    /// its own.
+    @ObservationIgnored var states: DeployTokenStates = DeployTokenStates.shared
 
     /// Where the end date is kept; a test gives its own.
     @ObservationIgnored var settings: AppSettings = AppSettings.shared

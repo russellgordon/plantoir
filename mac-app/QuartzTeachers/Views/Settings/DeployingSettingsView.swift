@@ -11,7 +11,7 @@ import SwiftUI
 /// EDITED inside one course's settings, so changing it in one course
 /// silently changed it for every other — a setting in the wrong place. A
 /// course's Deploying section, and the new-course wizard, now show it
-/// read-only with an Open Settings… button (`CloudflareDetailFields`).
+/// only whether it is set up, with an Open Settings… button (`CloudflareDetailFields`).
 ///
 /// No data moved: the stored key is the one it always was, so nothing was
 /// migrated (the plan's "first non-empty course value wins" found no
@@ -51,6 +51,14 @@ struct DeployingSettingsView: View {
 
     // MARK: - Computed properties
 
+    /// What is said of the ID in the box now: while the teacher is still in
+    /// it, only what can never be right (`deployTokens.accountIDBox`).
+    var accountIDProblem: String? {
+        return DeployingSettingsView.problem(
+            with: AppSettings.shared.cloudflareAccountID, editHasEnded: !accountFieldIsFocused
+        )
+    }
+
     var body: some View {
         @Bindable var settings = AppSettings.shared
         Form {
@@ -62,7 +70,7 @@ struct DeployingSettingsView: View {
                 LabeledContent("Account ID") {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
-                        .refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))
+                        .refusedEntry(accountIDProblem)
                         .accessibilityIdentifier("cloudflareAccountField")
                         .focused($accountFieldIsFocused)
                         .onSubmit {
@@ -86,7 +94,7 @@ struct DeployingSettingsView: View {
                 // an EMPTY ID here: a teacher who never deploys to
                 // Cloudflare has no reason to fill it in, and the course
                 // that needs one says so itself.
-                if let problem = DeployingSettingsView.problem(with: settings.cloudflareAccountID) {
+                if let problem = accountIDProblem {
                     RefusedEntry.sentence(problem)
                         .font(.caption)
                         .accessibilityIdentifier("cloudflareAccountProblem")
@@ -151,11 +159,27 @@ struct DeployingSettingsView: View {
 
     /// The problem with a typed ID, or nil — nil for an empty one, which is
     /// not wrong on this pane (see the body).
-    static func problem(with accountID: String) -> String? {
-        if accountID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+    static func problem(with accountID: String, editHasEnded: Bool) -> String? {
+        let typed: String = accountID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty || CourseConfiguration.cloudflareAccountProblem(forID: typed) == nil {
             return nil
         }
-        return CourseConfiguration.cloudflareAccountProblem(forID: accountID)
+        if editHasEnded || hasACharacterNoAccountIDHas(typed) {
+            return accountIDSentence
+        }
+        return nil
+    }
+
+    static let accountIDSentence: String = "An Account ID is 32 letters and digits."
+
+    /// Whether anything in it is neither a letter nor a digit.
+    private static func hasACharacterNoAccountIDHas(_ typed: String) -> Bool {
+        for character in typed {
+            if !character.isASCII || !(character.isLetter || character.isNumber) {
+                return true
+            }
+        }
+        return false
     }
 
     /// The trail line for a change made on this pane, or nil when nothing

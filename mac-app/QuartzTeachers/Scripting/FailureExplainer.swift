@@ -58,6 +58,9 @@ struct FailureExplainer {
         if let trouble = BuilderTrouble.reading(output) {
             return trouble.explanation(for: .other)
         }
+        if let reason = accountMissingPartWayExplanation(in: output) {
+            return reason
+        }
         if let reason = tokenRefusedExplanation(in: output) {
             return reason
         }
@@ -590,6 +593,19 @@ struct FailureExplainer {
     /// The words `deploy.sh` prints when a SAVED token could not be checked
     /// because the service did not answer, and the token was kept (#716).
     static let savedTokenUnheardMarker: String = "to check the saved token, so this section was not deployed there"
+
+    /// A deploy the app started stopped because a token or the Account ID is
+    /// not there (#1129): the launcher's two lines, lifted and joined
+    /// (`deployTokens.partWay`).
+    static func accountMissingPartWayExplanation(in output: String) -> String? {
+        for need in ["Netlify token", "Cloudflare token", "Cloudflare Account ID"] {
+            let firstLine: String = DeployTokenWording.filled(DeployAccountWording.partWayLines[0], ["need": need])
+            if let sentence = liftedAndJoinedSentence(startingWith: firstLine, in: output) {
+                return sentence
+            }
+        }
+        return nil
+    }
 
     /// Cloudflare refused the token the teacher pasted. LIFTED, as the
     /// "cannot tell" refusal is: the launcher's two lines already are the

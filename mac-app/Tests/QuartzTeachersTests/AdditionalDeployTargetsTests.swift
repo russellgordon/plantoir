@@ -190,18 +190,15 @@ final class AdditionalDeployTargetsTests: XCTestCase {
         XCTAssertEqual(pruned, targets)
     }
 
+    /// The account is the teacher's, kept in Settings, so a course's settings
+    /// say nothing of it and Save is not held back by it (#1129).
     @MainActor
-    func testAdditionalCloudflareNeedsTheSameAccountIDAsPrimaryCloudflareWould() {
+    func testAnAdditionalCloudflareNeverHoldsSavingBackForAnAccount() {
         let held: HeldPublishingChoice = HeldPublishingChoice()
         held.deployTarget = "netlify"
         held.additionalDeployTargets = [
             CourseConfiguration.AdditionalDeployTarget(type: "cloudflare_pages", path: ""),
         ]
-        held.cloudflareAccountID = ""
-
-        XCTAssertNotNil(held.view.problem, "An additional Cloudflare target with no Account ID must block saving.")
-
-        held.cloudflareAccountID = "0123456789abcdef0123456789abcdef"
         XCTAssertNil(held.view.problem)
     }
 
@@ -232,7 +229,6 @@ final class AdditionalDeployTargetsTests: XCTestCase {
         let held: HeldPublishingChoice = HeldPublishingChoice()
         held.deployTarget = "local_folder"
         held.deployFolderPath = NSTemporaryDirectory()
-        held.cloudflareAccountID = "0123456789abcdef0123456789abcdef"
         held.additionalDeployTargets = [
             CourseConfiguration.AdditionalDeployTarget(type: "netlify", path: ""),
             CourseConfiguration.AdditionalDeployTarget(type: "cloudflare_pages", path: ""),

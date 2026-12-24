@@ -1239,37 +1239,43 @@ Cloudflare fields; `netlifyScheduleNote` is in Schedule a deploy
 when the SAVED settings deploy to Netlify; the window's section caption is
 `wizardCaption`.
 
-**The Account ID.** Before #668 the new-course window refused Create with no
-Cloudflare Account ID in Settings. With Cloudflare the default that stops
-every first-time teacher at their first course, before they have seen a
-page. Now a MISSING ID is a warning: the orange
-`cloudflareAccountProblem` sentence stays beside Open Settings…, with
-`accountIDCanWait` under it, and Create goes ahead; previews never need the
-ID. An ID that cannot be one (not 32 hexadecimal characters) still refuses
-Create, because something is saved and it is wrong. The refusal moves to the
-first DEPLOY, where it already was: `MultiDestinationDeployRunner.refusalReason`
-(the Deploy button, the assistant, an MCP client), scheduling, and saving
-Course Settings with a changed destination all refuse a Cloudflare
-destination with no ID and name Plantoir ▸ Settings ▸ Deploying. Since that
-refusal is now the path every new teacher meets, the Deploy button's "Cannot
-Deploy Yet" alert offers **Open Settings…** beside OK when its sentence is
-the Account ID's (`PublishingDestinations.deployRefusalOpensSettings`; a
-folder's refusal, put right in Course Settings, does not), and the refusal
-is **on the trail** by kind — "deploy refused: no Cloudflare Account ID is
-saved in Settings", or "…is not a whole ID", never the ID (event `deploy
-refused for the Cloudflare Account ID`, rule 5). Both halves are contract
-cases (`wizardAccountID`, `deployWithoutAnAccountID`, six cases with
-`expectOpenSettings` and `expectTrailLine`).
+**The account and the tokens (#1129, Russell, 2026-12-23).** An Account ID
+and a token are typed in Plantoir ▸ Settings ▸ Deploying and nowhere else in
+the app. The new-course window says nothing about them and refuses nothing
+over them; Course Settings has one quiet **Account** row ("Cloudflare,
+connected" or "Not set up", an i in a circle, Open Settings…) and Save is
+never held back by it.
 
-**One orange block, not two.** With Cloudflare the default, a new teacher
-with no ID would have met two orange warnings on their first course: the
-ID's sentence and the fixed 25 MB fact. When both apply they are one block,
-the ID's sentence first, then "it can wait", then the 25 MB note, as one block (#668 second fixes round).
-The 25 MB note is `publishingDestinations.sentences.cloudflareSizeNote`
-since #775 (Russell, 2026-11-12): until then each app typed its own copy,
-which no test compared, so a drift would have passed both suites. The
-alternative, leaving two copies because the sentence states a fact rather
-than a rule, was rejected for that reason.
+*One rule greys Deploy*, `DeployAccountNeed.first`
+(`contracts/shared-rules.json` → `deployTokens.deployGreyed`): the Deploy
+button and Section ▸ Deploy…, Undo's offer to deploy, Schedule Deploy…, the
+assistant's deploy in a window and an outside assistant's deploy without one.
+The section shows a banner with the reason and Open Settings…; the sheet and
+an assistant say the same words as one text. Nothing is an alert. "Cannot
+Deploy Yet" stays for what is not an account: a deploy folder that cannot be
+used, settings that cannot be read, a course busy elsewhere or being copied.
+
+*What is known of a token* is kept in `DeployTokenStates`: `deploy.sh --token
+saved` asks the store alone (`security find-generic-password` without `-w`:
+no request, the secret is never read, and only status 44 means "not there").
+It is read when a working folder opens and before and after each deploy, and
+every answer the Settings pane gets is taken too. Unknown never greys Deploy.
+It is kept in memory, so a refusal learned in Settings is forgotten at a quit;
+the next deploy or the pane finds it again.
+
+*A deploy never stops part-way to ask.* One the app starts for the teacher to
+watch passes `--accounts-from-settings`: where the launcher would ask for a
+token or the Account ID it prints "Plantoir needs your Netlify token to
+deploy." / "Add it in Settings." and exits 1 (`deployTokens.partWay`,
+`FailureExplainer`). An unattended deploy passes `--non-interactive` as
+before, and a deploy typed in a terminal still asks. **Sharing unit plans is
+not given the flag yet.**
+
+A refusal for the Account ID an assistant meets is still on the trail by kind
+(event `deploy refused for the Cloudflare Account ID`), never the ID.
+
+**The 25 MB note** is `publishingDestinations.sentences.cloudflareSizeNote`
+since #775: until then each app typed its own copy, which no test compared.
 
 **What was rejected, and why.**
 - *Letting the launcher ask for the ID at the first deploy.* The plan's first

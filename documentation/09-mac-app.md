@@ -9413,8 +9413,9 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   not:** Cloudflare Pages is the new-course default, so a MISSING ID is a
   warning (the same sentence, with `PublishingDestinations.accountIDCanWait`
   under it) and the first deploy refuses instead; an ID that cannot be one
-  still refuses Create — [07](07-deployment.md) → "Choosing a destination
-  (#668)". Driven: typing an ID
+  still refuses Create. **Since #1129** neither window shows the ID or
+  refuses over it: [07](07-deployment.md) → "Choosing a destination (#668)".
+  Driven: typing an ID
   in Settings updated an open course's Deploying section at once. No data
   moved — the value was always app-wide (`AppSettings.cloudflareAccountID`) —
   so nothing was migrated. The one-tab objection recorded in

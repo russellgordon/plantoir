@@ -85,6 +85,10 @@ get_cf_account_keychain() { cat "$FAKE_DIR/store-cloudflare-account" 2>/dev/null
 set_cf_account_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-cloudflare-account"; }
 delete_cf_account_keychain() { rm -f "$FAKE_DIR/store-cloudflare-account"; }
 discover_cf_account() { :; }
+token_store_answer() {
+  if [[ -e "$FAKE_DIR/store-does-not-answer" ]]; then echo unheard; return; fi
+  if [[ -s "$FAKE_DIR/store-$1" ]]; then echo saved; else echo notSaved; fi
+}
 prune_legacy_netlify_entry() { :; }
 curl() {
   local url="" token="" fail="false" write="false" previous="" header=""
@@ -453,6 +457,43 @@ class TheTokenMode(unittest.TestCase):
             self.assertEqual(json.loads(out)["answer"], "refused", out + err)
             self.assertEqual(folder.requests(), ["netlifyUser"])
 
+    def test_saved_asks_the_store_alone(self):
+        """#1129: what the app greys Deploy by. No request is made, a store
+        that did not answer is never "not saved", and the old file counts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp)
+
+            def said(target):
+                code, out, err = folder.run(["--token", "saved", "--target", target])
+                self.assertEqual(code, 0, out + err)
+                self.assertNotIn(GOOD_TOKEN, out + err)
+                line = json.loads(out)
+                return (line["saved"], line["answer"], line["problem"])
+
+            for target in ("netlify", "cloudflare"):
+                with self.subTest(target=target):
+                    self.assertEqual(said(target), (False, "notSaved", None))
+                    folder.save(target, GOOD_TOKEN)
+                    self.assertEqual(said(target), (True, "notChecked", None))
+            (folder.fake / "store-does-not-answer").write_text("")
+            self.assertEqual(said("cloudflare"), (False, "unheard", None))
+            self.assertEqual(folder.requests(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp)
+            place = folder.folder / "courses" / ".internal"
+            place.mkdir(parents=True)
+            (place / "tokens.json").write_text(json.dumps({"netlify_token": GOOD_TOKEN}))
+            code, out, err = folder.run(["--token", "saved", "--target", "netlify"])
+            self.assertEqual(json.loads(out)["answer"], "notChecked", out + err)
+
+    def test_the_real_store_question_never_reads_the_secret(self):
+        text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        start = text.index("token_store_answer() {")
+        body = text[start:text.index("\n}\n", start)]
+        self.assertIn("find-generic-password", body)
+        self.assertNotIn(" -w", body)
+        self.assertIn("44)", body)
+
     def test_the_mode_refuses_what_it_does_not_know(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = AWorkingFolder(tmp)
@@ -549,6 +590,27 @@ class TheDeploysOwnPaste(unittest.TestCase):
             self.assertNotEqual(code, 0, out + err)
             self.assertIn("PLANTOIR_TOKEN_ENDS: cloudflare cleared\n", out)
             self.assertNotIn("PLANTOIR_TOKEN_ENDS: cloudflare none", out)
+
+    def test_a_deploy_from_the_app_stops_rather_than_asks_for_a_token(self):
+        """#1129, deployTokens.partWay. MUST-FAIL before it: a token refused
+        while the deploy ran was asked for part-way."""
+        part_way = _section("partWay")
+        for target, need in (("netlify", "Netlify token"), ("cloudflare", "Cloudflare token")):
+            for saved in (True, False):
+                with self.subTest(target=target, saved=saved), tempfile.TemporaryDirectory() as tmp:
+                    folder = AWorkingFolder(tmp, stop_before_the_builder=True)
+                    self._a_built_section(folder, "MPM2D/3")
+                    if saved:
+                        folder.save(target, "refused-by-the-stub")
+                    code, out, err = folder.run([
+                        "MPM2D", "3", "--image", "unused:tag", part_way["flag"], "--target", target,
+                        "--account", "0123456789abcdef0123456789abcdef"], pasted=GOOD_TOKEN + "\n")
+                    self.assertEqual(code, 1, out + err)
+                    for line in part_way["lines"]:
+                        self.assertIn(line.replace("{need}", need) + "\n", out)
+                    self.assertNotIn("Paste", out + err)
+                    self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", out)
+                    self.assertFalse((folder.fake / ("store-" + target)).exists())
 
     def test_a_cloudflare_token_with_no_end_date_says_none(self):
         with tempfile.TemporaryDirectory() as tmp:
