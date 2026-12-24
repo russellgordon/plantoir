@@ -322,9 +322,9 @@ public sealed class ScheduledDeploy
     /// sleeping PC does not deploy. Windows' own words about a PC's own sleep —
     /// the mac's sentence says "a Mac", so it is not reused. Said on its own
     /// line in <see cref="Describe"/> (what <c>plan_scheduled_deploy</c>
-    /// returns) and under the sidebar dialog's opening sentence — and NOT on the
-    /// assistant's card or in the <c>schedule_deploy</c> answer, which is where
-    /// the mac puts it too. No contract holds it on either platform; were it
+    /// returns) — and NOT on the assistant's card or in the
+    /// <c>schedule_deploy</c> answer, as on the mac, nor in the sidebar's
+    /// dialog, whose row Until then says "plugged in" (ruling 222.11). No contract holds it on either platform; were it
     /// ever lifted into one it would be written once with <c>{machine}</c>
     /// ("On battery, a {machine} goes to sleep sooner…"), which "a PC" and
     /// "a Mac" fill with no rewording.
@@ -333,23 +333,29 @@ public sealed class ScheduledDeploy
         "On battery, a PC goes to sleep sooner, so be sure to keep it awake until then.";
 
     /// <summary>
-    /// The first sentence of the sidebar's Schedule Deploy dialog. It names no
-    /// moment (the time is picked below it), so it CONTAINS "to " + every
-    /// destination rather than adopting planOpening's message (#400).
+    /// What the sidebar's Schedule a deploy dialog says under the day and the
+    /// time: each fact once, as a row
+    /// (<c>scheduledDeployRefusals.dialogRowsOnWindows</c>, ruling 222.11).
+    /// Every destination is named (#400), and the lateness is the course's own.
     /// </summary>
-    public static string DialogOpening(Models.Course course, int sectionNumber) =>
-        $"{course.Code} Section {sectionNumber} will deploy on its own to {EveryDestination(course.Configuration)} " +
-        "at the time you pick. This computer must be switched on and awake then, with the lid open. " +
-        "Plantoir does not wake it up.";
+    public static IReadOnlyList<FactsQuestionRow> DialogRows(CourseConfiguration configuration) =>
+    [
+        new("Goes to", EveryDestination(configuration)),
+        new("Includes", "Everything you write before then"),
+        new("Until then", "Leave this PC on and awake, plugged in, with the lid open"),
+        new("If it is off or asleep", "Windows deploys the next time the PC is on and you are signed in"),
+        new($"If that is over {WindowInWords(configuration.ScheduledDeployMayRunLateDays)} late", "The deploy is cancelled, and the site stays as it is"),
+        new("If the build fails", "Nothing is deployed, and the site stays as it is"),
+    ];
 
     /// <summary>
     /// What becomes of the deploy when the PC is off or asleep at the time
     /// (<c>scheduledDeployRefusals.planClosing.whenAsleepThenOnWindows</c>;
     /// "off or asleep" is ruling 211.19A's): one sentence for
-    /// <see cref="Describe"/> and the sidebar's dialog, each of which has just
-    /// said that Plantoir does not wake the computer up.
+    /// <see cref="Describe()"/>, which has just said that Plantoir does not
+    /// wake the computer up. The sidebar's dialog says it in rows.
     /// </summary>
-    /// <param name="noun">The course's own in the dialog; what the model reads keeps the class form.</param>
+    /// <param name="noun">The course's own in the teacher's copy; what the model reads keeps the class form.</param>
     public static string WhenAsleepAtThatTime(int mayRunLateDays, Models.ClassNoun noun = Models.ClassNoun.Class) =>
         "If it is off or asleep at that time, Windows runs the deploy " +
         $"when the computer next wakes instead — {AssistWording.CouldBeWellAfterTheClass(noun)} " +
@@ -358,15 +364,6 @@ public sealed class ScheduledDeploy
 
     /// <summary>The sidebar dialog's label for the day and the time: the mac's.</summary>
     public const string DeployAtLabel = "Deploy at";
-
-    /// <summary>
-    /// What goes out, the mac's sentence too
-    /// (<c>scheduledDeployRefusals.planClosing.whatGoesOut</c>). True of the run here too, which
-    /// builds first unless nothing has changed (<see cref="TaskScheduling"/>, #799).
-    /// </summary>
-    public const string WhatYouWriteGoesOutWithIt =
-        "Anything you write between now and then goes out with it: if the section has changed since it was last built, " +
-        "it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.";
 
     /// <summary>
     /// What the teacher is agreeing to — including everything that has to be

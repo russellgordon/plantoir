@@ -6332,7 +6332,8 @@ result. Since 2026-09-30 (bundle 3, #400) both lists are gone —
 `UnpublishedClassesIn` and `UnpublishedClassesSentence` deleted with their
 pins, no product caller being left — and every surface names every destination:
 `ScheduledDeploy.EveryDestination` (the sheet's words) for `Describe()`, the
-dialog's opening (`ScheduledDeploy.DialogOpening`) and the MCP result, and
+dialog's opening (its row Goes to since ruling 222.11,
+`ScheduledDeploy.DialogRows`) and the MCP result, and
 `DeployCommand.EveryDestinationByType` (the card's words) for the assistant's
 card and `list_courses` (#404). `planOpening.cases` and
 `listCoursesLine.cases` run through all of them
@@ -6375,7 +6376,7 @@ idle-slept", which on battery comes sooner. So:
 battery-allowed (`DisallowStartIfOnBatteries=false`,
 `StopIfGoingOnBatteries=false`, `TaskScheduling.cs`), so the line was untrue
 there too. It was in FIVE places, not the four the issue first named: the
-sidebar dialog's opening sentence (`ScheduledDeploy.DialogOpening`), the bullet
+sidebar dialog's opening sentence, the bullet
 in `ScheduledDeploy.Describe()` (what `plan_scheduled_deploy` returns), the
 in-app assistant's card (`AssistAgent`), the `schedule_deploy` answer
 (`PlantoirTools.ScheduleDeploy`) and the outside assistant's instructions
@@ -6387,12 +6388,13 @@ mac's "on and awake then, with the lid open." through one constant,
   so Windows has its own: `ScheduledDeploy.OnBatterySleepsSooner`, "On battery,
   a PC goes to sleep sooner, so be sure to keep it awake until then." (Russell,
   2026-10-16; on battery a PC's power plan, and Modern Standby, sleep it
-  sooner, and a sleeping PC does not deploy.) It sits where the mac's does: on
-  its own line after the list in `Describe()`, and as the dialog's own text
-  block straight after the opening sentence. It is a separate block, never
-  glued into `DialogOpening`, because #400 and
-  `SharedRuleContractTests.EveryPlanOpeningNamesEveryDestinationInTheSavedOrder`
-  read that as "the first sentence". It is **not** on the card or in the
+  sooner, and a sleeping PC does not deploy.) It sits on
+  its own line after the list in `Describe()`. It is **not** in the dialog,
+  whose paragraphs became six rows with ruling 222.11 (2026-12-24;
+  `scheduledDeployRefusals.dialogRowsOnWindows`, `ScheduledDeploy.DialogRows`,
+  drawn by `FactsQuestionDialog.TheFacts`): the row Until then says "Leave this
+  PC on and awake, plugged in, with the lid open", which is advice, and the
+  task still runs on battery. Nor is it on the card or in the
   answer, matching the mac, where that was Russell's call.
 - **No contract entry.** No contract holds any of these sentences on either
   platform, so there is no `specialNames.platformWording` entry either: that
@@ -6408,13 +6410,14 @@ mac's "on and awake then, with the lid open." through one constant,
   descriptions, not instructions.
 - **Pinned:** `ScheduledDeployTests.ItSaysWhatMustBeTrueOfTheComputer` (no
   "plugged in"; the battery line present as a whole line),
-  `ScheduledDeployTests.TheDialogNeverAsksForACable`, and
+  `ScheduledDeployTests.TheDialogSaysItsFactsInRowsAndNoParagraph` (the dialog's
+  rows, since ruling 222.11), and
   `AssistantReadsSettingsAtTheCallTests.TheCardTheAnswerAndTheInstructionsNeverAskForACable`
   (no cable in the card, the answer or the instructions; no battery line on the
   card or in the answer). It is in that class, not `ScheduledDeployTests`,
   because the answer needs the `FakeScheduler` of the `SharedActivityState`
-  collection. The opt-in `MenuBarUiTests` also checks that the dialog RENDERS
-  the battery line.
+  collection. The opt-in `MenuBarUiTests` also checks that the dialog
+  RENDERS its rows and not the battery line.
 - **Still to do:** `site/img/schedule-windows-{light,dark}.png` still show the
   old sentence. A later piece of the v1.7.2 release retakes them. Windows' "If
   it is asleep at that time, nothing happens and the site stays as it is." in

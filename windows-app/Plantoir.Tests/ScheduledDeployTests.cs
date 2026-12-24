@@ -52,10 +52,29 @@ public sealed class ScheduledDeployTests : IDisposable
     public void TheDialogSaysNothingAboutUnpublishedClassesAndNamesTheDestination()
     {
         ClassPage("Unit 9, Day 1", published: false);
-        string opening = ScheduledDeploy.DialogOpening(Open().Course("ICS3U"), 1);
-        Assert.Contains("will deploy on its own to Netlify at the time you pick.", opening);
-        Assert.DoesNotContain("not published", opening);
-        Assert.DoesNotContain("Unit 9", opening);
+        var rows = ScheduledDeploy.DialogRows(Open().Course("ICS3U").Configuration);
+        Assert.Equal(new FactsQuestionRow("Goes to", "Netlify"), rows[0]);
+        Assert.DoesNotContain(rows, row => row.Spoken.Contains("not published") || row.Spoken.Contains("Unit 9"));
+    }
+
+    /// <summary>The rows are the contract's, in its order, for every choice of the course's lateness setting (ruling 222.11).</summary>
+    [Fact]
+    public void TheDialogsRowsAreTheContracts()
+    {
+        var rules = ContractLoader.LoadJson("shared-rules.json");
+        var expected = rules["scheduledDeployRefusals"]!["dialogRowsOnWindows"]!["rows"]!.AsArray();
+        Assert.Equal(6, expected.Count);
+        var choices = rules["scheduledDeployCancellation"]!["wording"]!["settingChoices"]!.AsObject();
+        Assert.True(choices.Count >= 4);
+        string config = Path.Combine(_folder, "courses", "ICS3U", "course_config.json");
+        string saved = File.ReadAllText(config);
+        foreach (var (days, window) in choices)
+        {
+            File.WriteAllText(config, saved.Replace("\"num_sections\": 1,", $"\"num_sections\": 1, \"scheduled_deploy_may_run_late_days\": {days},"));
+            string Filled(string words) => words.Replace("{destinations}", "Netlify").Replace("{window}", window!.ToString());
+            Assert.Equal(expected.Select(row => new FactsQuestionRow(Filled(row!["label"]!.ToString()), Filled(row["value"]!.ToString()))),
+                         ScheduledDeploy.DialogRows(Open().Course("ICS3U").Configuration));
+        }
     }
 
     public void Dispose()
@@ -293,41 +312,53 @@ public sealed class ScheduledDeployTests : IDisposable
             Assert.Equal((string)choices[days!.ToString()]!, ScheduledDeploy.WindowInWords((int)days!));
     }
 
-    /// <summary>The dialog says what the Mac's sheet does: the label and what goes out in the Mac's own words, and what becomes of it on a PC asleep then, as the assistant's plan says it.</summary>
+    /// <summary>What becomes of it on a PC off or asleep then, as the assistant's plan says it: the contract's sentence, which the dialog's rows did not change.</summary>
     [Fact]
-    public void TheDialogSaysWhatGoesOutAndWhatBecomesOfItOnAPcThatIsAsleep()
+    public void ThePlanSaysWhatBecomesOfItOnAPcThatIsAsleep()
     {
         var closing = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!["planClosing"]!;
-        Assert.Equal(closing["whatGoesOut"]!.ToString(), ScheduledDeploy.WhatYouWriteGoesOutWithIt);
         string template = closing["whenAsleepThenOnWindows"]!.ToString();
         foreach (var (noun, word) in new[] { (ClassNoun.Class, "class"), (ClassNoun.Meeting, "meeting") })
             foreach (int days in new[] { 1, 7 })
                 Assert.Equal(template.Replace("{class}", word).Replace("{window}", ScheduledDeploy.WindowInWords(days)),
                              ScheduledDeploy.WhenAsleepAtThatTime(days, noun));
         // What the assistant's model reads keeps the class form.
-        Assert.Contains(ScheduledDeploy.WhenAsleepAtThatTime(7), Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe());
+        Assert.Contains("Plantoir does not wake the computer up. " + ScheduledDeploy.WhenAsleepAtThatTime(7),
+                        Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe().Split('\n').Select(line => line.TrimEnd('\r')));
+    }
 
-        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
-        Assert.Contains("Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });", sidebar);
-        Assert.Contains("Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });", sidebar);
-        Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", sidebar);
-        Assert.Contains("AutomationProperties.SetName(time, ScheduledDeploy.DeployAtLabel);", sidebar);
+    /// <summary>Under the day and the time the dialog has the rows and no paragraph: the Netlify note and the reason are its only other words.</summary>
+    [Fact]
+    public void TheDialogSaysItsFactsInRowsAndNoParagraph()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")).Replace("\r\n", "\n");
+        int start = sidebar.IndexOf("private async void AskWhenToDeploy(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        string dialog = sidebar[start..sidebar.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        Assert.Contains("FactsQuestionDialog.TheFacts(ScheduledDeploy.DialogRows(course.Configuration), \"scheduleDeploy\");", dialog);
+        Assert.Contains("new ScrollViewer { Content = facts, IsTabStop = true };", dialog);
+        Assert.Contains("AutomationProperties.SetName(factsScroller, (string)dialog.Title);", dialog);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(dialog, @"new TextBlock\b").Count);
+        Assert.DoesNotContain("OnBatterySleepsSooner", dialog);
+        Assert.DoesNotContain("WhenAsleepAtThatTime", dialog);
+        Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", dialog);
+        Assert.Contains("AutomationProperties.SetName(time, ScheduledDeploy.DeployAtLabel);", dialog);
     }
 
     /// <summary>
-    /// The dialog's order is the Mac's: the day, the time, the reason, the cost, and last the words, which are
+    /// The dialog's order is the Mac's: the day, the time, the reason, the cost, and last the facts, which are
     /// the one part that scrolls, so a small window never cuts off the time or the reason Schedule is grey.
     /// </summary>
     [Fact]
-    public void TheDialogPutsTheTimeAndTheReasonBeforeTheWordsWhichScroll()
+    public void TheDialogPutsTheTimeAndTheReasonBeforeTheFactsWhichScroll()
     {
         string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         int last = -1;
         foreach (string added in new[]
                  {
                      "body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));", "body.Children.Add(time);",
-                     "body.Children.Add(warning);", "body.Children.Add(note);", "body.Children.Add(wordsScroller);",
-                     "DialogScroller.KeepTheRestOnScreen(dialog, body, wordsScroller);",
+                     "body.Children.Add(warning);", "body.Children.Add(note);", "body.Children.Add(factsScroller);",
+                     "DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);",
                  })
         {
             int at = sidebar.IndexOf(added, StringComparison.Ordinal);
@@ -335,25 +366,11 @@ public sealed class ScheduledDeployTests : IDisposable
             last = at;
         }
 
-        // At the smallest window (900 x 600 epx, a root of 563) the words give way, and are never less than two lines.
+        // At the smallest window (900 x 600 epx, a root of 563) the facts give way, and are never less than two lines.
         Assert.Equal(563 - PlanTableLayout.TitleAndButtons - 250, PlanTableLayout.LeftToScroll(563, 250));
         Assert.Equal(PlanTableLayout.FewestToScroll, PlanTableLayout.LeftToScroll(563, 380));
         // A dialog is never taller than 756, however tall the window.
         Assert.Equal(PlanTableLayout.LeftToScroll(PlanTableLayout.DialogMaxHeight, 250), PlanTableLayout.LeftToScroll(1400, 250));
-    }
-
-    [Fact]
-    public void TheDialogNeverAsksForACable()
-    {
-        string opening = ScheduledDeploy.DialogOpening(Open().Course("ICS3U"), 1);
-
-        Assert.DoesNotContain("plugged in", opening);
-        Assert.Contains("awake", opening);
-        Assert.Contains("lid open", opening);
-        // The battery line is the dialog's SECOND text block, never glued into
-        // the first sentence #400 reads (SidebarPane.ShowScheduleDialog).
-        Assert.DoesNotContain(ScheduledDeploy.OnBatterySleepsSooner, opening);
-        Assert.DoesNotContain("plugged in", ScheduledDeploy.OnBatterySleepsSooner);
     }
 
     [Fact]

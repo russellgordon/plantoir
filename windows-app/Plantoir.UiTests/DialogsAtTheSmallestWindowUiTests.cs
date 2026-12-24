@@ -67,17 +67,14 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Comes(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("AcceptButton")) is null), "Escape did not put the times away");
 
-        // The words scroll to their end, and say meeting in a club.
-        var words = Part(dialog, "scheduleDeployWords");
-        Assert.True(IsInReach(app, dialog, words), $"the words ({words.BoundingRectangle}) are cut off");
-        var scroll = words.Patterns.Scroll.Pattern;
-        Assert.True(scroll.VerticallyScrollable.Value, "the words do not scroll, so they are cut off or the window is not at its smallest");
-        scroll.SetScrollPercent(-1, 100);
-        var end = words.FindFirstDescendant(cf => cf.ByName(ScheduledDeploy.WhatYouWriteGoesOutWithIt))
-                  ?? throw new Xunit.Sdk.XunitException("the words do not say what goes out");
-        Assert.True(Comes(() => !end.IsOffscreen), "the last of the words cannot be scrolled to");
+        // The facts can be read to their end, and none says class in a club.
+        var facts = Part(dialog, "scheduleDeployFacts");
+        Assert.True(IsInReach(app, dialog, facts), $"the facts ({facts.BoundingRectangle}) are cut off");
+        if (facts.Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable.Value) scroll.SetScrollPercent(-1, 100);
+        var last = Part(dialog, "scheduleDeployRow5");
+        Assert.True(Comes(() => IsInReach(app, dialog, last)), $"the last fact ({last.BoundingRectangle}) cannot be reached");
         List<string> said = DrivenApp.TextsUnder(dialog);
-        Assert.Contains(ScheduledDeploy.WhenAsleepAtThatTime(CourseConfiguration.DefaultMayRunLateDays, ClassNoun.Meeting), said);
+        Assert.Contains("If the build fails, Nothing is deployed, and the site stays as it is", said);
         Assert.DoesNotContain(said, text => text.Contains("class", StringComparison.OrdinalIgnoreCase));
         MenuBar.CloseDialog(app);
     }

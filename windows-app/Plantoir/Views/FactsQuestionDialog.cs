@@ -96,8 +96,8 @@ public static class FactsQuestionDialog
         return sentence;
     }
 
-    /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own.</summary>
-    private static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
+    /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own. Schedule a deploy shows them under its day and time (ruling 222.11).</summary>
+    internal static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
     {
         var table = new Grid { ColumnSpacing = 12, RowSpacing = 7 };
         table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

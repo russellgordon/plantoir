@@ -1871,7 +1871,10 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
 - **Schedule a deploy** (`SidebarPane.AskWhenToDeploy`) adds
   `netlifyScheduleNote` (`netlifyScheduleNote`) when the SAVED settings deploy
   to Netlify, primary or additional, absent key included
-  (`PublishingDestinations.ScheduleNote`).
+  (`PublishingDestinations.ScheduleNote`). What it says of the deploy is six
+  rows (`ScheduledDeploy.DialogRows`, ruling 222.11), in the one part that
+  scrolls (`scheduleDeployFacts`), under the day, the time, the reason and
+  this note.
 - **The Deploy button's refusal** (`SectionDetailView.DeployAsync`, the one
   path the button and the in-app assistant share) keeps its title, "This
   section can't be deployed yet" (the mac's alert is "Cannot Deploy Yet"),
