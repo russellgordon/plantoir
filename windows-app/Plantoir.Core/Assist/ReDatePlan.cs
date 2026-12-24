@@ -87,11 +87,7 @@ public sealed class ReDatePlan
         }
         else if (Overflowing > 0)
         {
-            lines.Add($"{Overflowing} {(Overflowing == 1 ? "class has" : "classes have")} no day " +
-                      $"of {(Overflowing == 1 ? "its" : "their")} own this year, so " +
-                      $"{(Overflowing == 1 ? "it goes" : "they all go")} on " +
-                      $"{DateText.Iso(last)} with the last one, hidden from students. Move, publish or delete " +
-                      $"{(Overflowing == 1 ? "it" : "them")} when you have decided what to do.");
+            lines.Add(AssistWording.PagesWithNoDayOfTheirOwn(Overflowing, DateText.Iso(last)));
         }
         lines.Add("");
 
