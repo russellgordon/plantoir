@@ -23,6 +23,9 @@ keywords:
 - automatic deploy
 - deploy on its own
 - cancel scheduled deploy
+- remove scheduled deploy
+- change deploy time
+- move a scheduled deploy
 - notification
 - clock
 - asleep
@@ -37,7 +40,7 @@ A section that deploys to Netlify or Cloudflare Pages must have been deployed th
 ## Schedule the deploy
 
 1. In the sidebar, select the section.
-2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed when the section already has a deploy scheduled: see the part on changing the time, below.
+2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed in the menu bar when the section already has a deploy scheduled: see the part on changing the time, below.
 3. Set {{control:deployAt}} to the date and time. It starts at 6:30 tomorrow, and it cannot be set in the past.
 4. Read the plan under the time. It names the section, where it deploys to, and when. It says that anything you write before then goes out with the deploy. It also says what this {{machine}} needs at that moment.
 
@@ -59,7 +62,7 @@ A clock appears beside the section in the sidebar. Hold the pointer over it to r
 {{picture:schedule-deploy-2}}
 alt: The sidebar with a clock beside one section, and the text that appears when the pointer rests on it.
 
-A section holds one scheduled deploy at a time.
+A section holds one scheduled deploy at a time. To take the schedule back, choose {{menu:editUndo}}.
 
 For a course that deploys to Netlify, the sheet also carries a note about Netlify's monthly allowance. See [Set up Netlify](page:netlify).
 
@@ -96,17 +99,20 @@ Plantoir also turns a scheduled deploy off when you remove the section or the co
 
 While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar.
 
-To move a deploy you have scheduled, choose Change Deploy Time… and pick the new time.
+1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} sheet opens, set to the time the deploy has now.
+2. Set {{control:deployAt}} to the new date and time.
+3. Press {{control:scheduleButton}}. The deploy now runs at the new time, and not at the old one.
+
+To go back to the old time, choose {{menu:editUndo}}.
 
 {{assistant}}
-The assistant can change the time in one step. Ask it to schedule a section that already has a deploy set. The new deploy takes the place of the old one, and the assistant's plan says:
-
-{{say:assist-wording#wording.scheduleReplaces}}
+The assistant can change the time in one step. Ask it to schedule a section that already has a deploy set. The new deploy takes the place of the old one. The assistant's plan says so before you accept it, and names the time of the deploy it replaces.
 {{/assistant}}
 
 ## If it does not work
 
-- **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. A Cloudflare Account ID may be missing, or the section may never have been deployed to that place.
+- **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
+- **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
 - **No notification came.** Notifications for Plantoir are turned off in macOS. The section's window still says how the deploy went.
-- **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose Change Deploy Time… and pick the new time.
+- **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
 - **{{menu:scheduleDeploy}} is greyed and the section has no clock beside it.** The course is kept for reference. Such a course is never deployed, and the menu that opens on a right-click does not offer the command.
