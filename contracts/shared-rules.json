@@ -785,6 +785,16 @@
         "appliesOnWhy": "PERMANENT: macOS allows every one of these names, so a restore on the Mac renames nothing."
       },
       {
+        "event": "licence agreement answered",
+        "carries": "which of the two it was: agreed to, so Plantoir opened, or Plantoir closed before anything was opened. Nothing else",
+        "line": "agreed to the Licence Agreement | closed at the Licence Agreement without agreeing",
+        "why": "#1018. A teacher whose Plantoir 1.x updated itself meets this step before any window; 'Plantoir opens and there are no courses' and 'it closed itself' are both answered by it. An agreement given in the installer leaves no line: Plantoir is not running then.",
+        "appliesOn": [
+          "windows"
+        ],
+        "appliesOnWhy": "PERMANENT: the terms are for a Microsoft file only the Windows app carries (toolchain.json → windowsNodeVcRuntime.agreeing)."
+      },
+      {
         "event": "preview closed for a deploy",
         "carries": "the course and section of the preview that ended - never anything on a page",
         "why": "Added with #433's stack review (2026-10-04). A deploy run by ANOTHER program - an outside assistant's deploy_section, or a deploy set for later - stops the serving preview of the section it builds (build_site.stop_preview_serving). The window shows that end as 'Closed for a deploy', not as a failure, only when ALL hold: the preview had been serving; its output shows the server killed the way that stop kills it; and another program holds a build lease on the course. This line is what says the end was read that way, so 'my preview closed by itself' is answered, and a misread can be found. Residual: a lease that names no section (Windows, an older Plantoir) holds the whole course, so a coinciding deploy of another section could mask a section's own serving failure of that exact shape; accepted, and the output stays one click away. Since #835 a lease that names its sections counts only for those."
