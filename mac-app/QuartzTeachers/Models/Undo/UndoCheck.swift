@@ -3106,6 +3106,14 @@ nonisolated extension UndoJournal {
         if UndoKillPoints.stopsHere(direction == .backward ? .beforeUndone : .beforeRedone) {
             return .stoppedByATest
         }
+        // The built site of a renamed course lives outside the working
+        // folder and is no op of the step: it follows the course's folder
+        // here, as the rename itself carries it (#1074), before the step is
+        // closed, so a stop here is one recovery still finishes (#1158).
+        if !BuildOutputLocation.followRenamedCourse(record.step.ops, direction: direction, workingFolder: root)
+            || UndoKillPoints.stopsHere(.afterTheBuiltSiteMoved) {
+            return .stoppedByATest
+        }
         // The files kept true by a rule are re-derived by the caller once
         // this answers, outside the lock and off this thread
         // (`undoNewestAndRederive`, `UndoMaintainers`).
@@ -3184,10 +3192,6 @@ nonisolated extension UndoJournal {
         for place in everyScheduleStartingAtTheNextLogin {
             places.noteItStartsAtTheNextLogin(place)
         }
-        // The built site of a renamed course lives outside the working
-        // folder and is no op of the step: it follows the course's folder
-        // here, as the rename itself carries it (#1074).
-        BuildOutputLocation.followRenamedCourse(record.step, direction: direction, workingFolder: root)
         if direction == .backward {
             return .undone(seq: seq, leftApart: everyPlaceLeftApart, startsAtTheNextLogin: everyScheduleStartingAtTheNextLogin)
         }

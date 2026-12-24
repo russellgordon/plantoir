@@ -1394,6 +1394,14 @@ nonisolated enum UndoRecovery {
                 UndoTrailHook.interruptedLine?(step.course ?? "", step.section, phase, putBack, inTheWay.count)
             }
         }
+        // Finished, not put back: a renamed course's built site goes with its
+        // folder before the step is closed, as the door carries it (#1158).
+        if outcome == .completed {
+            let direction: UndoDirection = phase == .undoing ? .backward : .forward
+            if !BuildOutputLocation.followRenamedCourse(step.ops, direction: direction, workingFolder: root) {
+                return nil
+            }
+        }
         if !setAside.isEmpty {
             events = closingWithFilesSetAside(events, phase: phase, setAside: setAside)
         }

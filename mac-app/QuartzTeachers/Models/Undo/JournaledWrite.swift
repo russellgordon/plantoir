@@ -628,6 +628,14 @@ nonisolated enum JournaledWrite {
         if UndoKillPoints.stopsHere(.beforeApplied) {
             return .stoppedByATest
         }
+        // A renamed course's built site goes with its folder before the step
+        // is closed, so a stop here is one recovery still finishes (#1158).
+        if let workingFolder = draft.workingFolderURL {
+            if !BuildOutputLocation.followRenamedCourse(draft.ops, direction: .forward, workingFolder: workingFolder)
+                || UndoKillPoints.stopsHere(.afterTheBuiltSiteMoved) {
+                return .stoppedByATest
+            }
+        }
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
         _ = recomputes
@@ -1245,6 +1253,13 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     case beforeUndone
     case afterRedoing
     case beforeRedone
+    /// A renamed course's built site is on its way with its folder: the
+    /// course's link names the site's new place and the site is not there
+    /// yet (#1158).
+    case whileTheBuiltSiteMoves
+    /// A renamed course's built site has gone with its folder, and the step
+    /// is not closed yet (#1158).
+    case afterTheBuiltSiteMoved
     /// A swap that took a folder out has renamed it to its `-gone` name
     /// and has not finished deleting it.
     case whileDeletingAFolder

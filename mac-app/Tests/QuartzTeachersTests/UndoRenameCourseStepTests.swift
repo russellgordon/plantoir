@@ -43,6 +43,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
 
     override func tearDown() async throws {
         CourseRenamer.stepIsPlanned = nil
+        UndoKillPoints.hook = nil
         CourseActivity.reset()
         FolderRenameRun.quitIsGoingAhead = false
         UndoJournalLocation.folderOverride = nil
@@ -376,6 +377,173 @@ final class UndoRenameCourseStepTests: XCTestCase {
         XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldBuild.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: newBuild.path))
+    }
+
+    // MARK: - Stopped part way (#1158)
+
+    /// The built site of `code`, its one page and one kept GeoGebra copy, and
+    /// the course's link pointing at it, as a preview leaves them.
+    func previewed(_ course: Course) throws {
+        let build: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: course.code)
+        try BuildOutputLocation.ensureLink(courseDirectory: course.directoryURL, workingFolderURL: root)
+        try Data("site".utf8).write(to: build.appendingPathComponent("index.html"))
+        let copies: URL = build.appendingPathComponent(BuildOutputLocation.keptCopiesFolderName)
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        try Data("sketch".utf8).write(to: copies.appendingPathComponent("a.ggb"))
+    }
+
+    /// The course and its built site are both under `code`, and nothing of
+    /// either is under `otherCode`. Asked again after what the app does when
+    /// it reads the folder next, which clears a site its course's link does
+    /// not point at.
+    func assertTheCourseAndItsSiteAreUnder(_ code: String, not otherCode: String, _ moment: String) throws {
+        let courseURL: URL = coursesURL.appendingPathComponent(code)
+        let build: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: code)
+        XCTAssertNotNil(settings(of: code), "the course is not under \(code), \(moment)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: coursesURL.appendingPathComponent(otherCode).path), moment)
+        XCTAssertEqual(
+            try? FileManager.default.destinationOfSymbolicLink(atPath: BuildOutputLocation.linkURL(courseDirectory: courseURL).path),
+            build.path, "the course's link, \(moment)"
+        )
+        XCTAssertEqual(
+            try BuildOutputLocation.ensureLink(courseDirectory: courseURL, workingFolderURL: root), .alreadyLinked, moment
+        )
+        XCTAssertEqual(try? Data(contentsOf: build.appendingPathComponent("index.html")), Data("site".utf8), moment)
+        XCTAssertEqual(
+            try? Data(contentsOf: build.appendingPathComponent(BuildOutputLocation.keptCopiesFolderName + "/a.ggb")),
+            Data("sketch".utf8), moment
+        )
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: otherCode).path
+            ), moment
+        )
+    }
+
+    /// Plantoir opened again after it stopped: the list's own recovery.
+    func openAgain() async {
+        let workingRoot: URL = root
+        let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        await UndoRecovery.recoverAndRederive(later, resolveRoot: { _ in workingRoot })
+    }
+
+    /// A rename stopped at every moment it can be, then Plantoir opened
+    /// again: the course and its built site are under the same code. MUST
+    /// FAIL with the site moved only once the step is closed, or left out of
+    /// recovery.
+    func testARenameStoppedAtAnyMomentLeavesTheCourseAndItsSiteTogether() async throws {
+        let moments: [(point: UndoKillPoint, endsUnder: String)] = [
+            (.afterBegin, "ICS3U"),
+            (.beforeSwap(0), "ICS3U"),
+            (.beforeApplied, "ICS4U"),
+            (.whileTheBuiltSiteMoves, "ICS4U"),
+            (.afterTheBuiltSiteMoved, "ICS4U"),
+        ]
+        for moment in moments {
+            try await tearDown()
+            try await setUp()
+            let course: Course = try makeCourse()
+            try previewed(course)
+            UndoKillPoints.hook = { reached in reached == moment.point }
+            var wasStopped: Bool = false
+            do {
+                _ = try await rename(course, to: "ICS4U")
+            } catch {
+                wasStopped = true
+            }
+            UndoKillPoints.hook = nil
+            XCTAssertTrue(wasStopped, "the rename never reached \(moment.point)")
+            await openAgain()
+            let other: String = moment.endsUnder == "ICS4U" ? "ICS3U" : "ICS4U"
+            try assertTheCourseAndItsSiteAreUnder(moment.endsUnder, not: other, "stopped at \(moment.point)")
+        }
+    }
+
+    /// An Undo, then a Redo, each stopped once the course's folder has moved
+    /// and again once its site has: opened again, the two are together, and
+    /// the other direction still carries both. MUST FAIL with the site moved
+    /// only once the Undo is closed, or left out of recovery.
+    func testAnUndoOrRedoOfARenameStoppedAtAnyMomentLeavesTheTwoTogether() async throws {
+        let moments: [(undo: UndoKillPoint, redo: UndoKillPoint)] = [
+            (.beforeUndone, .beforeRedone),
+            (.whileTheBuiltSiteMoves, .whileTheBuiltSiteMoves),
+            (.afterTheBuiltSiteMoved, .afterTheBuiltSiteMoved),
+        ]
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl()))
+        for moment in moments {
+            try await tearDown()
+            try await setUp()
+            let course: Course = try makeCourse()
+            try previewed(course)
+            _ = try await rename(course, to: "ICS4U")
+            try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "renamed")
+
+            UndoKillPoints.hook = { reached in reached == moment.undo }
+            XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await openAgain()
+            try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "Undo stopped at \(moment.undo)")
+
+            UndoKillPoints.hook = { reached in reached == moment.redo }
+            XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await openAgain()
+            try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "Redo stopped at \(moment.redo)")
+
+            XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+            try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "the Undo after it")
+        }
+    }
+
+    /// Stopped inside the site's own move, and recovery stopped there too:
+    /// opened once more, recovery still carries the site, over one left at
+    /// that place by an earlier course. MUST FAIL with the site moved before
+    /// the link is pointed at its new place, or the earlier site kept.
+    func testRecoveryStoppedInsideTheSitesMoveIsFinishedByTheNext() async throws {
+        let course: Course = try makeCourse()
+        try previewed(course)
+        let newBuild: URL = BuildOutputLocation.buildFolder(forWorkingFolder: root, courseCode: "ICS4U")
+        try FileManager.default.createDirectory(at: newBuild, withIntermediateDirectories: true)
+        try Data("an earlier course".utf8).write(to: newBuild.appendingPathComponent("index.html"))
+        UndoKillPoints.hook = { reached in reached == .whileTheBuiltSiteMoves }
+        do {
+            _ = try await rename(course, to: "ICS4U")
+            XCTFail("the rename was not stopped")
+        } catch {
+            // Stopped, as asked.
+        }
+        await openAgain()
+        XCTAssertEqual(try steps().first?.phase, .begun, "recovery closed the step before the site had moved")
+        UndoKillPoints.hook = nil
+        await openAgain()
+        XCTAssertEqual(try steps().first?.phase, .done)
+        try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "stopped twice inside the site's move")
+    }
+
+    /// Settings no member edit can name (the code written twice) are planned
+    /// whole, so the step holds no `course_code` edit: the site is carried
+    /// by the rename, its Undo and its Redo all the same. MUST FAIL with the
+    /// site carried only beside a `course_code` edit.
+    func testTheSiteGoesWithACourseWhoseSettingsAreWrittenWhole() async throws {
+        let courseURL: URL = coursesURL.appendingPathComponent("ICS3U")
+        try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        let text: String = "{\"course_code\": \"ICS3U\", \"course_code\": \"ICS3U\", \"course_name\": \"A Course\", \"section_numbers\": [1]}\n"
+        try Data(text.utf8).write(to: configURL)
+        let course: Course = Course(code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL))
+        try previewed(course)
+        _ = try await rename(course, to: "ICS4U")
+        for record in try steps() {
+            for op in record.step.ops {
+                XCTAssertNotEqual(op.kind, UndoOpKind.editJSON.rawValue, "the settings were not written whole")
+            }
+        }
+        try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "renamed")
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl()))
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: places), .undone(seq: 1))
+        try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "undone")
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
+        try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "redone")
     }
 
     // MARK: - Off the main actor, and claimed while it works (#899 pm-5)
