@@ -5,6 +5,7 @@ covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift
 - mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift
 - mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift
+- mac-app/QuartzTeachers/Views/CourseSettings/CustomDomainField.swift
 - mac-app/QuartzTeachers/Models/PublishingDestinations.swift
 - mac-app/QuartzTeachers/Models/CourseConfiguration.swift
 - contracts/app-rules.json
@@ -21,6 +22,8 @@ keywords:
 - custom domain
 - own domain
 - school domain
+- account
+- not set up
 description: Choose whether a course deploys to Cloudflare Pages, Netlify or a folder on this {{machine}}. Add a second place, or use a domain of your own.
 ---
 A course's sections can deploy to Cloudflare Pages, to Netlify, or to a folder on this {{machine}}. You choose once for the course, in its settings, and every section of the course deploys there.
@@ -38,8 +41,8 @@ A course's sections can deploy to Cloudflare Pages, to Netlify, or to a folder o
 1. In the sidebar, select the course. Its settings show.
 2. Find the {{control:deployingPart}} part, and open {{control:deployingPartDeployTo}}.
 3. Choose {{control:deployToCloudflarePages}}, {{control:deployToNetlify}} or {{control:deployToAFolderOnThisMac}}. What the choice needs appears under it:
-   - For Cloudflare Pages, your {{control:plantoirSettingsCloudflareAccountID}}, or the words {{control:deployingPartAccountIDNotSetYet}}. An {{control:openSettings}} button is beside it either way.
-   - For Netlify, a note about its free plan.
+   - For Cloudflare Pages, a row named **Account**.
+   - For Netlify, the same row, and a note about its free plan.
    - For a folder, a window for choosing it, the first time. The folder's location then shows beside {{control:deployingPartFolderField}}, with a {{control:deployingPartChooseFolderButton}} button.
 
 {{picture:destinations-1}}
@@ -47,14 +50,25 @@ alt: The Deploying part of a course's settings with Deploy to open, showing the 
 
 The next deploy of each section goes to the place you chose.
 
-The same part is in the {{control:newCourseOrClub}} sheet, so you can choose when you make the course.
+## The Account row
+
+Plantoir uses one Cloudflare account and one Netlify account for all your courses. You set each up once, in Plantoir's settings, and never in a course. The **Account** row says whether that is done:
+
+- **Connected.** The row names the service and says it is connected. Sections of this course can deploy there.
+- **{{control:deployingPartAccountIDNotSetYet}}.** Something a deploy needs is missing, or the service refused your token. {{control:deployButton}} is greyed for the course's sections until it is put right.
+
+Press {{control:openSettings}} at the end of the row to open the {{control:plantoirSettingsDeployingPane}} pane of Plantoir's settings. The button beside the row's name, drawn as an i in a circle, explains the row.
+
+[Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how to set an account up. A folder has no account, and no such row.
+
+The {{control:newCourseOrClub}} sheet has the same choices of place, without the Account row.
 
 ## Deploy to a second place as well
 
 Under {{control:deployingPartAlsoDeployTo}} there is one switch for each place other than the one you chose above. Most teachers leave them off.
 
-1. Turn on a switch. That place's own fields appear.
-2. Fill them in.
+1. Turn on a switch. What that place needs appears under it: the **Account** row for Cloudflare Pages or Netlify, or the folder.
+2. For a folder, choose it.
 
 A deploy then sends the website to each place, one after another. If one of them cannot be reached, the others still receive it. The finished deploy lists each place that received the website.
 
@@ -68,14 +82,21 @@ A section's website can use an address on a domain that you or your school owns.
 
 After the section's next deploy, the link to the live website uses your domain. Leave the field empty to use the address that Cloudflare or Netlify gives.
 
+What you type must be able to be an address. If it has a space in it, or no dot, the field is marked when you leave it, and this line shows under it:
+
+{{say:shared-rules#courseSettingsWording.customDomainNotPossible}}
+
+What you typed stays in the field, so that you can correct it. Until you do, the course keeps the last domain that could be an address, or none.
+
 - A course that deploys to both Cloudflare Pages and Netlify has two fields, each named for its service. A domain typed for one is never used for the other.
 - A folder on this {{machine}} has no domain. For a course that deploys only to a folder, {{control:sectionSettingsAdvanced}} is empty.
 - Each section has its own field, so two sections can have two addresses.
 
 ## If it does not work
 
-- **Deploying says something is missing after you chose Cloudflare Pages.** No Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. The choice is kept, and a deploy is stopped until the ID is there. See [Put your site online with Cloudflare Pages](page:cloudflare).
-- **The domain you typed goes away.** It had a space in it, or no dot, so it cannot be an address. The field goes back to the last domain that could be one, or is empty if there was none. Type the domain again.
+- **The Account row says {{control:deployingPartAccountIDNotSetYet}}.** The account for that service is not set up in Plantoir's settings, or its token was refused. The choice is kept, and {{control:deployButton}} is greyed until the account is there. Press {{control:openSettings}}.
+- **The domain field is marked.** What you typed has a space in it, or no dot, so it cannot be an address. Correct it in the field.
+- **A banner above a section's website says its custom domain is not valid.** The section was deployed while its saved domain could not be an address. Its website is at the address the service gives. Correct the domain here, or remove it, and the banner goes.
 - **A course says Netlify and you never chose it.** A course made before these choices existed, and the example course, deploy to Netlify until you choose another place.
 - **The website does not open at your domain.** Plantoir only uses the domain in its links. The domain must be set up in Cloudflare or Netlify.
 - **A change here did not take effect.** A deploy uses the settings as they are when it starts. Deploy again.

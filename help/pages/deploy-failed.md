@@ -16,7 +16,10 @@ keywords:
 - deploy disabled
 - token
 - access token
-- token not saved
+- token refused
+- account full
+- no room
+- banner
 - expired token
 - change token
 - internet
@@ -36,16 +39,10 @@ Plantoir turns a failure it recognises into one sentence. Find yours here.
   {{say:app-rules#failureExplanations.cases[17].expect ~ Your computer couldn't reach the}}
 - Netlify asks you to wait. The time it names can differ:
   {{say:app-rules#failureExplanations.cases[12].expect ~ Netlify is limiting how often websites can be deployed right now. Try deploying again in about a minute.}}
-- No Netlify token is saved yet:
-  {{say:app-rules#failureExplanations.cases[15].expect ~ Your Netlify account isn't connected}}
-- Netlify refused the token:
-  {{say:app-rules#failureExplanations.cases[16].expect ~ Netlify didn't accept your access}}
-- Cloudflare refused the token:
-  {{say:app-rules#failureExplanations.cases[19].expect ~ Cloudflare did not accept that}}
 - Plantoir could not reach Cloudflare to check the token. There is a sentence like it for Netlify:
   {{say:app-rules#failureExplanations.cases[21].expect ~ Plantoir could not reach Cloudflare}}
-- A token you pasted during this deploy was not saved. There are five such sentences, and each says the token was not saved. This is one:
-  {{say:app-rules#failureExplanations.cases[24].expect ~ What was pasted has a}}
+- The service refused your saved token while the deploy was starting. The sentence says that Plantoir needs your token to deploy, and to add it in Settings. See the part on a refused token, below.
+- Your Cloudflare account has no room for another website. The sentence names the section and says it was not deployed. Each section uses one website every year. On Cloudflare, delete a website you no longer need, such as one from an earlier year, then deploy again. {{menu:editUndo}} in Plantoir cannot bring a deleted website back. Do not delete one that a class still uses. The deleted website's address stops working.
 - A science simulation that a page uses has not been downloaded yet. The sentence names the section, the page and the simulation. See [Science simulations](page:phet). This is one:
   {{say:app-rules#failureExplanations.cases[2].expect ~ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation}}
 - The website has not been made yet:
@@ -64,25 +61,17 @@ When Plantoir does not recognise what went wrong, it adds no sentence of its own
 
 ## A token that was refused
 
-A service refuses a token that has expired, was deleted, or was turned off. Make a new token on the service's website. Then give it to Plantoir in one of two ways:
+A service refuses a token that has expired, was deleted, or was turned off. When that happens during a deploy, the deploy stops and Plantoir removes the token it had saved. A deploy never stops to ask you for a new one. From then on {{control:deployButton}} is greyed, and a banner above the section's website says what Plantoir needs.
 
-- Deploy again, and paste the new token when Plantoir asks for one.
-- Choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and press {{control:deployTokensChangeToken}}. The pane also says whether each saved token still works. See [See, change or remove a deploy token](page:deploy-tokens).
+1. Make a new token on the service's website.
+2. Press {{control:openSettings}} on the banner. The {{control:plantoirSettingsDeployingPane}} pane of Plantoir's settings opens.
+3. Add the token in that service's part. See [See, change or remove a deploy token](page:deploy-tokens).
+4. Go back to the section and press {{control:deployButton}}.
 
 These pages say where a token comes from:
 
 - [Put your site online with Cloudflare Pages](page:cloudflare)
 - [Set up Netlify](page:netlify)
-
-## A token that was not saved
-
-Plantoir checks a token you paste during a deploy before it saves it. When the check fails, the deploy stops and the token is not saved. There are five reasons:
-
-- **Nothing was pasted.** Copy the token from the service's page, deploy again, and paste it.
-- **A space or a line break is inside what was pasted.** More than the token was copied. Copy the token alone.
-- **A character that no token has is in what was pasted**, such as a curly quote. The token was copied from a document that changed it. Copy the token again from the service's own page.
-- **The token cannot reach this section's website.** The section was deployed before with a token from another account. Paste a token from that account. If the old website was deleted on purpose, save the new token in the {{control:plantoirSettingsDeployingPane}} pane instead, with {{control:deployTokensChangeToken}}.
-- **Plantoir could not reach the service to check the token against this section's website.** Try again in a few minutes, when this {{machine}} is online.
 
 ## A missing front page
 
@@ -94,20 +83,31 @@ Cloudflare Pages refuses any single file bigger than 25 MB, and the section is n
 
 ## Deploy is greyed
 
-Hold the pointer over {{control:deployButton}}. Its help says why when the course is being previewed or deployed somewhere else on this computer. That can be another copy of Plantoir, or a scheduled deploy that is running now. {{control:deployButton}} is available again once that preview is stopped or that deploy has finished.
+Look first for a banner above the section's website. A banner shows when something a deploy needs is missing from Plantoir's settings, and it says what:
+
+- your Cloudflare Account ID, your token, or both;
+- an Account ID that cannot be one;
+- a token the service did not accept;
+- a Cloudflare token that cannot deploy to your account.
+
+Press {{control:openSettings}} on the banner and put it right in the {{control:plantoirSettingsDeployingPane}} pane. {{control:deployButton}} is available again when nothing is missing. Plantoir does not show an alert for these, and does not let a deploy start and then fail.
+
+With no banner, hold the pointer over {{control:deployButton}}. Its help says why when the course is being previewed or deployed somewhere else on this {{machine}}. That can be another copy of Plantoir, or a scheduled deploy that is running now. {{control:deployButton}} is available again once that preview is stopped or that deploy has finished.
 
 {{assistant}}
 An assistant that is previewing or deploying the course from another app holds it in the same way. An assistant that only has a session open on the course does not.
 {{/assistant}}
 
 {{picture:deploy-failed-1}}
-alt: The Deploy button greyed in the toolbar, with the help that says the course is being deployed somewhere else on this computer.
+alt: The Deploy button greyed in the toolbar, with the help that says the course is being deployed somewhere else on this {{machine}}.
 
 {{control:deployButton}} is also greyed:
 
 - while the section is already being deployed;
 - while a copy of the course is being saved;
-- while the working folder is being got ready.
+- while the working folder is being got ready;
+- while the course is being renamed or restored from a backup, or its word for a unit is being changed;
+- when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy).
 
 A course kept for reference has no {{control:deployButton}} button at all, and {{menu:deploy}} is greyed for it. Such a course is never deployed.
 

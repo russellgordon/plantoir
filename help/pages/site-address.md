@@ -5,6 +5,7 @@ covers:
 - mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift
 - mac-app/QuartzTeachers/Scripting/CredentialRequest.swift
 - scripts/deploy.py
+- mac-app/QuartzTeachers/Models/RollOverFromTheMenu.swift
 - contracts/app-rules.json
 keywords:
 - site address
@@ -19,6 +20,9 @@ keywords:
 - pages.dev
 - netlify.app
 - school year
+- new address
+- roll over
+- second website
 description: What the address of a section's website is made from, the surname question, and what to do when Netlify says a name is taken.
 ---
 Each section's website has an address of its own, and the address comes from a name given to the website at its first deploy. This page says what the name is made from and which questions Plantoir asks about it.
@@ -37,6 +41,8 @@ Plantoir puts four things together, with hyphens between them:
 | Your surname | `quillfeather` |
 
 Together they make `mcv4u-s1-2026-quillfeather`. On Netlify the website's address ends in `netlify.app`. On Cloudflare Pages it ends in `pages.dev`.
+
+On Cloudflare Pages, a section can get a second website in the same calendar year when you roll it over. Its name then ends with a short word you choose, such as **mcv4u-s1-2026-quillfeather-fall**.
 
 ## The surname question
 
@@ -74,13 +80,19 @@ If your Cloudflare account already has a website with that name, because the sec
 
 ## After the first deploy
 
-- Plantoir remembers each section's website. Later deploys of the section ask nothing and go to the same address.
+- Plantoir remembers each section's website. Later deploys of the section ask nothing about the address, and go to the same one.
 - The year in the name is the year of the first deploy. Plantoir does not change it afterwards.
 - Changing a course's code does not change the address. See [Rename or remove a course](page:rename-remove).
+
+## A new address for a new class
+
+A section can be used again for a new class. You then choose between two addresses: {{say:assist-wording#wording.menuRollOverNewWebsite}} and {{say:assist-wording#wording.menuRollOverKeepWebsite}}. With a new address, the website the last class used stays as it is. The new website is made the next time the section is deployed. See [Roll over to a new class](page:roll-over).
 
 ## An address on a domain you own
 
 A section can use an address on a domain that you or your school owns, in place of the one Netlify or Cloudflare gives. [Choose where a section deploys](page:destinations) says where to type it and what must be set up first.
+
+When you roll a section over to a new address, Plantoir asks what should happen to its custom domain. You keep it, change it or remove it.
 
 These pages take you through a first deploy from the start:
 
