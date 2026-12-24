@@ -78,7 +78,8 @@ Under the words {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAre
 - A copy of a course being saved: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.copies.ifYouQuit}}
 
 {{assistant}}
-- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}} Near the end of a share, the row says: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuitPastTakingBack}}
+- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}}
+- Unit plans being shared, near the end: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuitPastTakingBack}}
 - A password for the plans being changed: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.passwordChanges.ifYouQuit}}
 - The sharing being stopped: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.stops.ifYouQuit}}
 - An assistant's tool being set up: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.setUps.ifYouQuit}}
@@ -100,6 +101,7 @@ Neither button is chosen by pressing Return, so a question you have not read is 
 - **A preview that is only open.** Quitting stops Plantoir's previews, as {{control:stopPreview}} does.
 - **Work that belongs to another program.** A scheduled deploy, or a command typed in Terminal, is not Plantoir's to ask about.
 - **When the {{machine}} is logging out, restarting or shutting down.** Plantoir never holds the {{machine}} up with a question.
+- **{{menu:getReadyForStartOfYear}}.** Plantoir finishes it, then quits.
 - **An update.** An update never stops you from quitting. See [Updating Plantoir](page:updates).
 
 {{assistant}}

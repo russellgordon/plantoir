@@ -5,11 +5,8 @@ For whoever integrates Help. The ids below name things that are not on
 its registry when its branch has merged, then delete its row. Until then a page
 describes the thing in its own words, and `help/moving/` holds a line for it.
 
-## Merged with `int/73-fourteenth-window`: two ids not added
+## Merged with `int/73-fourteenth-window`
 
-`deployingPartAccountConnected` (`shared-rules#deployTokens.accountRow.connected`)
-holds a placeholder for the service, so the pages describe it. `customAddressNotValidButton`
-(`shared-rules#deployTokens.customAddressNotValid.button`) is named by no page yet.
 `assist-wording#wording.menuRollOverWordUsed` can now be cited with `{{say:}}`;
 `menuRollOverStudentsWillOpen` holds a placeholder: describe it.
 

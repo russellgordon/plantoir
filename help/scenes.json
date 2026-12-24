@@ -533,6 +533,7 @@
    "page": "make-room",
    "shows": "The plan for making room, as a table of pages",
    "labels": [
+    "What changes",
     "Make Room"
    ],
    "expectText": [],

@@ -56,7 +56,7 @@ alt: A finished deploy in the section's window, with the website's address shown
 
 ## Before the first deploy to Cloudflare Pages or Netlify
 
-A deploy to Cloudflare Pages or Netlify needs your account with that service. You set the account up once, in Plantoir's settings, and every course uses it. A deploy never stops part way to ask for it.
+A deploy to Cloudflare Pages or Netlify needs your account with that service. You set the account up once, in Plantoir's settings, and every course uses it. A deploy never stops part way to ask for it. If the service refuses the token while a deploy is starting, the deploy stops and the window says what to add.
 
 Until the account is set up, {{control:deployButton}} is greyed. A banner above the section's website says what is missing, and its {{control:openSettings}} button opens the {{control:plantoirSettingsDeployingPane}} pane. These pages take you through it:
 
@@ -103,7 +103,7 @@ A banner is a line above the website in the section's window, with a button that
 
 - **Something a deploy needs is missing.** {{control:deployButton}} is greyed until it is there. The banner names it: your Cloudflare Account ID, a token, or both. It also shows when the service did not accept your token, or when your Cloudflare token cannot deploy to your account. Press {{control:openSettings}}. See [See, change or remove a deploy token](page:deploy-tokens).
 - **A Cloudflare token is about to end.** The banner shows when the token's end date is less than 30 days away, and after that date. Deploys still work until the token ends. Press {{control:deployTokenEndOpenSettings}} and change the token.
-- **The section's custom domain is not valid.** The section was deployed, and its website is at the address the service gives. Students cannot reach it at the domain. The banner's button opens the course's settings, where you correct the domain or remove it. See [Choose where a section deploys](page:destinations).
+- **The section's custom domain is not valid.** The section was deployed, and its website is at the address the service gives. Students cannot reach it at the domain. Press {{control:customAddressNotValidButton}} in the banner, then correct the domain or remove it. See [Choose where a section deploys](page:destinations).
 
 ## If it does not work
 
@@ -112,5 +112,6 @@ A banner is a line above the website in the section's window, with a button that
 - **An alert titled {{control:cannotDeployYet}} appears.** The deploy could not start, and the alert says why. One example is a deploy folder that cannot be used.
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
+- **A sheet says the section was not deployed, and names a folder.** Plantoir could not open that folder of the course, so the website was left as it was. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then deploy again.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
 - **A change to the course's settings did not go out.** A deploy uses the settings as they are when it starts. Deploy again.

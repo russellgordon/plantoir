@@ -57,6 +57,8 @@ Plantoir uses one Cloudflare account and one Netlify account for all your course
 - **Connected.** The row names the service and says it is connected. Sections of this course can deploy there.
 - **{{control:deployingPartAccountIDNotSetYet}}.** Something a deploy needs is missing, or the service refused your token. {{control:deployButton}} is greyed for the course's sections until it is put right.
 
+For a moment the row may say neither, until Plantoir knows.
+
 Press {{control:openSettings}} at the end of the row to open the {{control:plantoirSettingsDeployingPane}} pane of Plantoir's settings. The button beside the row's name, drawn as an i in a circle, explains the row.
 
 [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how to set an account up. A folder has no account, and no such row.
@@ -82,11 +84,11 @@ A section's website can use an address on a domain that you or your school owns.
 
 After the section's next deploy, the link to the live website uses your domain. Leave the field empty to use the address that Cloudflare or Netlify gives.
 
-What you type must be able to be an address. If it has a space in it, or no dot, the field is marked when you leave it, and this line shows under it:
+What you type must be able to be an address. A space marks the field at once. With no dot, it is marked when you leave it. This line then shows under it:
 
 {{say:shared-rules#courseSettingsWording.customDomainNotPossible}}
 
-What you typed stays in the field, so that you can correct it. Until you do, the course keeps the last domain that could be an address, or none.
+What you typed stays in the field while you correct it. If you choose another section, close {{control:sectionSettingsAdvanced}} or leave the course's settings first, it is dropped. The field then shows the last domain that could be an address, or is empty.
 
 - A course that deploys to both Cloudflare Pages and Netlify has two fields, each named for its service. A domain typed for one is never used for the other.
 - A folder on this {{machine}} has no domain. For a course that deploys only to a folder, {{control:sectionSettingsAdvanced}} is empty.
@@ -96,7 +98,7 @@ What you typed stays in the field, so that you can correct it. Until you do, the
 
 - **The Account row says {{control:deployingPartAccountIDNotSetYet}}.** The account for that service is not set up in Plantoir's settings, or its token was refused. The choice is kept, and {{control:deployButton}} is greyed until the account is there. Press {{control:openSettings}}.
 - **The domain field is marked.** What you typed has a space in it, or no dot, so it cannot be an address. Correct it in the field.
-- **A banner above a section's website says its custom domain is not valid.** The section was deployed while its saved domain could not be an address. Its website is at the address the service gives. Correct the domain here, or remove it, and the banner goes.
+- **A banner above a section's website says its custom domain is not valid.** The section is deployed, and the domain saved for it cannot be an address. An earlier version of Plantoir could save one. The website is at the address the service gives. Press {{control:customAddressNotValidButton}} in the banner, then correct the domain or remove it, and the banner goes.
 - **A course says Netlify and you never chose it.** A course made before these choices existed, and the example course, deploy to Netlify until you choose another place.
 - **The website does not open at your domain.** Plantoir only uses the domain in its links. The domain must be set up in Cloudflare or Netlify.
 - **A change here did not take effect.** A deploy uses the settings as they are when it starts. Deploy again.
