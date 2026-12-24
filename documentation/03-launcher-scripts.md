@@ -2760,7 +2760,12 @@ step. When it gives its leases back `deploy.ps1` asks again whether the Plantoir
 that started it is running, and compares that program's start as well as its id,
 because Windows hands ids on sooner. Until Windows reads a lease's sixth line
 (#868) the leases hold the whole course for another program, as every lease
-does there. Pinned by `LauncherLeaseTests`, which runs the real `deploy.ps1`.
+does there. As it takes the two leases and as it gives them back it touches
+`%LOCALAPPDATA%\Plantoir\lease-notice\changed` (`Send-LeaseNotice`, #1152), which
+tells every open Plantoir to read the leases again; it never makes that file, since
+Plantoir does, and with none nobody is listening
+([12](12-windows-app.md) → "Another program's deploy is followed live"). Pinned by
+`LauncherLeaseTests`, which runs the real `deploy.ps1`, and `LeaseNoticeTests`.
 
 **A cancelled deploy on Windows.** The app's Cancel sends ^C through the pseudo-console
 and ends the run two seconds later if it is still going (`ScriptRunner.CancelByUser`).

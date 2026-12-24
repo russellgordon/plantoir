@@ -178,6 +178,9 @@ public sealed partial class MainWindow : Window
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
                 RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
+                // #1152: what another program holds, for anything its watch
+                // could not see; the page and the menus are drawn again after.
+                Plantoir.Core.Assist.LeaseWatcher.LookAgain();
                 // #734: a build this window did not watch — the MCP server's, a
                 // terminal's, a scheduled run's — may have rewritten a section's
                 // Problems record. Activated fires often (focus moving between
@@ -277,10 +280,12 @@ public sealed partial class MainWindow : Window
 
         // #489: a menu change or the assistant's work on a section greys the
         // Section menu's functions in every window. Static, so let go on close.
+        // Several at once are one redraw (#1152).
+        var menuRedraw = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                        () => { if (!IsClosed) ApplyMenuEnablement(); });
         void ActivityChanged()
         {
-            if (IsClosed) return;
-            DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+            if (!IsClosed) menuRedraw.Ask();
         }
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;
@@ -292,6 +297,8 @@ public sealed partial class MainWindow : Window
         CourseActivity.PublishChanged += ActivityChanged;
         CourseActivity.PreviewChanged += ActivityChanged;
         CourseActivity.AssistChanged += ActivityChanged;
+        // #1152: and another program's deploy, build or conversation.
+        Plantoir.Core.Assist.LeaseWatcher.Changed += ActivityChanged;
         // #949 E2b: and an Undo or Redo of this copy beginning or ending.
         CourseActivity.UndoHoldsChanged += ActivityChanged;
         // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
@@ -357,6 +364,9 @@ public sealed partial class MainWindow : Window
             CourseActivity.PublishChanged -= ActivityChanged;
             CourseActivity.PreviewChanged -= ActivityChanged;
             CourseActivity.AssistChanged -= ActivityChanged;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= ActivityChanged;
+            _leaseWatch?.Dispose();
+            _leaseWatch = null;
             CourseActivity.UndoHoldsChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
@@ -401,6 +411,7 @@ public sealed partial class MainWindow : Window
             // Another folder: the old folder's menu server, and its undo list, go (#489).
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
+            if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)) WatchTheLeases();
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
@@ -1464,6 +1475,17 @@ public sealed partial class MainWindow : Window
     /// or with a problem, is not, and the window asks for one instead.
     /// </summary>
     private bool HasAWorkingFolderOpen => Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
+
+    /// <summary>The watch on what other programs hold in this window's folder (#1152): one a folder, begun again when the folder changes, let go on close.</summary>
+    private IDisposable? _leaseWatch;
+
+    private void WatchTheLeases()
+    {
+        // The new one first, so the same folder opened again is never unwatched between.
+        IDisposable? watch = !IsClosed && Workspace.WorkspacePath is { } folder ? Plantoir.Core.Assist.LeaseWatcher.Watch(folder) : null;
+        _leaseWatch?.Dispose();
+        _leaseWatch = watch;
+    }
 
     public void ApplyState()
     {

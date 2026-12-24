@@ -10137,7 +10137,33 @@
       ],
       "onlyWhenFresh": "The LIST, not the band: an offer older than the course's newest change (app-rules.json -> buildFreshness, hidden entries skipped) may be wrong, so Review… and the menu item open the list saying a preview is needed first. The line itself stays until it is answered or a later build changes the offer. The per-row re-read is the second guard, not the first (plan-review finding 15).",
       "onlyWhenSomethingNew": "The line shows only when the offer holds a page the teacher has not already answered (file-formats.json -> linksChecklistAnswered). Publish and the band's Dismiss answer it; the list's Not Now answers nothing, so the line stays (Russell 2026-12-23, R43-61). A page joining the offer brings the line back, with the teacher's earlier unticks remembered.",
-      "onDemand": "The menu item in the section's menu opens the list whenever an offer exists, band or no band; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst). The band's Review… opens it by the same rule, and is greyed in every case the menu bar's item is greyed for this section: while any section of the course is being deployed by this app, from any window or by the assistant with no window; while a folder of the course, the course itself or its word for a unit is being renamed; while the course is being restored from a backup; and while an Undo or a Redo is moving part of it. One rule answers both (mac: SubjectMenuRules.startOfYearGroupWaits). Dismiss is not greyed.",
+      "deployCases": [
+        {
+          "name": "Nothing is running.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [],
+          "waits": false
+        },
+        {
+          "name": "This app deploys another section of the course.",
+          "thisAppDeploysSection": 2,
+          "leasesElsewhere": [],
+          "waits": true
+        },
+        {
+          "name": "An outside assistant's deploy of the course: it holds a build and a publish lease.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [ "build", "publish" ],
+          "waits": true
+        },
+        {
+          "name": "Another program is only building the course, which is not a deploy.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [ "build" ],
+          "waits": false
+        }
+      ],
+      "onDemand": "The menu item in the section's menu opens the list whenever an offer exists, band or no band; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst). The band's Review… opens it by the same rule, and is greyed in every case the menu bar's item is greyed for this section: while any section of the course is being deployed, by this app (from any window, or by the assistant with no window) or by another program, known by its live publish lease on the course (#1152; deployCases); while a folder of the course, the course itself or its word for a unit is being renamed; while the course is being restored from a backup; and while an Undo or a Redo is moving part of it. One rule answers both (mac: SubjectMenuRules.startOfYearGroupWaits). Dismiss is not greyed.",
       "never": "No line in the band for a course kept for reference, which has no offer."
     },
     "answered": "Publish and the band's Dismiss both record the set of places offered and which were left unticked, in the app's own file (linksChecklistAnswered) - never the build's. Two windows or two copies of the app writing it: the last one wins, which is acceptable because the worst outcome is being offered the same checklist once more (plan-review note 13). Since #385 `leftUnticked` holds only rows whose OWN tick the teacher left off: a row left only because the row it comes under was left is not remembered as unticked, so it comes back ticked the next time that row is ticked (followingARow.answered).",
@@ -27734,6 +27760,7 @@
       "window": "The one function every preview a window starts goes through (mac: SectionDetailView.startPreview; the button, the in-app assistant and the restart path all call it) asks, FIRST, before any lease is taken or anything is stopped or started, whether THIS copy of the app is deploying that section (mac: CourseActivity.sectionPublishIsRunning, the record the window's Deploy and the assistant's windowless deploy both write). It shows sentences.window under the title 'Cannot Preview Yet' and writes the trail line.",
       "launcher": "preview.sh, on a serving run only, before it changes anything, reads the LIVE process table for a deploy of the same course and section working in the same folder: deploy.sh C S (not --reset-token, --logout or --help; --diagnose deploys), or a deploy set for later of C/S (its script's name, ca.russellgordon.Plantoir.deploy.<CODE>.section<N>[.<folder id>].sh, <CODE> written as ScheduledDeploy.sanitizedCode writes it — labelCodeCases; the name must end .sh, so a log being read is not a deploy), or, since #729, a deploy's build leg, preview.sh C S --build-only --for-deploy, by the same folder rule as deploy.sh. The table is read by the one reader every launcher carries, the_launchers_running in the PROCESS TABLE BLOCK, which the look before a website builder is set up again asks too (#388); a table that cannot be read — `ps` fails, or its answer does not list this run — lets the preview through. It prints sentences.launcher, writes the trail line, and exits 1. The cases are launcherCases.",
       "lease": "Another program on this Mac that is deploying (a deploy set for later, an outside assistant, another copy of the app, and since #829 a deploy.sh typed at a command line) holds build and publish work leases for the COURSE, naming the section where it knows it (#835); the window's existing take-then-check (workLeases) refuses. What it says is leaseCases: wording.sectionIsBeingDeployed when a publish lease of another program names the section asked about, the sentence this app's own deploy of the section is told with (one situation, one sentence, whoever deploys); wording.sectionIsBeingBuiltElsewhere when the lease in the way names the section and none of the publish leases does; wording.courseIsBeingBuiltElsewhere when it names no section (Windows, an older Plantoir). Course-wide for a lease that names no section, which is wider than this rule.",
+      "button": "Preview, and the menu command that is this button, is greyed before the press (ruling 202, #1152) while this section's own Deploy runs in this app or while another program is deploying this section. Another program's deploy is its live publish lease on the course, asked by section (#835): one that names this section, or names no section, greys it; one that names only other sections leaves it live. While another program's deploy greys it, its help is \"Available once deploy completed\". It is live again as that deploy ends, with nothing pressed, and a preview already running keeps its Stop. A build lease alone is no deploy (Windows greys Preview for one too, course-wide, with its own reason). Windows neither writes nor reads the sections yet (#868), so there another program's deploy greys Preview on every section of the course, as it would refuse the press. The layers above stay as the backstop for a deploy that begins between the drawing and the press.",
       "assistant": "The in-app assistant's (and the MCP server's own) preview, before it opens a window, stops a preview or runs a --build-only rebuild (mac: AssistToolRunner.bringThePreviewUpToDate), asks the same in-process publish record and answers wording.sectionIsBeingDeployed, with the same trail line as the window."
     },
     "sentences": {

@@ -83,6 +83,12 @@ final class CourseSettingsSession {
         return autosavesCourse === course
     }
 
+    /// The Settings page is going away: a change made just before is written
+    /// (#1147).
+    func thePageIsGoingAway() {
+        madeAutosave?.takeAChangeNotNoticedYet()
+    }
+
     /// The one autosave of this course's page, for both of its tabs: made
     /// anew when the page shows a course read again. The earlier one still
     /// writes, by itself, whatever it was handed.

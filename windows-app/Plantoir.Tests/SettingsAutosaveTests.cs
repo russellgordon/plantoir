@@ -236,6 +236,33 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         Assert.False(_course.Configuration.HasUnsavedChanges);
     }
 
+    /// <summary>
+    /// #1147, the Mac's fault, which Windows does not have: a setting put back
+    /// while its first change is still being written, and the page then left
+    /// or its window closed at once, is put back in the file. Every control
+    /// says its change in its own event, and what is being written counts as
+    /// made, so nothing is left for a later look to find.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASettingPutBackWhileItIsBeingWrittenIsPutBackThoughThePageGoesAtOnce(bool theWindowCloses)
+    {
+        var thePageHasGone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _beforeTheWrite = _ => thePageHasGone.Task;
+        await InTheWindow(() =>
+        {
+            Set("show_reading_time", true);
+            Assert.Single(_asked);   // the first change is being written
+            Set("show_reading_time", false);
+            if (theWindowCloses) _autosave.EveryEditEnded();
+            else _autosave.EveryFieldWasLeft();
+            thePageHasGone.SetResult();
+        });
+        Assert.False((bool)OnDisk()["show_reading_time"]!);
+        Assert.False(_course.Configuration.HasUnsavedChanges);
+    }
+
     [Fact]
     public async Task NothingChangedIsNoStep()
     {

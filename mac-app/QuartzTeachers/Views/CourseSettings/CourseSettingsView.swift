@@ -479,6 +479,7 @@ struct CourseSettingsView: View {
         // not drawn lazily, never on a list inside the grouped form.
         .onDisappear {
             renames.pageIsGoingAway()
+            settingsSession.thePageIsGoingAway()
         }
         .onAppear {
             // The file may have moved on since this window read it: a build

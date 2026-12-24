@@ -109,7 +109,7 @@ public static class StartOfYearDialog
                     said = gone.Said;
                     if (gone.Stop is not null)
                     {
-                        offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
+                        offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsBeingDeployed(folder, course.Code), folder);
                         ShowTheOffer(dialog, offer);
                     }
                 }
@@ -260,7 +260,8 @@ public static class StartOfYearDialog
                 "did not get ready for the start of the year from the app — nothing was changed (folderRenameUnderWay)", course.Code, section);
             return renaming;
         }
-        if (CourseActivity.IsPublishing(folder, course.Code))
+        // By this app or by another program (#1152).
+        if (CourseActivity.IsBeingDeployed(folder, course.Code))
         {
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 "did not get ready for the start of the year from the app — nothing was changed (deployUnderWay)", course.Code, section);

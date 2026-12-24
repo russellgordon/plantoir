@@ -54,7 +54,8 @@ public static partial class CourseActivity
     /// Raised when this app's assistant window starts holding its course
     /// (its server has taken its lease and answers) and when it stops (the
     /// server has exited) (<see cref="Assist.WindowServers"/>, #1076).
-    /// Another program's assistant is read from disk and raises nothing.
+    /// Another program's assistant is read from disk, and
+    /// <see cref="Assist.LeaseWatcher.Changed"/> says when to.
     /// Static: a subscriber lets go on close.
     /// </summary>
     public static event Action? AssistChanged;
@@ -147,12 +148,22 @@ public static partial class CourseActivity
     /// Whether any section of the course is being deployed: by this app's
     /// windows, or, from the course's publish lease on disk, by the assistant
     /// (which deploys in a process of its own) or a deploy set for later
-    /// (#991, <c>linksChecklist.offeredWhen.onDemand</c>). A lease raises no
-    /// event, so whoever draws from this asks again when it can have changed.
+    /// (#991, <c>linksChecklist.offeredWhen.onDemand</c>). Whoever draws from
+    /// this asks again at <see cref="PublishChanged"/>, for this app's, and at
+    /// <see cref="Assist.LeaseWatcher.Changed"/>, for another program's.
     /// </summary>
     public static bool IsBeingDeployed(string folderPath, string courseCode) =>
         IsPublishing(folderPath, courseCode)
-        || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+        || IsBeingDeployedElsewhere(folderPath, courseCode);
+
+    /// <summary>
+    /// Whether ANOTHER program is deploying the course: its live publish
+    /// lease (#1152). It counts for every section, since a lease names none on
+    /// Windows and a preview of any of them would be refused (#868;
+    /// <c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// </summary>
+    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
 
     /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the

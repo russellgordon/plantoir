@@ -890,6 +890,12 @@ function Get-PlantoirThatStartedThisRun([string]$HeldBy) {
   return ('{0} {1}' -f $id, $started)
 }
 
+# Tells every open Plantoir to look at the leases again (LeaseNotice.cs, #1152).
+# The file is only touched: Plantoir makes it, and with none nobody listens.
+function Send-LeaseNotice {
+  try { [IO.File]::SetLastWriteTimeUtc((Join-Path $env:LOCALAPPDATA 'Plantoir\lease-notice\changed'), [DateTime]::UtcNow) } catch {}
+}
+
 # A failure never stops the deploy: the guard above is what refuses an overlap.
 function Enter-WorkLeases([string]$Course, [string]$Section, [string]$HeldBy) {
   $courses = Join-Path $ScriptDir 'courses'
@@ -921,6 +927,7 @@ function Enter-WorkLeases([string]$Course, [string]$Section, [string]$HeldBy) {
     }
   } catch {}
   if ($script:WORK_LEASES_TAKEN.Count -eq 0) { return }
+  Send-LeaseNotice
   $script:WORK_LEASE_PLACE = '{0}/{1}' -f $Course, $Section
   $script:WORK_LEASE_APP = Get-PlantoirThatStartedThisRun $HeldBy
   if (-not $script:WORK_LEASE_APP) {
@@ -931,6 +938,7 @@ function Enter-WorkLeases([string]$Course, [string]$Section, [string]$HeldBy) {
 
 function Exit-WorkLeases {
   foreach ($lease in $script:WORK_LEASES_TAKEN) { try { [IO.File]::Delete($lease) } catch {} }
+  if ($script:WORK_LEASES_TAKEN.Count -gt 0) { Send-LeaseNotice }
   $script:WORK_LEASES_TAKEN = @()
   # Only the folders this run made, innermost first, and only when empty.
   foreach ($folder in $script:WORK_LEASE_FOLDERS_MADE) { try { [IO.Directory]::Delete($folder) } catch {} }

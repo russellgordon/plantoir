@@ -18058,8 +18058,8 @@ instructions (XcodeGen + Xcode), and the test suite are documented in
 A section's context menu carries **"Get Ready for the Start of the Year…"**
 (`StartOfYearWording.menuItem`), after Schedule/Cancel Deploy. It is not drawn
 on a course kept for reference, and it is disabled — with "Available once
-deploy completed" under it, the shape "Add Section…" uses — while this app is
-deploying the course. A running PREVIEW does not disable it: Go stops the
+deploy completed" under it, the shape "Add Section…" uses — while the
+course is being deployed, by this app or by another program (#1152). A running PREVIEW does not disable it: Go stops the
 preview and starts it again. The rule itself, the plan code and the
 measurements are `documentation/10-local-ai-assistant.md` → "Getting a section
 ready for the start of the year"; the contract is `shared-rules.json` →

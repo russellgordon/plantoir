@@ -366,7 +366,7 @@ struct SectionDetailView: View {
         if previewRunner.isRunning {
             return true
         }
-        return !(isBusy || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
+        return !(isBusy || sectionIsBeingDeployedElsewhere || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
             || workspace.isBeingUndone(course.code, section: sectionNumber)
             || workspace.folderIsGettingReady)
     }
@@ -399,6 +399,25 @@ struct SectionDetailView: View {
             return nil
         }
         return LeaseWatchers.shared.watcher(forFolder: folder)
+    }
+
+    /// Whether another program is deploying this section (#1152, ruling 202):
+    /// a preview started now would be declined, so Preview is greyed. Only a
+    /// deploy that names another section leaves Preview available (#835).
+    var sectionIsBeingDeployedElsewhere: Bool {
+        return leaseWatcher?.aDeployIsRunning(forCourse: course.code, section: sectionNumber) ?? false
+    }
+
+    /// The Preview button's help tag while no preview runs: why it is greyed,
+    /// in the words every other place greyed by a deploy says.
+    var previewHelpWhenNotRunning: String {
+        if let greyedReason {
+            return greyedReason
+        }
+        if sectionIsBeingDeployedElsewhere {
+            return CourseActivity.availableOnceDeployCompleted
+        }
+        return "Preview this section's website"
     }
 
     /// Whether another program holds this course in a way that would refuse
@@ -848,7 +867,7 @@ struct SectionDetailView: View {
                     // Nor while the folder's tools are still being copied, or
                     // that copy failed (#476): the help says why, no dialog.
                     .disabled(!previewButtonIsEnabled)
-                    .help(previewRunner.isRunning ? "Stop previewing this section" : (greyedReason ?? "Preview this section's website"))
+                    .help(previewRunner.isRunning ? "Stop previewing this section" : previewHelpWhenNotRunning)
                     .accessibilityIdentifier(previewRunner.isRunning ? "stopPreviewButton" : "previewButton")
 
                     // "Deploy", NOT "Publish" — a page is published (the

@@ -2843,7 +2843,7 @@ class WorkspaceModel {
             return false
         }
         return SubjectMenuRules.startOfYearGroupWaits(
-            deploying: CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: courseCode),
+            deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
             folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
         )
     }
