@@ -293,6 +293,25 @@ public sealed class ScheduledDeployTests : IDisposable
             Assert.Equal((string)choices[days!.ToString()]!, ScheduledDeploy.WindowInWords((int)days!));
     }
 
+    /// <summary>The dialog says what the Mac's sheet does: the label and what goes out in the Mac's own words, and what becomes of it on a PC asleep then, as the assistant's plan says it.</summary>
+    [Fact]
+    public void TheDialogSaysWhatGoesOutAndWhatBecomesOfItOnAPcThatIsAsleep()
+    {
+        string mac = Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers");
+        Assert.Contains("lines.append(\"" + ScheduledDeploy.WhatYouWriteGoesOutWithIt + "\")",
+                        File.ReadAllText(Path.Combine(mac, "Models", "ScheduledDeploy.swift")));
+        Assert.Matches("DatePicker\\(\\s+\"" + ScheduledDeploy.DeployAtLabel + "\",",
+                       File.ReadAllText(Path.Combine(mac, "Views", "Section", "ScheduleDeploySheet.swift")));
+
+        Assert.StartsWith("If it is asleep at that time, Windows runs the deploy when the computer next wakes instead", ScheduledDeploy.WhenAsleepAtThatTime(7));
+        Assert.Contains(ScheduledDeploy.WindowInWords(3), ScheduledDeploy.WhenAsleepAtThatTime(3));
+
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays) });", sidebar);
+        Assert.Contains("Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });", sidebar);
+        Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", sidebar);
+    }
+
     [Fact]
     public void TheDialogNeverAsksForACable()
     {

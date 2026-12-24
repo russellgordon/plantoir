@@ -1608,6 +1608,9 @@ public sealed partial class SidebarPane : UserControl
         // #547: its own line, never glued into DialogOpening — that is "the
         // first sentence" #400 and SharedRuleContractTests read.
         body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
+        // What the mac's sheet says too: what becomes of it on a PC asleep then, and what goes out.
+        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays) });
+        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
         // #739 (the mac's #668): a deploy that happens on its own is the
         // easiest one to forget the cost of, so the SAVED settings' Netlify
         // destination says so here.
@@ -1617,7 +1620,8 @@ public sealed partial class SidebarPane : UserControl
             AutomationProperties.SetAutomationId(note, "netlifyScheduleNote");
             body.Children.Add(note);
         }
-        body.Children.Add(day);
+        // One label over the day and the time, as the mac's picker has.
+        body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));
         body.Children.Add(time);
         body.Children.Add(warning);
 

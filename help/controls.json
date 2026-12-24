@@ -611,7 +611,8 @@
     "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift"
    },
    "windows": {
-    "none": "The dialog shows a day and a time to pick, with no label on either."
+    "label": "Deploy at",
+    "file": "windows-app/Plantoir.Core/Assist/ScheduledDeploy.cs"
    }
   },
   "scheduleButton": {

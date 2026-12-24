@@ -343,6 +343,29 @@ public sealed class ScheduledDeploy
         "Plantoir does not wake it up.";
 
     /// <summary>
+    /// What becomes of the deploy when the PC is asleep at the time: one
+    /// sentence for <see cref="Describe"/> and the sidebar's dialog, each of
+    /// which has just said that Plantoir does not wake the computer up.
+    /// </summary>
+    public static string WhenAsleepAtThatTime(int mayRunLateDays) =>
+        "If it is asleep at that time, Windows runs the deploy " +
+        "when the computer next wakes instead — which could be well after the class it was meant for. " +
+        $"If that is more than {WindowInWords(mayRunLateDays)} after the time you chose, Plantoir cancels " +
+        "the deploy and the site stays as it is.";
+
+    /// <summary>The sidebar dialog's label for the day and the time: the mac's.</summary>
+    public const string DeployAtLabel = "Deploy at";
+
+    /// <summary>
+    /// What goes out: the mac's sentence, word for word (its
+    /// <c>ScheduledDeployPlan.description</c>). True of the run here too, which
+    /// builds first unless nothing has changed (<see cref="TaskScheduling"/>, #799).
+    /// </summary>
+    public const string WhatYouWriteGoesOutWithIt =
+        "Anything you write between now and then goes out with it: if the section has changed since it was last built, " +
+        "it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.";
+
+    /// <summary>
     /// What the teacher is agreeing to — including everything that has to be
     /// true of the computer, said plainly and up front.
     /// </summary>
@@ -359,10 +382,7 @@ public sealed class ScheduledDeploy
             "",
             OnBatterySleepsSooner,
             "",
-            "Plantoir does not wake the computer up. If it is asleep at that time, Windows runs the deploy " +
-            "when the computer next wakes instead — which could be well after the class it was meant for. " +
-            $"If that is more than {WindowInWords(MayRunLateDays)} after the time you chose, Plantoir cancels " +
-            "the deploy and the site stays as it is.",
+            "Plantoir does not wake the computer up. " + WhenAsleepAtThatTime(MayRunLateDays),
         };
 
         // The only class check left (#400): the classes the caller NAMED, each
