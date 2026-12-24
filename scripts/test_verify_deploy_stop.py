@@ -20,6 +20,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import launcher_test_trail  # noqa: F401  every launcher run here keeps its trail in a temp folder (#738)
+
 sys.dont_write_bytecode = True
 REPOSITORY = Path(__file__).resolve().parent.parent
 

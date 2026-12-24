@@ -122,5 +122,7 @@ public sealed class LeaseNoticeTests : IDisposable
         string client = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Services", "McpClient.cs"));
         Assert.Contains("WorkingDirectory = Path.GetDirectoryName(serverPath) ?? \"\",", client);
         Assert.True(Regex.Matches(client, @"\bWorkingDirectory\s*=").Count == 1, "a server is started in a second way");
+        // The copies it saves are looked for in the teacher's folder, not in the server's own (#1145).
+        Assert.Contains("new McpClient(server, registered, workspacePath)", client);
     }
 }

@@ -63,7 +63,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
             // the teacher reads the window's own words, never "a Claude or Codex
             // session". Registered the moment it exists, since it takes its lease
             // at start-up; forgotten in DisposeAsync once it has exited.
-            Plantoir.Core.Assist.WindowServers.Register(server.Id, courseCode, sectionNumber), cancellation);
+            Plantoir.Core.Assist.WindowServers.Register(server.Id, courseCode, sectionNumber), workspacePath, cancellation);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         foreach (string argument in new[] { "--folder", workspacePath })
             info.ArgumentList.Add(argument);
         info.Environment[Plantoir.Core.Assist.AssistWorkspace.SurfaceVariable] = "menu";
-        return await Launch(info, _ => NothingRegistered.Instance, cancellation);
+        return await Launch(info, _ => NothingRegistered.Instance, workspacePath, cancellation);
     }
 
     private sealed class NothingRegistered : IDisposable
@@ -123,7 +123,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         return info;
     }
 
-    private static async Task<McpClient?> Launch(ProcessStartInfo info, Func<Process, IDisposable> register,
+    private static async Task<McpClient?> Launch(ProcessStartInfo info, Func<Process, IDisposable> register, string workspacePath,
                                                  CancellationToken cancellation)
     {
         Process? server;
@@ -137,7 +137,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         server.BeginErrorReadLine();
 
         var registered = register(server);
-        var client = new McpClient(server, registered, info.WorkingDirectory);
+        var client = new McpClient(server, registered, workspacePath);
         try
         {
             await client.Call("initialize", new JsonObject
