@@ -161,7 +161,17 @@ public sealed partial class AssistWorkspace
     /// </remarks>
     public const string ChangedKey = "plantoir.app/changed";
 
+    /// <summary>One change's alone: set, read and cleared inside its turn in plantoir-mcp, never by a call that takes none (#1096).</summary>
     private bool _changedWithNoUndoEntry;
+
+    /// <summary>The turn the running call has (#1096), set by plantoir-mcp in the call's own flow; null in the app and for a call that takes none.</summary>
+    public AssistTurn? TurnOfTheCall
+    {
+        get => _turnOfTheCallHere.Value;
+        set => _turnOfTheCallHere.Value = value;
+    }
+
+    private readonly AsyncLocal<AssistTurn?> _turnOfTheCallHere = new();
 
     /// <summary>
     /// A call wrote something that leaves no NEW undo entry, so the menu's
