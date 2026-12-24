@@ -151,7 +151,10 @@ final class PlanSharingTests: XCTestCase {
                 XCTAssertNotNil(before, phase)
             }
             XCTAssertEqual(PlanSharing.barStatus(for: marker, before: before).rawValue, testCase["bar"] as? String, "\(testCase)")
-            XCTAssertEqual(PlanSharing.showsOldCopies(marker), testCase["oldCopiesLine"] as? Bool, "\(testCase)")
+            // A share still to be put back has a row of its own
+            // (`PlanShareBar.notPutBackRow`), with no line about older copies.
+            let showsOldCopies: Bool = before?.phase != .sending && PlanSharing.showsOldCopies(marker)
+            XCTAssertEqual(showsOldCopies, testCase["oldCopiesLine"] as? Bool, "\(testCase)")
         }
     }
 

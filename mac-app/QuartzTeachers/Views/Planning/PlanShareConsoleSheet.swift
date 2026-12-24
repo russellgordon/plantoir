@@ -61,17 +61,23 @@ struct PlanShareConsoleSheet: View {
             )
             HStack {
                 Spacer()
-                Button("Done") {
-                    planRunner.isShowingSheet = false
-                }
-                .defaultButton(isEnabled: !isUnderWay, isTheDefault: tryAgain == nil)
-                .accessibilityIdentifier("planShareDone")
                 if let tryAgain {
+                    Button("Done") {
+                        planRunner.isShowingSheet = false
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("planShareDone")
                     Button(PlanSharingWording.tryAgain) {
                         tryAgain()
                     }
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("planShareSheetTryAgain")
+                } else {
+                    Button("Done") {
+                        planRunner.isShowingSheet = false
+                    }
+                    .defaultButton(isEnabled: !isUnderWay)
+                    .accessibilityIdentifier("planShareDone")
                 }
             }
         }

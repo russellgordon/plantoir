@@ -63,7 +63,12 @@ final class PlanSharePutBackTests: XCTestCase {
         )
         try Data(#"{"course_code": "SNC2D"}"#.utf8)
             .write(to: courseDirectory.appendingPathComponent("course_config.json"))
-        return Course(code: "SNC2D", directoryURL: courseDirectory, configuration: try CourseConfiguration(contentsOf: courseDirectory.appendingPathComponent("course_config.json")))
+        return Course(
+            code: "SNC2D", directoryURL: courseDirectory,
+            configuration: try CourseConfiguration(
+                contentsOf: courseDirectory.appendingPathComponent("course_config.json")
+            )
+        )
     }
 
     /// The launcher every test below runs: a share that waits to be stopped,
