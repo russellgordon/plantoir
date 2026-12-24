@@ -9834,5 +9834,479 @@
         "url" : "https://api.netlify.com/api/v1/user"
       }
     }
+  },
+  "sidebarRowMarks" : {
+    "appliesOn" : [
+      "mac",
+      "windows"
+    ],
+    "rule" : "A section's row in the sidebar shows ONE mark at a time (#1089; ruling 127, the accepted drawings c1 to c6): the first in `order` that is true, or none. `deployed` and `deployStopped` are one place in the order: the newer of the two shows, and the warning when they are the same moment. A mark that gave way comes back by itself when the one before it goes. The mark is worked out each time from what is happening to that section, never from which window started it and never from a flag something must clear.",
+    "order" : [
+      "deploying",
+      "buildingThePreview",
+      "deployed or deployStopped, the newer",
+      "previewOpen",
+      "problems",
+      "setForLater"
+    ],
+    "facts" : {
+      "deploying" : "A deploy of this section is running: by this copy of the app from any window or its assistant, or by another program whose live `publish` lease NAMES this section (an outside assistant, a deploy set for later, another copy of Plantoir). It ends when the deploy ends, finished, failed or stopped.",
+      "buildingThePreview" : "A preview of this section is being built, from the press until its page first answers (previewPorts.theSiteHasLanded) or its run ends; or another program's live `build` lease names this section and no `publish` lease of that section does.",
+      "previewOpen" : "A preview of this section is held open and is no longer being built: this app's own preview lease, or another program's live `preview` lease that names this section.",
+      "deployedAt" : "publishedAt of the section's stamp, .publish_state/section<N>.json (publishedFreshness): written only when every destination succeeded, whoever deployed. So a deploy that failed or was stopped leaves no new time and earns no checkmark, and a deploy set for later earns one when it runs (drawing c6).",
+      "seenDeployAt" : "The publishedAt the section's stamp had when a teacher last went to the section or left it, in any window; or, when that is later, the moment this app first kept such times on this computer, so nothing deployed before the feature arrived wears a checkmark. The checkmark shows while deployedAt is LATER than this. Kept between launches, for each working folder, course and section; a renamed course keeps its times.",
+      "deployStoppedAt" : "The time of the section's record of a scheduled deploy that needs attention (the stopped-deploy warning's own record), until its notice is dismissed.",
+      "problems" : "shared-rules.json -> sectionProblems.sectionMarker.",
+      "setForLater" : "When a deploy set for later will run."
+    },
+    "marks" : {
+      "deploying" : {
+        "looks" : "a small spinner, the platform's own",
+        "macSymbol" : null
+      },
+      "buildingThePreview" : {
+        "looks" : "the same small spinner",
+        "macSymbol" : null
+      },
+      "deployed" : {
+        "looks" : "a checkmark",
+        "macSymbol" : "checkmark"
+      },
+      "deployStopped" : {
+        "looks" : "the warning triangle",
+        "macSymbol" : "exclamationmark.triangle.fill"
+      },
+      "previewOpen" : {
+        "looks" : "glasses",
+        "macSymbol" : "eyeglasses"
+      },
+      "problems" : {
+        "looks" : "the same warning triangle",
+        "macSymbol" : "exclamationmark.triangle.fill"
+      },
+      "setForLater" : {
+        "looks" : "a clock",
+        "macSymbol" : "clock"
+      }
+    },
+    "layout" : "The mark sits at the row's trailing edge in a place of one size, kept whether a mark shows or not, so the row's height and the room its name has never change.",
+    "words" : {
+      "note" : "What the pointer resting on the mark, and a screen reader, say: the same phrase. The warning's and the clock's sentences are as before; the warning says every sentence that applies (sectionProblems.sectionMarker).",
+      "deploying" : "Deploying",
+      "buildingThePreview" : "Building the preview",
+      "previewOpen" : "Preview is open",
+      "deployedToday" : "Deployed at {time}",
+      "deployedOnAnotherDay" : "Deployed on {day} at {time}",
+      "slots" : "{time} is the short time and {day} the month and day, each as the computer writes them.",
+      "deployedCases" : [
+        {
+          "name" : "today",
+          "deployed" : "2026-12-22T14:14",
+          "now" : "2026-12-22T18:00",
+          "inEnglish" : "Deployed at 2:14 PM"
+        },
+        {
+          "name" : "on a later day",
+          "deployed" : "2026-12-22T14:14",
+          "now" : "2026-12-23T08:00",
+          "inEnglish" : "Deployed on December 22 at 2:14 PM"
+        },
+        {
+          "name" : "just past midnight",
+          "deployed" : "2026-12-22T23:59",
+          "now" : "2026-12-23T00:01",
+          "inEnglish" : "Deployed on December 22 at 11:59 PM"
+        }
+      ]
+    },
+    "cases" : [
+      {
+        "name" : "nothing is happening",
+        "facts" : {},
+        "expect" : "none"
+      },
+      {
+        "name" : "its deploy is running",
+        "facts" : {
+          "deploying" : true
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "its preview is being built",
+        "facts" : {
+          "buildingThePreview" : true
+        },
+        "expect" : "buildingThePreview"
+      },
+      {
+        "name" : "a deploy that is stopping the section's preview",
+        "facts" : {
+          "deploying" : true,
+          "buildingThePreview" : true,
+          "previewOpen" : true
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "the preview is still being built, its port already taken",
+        "facts" : {
+          "buildingThePreview" : true,
+          "previewOpen" : true
+        },
+        "expect" : "buildingThePreview"
+      },
+      {
+        "name" : "the preview is built and open",
+        "facts" : {
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "a deploy finished and nobody has been back",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "a deploy finished after the last visit's deploy",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "a deploy that has been seen",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
+      },
+      {
+        "name" : "Undo put back an earlier deploy's record",
+        "facts" : {
+          "deployedAt" : "2026-12-22T06:30:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
+      },
+      {
+        "name" : "a deploy finishes while the preview is open",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "deployed",
+        "why" : "Ruling 127, drawing c3: the checkmark is news."
+      },
+      {
+        "name" : "the same, once seen: the glasses are back",
+        "facts" : {
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "another deploy starts before the last was seen",
+        "facts" : {
+          "deploying" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deploying"
+      },
+      {
+        "name" : "a deploy set for later did not get through",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "it did not get through after an earlier deploy nobody has seen",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-23T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped",
+        "why" : "The newer news. A failed deploy never wears a checkmark."
+      },
+      {
+        "name" : "the same moment on both",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T14:14:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "a deploy finished after one that did not get through",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "the same, once seen: the warning is back until its notice is dismissed",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "seenDeployAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "a deploy did not get through, and the preview is open",
+        "facts" : {
+          "deployStoppedAt" : "2026-12-22T06:30:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "deployStopped"
+      },
+      {
+        "name" : "problems in the last build",
+        "facts" : {
+          "problems" : true
+        },
+        "expect" : "problems"
+      },
+      {
+        "name" : "problems, and the preview is open",
+        "facts" : {
+          "problems" : true,
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen",
+        "why" : "The glasses go when the preview ends; the problems are still there then."
+      },
+      {
+        "name" : "problems, and a finished deploy nobody has seen",
+        "facts" : {
+          "problems" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "problems, and a deploy set for later",
+        "facts" : {
+          "problems" : true,
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "problems"
+      },
+      {
+        "name" : "a deploy is set for later",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "setForLater"
+      },
+      {
+        "name" : "set for later, and the preview is open",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z",
+          "previewOpen" : true
+        },
+        "expect" : "previewOpen"
+      },
+      {
+        "name" : "set for later, and a deploy finished that nobody has seen",
+        "facts" : {
+          "setForLater" : "2026-12-23T06:30:00Z",
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "deployed"
+      },
+      {
+        "name" : "everything at once",
+        "facts" : {
+          "deploying" : true,
+          "buildingThePreview" : true,
+          "previewOpen" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z",
+          "deployStoppedAt" : "2026-12-23T06:30:00Z",
+          "problems" : true,
+          "setForLater" : "2026-12-23T06:30:00Z"
+        },
+        "expect" : "deploying"
+      }
+    ],
+    "seen" : {
+      "how" : "One section, never deployed, with the app keeping times since before the first step. `goTo` selects the section in a window, `leave` selects something else; `deployFinishes` writes the stamp with that time; `deployFails` writes nothing; `relaunch` starts the app again. `checkmark` is whether the checkmark shows after the step.",
+      "sequences" : [
+        {
+          "name" : "finished while the teacher was elsewhere",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "finished while the teacher was on the section",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "left while it was still deploying",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            }
+          ]
+        },
+        {
+          "name" : "a failed deploy",
+          "steps" : [
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFails",
+              "checkmark" : false
+            }
+          ]
+        },
+        {
+          "name" : "a second deploy is news again",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T14:14:00Z",
+              "checkmark" : true
+            }
+          ]
+        },
+        {
+          "name" : "kept between launches",
+          "steps" : [
+            {
+              "do" : "deployFinishes",
+              "at" : "2026-12-22T06:30:00Z",
+              "checkmark" : true
+            },
+            {
+              "do" : "relaunch",
+              "checkmark" : true
+            },
+            {
+              "do" : "goTo",
+              "checkmark" : false
+            },
+            {
+              "do" : "leave",
+              "checkmark" : false
+            },
+            {
+              "do" : "relaunch",
+              "checkmark" : false
+            }
+          ]
+        }
+      ],
+      "beforeTheFeature" : "A stamp older than the moment the app first kept these times shows no checkmark."
+    },
+    "courseRow" : {
+      "rule" : "While a course's sections are folded away, the course's own row shows the spinner while any of them is deploying or having its preview built, with that section's phrase (`deploying` first when both). Unfolded, the sections' own rows say it. It never takes the glasses or the checkmark (drawing c5). Work on the whole course that already has a spinner there keeps it and its own words.",
+      "cases" : [
+        {
+          "name" : "folded, one building",
+          "folded" : true,
+          "sections" : [
+            "none",
+            "buildingThePreview"
+          ],
+          "expect" : "buildingThePreview"
+        },
+        {
+          "name" : "folded, one building and one deploying",
+          "folded" : true,
+          "sections" : [
+            "buildingThePreview",
+            "deploying"
+          ],
+          "expect" : "deploying"
+        },
+        {
+          "name" : "folded, a preview open and a deploy finished",
+          "folded" : true,
+          "sections" : [
+            "previewOpen",
+            "deployed"
+          ],
+          "expect" : "none"
+        },
+        {
+          "name" : "unfolded",
+          "folded" : false,
+          "sections" : [
+            "deploying"
+          ],
+          "expect" : "none"
+        }
+      ]
+    }
   }
 }

@@ -42361,7 +42361,7 @@
       ]
     },
     "sectionMarker": {
-      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none. Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): the stopped-scheduled-deploy warning and this one are the same glyph, and when both apply its help names both (words.markerHelp after the stopped-deploy sentence); the clock beside it keeps saying a deploy is scheduled.",
+      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none. Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): the stopped-scheduled-deploy warning and this one are the same glyph, and when both apply its help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
       "cases": [
         {"name": "no record", "rows": null, "expect": false},
         {"name": "a record with no rows", "rows": [], "expect": false},
