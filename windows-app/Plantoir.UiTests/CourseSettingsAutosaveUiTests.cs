@@ -310,7 +310,7 @@ public class CourseSettingsAutosaveUiTests
         IsMarked(app, field, false, "with a good one");
     }
 
-    /// <summary>Ruling 209.4: the custom domain banner's button opens Course Settings on the section it is about, its Advanced open and its domain marked.</summary>
+    /// <summary>Ruling 209.4: the custom domain banner's button opens Course Settings on the section it is about, its Advanced open and its marked box in view, once; from the sidebar the page starts at its top.</summary>
     [UiFact]
     public void TheCustomDomainBannerOpensItsOwnSectionWithTheMark()
     {
@@ -331,6 +331,31 @@ public class CourseSettingsAutosaveUiTests
         app.Find("customAddressOpenCourseSettings", "Open Course Settings").AsButton().Invoke();
         Assert.Equal("ics3u", Shown(app, field));
         IsMarked(app, field, true, "as the banner opens it");
+        Assert.True(Retry.WhileFalse(() => IsInTheFormsView(app, field), Patience).Result, "the marked box is out of view");
+
+        // The teacher scrolls away, and the page stays there.
+        app.Find("courseSettingsForm", "the form").Patterns.Scroll.Pattern.SetScrollPercent(-1, 0);
+        Assert.True(Retry.WhileFalse(() => !IsInTheFormsView(app, field), Patience).Result, "the premise: the form is longer than its view");
+        Assert.False(Retry.WhileFalse(() => IsInTheFormsView(app, field), TimeSpan.FromSeconds(2)).Result, "the box was brought into view again");
+    }
+
+    /// <summary>Ruling 209.4: opened from the sidebar, Course Settings starts at its top, though the first section's domain is marked further down.</summary>
+    [UiFact]
+    public void FromTheSidebarThePageStartsAtItsTopThoughADomainIsMarked()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "ics3u"));
+        app.SelectCourse(Code);
+        IsMarked(app, field, true, "as the page opens");
+        Assert.False(Retry.WhileFalse(() => IsInTheFormsView(app, field), TimeSpan.FromSeconds(2)).Result, "the page was scrolled");
+    }
+
+    /// <summary>Whether all of a field is inside the form's own view, where the teacher sees it: being found is not enough.</summary>
+    private static bool IsInTheFormsView(DrivenApp app, string field)
+    {
+        var box = app.Find(field, field);
+        return !box.IsOffscreen && !box.BoundingRectangle.IsEmpty
+               && app.Find("courseSettingsForm", "the form").BoundingRectangle.Contains(box.BoundingRectangle);
     }
 
     /// <summary>Ruling 209.24D: closing Advanced drops a domain left half typed, with nothing said and nothing written; opened again, the box shows the setting.</summary>

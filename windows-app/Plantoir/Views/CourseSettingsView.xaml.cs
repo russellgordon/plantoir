@@ -75,6 +75,7 @@ public sealed partial class CourseSettingsView : UserControl
         _window = window;
         _course = course;
         if (section is { } chosen) _chosenSection.Choose(chosen);
+        _sectionToBringIntoView = section;
         HeaderCode.Text = course.Code;
         ShowTheName();
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
@@ -1626,6 +1627,9 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>Advanced stays as the teacher left it when another section is chosen, but opens by itself for a custom domain that cannot be an address (<see cref="ChosenSection.OpensAdvanced"/>).</summary>
     private bool _showsAdvanced;
 
+    /// <summary>The section whose marked custom domain the banner sent the teacher to, until its box has been brought into view, once (ruling 209.4).</summary>
+    private int? _sectionToBringIntoView;
+
     /// <summary>The sections "Settings for" lists, in its order.</summary>
     private IReadOnlyList<int> _sectionsListed = Array.Empty<int>();
 
@@ -1700,6 +1704,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (_chosenSection.Among(_sectionsListed) == section) return;
         EndTheSectionsEdits();
         _domainEntries.Clear();   // a refused address goes with its box
+        _sectionToBringIntoView = null;   // the teacher is at work: the page is not scrolled for them
         _chosenSection.Choose(section);
         ShowTheChosenSection();
     }
@@ -1823,6 +1828,7 @@ public sealed partial class CourseSettingsView : UserControl
         };
         var domainDestinations = Config.AllDeployDestinations.Where(d => d.Type != "local_folder").ToList();
         var domainArea = new StackPanel { Spacing = 8 };
+        bool bringsTheMarkIntoView = _sectionToBringIntoView == section;
         foreach (var destination in domainDestinations)
         {
             string destinationType = destination.Type;
@@ -1850,9 +1856,29 @@ public sealed partial class CourseSettingsView : UserControl
             FollowTypedField(domainBox, field, "custom_domains",
                 () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v), domain: domain);
             domainArea.Children.Add(domainPanel);
+            if (bringsTheMarkIntoView && holds.IsMarked(Config.CustomDomain(section, destinationType)))
+            {
+                bringsTheMarkIntoView = false;   // the first marked one
+                BringIntoViewOnceLoaded(domainPanel, section);
+            }
         }
         advanced.Content = domainArea;
         area.Children.Add(advanced);
+    }
+
+    /// <summary>
+    /// The banner opened this page: the marked box, with its sentence, comes
+    /// into view as it is loaded, once (ruling 209.4). A form drawn again before
+    /// that asks again; after it, never.
+    /// </summary>
+    private void BringIntoViewOnceLoaded(FrameworkElement marked, int section)
+    {
+        marked.Loaded += (_, _) =>
+        {
+            if (_sectionToBringIntoView != section) return;
+            _sectionToBringIntoView = null;
+            marked.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+        };
     }
 
     private void BuildFontRows(StackPanel area, int section)

@@ -139,7 +139,9 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     So that it is seen, Advanced opens by itself for such a section, once for
     each time the section is chosen (`ChosenSection.OpensAdvanced`;
     `advancedOpens`), and the custom domain banner's button chooses its own
-    section (`MainWindow.OpenCourseSettings`).
+    section (`MainWindow.OpenCourseSettings`) and brings the marked box into
+    view, once, as it is loaded (`BringIntoViewOnceLoaded`). From the sidebar
+    the page starts at its top.
     Closing Advanced ends each domain's edit and drops what was refused
     (`DropWhatIsHalfTypedInTheDomains`, ruling 209.24D).
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`

@@ -424,6 +424,8 @@ public sealed partial class SettingsAutosaveTests
         // Ruling 209.4: Advanced opens by itself, before the section is drawn, and the banner opens its own section.
         Assert.Contains("if (_chosenSection.OpensAdvanced(section, Config)) _showsAdvanced = true;\n        BuildSectionBlock(_sectionArea, section);", View);
         Assert.Contains("if (section is { } chosen) _chosenSection.Choose(chosen);", View);
+        Assert.Contains("_sectionToBringIntoView = section;\n", View);
+        Assert.Contains("_sectionToBringIntoView = null;\n            marked.StartBringIntoView(", View);
         Assert.Contains("domain.Holds.SettingIsNow(domain.Setting());", View);
         // The section's box goes, and what was refused in it.
         Assert.Contains("EndTheSectionsEdits();\n        _domainEntries.Clear();", View);
