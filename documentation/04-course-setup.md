@@ -1208,13 +1208,21 @@ The list is the course's `shared_folders`, then its `per_section_folders`, then
 every folder found inside the course itself, four levels down — because the
 build counts a graded folder at ANY depth, and a checklist built from the two
 top-level lists alone would let the first tick freeze a pool without
-`Portfolios/Tasks` in it. The rule, its skip list, its depth cap and its 14
+`Portfolios/Tasks` in it. The rule, its skip list, its depth cap and its 19
 cases are `contracts/shared-rules.json` → `gradedFolders.choices`, run by
 `GradedFolderChoicesTests` on both platforms against REAL directory trees: a
 walk over a fixture is not a walk.
 
 Two things about it cost real time, and both were found by one platform and
 paid for by the other.
+
+**A folder kept by Undo is never offered** (#1068, ruling 220.6): its pages are
+never on a class website, so a tick there would count nothing. The names come
+from the walk AND from the two copy lists, so both ask
+`KeptByUndoName`'s folder question, and the walk does not go inside one, or a
+`Tasks` within it would be offered. The marks floor reads the same walk, so a
+kept folder does not hold it up (its cases F18 to F21). The published coverage
+page does not name one among the folders that count.
 
 **A folder the teacher REMOVED is still on disk, so the walk hands it back.**
 `excluded_items` is what a removal writes, and the walk must consult it or the
@@ -1491,8 +1499,8 @@ and it ALLOWED the last real folder to go while it sat in the pool beside it —
 leaving every expectation reading as never evaluated. The kept nested name
 above is the same phantom, reached by removing its parent.
 
-**The rule** (`contracts/shared-rules.json` → `gradedFolders.floor`, seventeen
-cases, three outcomes): refuse a removal or an untick when, BEFORE it, some
+**The rule** (`contracts/shared-rules.json` → `gradedFolders.floor`, twenty-one
+cases, two outcomes): refuse a removal or an untick when, BEFORE it, some
 pooled name names a folder found by the checklist's own walk (case ignored, as
 the build compares), and AFTER it none does. "After" is the removal rule's own
 answer — the walk without everything found under the removed folder, the lists
@@ -1634,7 +1642,8 @@ dropping the reconciliation:
 
 **A name that names no folder is kept, and it is not invisible.** It counts no
 page, but the published Curriculum Coverage page names every pooled folder in
-its sentence about what counts (`build_site._graded_folders_in_words`). Course
+its sentence about what counts (`build_site._graded_folders_in_words`), all but
+one kept by Undo (#1068). Course
 Settings' last-folder guard used to count it too, so the last LIVE folder could
 be unticked without the block; since #152 the guard counts only names found on
 disk (`gradedFolders.floor`, "The marks floor counts only folders on disk"
@@ -1810,7 +1819,7 @@ because nothing there reconciles the skeleton's list against the payload's.
 `contracts/shared-rules.json` → `gradedFolders` (10 cases for which folders
 COUNT, run by `scripts/test_graded_folders.py` in the image — neither app
 implements that rule, so neither suite runs them), `gradedFolders.choices`
-(14 cases for what the checklist OFFERS, run by both apps) and
+(19 cases for what the checklist OFFERS, run by both apps) and
 `gradedFolders.rerunningSetup` (11 cases for what a re-run of setup writes back,
 run by `scripts/test_graded_folders_rerun.py`) and `gradedFolders.newCourse`
 (6 cases and 8 `manifestCases` for the pool a NEW course is written, #292 — run

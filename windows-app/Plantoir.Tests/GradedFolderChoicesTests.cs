@@ -50,8 +50,8 @@ public class GradedFolderChoicesTests : IDisposable
     public void TheOfferedPoolMatchesTheContract()
     {
         var cases = Choices["cases"]!.AsArray();
-        Assert.True(cases.Count >= 14,
-            $"The contract lost graded-folder-choice cases: {cases.Count} present, 14 expected at least.");
+        Assert.True(cases.Count >= 19,
+            $"The contract lost graded-folder-choice cases: {cases.Count} present, 19 expected at least.");
 
         int index = 0;
         foreach (var testCase in cases)
@@ -81,8 +81,36 @@ public class GradedFolderChoicesTests : IDisposable
             // not see each other's tree.
             string course = MakeCourse($"case{index++}", directories);
 
-            Assert.Equal(expected, GradedFolderChoices.For(config, course));
+            // The name first, so that a red says which case it is.
+            Assert.Equal(
+                name + ": " + string.Join(", ", expected),
+                name + ": " + string.Join(", ", GradedFolderChoices.For(config, course)));
         }
+    }
+
+    /// <summary>
+    /// A folder kept by Undo is neither on the Marks checklist nor in the pool
+    /// a first tick would freeze, whether the settings file lists it or it is
+    /// only on disk (#1068, ruling 220.6).
+    /// </summary>
+    [Fact]
+    public void AFolderKeptByUndoIsNeitherOfferedNorTicked()
+    {
+        string course = MakeCourse("kept", new[]
+        {
+            "Concepts", "Tasks", "Tasks (kept by Undo)/Old Tasks", "Thinking Tasks (kept by Undo) 2",
+        });
+        var config = CourseConfiguration.FromDictionary(new JObject
+        {
+            ["course_code"] = "ICS3U",
+            ["shared_folders"] = new JArray("Concepts", "Tasks", "Tasks (kept by Undo)"),
+            ["per_section_folders"] = new JArray(),
+        });
+
+        var offered = GradedFolderChoices.For(config, course);
+
+        Assert.Equal(new[] { "Concepts", "Tasks" }, offered);
+        Assert.Equal(new[] { "Tasks" }, config.MaterializedGradedFolders(offered));
     }
 
     /// <summary>

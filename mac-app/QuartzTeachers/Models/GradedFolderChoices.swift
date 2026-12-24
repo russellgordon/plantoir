@@ -168,6 +168,10 @@ enum GradedFolderChoices {
     ///
     /// The declared lists come first because they are what a teacher arranged
     /// deliberately; the walked names are the safety net underneath them.
+    ///
+    /// A folder kept by Undo is never among them, whichever it comes from:
+    /// none of it is on a class website, so ticking it would count nothing
+    /// (#1068, ruling 220.6).
     static func choices(for configuration: CourseConfiguration, nestedNames: [String]) -> [String] {
         return choices(
             sharedFolders: configuration.sharedFolders,
@@ -308,6 +312,11 @@ enum GradedFolderChoices {
         if name.isEmpty {
             return
         }
+        // The two copy lists may name a folder kept by Undo as well as the
+        // walk (`choices.walk.keptByUndo`).
+        if KeptByUndoName.isAFolderKeptByUndo(name) {
+            return
+        }
         if offered.contains(name) {
             return
         }
@@ -369,6 +378,12 @@ enum GradedFolderChoices {
                 continue
             }
             if skippedFolders.contains(name) {
+                continue
+            }
+            // Never on a class website, with everything in it, so neither
+            // offered nor walked into (#1068, ruling 220.6). The marks floor
+            // reads this walk, so a kept folder never holds it up.
+            if KeptByUndoName.isAFolderKeptByUndo(name) {
                 continue
             }
             if let scope = scopeOfChildren,
