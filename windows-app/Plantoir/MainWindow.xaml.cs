@@ -1769,7 +1769,9 @@ public sealed partial class MainWindow : Window
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
                 bool archivedEnabled = ArchivedRestoreEnabled(item);
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
-                    $"{item.Subtitle}. It is not part of your courses until you restore it.",
+                    CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses)
+                        ? RestoreWholeCourseWording.SectionNeedsItsCourse(item.CourseCode)
+                        : $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore", () => Sidebar.RestoreArchived(item),
                     // The SAME delete the sidebar's menu makes: asks nothing,
                     // to the Recycle Bin as one Undo step (#899 W9e).
@@ -1870,7 +1872,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Whether an archive's pane draws its Restore enabled: nothing under way that a restore of its course waits for (#1162).</summary>
     private bool ArchivedRestoreEnabled(ArchivedItem item)
     {
-        bool archivedEnabled = !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
         return archivedEnabled;
     }
 

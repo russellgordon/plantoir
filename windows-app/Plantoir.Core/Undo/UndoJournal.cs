@@ -443,6 +443,8 @@ internal sealed class UndoJournal
                 if (op.ContentsLeftOut is { } contentsLeftOut) namedOnTheList.Add(contentsLeftOut.Zip);
                 if (op.ContentsBefore is { } contentsBefore) namedOnTheList.Add(contentsBefore.Zip);
                 if (op.ContentsAfter is { } contentsAfter) namedOnTheList.Add(contentsAfter.Zip);
+                // #1162: the archive a Restore from Archive moves to the held place.
+                if (op is { Kind: UndoOp.Move, To: { } movedTo } && UndoHeldByZip.IsInTheHeldPlace(movedTo)) namedOnTheList.Add(movedTo);
                 if (op.HeldBy is not { } heldBy) continue;
                 namedOnTheList.Add(heldBy.Zip);
                 // #949 E3g2: a removal names its archive in the held place by its move's from too (as ZipsTheListMayNeed does).
@@ -461,6 +463,7 @@ internal sealed class UndoJournal
                 if (op.HeldBy is { } heldBy) newestStepNaming[heldBy.Zip] = namingSeq;
                 // #1162: a restore over a course that is there holds its archive by its contents' after side.
                 if (op.ContentsAfter is { } holding) newestStepNaming[holding.Zip] = namingSeq;
+                if (op is { Kind: UndoOp.Move, To: { } movedTo } && UndoHeldByZip.IsInTheHeldPlace(movedTo)) newestStepNaming[movedTo] = namingSeq;
             }
         }
         foreach ((long seq, UndoFoldedStep folded) in reading.Folded.Steps)

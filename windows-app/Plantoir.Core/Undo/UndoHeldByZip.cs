@@ -356,6 +356,12 @@ internal static class UndoHeldByZip
             {
                 // #949 S4a: a course's contents replaced in place holds its two zips and leftOut's.
                 UndoReplaceContents.AddZipsNamed(op, root, named, record.Step);
+                // #1162: an archive the step moves to the held place, whatever holds the step's content, at both its places.
+                if (AnArchiveItsMoveHolds(op) is { } archive)
+                {
+                    named.Add(Path.GetFullPath(UndoDoor.FullPath(root, archive.HeldAt)));
+                    named.Add(Path.GetFullPath(UndoDoor.FullPath(root, archive.From)));
+                }
                 if (op.HeldBy is not { } heldBy) continue;
                 named.Add(Path.GetFullPath(UndoDoor.FullPath(root, heldBy.Zip)));
                 // #949 S3: an archive the step moves into the held place is kept where it was too.
@@ -380,6 +386,11 @@ internal static class UndoHeldByZip
     {
         foreach (UndoOp op in step.Ops)
         {
+            if (AnArchiveItsMoveHolds(op) is { } archive)
+            {
+                ReleaseAnArchive(archive, root, namedOnTheList, neverWhollyMade, namedByANewerStep);
+                continue;
+            }
             UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList, step, neverWhollyMade, namedByANewerStep);
             // A deploy's folder leg keeps what it replaced in a folder of its
             // own in the held place (#1071 D2b, the mac's D3a), made by
@@ -415,6 +426,38 @@ internal static class UndoHeldByZip
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
         }
+    }
+
+    /// <summary>
+    /// The archive a step's own move takes from Archived to the held place
+    /// (Restore from Archive, #1162), or null for any other op. The zips the
+    /// step's content is held by may be others (a section's two sides, a
+    /// course kept for reference under a new number), so the archive is
+    /// released by its move and not by them.
+    /// </summary>
+    private static (string From, string HeldAt, string Sha)? AnArchiveItsMoveHolds(UndoOp op) =>
+        op is { Kind: UndoOp.Move, From: { } from, To: { } to, Sha: { } sha }
+        && IsInTheHeldPlace(to) && !IsInTheHeldPlace(from) && from.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+            ? (from, to, sha) : null;
+
+    /// <summary>That archive, once its step leaves the list: back in Archived when the step was never wholly made, else deleted with it; only while it is that very file, and never while another step names it.</summary>
+    private static void ReleaseAnArchive((string From, string HeldAt, string Sha) archive, string root, IReadOnlySet<string>? namedOnTheList,
+                                         bool neverWhollyMade, Func<string, bool>? namedByANewerStep)
+    {
+        if (!IsAPlainRelativePath(archive.HeldAt) || !IsAPlainRelativePath(archive.From)) return;
+        if (namedOnTheList is not null && namedOnTheList.Contains(archive.HeldAt)) return;
+        if (neverWhollyMade && namedByANewerStep is not null && namedByANewerStep(archive.HeldAt)) return;
+        string held = UndoDoor.FullPath(root, archive.HeldAt), from = UndoDoor.FullPath(root, archive.From);
+        if (!File.Exists(held)) return;
+        try
+        {
+            string sha;
+            using (FileStream reading = File.OpenRead(held)) sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(reading));
+            if (sha != archive.Sha) return;
+            if (!neverWhollyMade) File.Delete(held);
+            else if (!File.Exists(from) && !Directory.Exists(from)) File.Move(held, from);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Renames that very zip (<paramref name="identity"/>) in the held place at <paramref name="from"/> back to <paramref name="to"/>, when nothing is there; anything else is left as it is (the mac's <c>putBack</c>).</summary>

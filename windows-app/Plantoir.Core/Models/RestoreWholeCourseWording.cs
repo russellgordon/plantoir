@@ -89,6 +89,10 @@ public static class RestoreWholeCourseWording
         + "Another program, such as one that syncs your files, may be using those files.";
 
     /// <summary><c>doneButton</c>: closes that sheet; <c>tryAgainButton</c>, the default, presses Restore again.</summary>
+    /// <summary>What the Archived page says of a section whose course is not in the sidebar, its Restore grey (<c>wording.sectionNeedsItsCourse</c>, ruling 213 number 1).</summary>
+    public static string SectionNeedsItsCourse(string courseCode) =>
+        $"{courseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.";
+
     public const string DoneButton = "Done";
 
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>

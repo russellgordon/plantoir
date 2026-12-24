@@ -227,6 +227,125 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         Assert.Empty(list.Journal.Read().Folded.OnTheList);
     }
 
+    // ---- A section (ruling 213 number 1) ---------------------------------------------
+
+    /// <summary>Section 1 archived by Remove Section (a list of its own), its course left with none of its files, then the section made again when asked.</summary>
+    private ArchivedItem ArchiveTheSection(bool andMakeItAgain)
+    {
+        string archive = CourseArchiver.ArchiveAndRemoveSection(TheCourses()[0], 1, Courses,
+            new UndoForThisProcess(Path.Combine(_root, "state", "undo-removal"), _ => { }));
+        if (andMakeItAgain) WriteAll(Now);
+        return Workspace.FindArchivedItems(Folder).Single(item => string.Equals(Path.GetFullPath(item.FilePath), Path.GetFullPath(archive), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static IEnumerable<object[]> SectionNames() => Whole["fromArchivedSectionCases"]!.AsArray().Select(row => new object[] { row!["name"]!.GetValue<string>() });
+
+    [Theory]
+    [MemberData(nameof(SectionNames))]
+    public void EveryCaseOfWhatRestoreInArchivedDoesWithASection(string name)
+    {
+        var row = Whole["fromArchivedSectionCases"]!.AsArray().Single(one => one!["name"]!.GetValue<string>() == name)!;
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: row["sectionThere"]!.GetValue<bool>());
+        List<Course> courses = row["courseListed"]!.GetValue<bool>() ? TheCourses() : [];
+        Assert.Equal(row["canBePressed"]!.GetValue<bool>(), !CourseActivity.ASectionWithoutItsCourse(item, courses));
+        if (row["does"]?.GetValue<string>() is not { } does)
+        {
+            string words = Whole["wording"]![row["says"]!.GetValue<string>()]!.GetValue<string>().Replace("{CODE}", Code);
+            Assert.Equal(words, RestoreWholeCourseWording.SectionNeedsItsCourse(Code));
+            return;
+        }
+        string archiveName = Path.GetFileName(item.FilePath);
+        CourseRestorer.Restore(item, Courses, courses, List());
+        Assert.Equal(Archived, Contents());
+        List<string> left = InArchived();
+        Assert.DoesNotContain(archiveName, left);
+        if (does == "movesTheSectionToArchivedFirst") Assert.StartsWith("ICS3U-section1_", Assert.Single(left));
+        else if (does == "addsTheSection") Assert.Empty(left);
+        else Assert.Fail("a does this replay does not know: " + does);
+    }
+
+    [Fact]
+    public void UndoPutsBackTheSectionAndItsArchiveAndRedoDoesItAgain()
+    {
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
+        string archiveName = Path.GetFileName(item.FilePath);
+        UndoForThisProcess list = List();
+        CourseRestorer.Restore(item, Courses, TheCourses(), list);
+        UndoStep step = TheStep(list);
+        Assert.Equal("restoreFromArchive", step.ActionKey);
+        Assert.Equal("replaceContents, move", string.Join(", ", step.Ops.Select(op => op.Kind)));
+        Assert.Equal("courses/ICS3U/section1", step.Ops[0].Path);
+        string sectionAsItWas = Assert.Single(InArchived());
+        for (int time = 0; time < 2; time++)
+        {
+            Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+            Assert.Equal(Now, Contents());
+            Assert.Contains(archiveName, InArchived());
+            Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+            Assert.Equal(Archived, Contents());
+            Assert.Equal(sectionAsItWas, Assert.Single(InArchived()));
+        }
+    }
+
+    // ---- A course kept for reference (ruling 213 number 2) ----------------------------
+
+    private static string ReferenceSettings(string code, int year, int? copyNumber) =>
+        "{\n  \"course_code\" : \"" + code + "\",\n  \"kept_for_reference\" : true,\n  \"reference_school_year\" : " + year
+        + (copyNumber is int number ? ",\n  \"reference_copy_number\" : " + number : "") + ",\n  \"section_numbers\" : [1]\n}\n";
+
+    private void WriteAReferenceCourse(string folder, string settings, string page)
+    {
+        string place = Path.Combine(Courses, folder);
+        Directory.CreateDirectory(Path.Combine(place, "section1"));
+        File.WriteAllText(Path.Combine(place, "course_config.json"), settings);
+        File.WriteAllText(Path.Combine(place, "section1", "index.md"), page);
+    }
+
+    /// <summary>A course kept for reference as Remove Course leaves it in Archived.</summary>
+    private ArchivedItem AReferenceCourseInArchived(string code, string folder, int year)
+    {
+        string made = Path.Combine(_root, "made", folder);
+        Directory.CreateDirectory(Path.Combine(made, "section1"));
+        File.WriteAllText(Path.Combine(made, "course_config.json"), ReferenceSettings(code, year, null));
+        File.WriteAllText(Path.Combine(made, "section1", "index.md"), "# As archived\n");
+        string backups = Path.Combine(Courses, "_backups", folder);
+        Directory.CreateDirectory(backups);
+        string zip = Path.Combine(backups, folder + "_2026-09-01_10-00-00.zip");
+        CourseArchiver.ZipFolder(made, zip);
+        return ArchivedItem.From(zip, folder)!;
+    }
+
+    public static IEnumerable<object[]> ReferenceNames() => Whole["fromArchivedReferenceCases"]!.AsArray().Select(row => new object[] { row!["name"]!.GetValue<string>() });
+
+    [Theory]
+    [MemberData(nameof(ReferenceNames))]
+    public void EveryCaseOfWhereAReferenceCourseComesBack(string name)
+    {
+        var row = Whole["fromArchivedReferenceCases"]!.AsArray().Single(one => one!["name"]!.GetValue<string>() == name)!;
+        string code = row["archived"]!.GetValue<string>();
+        int year = row["schoolYear"]!.GetValue<int>();
+        ArchivedItem item = AReferenceCourseInArchived(code, row["folder"]!.GetValue<string>(), year);
+        foreach (JsonNode? there in row["onTheShelf"]!.AsArray())
+            WriteAReferenceCourse(there!["folder"]!.GetValue<string>(), ReferenceSettings(code, year, there["copyNumber"]?.GetValue<int>()), "# There now\n");
+        UndoForThisProcess list = List();
+        string landed = CourseRestorer.RestoreAReferenceCourse(item, Courses, list, door: null);
+        Assert.Equal(row["inTheFolder"]!.GetValue<string>(), landed);
+        string place = Path.Combine(Courses, landed);
+        Assert.Equal(row["comesBackAs"]!.GetValue<string>(), ReferenceCourse.KeptOnDisk(place));
+        Assert.Equal("# As archived\n", File.ReadAllText(Path.Combine(place, "section1", "index.md")));
+        Assert.False(File.Exists(item.FilePath));
+        foreach (JsonNode? there in row["onTheShelf"]!.AsArray())
+            Assert.Equal("# There now\n", File.ReadAllText(Path.Combine(Courses, there!["folder"]!.GetValue<string>(), "section1", "index.md")));
+
+        string settings = File.ReadAllText(Path.Combine(place, "course_config.json"));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(place));
+        Assert.True(File.Exists(item.FilePath), "the archive is not back in Archived");
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(settings, File.ReadAllText(Path.Combine(place, "course_config.json")));
+        ReferenceLock.Clear(place);
+    }
+
     /// <summary>The line names both archives: the one used up and the one made of the course first.</summary>
     [Fact]
     public async Task TheTrailNamesTheArchiveMadeOfTheCourseFirst()

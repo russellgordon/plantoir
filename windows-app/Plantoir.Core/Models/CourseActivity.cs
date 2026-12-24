@@ -569,6 +569,14 @@ public static partial class CourseActivity
     /// </summary>
     internal sealed record RestoreFromArchivedFacts(bool BusyHere = false, bool LongChange = false, bool Undoing = false, bool HeldByASession = false);
 
+    /// <summary>
+    /// Whether an archived row is a SECTION whose course is not in the sidebar
+    /// (<c>fromArchivedSectionCases</c>, ruling 213 number 1): there is nothing
+    /// to put it into, so its Restore is grey at every door.
+    /// </summary>
+    public static bool ASectionWithoutItsCourse(ArchivedItem item, IEnumerable<Course> courses) =>
+        item.SectionNumber is not null && !courses.Any(course => string.Equals(course.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Whether Restore in Archived is grey, given <paramref name="facts"/>.</summary>
     internal static bool RestoreFromArchivedWaits(RestoreFromArchivedFacts facts) =>
         facts.BusyHere || facts.LongChange || facts.Undoing || facts.HeldByASession;
