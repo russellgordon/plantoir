@@ -115,10 +115,10 @@ internal static class EditUndoWording
     internal const string RedoPageInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Redo again.";
 
     /// <summary><c>undo.wording.editUndoFileReadOnlyOnWindows</c>.</summary>
-    internal const string UndoFileReadOnly = "Plantoir could not undo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Undo again.";
+    internal const string UndoFileReadOnly = "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.";
 
     /// <summary><c>undo.wording.editRedoFileReadOnlyOnWindows</c>.</summary>
-    internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Redo again.";
+    internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.";
 
     /// <summary><c>undo.wording.editUndoCouldNotTellWhy</c>: the plain fallback, on both platforms since Round 39 number 1.</summary>
     internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit > Undo again.";

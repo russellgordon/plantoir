@@ -132,7 +132,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(problem, .readOnly)
         XCTAssertEqual(
             said(.couldNotWrite(path: "courses/TST1O/.publish_state/state.json", problem: problem), .backward),
-            "Plantoir could not undo Publish Pages, because one of this course's files is read-only. To change that, select it in the Finder, choose File > Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit > Undo again."
+            "Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again."
         )
     }
 
@@ -332,7 +332,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     func testALockedFileSaysItIsLocked() throws {
         XCTAssertEqual(
             said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: EPERM), .backward),
-            "Plantoir could not undo Publish Pages, because one of this course's files is locked. To unlock it, select it in the Finder, choose File > Get Info, and clear the Locked checkbox. Then choose Edit > Undo again."
+            "Plantoir could not undo Publish Pages, because one of this course's files is locked. Unlock it in the Finder, then choose Edit > Undo again."
         )
         XCTAssertEqual(
             said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: EPERM), .forward, title: "Redo Publish Pages"),
@@ -347,7 +347,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         for failure in [EACCES, EROFS] {
             XCTAssertEqual(
                 said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: failure), .backward),
-                "Plantoir could not undo Publish Pages, because one of this course's files is read-only. To change that, select it in the Finder, choose File > Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit > Undo again."
+                "Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again."
             )
         }
         XCTAssertEqual(

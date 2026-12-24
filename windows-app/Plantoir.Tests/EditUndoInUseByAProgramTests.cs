@@ -115,9 +115,9 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         UndoOutcome denied = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/TST1O/course_config.json") { AccessDenied = true });
 
         Assert.False(EditUndoWording.ShownInUse(denied, FileHolders.NoneOrCannotTell));
-        Assert.Equal("Plantoir could not undo Publish Pages, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Undo again.",
+        Assert.Equal("Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.",
                      Whole(EditUndoWording.WhatToSay(denied, true, Judged(true), FileHolders.NoneOrCannotTell)));
-        Assert.Equal("Plantoir could not redo this change, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Redo again.",
+        Assert.Equal("Plantoir could not redo this change, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.",
                      Whole(EditUndoWording.WhatToSay(denied, false, Judged(false, name: null), null)));
         // Access denied with a holder found is in use.
         Assert.Equal(UndoAnother, Whole(EditUndoWording.WhatToSay(denied, true, Judged(true), new FileHolders(FileHoldersKind.NoOneName))));
