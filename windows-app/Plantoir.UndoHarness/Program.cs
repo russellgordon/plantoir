@@ -55,6 +55,8 @@ internal static class Program
                 "w8-carrying-move-kill" => W8Runs.CarryingMoveKill(folder),
                 "child-w8-carry" => W8Runs.ChildCarry(folder, args[2], args[3], args[4]),
                 "child-w8-recover" => W8Runs.ChildRecover(folder, args[2]),
+                "leases" => LeaseRuns.TwoPrograms(folder, Int(args[2])),
+                "child-leases" => LeaseRuns.Child(folder),
                 _ => Unknown(mode),
             };
         }

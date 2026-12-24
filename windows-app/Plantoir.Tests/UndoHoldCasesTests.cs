@@ -13,8 +13,8 @@ namespace Plantoir.Tests;
 /// Edit menu's answer for a step while each holder holds what it names, and
 /// an Undo or Redo taking its step's lease while it runs and letting it go
 /// however it ends. Another program is a live child process with a lease
-/// file of the row's kind; a Windows lease file names no sections (#868), so
-/// it holds its whole course.
+/// file of the row's kind, naming the sections the row names (#868); one that
+/// names none holds its whole course.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoHoldCasesTests : IDisposable
@@ -88,6 +88,35 @@ public sealed class UndoHoldCasesTests : IDisposable
         finally
         {
             foreach (IDisposable holder in holders) holder.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// #868: another program building Section 2 holds no step of Section 1, and
+    /// holds one of Section 2 and one of the whole course; and an Undo of a
+    /// step of Section 1 tells other programs that it holds that section alone.
+    /// </summary>
+    [Fact]
+    public void ASectionsStepIsHeldOnlyByWorkOnThatSectionAndHoldsOnlyIt()
+    {
+        string folder = Path.Combine(_root, "S");
+        UndoStepLease Step(long? section) => new(folder, "TST1O", section);
+        using (AnotherProgramsLease(folder, "TST1O", WorkLease.Building, JsonNode.Parse("[2]")!.AsArray()))
+        {
+            Assert.False(UndoLeaseCheck.IsHeld(Step(1), UndoHoldsInThisCopy.Nothing), "a build of Section 2 holds Section 1's step");
+            Assert.True(UndoLeaseCheck.IsHeld(Step(2), UndoHoldsInThisCopy.Nothing));
+            Assert.True(UndoLeaseCheck.IsHeld(Step(null), UndoHoldsInThisCopy.Nothing));
+        }
+
+        string own = Path.Combine(folder, "courses", ".internal", "activity", $"TST1O.{WorkLease.Building}.{Environment.ProcessId}.lease");
+        foreach (long? section in new long?[] { 1, null })
+        {
+            CourseActivity.BeginUndoMove(Step(section));
+            IReadOnlyList<WorkLease.SectionEntry>? named = WorkLease.ReadSections(File.ReadAllText(own));
+            CourseActivity.EndUndoMove(Step(section));
+            if (section is null) Assert.Null(named);
+            else Assert.Equal(1, Assert.Single(named!).Section);
+            Assert.False(File.Exists(own));
         }
     }
 
@@ -238,7 +267,7 @@ public sealed class UndoHoldCasesTests : IDisposable
         string course = held["course"]?.ToString() ?? "TST1O";
         if (by == "anotherProgram")
         {
-            holders.Add(AnotherProgramsLease(folder, course, held["kind"]!.ToString()));
+            holders.Add(AnotherProgramsLease(folder, course, held["kind"]!.ToString(), held["sections"] as JsonArray));
             return;
         }
         int section = held["section"] is JsonNode number ? (int)number : 1;
@@ -276,15 +305,17 @@ public sealed class UndoHoldCasesTests : IDisposable
         }
     }
 
-    /// <summary>A live child process's lease file of <paramref name="kind"/> on <paramref name="course"/>.</summary>
-    private IDisposable AnotherProgramsLease(string folder, string course, string kind)
+    /// <summary>A live child process's lease file of <paramref name="kind"/> on <paramref name="course"/>, or on <paramref name="sections"/> of it.</summary>
+    private IDisposable AnotherProgramsLease(string folder, string course, string kind, JsonArray? sections)
     {
         var child = StrangerProcess.Start();
         _children.Add(child);
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
         string path = Path.Combine(activity, $"{course}.{kind}.{child.Id}.lease");
-        File.WriteAllText(path, $"{child.Id}\n{child.ProcessName}\n2026-12-17T00:00:00Z\n");
+        const string moment = "2026-12-17T00:00:00.0000000Z";
+        string named = sections is null ? "" : $"\n\nsections {string.Join(" ", sections.Select(number => $"{number}={moment}"))}\n";
+        File.WriteAllText(path, $"{child.Id}\n{child.ProcessName}\n{moment}\n{named}");
         return new Ending(() => { try { File.Delete(path); } catch { } });
     }
 

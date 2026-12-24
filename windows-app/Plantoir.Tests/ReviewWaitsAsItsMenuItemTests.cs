@@ -82,10 +82,16 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
             Assert.True(Waits());
             Assert.True(TheMenuItemWaits());
             Assert.False(Waits("MPM2D"));
-            // Another program's lease names no section, so Rebuild Preview waits on every section of the course (209.19).
+            // A lease that names no section holds every one (209.19).
             Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 1));
             Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 2));
             Assert.False(CourseActivity.SectionIsBeingDeployed(_folder, "MPM2D", 1));
+            // One that names Section 2 leaves Section 1's Rebuild Preview live, and Review… still waits for any of them (#868).
+            File.WriteAllText(Lease(WorkLease.Publishing), body + "\n\nsections 2=2026-12-23T00:00:00.0000000Z\n");
+            Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 2));
+            Assert.False(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 1));
+            Assert.True(CourseActivity.IsBeingDeployed(_folder, "ICS3U"));
+            Assert.True(Waits());
 
             File.Delete(Lease(WorkLease.Publishing));
             Assert.False(Waits());

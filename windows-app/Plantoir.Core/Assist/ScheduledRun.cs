@@ -302,8 +302,8 @@ public static class ScheduledRun
             return Ending.StoodDown;
         }
 
-        // 2. Wait for the course (#289): another program's build or publish,
-        // never a preview. Take, then look — only leases taken before this
+        // 2. Wait for the course (#289): another program's build or publish of
+        // this section, or of the whole course (#868), never a preview. Take, then look — only leases taken before this
         // run's build lease count — on the wall clock, fifteen seconds at a time.
         //
         // Since #477 it also waits, in the same window and on the same clock,
@@ -330,12 +330,12 @@ public static class ScheduledRun
             }
             else
             {
-                inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, claim: null);
+                inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, claim: null, section: job.Section);
                 if (inTheWay is null)
                 {
                     build = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Building, job.Section);
                     publish = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Publishing, job.Section);
-                    inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, build.Claim);
+                    inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, build.Claim, job.Section);
                     if (inTheWay is null) break;
                     build.Dispose();
                     publish.Dispose();

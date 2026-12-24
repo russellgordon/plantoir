@@ -1063,7 +1063,7 @@ other programs' leases that name the section; the section's stamp;
 app's state folder). Nothing is remembered: `SidebarPane.RefreshRowMarks` reads
 it again at each notice `MainWindow` hears. So that another program's work can
 be told by section, a build, preview or publish lease of ours names its section
-on its sixth line; what a lease declines is still the whole course (#868).
+on its sixth line, and declines only work on that section (#868).
 
 The warning is shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
@@ -1230,15 +1230,15 @@ notification).
     is not told of `--state-dir`, so a redirected run hears it only on coming to the
     front.
 - **Preview** is greyed by it with "Available once deploy completed"
-  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
-  section of the course until a Windows lease names its sections (#868).
+  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on the
+  section the deploy's lease names, or on every section when it names none (#868).
 - **Deploy** is greyed by whatever would have its press refused (#828): another
-  program's build, deploy, preview or copy of the course (`DeployHolds.Of`, over the
+  program's build, deploy or preview of the section, or of the whole course, or a copy of it (`DeployHolds.Of`, over the
   press's own rule, `WorkLease.FirstInTheWay`). The watcher keeps the leases its last
   look read, off the window's thread, and `LeaseWatcher.HoldOn` answers from them, for
   the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
-  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
-  for the whole course until #868. This app's own assistant keeps "Available in a
+  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`, or
+  `helpForASection` when every lease in the way names the section (#868). This app's own assistant keeps "Available in a
   moment"; a copy being saved adds no reason. The pointer reaching the button, or a menu
   opening, has the leases looked at again. Every lease carries its holder's start on
   line 4 (`WorkLease.FirstFourLines`), so one left by a program that crashed does not
@@ -2874,10 +2874,8 @@ two sections above: nothing a teacher sees today differs, and every red is
 held by name against the open `windows` issue that builds it.
 
 **Held, 11 entries, all v2.0.0.** #868 (1): `wording.sectionIsBeingBuiltElsewhere`
-(`AssistWordingKeys`), the sentence for a hold on ONE section, which no
-Windows lease can be until #868 writes and reads the sixth line. It is held
-rather than added as an unused constant, so nothing the built-in assistant
-is shown changes and no member exists that nothing says. #903 (10): the nine
+(`AssistWordingKeys`), the sentence for a hold on ONE section, until #868's
+last piece (4c-3) asked by section and said it. #903 (10): the nine
 `outside assistant …` set-up events (`ActivityTrailEvents`) and the quit
 case "an outside assistant is being set up" (`QuitCases`, new).
 
@@ -2948,12 +2946,9 @@ as gone, as a three-line one does. So a live hold is never read as gone and
 a hold on section 2 is never read as free for section 2. (A mac and a
 Windows program never share leases anyway: liveness asks this machine's
 process table.) Pinned by
-`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays`,
-which runs the 14 `workLeases.declining.sections.cases` through
-`FirstInTheWay` with each lease's sections left unread: every case the
-contract declines must be declined here, and every case it allows is
-declined here too (the course-wide hold). The day #868 narrows a hold to its
-section that second half fails, saying to walk the cases exactly instead.
+`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_...` until #868, when
+`EverySectionCaseIsDecidedAsTheContractSays` took its place: the 14
+`workLeases.declining.sections.cases`, each decided exactly.
 
 **Not red, so nothing held.** #839's Help: `help/tests/test_*.py` were not
 discovered by `PythonToolchainTests` when this was written (it found
@@ -2962,7 +2957,7 @@ piece (886a) wires them in: "Plantoir Help on Windows" at the end of this
 page.
 #902's Planning tab sentences carry `{machine}` as Windows' Planning tab
 already says them. #835's `returningToASectionMidDeploy.heldElsewhere`
-cases and `helpForASection` have no Windows reader yet (#868 owes them).
+cases and `helpForASection` got their Windows reader with #828 and #868.
 
 ### After the mac's #897 C and #785a: held by name a third time (#911, #912, 2026-11-14)
 
@@ -7306,9 +7301,9 @@ in the menu bar and left out of the row's own menu.
   one under the pointer. A menu with nothing left stays greyed, not an empty
   box. The items are ruled by `SubjectMenuRules` for that row
   (`ReadsTheRuleWhileOpen`), and no grey line gives a reason.
-- **`SectionIsBeingDeployed` is course-wide for another program.** A lease here
-  names no section, and a build would be declined for the whole course, so
-  Rebuild Preview waits as the Preview button does.
+- **`SectionIsBeingDeployed` asks another program's lease by section** (#868),
+  so Rebuild Preview waits as the Preview button does; a lease that names no
+  section holds every one.
 - **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
   list from the disk, and the menus are ruled often.
 

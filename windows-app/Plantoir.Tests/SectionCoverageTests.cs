@@ -340,11 +340,12 @@ public sealed class SectionCoverageTests : IDisposable
     {
         StartFromNothing();
         bool building = false;
-        var store = new SectionCoverage { AnotherProgramIsBuilding = (_, _) => building };
+        var store = new SectionCoverage { AnotherProgramIsBuilding = (_, _, section) => building && section == 1 };
         await store.ReloadAsync(_folder, _course, 1);
         Assert.False(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
         building = true;
         Assert.True(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
+        Assert.False(store.AnotherProgramBeganOrEnded(_folder, Code, 2));
         await store.ReloadAsync(_folder, _course, 1);
         Assert.False(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
         building = false;
@@ -545,7 +546,7 @@ public sealed class SectionCoverageTests : IDisposable
     public async Task AnotherProgramsBuildAndAClicksLineAreKeptUntilTheNextReading()
     {
         bool building = true;
-        var store = new SectionCoverage { AnotherProgramIsBuilding = (_, _) => building };
+        var store = new SectionCoverage { AnotherProgramIsBuilding = (_, _, section) => building && section == 1 };
         await store.ReloadAsync(_folder, _course, 1);
         store.NoteClickLine("A line.", _key);
         Assert.True(store.EntryOf(_key).Elsewhere);
