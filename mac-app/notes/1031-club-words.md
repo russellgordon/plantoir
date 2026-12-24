@@ -37,7 +37,6 @@
 
 - The section preview's sample line "Start with Week 2, Day 1" has the wrong shape for a club, which has no days.
 
-- In the New Course wizard the Mac follows the word chosen for a club; Windows always says meeting.
 - A club whose class folder is named All Classes, or whose word was changed later.
 - The build's console lines ("date of the class it shows", "Dated N pages from the first class") stay in the class form.
 

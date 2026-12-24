@@ -269,6 +269,25 @@ final class ClubFillTests: XCTestCase {
         )
     }
 
+    /// A club whose own folder is named All Classes reads its club's
+    /// sentence, by that name; one whose teacher chose the word class reads
+    /// the ordinary one (#1031, ruling 221.13).
+    func testAClubsFolderNamedAllClassesIsBlockedInTheClubsWords() {
+        for noun in [ClassNoun.meeting, ClassNoun.class] {
+            let wizard: NewCourseWizardView = NewCourseWizardView(
+                courseCode: "CODING",
+                perSectionFolders: ["Resources", "All Classes"],
+                isClubCourse: true,
+                classFolderName: "All Classes",
+                classNoun: noun
+            )
+            XCTAssertEqual(
+                wizard.wizardPerSectionFolderProtection(for: "All Classes"),
+                .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: noun))
+            )
+        }
+    }
+
     /// The same wizard, NOT a club, writes none of the three keys — and takes
     /// the general skeleton CODING is offered today.
     func testAnOrdinaryCourseWritesTheOrdinaryWords() throws {

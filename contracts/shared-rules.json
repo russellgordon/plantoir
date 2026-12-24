@@ -33139,6 +33139,7 @@
           "except anything in a teacher-only folder",
           "Go through every line, on the rendered pages of every copy",
           "The school's name comes only from the course's settings or from the teacher in this conversation",
+          "when it is `meeting` (a club), the `class_number` blank prints as Meeting #",
           "say plainly that students who press Print will get the answers",
           "is never what the button offers",
           "The starters are finished sheets to imitate, not empty templates.",

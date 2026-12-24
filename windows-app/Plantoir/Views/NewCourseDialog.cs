@@ -653,6 +653,8 @@ public sealed class NewCourseDialog : ContentDialog
         _clubRows.Children.Add(classFolderRow);
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubFrontPageHeadingRow, _headingBox));
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubNounRow, _nounBox));
+        // A needed row's reason is written when the row is drawn, and it says the chosen word.
+        _nounBox.SelectionChanged += (_, _) => _redrawPerSectionFolders?.Invoke();
         form.Children.Add(_clubRows);
         _classFolderBox.TextChanged += (_, _) => { RenameClubClassFolder(); RefreshCreateEnabled(); };
 
@@ -1334,7 +1336,8 @@ public sealed class NewCourseDialog : ContentDialog
         // wizard does. Never the guess (#431): it protected the FIRST folder of
         // a list with no "class" in it, and missed "All Meetings" entirely.
         ResolvedClassFolder: IsClub ? ClassFolderRule.ProtectedName(_classFolderBox.Text) : null,
-        Noun: IsClub ? ClassNoun.Meeting : ClassNoun.Class);
+        // The word the teacher chose for the club, as the mac's wizard (#1031).
+        Noun: IsClub ? ChosenNoun : ClassNoun.Class);
 
     /// <summary>
     /// Which province's curriculum the switch offers, so the blocked sentence

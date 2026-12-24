@@ -5743,7 +5743,8 @@ to OFFER it first whenever something is to be printed, beside
   (#715)" below.
 - **The corners follow the course's print settings** - `print_school_name`,
   `print_school_name_at`, `print_course_code_at` and `print_blanks`, read as
-  `scripts/print_settings.py` reads them - because the issue's fixed layout
+  `scripts/print_settings.py` reads them, and a club's third blank is
+  Meeting # by the same `class_noun` (#1031) - because the issue's fixed layout
   (Class # always, school always top left) matches the site only for a
   course set up that way: by default the site prints Name and Date alone
   (implementation review). When the school's name is empty the assistant

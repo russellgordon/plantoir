@@ -77,6 +77,25 @@ public class ItemProtectionTests
         Assert.Equal(SpecialNames.ClassFolderBlocked, ItemProtectionRule.For("all classes", ItemList.PerSectionFolders, course).Reason);
     }
 
+    /// <summary>
+    /// #1031: New Course says the word the teacher chose for a club, as the
+    /// mac's does: the contract's meeting sentence, or its class one.
+    /// </summary>
+    [Fact]
+    public void NewCourseSaysTheWordTheTeacherChoseForAClub()
+    {
+        var blocked = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["classFolderBlocked"]!;
+        var club = Wizard(perSection: new[] { "Resources", "All Meetings" }) with { ResolvedClassFolder = "All Meetings" };
+        Assert.Equal(blocked["reasonForAMeeting"]!.ToString().Replace("{folder}", "All Meetings"),
+            ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Meeting }).Reason);
+        Assert.Equal(blocked["reason"]!.ToString(),
+            ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Class }).Reason);
+
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("Noun: IsClub ? ChosenNoun : ClassNoun.Class);", dialog, StringComparison.Ordinal);
+        Assert.Contains("_nounBox.SelectionChanged += (_, _) => _redrawPerSectionFolders?.Invoke();", dialog, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AllClassesIsMatchedWithoutRegardToCase()
     {

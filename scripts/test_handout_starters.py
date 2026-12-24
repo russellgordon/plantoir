@@ -26,6 +26,7 @@ by something that fails. This file proves both:
 Stdlib only. The compile cases skip, saying so, without tectonic or
 Poppler; Windows' PythonToolchainTests discovers this file.
 """
+import importlib.util
 import json
 import os
 import re
@@ -35,6 +36,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import contracts
+import print_settings
+import toolchain_paths
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 SKILLS = REPOSITORY / "support" / "agent_guidance" / "skills"
@@ -218,6 +223,56 @@ class TheCheckerChecksItself(unittest.TestCase):
         result = run_checker("--self-test")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("self-test passed", result.stdout)
+
+
+class TheCheckerWantsThePrintFilesBlanks(unittest.TestCase):
+    """The website's paper and a handout carry the same blanks (#1031, ruling
+    221.15): the checker cannot read the contract where it is shipped, so its
+    words are held here to what print_settings.py composes."""
+
+    @classmethod
+    def setUpClass(cls):
+        toolchain_paths.CONTRACTS_DIR = REPOSITORY / "contracts"
+        contracts.reset_cache()
+        specification = importlib.util.spec_from_file_location("check_handout", CHECKER)
+        cls.checker = importlib.util.module_from_spec(specification)
+        written = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            specification.loader.exec_module(cls.checker)
+        finally:
+            sys.dont_write_bytecode = written
+
+    def test_the_word_is_the_print_files_for_every_class_noun(self):
+        for noun in (None, "", "class", "meeting", " Meeting ", "lesson", 5):
+            settings = {"class_noun": noun}
+            self.assertEqual(self.checker.class_number_word(settings),
+                             print_settings.site_settings(settings, "CODING")["words"]["blankClassNumber"], repr(noun))
+        self.assertEqual(self.checker.class_number_word({}),
+                         print_settings.site_settings({}, "ICS3U")["words"]["blankClassNumber"])
+
+    def test_a_handout_with_the_blanks_the_paper_prints_passes(self):
+        cases = contracts.section("shared-rules", "printablePages", "corners", "cases")
+        join = contracts.section("shared-rules", "printablePages", "corners")["blankJoin"]
+        clubs = 0
+        for case in cases:
+            top_right = print_settings.compose(case["settings"], case["folder"])["topRight"]
+            blanks = []
+            for piece in top_right.split(join):
+                word = piece.rstrip("_").strip()
+                if word:
+                    blanks.append("\\fillblank{" + word.replace("#", "\\#") + "}{1.4cm}")
+            if "Meeting \\#" in "".join(blanks):
+                clubs += 1
+            text = "\\fancyhead[R]{" + "\\quad".join(blanks) + "}\n\\begin{document}\n"
+            with tempfile.TemporaryDirectory() as temporary:
+                config = Path(temporary) / "course_config.json"
+                config.write_text(json.dumps(case["settings"]), encoding="utf-8")
+                problems = []
+                self.checker.check_corners(text, config, problems)
+            for rule, line, message in problems:
+                self.assertNotIn("blank", message, case["name"])
+        self.assertGreaterEqual(clubs, 1, "no corners case is a club's")
 
 
 @unittest.skipUnless(HAVE_TOOLS, "needs tectonic and Poppler (pdftotext, pdfinfo, pdffonts); skipped")
