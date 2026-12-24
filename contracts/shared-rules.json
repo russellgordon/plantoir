@@ -28124,11 +28124,13 @@
         "why": "#614. Curriculum pages are never drafted (the never set, as for kind curriculum), and a folder the course declares in curriculum_folders is a curriculum folder whatever it is called (curriculumRules.isCurriculumPage). Before #614 a curriculum folder renamed 'Expectations' lost that protection, so getting ready for the year drafted every expectation page first linked after Day 1, and every visible class that embeds one."
       }
     ],
-    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `saveStopped` (nothing written: undo.savesOfSeveralPages with wording.madeReady, and Cancel and Try Again; #1068, drawing 26). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
+    "howToRunAStoppedPartWayCase": "#1068, page four drawings 26 and 26b (rulings 129 and 132; this replaces the offer to restore the course, ruled 2026-11-26). Lay out the course of the first of startOfYear.cases (`the plain year`): its plan hides the three pages of that case's expectDraft. Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there; `putBackFailsAt` the file that then cannot be put back; and with `everythingStaysInUse` every later swap, Plantoir's own put-back included, is refused too, until the case's `then` is pressed. `expect` is the sheet's outcome: `leftPartWay` (undo.savesOfSeveralPages.whenPuttingBackFails, its title onlyPartlyReady) or `saveStopped` (every page as it was: undo.savesOfSeveralPages with wording.madeReady). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. `then` is the button pressed, with nothing in use any more, and `expectInDraftAfter` the count once it has worked: putEverythingBack leaves every page byte for byte as it was before Go and no step on the Undo list; finish leaves the whole plan carried out, as one step that Edit > Undo takes back; notNow changes nothing and leaves the banner.",
     "stoppedPartWayCases": [
-      {"name": "the second page is held open and the first cannot be put back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "leaveAsItIs", "why": "The ruling's case: one page went into draft and stays there, the other is as it was. The teacher is offered the backup and may decline it; it stays in Backups."},
-      {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
-      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
+      {"name": "a page cannot be put back, and Not Now", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "notNow", "expectInDraftAfter": 1, "why": "Nothing is changed; the banner on the section keeps both ways out."},
+      {"name": "a page cannot be put back, and Put Everything Back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "putEverythingBack", "expectInDraftAfter": 0, "why": "From what the Undo list kept of each page: no backup is chosen and nothing is archived."},
+      {"name": "a page cannot be put back, and Finish", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "finish", "expectInDraftAfter": 3, "why": "The same change, completed: one step."},
+      {"name": "a page cannot be put back at first, and can a moment later", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "Plantoir tries by itself before it says anything, so nothing was changed is true."},
+      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: Try Again (#1068)."}
     ],
     "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {backup} (a backup's file name) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
@@ -28165,11 +28167,6 @@
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
       "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
-      "writeFailed": "Plantoir could not finish putting the pages into draft. The backup “{backup}” holds the course as it was before you pressed the button.",
-      "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
-      "restoreOffer": "Restore Course puts {course} back as it was before you pressed Put These into Draft, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
-      "leaveAsItIsButton": "Leave As It Is",
-      "restoreCourseButton": "Restore Course",
       "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed."
     },
     "rejected": [
@@ -57531,7 +57528,7 @@
       ]
     },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the teacher reads this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. On a Mac it is the system's own alert over the sheet the change was asked from (rulings 219.1 and 221.1; problemMessages has its rows): the title is the alert's bold sentence, each of the others a paragraph under it, and the row one line, “{label}: {value}”. The sheet behind it stays as it was, with the pages ticked or the plan the teacher last read. On Windows it is the dialog itself, with no icon and no symbol (ruling 219.4). Cancel, or Escape, closes the message and the sheet; Try Again closes the message alone, and a try that stops again says so again. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the teacher reads this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. On a Mac it is the system's own alert over the sheet the change was asked from (rulings 219.1 and 221.1; problemMessages has its rows): the title is the alert's bold sentence, each of the others a paragraph under it, and the row one line, “{label}: {value}”. The sheet behind it stays as it was, with the pages ticked or the plan the teacher last read. On Windows it is the dialog itself, with no icon and no symbol (ruling 219.4). Cancel, or Escape, closes the message and the sheet; Try Again closes the message alone, and a try that stops again says so again. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way (whenPuttingBackFails), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -57659,6 +57656,123 @@
           {"change": "duplicated", "listIsBusy": true, "expect": "The page could not be duplicated because another change is still being made."},
           {"change": "madeReady", "listIsBusy": false, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change to ICS3U is still being made."},
           {"change": "madeReady", "listIsBusy": true, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change is still being made."}
+        ]
+      },
+      "whenPuttingBackFails": {
+        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out.",
+        "wording": {
+          "onlySomePublished": "Only some of {what} was published.",
+          "onlySomeHidden": "Only some of {what} was hidden.",
+          "onlyPartlyReady": "{course} Section {section} is only partly ready for the start of the year.",
+          "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
+          "published": "Published",
+          "hidden": "Hidden",
+          "done": "Done",
+          "stillToDo": "Still to do",
+          "likelyCause": "Likely cause",
+          "driveOrAnotherProgram": "The drive was disconnected, or another program changed a page",
+          "notNowButton": "Not Now",
+          "putEverythingBackButton": "Put Everything Back",
+          "finishButton": "Finish"
+        },
+        "saidFor": {
+          "published": "a whole unit",
+          "hidden": "a whole unit",
+          "madeReady": "always"
+        },
+        "saidForNote": "Any other change left part way (the pages ticked or named, one page, Duplicate, Make Room, Re-date, Add Class) has no title drawn and is before the owner; until he answers it keeps the sentence it had. The silent put-back is for every one of them.",
+        "rows": {
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For a published or hidden unit a row names its pages, in the order the Finder sorts them, as pageListCases; for madeReady it counts them (\"1 page\", \"41 pages\"). The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "published": [
+            "published",
+            "hidden",
+            "likelyCause"
+          ],
+          "hidden": [
+            "hidden",
+            "published",
+            "likelyCause"
+          ],
+          "madeReady": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ]
+        },
+        "pageListCases": [
+          {
+            "pages": [
+              "Unit 3, Day 1"
+            ],
+            "expect": "Unit 3, Day 1"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 3",
+              "Unit 3, Day 2"
+            ],
+            "expect": "Unit 3, Day 2 and Day 3"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 10",
+              "Unit 3, Day 2",
+              "Unit 3, Day 3"
+            ],
+            "expect": "Unit 3, Day 2, Day 3 and Day 10"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 2",
+              "Ohm's Law"
+            ],
+            "expect": "Ohm's Law and Unit 3, Day 2"
+          }
+        ],
+        "buttons": {
+          "putEverythingBack": "Every page the step changed gets back exactly what it held before the command, from what the Undo list kept, and the step is off the list. Never the backup.",
+          "finish": "The pages still to do get what the step was to write, and the step is made: one step on Edit > Undo, as if it had never stopped.",
+          "notNow": "Changes nothing. The banner stays on the section.",
+          "whenItCannot": "The same message again, its rows as they are now.",
+          "anotherProgramsVersion": "What another program had written into a page at the moment of the stop is given the visible name of undo.rule.aRaceOnOneFile, “{page} (kept by Undo)”, beside its page, by either button."
+        },
+        "banner": {
+          "note": "Drawing 25c. On the section's own page, above everything it shows: the title, putEverythingBackButton and finishButton, until one of them has worked. While it stands, and never while the message is up, the app puts everything back by itself every keepsTryingEverySeconds, and the banner goes when that works. Its two buttons are grey while the course is being deployed or one of them is at work; no try is made then. An assistant's change shows the banner at once, since it has no buttons.",
+          "keepsTryingEverySeconds": 30
+        },
+        "asSentences": {
+          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
+          "cases": [
+            {
+              "change": "madeReady",
+              "done": 41,
+              "toDo": 12,
+              "outside": false,
+              "expect": "ICS3U Section 1 is only partly ready for the start of the year. Plantoir can put everything back as it was, or finish the job. Done: 41 pages. Still to do: 12 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            },
+            {
+              "change": "madeReady",
+              "done": 41,
+              "toDo": 12,
+              "outside": true,
+              "expect": "ICS3U Section 1 is only partly ready for the start of the year. Done: 41 pages. Still to do: 12 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            }
+          ]
+        },
+        "mayPutBackSilently": [
+          {
+            "keptBesideAPage": "nothing",
+            "expect": true
+          },
+          {
+            "keptBesideAPage": "whatThePageHeldBefore",
+            "expect": true
+          },
+          {
+            "keptBesideAPage": "somethingElse",
+            "expect": false,
+            "why": "another program changed the page: the teacher is told"
+          }
         ]
       },
       "theCopyOfTheCourse": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever.",
@@ -62125,7 +62239,7 @@
       { "id": "cannotDeployYet", "says": "Cannot Deploy Yet", "couldBeLost": null, "critical": false },
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
-      { "id": "restoreHeldBackInGetReady", "says": "Could not restore {course}, over the Get Ready for the Year sheet", "couldBeLost": null, "critical": false },
+      { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeIsStillBeingMade", "says": "shared-rules.json undo.savesOfSeveralPages.anotherChange", "couldBeLost": null, "critical": false },
       { "id": "sectionNotRolledOver", "says": "assist-wording.json wording.rollOverStoppedTitle", "couldBeLost": null, "critical": false },
