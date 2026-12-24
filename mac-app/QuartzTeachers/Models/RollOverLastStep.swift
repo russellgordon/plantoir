@@ -193,24 +193,17 @@ nonisolated enum RollOverLastStep {
         return nil
     }
 
-    /// What is wrong with the page itself: the system's own reason for
-    /// refusing the write, and the page as it is now, must agree. A refusal
-    /// that comes from the page's folder is never said of the page.
+    /// What is wrong with the page itself (`UndoRefusal.problemOfTheFileItself`);
+    /// nil when it is neither locked nor read-only.
     static func problem(of page: URL, error: Error) -> PageProblem? {
-        guard case JournaledStepError.refused(.couldNotWrite(_, _, let reason), _) = error else {
+        guard case JournaledStepError.refused(let refusal, _) = error else {
             return nil
         }
-        switch reason {
+        switch refusal.problemOfTheFileItself(at: page) {
         case .locked:
-            // Made here, so nothing it was asked before is remembered.
-            let asItIsNow: URL = URL(fileURLWithPath: page.path)
-            let values: URLResourceValues? = try? asItIsNow.resourceValues(forKeys: [.isUserImmutableKey])
-            return values?.isUserImmutable == true ? .locked : nil
+            return .locked
         case .readOnly:
-            let folder: String = page.deletingLastPathComponent().path
-            let onlyThePage: Bool = !FileManager.default.isWritableFile(atPath: page.path)
-                && FileManager.default.isWritableFile(atPath: folder)
-            return onlyThePage ? .readOnly : nil
+            return .readOnly
         case .notTold:
             return nil
         }

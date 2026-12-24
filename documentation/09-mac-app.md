@@ -8749,7 +8749,7 @@ refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
 is never named; the sheet never reads the sentence. A page that is itself locked
 or read-only says so, and how to put it right (ruling 216,
-`aPageLockedOrReadOnly`): `RollOverLastStep.problem(of:error:)` needs both the
+`aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
 system's reason (EPERM, or EACCES) and the page as it is on the disk (the
 Finder's Locked flag, or no write permission in a folder that can be written).
 A page whose permissions alone say Read only stops nothing: a Mac replaces it
@@ -25616,7 +25616,7 @@ Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
 - **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
-- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only, and how to put that right (`editUndoFileLocked`, `editUndoFileReadOnly`; ruling 216). When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
+- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only, (`editUndoFileLocked`, `editUndoFileReadOnly`). It gives the steps too (`…WithSteps`, ruling 216) only when the file itself is, by the check Roll Over makes: a locked or read-only folder keeps the words without them. When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
 - **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.

@@ -345,7 +345,7 @@ final class RollOverLastStepTests: XCTestCase {
             case "locked":
                 try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: place.path)
             case "deniedByItsAccessList":
-                try denyWriting(place)
+                try setMyOwnAccess(to: place, "deny:write,delete")
             case "readOnlyPermissions":
                 try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: place.path)
             default:
@@ -366,7 +366,18 @@ final class RollOverLastStepTests: XCTestCase {
             XCTAssertEqual(stop.paragraphs(noun: .class), [expected], how)
             XCTAssertEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, how)
 
-            try putRight(place)
+            if cause == "locked" {
+                // Nothing of Plantoir's is left in the teacher's folder,
+                // however often it is tried.
+                XCTAssertEqual(try leftBeside(place), [], "after the first stop")
+                let again: AssistToolOutcome = await made.runner.run(call: call)
+                XCTAssertEqual(again.rollOverStoppedAt, stop)
+                XCTAssertEqual(try leftBeside(place), [], "after Try Again")
+                try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: place.path)
+            } else {
+                // What the sentence says: the teacher's own name set to Read & Write.
+                try setMyOwnAccess(to: place, "allow:read,write")
+            }
             let second: AssistToolOutcome = await made.runner.run(call: call)
             XCTAssertNil(second.rollOverStoppedAt, "\(how): \(second.summary)")
             XCTAssertNotEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, "\(how): \(second.summary)")
@@ -402,9 +413,20 @@ final class RollOverLastStepTests: XCTestCase {
         ])
     }
 
-    /// An access list that denies everyone writing, replacing or deleting `file`.
-    private func denyWriting(_ file: URL) throws {
-        let words: String = "!#acl 1\ngroup:ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C:everyone:12:deny:write,delete\n"
+    /// What a stopped step left in the page's folder.
+    private func leftBeside(_ page: URL) throws -> [String] {
+        var left: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: page.deletingLastPathComponent().path) {
+            if name.contains(".plantoir-undo-") {
+                left.append(name)
+            }
+        }
+        return left
+    }
+
+    /// The access list of `file`, made one line for this account's own name.
+    private func setMyOwnAccess(to file: URL, _ access: String) throws {
+        let words: String = "!#acl 1\nuser::\(NSUserName()):\(getuid()):\(access)\n"
         let list: acl_t = try XCTUnwrap(acl_from_text(words), "the access list could not be made")
         defer {
             acl_free(UnsafeMutableRawPointer(list))
