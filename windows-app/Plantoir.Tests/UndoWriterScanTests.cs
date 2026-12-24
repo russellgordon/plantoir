@@ -124,7 +124,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/PictureNamesWindowsAllows.cs"] = (1, "notAStep: ChangeThePagesAndNote rewrites the links to a renamed picture or Media folder in the pages of the course unpacked in staging (RestoreSwap.UnpackBesideTheCourses and SharedMediaRestore.Fill), before any door swaps the course in, which is not a step (staging is not a step, U4 plan U4e); the swap that brings it in is the door's step (#912 night-4w)"),
         ["Plantoir.Core/Models/PlanningAssets.cs"] = (5, "notAStep: the Planning tab's assets mirror (#801), made the same as the app's own copy at every look, as the toolchain mirror is"),
         ["Plantoir.Core/Models/ProblemsAcknowledgements.cs"] = (3, "notAStep: folder-problem acknowledgements (plan 7: not steps)"),
-        ["Plantoir.Core/Models/ReferenceCopier.cs"] = (5, "notAStep: what is done to the copy in its staged folder; the landing is one step (#827, ReferenceShelfStore.LandAsOneStep)"),
+        ["Plantoir.Core/Models/ReferenceCopier.cs"] = (6, "notAStep: what is done to the copy in its staged folder; the landing is one step (#827, ReferenceShelfStore.LandAsOneStep)"),
         ["Plantoir.Core/Models/ReferenceLock.cs"] = (3, W8 + " (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
         ["Plantoir.Core/Models/ReferenceShelfStore.cs"] = (1, "notAStep: makes courses/.internal, the folder of the shelf's lock; every change to the shelf's file is a step (#827)"),
         ["Plantoir.Core/Models/ReferenceStaging.cs"] = (6, W8),

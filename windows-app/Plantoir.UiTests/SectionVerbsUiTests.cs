@@ -129,11 +129,11 @@ public class SectionVerbsUiTests
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
-    private static DrivenApp ACourseWithTwoClasses()
+    private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null)
     {
         var app = new DrivenApp(courses =>
         {
-            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" });
+            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" }, more);
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
                                "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
@@ -344,6 +344,55 @@ public class SectionVerbsUiTests
         MenuBar.CloseDialog(app);
         Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #915, end to end: a new address that would be a website's of this year
+    /// already asks for a short word under its own choice, the cursor in the
+    /// box and Continue dimmed; letters and digits only; a used word wears the
+    /// one mark at once; the address it makes is the name left for the deploy.
+    /// MUST FAIL with Continue live before there is a word that is not used.
+    /// </summary>
+    [UiFact]
+    public void RollOverOntoANewAddressInTheSameYearAsksForAShortWord()
+    {
+        using var app = ACourseWithTwoClasses(config => config["deploy_target"] = "cloudflare_pages");
+        string sites = Path.Combine(app.WorkspacePath, "courses", Code, ".cloudflare_sites");
+        Directory.CreateDirectory(sites);
+        string name = Plantoir.Core.Assist.RollOverFromTheMenu.CloudflareNameStem(Code, 1, DateTime.Now.Year) + "-lastname";
+        File.WriteAllText(Path.Combine(sites, "section1.json"), $$"""{"name": "{{name}}"}""");
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        var box = WaitFor(app, "rollOverAddressWord", "the word's box");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverWordLabel, box.Name);
+        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
+        Assert.False(GoesOn(), "Continue was live before there was a word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
+        box.AsTextBox().Text = "lastname";
+        string used = Plantoir.Core.Assist.AssistWording.MenuRollOverWordUsed;
+        Assert.Equal(used, WaitFor(app, "rollOverAddressWordUsed", "that the word is used").Name);
+        Assert.Equal(used, box.Properties.HelpText.ValueOrDefault);
+        Assert.False(GoesOn(), "Continue was live over a used word");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word-used.png");
+        box.AsTextBox().Text = "Fall 2!";
+        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10)), "the box kept more than letters and digits");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),
+                     WaitFor(app, "rollOverAddress", "the address it makes").Name);
+        CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        Assert.Equal("fall2", WaitFor(app, "rollOverAddressWord", "the word's box again").AsTextBox().Text);
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan again");
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+
+        Assert.False(File.Exists(Path.Combine(sites, "section1.json")), "the old record was not set aside");
+        Assert.Contains($"{name}-fall2", File.ReadAllText(Path.Combine(sites, "section1.address.json")));
     }
 
     /// <summary>

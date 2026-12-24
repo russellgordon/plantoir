@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Automation;
 using Plantoir.Core.Catalogs;
+using RollOverAddressWord = Plantoir.Core.Assist.RollOverAddressWord;
 using Plantoir.Core.Models;
 using Plantoir.Services;
 
@@ -621,6 +622,38 @@ public static class FormBuilders
             else instead = (kept, kept.EndsWith(afterTheCaret, StringComparison.Ordinal) ? kept.Length - afterTheCaret.Length : kept.Length);
         };
         // Raised before the text is drawn: a longer paste shows only what fits.
+        box.TextChanging += (_, _) =>
+        {
+            if (instead is not { } put) return;
+            instead = null;
+            box.Text = put.Kept;
+            box.SelectionStart = put.Caret;
+        };
+        return box;
+    }
+
+    /// <summary>
+    /// The box for the short word in a new website's address (#915): letters
+    /// and digits, capitals made small, at most twelve
+    /// (<see cref="RollOverAddressWord.Settled"/>), settled before the text is
+    /// drawn, so the box and the word are never apart.
+    /// </summary>
+    public static TextBox AddressWordBox(string word)
+    {
+        var box = new TextBox { Text = word, IsSpellCheckEnabled = false, IsTextPredictionEnabled = false };
+        // What the box is to hold instead of what was just put in it, and where the caret goes.
+        (string Kept, int Caret)? instead = null;
+        box.BeforeTextChanging += (_, args) =>
+        {
+            instead = null;
+            string typed = args.NewText;
+            string kept = RollOverAddressWord.Settled(typed);
+            if (kept == typed) return;
+            // The caret is already where the edit puts it (as in ClubShortLabelBox).
+            string beforeTheCaret = typed[..Math.Min(typed.Length, box.SelectionStart + box.SelectionLength)];
+            if (kept == box.Text) args.Cancel = true;   // the typing is not taken, and the caret stays
+            else instead = (kept, RollOverAddressWord.Settled(beforeTheCaret).Length);
+        };
         box.TextChanging += (_, _) =>
         {
             if (instead is not { } put) return;

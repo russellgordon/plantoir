@@ -436,6 +436,7 @@ public class ContractTests
         Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
         Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
         Assert.Equal(wording["menuWhyWithItsClass"]!.ToString(), AssistWording.MenuWhyWithItsClass("{page}"));
+        Assert.Equal(wording["menuRollOverStudentsWillOpen"]!.ToString(), AssistWording.MenuRollOverStudentsWillOpen("{address}"));
         Assert.Equal(wording["menuRollOverDomainRemovedValue"]!.ToString(), AssistWording.MenuRollOverDomainRemovedValue("{address}"));
         Assert.Equal(wording["menuRollOverDomainKeptValue"]!.ToString(), AssistWording.MenuRollOverDomainKeptValue("{domain}", "{service}"));
         Assert.Equal(wording["menuRollOverDomainChangedValue"]!.ToString(), AssistWording.MenuRollOverDomainChangedValue("{domain}", "{service}"));

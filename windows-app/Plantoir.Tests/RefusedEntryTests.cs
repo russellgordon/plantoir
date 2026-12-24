@@ -59,6 +59,9 @@ public sealed class RefusedEntryTests
         Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
+        // The word for a new address (#915): not in the contract's list of boxes yet.
+        Assert.Contains("new RefusedEntry(box, \"rollOverAddressWordUsed\")", Source("SectionVerbDialog.cs"));
+        Assert.Contains("wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));

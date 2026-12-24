@@ -230,6 +230,8 @@ public class AssistSurfaceContractTests
             // schema.
             "re_date_classes.rollover",
             "plan_re_date_classes.website", "plan_re_date_classes.rollover",
+            // The word for a new address (#915): on the plan for the same reason.
+            "plan_re_date_classes.address_word",
 
             // "Duplicate Unit 3, Day 2 as my next class" — a fixed phrasing
             // the prompt shelf OFFERS, and the binder reason above exactly:

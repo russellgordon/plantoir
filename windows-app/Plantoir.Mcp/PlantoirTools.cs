@@ -1240,6 +1240,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         catch (AssistRefusal refusal) { return refusal.Message; }
     }
 
+    /// <summary>The contract's own words for <c>address_word</c> (#915, <c>assist-cases.json</c> → <c>toolSchemas</c>).</summary>
+    private const string AddressWordHelp =
+        "Only with website \"new\", and only after this tool has asked for it: the short word the " +
+        "teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.";
+
     [McpServerTool(Name = "plan_re_date_classes", Title = "Plan re-dating classes",
                    ReadOnly = true, Destructive = false)]
     [Description("Work out what re-dating a whole section onto its recorded class dates would do, and change nothing. " +
@@ -1280,9 +1285,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // AssistAgent.ForTheLocalModel, so no local model reads either schema.
         // Recorded in AssistSurfaceContractTests' agreed departures.
         [Description("Pass \"yes\" when this is a rollover to a new year rather than an ordinary re-dating, so the teacher is asked which website it should deploy to.")]
-        string rollover = "")
+        string rollover = "",
+        // Declared on the plan too, for the binder reason above: undeclared it
+        // is dropped, and the plan would ask again for a word just given.
+        [Description(AddressWordHelp)]
+        string address_word = "")
         => ReDate(course, section, timetable, block, pages, meetings, startYear, apply: false, firstDay,
-                  cancellation, website, rollover);
+                  cancellation, website, rollover, address_word);
 
     [McpServerTool(Name = "roll_over_section", Title = "Roll a section over",
                    Destructive = false, Idempotent = false)]
@@ -1310,7 +1319,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs all year, a section does not. Leave empty to use the whole block.")]
         string firstDay = "",
         [Description("The calendar year the school year starts in. Leave empty to work it out from today's date.")]
-        int startYear = 0)
+        int startYear = 0,
+        [Description("Only after this tool has asked for it: the short word the teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.")]
+        string address_word = "")
     {
         try
         {
@@ -1319,10 +1330,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 pages ?? Array.Empty<string>(), meetings ?? Array.Empty<int>());
             var found = workspace.Course(course);
             // Before a copy is saved or anything is written (#957).
-            if (RefusedForItsCustomDomain(found, workspace.Section(found, section), "new", "yes") is { } refused) throw refused;
+            if (RefusedForAMissingAnswer(found, workspace.Section(found, section), "new", "yes", address_word) is { } refused) throw refused;
             // The website is decided BEFORE the step, so its records are
             // released inside it (#949 S7b2a).
-            var newWebsite = TheWebsiteReleased(found, section, "new", "yes");
+            var newWebsite = TheWebsiteReleased(found, section, "new", "yes", address_word);
             var result = workspace.ApplyReDate(plan, isARollover: true, newWebsite: newWebsite);
 
 
@@ -1342,7 +1353,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // session calling it has chosen already. The QUESTION belongs to
             // the card phrasing, which reaches re_date_classes instead.
             var text = new StringBuilder(result.Message);
-            text.Append("\n" + SettleTheWebsiteAfterARollover(found, section, "new", "yes", releasedWithTheDates: !plan.ChangesNothing, newWebsite));
+            text.Append("\n" + SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, releasedWithTheDates: !plan.ChangesNothing, newWebsite));
             text.Append("\n\nNothing was hidden. Preview the section and check the dates and structure look right, " +
                         "then decide what students should see.");
             if (plan.Problems.Count > 0)
@@ -1403,14 +1414,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // AssistAgent.ForTheLocalModel, so no local model reads either schema.
         // Recorded in AssistSurfaceContractTests' agreed departures.
         [Description("Pass \"yes\" when this is a rollover to a new year rather than an ordinary re-dating, so the teacher is asked which website it should deploy to.")]
-        string rollover = "")
+        string rollover = "",
+        // Declared on the plan too, for the binder reason above: undeclared it
+        // is dropped, and the plan would ask again for a word just given.
+        [Description(AddressWordHelp)]
+        string address_word = "")
         => ReDate(course, section, timetable, block, pages, meetings, startYear, apply: true, firstDay,
-                  cancellation, website, rollover);
+                  cancellation, website, rollover, address_word);
 
     private async Task<CallToolResult> ReDate(string course, int section, string timetable, string block,
                                               string[]? pages, int[]? meetings, int startYear, bool apply,
                                               string firstDay, CancellationToken cancellation,
-                                              string website = "", string rollover = "")
+                                              string website = "", string rollover = "", string addressWord = "")
     {
         try
         {
@@ -1439,7 +1454,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             // A rollover whose custom domain has no answer changes nothing, in
             // the plan and in the change alike, and before a copy is saved (#957).
-            if (RefusedForItsCustomDomain(found, number, website, rollover) is { } refused) throw refused;
+            if (RefusedForAMissingAnswer(found, number, website, rollover, addressWord) is { } refused) throw refused;
 
             bool isRollover = IsARollover(website, rollover);
             if (isRollover) website = TheWebsiteAnswer(found, number, website);
@@ -1478,6 +1493,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                         // The teacher's copy first, in the course's noun; the model's is the class form.
                         return Answering(already + "\n\n" + AskingWhichWebsite(found.Configuration.ClassNoun),
                                          already + "\n\n" + AskingWhichWebsite());
+                    // A new address that needs a word it was not given (#915):
+                    // asked, as the question above is.
+                    if (AskingForAWord(found, number, website, rollover, addressWord) is { } asking)
+                        return Answering(already + "\n\n" + asking);
                     // Classes ▸ Roll Over… (#957): that the dates need
                     // nothing, then a row for each other change.
                     string settling = already + "\n\n" + WhatSettlingTheWebsiteWouldDo(found, number, website);
@@ -1493,9 +1512,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // Dates DO change, so Go is a real decision and the question
                 // arrives with the result afterwards - which is what the mac
                 // does, and why nothing is added here for the bare phrasing.
-                return Proposing(isRollover && WouldStartANewWebsite(website)
-                    ? plan.Describe() + "\n\nIt would also " + WhatStartingANewWebsiteDoes()
-                    : plan.Describe());
+                if (!isRollover || !WouldStartANewWebsite(website)) return Proposing(plan.Describe());
+                return Proposing(plan.Describe() + "\n\n"
+                    + (AskingForAWord(found, number, website, rollover, addressWord) ?? "It would also " + WhatStartingANewWebsiteDoes()));
             }
 
             if (plan.ChangesNothing && isRollover && workspace.SpeaksFromTheMenu)
@@ -1507,8 +1526,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // made; then the record and the website.
                 workspace.BackUpBeforeARolloverFromTheMenu(course, section);
                 string settledFromTheMenu = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, releasedWithTheDates: false,
-                    TheWebsiteReleased(found, number, website, rollover));
+                    found, number, website, rollover, addressWord, releasedWithTheDates: false,
+                    TheWebsiteReleased(found, number, website, rollover, addressWord));
                 string saidFromTheMenu = settledFromTheMenu.Length == 0 ? already : already + "\n\n" + settledFromTheMenu;
                 return Answering(saidFromTheMenu, saidFromTheMenu);
             }
@@ -1524,14 +1543,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // website, and left the section pinned to last year's. An offer
                 // that looks like it worked is worse than no offer at all.
                 string aboutTheWebsiteOnly = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, releasedWithTheDates: false,
-                    TheWebsiteReleased(found, number, website, rollover));
+                    found, number, website, rollover, addressWord, releasedWithTheDates: false,
+                    TheWebsiteReleased(found, number, website, rollover, addressWord));
                 if (aboutTheWebsiteOnly.Length == 0) return Answering(already);
                 return Answering(already + "\n\n" + ForTheTeacher(aboutTheWebsiteOnly, found),
                                  already + "\n\n" + aboutTheWebsiteOnly);
             }
 
-            var newWebsite = TheWebsiteReleased(found, number, website, rollover);
+            var newWebsite = TheWebsiteReleased(found, number, website, rollover, addressWord);
             var result = workspace.ApplyReDate(plan, isARollover: isRollover, newWebsite: newWebsite);
             // The counts ApplyReDate made from what it WROTE (#357 / mac #343):
             // its first paragraph. Never recomputed here from the plan.
@@ -1546,7 +1565,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // summary is the one line the teacher reads in the chat window, and
             // this is the part they have to answer. Put only in `detail` it
             // would work over MCP and be invisible in the app.
-            string aboutTheWebsite = SettleTheWebsiteAfterARollover(found, number, website, rollover,
+            string aboutTheWebsite = SettleTheWebsiteAfterARollover(found, number, website, rollover, addressWord,
                                                                     releasedWithTheDates: !plan.ChangesNothing, newWebsite);
             if (aboutTheWebsite.Length > 0)
             {
@@ -1623,6 +1642,49 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private AssistRefusal? RefusedForItsCustomDomain(Course course, int sectionNumber, string website, string rollover) =>
         DomainsOfTheRollover(course, sectionNumber, website, rollover) is not null ? null
             : new AssistRefusal(AssistWording.RollOverDomainNeedsTheMenu, RollOverWords.DomainNeedsTheMenu(course.Configuration.ClassNoun));
+
+    /// <summary>
+    /// The refusal of a rollover one of whose answers is missing, before
+    /// anything is planned or written; null when there is nothing in the way.
+    /// The dialog never sends a new address without its word (#915), but a
+    /// deploy between its last look and this call can still have used it.
+    /// </summary>
+    private AssistRefusal? RefusedForAMissingAnswer(Course course, int sectionNumber, string website, string rollover, string addressWord)
+    {
+        if (workspace.SpeaksFromTheMenu && TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith is not null)
+            return new AssistRefusal(AssistWording.MenuRollOverWordUsed);
+        return RefusedForItsCustomDomain(course, sectionNumber, website, rollover);
+    }
+
+    /// <summary>
+    /// The word this rollover's new website is told apart by (#915, the mac's
+    /// <c>wordOfTheRollover</c>): the word when one is needed and the one given
+    /// can be used, or the sentence that asks for one. Neither when none is
+    /// needed. Plantoir never makes one up.
+    /// </summary>
+    private (RollOverAddressWord.Question? Word, string? AskedWith) TheWordOf(
+        Course course, int sectionNumber, string website, string rollover, string addressWord)
+    {
+        if (!IsARollover(website, rollover) || !WouldStartANewWebsite(website)) return (null, null);
+        if (TheWebsiteRule(course, sectionNumber) != RollOverFromTheMenu.Website.Asked) return (null, null);
+        if (RollOverFromTheMenu.WordQuestion(course, sectionNumber, DateTime.Now.Year) is not { } question) return (null, null);
+        string given = addressWord.Trim().ToLowerInvariant();
+        string word = RollOverAddressWord.Settled(given);
+        if (word.Length == 0 || word != given) return (null, AssistWording.MenuRollOverWordLabel + ".");
+        question = question with { Word = word };
+        return question.IsUsed ? (null, AssistWording.MenuRollOverWordUsed) : (question, null);
+    }
+
+    /// <summary>
+    /// What an assistant says when a new address needs a word it was not
+    /// given, or one that is used (<c>addressWord.assistants</c>, three
+    /// paragraphs); null when nothing is asked.
+    /// </summary>
+    private string? AskingForAWord(Course course, int sectionNumber, string website, string rollover, string addressWord) =>
+        TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith is not { } asked ? null
+            : asked + "\n\n"
+              + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {RollOverAddressWord.ExampleWord}\u201d.\n\n"
+              + AssistWording.RolloverWebsiteNotDecided;
 
     private static bool WouldStartANewWebsite(string website) =>
         string.Equals(website, "new", StringComparison.OrdinalIgnoreCase);
@@ -1724,22 +1786,21 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// What this rollover does with the section's website records, decided
     /// BEFORE its one step (#949 S7b2a), which changes what is on disk: a
     /// holder for the release, which the step fills, or null while the question
-    /// is unanswered and for an ordinary re-date. Kept (or kept because a new
-    /// one would reuse its address, the menu): only the records of hosts no
-    /// longer used go (#960). <see cref="SettleTheWebsiteAfterARollover"/>
+    /// is unanswered, while a new address still needs its word (#915), and for
+    /// an ordinary re-date. Kept: only the records of hosts no longer used go
+    /// (#960). <see cref="SettleTheWebsiteAfterARollover"/>
     /// says it from this holder.
     /// </summary>
-    private AssistWorkspace.WebsiteRelease? TheWebsiteReleased(Course course, int sectionNumber, string website, string rollover)
+    private AssistWorkspace.WebsiteRelease? TheWebsiteReleased(Course course, int sectionNumber, string website, string rollover, string addressWord)
     {
         if (!IsARollover(website, rollover) || !AnAnswerWasGiven(website)) return null;
-        RollOverFromTheMenu.Website rule = TheWebsiteRule(course, sectionNumber);
-        bool keeps = !WouldStartANewWebsite(website)
-            || (workspace.SpeaksFromTheMenu && rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress);
+        var (word, askedWith) = TheWordOf(course, sectionNumber, website, rollover, addressWord);
+        if (askedWith is not null) return null;
         // Worked out before the records are set aside: afterwards the section is
         // on no website, and nothing would be asked about (#957).
         return new AssistWorkspace.WebsiteRelease
         {
-            KeepsTheWebsite = keeps, Rule = rule,
+            KeepsTheWebsite = !WouldStartANewWebsite(website), Rule = TheWebsiteRule(course, sectionNumber), Word = word,
             Domains = DomainsOfTheRollover(course, sectionNumber, website, rollover) ?? [],
         };
     }
@@ -1764,7 +1825,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// rather than silent.</para>
     /// </remarks>
     private string SettleTheWebsiteAfterARollover(
-        Course course, int sectionNumber, string website, string rollover, bool releasedWithTheDates,
+        Course course, int sectionNumber, string website, string rollover, string addressWord, bool releasedWithTheDates,
         AssistWorkspace.WebsiteRelease? newWebsite)
     {
         if (!IsARollover(website, rollover)) return "";
@@ -1816,6 +1877,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             return AskingWhichWebsite();
         }
 
+        // A new address without a usable word (#915): asked, and NOT acted on.
+        if (newWebsite is null)
+            return AskingForAWord(course, sectionNumber, website, rollover, addressWord) ?? AskingWhichWebsite();
+
         var released = ReleasedBy(newWebsite);
         if (!released.ReleasedAnything)
         {
@@ -1865,10 +1930,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
     /// <summary>
     /// The website half of a rollover from the menu, in the menu's words
-    /// (<c>rollOverSheet.sheet.finishedInPlaceOf</c>): a folder is a folder, a
-    /// new website that would take this one's own address is not started (the
-    /// dialog never sends one, but a deploy between opening it and pressing
-    /// Roll Over can make it so), and the new-website line ends on a sentence
+    /// (<c>rollOverSheet.sheet.finishedInPlaceOf</c>): a folder is a folder,
+    /// and the new-website line ends on a sentence
     /// true on Cloudflare. Settled before the tool returns, so before the
     /// window rebuilds the preview. The records moved inside the rollover's
     /// one step (<see cref="AssistWorkspace.PlanSiteRelease"/>, #949 S7b2a);
@@ -1877,19 +1940,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private string SettleTheWebsiteFromTheMenu(Course course, int sectionNumber, string website,
                                                AssistWorkspace.WebsiteRelease? newWebsite)
     {
-        // As the rule stood before the step moved anything (#960).
-        bool wouldReuseItsAddress = newWebsite?.Rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress;
-        if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase)
-            || (WouldStartANewWebsite(website) && wouldReuseItsAddress))
+        if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase))
         {
             string said = AssistWording.RolloverKeptTheSameWebsite;
             string line = "kept last year's website when rolling the section over";
-            if (wouldReuseItsAddress)
-            {
-                said = AssistWording.MenuRollOverANewWebsiteWouldReuseItsAddress;
-                line = "kept the section's website when rolling it over — a new one would have had the same address";
-            }
-            else if (RollOverFromTheMenu.DeploysOnlyToAFolder(course))
+            if (RollOverFromTheMenu.DeploysOnlyToAFolder(course))
             {
                 said = AssistWording.RolloverDeploysToAFolderFromTheMenu;
                 line = "kept deploying the section to its folder when rolling it over";
@@ -1900,6 +1955,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // The dialog never sends anything but "new" or "same"; a call that
         // did is asked, as the window asks.
         if (!WouldStartANewWebsite(website)) return AskingWhichWebsite();
+        // Refused before the step (RefusedForAMissingAnswer) unless a deploy came in between.
+        if (newWebsite is null) return AssistWording.MenuRollOverWordUsed;
 
         var released = ReleasedBy(newWebsite);
         if (!released.ReleasedAnything)

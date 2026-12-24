@@ -32,7 +32,7 @@ public static class OneSectionRestore
                         .Replace('/', Path.DirectorySeparatorChar);
     }
 
-    /// <summary>Every file of one section that lives outside <c>section&lt;N&gt;\</c>, and what a one-section restore does with it: the mac's nine, in its order.</summary>
+    /// <summary>Every file of one section that lives outside <c>section&lt;N&gt;\</c>, and what a one-section restore does with it: the mac's, in its order.</summary>
     public static readonly IReadOnlyList<OutsideFile> FilesOutsideTheSection = new[]
     {
         new OutsideFile(".internal/timetable/section{N}.json", false, Treatment.FromTheBackup),
@@ -44,6 +44,7 @@ public static class OneSectionRestore
         new OutsideFile(".publish_state/section{N}.json", false, Treatment.LeftAsItIs),
         new OutsideFile(".netlify_sites/section{N}.json", false, Treatment.LeftAsItIs),
         new OutsideFile(".cloudflare_sites/section{N}.json", false, Treatment.LeftAsItIs),
+        new OutsideFile(".cloudflare_sites/section{N}.address.json", false, Treatment.LeftAsItIs),
     };
 
     /// <summary>What a one-section restore from the menu did, for the finished sentence and the trail (the mac's <c>Outcome</c>).</summary>

@@ -160,13 +160,17 @@ public static class ReferenceCopier
 
     private static readonly Regex SectionMarker = new(@"^section\d+\.json$", RegexOptions.CultureInvariant);
 
+    /// <summary>The name chosen for the live section's next website (#915, <see cref="RollOverAddressWord.WaitingPath"/>).</summary>
+    private static readonly Regex NameForANewWebsite = new(@"^section\d+\.address\.json$", RegexOptions.CultureInvariant);
+
     /// <summary>
     /// Renames every section's first-deploy marker aside, under the frozen
     /// previous-marker name (<c>file-formats.json → firstDeployMarkers</c>), so
     /// a deploy that somehow ran would make a NEW site rather than overwrite
     /// last year's live one. Renamed, not deleted: it holds the site id and
     /// the admin address a teacher may still want. Every section's marker,
-    /// listed or not.
+    /// listed or not. A name waiting for a section's next website is the live
+    /// section's own, so the copy's is removed.
     /// </summary>
     public static void ReleaseSiteMarkers(string folder)
     {
@@ -180,6 +184,8 @@ public static class ReferenceCopier
                 int section = int.Parse(Path.GetFileName(marker)["section".Length..^".json".Length]);
                 File.Move(marker, Path.Combine(directory, AssistWorkspace.ReleasedMarkerName(section, stamp)));
             }
+            foreach (string waiting in Directory.GetFiles(directory).Where(f => NameForANewWebsite.IsMatch(Path.GetFileName(f))))
+                File.Delete(waiting);
         }
     }
 
