@@ -120,6 +120,12 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoFileReadOnlyOnWindows</c>.</summary>
     internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.";
 
+    /// <summary><c>undo.wording.editUndoFileReadOnlyWithStepsOnWindows</c>: the file itself has the Read-only attribute (ruling 216).</summary>
+    internal const string UndoFileReadOnlyWithSteps = "Plantoir could not undo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoFileReadOnlyWithStepsOnWindows</c>.</summary>
+    internal const string RedoFileReadOnlyWithSteps = "Plantoir could not redo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Redo again.";
+
     /// <summary><c>undo.wording.editUndoCouldNotTellWhy</c>: the plain fallback, on both platforms since Round 39 number 1.</summary>
     internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit > Undo again.";
 
@@ -229,9 +235,10 @@ internal static class EditUndoWording
     /// not asked). An in-use sentence is said only when the file was shown to
     /// be in use (<see cref="ShownInUse"/>); one name: the program by name,
     /// else "another program" (Round 38 number 1). Every other refusal says
-    /// what it said before.
+    /// what it said before. <paramref name="workingFolder"/> is where a file
+    /// refused is looked at (it reads the disk: never on the UI thread); null looks at none.
     /// </remarks>
-    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null)
+    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null, string? workingFolder = null)
     {
         if (outcome.NotTheNamedStep) return null;
         // Round 39 number 7: a step whose kept files are gone says so before any
@@ -248,7 +255,7 @@ internal static class EditUndoWording
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
             return InUse(backward, judged.Name ?? SettingsChangeAction, program, outcome.Refusal!.Path!);
         }
-        if (NotShownInUseOrWrite(outcome) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
+        if (NotShownInUseOrWrite(outcome, workingFolder) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
@@ -354,14 +361,17 @@ internal static class EditUndoWording
     /// not shown in use: access denied (no permission), or a write refused for
     /// permission, says the read-only sentence with File Explorer; any other
     /// cause Windows cannot tell says the plain fallback. A full disk keeps its
-    /// own sentence; a teacher's own page keeps Round 33's; null otherwise.
+    /// own sentence; a teacher's own page keeps Round 33's; null otherwise. The
+    /// steps are given only when the file itself has the Read-only attribute (ruling 216).
     /// </summary>
-    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome)
+    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome, string? workingFolder)
     {
         if (outcome.Kind != UndoOutcomeKind.Refused) return null;
         if (outcome.Refusal is not { Path: { Length: > 0 } path } refusal || IsATeachersPageOrFolder(path)) return null;
         Func<bool, string, EditUndoSaid> readOnly = (backward, action) => Parts(backward ? UndoFileReadOnly : RedoFileReadOnly, action);
         Func<bool, string, EditUndoSaid> fallback = (backward, action) => Parts(backward ? UndoCouldNotTellWhy : RedoCouldNotTellWhy, action);
+        if (workingFolder is not null && UndoSwap.IsRefusedForBeingReadOnly(refusal, UndoDoor.FullPath(workingFolder, path)))
+            return (backward, action) => Parts(backward ? UndoFileReadOnlyWithSteps : RedoFileReadOnlyWithSteps, action);
         if (refusal.Kind == UndoRefusalKind.FileIsInUse) return refusal.AccessDenied && !refusal.SharingViolation ? readOnly : fallback;
         if (refusal.Kind == UndoRefusalKind.CouldNotWrite && !refusal.DiskIsFull) return refusal.EveryKeptNameTaken ? fallback : readOnly;
         return null;

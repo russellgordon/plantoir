@@ -144,6 +144,10 @@ public static partial class AssistWording
 
     public const string RollOverStoppedAtClassesKeptForAMeeting = "Plantoir could not update its list of meetings kept published.";
 
+    /// <summary>A page with the Read-only attribute, and how to put it right (ruling 216): the whole of what the sheet says under its title.</summary>
+    public static string RollOverPageReadOnlyOnWindows(string page) =>
+        $"“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again.";
+
     /// <summary>The likely cause, after the record's sentence.</summary>
     public const string RollOverMayBeUsingIt = "Another program, such as one that syncs your files, may be using it.";
 

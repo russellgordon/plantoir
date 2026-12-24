@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
@@ -130,6 +131,79 @@ public class PreviewWhileDeployingTests : IDisposable
     }
 
     /// <summary>
+    /// What Cannot Preview Yet says once another program's lease declined the
+    /// preview: every case of <c>leaseCases</c>, and as the leases are read in
+    /// the other order.
+    /// </summary>
+    [Fact]
+    public void EveryLeaseCaseIsTheSentenceCannotPreviewYetShows()
+    {
+        Assert.Contains("windows", Rule["leaseCasesAppliesOn"]!.AsArray().Select(on => on!.ToString()));
+        JsonArray cases = Rule["leaseCases"]!.AsArray();
+        Assert.True(cases.Count >= 5, $"only {cases.Count} cases");
+        const string moment = "2026-12-24T00:00:00.0000000Z";
+        foreach (JsonNode? one in cases)
+        {
+            string name = one!["name"]!.ToString();
+            int section = one["section"]!.GetValue<int>();
+            var others = new List<WorkLease.Other>();
+            foreach (JsonNode? lease in one["others"]!.AsArray())
+            {
+                List<WorkLease.SectionEntry>? sections = lease!["sections"] is JsonArray named
+                    ? named.Select(number => new WorkLease.SectionEntry(number!.GetValue<int>(), moment)).ToList()
+                    : null;
+                others.Add(new WorkLease.Other("ICS4U", lease["kind"]!.ToString(), lease["pid"]!.GetValue<int>(), moment, Alive: true, Sections: sections));
+            }
+            WorkLease.Other inTheWay = others[one["inTheWay"]!.GetValue<int>()];
+            string expected = Wording[one["expect"]!.ToString()]!.ToString().Replace("{course}", "ICS4U").Replace("{section}", section.ToString());
+            string Said() => WorkLease.PreviewDeclinedInTheWindow("ICS4U", section, inTheWay, others);
+            Assert.True(Said() == expected, $"{name}: said {Said()}");
+            others.Reverse();
+            Assert.True(Said() == expected, $"{name}, read in the other order: said {Said()}");
+        }
+        var copy = new WorkLease.Other("ICS4U", WorkLease.Copying, 4321, moment, Alive: true);
+        Assert.Equal(AssistWording.CourseIsBeingCopied("ICS4U"), WorkLease.PreviewDeclinedInTheWindow("ICS4U", 2, copy, new[] { copy }));
+        // Another course's deploy of its own Section 2 says nothing here.
+        var here = new WorkLease.Other("ICS4U", WorkLease.Building, 4321, moment, Alive: true);
+        var elsewhere = new WorkLease.Other("MPM2D", WorkLease.Publishing, 4322, moment, Alive: true, Sections: [new WorkLease.SectionEntry(2, moment)]);
+        Assert.Equal(AssistWording.CourseIsBeingBuiltElsewhere("ICS4U"), WorkLease.PreviewDeclinedInTheWindow("ICS4U", 2, here, new[] { here, elsewhere }));
+    }
+
+    /// <summary>
+    /// #868: every look a section's page, an assistant's build and a deploy set
+    /// for later takes at the leases is for its own section; and only a
+    /// preview says the preview's sentences.
+    /// </summary>
+    [Fact]
+    public void EveryLookForASectionsWorkNamesTheSection()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        void EveryCallNames(string file, string call, string section, int calls)
+        {
+            string text = File.ReadAllText(Path.Combine(app, file)).Replace("\r\n", "\n");
+            int met = 0;
+            for (int at = text.IndexOf(call, StringComparison.Ordinal); at >= 0; at = text.IndexOf(call, at + 1, StringComparison.Ordinal))
+            {
+                string line = text[at..text.IndexOf('\n', at)];
+                Assert.True(line.Contains(section, StringComparison.Ordinal), $"{file} asks for the whole course: {line}");
+                met++;
+            }
+            Assert.True(met == calls, $"{file}: {met} calls of {call}");
+        }
+        string page = Path.Combine("Plantoir", "Views", "SectionDetailView.xaml.cs");
+        EveryCallNames(page, "WorkLease.InTheWay(", "_sectionNumber)", 5);
+        EveryCallNames(page, "WorkLease.IsHeld(", "Building, section)", 1);
+        EveryCallNames(page, "CourseActivity.IsBuildingElsewhere(", "_sectionNumber)", 2);
+        EveryCallNames(page, "WorkLease.DeclineTrailLine(", "_sectionNumber)", 4);
+        EveryCallNames(Path.Combine("Plantoir.Core", "Assist", "AssistWorkspace.cs"), "WorkLease.InTheWay(", "section)", 2);
+        EveryCallNames(Path.Combine("Plantoir.Core", "Assist", "AssistWorkspace.cs"), "WorkLease.WhatAnOutsideChangeMeets(", "section)", 3);
+        EveryCallNames(Path.Combine("Plantoir.Core", "Assist", "ScheduledRun.cs"), "WorkLease.InTheWay(", "job.Section)", 2);
+        string view = File.ReadAllText(Path.Combine(app, page));
+        Assert.Contains("AnotherProgramStandsInTheWay(\"Preview\", \"Cannot Preview Yet\", aPreview: true)", view);
+        Assert.Contains("AnotherProgramStandsInTheWay(\"Deploy\", \"Cannot Deploy Yet\", aPreview: false)", view);
+    }
+
+    /// <summary>
     /// Another program's deploy greys Preview, with the help the contract gives
     /// (<c>layers.button</c>, ruling 202, #1152); a preview already running
     /// keeps its Stop, and a build alone keeps its own reason.
@@ -173,7 +247,8 @@ public class PreviewWhileDeployingTests : IDisposable
             Assert.True(start >= 0, signature + " is gone");
             return text[start..text.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
         }
-        Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);", MethodIn(view, "    private void RefreshChrome("));
+        Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code, _sectionNumber);", MethodIn(view, "    private void RefreshChrome("));
+        Assert.Contains("CourseActivity.IsBuildingElsewhere(folder, _course.Code, _sectionNumber);", MethodIn(view, "    private void RefreshChrome("));
         Assert.Contains("LeaseWatcher.Changed += OnLeasesChanged;", MethodIn(view, "    private void OnLoaded("));
         Assert.Contains("LeaseWatcher.Changed -= OnLeasesChanged;", MethodIn(view, "    private void OnUnloaded("));
         Assert.Contains("private void OnLeasesChanged() => _leasesRedraw.Ask();", view);

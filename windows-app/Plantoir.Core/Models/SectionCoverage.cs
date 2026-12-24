@@ -87,12 +87,11 @@ public sealed class SectionCoverage
     }
 
     /// <summary>
-    /// Whether another program is building the course: a build or a deploy,
-    /// never a preview only being served. The WHOLE course, as Windows declines
-    /// one today; #868 brings the section's own rule, and this then takes the section.
+    /// Whether another program is building this section, or the whole course:
+    /// a build or a deploy, never a preview only being served (#868).
     /// </summary>
-    internal Func<string, string, bool> AnotherProgramIsBuilding { get; init; } =
-        (folder, courseCode) => WorkLease.WhatAnOutsideChangeMeets(folder, courseCode) == WorkLease.OutsideMeeting.ABuild;
+    internal Func<string, string, int, bool> AnotherProgramIsBuilding { get; init; } =
+        (folder, courseCode, section) => WorkLease.WhatAnOutsideChangeMeets(folder, courseCode, section) == WorkLease.OutsideMeeting.ABuild;
 
     /// <summary>The walk for changes; a test puts a slow one in its place.</summary>
     internal Func<CoverageTab.Reading, string, CoverageChange> AskWhatChanged { get; init; } = ChangedSince;
@@ -127,9 +126,9 @@ public sealed class SectionCoverage
         return held;
     }
 
-    /// <summary>Whether another program began or ended building the course since the section's last reading.</summary>
+    /// <summary>Whether another program began or ended building the section, or the whole course, since the section's last reading.</summary>
     public bool AnotherProgramBeganOrEnded(string folder, string courseCode, int section) =>
-        AnotherProgramIsBuilding(folder, courseCode) != EntryOf(folder, courseCode, section).Elsewhere;
+        AnotherProgramIsBuilding(folder, courseCode, section) != EntryOf(folder, courseCode, section).Elsewhere;
 
     // ---- Reading -----------------------------------------------------------
 
@@ -146,7 +145,7 @@ public sealed class SectionCoverage
     {
         var key = SectionKey.For(folder, course.Code, section);
         var reading = Read(folder, course.Code, section);
-        bool elsewhere = AnotherProgramIsBuilding(folder, course.Code);
+        bool elsewhere = AnotherProgramIsBuilding(folder, course.Code, section);
         long walk = 0;
         Change(key, entry =>
         {

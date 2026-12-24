@@ -359,9 +359,6 @@ internal static class NamedGapLedger
     /// A held case must still be decided opposite to <c>expect</c>, and the
     /// number met must equal the entries; every other case is decided exactly.
     /// </summary>
-    internal const string DeployHeldElsewhereCases = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases";
-    /// <summary>The same cases, by <c>name</c>: Deploy greys as the contract says, and says the course-wide <c>help</c> where the contract names the section (#828).</summary>
-    internal const string DeployHeldElsewhereHelp = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases, help";
     internal const string LeaseLivenessCases = "shared-rules.json → workLeases.liveness.cases";
 
     /// <summary>
@@ -591,8 +588,6 @@ internal static class NamedGapLedger
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
 
-    // #868's held-by-name piece (2026-11-13): the mac's #835 part 3 and #855 merged into dev.
-    private const string Reason868Sections = "a build, preview or deploy holding only its own section (a work lease's sixth line, the mac's #835 part 3) is #868's piece of v2.0.0; until it lands every Windows lease holds the whole course and a lease's sixth line is read as course-wide, so no hold here is ever on one section and the course-wide sentence is the true one";
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
@@ -661,7 +656,6 @@ internal static class NamedGapLedger
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
         // part 3 (holds narrow to the section) and #855 (Set Up an
         // Assistant…) brought. #839's Help and #902 turned nothing red here.
-        Owed(AssistWordingKeys, 868, V200, Reason868Sections, "sectionIsBeingBuiltElsewhere"),
         Owed(ActivityTrailEvents, 903, V200, Reason903,
              "outside assistant set-up opened", "outside assistant set-up record set aside", "outside assistant set-up started",
              "outside assistant set up", "outside assistant could not be set up", "outside assistant set-up settled",
@@ -794,13 +788,6 @@ internal static class NamedGapLedger
              "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",
              "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
-        Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,
-             "another program deploys a SIBLING section, and its leases say so", "another program previews a sibling section"),
-        Owed(DeployHeldElsewhereHelp, 868, V200, Reason868Sections,
-             "another program deploys THIS section, and its leases say so", "another program holds both sections",
-             "another program deploys THIS section and then ends: Deploy comes back with no click",
-             "a deploy typed in Terminal holds leases naming its section (#829)",
-             "a scheduled deploy left running after its Plantoir was ended (#962)"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
         // The unpacker's own words and the pictures not put back landed with #912 W8b, and the chat's held-file sentence left the

@@ -123,11 +123,9 @@ public sealed class LauncherLeaseTests : IDisposable
         var rule = Rules["returningToASectionMidDeploy"]!["heldElsewhere"]!;
         var cases = rule["cases"]!.AsArray();
         string courseWide = rule["help"]!.ToString().Replace("{course}", Course);
-        string forASection = rule["helpForASection"]!.ToString().Replace("{course}", Course).Replace("{section}", "1");
         Assert.True(cases.Count >= 21, $"only {cases.Count} cases were read");
         var holders = new Dictionary<string, int>();
         var wrong = new List<string>();
-        int held = 0;
         foreach (var c in cases)
         {
             // A course kept for reference has no Deploy button: DeployIsGreyedFor's first line.
@@ -135,6 +133,8 @@ public sealed class LauncherLeaseTests : IDisposable
             string name = c["name"]!.ToString();
             string folder = Path.Combine(_root, Guid.NewGuid().ToString("N"));
             string elsewhere = folder + "-another";
+            // This section is 1 and its sibling 2, whichever of them is asked about.
+            int asked = c["section"]!.ToString() == "sibling" ? 2 : 1;
             foreach (string each in new[] { folder, elsewhere }) Directory.CreateDirectory(Path.Combine(each, "courses"));
             var written = new List<string>();
             var ids = new List<int>();
@@ -144,34 +144,22 @@ public sealed class LauncherLeaseTests : IDisposable
                 if (!holders.TryGetValue(who, out int id)) holders[who] = id = AHolder(who);
                 ids.Add(id);
                 written.Add(WriteLease(hold["folder"]!.ToString() == "this" ? folder : elsewhere,
-                    hold["course"]!.ToString(), hold["kind"]!.ToString(), id));
+                    hold["course"]!.ToString(), hold["kind"]!.ToString(), id, NumbersOf(hold["sections"] as JsonArray)));
             }
             string? notReady = (bool)c["folderReady"]! ? null : "the folder is not ready";
+            string forASection = rule["helpForASection"]!.ToString().Replace("{course}", Course).Replace("{section}", asked.ToString());
             SectionButtons.Look Drawn()
             {
-                DeployHold hold = DeployHolds.Of(Course, WorkLease.LiveLeasesOfOthers(folder), _ => false);
+                DeployHold hold = DeployHolds.Of(Course, WorkLease.LiveLeasesOfOthers(folder), _ => false, asked);
                 // What greys the button is what refuses its press (#828).
-                if ((hold == DeployHold.Nothing) != (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, Course, claim: null) is null))
+                if ((hold == DeployHold.Nothing) != (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, Course, claim: null, asked) is null))
                     wrong.Add($"{name}: the button's answer is {hold}, and the press's is not");
-                return SectionButtons.Deploy(deployUnderWay: false, hold, notReady, renamingAFolder: false, copying: false, courseCode: Course);
+                return SectionButtons.Deploy(deployUnderWay: false, hold, notReady, renamingAFolder: false, copying: false, courseCode: Course, section: asked);
             }
             SectionButtons.Look look = Drawn();
             bool available = look.Enabled;
-            bool right = available == (bool)c["deployAvailable"]!;
-            if (NamedGapLedger.Holding(NamedGapLedger.DeployHeldElsewhereCases, name) is { } gap)
-            {
-                held++;
-                Assert.False(right, NamedGapLedger.ClosedMessage(gap));
-                continue;
-            }
-            if (!right) wrong.Add($"{name}: available {available}");
+            if (available != (bool)c["deployAvailable"]!) wrong.Add($"{name}: available {available}");
             string help = c["help"]!.ToString();
-            if (NamedGapLedger.Holding(NamedGapLedger.DeployHeldElsewhereHelp, name) is { } unnamed)
-            {
-                Assert.Equal("heldElsewhereForASection", help);
-                Assert.True(look.Tip != forASection, NamedGapLedger.ClosedMessage(unnamed));
-                help = "heldElsewhere";
-            }
             string expected = help switch
             {
                 "heldElsewhere" => courseWide,
@@ -191,11 +179,12 @@ public sealed class LauncherLeaseTests : IDisposable
             }
             if (c["afterThen"] is { } after && Drawn().Enabled != (bool)after) wrong.Add($"{name}: after {c["then"]}");
         }
-        NamedGapLedger.StillNamed(NamedGapLedger.DeployHeldElsewhereCases, cases.Select(c => c!["name"]!.ToString()));
-        NamedGapLedger.StillNamed(NamedGapLedger.DeployHeldElsewhereHelp, cases.Select(c => c!["name"]!.ToString()));
-        Assert.Equal(2, held);
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
+
+    /// <summary>The sections a case's hold names, 'this' as 1 and 'sibling' as 2; null when it names none.</summary>
+    private static int[]? NumbersOf(JsonArray? sections) =>
+        sections?.Select(which => which!.ToString() == "sibling" ? 2 : 1).ToArray();
 
     private int AHolder(string who)
     {
@@ -687,13 +676,15 @@ public sealed class LauncherLeaseTests : IDisposable
         return (process.ProcessName, WorkLease.StartMoment(process.StartTime));
     }
 
-    private string WriteLease(string folder, string course, string kind, int id)
+    private string WriteLease(string folder, string course, string kind, int id, int[]? sections = null)
     {
         (string name, string start) = _gone is { } gone && !IsRunning(id) ? gone : Facts(id);
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
         string file = Path.Combine(activity, $"{course}.{kind}.{id}.lease");
-        File.WriteAllText(file, $"{id}\n{name}\n{DateTime.UtcNow:O}\n{start}\n");
+        string moment = DateTime.UtcNow.ToString("O");
+        string named = sections is null ? "" : "\nsections " + string.Join(" ", sections.Select(section => $"{section}={moment}")) + "\n";
+        File.WriteAllText(file, $"{id}\n{name}\n{moment}\n{start}\n{named}");
         return file;
     }
 

@@ -118,3 +118,40 @@ Window: RemoveAndRestoreAskNothingUiTests, WholeCourseRestoreUiTests.
 
 Mac: must-fail rows 24 to 26 seen red, then 414 tests in 25 classes, 0 failures,
 and a Debug build. Rows 21 to 23 are Windows: written, not built, not run.
+
+## The writer scan: each new writing call, and its verdict
+
+None is a change to a teacher's work outside a step, so none is routed anew;
+each is named in `UndoWriterScanTests` on its platform with its reason.
+
+Mac, `CourseRestorer.swift` (4, not a step):
+1. `isKeptForReference`, `/usr/bin/unzip -p`: reads the archive, writes nothing.
+2. `restoreOverTheSectionThere`, `createDirectory`: the restore's own staging folder.
+3. The same, `moveItem`: the unzipped section, from staging to staging.
+4. `holdItUnderItsNewNumber`, `configuration.write`: the settings of the unpacked
+   copy in staging, before the step takes the copy in.
+
+Mac, `UndoArchiveMove.swift` (3, the door): the held place made, the archive moved
+into it, the archive moved back when the restore did not happen. This one IS a
+write Undo takes back: it is the step's own `move` op, recorded before it is made.
+
+Mac, `UndoHeldByZip.swift` (2, the door), both in the list's prune: the archive
+renamed back into Archived, and the archive deleted once its step leaves the list.
+
+Windows, the same: `CourseRestorer.cs` 3 (the staged section moved inside staging;
+the zip of a renumbered reference course made in the held place, and deleted when
+the step is not made), `UndoRestoreSectionStep.cs` 3 and `UndoRestoreBackupStep.cs`
+3 (the archive's `move` op, as the Mac's three), `UndoHeldByZip.cs` 2 (the prune).
+
+## Seven Windows failures of 2026-12-24 (VM C, a951109e2): all in the tests
+
+- `EveryCaseOfWhereAReferenceCourseComesBack` (4): the archive the test made had a
+  time no archive has (`10-00-00`, not `100000`), so it was no archive at all.
+- `EveryCaseOfWhatRestoreInArchivedDoesWithASection`: compared the settings byte for
+  byte, though removing and adding a section each write them; the pages were right.
+- `AnArchivedRowReadsWhatItsRestoreWaitsFor`: took the copy's lease in its own
+  process, which never stands in its own way. The app asks `IsZipping` for its own.
+- `EveryOtherWordingKeyIsHeldByName`: `sectionNeedsItsCourse` is said, and pinned by
+  the section test, but was not on this test's list of what is said.
+
+Corrected, not built here.

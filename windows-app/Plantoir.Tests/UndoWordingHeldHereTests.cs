@@ -23,6 +23,8 @@ public sealed class UndoWordingHeldHereTests
         // editUndoCouldNotTellWhy and editRedoCouldNotTellWhy are said here since Round 39 number 1.
         "editUndoFileLocked", "editRedoFileLocked",
         "editUndoFileReadOnly", "editRedoFileReadOnly",
+        "editUndoFileLockedWithSteps", "editRedoFileLockedWithSteps",
+        "editUndoFileReadOnlyWithSteps", "editRedoFileReadOnlyWithSteps",
     ];
 
     // MARK: - Functions

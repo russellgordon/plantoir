@@ -55,13 +55,13 @@ public sealed class DeployingSettingsPane
 
         _field = new TextBox
         {
-            Header = "Cloudflare Account ID",
+            Header = "Account ID",
             PlaceholderText = "32 letters and digits",
             Text = settings.CloudflareAccountId,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(_field, "cloudflareAccountField");
-        AutomationProperties.SetName(_field, "Cloudflare Account ID");
+        AutomationProperties.SetName(_field, "Account ID");
 
         // What is wrong with what was typed. Nothing is said about an EMPTY ID
         // here: a teacher who never deploys to Cloudflare has no reason to

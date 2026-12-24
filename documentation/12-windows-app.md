@@ -1065,7 +1065,7 @@ other programs' leases that name the section; the section's stamp;
 app's state folder). Nothing is remembered: `SidebarPane.RefreshRowMarks` reads
 it again at each notice `MainWindow` hears. So that another program's work can
 be told by section, a build, preview or publish lease of ours names its section
-on its sixth line; what a lease declines is still the whole course (#868).
+on its sixth line, and declines only work on that section (#868).
 
 The warning is shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
@@ -1232,15 +1232,15 @@ notification).
     is not told of `--state-dir`, so a redirected run hears it only on coming to the
     front.
 - **Preview** is greyed by it with "Available once deploy completed"
-  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
-  section of the course until a Windows lease names its sections (#868).
+  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on the
+  section the deploy's lease names, or on every section when it names none (#868).
 - **Deploy** is greyed by whatever would have its press refused (#828): another
-  program's build, deploy, preview or copy of the course (`DeployHolds.Of`, over the
+  program's build, deploy or preview of the section, or of the whole course, or a copy of it (`DeployHolds.Of`, over the
   press's own rule, `WorkLease.FirstInTheWay`). The watcher keeps the leases its last
   look read, off the window's thread, and `LeaseWatcher.HoldOn` answers from them, for
   the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
-  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
-  for the whole course until #868. This app's own assistant keeps "Available in a
+  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`, or
+  `helpForASection` when every lease in the way names the section (#868). This app's own assistant keeps "Available in a
   moment"; a copy being saved adds no reason. The pointer reaching the button, or a menu
   opening, has the leases looked at again. Every lease carries its holder's start on
   line 4 (`WorkLease.FirstFourLines`), so one left by a program that crashed does not
@@ -2876,10 +2876,8 @@ two sections above: nothing a teacher sees today differs, and every red is
 held by name against the open `windows` issue that builds it.
 
 **Held, 11 entries, all v2.0.0.** #868 (1): `wording.sectionIsBeingBuiltElsewhere`
-(`AssistWordingKeys`), the sentence for a hold on ONE section, which no
-Windows lease can be until #868 writes and reads the sixth line. It is held
-rather than added as an unused constant, so nothing the built-in assistant
-is shown changes and no member exists that nothing says. #903 (10): the nine
+(`AssistWordingKeys`), the sentence for a hold on ONE section, until #868's
+last piece (4c-3) asked by section and said it. #903 (10): the nine
 `outside assistant …` set-up events (`ActivityTrailEvents`) and the quit
 case "an outside assistant is being set up" (`QuitCases`, new).
 
@@ -2950,12 +2948,9 @@ as gone, as a three-line one does. So a live hold is never read as gone and
 a hold on section 2 is never read as free for section 2. (A mac and a
 Windows program never share leases anyway: liveness asks this machine's
 process table.) Pinned by
-`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays`,
-which runs the 14 `workLeases.declining.sections.cases` through
-`FirstInTheWay` with each lease's sections left unread: every case the
-contract declines must be declined here, and every case it allows is
-declined here too (the course-wide hold). The day #868 narrows a hold to its
-section that second half fails, saying to walk the cases exactly instead.
+`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_...` until #868, when
+`EverySectionCaseIsDecidedAsTheContractSays` took its place: the 14
+`workLeases.declining.sections.cases`, each decided exactly.
 
 **Not red, so nothing held.** #839's Help: `help/tests/test_*.py` were not
 discovered by `PythonToolchainTests` when this was written (it found
@@ -2964,7 +2959,7 @@ piece (886a) wires them in: "Plantoir Help on Windows" at the end of this
 page.
 #902's Planning tab sentences carry `{machine}` as Windows' Planning tab
 already says them. #835's `returningToASectionMidDeploy.heldElsewhere`
-cases and `helpForASection` have no Windows reader yet (#868 owes them).
+cases and `helpForASection` got their Windows reader with #828 and #868.
 
 ### After the mac's #897 C and #785a: held by name a third time (#911, #912, 2026-11-14)
 
@@ -4016,7 +4011,7 @@ Check the five things nothing pins:
    `QuestionParser.SeparateDefaultAnswer`.
 3. **Cancel cancels**, and does not hang. The run should end as cancelled
    rather than sit waiting on a question nobody can answer.
-4. "Save and Continue" sends what you typed: the site Netlify creates carries
+4. "Continue" sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
 5. The breadcrumb trail records the ask — `asked for a publishing credential`,
    with the field named.
@@ -4493,7 +4488,7 @@ Canvas is white; both clear 3:1 by a wide margin.
 
 ### Placeholder-only boxes (#1020)
 
-A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and Cloudflare Account ID were named before.
+A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and the Account ID in Settings were named before.
 
 MEASURED, VM `Windows 11 B`, 2026-11-20: on the base commit, the sidebar filter (`PlaceholderText="Filter"`, no Name) already read as "Filter" through UI Automation, so WinUI's TextBox hands its placeholder text over as the automation Name when nothing else names it. The fault on Windows is therefore sharpest where the placeholder is an example rather than a name ("e.g. ICS3U", a Google Sheets address, "For example: This site is licensed…", "If you're asked a question, type your answer here…"), which were read out as the box's name: with the names taken out and the ids kept, Course Settings' footer box read as "For example: This site is licensed under <a href="…">CC BY 4.0</a>." Naming every box keeps the two apps saying the same words and does not depend on that fallback.
 
@@ -7308,9 +7303,9 @@ in the menu bar and left out of the row's own menu.
   one under the pointer. A menu with nothing left stays greyed, not an empty
   box. The items are ruled by `SubjectMenuRules` for that row
   (`ReadsTheRuleWhileOpen`), and no grey line gives a reason.
-- **`SectionIsBeingDeployed` is course-wide for another program.** A lease here
-  names no section, and a build would be declined for the whole course, so
-  Rebuild Preview waits as the Preview button does.
+- **`SectionIsBeingDeployed` asks another program's lease by section** (#868),
+  so Rebuild Preview waits as the Preview button does; a lease that names no
+  section holds every one.
 - **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
   list from the disk, and the menus are ruled often.
 
@@ -16849,6 +16844,22 @@ Rejected: committing the built folder (it would go stale silently); building
 it only in `publish.ps1` (a developer's build would then have no Help to
 open); failing the app's build on a missing name (a page written on the mac
 would stop every Windows build).
+
+## How late a scheduled deploy may still run (#1172)
+
+Course Settings, at the end of Deploying, has the mac's
+`ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
+`wording.settingChoices`' words, its caption under it. It sets
+`CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
+page's autosave, so it is one Save Course Settings step for Edit > Undo.
+Nothing greys it, as on the mac. The New Course window does not have it: a
+course never deployed has nothing scheduled. The scheduled run already read
+the key at its moment (#239). Tests: `ScheduledDeployLatenessSettingTests`,
+`ScheduledDeployLatenessUiTests`.
+
+A control both apps have says the mac's words here too:
+`SameWordsAsTheMacTests` holds eight of them to `help/controls.json`, and All
+Backups' button to the contract.
 
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
