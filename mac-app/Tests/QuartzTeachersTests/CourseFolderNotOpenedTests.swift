@@ -54,10 +54,14 @@ final class CourseFolderNotOpenedTests: XCTestCase {
     override func setUp() async throws {
         useThrowawayTrail(prefix: "folder-not-opened-trail")
         CourseActivity.reset()
+        SectionCoverage.shared.reset()
+        SectionProblems.shared.reset()
     }
 
     override func tearDown() async throws {
         CourseActivity.reset()
+        SectionCoverage.shared.reset()
+        SectionProblems.shared.reset()
     }
 
     /// A deploy whose build ended by failing with `output`.
@@ -273,14 +277,69 @@ final class CourseFolderNotOpenedTests: XCTestCase {
         }
     }
 
+    /// While the Coverage tab shows, the sheet waits (`coverageTab.tab` →
+    /// `alertsWait`), and comes up when the teacher leaves the tab. To see
+    /// each fail: drop `!alertsWaitForCoverage` from its branch of
+    /// `showAVerbResultIfWaiting` (the sheet covers the tab), or drop the call
+    /// in `raiseWhatWaitedForCoverage` (it never comes up).
+    func testADeploysSheetWaitsWhileCoverageShows() async throws {
+        try await theSheetComesUpAndReturnIsDone(whileCoverageShows: true) { (folder: URL, _: ScriptRunner) in
+            let run: SectionDeployRun = SectionRuns.shared.deploy(folder: folder, courseCode: "ICS3U", sectionNumber: 1)
+            run.runner.legs = [self.aFailedLeg(self.stopped)]
+            run.noteEnded()
+        }
+    }
+
+    func testAPreviewsSheetWaitsWhileCoverageShows() async throws {
+        try await theSheetComesUpAndReturnIsDone(whileCoverageShows: true) { (_: URL, previewRunner: ScriptRunner) in
+            previewRunner.receiveOutput(self.previewStopped + "\n")
+            previewRunner.lastExitCode = 1
+        }
+    }
+
+    /// Gives the course an expectation page, so that its page has a Coverage
+    /// tab, and chooses that tab.
+    private func chooseCoverage(in workspace: WorkspaceModel, root: URL) throws {
+        let course: Course = try XCTUnwrap(workspace.selectedCourse)
+        let curriculum: URL = course.directoryURL.appendingPathComponent("Curriculum", isDirectory: true)
+        try FileManager.default.createDirectory(at: curriculum, withIntermediateDirectories: true)
+        try Data("An expectation.".utf8).write(to: curriculum.appendingPathComponent("A1.1.md"))
+        course.configuration.sharedFolders = ["Concepts", "Curriculum"]
+        course.configuration.curriculumFolders = ["Curriculum"]
+        let coverage: SectionCoverage = SectionCoverage.shared
+        coverage.reload(folder: root, course: course, sectionNumber: 1)
+        XCTAssertTrue(coverage.showsTheTab(coverage.key(folder: root, course: course, sectionNumber: 1)))
+        SectionProblems.shared.show(.coverage, folder: root, courseCode: "ICS3U", sectionNumber: 1)
+    }
+
+    /// Notes one more ending of the section's deploy and waits until the page
+    /// has taken it, so everything that happened before it has been taken too.
+    private func thePageTakesAnotherEnding(root: URL) async {
+        let run: SectionDeployRun = SectionRuns.shared.deploy(folder: root, courseCode: "ICS3U", sectionNumber: 1)
+        let taken: XCTestExpectation = XCTestExpectation(description: "the page took the ending")
+        withObservationTracking {
+            _ = run.endingShown
+        } onChange: {
+            taken.fulfill()
+        }
+        run.noteEnded()
+        await fulfillment(of: [taken], timeout: 30)
+    }
+
     /// `ending` puts the sheet over the section, Done is its default button,
-    /// and Return closes it.
-    private func theSheetComesUpAndReturnIsDone(after ending: (URL, ScriptRunner) -> Void) async throws {
+    /// and Return closes it. With `whileCoverageShows`, the ending comes while
+    /// the Coverage tab shows, and the sheet only when the tab is left.
+    private func theSheetComesUpAndReturnIsDone(
+        whileCoverageShows: Bool = false, after ending: (URL, ScriptRunner) -> Void
+    ) async throws {
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.workspaceURL = made.root
         workspace.reloadCourses(keepingUnsavedEdits: true)
         workspace.selection = SidebarSelection.section("ICS3U", 1)
+        if whileCoverageShows {
+            try chooseCoverage(in: workspace, root: made.root)
+        }
         let previewRunner: ScriptRunner = ScriptRunner()
         let size: NSSize = NSSize(width: 900, height: 700)
         let origin: NSPoint = TableHost.offScreenOrigin(for: size)
@@ -300,10 +359,23 @@ final class CourseFolderNotOpenedTests: XCTestCase {
             window.contentView = nil
             window.close()
         }
+        if whileCoverageShows {
+            // The page is drawn and answering before the build ends.
+            await thePageTakesAnotherEnding(root: made.root)
+            ending(made.root, previewRunner)
+            // Two more endings taken: a sheet asked for would be up by now.
+            await thePageTakesAnotherEnding(root: made.root)
+            await thePageTakesAnotherEnding(root: made.root)
+            XCTAssertNil(window.attachedSheet, "nothing a build raises comes up over the Coverage tab")
+        }
         let begins: XCTNSNotificationExpectation = XCTNSNotificationExpectation(
             name: NSWindow.willBeginSheetNotification, object: window
         )
-        ending(made.root, previewRunner)
+        if whileCoverageShows {
+            SectionProblems.shared.show(.website, folder: made.root, courseCode: "ICS3U", sectionNumber: 1)
+        } else {
+            ending(made.root, previewRunner)
+        }
         await fulfillment(of: [begins], timeout: 30)
 
         let sheet: NSWindow = try XCTUnwrap(window.attachedSheet, "no sheet came up")
