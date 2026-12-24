@@ -767,7 +767,7 @@ public static partial class AssistWording
     public static string MovedToLaterDays(int moved) => $"Moved to later class days — {moved}:";
 
     public static string MovesAndBecomesADraft(string page, string day) =>
-        $"“{page}” moves to {day} and becomes a draft because it has no class date.";
+        $"“{page}” moves to {day} and is hidden from students because it has no class date.";
 
     public static string PublishedTheClassOn(string day) => $"Published the class on {day}.";
 
@@ -808,7 +808,7 @@ public static partial class AssistWording
     public static string PageLinksToNothing(string page) => $"\u201c{page}\u201d doesn\u2019t link to any other page.";
 
     /// <summary>After a linked page students cannot see.</summary>
-    public const string LinkedPageIsADraft = "a draft, so students can\u2019t open it yet";
+    public const string LinkedPageIsADraft = "hidden, so students can\u2019t open it yet";
 
     /// <summary>After a link that leads nowhere, shown as the teacher wrote it.</summary>
     public const string LinkedPageIsMissing = "no page is called this, so the link leads nowhere";

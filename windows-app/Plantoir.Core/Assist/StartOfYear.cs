@@ -222,11 +222,11 @@ public static class StartOfYearWording
 {
     public const string MenuItem = "Get Ready for the Start of the Year…";
     public const string SheetTitle = "Get {course} Section {section} Ready for the Start of the Year";
-    public const string Intro = "Every {noun} after “{first}” goes into draft, with the pages students won't need until a later {noun}, and the pages nothing students can still see links to. Students keep “{first}”, the pages it links to, your Key Links and the pages they list. Nothing changes for students until you deploy.";
-    public const string ClassesHeading = "Going into draft: {classes}";
-    public const string PagesHeading = "Also going into draft: {pages} students won't need yet";
+    public const string Intro = "Every {noun} after “{first}” is hidden, with the pages students won’t need until a later {noun}, and the pages nothing students can still see links to. Students keep “{first}”, the pages it links to, your Key Links and the pages they list. Nothing changes for students until you deploy.";
+    public const string ClassesHeading = "To be hidden: {classes}";
+    public const string PagesHeading = "Also to be hidden: {pages} students won’t need yet";
     public const string StaysHeading = "Staying as they are: {pages}";
-    public const string AlreadyInDraft = "Already in draft, and left as they are: {classes}.";
+    public const string AlreadyInDraft = "Already hidden, and left as they are: {classes}.";
     public const string ReasonLaterClass = "comes after “{first}”";
     public const string ReasonFirstUsedIn = "first used in “{page}”";
     public const string ReasonOnlyHiddenPagesLink = "only “{page}” links to it, and students will not see that page";
@@ -243,12 +243,12 @@ public static class StartOfYearWording
     public const string PageNameInFolderTemplate = "“{page}” (in {folder})";
     public const string DraftLine = "{name} — {reason}";
     public const string PublishingFromNowOn = "From now on, each {noun} you publish needs the pages it uses published with it. Publishing through the assistant does that for you. Publishing a {noun} by changing its page in Obsidian does not, and would leave it with links students cannot follow.";
-    public const string AlreadyTaughtTemplate = "Dated before today, and going into draft: {classes}. If you have already taught them, students will lose them when you next deploy.";
+    public const string AlreadyTaughtTemplate = "Dated before today, and about to be hidden: {classes}. If you have already taught them, students will lose them when you next deploy.";
     public const string ScheduledDeployTemplate = "This section is set to deploy on its own at {moment}. That will put these changes in front of students.";
-    public const string FirstClassIsHiddenTemplate = "“{first}” is in draft itself, so students will see no {noun} until you publish it.";
-    public const string GoButton = "Put These into Draft";
-    public const string NothingToDoTemplate = "There is nothing to do: every one of the {nouns} after “{first}” is already in draft, and so is every page only later {nouns} use.";
-    public const string Done = "Put into draft: {pages}. Nothing has changed for students yet — that happens when you deploy.";
+    public const string FirstClassIsHiddenTemplate = "“{first}” is hidden itself, so students will see no {noun} until you publish it.";
+    public const string GoButton = "Hide These Pages";
+    public const string NothingToDoTemplate = "There is nothing to do: every one of the {nouns} after “{first}” is already hidden, and so is every page only later {nouns} use.";
+    public const string Done = "Hidden: {pages}. Nothing has changed for students yet — that happens when you deploy.";
     public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup “{backup}” is the way back.";
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
@@ -265,7 +265,7 @@ public static class StartOfYearWording
         message + "\n\n" + TakeThisBack.Replace("{backup}", backupName, StringComparison.Ordinal);
     /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>
     public const string StoppedPartWay = "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.";
-    public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Put These into Draft, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
+    public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
     public const string LeaveAsItIsButton = "Leave As It Is";
     public const string RestoreCourseButton = "Restore Course";
     /// <summary>The sheet's wheel while Go runs, spoken to a screen reader (#912 D, the mac's pm-2; Russell's round 9). Nothing draws it.</summary>

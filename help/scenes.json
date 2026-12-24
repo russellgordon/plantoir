@@ -546,9 +546,9 @@
    "page": "start-of-year",
    "shows": "The Get Ready for the Start of the Year sheet, with the pages that will be hidden and the reason for each",
    "labels": [
-    "Going into draft",
+    "To be hidden",
     "Why",
-    "Put These into Draft"
+    "Hide These Pages"
    ],
    "expectText": [],
    "awaiting_capture": true,

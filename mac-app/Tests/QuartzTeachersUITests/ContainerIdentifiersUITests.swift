@@ -16,7 +16,7 @@ import XCTest
 final class ContainerIdentifiersUITests: XCTestCase {
 
     /// The start-of-year sheet's Go keeps its own identifier (#366). Before
-    /// the fix, Cancel and "Put These into Draft" both read back as
+    /// the fix, Cancel and "Hide These Pages" both read back as
     /// `startOfYearSheet`. Since #589 the plan's table is found by its own
     /// identifier too, and Escape closes the sheet. (Its header was clicked
     /// to sort it here once, and that worked; the same click in the capture

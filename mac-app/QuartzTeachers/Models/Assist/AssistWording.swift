@@ -1181,13 +1181,13 @@ nonisolated enum AssistWording {
         return "\(count) \(have) no day "
              + "of \(count == 1 ? "its" : "their") own this year, so "
              + "\(count == 1 ? "it goes" : "they all go") on "
-             + "\(lastDay) with the last one as \(count == 1 ? "a draft" : "drafts"). Move, publish or delete "
+             + "\(lastDay) with the last one, hidden from students. Move, publish or delete "
              + "\(count == 1 ? "it" : "them") when you have decided what to do."
     }
 
     /// One line of a re-dating plan: a page that runs out of dates.
     static func movesAndBecomesADraft(page: String, to date: String, noun: ClassNoun = .class) -> String {
-        return "“\(page)” moves to \(date) and becomes a draft because it has no \(noun.singular) date."
+        return "“\(page)” moves to \(date) and is hidden from students because it has no \(noun.singular) date."
     }
 
     /// One line of a re-dating plan: a page Key Links points at.
@@ -2080,7 +2080,7 @@ nonisolated enum AssistWording {
     ///
     /// No placeholder, so the scenario that pins it can name it. "Draft" is
     /// the word the window already uses for a page that is not published.
-    static let linkedPageIsADraft: String = "a draft, so students can’t open it yet"
+    static let linkedPageIsADraft: String = "hidden, so students can’t open it yet"
 
     /// Written after a link that reaches no page at all — the link as the
     /// teacher wrote it goes in front, so they can find it on the page.

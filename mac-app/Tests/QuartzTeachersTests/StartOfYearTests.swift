@@ -319,6 +319,19 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 
+    /// Rulings 131, 132 and 211.F2: a page students cannot see is hidden,
+    /// never a draft. The two sentences for a Go that stopped are left out:
+    /// their words are not ruled yet.
+    func testNoSentenceSaysDraft() throws {
+        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
+        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let waitingForTheirWords: [String] = ["writeFailed", "stoppedPartWay"]
+        for (key, sentence) in wording where !waitingForTheirWords.contains(key) {
+            XCTAssertFalse(sentence.lowercased().contains("draft"), "\(key) says “draft”: \(sentence)")
+        }
+        XCTAssertEqual(StartOfYearWording.goButton, "Hide These Pages")
+    }
+
     /// Rule 1: no machinery words in anything this feature says.
     func testNoSentenceNamesTheMachinery() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")

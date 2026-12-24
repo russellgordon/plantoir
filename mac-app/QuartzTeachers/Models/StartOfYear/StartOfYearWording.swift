@@ -40,18 +40,18 @@ nonisolated enum StartOfYearWording {
     }
 
     static func intro(first: String, noun: String) -> String {
-        return "Every \(noun) after “\(first)” goes into draft, with the pages students won't need until "
+        return "Every \(noun) after “\(first)” is hidden, with the pages students won’t need until "
              + "a later \(noun), and the pages nothing students can still see links to. "
              + "Students keep “\(first)”, the pages it links to, your Key Links and the pages they list. "
              + "Nothing changes for students until you deploy."
     }
 
     static func classesHeading(classes: String) -> String {
-        return "Going into draft: \(classes)"
+        return "To be hidden: \(classes)"
     }
 
     static func pagesHeading(pages: String) -> String {
-        return "Also going into draft: \(pages) students won't need yet"
+        return "Also to be hidden: \(pages) students won’t need yet"
     }
 
     static func staysHeading(pages: String) -> String {
@@ -59,7 +59,7 @@ nonisolated enum StartOfYearWording {
     }
 
     static func alreadyInDraft(classes: String) -> String {
-        return "Already in draft, and left as they are: \(classes)."
+        return "Already hidden, and left as they are: \(classes)."
     }
 
     // MARK: - Why each page goes
@@ -85,7 +85,7 @@ nonisolated enum StartOfYearWording {
     /// The table's third column (#589): the reason a page goes, beside its
     /// Page and Folder (`AssistWording.menuPlanPageColumn`,
     /// `menuPlanFolderColumn`, reused from #524). "Why", not #524's "What
-    /// changes": every row here goes into draft, so that column would say one
+    /// changes": every row here is hidden, so that column would say one
     /// phrase on every row.
     static let reasonColumn: String = "Why"
 
@@ -126,7 +126,7 @@ nonisolated enum StartOfYearWording {
         return "“\(page)” (in \(folder))"
     }
 
-    /// One line of a list of pages going into draft.
+    /// One line of a list of pages to be hidden.
     static func draftLine(name: String, reason: String) -> String {
         return "\(name) — \(reason)"
     }
@@ -142,7 +142,7 @@ nonisolated enum StartOfYearWording {
     // MARK: - Warnings
 
     static func alreadyTaught(classes: String) -> String {
-        return "Dated before today, and going into draft: \(classes). If you have already taught "
+        return "Dated before today, and about to be hidden: \(classes). If you have already taught "
              + "them, students will lose them when you next deploy."
     }
 
@@ -152,12 +152,12 @@ nonisolated enum StartOfYearWording {
     }
 
     static func firstClassIsHidden(first: String, noun: String) -> String {
-        return "“\(first)” is in draft itself, so students will see no \(noun) until you publish it."
+        return "“\(first)” is hidden itself, so students will see no \(noun) until you publish it."
     }
 
     // MARK: - Pressing Go
 
-    static let goButton: String = "Put These into Draft"
+    static let goButton: String = "Hide These Pages"
 
     /// What the sheet's spinning wheel says to VoiceOver, while the sheet
     /// reads the section and while it carries out Go (#912 pm-2). Spoken
@@ -166,12 +166,12 @@ nonisolated enum StartOfYearWording {
     static let wheel: String = "Getting ready for the start of the year"
 
     static func nothingToDo(first: String, nouns: String) -> String {
-        return "There is nothing to do: every one of the \(nouns) after “\(first)” is already in "
-             + "draft, and so is every page only later \(nouns) use."
+        return "There is nothing to do: every one of the \(nouns) after “\(first)” is already "
+             + "hidden, and so is every page only later \(nouns) use."
     }
 
     static func done(pages: String) -> String {
-        return "Put into draft: \(pages). Nothing has changed for students yet — that happens when "
+        return "Hidden: \(pages). Nothing has changed for students yet — that happens when "
              + "you deploy."
     }
 
@@ -216,7 +216,7 @@ nonisolated enum StartOfYearWording {
     /// they are titled (`StartOfYearRestoreOfferTests` holds them together).
     static func restoreOffer(course: String, backup fileName: String) -> String {
         let backup: String = BackupItem.nameAsShown(fileName)
-        return "Restore Course puts \(course) back as it was before you pressed Put These into Draft, "
+        return "Restore Course puts \(course) back as it was before you pressed Hide These Pages, "
              + "from the backup “\(backup)”. The course as it is now moves to Archived, at the bottom of "
              + "the sidebar, so nothing is lost."
     }

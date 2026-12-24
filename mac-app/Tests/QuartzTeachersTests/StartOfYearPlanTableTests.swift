@@ -159,7 +159,7 @@ final class StartOfYearPlanTableTests: XCTestCase {
                        "the table's frame and its rows disagree: a scroll inside, or an empty band")
     }
 
-    /// Return does NOT press Put These into Draft (#987, D39, Russell's
+    /// Return does NOT press Hide These Pages (#987, D39, Russell's
     /// ruling Q-B on #975), with the table focused or not: the sheet's own
     /// warning says students lose classes, so no button is the default.
     /// Until #987 Return was Go, and this test pinned that the table did not
@@ -205,7 +205,7 @@ final class StartOfYearPlanTableTests: XCTestCase {
         // a Return that had reached Go would have been seen above.
         // Pressed through its accessibility action, as a click would (the
         // SwiftUI button is not found as an `NSButton` by its title here).
-        XCTAssertTrue(AccessibilityInspector.press(identifier: "startOfYearGo"), "Put These into Draft could not be pressed")
+        XCTAssertTrue(AccessibilityInspector.press(identifier: "startOfYearGo"), "Hide These Pages could not be pressed")
         await StartOfYearPlanTableTests.runWhatTheKeyStarted(in: host)
         if case .ready = model.stage {
             XCTFail("a click on Go had not started it after the settling the Return checks rely on")

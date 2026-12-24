@@ -214,8 +214,8 @@ final class SheetConventionScanTests: XCTestCase {
                 goChains.append(button.chain)
             }
         }
-        XCTAssertEqual(goChains.count, 1, "Put These into Draft")
-        XCTAssertTrue(goChains.first?.contains("isTheDefault: false") == true, "Put These into Draft is not the default (D39): \(goChains)")
+        XCTAssertEqual(goChains.count, 1, "Hide These Pages")
+        XCTAssertTrue(goChains.first?.contains("isTheDefault: false") == true, "Hide These Pages is not the default (D39): \(goChains)")
 
         let wizard: String = try String(contentsOf: views.appendingPathComponent("Wizard/NewCourseWizardView.swift"), encoding: .utf8)
         var createChains: [String] = []

@@ -1182,7 +1182,7 @@ separately from the reader:
   half of a two-key write that succeeded: `publish: false` beside a stray
   `publishForSection<N>: true` still leaves the page up), is named with
   `pagesWhoseSettingsCannotBeAddedTo` after the `done` sentence (alone, when
-  nothing at all went into draft), and the "Put into draft: N" count and the
+  nothing at all went into draft), and the "Hidden: N" count and the
   trail line's class/page counts are what WAS put into draft; the declined
   page is one of the line's "N left as they were", as
   `activityTrail.mustRecord` says, never a second line. The links checklist
