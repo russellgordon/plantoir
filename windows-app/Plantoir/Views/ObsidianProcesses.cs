@@ -93,8 +93,13 @@ public static class ObsidianProcesses
     {
         await CloseWindowsAndWaitAsync();
         if (IsRunning) return false;
-        var clock = Stopwatch.StartNew();
-        while (AnyProcessLeft() && clock.ElapsedMilliseconds < 3000) await Task.Delay(100);
+        using var threeSeconds = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            await WaitUntilClosedAsync(threeSeconds.Token);   // on Windows' own signal that each has ended (#1022)
+            return true;
+        }
+        catch (OperationCanceledException) when (threeSeconds.IsCancellationRequested) { }
         if (!AnyProcessLeft()) return true;
         App.LogDiagnostic("Obsidian: its windows closed but its processes were still running 3 s later; going on (#581).");
         return false;

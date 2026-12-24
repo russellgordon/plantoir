@@ -15,10 +15,12 @@ public class DialogLineTests
     {
         private TaskCompletionSource? _up;
         public int CaughtUp;
+        /// <summary>How often anyone waited on the place itself: only the first in line does.</summary>
+        public int Waits;
         public readonly List<string> Shown = new();
 
         public bool IsHeld => _up is not null;
-        public Task UntilItIsFree() => _up?.Task ?? Task.CompletedTask;
+        public Task UntilItIsFree() { Interlocked.Increment(ref Waits); return _up?.Task ?? Task.CompletedTask; }
         public Task UntilTheWindowHasCaughtUp() { CaughtUp++; return Task.CompletedTask; }
 
         /// <summary>Shows a dialog; it completes when <see cref="Close"/> is called.</summary>
@@ -85,6 +87,7 @@ public class DialogLineTests
         slot.Close();
         await third.WaitAsync(ABackstop);
         Assert.Equal(new[] { "already up", "first", "second", "third" }, slot.Shown);
+        Assert.Equal(1, slot.Waits);
     }
 
     /// <summary>A dialog that opened in the same beat: the turn is kept, however often it happens, and the dialog shown once.</summary>
@@ -153,6 +156,7 @@ public class DialogLineTests
         slot.Close();
         await last.WaitAsync(ABackstop);
         Assert.Equal(new[] { "already up", "first", "last" }, slot.Shown);
+        Assert.Equal(1, slot.Waits);
     }
 
     /// <summary>Refused with no dialog up: once more when the window has caught up, then said, and the line goes on.</summary>
