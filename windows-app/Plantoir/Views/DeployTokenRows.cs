@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -133,9 +134,7 @@ public sealed class DeployTokenRows
                 await ShowTheBoxAsync(atOnce);
                 if (_panel.Question is not { } question) return;
                 var dialog = FactsQuestionDialog.Make(question, _id + "TokenWebsites");
-                // Try Again changes nothing, so it takes Enter (#925). The other
-                // question's only way forward would move students' links.
-                bool canTryAgain = question.OtherAction is not null;
+                bool canTryAgain = _panel.TheGoAheadChangesNothing;
                 if (canTryAgain) DialogButtons.GoAheadChangesNothing(dialog);
                 dialog.XamlRoot = Root.XamlRoot;
                 switch (await DialogButtons.ShowAsync(dialog))
@@ -174,6 +173,9 @@ public sealed class DeployTokenRows
         var help = new HyperlinkButton { Content = "Help", NavigateUri = new Uri(DeployTokenWording.HelpPage), Padding = new Thickness(0) };
         AutomationProperties.SetAutomationId(help, _id + "TokenHelp");
         var content = CredentialRequestPanel.Build(request);
+        // Greyed with the box while a token is checked, or the focus would move
+        // to a link and Enter would open the browser.
+        var links = content.Children.OfType<HyperlinkButton>().Append(help).ToList();
         foreach (UIElement part in new UIElement[] { entry, problem, busy, help }) content.Children.Add(part);
 
         var dialog = new ContentDialog
@@ -190,6 +192,7 @@ public sealed class DeployTokenRows
         {
             bool saving = _panel.IsSaving;
             box.IsEnabled = !saving;
+            foreach (HyperlinkButton link in links) link.IsEnabled = !saving;
             ring.IsActive = saving;
             busy.Visibility = Shown(saving);
             entry.Show(_panel.SheetProblemIsTheToken ? _panel.SheetProblem : null);
@@ -202,6 +205,8 @@ public sealed class DeployTokenRows
             await save();
             // Saved, or a question to ask: this window closes first.
             if (!_panel.IsShowingChange || _panel.Question is not null) dialog.Hide();
+            // Turned away: back to the box, to paste again.
+            else box.Focus(FocusState.Programmatic);
         }
 
         box.PasswordChanged += (_, _) => Show();
@@ -221,9 +226,43 @@ public sealed class DeployTokenRows
         try
         {
             Show();
-            await DialogButtons.ShowAsync(dialog);
+            await ShowWithTheFirstFocusInAsync(dialog, box);
         }
         finally { _panel.Changed -= Show; }
+    }
+
+    /// <summary>
+    /// The window opens with the keyboard in the token box, not on the link
+    /// above it, where WinUI puts a dialog's first focus. Sent there before it
+    /// lands and listened for only while the window is up, as Class Dates does
+    /// (<c>SectionScheduleDialog</c>, which says what was measured).
+    /// </summary>
+    private static async Task ShowWithTheFirstFocusInAsync(ContentDialog dialog, Control box)
+    {
+        bool hasLanded = false;
+        bool IsInside(DependencyObject? element)
+        {
+            for (var step = element; step is not null; step = VisualTreeHelper.GetParent(step))
+                if (ReferenceEquals(step, dialog)) return true;
+            return false;
+        }
+        void SendItToTheBox(object? sender, GettingFocusEventArgs args)
+        {
+            if (hasLanded || !box.IsEnabled || !IsInside(args.NewFocusedElement)) return;
+            // The person's own click or a move within the window is left alone.
+            if (args.FocusState == FocusState.Pointer || IsInside(args.OldFocusedElement)) hasLanded = true;
+            else if (!ReferenceEquals(args.NewFocusedElement, box)) args.TrySetNewFocusedElement(box);
+        }
+        void ItHasLanded(object? sender, FocusManagerGotFocusEventArgs args) => hasLanded |= IsInside(args.NewFocusedElement);
+
+        FocusManager.GettingFocus += SendItToTheBox;
+        FocusManager.GotFocus += ItHasLanded;
+        try { await DialogButtons.ShowAsync(dialog); }
+        finally
+        {
+            FocusManager.GettingFocus -= SendItToTheBox;
+            FocusManager.GotFocus -= ItHasLanded;
+        }
     }
 
     private async Task RemoveAsync()

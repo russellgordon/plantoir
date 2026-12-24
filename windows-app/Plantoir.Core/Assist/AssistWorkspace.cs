@@ -72,8 +72,8 @@ public sealed partial class AssistWorkspace
     /// </summary>
     private SavedDeployTokens ReadTheTokens(Course course)
     {
-        if (course.Configuration.AllDeployDestinations.Any(destination => destination.Type != "local_folder"))
-            Task.Run(() => TokenStates.ReadAsync(_folder)).GetAwaiter().GetResult();
+        if (DeployTokenStates.ServicesOf(course.Configuration.AllDeployDestinations) is { Count: > 0 } services)
+            Task.Run(() => TokenStates.ReadAsync(_folder, services)).GetAwaiter().GetResult();
         return TokenStates.Tokens;
     }
 

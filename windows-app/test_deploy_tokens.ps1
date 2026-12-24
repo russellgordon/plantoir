@@ -116,7 +116,7 @@ function Write-Fake([string]$Name, [string]$Value) {
   if ([IO.File]::Exists((Join-Path $FAKE 'store-refuses'))) { throw 'the store refuses' }
   [IO.File]::WriteAllText((Join-Path $FAKE $Name), $Value)
 }
-function Clear-Fake([string]$Name) { [IO.File]::Delete((Join-Path $FAKE $Name)) }
+function Clear-Fake([string]$Name) { if ([IO.File]::Exists((Join-Path $FAKE 'store-keeps'))) { return }; [IO.File]::Delete((Join-Path $FAKE $Name)) }
 function Get-StoredTokenPresence([string]$Service) {
   if ([IO.File]::Exists((Join-Path $FAKE 'store-does-not-answer'))) { return -1 }
   if ([IO.File]::Exists((Join-Path $FAKE ('store-' + $Service)))) { return 1 }
@@ -402,6 +402,39 @@ try {
     $left = ''; if ([IO.File]::Exists((Join-Path $folder $oldTokensFile))) { $left = [IO.File]::ReadAllText((Join-Path $folder $oldTokensFile)) }
     Report 'oldTokensFile' 'removing keeps what is not Netlify''s' ($left.Contains('kept') -and -not $left.Contains($oldFileToken)) "left: $left"
 
+    # A removal says it only when it is so.
+    foreach ($service in @('netlify', 'cloudflare')) {
+        New-WorkingFolder
+        Write-Inside "fake\store-$service" $goodToken
+        Write-Inside 'fake\store-keeps' ''
+        $run = Invoke-Launcher @('--token', 'remove', '--target', $service)
+        Report 'tokenMode' "remove, ${service}: a store that keeps the token is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
+    }
+    New-WorkingFolder
+    Write-OldTokensFile $oldFileToken $false
+    $heldOpen = [IO.File]::Open((Join-Path $folder $oldTokensFile), 'Open', 'Read', 'Read')
+    try { $run = Invoke-Launcher @('--token', 'remove', '--target', 'netlify') } finally { $heldOpen.Dispose() }
+    Report 'tokenMode' 'remove, netlify: an old tokens file another program holds is not called empty' ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
+
+    # The old Netlify place: passed over beside a live marker, and in a course
+    # that is gone. The website it names answers no.
+    foreach ($hasALiveOne in @($true, $false)) {
+        New-WorkingFolder
+        $site = [string]$rules.check.routes.'netlifySite:{id}'
+        $answers = @{ $netlifyUser = $netlifyYes; $site.Replace('{id}', 'old-place-site') = @{ status = 404; body = '{"code":404,"message":"Not Found"}' } }
+        $name = 'an old marker a removed course left behind is not tried'; $asked = 1
+        Write-OldPlaceMarker 'ICS3U/4' 'old-place-site'
+        if ($hasALiveOne) {
+            $name = 'an old marker beside a live one is not tried'; $asked = 2
+            Write-Marker 'netlify' 'ICS3U/4' 'live-site'
+            $answers[$site.Replace('{id}', 'live-site')] = @{ status = 200; body = '{"id":"live-site"}' }
+        } else { [IO.Directory]::Delete((Join-Path $folder 'courses\ICS3U'), $true) }
+        Set-Answers $answers
+        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'save', '--target', 'netlify') $goodToken) ([pscustomobject]@{ saved = $true; answer = 'accepted'; endsOn = $null; problem = $null })
+        if (-not $wrong -and @(Get-Requests).Count -ne $asked) { $wrong = "made $(@(Get-Requests).Count) requests" }
+        Report 'oldMarkerPlace' $name (-not $wrong) $wrong
+    }
+
     # The end-date line, from the saved token's own check.
     foreach ($row in @(
         @{ name = 'a saved token with an end date'; answer = @{ status = 200; body = '{"result":{"status":"active","expires_on":"2027-07-01T00:00:00Z"},"success":true}' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z' },
@@ -474,6 +507,13 @@ try {
             Report 'partWay' "$service, a token was saved and refused: $wasSaved" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
         }
     }
+
+    New-WorkingFolder
+    Set-Answers @{ $cloudflareVerify = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' } }
+    Write-Inside 'fake\store-cloudflare' $goodToken
+    $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' '' @([string]$rules.partWay.flag)
+    $said = $run.Out.Replace("`r`n", "`n")
+    Report 'partWay' 'cloudflare, no Account ID anywhere' ($run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', 'Cloudflare Account ID') + "`n" + $rules.partWay.lines[1] + "`n") -and -not $said.Contains($goodToken)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
     # A token typed where an argument goes is not repeated back.
     New-WorkingFolder

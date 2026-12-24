@@ -21,7 +21,7 @@ Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; e
 1. Build x64, then `test_deploy_tokens.ps1` through `DeployTokenLauncherContractTests` (the first run in VM A passed 300 s; the limit is 600 s now, still not measured).
 2. New classes: `DeployTokenPanelTests`, `DeployAccountWordingContractTests`, `DeployTokenWordingContractTests`, `DeployAccountNeedContractTests`.
 3. Changed or touched: `PublishingDestinationsContractTests`, `HeadlessCloudflareDeployTests`, `MultiDestinationDeployRunnerTests`, `CloudflareAccountInSettingsTests`, `DeployFolderTests`, `ClassesDatedLaterAtDeployTests`, `ContractTests`, `RefusedEntryTests`, `AssistantReadsSettingsAtTheCallTests`, `QuestionDialogScanTests`, `DialogTitleScanTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `UndoSettingsStepTests`, `ActivityTrailWiringTests`, `NamedGapLedger`'s own; and 3d-4's list in its note.
-4. Must-fail: `vm-tools/guest/3d-4-win-mustfail.json`, rows 1 to 28.
+4. Must-fail: `vm-tools/guest/3d-4-win-mustfail.json`, rows 1 to 36.
 5. The window, on a machine with **no saved token** (`--state-dir` does not move Credential Manager): `PublishingDestinationsUiTests`, `SettingsUiTests`. With no token saved, Settings makes no web request.
 6. By eye, light and dark: the token rows, the paste window with a refused token, the Remove question, the three banners, the ⓘ flyout, Narrator on the status line.
 7. How long Deploy is grey while the store is asked (two launches of PowerShell). Not measured.
@@ -35,7 +35,15 @@ Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; e
 
 `deploy.ps1` already does this. The one red case (2026-12-24) wrote the marker without its course's folder, which on the Mac the marker's own path makes; `test_deploy_tokens.ps1` now makes it.
 
+## After the review (W1 to W9, 2026-12-24)
+
+Fixed: a live marker beside an old one (W1); one launch of the launcher for each service the course uses, together, and a ring in Deploy from the press (W2); Remove shows it is under way and has the last word (W3); Remove looks before it says removed (W4); the banner test waits (W5); Return on Try Again (W6); an older night's record is passed over (W7); the paste window opens in its box (W9).
+
+For the clerk by eye, besides the list above: the ring in Deploy, on its own and with a preview showing; the paste window opened by mouse and by keyboard (the caret is in the box, Tab reaches the links, and after a refused token it is in the box again). Measure on the physical PC how long a press of Deploy waits.
+
 ## Set aside (not built)
+
+- **W8: PowerShell module logging would record the token.** Only where an administrator has turned that policy on, reasoned and not measured, and older than this piece: `New-Object ... AuthenticationHeaderValue('Bearer', $Token)` and `Invoke-RestMethod -Headers` in `Get-CloudflareAccountId` hand the token to a cmdlet as a parameter, which the policy writes to the event log. What would close it: `[System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $Token)`, and the accounts lookup through `Invoke-TokenCheck`.
 
 - A refusal learned in Settings is forgotten at a quit, so the Account row reads "connected" until Settings is opened or a deploy fails.
 - A custom address that cannot be one, written by hand, is still built into the pages.

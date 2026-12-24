@@ -78,9 +78,15 @@ public class PublishingDestinationsUiTests
     {
         using var app = new DrivenApp(ThreeCourses);
         app.SelectSection(CloudflareCode, 1);
-        var banner = app.Find("deployAccountNeedNotice", "the account banner");
-        string said = string.Join(" | ", DrivenApp.TextsUnder(banner));
-        Assert.Contains(EndToEnd.Contract("shared-rules.json")["deployTokens"]!["deployGreyed"]!["banners"]!["accountAndTokenMissing"]![0]!.ToString(), said);
+        // Until the token store has answered, the banner asks for the Account ID alone.
+        string title = EndToEnd.Contract("shared-rules.json")["deployTokens"]!["deployGreyed"]!["banners"]!["accountAndTokenMissing"]![0]!.ToString();
+        string said = "";
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            var banner = app.FindOrNull("deployAccountNeedNotice", TimeSpan.FromSeconds(1));
+            said = banner is null ? "nothing" : string.Join(" | ", DrivenApp.TextsUnder(banner));
+            return said.Contains(title);
+        }, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result, $"the banner never said \"{title}\"; it said {said}");
         Assert.False(app.Find("deployButton", "the Deploy button").IsEnabled);
 
         app.Find("deployAccountOpenSettings", "Open Settings…").AsButton().Invoke();

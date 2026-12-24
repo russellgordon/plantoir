@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Plantoir.Core.Scripting;
@@ -117,7 +118,8 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
 {
     private readonly object _gate = new();
     private SavedDeployTokens _tokens = SavedDeployTokens.Unknown;
-    private int _timesLearned;
+    private int _started;
+    private int _cloudflareIsFrom, _netlifyIsFrom;
 
     /// <summary>
     /// The app's own. Asks nobody until <see cref="AskTheRealLauncher"/>, which
@@ -136,34 +138,48 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     /// <summary>What is known changed, or Settings gave an answer. On whichever thread learned it; a window carries it to its own.</summary>
     public event Action? Changed;
 
+    /// <summary>The services these destinations need a token for: none for a folder.</summary>
+    public static IReadOnlyList<DeployTokenDestination> ServicesOf(IEnumerable<CourseConfiguration.DeployDestination> destinations) =>
+        destinations.Where(destination => destination.Type != "local_folder")
+            .Select(destination => destination.Type == "cloudflare_pages" ? DeployTokenDestination.Cloudflare : DeployTokenDestination.Netlify)
+            .Distinct().ToList();
+
     /// <summary>
-    /// Asks the token store about both tokens. An answer that Settings gave
-    /// meanwhile stays: a reading begun before a token was changed there never
-    /// lands on top of the change.
+    /// Asks the token store about <paramref name="services"/> (both when none
+    /// are named), all at once: each is a program to start. An answer is kept
+    /// only while nothing asked or learned later has been: a reading begun
+    /// before a token was changed in Settings never lands on top of the change,
+    /// nor a slow reading on a newer one.
     /// </summary>
-    public async Task ReadAsync(string folder)
+    public Task ReadAsync(string folder, IReadOnlyList<DeployTokenDestination>? services = null) =>
+        Task.WhenAll((services ?? [DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify]).Select(service => ReadOneAsync(folder, service)));
+
+    private async Task ReadOneAsync(string folder, DeployTokenDestination destination)
     {
-        foreach (var destination in new[] { DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify })
-        {
-            int before;
-            lock (_gate) before = _timesLearned;
-            if (await launcher(folder, DeployTokenLauncher.Arguments("saved", destination, "")).ConfigureAwait(false) is { } answer)
-                Keep(answer, destination, onlyIfLearned: before);
-        }
+        int from;
+        lock (_gate) from = ++_started;
+        if (await launcher(folder, DeployTokenLauncher.Arguments("saved", destination, "")).ConfigureAwait(false) is { } answer)
+            Keep(answer, destination, from, isFromSettings: false);
     }
 
     /// <summary>Takes an answer the Settings pane got.</summary>
-    public void Learn(DeployTokenAnswer answer, DeployTokenDestination destination) => Keep(answer, destination, onlyIfLearned: null);
+    public void Learn(DeployTokenAnswer answer, DeployTokenDestination destination)
+    {
+        int from;
+        lock (_gate) from = ++_started;
+        Keep(answer, destination, from, isFromSettings: true);
+    }
 
-    private void Keep(DeployTokenAnswer answer, DeployTokenDestination destination, int? onlyIfLearned)
+    private void Keep(DeployTokenAnswer answer, DeployTokenDestination destination, int from, bool isFromSettings)
     {
         lock (_gate)
         {
-            if (onlyIfLearned is { } expected) { if (expected != _timesLearned) return; }
-            else _timesLearned++;
+            ref int keptIsFrom = ref (destination == DeployTokenDestination.Cloudflare ? ref _cloudflareIsFrom : ref _netlifyIsFrom);
+            if (from < keptIsFrom) return;
+            keptIsFrom = from;
             var now = _tokens.With(destination, StateAfter(answer, _tokens.StateOf(destination)));
             // Settings' answers are always told: an end date may be new.
-            if (now == _tokens && onlyIfLearned is not null) return;
+            if (now == _tokens && !isFromSettings) return;
             _tokens = now;
         }
         Changed?.Invoke();

@@ -91,6 +91,43 @@ public sealed class DeployTokenPanelTests : IDisposable
         Assert.Equal(State.Saved, states.Tokens.Cloudflare);
     }
 
+    /// <summary>One program is started for each service the course uses, all at once, and none for a folder.</summary>
+    [Fact]
+    public async Task OnlyTheServicesACourseUsesAreAskedAboutAndTogether()
+    {
+        var asked = new List<string>();
+        var late = new TaskCompletionSource<DeployTokenAnswer?>();
+        var states = new DeployTokenStates((_, arguments) => { asked.Add(arguments[^1]); return late.Task; });
+        static CourseConfiguration.DeployDestination To(string type) => new(type, "");
+
+        var reading = states.ReadAsync("F", DeployTokenStates.ServicesOf([To("cloudflare_pages"), To("local_folder"), To("netlify")]));
+        Assert.Equal(new[] { "cloudflare", "netlify" }, asked);   // both begun, neither answered
+        late.SetResult(Said(false, "notSaved"));
+        await reading;
+        Assert.Equal(new SavedDeployTokens(State.NotSaved, State.NotSaved), states.Tokens);
+
+        asked.Clear();
+        await states.ReadAsync("F", DeployTokenStates.ServicesOf([To("netlify")]));
+        Assert.Equal(new[] { "netlify" }, asked);
+        Assert.Empty(DeployTokenStates.ServicesOf([To("local_folder")]));
+    }
+
+    /// <summary>Two readings overlap and the older one answers last.</summary>
+    [Fact]
+    public async Task ASlowReadingNeverLandsOnANewerOne()
+    {
+        var answers = new Queue<TaskCompletionSource<DeployTokenAnswer?>>([new(), new()]);
+        var (older, newer) = (answers.First(), answers.Last());
+        var states = new DeployTokenStates((_, _) => answers.Dequeue().Task);
+        var first = states.ReadAsync("F", [DeployTokenDestination.Netlify]);
+        var second = states.ReadAsync("F", [DeployTokenDestination.Netlify]);
+        newer.SetResult(Said(false, "notSaved"));
+        await second;
+        older.SetResult(Said(true, DeployTokenAnswer.NotCheckedWord));
+        await first;
+        Assert.Equal(State.NotSaved, states.Tokens.Netlify);
+    }
+
     [Theory]
     [InlineData(true, "notChecked", State.Refused, State.Refused)]     // the store takes back no refusal
     [InlineData(true, "notChecked", State.NotSaved, State.Saved)]
@@ -257,6 +294,69 @@ public sealed class DeployTokenPanelTests : IDisposable
         Assert.Contains("removed the Cloudflare token", Trail());
     }
 
+    /// <summary>
+    /// While a token is being removed the row says a check is under way and
+    /// nothing can be pressed; a check begun before it, or asked for during it
+    /// (leaving a changed Account ID box), never says "Connected" after it.
+    /// </summary>
+    [Fact]
+    public async Task ARemovalUnderWayIsShownAndItsAnswerIsTheLastWord()
+    {
+        _states.Learn(Said(true, "accepted"), DeployTokenDestination.Cloudflare);
+        var check = new TaskCompletionSource<DeployTokenAnswer?>();
+        var removal = new TaskCompletionSource<DeployTokenAnswer?>();
+        var asked = new List<string>();
+        var panel = new DeployTokenPanel(DeployTokenDestination.Cloudflare, _own.Settings, _states, () => _folder,
+            (_, arguments, _) => { asked.Add(arguments[1]); return arguments[1] == "remove" ? removal.Task : check.Task; });
+        var checking = panel.CheckAsync();
+        var removing = panel.RemoveAsync();
+        Assert.Equal(DeployTokenPanel.StatusKind.Checking, panel.Status);
+        Assert.False(panel.CanRemove || panel.CanChange || panel.CanAdd);
+        await panel.CheckAsync();
+        Assert.Equal(new[] { "status", "remove" }, asked);
+
+        removal.SetResult(Said(false, "notSaved"));
+        await removing;
+        check.SetResult(Said(true, "accepted", endsOn: "2027-07-01T00:00:00Z"));
+        await checking;
+        Assert.True(panel.HasNoToken && panel.CanAdd);
+        Assert.Equal("", _own.Settings.CloudflareTokenEndsOn);
+        Assert.Equal(State.NotSaved, _states.Tokens.Cloudflare);
+    }
+
+    /// <summary>A removal the launcher does not confirm is not called one.</summary>
+    [Fact]
+    public async Task ARemovalThatGotNoAnswerKeepsTheTokenOnShow()
+    {
+        _states.Learn(Said(true, "accepted"), DeployTokenDestination.Cloudflare);
+        _answers.Enqueue(null);
+        var panel = Panel();
+        await panel.RemoveAsync();
+        Assert.True(panel.HasSavedToken && panel.CanRemove);
+        Assert.Equal(State.Saved, _states.Tokens.Cloudflare);
+        Assert.DoesNotContain("removed", Trail());
+    }
+
+    /// <summary>Try Again changes nothing and takes Enter; Use the New Token, which moves links, never does (#925).</summary>
+    [Theory]
+    [InlineData("sitesNotChecked", true)]
+    [InlineData("tokenCannotReachSites", false)]
+    public async Task OnlyTryAgainTakesEnter(string problem, bool takesEnter)
+    {
+        _answers.Enqueue(Said(false, "refused", problem, unreachable: ["ICS3U/1"], notChecked: ["ICS3U/1"]));
+        var panel = Panel();
+        Assert.False(panel.TheGoAheadChangesNothing);
+        panel.BeginChange();
+        await panel.SaveAsync(Paste);
+        Assert.Equal(takesEnter, panel.TheGoAheadChangesNothing);
+        Assert.Equal(takesEnter, panel.Question!.Action == DeployTokenWording.TryAgainButton);
+
+        string rows = View("DeployTokenRows.cs");
+        Assert.Contains("bool canTryAgain = _panel.TheGoAheadChangesNothing;", rows);
+        Assert.Contains("if (canTryAgain) DialogButtons.GoAheadChangesNothing(dialog);", rows);
+        Assert.Matches(@"GoAheadChangesNothing\(ContentDialog dialog\)\s*\{\s*AskedWithNoDefault\.Remove\(dialog\);\s*dialog\.DefaultButton = ContentDialogButton\.Primary;", View("DialogButtons.cs"));
+    }
+
     // ---- What the views do, read from the source ------------------------------
 
     private static string View(string file) => File.ReadAllText(Path.Combine(
@@ -273,6 +373,30 @@ public sealed class DeployTokenPanelTests : IDisposable
         int claim = source.IndexOf("run.Runner.ClaimConsole()", start, StringComparison.Ordinal);
         Assert.True(start > 0 && read > start && free > read && claim > free, $"{start} {read} {free} {claim}");
         Assert.DoesNotContain("ReadTheTokenStoreAsync", source[free..claim]);
+    }
+
+    /// <summary>A press is seen at once: the ring takes the icon's place on Deploy before the store is asked.</summary>
+    [Fact]
+    public void APressOfDeployShowsAtOnceThatItWasHeard()
+    {
+        string source = View("SectionDetailView.xaml.cs");
+        Assert.Matches(@"_isReadingTheTokens = true;\s*RefreshChrome\(\);\s*try \{ await ReadTheTokenStoreAsync\(\); \}", source);
+        Assert.Contains("DeployRing.IsActive = _isReadingTheTokens;", source);
+        Assert.Contains("DeployRing.Visibility = _isReadingTheTokens ? Visibility.Visible : Visibility.Collapsed;", source);
+        Assert.Contains("x:Name=\"DeployRing\"", View("SectionDetailView.xaml"));
+    }
+
+    /// <summary>The paste window's keyboard starts in the token box, and no link can take it while a token is checked.</summary>
+    [Fact]
+    public void ThePasteWindowsKeyboardStartsInTheTokenBox()
+    {
+        string rows = View("DeployTokenRows.cs");
+        Assert.Contains("await ShowWithTheFirstFocusInAsync(dialog, box);", rows);
+        Assert.Contains("args.TrySetNewFocusedElement(box)", rows);
+        Assert.Contains("foreach (HyperlinkButton link in links) link.IsEnabled = !saving;", rows);
+        Assert.Contains("else box.Focus(FocusState.Programmatic);", rows);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rows, @"FocusManager\.\w+ \+=").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rows, @"FocusManager\.\w+ -=").Count);
     }
 
     /// <summary>A missing account opens nothing: its refusal is returned before the dialog a folder's has.</summary>

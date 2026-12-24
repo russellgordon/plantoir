@@ -101,7 +101,11 @@
                         AutomationProperties.Name="Deploy"
                         AutomationProperties.AutomationId="deployButton">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE724;" FontSize="14" />
+                        <FontIcon x:Name="DeployIcon" Glyph="&#xE724;" FontSize="14" />
+                        <ProgressRing x:Name="DeployRing" Width="14" Height="14" MinWidth="14" MinHeight="14"
+                                      IsActive="False" Visibility="Collapsed"
+                                      AutomationProperties.Name="Preparing to deploy…"
+                                      AutomationProperties.AutomationId="deployPreparing" />
                         <TextBlock Text="Deploy" />
                     </StackPanel>
                 </Button>

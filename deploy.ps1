@@ -896,6 +896,12 @@ function Invoke-TokenMode([string[]]$Arguments) {
       # The account entry stays: the Account ID belongs to Settings.
       Remove-CfTokenInCredMan
     }
+    # Looked at, not taken for granted: Credential Manager may refuse, and the
+    # old tokens file may be held by another program. No answer then, which the
+    # app says as such.
+    $isLeft = (Get-StoredTokenPresence $service) -ne 0
+    if (-not $isLeft -and $service -eq 'netlify' -and (Get-OldTokensFileToken)) { $isLeft = $true }
+    if ($isLeft) { Write-Host "The token could not be removed."; exit 1 }
     Write-TokenAnswer $false 'notSaved'
     exit 0
   }

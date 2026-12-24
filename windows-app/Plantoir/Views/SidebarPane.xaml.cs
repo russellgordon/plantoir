@@ -1542,8 +1542,8 @@ public sealed partial class SidebarPane : UserControl
         // Schedule greys when it answers that a token is missing.
         void RecheckWhenATokenChanges() => DispatcherQueue.TryEnqueue(Recheck);
         DeployTokenStates.Shared.Changed += RecheckWhenATokenChanges;
-        if (askedIn is not null && course.Configuration.AllDeployDestinations.Any(destination => destination.Type != "local_folder"))
-            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(askedIn));
+        if (askedIn is not null && DeployTokenStates.ServicesOf(course.Configuration.AllDeployDestinations) is { Count: > 0 } services)
+            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(askedIn, services));
 
         ContentDialogResult? answer;
         try { answer = await ShowDialogSafelyAsync(dialog); }

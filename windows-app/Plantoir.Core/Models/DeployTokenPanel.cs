@@ -32,6 +32,7 @@ public sealed class DeployTokenPanel(
     private int _questionCount;
     private bool _questionWasUnchecked;
     private bool _hadATokenBefore;
+    private bool _isRemoving;
 
     /// <summary>Something the pane draws has changed.</summary>
     public event Action? Changed;
@@ -60,6 +61,12 @@ public sealed class DeployTokenPanel(
     /// <summary>The question about the class websites the last save opened, or null.</summary>
     public FactsQuestion? Question { get; private set; }
 
+    /// <summary>
+    /// The question's go-ahead is Try Again, which changes nothing, so it takes
+    /// Enter (#925). The other question's would move students' links.
+    /// </summary>
+    public bool TheGoAheadChangesNothing => Question is not null && _questionWasUnchecked;
+
     /// <summary>What was pasted, for the box when it comes back after a question.</summary>
     public string PasteForTheBox => _paste;
 
@@ -79,12 +86,12 @@ public sealed class DeployTokenPanel(
     /// <summary>Known to have no token: "None yet", and Add Token… only.</summary>
     public bool HasNoToken => KnownToBeSaved == false;
 
-    public bool CanRemove => HasSavedToken && Status != StatusKind.NoWorkingFolder;
+    public bool CanRemove => !_isRemoving && HasSavedToken && Status != StatusKind.NoWorkingFolder;
 
-    public bool CanAdd => Status != StatusKind.NoWorkingFolder;
+    public bool CanAdd => !_isRemoving && Status != StatusKind.NoWorkingFolder;
 
     /// <summary>Not without a working folder, nor while nobody yet knows whether there is one to change.</summary>
-    public bool CanChange => Status != StatusKind.NoWorkingFolder && (KnownToBeSaved is not null || Status != StatusKind.Checking);
+    public bool CanChange => !_isRemoving && Status != StatusKind.NoWorkingFolder && (KnownToBeSaved is not null || Status != StatusKind.Checking);
 
     /// <summary>Whether the status line says anything the row above it does not.</summary>
     public bool ShowsTheStatusLine => Status switch
@@ -118,10 +125,12 @@ public sealed class DeployTokenPanel(
 
     /// <summary>
     /// Asks the service about the saved token; never clears it. An answer that
-    /// comes after a later check, or after a token was saved or removed, is not kept.
+    /// comes after a later check, or after a token was saved or removed, is not
+    /// kept. Asks nobody while a token is being removed: that says what is left.
     /// </summary>
     public async Task CheckAsync()
     {
+        if (_isRemoving) return;
         int turn = ++_turn;
         if (workingFolder() is not { } folder)
         {
@@ -237,17 +246,23 @@ public sealed class DeployTokenPanel(
     }
 
     /// <summary>Removes the saved token, after the teacher said yes.</summary>
+    /// <remarks>Its answer always counts: no check starts while it runs, and one begun before it is dropped.</remarks>
     public async Task RemoveAsync()
     {
-        int turn = ++_turn;
+        if (_isRemoving) return;
+        _turn++;
         if (workingFolder() is not { } folder)
         {
             HasNoFolder();
             return;
         }
-        var answer = await launcher(folder, DeployTokenLauncher.Arguments("remove", destination, ""), null) ?? DeployTokenAnswer.NotAnswered;
+        _isRemoving = true;
+        Status = StatusKind.Checking;
+        Changed?.Invoke();
+        DeployTokenAnswer answer;
+        try { answer = await launcher(folder, DeployTokenLauncher.Arguments("remove", destination, ""), null) ?? DeployTokenAnswer.NotAnswered; }
+        finally { _isRemoving = false; }
         if (answer.Answer == "notSaved") Note(ActivityTrail.Event.DeployTokenRemovedInSettings, "removed", 0);
-        if (turn != _turn) return;
         Answered(answer);
         Changed?.Invoke();
     }

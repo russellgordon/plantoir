@@ -9934,7 +9934,12 @@ the deploy's own dialog.
   opens, before and after a deploy and as Schedule Deploy opens. A state that
   is not known greys nothing.
 - **Deploy reads the store before its first "is the course free?"**, so nothing
-  waits between that answer and its claim. `plantoir-mcp` is a program of its
+  waits between that answer and its claim. It asks about the services the
+  course uses, together, since each starts PowerShell, and a ring takes the
+  icon's place in the button meanwhile. An answer to an older question never
+  replaces a newer one. The end date is kept with when it was read
+  (`AppSettings.CloudflareTokenEndReadAt`), so a night's record opened late
+  does not take away a newer token's date. `plantoir-mcp` is a program of its
   own and reads the store itself.
 - **Nothing pops up for an account.** Deploy is greyed and an `InfoBar` says
   what is needed, with Open Settings…. A folder's refusal keeps its dialog.

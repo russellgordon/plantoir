@@ -71,6 +71,13 @@ public sealed class AppSettings
     public string CloudflareTokenEndsOn { get; set; } = "";
 
     /// <summary>
+    /// When <see cref="CloudflareTokenEndsOn"/> was read, in UTC; null before
+    /// any check. A deploy that ran by itself is heard of only when its section
+    /// is opened, so its record may be older than a token added since.
+    /// </summary>
+    public DateTime? CloudflareTokenEndReadAt { get; set; }
+
+    /// <summary>
     /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
     /// Deploying, or set by an Undo or a Redo), on the thread that changed it,
     /// so every read-only display (a course's Deploying section, the new-course

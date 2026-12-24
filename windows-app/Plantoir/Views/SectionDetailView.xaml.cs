@@ -534,8 +534,8 @@ public sealed partial class SectionDetailView : UserControl
     private async Task ReadTheTokenStoreAsync()
     {
         if (_window.Workspace.WorkspacePath is not { } folder) return;
-        if (_course.Configuration.SavedDeployDestinations.All(destination => destination.Type == "local_folder")) return;
-        await DeployTokenStates.Shared.ReadAsync(folder);
+        if (DeployTokenStates.ServicesOf(_course.Configuration.SavedDeployDestinations) is { Count: > 0 } services)
+            await DeployTokenStates.Shared.ReadAsync(folder, services);
     }
 
     /// <summary>The three banners a deploy's account and address have.</summary>
@@ -832,6 +832,10 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
+        // A press is seen at once: asking the token store starts a program.
+        DeployRing.IsActive = _isReadingTheTokens;
+        DeployRing.Visibility = _isReadingTheTokens ? Visibility.Visible : Visibility.Collapsed;
+        DeployIcon.Visibility = _isReadingTheTokens ? Visibility.Collapsed : Visibility.Visible;
         var accountNeed = AccountNeedOf(_course, _window.Workspace.Settings);
         ShowWhatADeployNeeds(accountNeed);
         var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, building, notReady, renaming, copying || undoing, _course.Code, held,
@@ -3370,7 +3374,7 @@ public sealed partial class SectionDetailView : UserControl
             run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>());
             // A token turned away while the deploy ran is gone from the store:
             // read again, not waited for, so the banner follows.
-            _ = DeployTokenStates.Shared.ReadAsync(workspacePath);
+            _ = DeployTokenStates.Shared.ReadAsync(workspacePath, DeployTokenStates.ServicesOf(destinations));
         }
         catch (Exception ex)
         {

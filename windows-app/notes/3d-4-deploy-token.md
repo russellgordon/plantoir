@@ -28,7 +28,6 @@ The Mac branch moved to 8e27e2286 (3d-3) while this was written. **Not here, owe
 ## Set aside (not built)
 
 - A deploy an outside assistant starts (`plantoir-mcp`) does not teach the app the end date: a second program would be writing the app's settings file. The next check or deploy in the app does.
-- A Cloudflare token Cloudflare calls expired or turned off, pasted at a deploy in a terminal, is saved, as on the Mac.
 - An old tokens file that is not valid JSON.
 - `deployCases`' unit-plans row is skipped by name: `deploy.ps1` shares no unit plans.
 

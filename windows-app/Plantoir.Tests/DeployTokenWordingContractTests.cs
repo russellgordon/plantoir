@@ -185,11 +185,27 @@ public class DeployTokenWordingContractTests : IDisposable
         Assert.Equal("", AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
         Assert.Single(TrailLines());
 
+        settings.CloudflareTokenEndReadAt = null;   // nothing newer is known
         DeployTokenEndReport.Keep(date, DeployTokenEndSource.ScheduledDeploy, settings, new DateTime(2026, 3, 4, 5, 6, 7));
         DeployTokenEndReport.Keep(new DeployTokenEndReport(null, false), DeployTokenEndSource.Settings, settings);
         Assert.Equal(3, TrailLines().Length);
         Assert.StartsWith("2026-03-04 05:06:07", TrailLines()[1]);
         Assert.EndsWith("The Cloudflare token has no end date, as Settings ▸ Deploying read it", TrailLines()[2]);
+    }
+
+    /// <summary>
+    /// A deploy in the night cleared a refused token; the teacher added a new
+    /// one in Settings, and only then opened the section that reads the record.
+    /// </summary>
+    [Theory]
+    [InlineData(-60, "2027-07-01T00:00:00Z")]
+    [InlineData(60, "")]
+    public void ANightsRecordNeverTakesAwayANewerTokensDate(int minutes, string kept)
+    {
+        var settings = new AppSettings();
+        DeployTokenEndReport.Keep(new DeployTokenEndReport("2027-07-01T00:00:00Z", false), DeployTokenEndSource.Settings, settings);
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(null, true), DeployTokenEndSource.ScheduledDeploy, AppSettings.Load(_settingsPath), DateTime.Now.AddMinutes(minutes));
+        Assert.Equal(kept, AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
     }
 
     /// <summary>Both of the app's readers keep it: the console of a deploy it runs, and the record of one that ran by itself.</summary>

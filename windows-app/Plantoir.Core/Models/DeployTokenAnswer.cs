@@ -162,15 +162,21 @@ public sealed record DeployTokenEndReport(string? EndsOn, bool Cleared)
     /// Keeps a report in the app's settings, and writes one trail line when
     /// the kept date CHANGES, dated <paramref name="moment"/> when given. A
     /// cleared token takes its date with it and writes no line. Never the
-    /// token. Called on the thread the app changes its settings on.
+    /// token. A report older than the one kept is passed over: a night's record
+    /// says nothing of a token added since. Called on the thread the app
+    /// changes its settings on.
     /// </summary>
     public static void Keep(DeployTokenEndReport said, DeployTokenEndSource source, AppSettings settings, DateTime? moment = null)
     {
         string kept = said.Cleared ? "" : said.EndsOn ?? "";
-        if (settings.CloudflareTokenEndsOn == kept) return;
+        DateTime readAt = (moment ?? DateTime.Now).ToUniversalTime();
+        // A file's own time may be up to two seconds coarse.
+        if (moment is not null && settings.CloudflareTokenEndReadAt is { } known && readAt.AddSeconds(2) < known.ToUniversalTime()) return;
+        bool isTheSame = settings.CloudflareTokenEndsOn == kept;
         settings.CloudflareTokenEndsOn = kept;
+        settings.CloudflareTokenEndReadAt = readAt;
         settings.Save();
-        if (said.Cleared) return;
+        if (isTheSame || said.Cleared) return;
         ActivityTrail.Note(ActivityTrail.Event.CloudflareTokenEndDateLearned, TrailLine(said.EndsOn, source), moment: moment);
     }
 
