@@ -29,14 +29,16 @@ WRITTEN, NOT BUILT: no machine. Started 2026-12-24 03:25, hard stop 06:45. From 
 
 Not copied from the Mac, on purpose: its button order. The Mac's three faults this piece did not copy (a dead end for a course gone from the disk, "Other" for a renamed group, an ordinary new course after Replace) are mended there (`1002-e`, b30480479).
 
-At the merge into int/69 (2026-12-24; written, not built): the contract's new words for `question.rule` and `twoAtOnce` were met. The shelf and the folder names are read from the disk at each press; "that very folder" is its volume and file ID, carried in the question and the answer; the window that asked says `notTheCourseInTheWay` before anything is made. Tests: `ACourseThatArrivedSinceIsAskedAbout`, `AnotherCourseUnderTheSameNameIsNotReplaced`, `AtThePressACourseThatIsNotInTheWayIsSaidSo` (`ReferenceNameTakenTests`). Rows 14 to 16 and 20 follow the code, 24 and 25 are new.
+At the merge into int/69 (2026-12-24; written, not built): the contract's new words for `question.rule` and `twoAtOnce` were met. The shelf and the folder names are read from the disk at each press; "that very folder" is its volume and file ID, carried in the question and the answer; the window that asked says `notTheCourseInTheWay` before anything is made. Tests: `ACourseThatArrivedSinceIsAskedAbout`, `AnotherCourseUnderTheSameNameIsNotReplaced`, `AtThePressACourseThatIsNotInTheWayIsSaidSo` (`ReferenceNameTakenTests`). Rows 14 to 16 and 20 follow the code, 24 to 28 are new.
+
+The review of b4ff7a047 (`vm-tools/briefs/2026-12-24-review-826-win.md`): M1 is the paragraph above, and the act asks for the very folder again before the backup and before the swap (`ACourseSwappedWhileTheNewOneIsBeingMadeIsNotReplaced`; one press in `KeepACopyAsksAndEachAnswerIsCarriedOut`). L1 `AStopDuringTheBackupReplacesNothing` (the Mac owes the same); L2 `FinishTakeOuts`, off the window's thread; L4 the shelf read off it at a press, and never while typing; L5 the source test and the window press; L6 `ASwapTheUndoListRefusesSaysWhy`; L7 a failure is said although the window has changed folder. Not done: L3 (how long a held file is waited for), with the owner's question.
 
 ## For the clerk
 
 1. Build `Plantoir.Core`, `Plantoir`, `plantoir-mcp`, `Plantoir.Tests` and `Plantoir.UiTests`.
 2. Classes: `ReferenceNameTakenTests` (new), `ReferenceCreationTests`, `ReferenceReplacerTests`, `ReferenceShelfTests`, `ReferenceCopierTests`, `ReferenceImportTests`, `ReferenceZipSourceTests`, `ReferenceCopyNumberTests`, `ReferenceCourseTests`, `UndoReplacementPairCasesTests`, `RefusedForAnotherChangeTests`, `ContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `BackupOccasionTests`, `UndoHeldByZipTests`, `UndoRemoveCourseStepTests`, `UndoCourseListingTests`, `DateTextTests`, `ConfirmationFolderGuardTests`, `QuestionDialogScanTests`, `DialogTitleScanTests`, `RefusedEntryTests`, `UndoWriterScanTests`, and every `Undo*` class once.
 3. Window tests, `PLANTOIR_UI_TESTS=1`: `ReferenceNameTakenUiTests` (new, three), `ReferenceCourseUiTests`, `NewReferenceCourseUiTests`, `ImportForReferenceUiTests`.
-4. Rows 1 to 25: `vm-tools/guest/826-win-mustfail.json`.
+4. Rows 1 to 28: `vm-tools/guest/826-win-mustfail.json`.
 5. Never seen run: `Directory.Move` and `MoveFileEx` of a folder whose files carry the DENY entries; names outside ASCII in a zip .NET wrote; a zip cut to 300 bytes; the wizard shown again after it has hidden itself.
 6. One picture of the question, by `plantoir-shot.sh` or the Windows equivalent for one window. Nobody has seen it drawn.
 
@@ -46,4 +48,3 @@ At the merge into int/69 (2026-12-24; written, not built): the contract's new wo
 - A page whose name is not whole Unicode text cannot be matched in a zip, so its course is not replaced.
 - Another window lands a course of the same code between the question and the arrival: two courses can both read "ICS3U 2", in different folders.
 - With no school year the title reads "…in Reference Courses for Other." (the contract's words).
-- Stop in the import's progress dialog does nothing once the old course is being backed up.

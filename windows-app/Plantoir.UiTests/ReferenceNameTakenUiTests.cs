@@ -175,6 +175,17 @@ public class ReferenceNameTakenUiTests
         app.Find("PrimaryButton", "Keep a Copy").AsButton().Invoke();
     }
 
+    /// <summary>Once the question is up, the reference course is moved out of the working folder and one like it written at its place; then <paramref name="answer"/>.</summary>
+    private static void SwapTheOldOneForAnother(DrivenApp app, Action answer)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        string place = Path.Combine(CoursesOf(app), Old);
+        ReferenceLock.Clear(place);
+        Directory.Move(place, Path.Combine(app.WorkspacePath, "moved-away"));
+        WriteCourses(CoursesOf(app));
+        answer();
+    }
+
     [UiFact]
     public void KeepACopyAsksAndEachAnswerIsCarriedOut()
     {
@@ -186,6 +197,14 @@ public class ReferenceNameTakenUiTests
         Assert.Equal(2, CoursesHere(app));
 
         PressKeepACopy(app);   // the dialog came back
+        // Another folder of the same name, put there while the question is up: Replace makes nothing, and the dialog says so with its button live.
+        SwapTheOldOneForAnother(app, () => Answer(app, "PrimaryButton", "ICS3U 2"));
+        Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.NotTheCourseInTheWay(Old)),
+            "the dialog does not say the course is no longer in the way");
+        Assert.Equal(2, CoursesHere(app));
+        Assert.False(HasABackup(app));
+
+        PressKeepACopy(app);
         Answer(app, "SecondaryButton", "ICS3U 2");
         Assert.True(Becomes(() => TheOneNumbered(app, 2) is not null, seconds: 60), "Keep Both made no ICS3U 2");
         Assert.True(Becomes(() => IsSelected(app, Path.GetFileName(TheOneNumbered(app, 2)!))), "ICS3U 2 is not selected on the shelf");

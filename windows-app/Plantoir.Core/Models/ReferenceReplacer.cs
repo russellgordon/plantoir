@@ -31,8 +31,8 @@ public static class ReferenceReplacer
 {
     // ---- Types ---------------------------------------------------------------------
 
-    /// <summary>What a door asks to be replaced: the old course's folder, where the new one came from as the trail says it, and the step's <c>madeBy</c> (<c>wizard</c> or <c>sheet</c>).</summary>
-    public sealed record Asked(string FolderName, string Source, string MadeBy = "sheet");
+    /// <summary>What a door asks to be replaced: the old course's folder, where the new one came from as the trail says it, and the step's <c>madeBy</c> (<c>wizard</c> or <c>sheet</c>). <paramref name="Folder"/> is the very folder the question was about, when it is known.</summary>
+    public sealed record Asked(string FolderName, string Source, string MadeBy = "sheet", VeryFolder? Folder = null);
 
     /// <summary>What was replaced: the folder, the code a teacher reads, its group and the old course's backup by file name.</summary>
     public sealed record Replaced(string FolderName, string ShownCode, string Group, string BackupFileName);
@@ -224,6 +224,9 @@ public static class ReferenceReplacer
         return null;
     }
 
+    private static NotReplaced NoLongerInTheWay(string folderName) =>
+        new("notTheCourseInTheWay", folderName, ReferenceReplaceWording.NotTheCourseInTheWay(folderName));
+
     private static NotReplaced NotOnTheShelf(string course) => new("notOnTheShelf", course, ReferenceReplaceWording.NotOnTheShelf(course));
 
     /// <summary>
@@ -289,13 +292,22 @@ public static class ReferenceReplacer
     /// (or, for <c>couldNotPutBackYet</c>, put back by the next reading), ONE
     /// trail line is written and <see cref="NotReplaced"/> thrown. The caller
     /// still owns the claim and gives it back afterwards.
+    /// <paramref name="stopWasAsked"/> is asked once more just before the swap,
+    /// the last moment at which nothing of the old course has been touched: a
+    /// stop then removes the staged course, keeps the backup, and throws
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    internal static Replaced Replace(Asked asked, string staging, string coursesDirectory, World world)
+    internal static Replaced Replace(Asked asked, string staging, string coursesDirectory, World world, Func<bool>? stopWasAsked = null)
     {
         string? group = null;
         try
         {
-            return ReplaceIt(asked, staging, coursesDirectory, world, ref group);
+            return ReplaceIt(asked, staging, coursesDirectory, world, stopWasAsked, ref group);
+        }
+        catch (OperationCanceledException)
+        {
+            world.RemoveTree(staging);
+            throw;   // the door says it was stopped
         }
         catch (UndoStepStoppedByATestException)
         {
@@ -318,13 +330,15 @@ public static class ReferenceReplacer
         internal string? Detail { get; } = detail;
     }
 
-    private static Replaced ReplaceIt(Asked asked, string staging, string coursesDirectory, World world, ref string? group)
+    private static Replaced ReplaceIt(Asked asked, string staging, string coursesDirectory, World world, Func<bool>? stopWasAsked, ref string? group)
     {
         string folderName = asked.FolderName;
         string workingFolder = WorkingFolderOf(coursesDirectory);
         string place = Path.Combine(coursesDirectory, folderName);
 
         // 1. Only a reference course, only one nobody is using.
+        // First of all the very one the question was about: the wizard's setup takes minutes, and it may have gone or been swapped since.
+        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(folderName));
         if (CourseOnTheShelf(folderName, coursesDirectory) is not { } old) throw new GivenUp(NotOnTheShelf(folderName));
         string course = ReferenceCourse.ShownCode(old);
         group = GroupLabelOf(old, coursesDirectory);
@@ -356,7 +370,9 @@ public static class ReferenceReplacer
         }
 
         // 4. Asked again: the backup can take a minute.
+        if (asked.Folder is not null && VeryFolderAt(place) != asked.Folder) throw new GivenUp(NoLongerInTheWay(folderName));
         if (Refusal(folderName, coursesDirectory, world, countingCopies: false, knownAs: course) is { } since) throw new GivenUp(since);
+        if (stopWasAsked?.Invoke() == true) throw new OperationCanceledException();
 
         // 5. The two swapped as one step.
         SwapAsOneStep(asked, place, staging, backup, workingFolder, course, world);
@@ -592,15 +608,6 @@ public static class ReferenceReplacer
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return outcomes; }
         foreach (string name in children)
         {
-            if (IsAFinishedTakeOut(name))
-            {
-                // Taken out by a step that was made, its delete cut short: the
-                // rest of the delete, with nothing to tell (the mac's own).
-                string gone = Path.Combine(coursesDirectory, name);
-                UndoSwap.LiftTheLockInside(gone);
-                UndoLinks.RemoveFolder(gone);
-                continue;
-            }
             if (!name.StartsWith(AsidePrefix, StringComparison.Ordinal) || name.Length == AsidePrefix.Length) continue;
             string folderName = name[AsidePrefix.Length..];
             if (ReferenceStaging.IsClaimedInThisApp(coursesDirectory, folderName)
@@ -619,6 +626,29 @@ public static class ReferenceReplacer
             if (ReferenceStaging.Remove(aside)) outcomes.Add(new SweepOutcome(SweepKind.TidiedAway, folderName, backup));
         }
         return outcomes;
+    }
+
+    /// <summary>
+    /// The rest of each delete that was cut short, of a folder taken out by a
+    /// step that was made; there is nothing to tell (the mac's own). A whole
+    /// course can be left, so it runs off the window's thread, after the
+    /// courses are listed: nothing in the list waits for it.
+    /// </summary>
+    public static void FinishTakeOuts(string coursesDirectory)
+    {
+        List<string> finished;
+        try
+        {
+            finished = new DirectoryInfo(coursesDirectory).EnumerateDirectories("*", ReferenceLock.Unfiltered)
+                .Select(child => child.Name).Where(IsAFinishedTakeOut).ToList();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+        foreach (string name in finished)
+        {
+            string gone = Path.Combine(coursesDirectory, name);
+            UndoSwap.LiftTheLockInside(gone);
+            UndoLinks.RemoveFolder(gone);
+        }
     }
 
     /// <summary>Whether a folder is one the swap had finished with: its delete is all that is left (<see cref="UndoSwap.GonePath"/>).</summary>

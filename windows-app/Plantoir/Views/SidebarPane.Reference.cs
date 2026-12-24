@@ -342,7 +342,11 @@ public sealed partial class SidebarPane
     }
 
     /// <summary>The shelf when a door's button is pressed: the courses on disk then, not the ones this window last listed.</summary>
-    internal List<ReferenceCourse.Shelved> ShelfAtThePress() => ReferenceReplacer.ShelvedOnDisk(Workspace.CoursesDirectory(), Today);
+    internal static Task<List<ReferenceCourse.Shelved>> ShelfAtThePress(string coursesDirectory)
+    {
+        DateOnly today = Today;
+        return Task.Run(() => ReferenceReplacer.ShelvedOnDisk(coursesDirectory, today));
+    }
 
     /// <summary>
     /// The question the three doors onto the shelf ask when their own button
@@ -432,8 +436,9 @@ public sealed partial class SidebarPane
             SayWhyItWasNotReplaced(null);
 
             ReferenceReplacer.Answer? answer = null;
-            ReferenceCourse.TakenName? InTheWayNow() => ReferenceCourse.NameTaken(shown, ReferenceShelf.Place.ForYear(ChosenYear(picker)), ShelfAtThePress());
-            var taken = InTheWayNow();
+            async Task<ReferenceCourse.TakenName?> InTheWayNow() =>
+                ReferenceCourse.NameTaken(shown, ReferenceShelf.Place.ForYear(ChosenYear(picker)), await ShelfAtThePress(coursesDirectory));
+            var taken = await InTheWayNow();
             var question = taken is null ? null : await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
             if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (question is not null)
@@ -444,7 +449,7 @@ public sealed partial class SidebarPane
                 if (answer is ReferenceReplacer.Answer.Replace chosen)
                 {
                     // Before the copy is made, so nobody waits for one that would then be refused.
-                    var inTheWayNow = InTheWayNow();
+                    var inTheWayNow = await InTheWayNow();
                     string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world));
                     if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
                     if (refused is not null) { SayWhyItWasNotReplaced(refused); continue; }
@@ -479,7 +484,7 @@ public sealed partial class SidebarPane
         // progress arrived (found by ReferenceCourseUiTests, bundle 11).
         var progress = new Progress<ReferenceTreeCopier.Progress>(p => working.Report(p.Copied, p.Total));
         string coursesDirectory = Workspace.CoursesDirectory();
-        var shelf = ShelfAtThePress();
+        var shelf = await ShelfAtThePress(coursesDirectory);
         int? copyNumber = answer is ReferenceReplacer.Answer.KeepBoth
             ? ReferenceCourse.CopyNumberForAnArrival(shown, year, shelf) : null;
         ReferenceCopier.Made? made = null;
@@ -492,7 +497,12 @@ public sealed partial class SidebarPane
         catch (ReferenceCopier.NotMade notMade) { failure = notMade.Message; }
         finally { working.Dialog.Hide(); await showing; }
 
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return null;
+        if (TheFolderMovedUnderThisConfirmation(askedIn))
+        {
+            // The window is on another folder now, so the dialog does not come back to say it.
+            if (failure is not null) await ShowError("No copy was made", failure);
+            return null;
+        }
         Workspace.Reload();
         _window.ApplyState();
         if (made is not null) Workspace.Selection = new SidebarSelection.CourseItem(made.FolderName);
@@ -719,9 +729,10 @@ public sealed partial class SidebarPane
             Validate();
             if (!holdsOneCourse) break;   // a row of several keeps the shelf rule's sentence, and is never asked about
             var only = rows[0];
-            ReferenceCourse.TakenName? InTheWayNow() => ReferenceCourse.NameTaken(only.Course.CourseCode,
-                ReferenceShelf.Place.ForYear(ChosenYear(only.Year)), ShelfAtThePress(), rows.Count);
-            var taken = InTheWayNow();
+            async Task<ReferenceCourse.TakenName?> InTheWayNow() => ReferenceCourse.NameTaken(only.Course.CourseCode,
+                ReferenceShelf.Place.ForYear(ChosenYear(only.Year)), await ShelfAtThePress(coursesDirectory), rows.Count);
+            var taken = await InTheWayNow();
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (taken is null) break;
             var question = await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
             if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
@@ -731,7 +742,7 @@ public sealed partial class SidebarPane
             if (answer is null) continue;   // Stop: the dialog again, every choice kept
             if (answer is not ReferenceReplacer.Answer.Replace replace) break;
             // Before the import starts, so nobody waits for one that would then be refused.
-            var inTheWayNow = InTheWayNow();
+            var inTheWayNow = await InTheWayNow();
             notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world));
             if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (notReplaced is null) break;
@@ -752,7 +763,7 @@ public sealed partial class SidebarPane
             working.Report(p.Copied, p.Total);
         });
         var existingCodes = ReferenceReplacer.FolderNamesOnDisk(coursesDirectory);
-        var shelf = ShelfAtThePress();
+        var shelf = await ShelfAtThePress(coursesDirectory);
         try
         {
             _zipIsBeingCopied = openedZip is not null;

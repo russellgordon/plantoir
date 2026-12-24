@@ -101,7 +101,8 @@ public static class ReferenceCopier
             try
             {
                 var (staged, addOns) = StageTheCopy(course, staging, schoolYear, copyNumber: null, progress, stop);
-                ReferenceReplacer.Replace(new ReferenceReplacer.Asked(replacing, $"a copy of {shownFrom}"), staging, coursesDirectory, world);
+                ReferenceReplacer.Replace(new ReferenceReplacer.Asked(replacing, $"a copy of {shownFrom}", Folder: answer.Folder), staging, coursesDirectory, world,
+                    () => stop.IsCancellationRequested);
                 var made = staged with { FolderName = replacing };
                 ActivityTrail.Note(ActivityTrail.Event.CourseKeptForReference, TrailLine(made, shownFrom, addOns));
                 return made;

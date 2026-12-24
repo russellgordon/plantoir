@@ -7020,7 +7020,9 @@ Replace. It takes the new course already staged and claimed.
   list and the shared store too. It is held while the replace runs, so nothing
   makes room by taking it.
 - **`ReferenceReplacer.SettleLeftovers` runs before the courses are listed**, so
-  a course it puts back is in the list. Windows never makes a
+  a course it puts back is in the list. Finishing a delete that was cut short
+  (`FinishTakeOuts`) can take a whole course's time, so it runs off the window's
+  thread, after the listing. Windows never makes a
   `.plantoir-replacing-<FOLDER>`; an older Plantoir on a Mac could have left one.
 - **The question is one dialog at three doors.** New Course, Import for
   Reference (a sheet of one course) and Keep a Copy for Reference say nothing of
@@ -7043,7 +7045,11 @@ Replace. It takes the new course already staged and claimed.
   (`RefusalAtThePress`), and each act asks again (`IsStillInTheWay`). The folder
   is known by its volume and file ID (`UndoFileIdentity.OfPlace`), as the mac
   knows it by its file number. Rejected: its name (another window's course has
-  the same one) and its dates (a copy can carry them).
+  the same one) and its dates (a copy can carry them). `ReferenceReplacer.Replace`
+  asks it once more before the backup and before the swap, since the wizard's
+  setup takes minutes; the mac's act asks the name alone there.
+- **Stop works until the swap.** `Replace` asks once more after the backup and its
+  checks, the last moment at which nothing of the old course has been touched.
 - **The import's summary names the group the question named**, a teacher's own
   name for the group with no school year included.
 

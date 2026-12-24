@@ -513,6 +513,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
                 var courses = Courses;
                 _ = Task.Run(() =>
                 {
+                    try { ReferenceReplacer.FinishTakeOuts(Workspace.CoursesDirectory(folder)); }
+                    catch (Exception error) { App.LogDiagnostic("reference replace take-outs: " + error.Message); }
                     try { ReferenceCourseUpkeep.BringUpToDate(folder, courses); }
                     catch (Exception error) { App.LogDiagnostic("reference upkeep: " + error.Message); }
                 });

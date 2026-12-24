@@ -54,6 +54,9 @@ public static class ReferenceCreation
         /// <summary>Whether it takes the place of the course already in <c>FolderName</c> (Replace, #826), rather than arriving in a folder of its own.</summary>
         public bool TakesAnothersPlace { get; init; }
 
+        /// <summary>The very folder it takes the place of, when that is known.</summary>
+        public ReferenceReplacer.VeryFolder? TakesThePlaceOf { get; init; }
+
         /// <summary>The number it is given when it is kept beside another of its code (Keep Both, #1002), or null.</summary>
         public int? CopyNumber { get; init; }
     }
@@ -202,7 +205,7 @@ public static class ReferenceCreation
         var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, ReferenceReplaceWording.AlreadyBeingReplaced(folderName));
         if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw Refused(code, folderName, claim.Reason ?? "");
         if (claim.Outcome != ReferenceStaging.Outcome.Claimed) throw Refused(code, folderName, Say("couldNotBeMade", code));
-        return WithItsSettings(new Prepared(folderName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup, TakesAnothersPlace = true }, configuration);
+        return WithItsSettings(new Prepared(folderName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup, TakesAnothersPlace = true, TakesThePlaceOf = answer.Folder }, configuration);
     }
 
     /// <summary>The settings written into the claimed folder; when they cannot be, the claim is given back and the course refused.</summary>
@@ -269,9 +272,13 @@ public static class ReferenceCreation
             {
                 try
                 {
-                    ReferenceReplacer.Replace(new ReferenceReplacer.Asked(prepared.FolderName, ReplacementSource, MadeBy: "wizard"),
+                    ReferenceReplacer.Replace(new ReferenceReplacer.Asked(prepared.FolderName, ReplacementSource, MadeBy: "wizard", Folder: prepared.TakesThePlaceOf),
                         prepared.Staging, prepared.CoursesDirectory,
-                        replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"));
+                        replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"), stopWasAsked);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw Refused(prepared.ShownCode, prepared.FolderName, Wording["stopped"]);
                 }
                 catch (ReferenceReplacer.NotReplaced not)
                 {

@@ -430,11 +430,11 @@ public static class ReferenceImport
         stop.ThrowIfCancellationRequested();
         ReferenceCopier.FinishTheCopy(staging);
         var staged = ReferenceCopier.MakeIntoAReferenceCourse(staging, request.SchoolYear, copyNumber);
-        if (request.Answer is ReferenceReplacer.Answer.Replace)
+        if (request.Answer is ReferenceReplacer.Answer.Replace replace)
         {
             stop.ThrowIfCancellationRequested();   // nothing of the old course is touched before here
-            var replaced = ReferenceReplacer.Replace(new ReferenceReplacer.Asked(folderName, $"a course imported from {sourceFolderName}"), staging, coursesDirectory,
-                replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"));
+            var replaced = ReferenceReplacer.Replace(new ReferenceReplacer.Asked(folderName, $"a course imported from {sourceFolderName}", Folder: replace.Folder), staging, coursesDirectory,
+                replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"), () => stop.IsCancellationRequested);
             return (staged with { FolderName = folderName }, survey.Bytes, replaced);
         }
         // Filed by its school year, in the same step as the course (#827).

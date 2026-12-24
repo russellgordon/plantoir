@@ -505,7 +505,11 @@ public sealed class ReferenceReplacerTests : IDisposable
         WriteCourse(gone, "# Old\n");
         ReferenceLock.Lock(gone);
         ReferenceReplacer.SettleLeftovers(Courses);
+        Assert.True(Directory.Exists(gone), "a whole course deleted before the courses are listed, with the window waiting");
+        ReferenceReplacer.FinishTakeOuts(Courses);
         Assert.False(Directory.Exists(gone));
+        string reload = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "ViewModels", "WorkspaceViewModel.cs"));
+        Assert.Matches(@"_ = Task\.Run\(\(\) =>\s*\{\s*try \{ ReferenceReplacer\.FinishTakeOuts\(", reload);
         Assert.DoesNotContain("replace", Trail());
     }
 }

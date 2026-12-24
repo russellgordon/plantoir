@@ -370,6 +370,99 @@ public sealed class ReferenceNameTakenTests : IDisposable
         AssertNothingChanged(door, answer, [TheOldOne], sentence);
     }
 
+    /// <summary>The wizard's setup takes minutes: a course swapped for another of its name meanwhile is not the one replaced.</summary>
+    [Fact]
+    public void ACourseSwappedWhileTheNewOneIsBeingMadeIsNotReplaced()
+    {
+        UndoForThisProcess list = List();
+        ReferenceReplacer.NameIsTaken asked = ReferenceReplacer.QuestionAbout(new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses)!;
+        var settings = new JObject { ["course_code"] = "ICS3U", ["num_sections"] = 1, ["section_numbers"] = new JArray(1) };
+        ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(settings, 2025, Courses, ["ICS3U", Old], [TheOldOne],
+            answer: new ReferenceReplacer.Answer.Replace(asked.FolderName, asked.Folder));
+        Directory.CreateDirectory(Path.Combine(prepared.Staging, "Concepts"));
+        File.WriteAllText(Path.Combine(prepared.Staging, "Concepts", "Loops.md"), "A loop repeats work.\n");
+
+        ReferenceLock.Clear(OldPlace);
+        Directory.Move(OldPlace, Path.Combine(_root, "moved-away"));
+        WriteCourse(OldPlace, "# Another\n", ", \"kept_for_reference\": true, \"reference_school_year\": 2025");
+
+        var refused = Assert.Throws<ReferenceCreation.NotMade>(() => ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false,
+            ReferenceCreation.PagesInstalledMarker, list, replaceWorld: World(list)));
+        Assert.Equal(Said("notTheCourseInTheWay", ("folder", Old)), refused.Message);
+        Assert.Equal("# Another\n", File.ReadAllText(OldPage));
+        Assert.Empty(Steps());
+        Assert.False(Directory.Exists(prepared.Staging));
+    }
+
+    /// <summary>Stop, or the wizard's Cancel, pressed while the old course is being backed up: nothing is replaced, and it is said as a stop.</summary>
+    [Theory]
+    [InlineData(Import)]
+    [InlineData(Wizard)]
+    public void AStopDuringTheBackupReplacesNothing(string door)
+    {
+        UndoForThisProcess list = List();
+        using var stop = new CancellationTokenSource();
+        var world = new ReferenceReplacer.World
+        {
+            ObsidianHoldsIt = _ => false,
+            Undo = list,
+            CheckTheBackUp = (backup, place) =>
+            {
+                ReferenceReplacer.BackupCheck check = ReferenceReplacer.CheckTheBackUp(backup, place);
+                stop.Cancel();
+                return check;
+            },
+        };
+        if (door == Import)
+        {
+            string source = Path.Combine(_root, "last-year");
+            WriteCourse(Path.Combine(source, "ICS3U"), "# New\n", "");
+            ReferenceImport.FoundCourse found = Assert.Single(ReferenceImport.CoursesIn(source, new DateOnly(2026, 9, 20)));
+            ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(found, 2025, ReplaceIt)],
+                Courses, ["ICS3U", Old], [TheOldOne], "last-year", null, stop.Token, list, replaceWorld: world));
+            Assert.True(outcome.WasStopped);
+            Assert.Null(outcome.Made);
+        }
+        else
+        {
+            var settings = new JObject { ["course_code"] = "ICS3U", ["num_sections"] = 1, ["section_numbers"] = new JArray(1) };
+            ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(settings, 2025, Courses, ["ICS3U", Old], [TheOldOne], answer: ReplaceIt);
+            Directory.CreateDirectory(Path.Combine(prepared.Staging, "Concepts"));
+            File.WriteAllText(Path.Combine(prepared.Staging, "Concepts", "Loops.md"), "A loop repeats work.\n");
+            var refused = Assert.Throws<ReferenceCreation.NotMade>(() => ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false,
+                ReferenceCreation.PagesInstalledMarker, list, stopWasAsked: () => stop.IsCancellationRequested, replaceWorld: world));
+            Assert.Equal(ReferenceCreation.Wording["stopped"], refused.Message);
+        }
+        Assert.True(stop.IsCancellationRequested);
+        Assert.Equal("# Old\n", File.ReadAllText(OldPage));
+        Assert.Equal(new[] { "ICS3U", Old, "_backups" }, FoldersHere());
+        Assert.Empty(Steps());
+    }
+
+    /// <summary>The Undo list held by another change, and a step that could not put back: each says its own sentence.</summary>
+    [Theory]
+    [InlineData("listIsBusy")]
+    [InlineData("aStepLeftPartWay")]
+    [InlineData("couldNotPutBackYet")]
+    public void ASwapTheUndoListRefusesSaysWhy(string what)
+    {
+        var world = new ReferenceReplacer.World
+        {
+            ObsidianHoldsIt = _ => false,
+            Undo = List(),
+            Swap = _ => throw (what == "couldNotPutBackYet"
+                ? (Exception)new UndoStepCouldNotFinishException(1, null)
+                : new UndoStepAnotherChangeException(listIsBusy: what == "listIsBusy")),
+        };
+        var refused = Assert.Throws<ReferenceCopier.NotMade>(() => ReferenceCopier.KeepACopyReplacing(CourseAt(Live),
+            (ReferenceReplacer.Answer.Replace)ReplaceIt, 2025, Courses, [TheOldOne], world));
+        Assert.Equal(what == "couldNotPutBackYet"
+            ? Said("couldNotPutBackYet", ("course", "ICS3U"))
+            : RefusedForAnotherChange.Said(RefusedForAnotherChange.ReplaceReferenceCourse("ICS3U", what == "listIsBusy")), refused.Message);
+        Assert.Equal("# Old\n", File.ReadAllText(OldPage));
+        Assert.Empty(Steps());
+    }
+
     /// <summary>Gone, renamed or moved to another group: said by the window that asked, before anything is made, and never as "only a course kept for reference".</summary>
     [Fact]
     public void AtThePressACourseThatIsNotInTheWayIsSaidSo()
@@ -434,11 +527,11 @@ public sealed class ReferenceNameTakenTests : IDisposable
         Assert.Contains("ReferenceReplaceWording.ReplacedNote(replaced.ShownCode, replaced.Group, replaced.FolderName)", shelf);
         Assert.Contains("wizard.GoOnWith(await AskAboutTheTakenName(taken));", View("SidebarPane.xaml.cs"));
         string wizard = View("NewCourseDialog.cs");
-        Assert.Contains("ReferenceReplacer.FolderNamesOnDisk(Workspace.CoursesDirectory(workspacePath)), ShelvedHere, group,\n                answer, SidebarPane.ReplaceWorld());", wizard);
+        Assert.Contains("ReferenceReplacer.ShelvedOnDisk(coursesDirectory, DateOnly.FromDateTime(DateTime.Now)), group,\n                answer, SidebarPane.ReplaceWorld());", wizard);
         // Replace is asked again at each press, before anything is made, of the shelf as the disk holds it.
         Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world)", wizard);
         Assert.Contains("ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world)", shelf);
         Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world)", shelf);
-        Assert.Contains("ShelfAtThePress() => ReferenceReplacer.ShelvedOnDisk(Workspace.CoursesDirectory(), Today);", shelf);
+        Assert.Contains("Task.Run(() => ReferenceReplacer.ShelvedOnDisk(coursesDirectory, today));", shelf);
     }
 }

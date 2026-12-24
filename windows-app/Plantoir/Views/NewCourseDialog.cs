@@ -168,8 +168,6 @@ public sealed class NewCourseDialog : ContentDialog
     /// <summary>The group chosen, or null for "Its school year".</summary>
     private ReferenceShelf.MadeGroup? ReferenceGroup => (_referenceGroupBox.SelectedItem as ComboBoxItem)?.Tag as ReferenceShelf.MadeGroup;
 
-    private List<ReferenceCourse.Shelved> ShelvedHere => _window.SidebarPane.ShelfAtThePress();
-
     private ReferenceChoice OfferedChoice => ReferenceCreation.Offered(NormalizedCode,
         hasReadyMadePages: ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode),
         isClub: IsClub,
@@ -426,8 +424,8 @@ public sealed class NewCourseDialog : ContentDialog
     /// <summary>True while the question is being put together, so a second press starts nothing beside it.</summary>
     private bool _isPuttingTheQuestionTogether;
 
-    /// <summary>What the last refused replace was about: its sentence goes when that is no longer what would be asked.</summary>
-    private ReferenceCourse.TakenName? _notReplaced;
+    /// <summary>The code and the group the last refused replace was about: its sentence goes when either is another.</summary>
+    private (string Code, ReferenceShelf.Place Place)? _notReplaced;
     private bool _saysWhyNotReplaced;
 
     /// <summary>The question this dialog stepped aside for, once; null when it closed for good.</summary>
@@ -444,10 +442,9 @@ public sealed class NewCourseDialog : ContentDialog
         if (answer is not null) CreateOnceOpened(answer);
     }
 
-    /// <summary>The course whose name a reference course of this code would take in the group chosen, or null.</summary>
-    private ReferenceCourse.TakenName? NameTakenHere() => MakesAReferenceCourse
-        ? ReferenceCourse.NameTaken(_codeBox.Text, ReferenceCreation.PlaceFor(ReferenceYear, ReferenceGroup), ShelvedHere)
-        : null;
+    /// <summary>What a reference course's name is judged by: its code, and the group chosen for it.</summary>
+    private (string Code, ReferenceShelf.Place Place) NameAskedFor =>
+        (CourseCodeValidator.Normalize(_codeBox.Text), ReferenceCreation.PlaceFor(ReferenceYear, ReferenceGroup));
 
     /// <summary>
     /// Before anything of a reference course is made: asks about a name that
@@ -457,18 +454,20 @@ public sealed class NewCourseDialog : ContentDialog
     /// </summary>
     private async System.Threading.Tasks.Task<bool> TheNameIsSettled(ReferenceReplacer.Answer? answer, string coursesDirectory)
     {
-        var taken = NameTakenHere();
-        if (answer is null && taken is null || answer is ReferenceReplacer.Answer.KeepBoth) return true;
+        if (answer is ReferenceReplacer.Answer.KeepBoth) return true;
         _isPuttingTheQuestionTogether = true;
         try
         {
+            var asked = NameAskedFor;
+            var taken = ReferenceCourse.NameTaken(asked.Code, asked.Place, await SidebarPane.ShelfAtThePress(coursesDirectory));
+            if (answer is null && taken is null) return true;
             if (answer is ReferenceReplacer.Answer.Replace replace)
             {
                 var world = SidebarPane.ReplaceWorld();
                 string? notNow = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world));
                 if (notNow is null) return true;
                 ShowValidation(notNow);
-                (_notReplaced, _saysWhyNotReplaced) = (taken, true);
+                (_notReplaced, _saysWhyNotReplaced) = (asked, true);
                 return false;
             }
             var question = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.QuestionAbout(taken!, coursesDirectory));
@@ -564,7 +563,7 @@ public sealed class NewCourseDialog : ContentDialog
         string? problem = CourseCodeProblem();
         _codeEntry.Show(problem);
         // Why the course in one group was not replaced is not true of another group, or of another code.
-        if (_saysWhyNotReplaced && _notReplaced != NameTakenHere()) ClearValidation();
+        if (_saysWhyNotReplaced && (!MakesAReferenceCourse || _notReplaced != NameAskedFor)) ClearValidation();
     }
 
     // ---- Form ------------------------------------------------------------
@@ -1752,8 +1751,10 @@ public sealed class NewCourseDialog : ContentDialog
             string? group = ReferenceGroup?.Id;
             if (!await TheNameIsSettled(answer, Workspace.CoursesDirectory(workspacePath))) return;
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
+            string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
             await _creator.CreateReferenceCourse(configuration, year, workspacePath,
-                ReferenceReplacer.FolderNamesOnDisk(Workspace.CoursesDirectory(workspacePath)), ShelvedHere, group,
+                ReferenceReplacer.FolderNamesOnDisk(coursesDirectory),
+                ReferenceReplacer.ShelvedOnDisk(coursesDirectory, DateOnly.FromDateTime(DateTime.Now)), group,
                 answer, SidebarPane.ReplaceWorld());
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
