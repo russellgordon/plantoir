@@ -571,16 +571,40 @@ def machinery_problems(name: str, body: str, first_line: int = 1) -> list[str]:
 # sentence that is allowed. A NEW sentence that marks a page goes here, with
 # its page; one that puts a site online says deploy.
 PUBLISH_MEANS_MARKING_A_PAGE: list[str] = [
-    # day-to-day.html and features.html: what a teacher asks the assistant.
-    "Publish or hold back a class.",
-    "Publish Thursday's class for section 2.",
-    "Which pages are published right now?",
-    "Yesterday's class published.",
-    # features.html, Copy a Page: mirrors referenceCourses copiesStartHidden.
+    # The v2.0.0 rewrite (#840) replaced every sentence the list held before.
+    # Menu commands, by the names the app gives them.
+    "Publish Class for a Date",
+    "Undo Publish Pages",
+    "Publish Pages",
+    # features.html: Copy a Page (mirrors referenceCourses copiesStartHidden),
+    # the Coverage tab, Undo and backups.
     "until you publish it and deploy.",
+    "Its map counts hidden pages as well as published ones",
+    "with every page published",
+    "after you publish pages",
+    "such as publishing pages from the Section menu",
+    # day-to-day.html: its description, then the page in order.
+    "publishing a class, moving dates",
+    "still has every page published",
+    "left unpublished until you have written it",
+    "with the pages that are published for that section",
+    "Publishing and deploying are two different acts. Publishing marks a page",
+    "Publishing and deploying",
+    "publishes the class page dated on one day",
+    "publish or hide pages you choose",
+    "every page that is published for the section",
+    "If a published class is dated after",
+    "A page can be published for one section and hidden in another",
+    "Publishing, hiding, adding a class",
+    "Taking back a publish changes your course",
+    "with the pages published for that section",
+    # deploying.html: Netlify's credits, and a scheduled deploy.
+    "Publishing or hiding a page uses no credits",
+    "so every published class goes out",
     # support.html: a page's own setting, and the problem report's record of it.
     "a page you haven't published to a section",
-    "the record notes that a page was published",
+    "If the page is published and still missing",
+    "The record notes that a page was published",
 ]
 
 PUBLISH_WORD = re.compile(r"\w*publish\w*", re.IGNORECASE)

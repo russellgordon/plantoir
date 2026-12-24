@@ -498,7 +498,7 @@ class DeployWordTests(unittest.TestCase):
         self.assertTrue(build.deploy_word_problems("x", "It is never published.", readable=False))
 
     def test_marking_a_page_is_allowed_and_code_is_not_read(self):
-        self.assertEqual(build.deploy_word_problems("x", "<li>Publish or hold back a class.</li>"), [])
+        self.assertEqual(build.deploy_word_problems("x", "<p>Publishing or hiding a page uses no credits.</p>"), [])
         self.assertEqual(build.deploy_word_problems("x", "<p>A line reading <code>publishForSection1: true</code>.</p>"), [])
         # The allowed sentence still counts when the page wraps it over two lines.
         self.assertEqual(build.deploy_word_problems("x", "<p>until you publish it\n  and deploy.</p>"), [])
@@ -560,6 +560,20 @@ WINDOWS_PICTURE_OWED: dict = {
     # tall for the 1280 x 860 window under 40/56), the GeoGebra figure by
     # capture_windows.py --geogebra once the runtime carried the engine
     # (#687). site.json's geogebra flag is the release's, not this list's.
+    # The v2.0.0 rewrite (#840): ten new picture places, none taken yet on
+    # either platform (`awaiting_capture`). They are taken LAST, with the
+    # other pictures, at the release cut (#804, #797), and each leaves this
+    # list in the commit that marks it `windows: true`.
+    "hero-science": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-physics": "v2.0.0 hero trio, taken at the release cut (#840, #674)",
+    "hero-mathematics": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-english": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-computer-science": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "coverage-tab": "the Coverage tab, taken at the release cut (#804)",
+    "planning-tab": "the Planning tab, taken at the release cut (#804)",
+    "phet-projectile": "science example, taken at the release cut (#840, from #485)",
+    "phet-gas-laws": "science example, taken at the release cut (#840, from #485)",
+    "phet-biology": "science example, taken at the release cut (#840, from #485)",
 }
 
 
@@ -621,7 +635,12 @@ class VisualizationsPageGeoGebraTests(unittest.TestCase):
         import re
         page = (build.WEBSITE / "pages" / "visualizations.html").read_text(encoding="utf-8")
         self.assertIn('<section id="geogebra">', page)
-        self.assertEqual(re.findall(r"\{\{shot:([a-z0-9-]+)\}\}", page), ["geogebra-sketch"])
+        # Since the v2.0.0 rewrite (#840) the page shows other pictures too
+        # (the guide by subject, the PhET section): the GeoGebra section
+        # itself still shows this one and no other.
+        section = page[page.index('<section id="geogebra">'):]
+        section = section[:section.index("</section>")]
+        self.assertEqual(re.findall(r"\{\{shot:([a-z0-9-]+)\}\}", section), ["geogebra-sketch"])
         self.assertIn("{{availability:geogebra}}", page)
         self.assertNotIn("next release", page)
         manifest = json.loads((build.WEBSITE / "shots.json").read_text(encoding="utf-8"))

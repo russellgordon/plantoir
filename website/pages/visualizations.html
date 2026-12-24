@@ -1,31 +1,43 @@
 ---
 title: Visualizations — Plantoir
-description: Diagrams, graphs and GeoGebra sketches for class notes — a drawn TikZ diagram, a graph students can move, or a sketch they can drag — each written as a few lines in an ordinary note.
+description: Diagrams, graphs, GeoGebra sketches and PhET simulations on a class website, each written as a short block of text in a note.
 nav_label: Visualizations
 ---
 
 <div class="page-head">
   <h1>Visualizations</h1>
-  <p class="standfirst">Diagrams, graphs and GeoGebra sketches, each written as a few lines in a note. Type them in Obsidian, preview the section, and students get a diagram drawn for them, a graph they can move, or a sketch with sliders and points they can drag.</p>
+  <p class="standfirst">Diagrams, graphs, GeoGebra sketches and PhET simulations. Each one is a short block of text in a note. This page shows the text you type and what students get from it.</p>
 </div>
 
 <hr class="rule">
 
 <section>
-  <p>Each part of this page shows the text you type, exactly as you type it, beside what students get from it. The examples come from the ready-made mathematics course for MPM2D, so you can open the same pages in a course of your own.</p>
-  <p>Nothing here changes a page you already have. A page without these blocks is built exactly as before.</p>
-  <p id="printing">Handouts that print properly have a page of their own: <a href="{{up}}printing/">Printing</a>.</p>
-  <p id="code">So do programs students run on the page (<a href="{{up}}code/">Code</a>), and questions they check for themselves (<a href="{{up}}quizzes/">Quizzes</a>).</p>
+  <p>The mathematics examples come from the ready-made course for MPM2D, so the same pages are in a course you make from it.</p>
+  <p>A page without these blocks is built as it was before.</p>
+  <p id="printing">Handouts that print are on <a href="{{up}}printing/">Printing</a>.</p>
+  <p id="code">Programs students run on the page are on <a href="{{up}}code/">Code</a>, and questions they check for themselves are on <a href="{{up}}quizzes/">Quizzes</a>.</p>
+</section>
+
+<hr class="rule">
+
+<section id="by-subject">
+  <h2>Which one to use, by subject</h2>
+  <ul class="plain">
+    <li><strong>Mathematics.</strong> A <a href="#graphs">graph</a> of a function that students drag and zoom. A <a href="#geogebra">GeoGebra sketch</a> for points students drag and for sliders. A <a href="#tikz">diagram</a> in TikZ for a figure that does not move: a triangle, a number line, a graph with a marked point.</li>
+    <li><strong>Coding.</strong> <a href="{{up}}code/#python">Python students run</a> on the page.</li>
+    <li><strong>Science.</strong> A <a href="#phet">PhET simulation</a>. Chemistry notation, typed between dollar signs inside <code>\ce{…}</code> and typeset on the website. A circuit diagram, drawn in a <a href="#tikz">TikZ block</a> with <code>circuitikz</code>.</li>
+  </ul>
+  {{shot:site-sch3u-chemistry}}
 </section>
 
 <hr class="rule">
 
 <section id="diagrams-and-graphs">
   <h2>Diagrams and graphs</h2>
-  <p>Two kinds of mathematics figure, each a block of plain text in the note itself — never a picture file to redraw when a number changes.</p>
+  <p>Two kinds of figure for mathematics. Each is a block of text in the note, not a picture file.</p>
 
   <h3 id="tikz">A diagram, drawn from TikZ</h3>
-  <p>TikZ is the drawing language of LaTeX. Plantoir draws the diagram once, when the site is built: students download a crisp picture, it follows the site's light or dark theme, and it prints black on white.</p>
+  <p>TikZ is the drawing language of LaTeX. Plantoir draws the diagram when the website is built. The diagram follows the website's light or dark appearance, and prints black on white.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>```tikz
 % alt: Triangle ABC with AB = 4 and BC = 6, beside the larger similar triangle DEF with DE = 10 and EF unknown.
@@ -47,15 +59,15 @@ nav_label: Visualizations
   </figure>
   <h4 class="label">What it accepts</h4>
   <ul class="plain">
-    <li>The first line, <code>% alt: …</code>, is one sentence a screen reader says instead of the picture.</li>
-    <li><code>\usepackage{…}</code> and <code>\usetikzlibrary{…}</code> go before <code>\begin{document}</code>; the picture goes between <code>\begin{document}</code> and <code>\end{document}</code>. One picture to a block.</li>
+    <li>The first line, <code>% alt: …</code>, is one sentence that a screen reader says in place of the picture.</li>
+    <li><code>\usepackage{…}</code> and <code>\usetikzlibrary{…}</code> go before <code>\begin{document}</code>. The picture goes between <code>\begin{document}</code> and <code>\end{document}</code>. A block holds one picture.</li>
     <li><code>pgfplots</code>, <code>circuitikz</code>, <code>chemfig</code>, <code>tikz-cd</code>, <code>amsmath</code> and TikZ's own libraries work. <code>siunitx</code>, <code>mathtools</code> and <code>tkz-euclide</code> do not.</li>
-    <li>A diagram that can't be drawn shows students “This diagram couldn't be drawn.”, and Plantoir tells you the page, the diagram and the line.</li>
+    <li>A diagram that cannot be drawn shows students “This diagram couldn't be drawn.”, and Plantoir tells you the page, the diagram and the line.</li>
   </ul>
-  <p>To see the diagram inside Obsidian as you write, install Obsidian's TikZJax plugin: the site is drawn with the same engine.</p>
+  <p>To see the diagram in Obsidian as you write, install Obsidian's TikZJax plugin.</p>
 
   <h3 id="graphs">A graph students can move</h3>
-  <p>A <code>functionplot</code> block is drawn in the student's browser from the site's own files. They can drag it, and zoom with ⌘ or Ctrl and a scroll. On paper it prints at the bounds you wrote.</p>
+  <p>A <code>functionplot</code> block is drawn in the student's browser, from the class website's own files. Students can drag the graph, and zoom with ⌘ or Ctrl and a scroll. On paper it prints at the bounds you wrote.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>```functionplot
 ---
@@ -70,28 +82,28 @@ y = -2(x - 1)^2 + 3
     <div class="plot" role="img" aria-label="The parent parabola y = x^2 and y = -2(x - 1)^2 + 3, which opens down, is narrower, and has its vertex at (1, 3)."></div>
     <p class="graph-fallback">The graph of y = x^2 and y = -2(x - 1)^2 + 3 is drawn here when the page has loaded.</p>
   </figure>
-  <p>From <em>Transformations of Parabolas</em>: the parent and the finished sketch on one set of axes. Try dragging it.</p>
+  <p>From <em>Transformations of Parabolas</em>: the parent function and the transformed one on one set of axes. This graph can be dragged.</p>
   <h4 class="label">What it accepts</h4>
   <ul class="plain">
-    <li>The settings come first, between <code>---</code> lines, then one function per line: <code>y = x^2</code>.</li>
-    <li>Settings, all optional: <code>title</code>, <code>xLabel</code>, <code>yLabel</code>, <code>bounds: [xMin, xMax, yMin, yMax]</code>, <code>grid</code>, <code>disableZoom: true</code>, and <code>alt</code> — one sentence a screen reader says instead of the graph.</li>
-    <li>The grapher's own spelling: <code>^</code> for powers, <code>x*(x - 1)</code> rather than <code>x(x - 1)</code>, <code>log</code> for the natural log, <code>PI</code> and <code>E</code> in capitals, brackets on every function.</li>
-    <li>It can't mark a point or shade a region. For a marked point, draw the graph in TikZ with <code>pgfplots</code>.</li>
+    <li>The settings come first, between <code>---</code> lines, then one function to a line: <code>y = x^2</code>.</li>
+    <li>The settings, each optional: <code>title</code>, <code>xLabel</code>, <code>yLabel</code>, <code>bounds: [xMin, xMax, yMin, yMax]</code>, <code>grid</code>, <code>disableZoom: true</code>, and <code>alt</code>, one sentence that a screen reader says in place of the graph.</li>
+    <li>The grapher's own spelling: <code>^</code> for powers, <code>x*(x - 1)</code> and not <code>x(x - 1)</code>, <code>log</code> for the natural log, <code>PI</code> and <code>E</code> in capitals, brackets on every function.</li>
+    <li>It cannot mark a point or shade a region. For a marked point, draw the graph in TikZ with <code>pgfplots</code>.</li>
   </ul>
-  <p>In Obsidian the block shows as its text; the graph is drawn when you preview.</p>
-  <p>Function graphs pan and zoom. For sliders and geometry students can drag, use a <a href="#geogebra">GeoGebra sketch</a>.</p>
+  <p>In Obsidian the block shows as its text. The graph is drawn when you preview.</p>
+  <p>For sliders, and for geometry students can drag, use a <a href="#geogebra">GeoGebra sketch</a>.</p>
   {{availability:maths-figures}}
 </section>
 
 <hr class="rule">
 
 <section id="geogebra">
-  <h2>GeoGebra sketches students can drag</h2>
-  <p>A <code>geogebra</code> block puts a working GeoGebra sketch on the page: points to drag, sliders to move, the algebra beside it if you want it. It waits as a picture of the sketch until a student taps <em>Open the sketch</em>, so a page with three sketches costs nothing until one is used. GeoGebra itself comes from your own class site, never from geogebra.org.</p>
-  <p>Say which sketch in one of three ways.</p>
+  <h2>GeoGebra sketches</h2>
+  <p>A <code>geogebra</code> block puts a GeoGebra sketch on the page, with points to drag, sliders to move, and the algebra beside it if you ask for it. The page shows a picture of the sketch until a student presses <em>Open the sketch</em>. GeoGebra is loaded from the class website itself, not from geogebra.org.</p>
+  <p>There are three ways to say which sketch.</p>
 
   <h3 id="geogebra-file">1. A sketch you saved from GeoGebra</h3>
-  <p>Make the sketch in GeoGebra, save it as a <code>.ggb</code> file, and put the file beside the page, or in the course's <code>Media</code> folder. Then name it:</p>
+  <p>Make the sketch in GeoGebra, save it as a <code>.ggb</code> file, and put the file beside the page or in the course's <code>Media</code> folder. Then name it:</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>```geogebra
 file: Slope Angle Conjecture.ggb
@@ -99,11 +111,11 @@ alt: Three right triangles of different sizes that share one marked angle set by
 ```</code></pre>
   <h4 class="label">What students get</h4>
   {{shot:geogebra-sketch}}
-  <p>From <em>The Slope-Angle Conjecture</em> in the ready-made MPM2D course: students move the angle and resize the triangles until they can say what the slope belongs to.</p>
-  <p>Obsidian hides <code>.ggb</code> files in its file list until you turn on <strong>Settings ▸ Files and links ▸ Detect all file extensions</strong>; the file is there either way. The <code>file:</code> line is plain text, not a link: if you rename the file, change the line too. A page copied to another course with Copy a Page does not take the file with it, so a sketch you use on several pages is best kept in <code>Media</code>, where any page finds it by its name.</p>
+  <p>From <em>The Slope-Angle Conjecture</em> in the ready-made MPM2D course.</p>
+  <p>Obsidian does not list <code>.ggb</code> files until you turn on <strong>Settings ▸ Files and links ▸ Detect all file extensions</strong>. The file is there either way. The <code>file:</code> line is plain text, not a link: if you rename the file, change the line too. Copy a Page does not copy the file with the page. A sketch used on several pages is best kept in <code>Media</code>, where any page finds it by its name.</p>
 
   <h3 id="geogebra-commands">2. Commands, typed in the block</h3>
-  <p>Type the commands one per line, exactly as you would in GeoGebra's Input Bar. A line starting <code>//</code> is a note to yourself.</p>
+  <p>Type the commands one to a line, as you would in GeoGebra's Input Bar. A line that starts with <code>//</code> is a note to yourself.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>```geogebra
 alt: The parabola y = a(x - 2)^2 beside y = x^2, with a slider for a.
@@ -112,7 +124,7 @@ f(x) = a(x - 2)^2
 g(x) = x^2
 SetColor(g, "gray")
 ```</code></pre>
-  <p>GeoGebra reads the commands when a student opens the sketch, so open it once in your preview: a line it cannot run shows under the sketch as “Line 4 couldn't run”, with GeoGebra's own explanation. Commands can also follow <code>file:</code>, to change a sketch you saved.</p>
+  <p>GeoGebra reads the commands when a student opens the sketch, so open it once in your preview. A line it cannot run shows under the sketch as “Line 4 couldn't run”, with GeoGebra's own explanation. Commands can also follow <code>file:</code>, to change a sketch you saved.</p>
 
   <h3 id="geogebra-material">3. A sketch on geogebra.org</h3>
   <p>Name a public sketch by its address or its id:</p>
@@ -120,33 +132,59 @@ SetColor(g, "gray")
 material_id: https://www.geogebra.org/m/ju3f2kbg
 alt: Three right triangles that share one marked angle set by a slider.
 ```</code></pre>
-  <p>Plantoir saves a copy of the sketch the first time the site is built, and uses that copy from then on, so students never wait on geogebra.org. If the author changes the sketch there and you want the new one, change the block — add <code>version: 2</code>, and raise it next time — and the next preview fetches it again. If geogebra.org can't be reached and there is no saved copy yet, Plantoir says so and names the page. The sketch is shown with its author's name and its licence under it.</p>
+  <p>Plantoir saves a copy of the sketch the first time the website is built, and uses that copy from then on. If the author changes the sketch and you want the new one, add <code>version: 2</code> to the block, and raise the number the next time. The next preview fetches it again. If geogebra.org cannot be reached and there is no saved copy yet, Plantoir says so and names the page. The sketch is shown with its author's name and its licence under it.</p>
 
   <h4 class="label">What it accepts</h4>
   <ul class="plain">
     <li>Settings first, one <code>key: value</code> to a line, then any commands. <code>file:</code> or <code>material_id:</code>, never both.</li>
-    <li><code>alt</code> — one sentence a screen reader says instead of the sketch. Always give one.</li>
+    <li><code>alt</code>, one sentence that a screen reader says in place of the sketch. Always give one.</li>
     <li>Optional: <code>caption</code>, <code>app</code> (<code>classic</code>, <code>graphing</code>, <code>geometry</code> or <code>3d</code>), <code>width</code> and <code>height</code>, <code>toolbar</code> and <code>algebra</code> (<code>true</code> or <code>false</code>), and <code>version</code>.</li>
-    <li>A sketch can go in a page or in a quiz question — in its question or its explanation, not in one of its choices.</li>
+    <li>A sketch can go in a page or in a quiz question: in its question or its explanation, not in one of its choices.</li>
     <li>On paper it prints as a picture of the sketch as the student left it, with the credit under it.</li>
     <li>GeoGebra's own words in a sketch are in English.</li>
-    <li>A sketch that can't be shown stays as its text on the page, and Plantoir tells you the page, the block and the line.</li>
+    <li>A sketch that cannot be shown stays as its text on the page, and Plantoir tells you the page, the block and the line.</li>
   </ul>
-  <p>In Obsidian the block shows as its text; the sketch appears when you preview. A GeoGebra add-on for Obsidian that reads the same settings exists, made by somebody else; the website doesn't need it.</p>
-  <div class="note">
-    <p>Every sketch carries “Made with GeoGebra®”, linked to geogebra.org, as GeoGebra asks of anyone who shows its sketches.</p>
-  </div>
+  <p>In Obsidian the block shows as its text. The sketch appears when you preview.</p>
   {{availability:geogebra}}
 </section>
 
 <hr class="rule">
 
+<section id="phet">
+  <h2>PhET simulations</h2>
+  <p>PhET Interactive Simulations, at the University of Colorado Boulder, makes simulations for science and mathematics. A <code>phet</code> block puts one on a page. The class website carries its own copy of the simulation.</p>
+  <h4 class="label">What you type</h4>
+  <pre class="fence"><code>```phet
+sim: gas-properties
+alt: Pump gas into a box and watch the pressure, temperature and volume change.
+```</code></pre>
+  <p>The simulation's name is the last part of its address on phet.colorado.edu.</p>
+  <h4 class="label">What students get</h4>
+  <p>A card with the simulation's picture, its title, your description, and a button that gives the simulation's size. The simulation opens in the page when a student presses the button. It comes from the class website's own copy: a student's browser asks nothing of PhET, and nothing a student does in the simulation is sent anywhere.</p>
+  {{shot:phet-projectile}}
+  {{shot:phet-gas-laws}}
+  {{shot:phet-biology}}
+  <h4 class="label">What it accepts</h4>
+  <ul class="plain">
+    <li><code>sim:</code> is needed: the simulation's name, or its whole address from phet.colorado.edu.</li>
+    <li><code>alt:</code> is the description on the card, and what a screen reader says. Always give one.</li>
+    <li><code>locale:</code> sets the language, such as <code>fr</code>. Without it, the simulation uses the course's language. A simulation with no version in that language shows in English.</li>
+    <li><code>screens:</code> shows only some of the simulation's screens, by number, such as <code>1, 2</code>.</li>
+    <li>A simulation can go in a quiz question: in its question or its explanation, not in one of its choices.</li>
+    <li>On paper the card prints as the simulation's picture.</li>
+  </ul>
+  <p>The first time a preview or a deploy meets a simulation, Plantoir downloads it from PhET and keeps it, which needs an internet connection. Later previews and deploys use the kept copy. Preview once with a connection after you add a simulation, and before you schedule a deploy.</p>
+  <p>In Obsidian the block shows as its text. The simulation appears on the class website.</p>
+</section>
+
+<hr class="rule">
+
 <section id="ask">
-  <h2>Or ask Claude or Codex</h2>
-  <p>You don't have to learn any of this. Plantoir writes its guidance for these blocks into your working folder, and keeps it up to date, so Claude Code or Codex started there already knows how to write each one — when a graph suits and when a diagram does, the patterns that work, and what to avoid. There is nothing to install or paste.</p>
-  <p>Asked this, in a working folder holding an MPM2D course:</p>
+  <h2>With an assistant (optional)</h2>
+  <p>Each block on this page can be typed by hand, as shown. Plantoir also keeps guides for writing these blocks in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude or Codex) reads them before it starts, so it can be asked for a block in a sentence. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
+  <p>Claude was asked this, in a working folder that holds an MPM2D course:</p>
   <pre class="fence ask"><code>Add a graph of y = 3(x - 2)^2 - 4 beside its parent function y = x^2 to the page "courses/MPM2D/Unit 2/Parabolas.md", under the example.</code></pre>
-  <p>Claude added this block under the example:</p>
+  <p>It added this block under the example:</p>
   <pre class="fence"><code>```functionplot
 ---
 title: y = 3(x - 2)^2 - 4 and its parent
@@ -156,13 +194,20 @@ alt: The parent parabola y = x^2 and y = 3(x - 2)^2 - 4, which opens up, is narr
 y = x^2
 y = 3(x - 2)^2 - 4
 ```</code></pre>
-  <p>and this is the graph it draws:</p>
+  <p>The block draws this graph:</p>
   <figure class="drawn-figure live-graph" data-plot="{&quot;functions&quot;: [&quot;x^2&quot;, &quot;3(x - 2)^2 - 4&quot;], &quot;bounds&quot;: [-4, 6, -6, 10]}">
     <div class="plot" role="img" aria-label="The parent parabola y = x^2 and y = 3(x - 2)^2 - 4, which opens up, is narrower, and has its vertex at (2, -4)."></div>
     <p class="graph-fallback">The graph of y = x^2 and y = 3(x - 2)^2 - 4 is drawn here when the page has loaded.</p>
   </figure>
-  <p>Ask for a slider and the guidance steers it to a GeoGebra sketch, with the slider written as one of its commands — or, for a sketch you already saved, to the <code>file:</code> line that names it.</p>
-  <p>Open either from a course's menu with <a href="{{up}}features/#bring-your-own">Revise With ▸ Claude… or Codex…</a>, which starts it in your working folder.</p>
+</section>
+
+<hr class="rule">
+
+<section id="credits">
+  <h2>Credits and privacy</h2>
+  <p>Every GeoGebra sketch carries “Made with GeoGebra®”, linked to geogebra.org, as GeoGebra asks of anyone who shows its sketches.</p>
+  <p>PhET's credit line is under every simulation's card on a class website, and Plantoir writes it: “Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under CC BY-NC 4.0 (<a href="https://phet.colorado.edu">https://phet.colorado.edu</a>).” The licence allows any use by students and teachers that is not commercial.</p>
+  <p>GeoGebra and each PhET simulation are loaded from the class website itself. A student's browser does not contact geogebra.org or PhET to show them.</p>
 </section>
 
 <script src="{{up}}assets/function-plot.js" defer></script>

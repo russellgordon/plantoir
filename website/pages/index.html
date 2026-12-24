@@ -1,6 +1,6 @@
 ---
-title: Plantoir — class websites from Markdown notes
-description: Turns a folder of Markdown notes into a fast, searchable class website.
+title: Plantoir — class websites from your course notes
+description: Plantoir builds a class website from a folder of Markdown notes, on a Mac or a Windows PC.
 nav_label: Home
 body_class: home
 ---
@@ -12,7 +12,39 @@ body_class: home
   <p class="tagline">{{tagline}}</p>
 </header>
 
+<!-- The hero carousel (#840, rulings of 2026-11-13). One trio to a slide, in
+     the ruled order. To add a trio: one more .carousel-slide here, in its
+     ruled place, and its shot in shots.json. A slide whose pictures are not
+     taken yet is built empty and carousel.js drops it, so the controls show
+     only when there are two slides or more. Without scripts the first slide
+     shows alone. Nothing here moves by itself. website/notes/v2-OVERHAUL-PLAN.md. -->
+<div class="carousel" id="hero-carousel" role="group" aria-roledescription="carousel" aria-label="Plantoir and class websites, by subject">
+  <div class="carousel-slides">
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="From notes to a class website" data-name="Plantoir">
 {{shot:hero}}
+    </div>
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="Science: chemistry notation" data-name="Science">
+{{shot:hero-science}}
+    </div>
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="Physics: a PhET simulation" data-name="Physics">
+{{shot:hero-physics}}
+    </div>
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="Mathematics: a GeoGebra sketch" data-name="Mathematics">
+{{shot:hero-mathematics}}
+    </div>
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="English: a quiz" data-name="English">
+{{shot:hero-english}}
+    </div>
+    <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="Computer science: Python that runs on the page" data-name="Computer science">
+{{shot:hero-computer-science}}
+    </div>
+  </div>
+  <div class="carousel-controls" hidden>
+    <button type="button" class="carousel-previous">Previous</button>
+    <p class="carousel-status" aria-live="polite"></p>
+    <button type="button" class="carousel-next">Next</button>
+  </div>
+</div>
 
 <hr class="rule">
 
@@ -33,8 +65,8 @@ body_class: home
 
 <section>
   <h2>What it is</h2>
-  <p>A <em>plantoir</em> is a dibber — the simple hand tool that opens a hole at the right depth so a seedling can be set in and take root. This app does the same for teaching materials.</p>
-  <p>Write in Obsidian, preview locally, deploy when you're ready. No content management system, no fifteen clicks to post a handout, and no platform holding your work hostage if you move schools.</p>
+  <p>Plantoir is an app for teachers, for a Mac or a Windows PC. It builds a website for each class from the notes you write for the course.</p>
+  <p>The notes are Markdown files in a folder on your computer. You write them in Obsidian or in any text editor. Plantoir builds the website from them, shows it to you on your own computer, and sends it to where students read it when you choose Deploy.</p>
 </section>
 
 <hr class="rule">
@@ -42,57 +74,65 @@ body_class: home
 <section>
   <h2>How it works</h2>
   <ol class="steps">
-    <li>Add a course.</li>
+    <li>Add a course. A course code is enough to start.</li>
     <li>Write your notes as Markdown files, in Obsidian or any text editor.</li>
-    <li>Preview the site on your own machine, as often as you like.</li>
-    <li>Deploy when you're ready. Your students get a real website.</li>
+    <li>Preview the website on your own computer.</li>
+    <li>Deploy the section. Students read the website at an address that stays the same all year.</li>
   </ol>
-  <p style="margin-top: 22px;"><a href="{{up}}features/">See what it can do</a>, or read how it fits into <a href="{{up}}day-to-day/">an ordinary teaching week</a>.</p>
+  <p style="margin-top: 22px;"><a href="{{up}}features/">Features</a> lists what Plantoir does. <a href="{{up}}day-to-day/">Day to day</a> goes through the tasks of a school week.</p>
 </section>
 
 <hr class="rule">
 
 <section>
-  <h2>What students see</h2>
-  <p>Quick, searchable, and readable using a laptop or a phone.</p>
-  <p>Mathematics is typeset properly. Diagrams are drawn from your notes rather than pasted in as pictures. Every page can link to every other.</p>
+  <h2>What students get</h2>
+  <p>A website they can search, on a computer or a phone, in a light or a dark appearance.</p>
+  <p>Mathematics and chemical formulas are typeset. A diagram or a graph is drawn from a few lines of text in your notes. A page can link to any other page.</p>
   {{shot:print-page}}
-  <p>A worksheet can print as a proper handout, and a graph is a few lines of text that students can drag. See how to write <a href="{{up}}printing/">a handout</a> and <a href="{{up}}visualizations/">a diagram or a graph</a>.</p>
+  <p>A worksheet can print as a handout, with its answers as a separate key: see <a href="{{up}}printing/">Printing</a>. Diagrams, graphs, GeoGebra sketches and PhET simulations are on <a href="{{up}}visualizations/">Visualizations</a>.</p>
   {{availability:maths-figures}}
 </section>
 
 <hr class="rule">
 
 <section>
-  <h2>Students check themselves</h2>
-  <p>A question on a page can check itself. Students answer, see at once whether they were right and why, and try again — what Growing Success calls assessment as learning. Their answers never leave their browser: it is practice, never a mark.</p>
+  <h2>Questions students check for themselves</h2>
+  <p>A page can hold questions that students answer and check on the page. After checking, a student sees whether the answer was right, and your explanation. Growing Success calls this assessment as learning.</p>
+  <p>A student's answers stay in that student's browser. They are not sent to you or to anyone else, and they are not a mark.</p>
   {{shot:quiz-chemistry}}
-  <p><a href="{{up}}quizzes/">See a question from each subject</a>: mathematics, chemistry, English and computer science.</p>
+  <p><a href="{{up}}quizzes/">Quizzes</a> shows a question from mathematics, chemistry, English and computer science, with the text that makes each one.</p>
   {{availability:quizzes}}
 </section>
 
 <hr class="rule">
 
 <section>
-  <h2>It helps you plan</h2>
-  <p>Every course has curriculum expectations to cover, and tracking which ones you have addressed takes ongoing planning.</p>
-  <p>Plantoir answers that from the material itself. Tag a lesson with the expectations it addresses, and each build draws a map of the whole course — every expectation shaded by how many pages reach it.</p>
+  <h2>Curriculum coverage</h2>
+  <p>A lesson page can show the curriculum expectations it addresses. Plantoir counts them each time it builds the website, and draws a map of the course: one square for each expectation, shaded by how many pages address it.</p>
   {{shot:coverage}}
-  <p>A course that answers to two curricula — the Ontario expectations and an AP framework, say — gets a map for each.</p>
-  <p>Because it's built from your own pages each time the site is built, it can't drift from the course the way a planning spreadsheet does. Useful throughout the school year, and ready whenever a department head or principal asks.</p>
+  <p>The map is made from your pages at each build. A course that follows two curricula, such as the Ontario expectations and an AP framework, gets a map for each. <a href="{{up}}features/#coverage">More about the map</a>.</p>
 </section>
 
 <hr class="rule">
 
 <section>
-  <h2>Questions</h2>
+  <h2>The name</h2>
+  <p>A <em>plantoir</em> is a dibber: a hand tool that makes a hole in the soil at the right depth for a seedling. The app is named after it.</p>
+</section>
+
+<hr class="rule">
+
+<section>
+  <h2>Help and contact</h2>
   <ul class="links">
-    <li><span class="label">Help</span> <a href="{{up}}support/">Support and common questions</a></li>
+    <li><span class="label">Support</span> <a href="{{up}}support/">Common questions, and how to report a problem</a></li>
     <li><span class="label">Source</span> <a href="{{repo_url}}">github.com/russellgordon/plantoir</a></li>
     <li><span class="label">Email</span> <a href="mailto:{{support_email}}">{{support_email}}</a></li>
   </ul>
 </section>
 
 <div class="sponsor">
-  <p>Plantoir is a friendly wrapper around <a href="https://quartz.jzhao.xyz">Quartz</a>, which Jacky Zhao builds and gives away for free. If you end up using Plantoir regularly, please consider <a href="https://github.com/sponsors/jackyzha0">sponsoring him on GitHub</a> — it is his work that makes all of this possible.</p>
+  <p>Plantoir builds each website with <a href="https://quartz.jzhao.xyz">Quartz</a>, which Jacky Zhao makes and gives away. If you use Plantoir regularly, you can <a href="https://github.com/sponsors/jackyzha0">sponsor him on GitHub</a>.</p>
 </div>
+
+<script src="{{up}}assets/carousel.js" defer></script>

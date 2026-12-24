@@ -1,27 +1,27 @@
 ---
 title: Printing — Plantoir
-description: Handouts that print properly — questions only, answers only, or both — from an ordinary note with one line added to its settings.
+description: A worksheet in a note can print as a handout from the class website: questions only, answers only, or both.
 nav_label: Printing
 ---
 
 <div class="page-head">
   <h1>Printing</h1>
-  <p class="standfirst">A worksheet in your notes can print as a proper handout: questions only, answers only, or both, set like a typeset worksheet. One line in the page's settings is the whole job.</p>
+  <p class="standfirst">A worksheet in your notes can print from the class website as a handout: questions only, answers only, or both. You mark the page with one line in its settings.</p>
 </div>
 
 <hr class="rule">
 
 <section>
-  <p>This page shows the text you type, exactly as you type it, beside what students get from it. The example comes from the ready-made mathematics course for MPM2D, so you can open the same page in a course of your own.</p>
-  <p>Nothing here changes a page you already have. A page you don't mark is built and printed exactly as before.</p>
+  <p>This page shows the text you type and what students get from it. The example comes from the ready-made course for MPM2D, so the same page is in a course you make from it.</p>
+  <p>A page you do not mark is built and printed as it was before.</p>
   {{availability:printing}}
 </section>
 
 <hr class="rule">
 
 <section id="handouts">
-  <h2>Handouts that print properly</h2>
-  <p>Add one line to the settings at the top of a worksheet, write each question under its own heading, and fold each answer away. That's all.</p>
+  <h2>A printable page</h2>
+  <p>Add one line to the settings at the top of a worksheet, write each question under its own heading, and put each answer in a folded callout.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>---
 printable: true
@@ -36,44 +36,43 @@ and $BC = 6$. Find $EF$.
 &gt;
 &gt; $EF = 15$. The scale factor is $\frac{10}{4} = 2.5$.</code></pre>
   <h4 class="label">What students get</h4>
-  <p>A Print button beside the date. It asks for Portrait or Landscape, then <strong>Questions only</strong>, <strong>Answers only</strong> or <strong>Both</strong> — the questions, then the answers on a fresh page — and prints a handout set like a typeset worksheet: the student's name and date lines, numbered questions with lettered parts side by side, and the page's title and number at the foot of every page.</p>
+  <p>A Print button beside the date. It asks for Portrait or Landscape, then <strong>Questions only</strong>, <strong>Answers only</strong> or <strong>Both</strong>. Both prints the questions, then the answers starting on a new page. The handout has lines for the student's name and the date, numbered questions with lettered parts side by side, and the page's title and number at the foot of every page.</p>
   {{shot:print-page}}
   {{shot:print-handout}}
   <h4 class="label">What it accepts</h4>
   <ul class="plain">
-    <li><code>printable: true</code> in the settings block marks the page. Written exactly like that.</li>
+    <li><code>printable: true</code> in the settings block marks the page. It is written exactly like that.</li>
     <li>A heading <code>### Question 3</code> prints as the number “3.” beside the question's words. A numbered list under a question is its parts, lettered a), b), c).</li>
-    <li>An answer is a folded callout — <code>&gt; [!answer]-</code>, <code>[!solution]-</code> or <code>[!success]-</code> — with an empty <code>&gt;</code> line after its first line. It moves to the answer key, labelled with its question's number.</li>
+    <li>An answer is a folded callout: <code>&gt; [!answer]-</code>, <code>[!solution]-</code> or <code>[!success]-</code>, with an empty <code>&gt;</code> line after its first line. It moves to the answer key, labelled with its question's number.</li>
     <li>An open <code>[!example]</code> callout is a worked example and keeps its box on paper. A folded <code>[!tip]-</code> hint prints opened, where it is.</li>
-    <li><code>description:</code> in the settings prints under the title, as a worksheet's instructions line.</li>
-    <li><code>printPdf: Unit 3 Review.pdf</code> hands out a PDF you already have instead — put it in the course's Media folder, the same place your images go.</li>
-    <li>The Curriculum connection section never prints, from the button or from the browser's own Print.</li>
+    <li><code>description:</code> in the settings prints under the title, as the worksheet's instructions.</li>
+    <li><code>printPdf: Unit 3 Review.pdf</code> hands out a PDF you already have in place of the page. Put the PDF in the course's Media folder.</li>
+    <li>The Curriculum connection part of a page never prints, from the button or from the browser's own Print.</li>
   </ul>
-  <p>A page you don't mark keeps the browser's own Print, which now prints the page's article in full, without the site's menus beside it.</p>
+  <p>A page you do not mark keeps the browser's own Print, which prints the page's article without the website's menus beside it.</p>
 </section>
 
 <hr class="rule">
 
 <section id="settings">
   <h2>The course's printing settings</h2>
-  <p>Course Settings has a Printing section, and what you choose there is used on every printable page in the course:</p>
+  <p>Course Settings has a Printing section. What you choose there is used on every printable page in the course:</p>
   <ul class="plain">
     <li><strong>School name</strong>, printed at the top left or the bottom left of each page, or not at all.</li>
     <li><strong>Blanks to fill in</strong>: Name, Date and Class #, each switched on or off.</li>
     <li><strong>Course code</strong>, printed at the top left or the bottom left, or not at all.</li>
   </ul>
-  <p>A small sketch of a page's corners beside the settings shows where each will land before you print anything.</p>
+  <p>A small drawing of a page beside the settings shows where each one will print.</p>
 </section>
 
 <hr class="rule">
 
 <section id="ask">
-  <h2>Or ask Claude or Codex</h2>
-  <p>You don't have to learn any of this. Plantoir writes its guidance for printable pages into your working folder, and keeps it up to date, so Claude Code or Codex started there already knows how to mark a page printable, number its questions, fold each answer away so it moves to the key, and hand out a PDF you already have instead. There is nothing to install or paste.</p>
-  <p>Asked, in a working folder holding an MPM2D course, something like:</p>
+  <h2>With an assistant (optional)</h2>
+  <p>A printable page can be typed by hand, as shown. Plantoir also keeps a guide for printable pages in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude or Codex) reads it before it starts. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
+  <p>An assistant can be asked, in a working folder that holds an MPM2D course:</p>
   <pre class="fence ask"><code>Make the page "courses/MPM2D/Exercises/Similar Triangles Practice.md" printable, with each answer folded away so it prints as a key.</code></pre>
-  <p>its guidance has it write the page in the shape shown above: <code>printable: true</code> in the settings, each question under its own heading, each answer in a folded <code>[!answer]-</code> callout.</p>
-  <p>Open either from a course's menu with <a href="{{up}}features/#bring-your-own">Revise With ▸ Claude… or Codex…</a>, which starts it in your working folder.</p>
+  <p>The guide tells it to write the page in the form shown above: <code>printable: true</code> in the settings, each question under its own heading, and each answer in a folded <code>[!answer]-</code> callout.</p>
 </section>
 
 <script src="{{up}}assets/interactive.js" defer></script>

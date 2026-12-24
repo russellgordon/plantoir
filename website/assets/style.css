@@ -633,3 +633,45 @@ footer .footer-nav a { margin-right: 18px; }
 @media (max-width: 370px) {
   .nav { gap: 6px 10px; font-size: 13.5px; }
 }
+
+/* ==== The hero carousel: structure only (W-WORDS, #840) ====================
+   No colour VALUE is set here: every colour is one of the tokens above.
+   Without scripts the first slide shows and the controls stay hidden (the
+   `hidden` attribute). carousel.js adds .is-ready and marks one slide
+   .is-current. A slide that is not shown is display: none, so it is out of
+   the page for a screen reader and its lazy pictures are not fetched until
+   it is shown. Nothing is animated, so there is no motion to reduce. */
+.carousel-slide { display: none; }
+.carousel-slide:first-child { display: block; }
+.carousel.is-ready .carousel-slide { display: none; }
+.carousel.is-ready .carousel-slide.is-current { display: block; }
+.carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+.carousel-controls[hidden] { display: none; }
+.carousel-controls button {
+  font: inherit;
+  font-size: 15px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.carousel-controls button:hover { border-color: var(--green); }
+.carousel-controls button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.carousel-status {
+  margin: 0;
+  min-width: 11em;
+  text-align: center;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+/* ==== end of the hero carousel ============================================ */
