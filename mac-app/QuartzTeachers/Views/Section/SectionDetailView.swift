@@ -247,6 +247,11 @@ struct SectionDetailView: View {
     /// Deploy. One sheet at a time; see `SectionVerbSheetModel`.
     @State var verbSheet: SectionVerbSheetModel?
 
+    /// The folder the last deploy could not open, while its sheet is up
+    /// (#870), and the same waiting for the window to be free.
+    @State var folderNotOpened: DeployFolderNotOpened?
+    @State var pendingFolderNotOpened: DeployFolderNotOpened?
+
     /// What runs once the sheet in front has gone: the function the class
     /// dates were asked for (#457's plan review, blocker 1).
     @State var afterTheVerbSheet: (() -> Void)?
@@ -1173,7 +1178,8 @@ struct SectionDetailView: View {
             }
     }
 
-    /// The links checklist and the Section menu's own sheet.
+    /// The links checklist, the Section menu's own sheet, and a deploy's
+    /// folder that could not be opened.
     func presentingTheSheets(_ content: some View) -> some View {
         content
             .sheet(item: $linksChecklist, onDismiss: {
@@ -1198,6 +1204,15 @@ struct SectionDetailView: View {
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
+            // A deploy that stopped at a folder Plantoir could not open (#870).
+            .sheet(item: $folderNotOpened, onDismiss: {
+                showAnythingWaiting()
+                showAVerbResultIfWaiting()
+            }, content: { found in
+                DeployFolderNotOpenedSheet(
+                    found: found, courseName: course.displayCode, courseDirectory: course.directoryURL
+                )
+            })
     }
 
     /// A request from the Section menu, a deploy refusal answered, and a
@@ -1209,6 +1224,12 @@ struct SectionDetailView: View {
             }
             .onChange(of: deployRefusal == nil) { _, isGone in
                 if isGone {
+                    showAVerbResultIfWaiting()
+                }
+            }
+            // Any other sheet of the window gone: what waited for it shows.
+            .onChange(of: workspace.sheetIsUp) { _, isUp in
+                if !isUp {
                     showAVerbResultIfWaiting()
                 }
             }
@@ -1225,6 +1246,10 @@ struct SectionDetailView: View {
         let run: SectionDeployRun = deployRun
         if !run.isBusy {
             reloadTheFindings()
+        }
+        if let found = run.folderNotOpenedToShow() {
+            pendingFolderNotOpened = found
+            showAVerbResultIfWaiting()
         }
         // This view is showing how it ended — live, or on appearing — so the
         // next view to come to the section shows its ordinary state.
@@ -1276,7 +1301,8 @@ struct SectionDetailView: View {
     func showAnythingWaiting() {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
-        if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil {
+        if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
+            || folderNotOpened != nil {
             return
         }
         if let waiting = pendingRepairOutcome {

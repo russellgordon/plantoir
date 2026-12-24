@@ -1817,6 +1817,14 @@ nonisolated enum ActivityTrail {
         /// section, when the count changes, and whenever a safety count is
         /// above zero. Counts only: never a file's name.
         case siteLeavesOffFilesNoPublishedPageUses = "site leaves off files no published page uses"
+
+        // ---- A folder that could not be opened (#870) ----
+
+        /// A build for deploying STOPPED because Plantoir could not open one
+        /// of the course's folders, read from the build's
+        /// `PLANTOIR_FOLDER_NOT_OPENED:` line by `DeployFolderNotOpened`. Never the
+        /// folder's name, which is the teacher's.
+        case folderCouldNotBeOpenedForADeploy = "folder could not be opened for a deploy"
     }
 
     // MARK: - Stored properties

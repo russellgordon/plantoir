@@ -151,6 +151,36 @@ with it, the folder just shows up on the next preview. Reserved names
 (`Media`, `.obsidian`, `.merged_output`, `node_modules`, `course_config.json`,
 OS junk files) are excluded from discovery.
 
+### A folder that cannot be opened stops a build for deploying (#870)
+
+A `--build-only` run looks into every folder its website is made from, right
+after it reads the settings and before preflight changes anything
+(`folder_that_cannot_be_opened`). At the first one it cannot open it says which,
+what to do, prints `PLANTOIR_FOLDER_NOT_OPENED:` for the apps and exits 1. Until
+this the shared folders were copied by an `os.walk` with no `onerror`: a folder
+without permission (one copied from another computer, say) was passed over
+without a word, and the next deploy took its pages off the website.
+
+- **The parent's list decides, not the error.** Measured 2026-12-24 in the
+  website builder on Colima, with folders closed on the Mac: a closed folder
+  answered "Permission denied" when asked for by name and "No such file or
+  directory" when met in a walk. So a folder whose parent still lists it cannot
+  be opened, whatever the error; one its parent no longer lists has gone.
+- **The course folder is walked, not the settings' lists.** A folder just copied
+  in is in no list, and preflight cannot discover one it may not look at.
+- **A section's own folder is asked for after this**, because a closed one can
+  answer as "not found", which ended the build with exit 0.
+- **Every `--build-only` run, not only `--for-deploy`.** The scheduled deploy's
+  build, `deploy.sh`'s rebuild and `deploy.py`'s carry no mark.
+- **A site built earlier is not a way round it**: a folder that cannot be listed
+  counts as changed (`buildFreshness.reuseTheLastBuild`), so the deploy builds,
+  and stops here.
+- A serving preview still passes such a folder over: what it should say is not
+  settled.
+
+Contract: `shared-rules.json` → `folderNotOpened`. Tests:
+`scripts/test_folder_not_opened.py`, `DeployFolderNotOpenedTests` on the Mac.
+
 <a name="how-i-teach"></a>
 
 ### The teacher's How I Teach page never reaches a site (#209)

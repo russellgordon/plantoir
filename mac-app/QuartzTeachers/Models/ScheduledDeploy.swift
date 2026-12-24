@@ -3180,6 +3180,8 @@ enum ScheduledDeploy {
         // Which course files this run's site leaves off, and anything the
         // check after its build put back or took out (#901).
         SiteFilesReport.noteOnTheTrail(from: text)
+        // A folder this run's build could not open, so nothing was sent (#870).
+        DeployFolderNotOpened.noteOnTheTrail(from: text)
         // A How I Teach page kept off the website this run (#209) — the same
         // reader as the console's, for the same reason as the lines above.
         HowITeachKeptOffReport.noteOnTheTrail(from: text)

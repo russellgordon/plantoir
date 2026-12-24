@@ -51,7 +51,7 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -333,9 +333,19 @@ extension SectionDetailView {
         return .now
     }
 
-    /// An answer that waited for the window to be free, shown now that it is.
+    /// An answer that waited for the window to be free, shown now that it is:
+    /// a folder the last deploy could not open first (#870), then a
+    /// function's own.
     func showAVerbResultIfWaiting() {
-        guard let waiting = pendingVerbResult, !somethingIsUpOnThisWindow else {
+        if somethingIsUpOnThisWindow {
+            return
+        }
+        if let folder = pendingFolderNotOpened {
+            pendingFolderNotOpened = nil
+            folderNotOpened = folder
+            return
+        }
+        guard let waiting = pendingVerbResult else {
             return
         }
         pendingVerbResult = nil

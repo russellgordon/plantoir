@@ -101,6 +101,15 @@ final class SectionDeployRun {
         return nil
     }
 
+    /// The folder this run stopped at because it could not be opened (#870),
+    /// until a view has put the run's ending in front of the teacher.
+    func folderNotOpenedToShow() -> DeployFolderNotOpened? {
+        if isBusy || endings == 0 || endingShown == endings {
+            return nil
+        }
+        return DeployFolderNotOpened.reading(theEndOf: runner.activeRunner)
+    }
+
     /// Whether a view should give its console to this run: always while it
     /// is busy; once it has finished, only while it has something to show,
     /// the view did not hide its ending on appearing (`hidingEnding`, from
