@@ -219,6 +219,14 @@ before a restore") lies in `courses/_backups/`, outside every course, and is
 never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
 far as the end of its copying) and `verify.sh`'s 6h.
 
+Since a kept page never reaches a site, neither app lists one where a teacher or
+an assistant chooses pages, and none counts as a class (ruling 218.3;
+`keptByUndoOffTheWebsite.notListedAsAPage`): `ClassPages.isKeptByUndo` on the
+mac, `PagePaths.IsKeptByUndo` on Windows, asked at each listing. Asked for by
+name or by place it gets the ordinary "no page is called" answer, never the
+ordinary page of the same name. The walk that puts links right still reads kept
+pages. Tests: `KeptPagesNotListedTests` on each platform.
+
 ### The teacher's How I Teach page never reaches a site (#209)
 
 `How I Teach.md` at the top of a course folder is the teacher's own account of

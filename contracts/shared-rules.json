@@ -22522,7 +22522,7 @@
       "theDestinationList": "The courses the teacher teaches, by the code a teacher reads, minus the source course. A course kept for reference is never a destination: it is frozen."
     },
     "whatMayBeCopied": {
-      "rule": "A page directly inside a TOP-LEVEL shared folder of the source course, and nothing else.",
+      "rule": "A page directly inside a TOP-LEVEL shared folder of the source course, and nothing else. A page kept by Undo, or in a folder kept by Undo, is never one of them (keptByUndoOffTheWebsite.notListedAsAPage).",
       "nested": "Only the folder's own top level is listed. Measured: 0 of 452 real shared pages, 0 of 38 example-content payloads and 0 of 2,038 skeleton pages sit in a subfolder, and build_site.py's discover_shared_items scans the course root only. So a source subfolder path is never mirrored and no folder is ever created for one.",
       "theFolderItLandsIn": "A TOP-LEVEL shared folder of the DESTINATION that is both listed in shared_folders AND present on disk. A listed folder that is not on disk is not offered, because writing into it would mean creating it. The question starts on the source page's own folder when the destination has one of that name, and on the first otherwise."
     },
@@ -24541,6 +24541,106 @@
         "offers": [
           "Concepts/Recursion.md"
         ]
+      },
+      {
+        "name": "a page kept by Undo, and what is in a folder kept by Undo, are not offered",
+        "why": "#1068, ruling 218.3; keptByUndoOffTheWebsite.notListedAsAPage.",
+        "source": {
+          "folder": "ICS4U-2025",
+          "sharedFolders": [
+            "Concepts",
+            "Concepts (kept by Undo)"
+          ],
+          "pages": [
+            {
+              "path": "Concepts/Recursion.md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts/Recursion (kept by Undo).md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts/Recursion (kept by Undo) 2.md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts (kept by Undo)/Loops.md",
+              "text": "x"
+            }
+          ],
+          "media": []
+        },
+        "destination": {
+          "folder": "ICS4U",
+          "sections": [
+            1
+          ],
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [],
+          "media": []
+        },
+        "offers": [
+          "Concepts/Recursion.md"
+        ]
+      },
+      {
+        "name": "a linked page is the course's own, never the one of its name in a folder kept by Undo",
+        "why": "#1068: a link to it brings the page the website has, as if the kept folder were not there.",
+        "source": {
+          "folder": "ICS4U-2025",
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [
+            {
+              "path": "Concepts/Recursion.md",
+              "text": "See [[Loops]]\n"
+            },
+            {
+              "path": "Concepts/Loops.md",
+              "text": "Body\n"
+            },
+            {
+              "path": "Archive (kept by Undo)/Loops.md",
+              "text": "An older body\n"
+            },
+            {
+              "path": "Tasks (kept by Undo)/Loops.md",
+              "text": "An older body\n"
+            }
+          ],
+          "media": []
+        },
+        "destination": {
+          "folder": "ICS4U",
+          "sections": [
+            1
+          ],
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [],
+          "media": []
+        },
+        "copy": {
+          "page": "Concepts/Recursion.md",
+          "intoFolder": "Concepts",
+          "alsoCopiesLinkedPages": "yes"
+        },
+        "expect": {
+          "pages": [
+            "Concepts/Recursion.md",
+            "Concepts/Loops.md"
+          ],
+          "mediaCreated": [],
+          "mediaReused": [],
+          "mediaRenamed": {},
+          "skipped": [],
+          "linksLeadingNowhere": []
+        }
       },
       {
         "name": "a picture named only inside a comment is not carried",
@@ -26625,6 +26725,36 @@
       ]
     },
     "trailLine": "the build left {count} page(s) or folder(s) kept by Undo off the website",
+    "notListedAsAPage": {
+      "rule": "#1068, ruling 218.3 (2026-12-24): “Leave kept pages out of all of these: what an assistant lists, publishes or hides, Publish Pages, Hide Pages, and today’s class.” “Plantoir should not offer what it will not do.” A page kept by Undo, or anywhere inside a folder kept by Undo, is left out wherever a teacher or an assistant chooses pages, and is never counted as a class: list_pages; the pages publish_pages, unpublish_pages and a whole unit find, by title, by place or by date; the pages add_curriculum_mentions can write into; the section check; Publish Pages and Hide Pages, their units and folders and the counts beside them (class-planning.json, pagesToTick); Add Class, Make Room for Classes, class dates and Get Ready for the Start of the Year; the question about classes dated later; today's class (class-planning.json, todaysClassOnTheFrontPage) and the class the front page points at; and copying a page to another course (copyingAPageBetweenCourses), with the pages it brings along. A link is never followed to one, and one never makes the name of an ordinary page fit two pages.",
+      "askedForByName": "The ordinary answer for a page that is not there, never wording.howITeachIsNeverPublished: there is no sentence about kept pages here. A place inside a kept folder is a name of nothing too: it never falls back to the ordinary page of the same name.",
+      "askedForByNameCases": [
+        {"asked": "Unit 1, Day 2 (kept by Undo)", "why": "Its own name."},
+        {"asked": "section1/All Classes/Unit 1, Day 2 (kept by Undo)", "why": "Its place, beside its original."},
+        {"asked": "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "Its place inside a kept folder: its own name is the ordinary page's, which must not be published or hidden instead."},
+        {"asked": "Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "The end of that place."}
+      ],
+      "askedForByNameCasesRead": "Each is asked of publish_pages and unpublish_pages, one at a time, in section 1 of a course whose folder All Classes holds “Unit 1, Day 2”, “Unit 1, Day 2 (kept by Undo)” and, in the folder “Unit 1 (kept by Undo)”, another “Unit 1, Day 2”. The answer is wording.noPageCalled with the name as it was asked, and no page is changed.",
+      "notNarrowed": "The walk that puts links right when a class or a folder is renamed is NOT narrowed, as howITeachPage.notListedAsAPage.notNarrowed: a link in a kept page still follows the class it names, so the page works when it is opened in Obsidian. The skip is made at each listing, never inside the shared walk.",
+      "cases": [
+        {"path": "section1/All Classes/Unit 1, Day 1.md", "listed": true, "aClass": true, "why": "An ordinary class page."},
+        {"path": "section1/All Classes/Unit 1, Day 1 (kept by Undo).md", "listed": false, "aClass": false, "why": "Kept beside its original."},
+        {"path": "section1/All Classes/Unit 1, Day 9 (kept by Undo) 2.md", "listed": false, "aClass": false, "why": "The newest class by its date, were it one."},
+        {"path": "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 3.md", "listed": false, "aClass": false, "why": "Its own name says nothing: the folder it is in does."},
+        {"path": "section1/All Classes/Unit 1 (kept by Undo) 2/Extra/Unit 1, Day 4.md", "listed": false, "aClass": false, "why": "At any depth."},
+        {"path": "section1/index (kept by Undo).md", "listed": false, "aClass": false, "why": "A front page kept beside the section's own."},
+        {"path": "Concepts/Loops (kept by Undo).md", "listed": false, "aClass": false, "why": "A page every section shares."},
+        {"path": "Concepts (kept by Undo)/Loops.md", "listed": false, "aClass": false, "why": "A shared folder kept at the top of the course."},
+        {"path": "How I Teach (kept by Undo).md", "listed": false, "aClass": false, "why": "Not THE page, and not listed either."},
+        {"path": "section1/All Classes/Unit 1, Day 2 (kept by Undo) notes.md", "listed": true, "aClass": true, "why": "A name the rule does not match is an ordinary page's."},
+        {"path": "Concepts/Kept by Undo.md", "listed": true, "aClass": false, "why": "The same, for a page that is not a class."}
+      ],
+      "casesRead": "Each path is relative to the course folder, one page at a time, in a course whose class folder is All Classes and whose shared folder is Concepts. `listed`: section 1's listing for an assistant shows it. `aClass`: it is among section 1's class pages.",
+      "appliesOn": [
+        "mac",
+        "windows"
+      ]
+    },
     "leftAlone": "What is kept inside `Media` is not looked for: the site shares the teacher's own Media folder instead of copying it."
   },
   "howITeachPage": {

@@ -155,6 +155,44 @@ public sealed class UndoMakeRoomStepTests : IDisposable
         Assert.DoesNotContain("courses/ICS3U/section1/All Classes/Unit 1, Day 4.md", OpPaths(begin));
     }
 
+    private sealed class AtTheLinks(Action then) : IProgress<string>
+    {
+        public void Report(string value) { if (value.StartsWith("Following the links", StringComparison.Ordinal)) then(); }
+    }
+
+    /// <summary>
+    /// A page read only for its links, which another program holds so that it
+    /// cannot be read, is passed over as the mac passes it over: the rest is
+    /// made, its links are not counted, and the step holds only what changed
+    /// (#1068, review 218-C L2).
+    /// </summary>
+    [Fact]
+    public void APageWhoseLinksCannotBeReadIsPassedOverAndTheRestMade()
+    {
+        WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
+        string held = Path.Combine(Folder, "courses", "ICS3U", "section1", "Held.md");
+        const string words = "---\npublish: false\n---\nAfter [[Unit 1, Day 2]].\n";
+        File.WriteAllText(held, words);
+        var workspace = Workspace();
+        var plan = workspace.PlanInsertClasses("ICS3U", 1, unit: 1, atDay: 2, count: 1);
+
+        FileStream? hold = null;
+        AssistResult result;
+        try
+        {
+            // Held once the backup is made, which reads every file.
+            result = workspace.ApplyInsertClasses(plan, new AtTheLinks(
+                () => hold = new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None)));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.Contains($"updated {plan.LinksToRewrite - 1} link", result.Message, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(held));
+        JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.Equal(RecordedPaths(), OpPaths(begin));
+    }
+
     /// <summary>
     /// A page that cannot be written (read-only) changes nothing: every page's
     /// bytes as before, no step applied, said "Nothing was changed" — never

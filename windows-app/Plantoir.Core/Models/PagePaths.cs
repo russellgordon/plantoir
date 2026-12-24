@@ -212,6 +212,18 @@ public static class PagePaths
     }
 
     /// <summary>
+    /// Whether a page is one Undo kept, or is anywhere inside a folder it kept:
+    /// never listed where a teacher or an assistant chooses pages, never a class,
+    /// and never where a link leads (#1068, ruling 218.3; <c>shared-rules.json</c>,
+    /// <c>keptByUndoOffTheWebsite.notListedAsAPage</c>). Read from the course
+    /// folder down, so what the working folder is called never decides it.
+    /// <see cref="MarkdownPages"/> itself is NOT narrowed: it is also the walk
+    /// that puts links right when a class or a folder is renamed.
+    /// </summary>
+    public static bool IsKeptByUndo(string courseDirectory, string pagePath) =>
+        KeptByUndoName.IsInWhatUndoKeeps(Path.GetRelativePath(courseDirectory, pagePath));
+
+    /// <summary>
     /// Whether the page walk goes into a folder entry, by what
     /// <see cref="Plantoir.Core.Undo.UndoLinks.Look"/> reads it as: always
     /// when the walk follows links; otherwise never into a link, and never
