@@ -45,7 +45,7 @@ final class SheetTitleScanTests: XCTestCase {
         // title.
         ("PlanShareConsoleSheet", "Planning/PlanShareConsoleSheet.swift", false),
         ("PlanShareListsSheet", "Planning/PlanShareListsSheet.swift", true),
-        // #834: Replace It…, Remove Group and Start the Groups Again, one
+        // #834: the question about a taken name, Remove Group and Start the Groups Again, one
         // sentence under the title and the facts as rows.
         ("FactsQuestionSheet", "Helpers/FactsQuestionSheet.swift", true),
         // #855: the confirmation before an outside assistant is set up, what

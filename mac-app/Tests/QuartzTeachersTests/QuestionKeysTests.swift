@@ -13,7 +13,7 @@ import XCTest
 /// ONE key. The shape this release used for "Cancel is the default"
 /// (`role: .cancel` and `.keyboardShortcut(.defaultAction)` on Cancel) gave
 /// Cancel Return and NOTHING Escape, so Escape did not close the Remove
-/// Group question, Start the Groups Again or Replace It…. The alternatives
+/// Group question, Start the Groups Again or the question about a taken name. The alternatives
 /// measured: Cancel with `role: .cancel` alone takes Escape, and a plain
 /// action button beside it then takes Return; given `role: .destructive`
 /// the action takes no key. No arrangement gives one button both keys. So
@@ -30,7 +30,7 @@ import XCTest
 /// two-lists sheet has no default button (Cancel is Escape), and "Set up
 /// {tool}?" has Download and Set Up as its default.
 ///
-/// **Since #834** Replace It…, Remove Group and Start the Groups Again are
+/// **Since #834** the question about a taken name, Remove Group and Start the Groups Again are
 /// `FactsQuestionSheet`s, and since #833 so are the public-address warning
 /// and the dialog after Change Password. **Since #973 (Russell, 2026-11-15,
 /// following Apple's Human Interface Guidelines)** the risky ones have no
@@ -97,7 +97,7 @@ final class QuestionKeysTests: XCTestCase {
         var cancelled: [String] = []
     }
 
-    /// An item a question is shown for, as Replace It… is shown for its
+    /// An item a question is shown for, as the question about a taken name is shown for its
     /// warning.
     struct Asked: Identifiable {
 
@@ -109,7 +109,7 @@ final class QuestionKeysTests: XCTestCase {
     }
 
     /// A question shown for an item, through `.factsQuestionSheet(item:)`
-    /// as `ReplaceReferenceCourseAlert` shows Replace It… (#973 review).
+    /// as `ReplaceReferenceCourseAlert` shows its question (#973 review).
     /// Its `cancel` clears only its own item, as that presenter's does.
     struct ItemPage: View {
 
@@ -282,16 +282,19 @@ final class QuestionKeysTests: XCTestCase {
         return lists
     }
 
-    /// Replace It…'s question, as `ReplacePage` asks it.
+    /// The question about a name that is taken, as `ReplacePage` asks it.
     static func replaceQuestion() -> FactsQuestion {
         return FactsQuestion(
-            title: "Replace EXC2O in 2025–26?",
+            title: ReferenceReplaceWording.title(course: "EXC2O", group: "2025–26"),
             message: ReferenceReplaceWording.message,
             rows: ReferenceReplaceWording.rows(
-                sections: "1 section", pages: "2 pages", date: "12 November 2026", folder: "EXC2O"
+                sections: "1 section", pages: "2 pages", date: "12 November 2026", folder: "EXC2O",
+                keepBothAdds: "EXC2O 2"
             ),
             action: ReferenceReplaceWording.confirmButton,
-            cancel: ReferenceReplaceWording.cancelButton
+            cancel: ReferenceReplaceWording.stopButton,
+            otherAction: ReferenceReplaceWording.keepBothButton,
+            otherActionLeads: true
         )
     }
 
@@ -404,14 +407,13 @@ final class QuestionKeysTests: XCTestCase {
         }
     }
 
-    /// Replace It…'s warning, through its own modifier.
+    /// The question about a name that is taken, through its own modifier.
     struct ReplacePage: View {
 
         // MARK: - Stored properties
 
-        @State var warning: ReferenceReplacer.Warning? = ReferenceReplacer.Warning(
-            folderName: "EXC2O", title: "Replace EXC2O in 2025–26?",
-            question: QuestionKeysTests.replaceQuestion()
+        @State var nameIsTaken: ReferenceReplacer.NameIsTaken? = ReferenceReplacer.NameIsTaken(
+            folderName: "EXC2O", question: QuestionKeysTests.replaceQuestion()
         )
 
         let replaced: Answers
@@ -420,7 +422,7 @@ final class QuestionKeysTests: XCTestCase {
 
         var body: some View {
             Color.white
-                .replaceReferenceCourseAlert($warning) { (_: String) in
+                .replaceReferenceCourseAlert($nameIsTaken) { (_: ReferenceReplacer.Answer) in
                     replaced.answer = "replace"
                 }
         }
@@ -632,8 +634,8 @@ final class QuestionKeysTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testReturnDoesNothingAndEscapeIsCancelOnTheReplaceWarning() {
-        checkReturnDoesNothingAndEscapeCancels(what: "Replace It…", question: QuestionKeysTests.replaceQuestion()) {
+    func testReturnDoesNothingAndEscapeIsStopWhenTheNameIsTaken() {
+        checkReturnDoesNothingAndEscapeCancels(what: "The name is taken", question: QuestionKeysTests.replaceQuestion()) {
             let replaced: Answers = Answers()
             let page: ReplacePage = ReplacePage(replaced: replaced)
             let window: NSWindow = windowShowing(page)
@@ -648,7 +650,7 @@ final class QuestionKeysTests: XCTestCase {
     /// layouts, it must run `cancel`.
     func testCommandPeriodIsCancelInBothLayouts() {
         let risky: FactsQuestion = QuestionKeysTests.replaceQuestion()
-        checkTheAnswer(to: risky, goAheadIsTheDefault: false, key: Key.commandPeriod, is: "cancel", what: "Replace It…")
+        checkTheAnswer(to: risky, goAheadIsTheDefault: false, key: Key.commandPeriod, is: "cancel", what: "The name is taken")
         let ordinary: FactsQuestion = PlanSharing.newPasswordQuestion(earlierYearShared: true)
         checkTheAnswer(to: ordinary, goAheadIsTheDefault: true, key: Key.commandPeriod, is: "cancel", what: "after Change Password")
     }
@@ -660,7 +662,7 @@ final class QuestionKeysTests: XCTestCase {
     /// the sheet's closing must not answer again), in both layouts.
     func testASheetClosedWithNoAnswerIsCancelledOnce() {
         let questions: [(question: FactsQuestion, goAheadIsTheDefault: Bool, what: String)] = [
-            (question: QuestionKeysTests.replaceQuestion(), goAheadIsTheDefault: false, what: "Replace It…"),
+            (question: QuestionKeysTests.replaceQuestion(), goAheadIsTheDefault: false, what: "The name is taken"),
             (question: PlanSharing.newPasswordQuestion(earlierYearShared: true), goAheadIsTheDefault: true, what: "after Change Password"),
         ]
         for asked in questions {
@@ -704,12 +706,12 @@ final class QuestionKeysTests: XCTestCase {
     }
 
     /// The same rule through `.factsQuestionSheet(item:)`, the presenter
-    /// Replace It… uses (#973 review): closed with no answer, by its
+    /// the question about a taken name uses (#973 review): closed with no answer, by its
     /// presenter, Command-Period or Escape, the question's `cancel` runs
     /// exactly once, for that item, in both layouts.
     func testAnItemQuestionClosedWithNoAnswerIsCancelledOnce() {
         let layouts: [(question: FactsQuestion, goAheadIsTheDefault: Bool, what: String)] = [
-            (question: QuestionKeysTests.replaceQuestion(), goAheadIsTheDefault: false, what: "Replace It…"),
+            (question: QuestionKeysTests.replaceQuestion(), goAheadIsTheDefault: false, what: "The name is taken"),
             (question: PlanSharing.newPasswordQuestion(earlierYearShared: true), goAheadIsTheDefault: true, what: "after Change Password"),
         ]
         for layout in layouts {
@@ -859,7 +861,7 @@ final class QuestionKeysTests: XCTestCase {
             presentedSo += text.components(separatedBy: ".factsQuestionSheet(").count - 1
         }
         XCTAssertEqual(questionsFound, 7, """
-            Replace It…, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
+            The name is taken, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
             and the two that remove an assistant (#1002)
             """)
         XCTAssertEqual(presentedSo, questionsFound, "a question is presented with a bare .sheet")
@@ -885,12 +887,18 @@ final class QuestionKeysTests: XCTestCase {
     /// order, each does its own action once, and none is the default. A
     /// question with two answers draws two.
     func testEachButtonOfAQuestionRunsItsOwnActionOnce() throws {
-        for (what, question) in try QuestionRowsContractTests.fiveQuestions() {
+        for (what, question) in try QuestionRowsContractTests.fiveQuestions() + [("The name is taken", QuestionKeysTests.replaceQuestion())] {
             var expected: [(title: String, answer: String, identifier: String)] = [
                 (title: question.cancel, answer: "cancel", identifier: "testCancel"),
             ]
             if let otherAction = question.otherAction {
-                expected.append((title: otherAction, answer: "other", identifier: "testOtherGoAhead"))
+                let other: (title: String, answer: String, identifier: String) =
+                    (title: otherAction, answer: "other", identifier: "testOtherGoAhead")
+                if question.otherActionLeads {
+                    expected.insert(other, at: 0)
+                } else {
+                    expected.append(other)
+                }
             }
             expected.append((title: question.action, answer: "go", identifier: "testGoAhead"))
             for each in expected {

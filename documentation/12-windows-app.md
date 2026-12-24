@@ -7005,7 +7005,7 @@ issue for #572's second piece lists the work.
 - **Inherited free:** nothing in the shared Python. A backup the mac made
   while replacing is an ordinary teacher-kind `<FOLDER>_backup_<stamp>.zip`,
   which Windows already lists and restores.
-- **Owed:** Replace It… beside the shelf rule's refusal at the three doors,
+- **Owed:** the question Keep Both, Stop or Replace at the three doors (#1002),
   the warning, `ReferenceReplacer`'s order (`sequence.cases`), the backup
   check against the zip's listing (`backupCheck`), the Obsidian refusal
   (`obsidianCases`), the sweep of `.plantoir-replacing-<FOLDER>` at the top of

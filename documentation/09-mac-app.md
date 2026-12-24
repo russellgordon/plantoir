@@ -1452,12 +1452,12 @@ until #973 took Return away from it.
 
 ### Questions as one sentence and labelled facts (#834)
 
-**Ruled by Russell, 2026-11-13**, of the Replace It… warning: "This dialog
+**Ruled by Russell, 2026-11-13**, of what was then the Replace It… warning: "This dialog
 reads as a wall of text. Separate pertinent information from the message the
 app is trying to convey." `FactsQuestionSheet` with a `FactsQuestion`: a title
 that asks; ONE short sentence, the message; the facts as labelled rows; then
 Cancel and the action. A fact that is missing is no row, never a blank one
-(Replace It…'s "Kept on" when the folder's day cannot be read). VoiceOver
+("Kept on", of a taken name, when the folder's day cannot be read). VoiceOver
 reads the title, the message, then each fact as "label, value". The buttons
 and their keys are the next paragraphs.
 
@@ -1503,7 +1503,7 @@ carries at most one key and the cancelling button leads, the action trails:
 
 | layout | cancelling button | action | Return | Escape |
 |---|---|---|---|---|
-| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
+| risky (`goAheadIsTheDefault` false): a name that is taken (Keep Both, Stop, Replace), the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
 | going ahead is the default (`goAheadIsTheDefault` true): after Change Password | `role: .cancel`, `.keyboardShortcut(.cancelAction)` (Later) | `.defaultButton(isEnabled: true)`, Return (Share Again) | the action | the cancelling button |
 
 **Three buttons, for one question only** (R43-83, 2026-12-23): Restore from
@@ -1610,8 +1610,8 @@ and the shelf's menu lines) now say no button is the default, Return does
 nothing and Cancel answers Escape. Where Microsoft's guidance differs is a
 question for #975.
 
-Replace It… uses it (`referenceCourses.replacing.wording`: `message`, then
-Being replaced, Kept on, Backed up first as, To undo). Remove Group and Start
+The question about a taken name uses it (`referenceCourses.replacing.wording`:
+`message`, then Already there, Kept on, Backed up as, Keep Both adds). Remove Group and Start
 the Groups Again did until #1002; both now act at once.
 The one-paragraph keys (`body`, `bodyWithoutADate`, `removeGroupMessageNone`,
 `…One`, `…Many`, `startAgainMessage`) are retired, not kept beside the new
@@ -1666,8 +1666,7 @@ control inside read back as the container's name (#832; the rule of #353 and
 before it, and `ContainerIdentifierTripwireTests` names all five.
 
 **The course-code suggestions** in the New Course wizard opened four points
-under the field, over the sentence saying the code is already taken
-(and its Replace It… button), until focus left the field. The field's row,
+under the field, over the sentence saying the code is already taken, until focus left the field. The field's row,
 field and sentence together, now publishes its own anchor beside the field's
 (`CourseCodeAnchors`, a transform so the field's is kept), and the list opens
 below the row (`CourseCodeSuggestionsOverlay.top`). Measured by the geometry
@@ -2149,7 +2148,7 @@ is given on the trailing side, sets each button's key from the same list
 (NSAlert gives its first button Return by itself), and `QuitAlertKeysTests`
 presses Escape, Command-Period and Return on the real alert shown as a sheet.
 
-**Red** (Q1, D33). The risky facts questions' go-ahead (Replace It…, Remove
+**Red** (Q1, D33). The risky facts questions' go-ahead (Replace, Remove
 Group, Start the Groups Again, Share Without a Password) is a plain button
 now, still with no key. Alerts: "Use the destructive style to identify a
 button that performs a destructive action people didn't deliberately
@@ -11647,8 +11646,8 @@ course in it does no work at all.
   no attempts — and the view drew the button anyway, so pressing it said
   *"That is already put right. Nothing needed changing."* about a folder that
   was really missing. The findings still report; the action is gone.
-- **Replacing the whole course is offered, after a warning and a checked
-  backup**, beside the shelf rule's refusal at three doors (#572); see
+- **Replacing the whole course is offered, after a question and a checked
+  backup**, at the three doors that bring one in (#572, #1002); see
   "Replacing a reference course (#572)". The old course is renamed aside
   locked and removed only after the new one is in place.
 - **Removing one SECTION is refused**, with `ReferenceWording.staysAsItIs` —
@@ -13076,28 +13075,41 @@ their release in `makeIntoAReferenceCourse` (plan review M4).
 
 > **On Windows:** owed, as the `windows` issue for #572's second piece says. Every rule is a case in `contracts/shared-rules.json` → `referenceCourses.replacing`; nothing here is shared code.
 
-Where the shelf rule refuses a second course of one code in one group ("You
-already have a ICS3U kept for reference from 2025–26"), a **Replace It…**
-button sits beside the sentence. It is offered at three doors and nowhere
-else: the New Course wizard with Keep this course for reference on, Keep a
-Copy for Reference…, and an import of ONE course (a folder or a backup or
-archive zip). A refused row in an import of several keeps its sentence (plan
-review M6). Set School Year… never offers it, because a clash there is two
-real courses; nor does the assistant, which has no tool for it.
+**The name is taken: Keep Both, Stop or Replace (#1002; Russell, 2026-12-22
+and 2026-12-23).** When a reference course being brought in has the code of one
+already in the group it would land in, nothing is said while the teacher is
+still choosing ("nothing beside the code as typed"). The window's own button
+stays live and, when pressed, asks, as the Finder does. Three doors ask and
+nowhere else: the New Course wizard with Keep this course for reference on
+(Create Reference Course), Keep a Copy for Reference… (Keep a Copy), and an
+import of ONE course, from a folder or a zip (Import). A row in an import of
+several keeps the shelf rule's sentence (plan review M6). Set School Year…
+keeps its refusal, because a clash there is two real courses; so does the act
+itself, for a course that took the name after the question.
 
-Replace It… first asks whether the course can be replaced at all (it must be
-a reference course, not previewing or being copied, and not open in
-Obsidian), and says why not where the door says its other problems. Then the
-warning, a facts sheet since #834: title `wording.title`, the sentence
-`wording.message`, and rows for the sections and pages (no size since
-785b-7: Russell, 2026-12-07, "Remove it too."), the day the
-folder was made (absent when it cannot be read), the name the backup will
-have in Backups (the folder's), and that restoring that backup undoes it
-(plan review M9). No button is the default, so Return does nothing, and
-Cancel answers Escape (see "Return and Escape in this release's questions"
-and "Questions as one sentence and labelled facts (#834)"). Composed by
-`ReferenceReplacer.offer`; presented by the shared
-`ReplaceReferenceCourseAlert` modifier, which keeps its name.
+`ReferenceCourseRule.takenName` decides whether to ask (`replacing.question`'s
+cases); `ReferenceReplacer.question` composes it; the shared
+`ReplaceReferenceCourseAlert` modifier shows it, as the question sheet with
+rows. Already there: sections and pages (never a size). Kept on: the day the
+folder was made, absent when it cannot be read. Backed up as: the folder of the
+course ALREADY THERE, which is its row's name in Backups. Keep Both adds: the
+name the new one would have. The buttons are drawn in the Finder's order, Keep
+Both, Stop, Replace (`FactsQuestion.otherActionLeads`), none the default; Stop
+answers Escape and Command-Period.
+
+- **Keep Both** is the ordinary arrival with `reference_copy_number` ("ICS3U 2",
+  then "ICS3U 3") and a folder of its own, one Undo step. It never touches the
+  course already there, so it is made even while that one is previewing or open
+  in Obsidian.
+- **Stop** makes nothing; the window is as it was.
+- **Replace** is what follows. It is refused while the course there is
+  previewing, being copied or open in Obsidian, at the press and again in the
+  act; the sentence is said where the window says its other problems, and the
+  button stays live, so pressing it asks again.
+
+Until #1002 a **Replace It…** button stood beside the shelf rule's sentence,
+with no way to keep both. Rejected with it: greying Replace while the course is
+busy, which would leave a grey button in a question with no reason beside it.
 
 **The order is the design.** `ReferenceReplacer.replace`:
 
@@ -13198,7 +13210,7 @@ made or backed up.
 
 The replacement takes the replaced course's folder name and so keeps its
 group, a group the teacher made included (#572's third piece; "Groups on the
-reference shelf" below), and the warning names that group.
+reference shelf" below), and the question names that group.
 
 Trail: "reference course replaced", "reference course could not be
 replaced", "unfinished replace of a reference course put right", "course

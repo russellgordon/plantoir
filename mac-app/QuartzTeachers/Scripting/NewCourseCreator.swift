@@ -198,7 +198,7 @@ class NewCourseCreator {
         workspaceURL: URL,
         existingFolderNames: [String],
         shelved: [ReferenceCourseRule.Shelved],
-        replacing: String? = nil,
+        answer: ReferenceReplacer.Answer? = nil,
         replaceWorld: ReferenceReplacer.World = ReferenceReplacer.World(),
         madeGroupID: String? = nil
     ) {
@@ -220,7 +220,7 @@ class NewCourseCreator {
                 coursesDirectoryURL: coursesDirectoryURL,
                 existingFolderNames: existingFolderNames,
                 shelved: shelved,
-                replacing: replacing,
+                answer: answer,
                 madeGroupID: madeGroupID
             )
         } catch {
