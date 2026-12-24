@@ -410,6 +410,9 @@ public class WorkLeaseContractTests
                 Assert.Equal(inTheWay, WorkLease.IsHeld(folder, "ICS3U", WorkLease.Building, section));
                 Assert.Equal(inTheWay ? WorkLease.OutsideMeeting.ABuild : WorkLease.OutsideMeeting.Nothing,
                     WorkLease.WhatAnOutsideChangeMeets(folder, "ICS3U", section));
+                // The Coverage tab asks for its own section.
+                if (section is int one)
+                    Assert.Equal(inTheWay, new Plantoir.Core.Models.SectionCoverage().AnotherProgramIsBuilding(folder, "ICS3U", one));
                 return inTheWay;
             }
             Assert.True(Holds(1));

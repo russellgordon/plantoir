@@ -188,8 +188,9 @@ public static partial class CourseActivity
     /// a preview of any of them would be refused, until #868
     /// (<c>previewWhileItsSectionDeploys.layers.button</c>).
     /// </summary>
-    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
-        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+    /// <param name="sectionNumber">Only a deploy that holds this section (#868); null for one of any section.</param>
+    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode, int? sectionNumber = null) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing, sectionNumber);
 
     /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the

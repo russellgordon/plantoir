@@ -2852,8 +2852,10 @@ two sections above: nothing a teacher sees today differs, and every red is
 held by name against the open `windows` issue that builds it.
 
 **Held, 11 entries, all v2.0.0.** #868 (1): `wording.sectionIsBeingBuiltElsewhere`
-(`AssistWordingKeys`), the sentence for a hold on ONE section, which no
-Windows lease can be until #868 writes and reads the sixth line. It is held
+(`AssistWordingKeys`), the sentence for a hold on ONE section. A Windows
+lease has named its sections on its sixth line, and read others', since #1089;
+nothing asks for one section and says this sentence until #868's last piece
+(4c-3). It is held
 rather than added as an unused constant, so nothing the built-in assistant
 is shown changes and no member exists that nothing says. #903 (10): the nine
 `outside assistant …` set-up events (`ActivityTrailEvents`) and the quit
