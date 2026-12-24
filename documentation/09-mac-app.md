@@ -4636,7 +4636,9 @@ brought to match in stage 3.
   whichever is less, and the grouped form inside, given that height,
   scrolls the rest. The cap is the visible height of the Settings
   window's OWN screen (without the menu bar and the Dock) less the window's title bar and pane buttons
-  (`windowChrome`, 88 pt, measured on the running window: 648 pt around
+  (`SettingsWindowPlacement.titleArea`: read off the window itself once it is
+  shown, #1025, so no version of macOS needs its own number; until then
+  `windowChrome`, 88 pt, measured on macOS 26: 648 pt around
   a pane held at 560) and 20 pt above and below, and never under 240 pt. Measured in the unit host on 2026-11-20, each pane's own height:
   Assistant 674 pt, Deploying 532 pt (with its Stopping section, #988),
   Other Assistants 428 pt, Obsidian 167 pt, Preview 159 pt. The cap is
@@ -4725,8 +4727,9 @@ brought to match in stage 3.
   NOT proven: a real second display (this Mac has one screen), and so the
   cap changing while a person drags Settings across to a display of
   another height (the pane would resize mid-drag; left as it is, since it
-  cannot be checked here); and `windowChrome` on macOS 15 (88 pt
-  measured on 26 only; owed). MEASURED, 2026-11-20, on the real Settings
+  cannot be checked here). (`windowChrome` was measured on macOS 26 only;
+  since #1025 the shown window's own title area is used, so macOS 15 needs
+  no number of its own.) MEASURED, 2026-11-20, on the real Settings
   window opened in the unit host through `openSettings` (macOS 26): a
   pane change resizes the window in ONE step, one `didResizeNotification`
   per change (Preview 247 pt to Assistant 762 pt, Assistant to Obsidian
