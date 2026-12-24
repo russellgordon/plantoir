@@ -120,13 +120,15 @@ public sealed partial class SidebarPane
         var name = new TextBox { Header = Said("nameLabel"), Text = renaming?.Title ?? "", MinWidth = 280 };
         AutomationProperties.SetAutomationId(name, "referenceGroupName");
         name.SelectAll();
+        var nameEntry = new RefusedEntry(name, "referenceGroupNameProblem");
+        // Why the press could not be done, which no other name would put right: it marks no box.
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        AutomationProperties.SetAutomationId(problem, "referenceGroupNameProblem");
+        AutomationProperties.SetAutomationId(problem, "referenceGroupProblem");
         AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         var dialog = new ContentDialog
         {
             Title = Said(renaming is null ? "newGroupTitle" : "renameGroupTitle"),
-            Content = new StackPanel { Spacing = 8, Children = { name, problem } },
+            Content = new StackPanel { Spacing = 8, Children = { nameEntry, problem } },
             PrimaryButtonText = Said(renaming is null ? "createButton" : "renameButton"),
             CloseButtonText = Said("cancelButton"),
             DefaultButton = ContentDialogButton.Primary,
@@ -140,7 +142,8 @@ public sealed partial class SidebarPane
         {
             ReferenceShelf.NameProblem? found = ReferenceShelf.NameProblemFor(name.Text, renaming?.Place, ShelfNow().Arrangement);
             // An empty field only greys the button; nothing is wrong yet.
-            Say(found is null || found.Kind == ReferenceShelf.NameProblemKind.Empty ? null : found.Sentence);
+            nameEntry.Show(found is null || found.Kind == ReferenceShelf.NameProblemKind.Empty ? null : found.Sentence);
+            Say(null);
             DialogButtons.EnablePrimary(dialog, found is null);
         }
         name.TextChanged += (_, _) => Validate();

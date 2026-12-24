@@ -651,8 +651,6 @@ internal static class NamedGapLedger
 
     private static readonly Entry[] Entries = new IEnumerable<Entry>[]
     {
-        Owed(BoxesThatRefuse, 827, V200, "No screen names a group of reference courses yet (the file and its Undo steps are there); the box for its name comes with that screen.",
-             "A group of reference courses: its name"),
         Owed(BoxesThatRefuse, 921, V200, "Tokens are not checked before they are saved yet, so no box refuses one; the box comes with that check.",
              "Pasting a token, and the other answers that sheet asks for"),
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
