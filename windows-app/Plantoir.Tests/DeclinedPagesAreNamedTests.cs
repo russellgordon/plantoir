@@ -135,6 +135,24 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
         Assert.Contains(ActivityTrail.PageSettingsLeftAsTheyWereLine("re-dating classes", 1), TrailText);
     }
 
+    /// <summary>No date written and one page declined: that page is not on its
+    /// day, so the sentence naming it is the whole reply (reportedCounts, last
+    /// case's why). MUST FAIL with "Every page … is already on the day" first.</summary>
+    [Fact]
+    public void ReDatingThatOnlyDeclinedSaysOnlyThat()
+    {
+        var workspace = Open();
+        var remembered = TimetableMemory.Read(workspace.FolderPath, "ICS3U", 1)!;
+        Class("Unit 1, Day 1", remembered.Dates[0].ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        File.WriteAllText(ClassPath("Unit 1, Day 2"), NoRoom);
+
+        var result = workspace.ApplyReDate(workspace.PlanReDate("ICS3U", 1,
+            Timetable.FromDates(remembered.Dates, remembered.Source), Array.Empty<string>(), Array.Empty<int>()));
+
+        Assert.StartsWith(AssistWording.PageWhoseNewDateCouldNotBeSet("Unit 1, Day 2"), result.Message);
+        Assert.DoesNotContain("already on the day", result.Message);
+    }
+
     [Fact]
     public void MakingRoomNamesTheClassItCouldNotDateByItsNewName()
     {

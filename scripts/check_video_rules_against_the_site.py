@@ -17,10 +17,10 @@ pins it). Each is bundled from its real source with the image's esbuild, so
 OFM's YouTube step is the one that ships, and a player the videos'
 transformer did not make, or made wrongly, shows here as OFM's.
 
-OFM is read as a build leaves it: with build_site.patch_video_embed_size made
-over a copy beside the original, so its other imports still resolve. The
-`OWN_VIDEOS` cases below are the teacher's own files, `![[clip.mp4|400]]`,
-and what the site's `<video>` must carry (#1081).
+OFM is read as a build leaves it: with build_site.patch_video_embed_size and
+patch_youtube_addresses made over a copy beside the original, so its other imports still resolve. The
+`OWN_VIDEOS` cases below are the teacher's own files, `![[clip.mp4|400]]`
+and `![words|400](clip.mp4)`, and what the site's `<video>` must carry (#1081).
 
 Also held to the contract: the fallback titles, every player attribute, and
 the notAVideo sentence, as videoRules.js carries them.
@@ -58,6 +58,16 @@ OWN_VIDEOS = [
     # A number that ends the words is not a size.
     {"page": "![[clip.mp4|Lesson 3]]", "expect": NO_SIZE},
     {"page": "![[clip.mp4|Unit 1, Day 4]]", "expect": NO_SIZE},
+    # The picture form (#1128), read the same way.
+    {"page": "![](Media/clip.mp4)", "expect": NO_SIZE},
+    {"page": "![the finished game](Media/clip.mp4)", "expect": NO_SIZE},
+    {"page": "![the finished game|400](Media/clip.mp4)",
+     "expect": {"width": "400", "height": None, "style": "width: 400px; max-width: 100%"}},
+    {"page": "![the finished game|400x300](Media/clip.mov)",
+     "expect": {"width": "400", "height": "300", "style": "width: 400px; max-width: 100%"}},
+    {"page": "![400](Media/clip.mp4)",
+     "expect": {"width": "400", "height": None, "style": "width: 400px; max-width: 100%"}},
+    {"page": "![Lesson 3](Media/clip.mp4)", "expect": NO_SIZE},
 ]
 
 ENTRY = """
@@ -192,6 +202,8 @@ def main() -> int:
         shutil.copyfile(OFM_TS, as_built)
         if not build_site.patch_video_embed_size(as_built):
             failures.append("a build cannot give a teacher's own video its size: ofm.ts has changed shape")
+        if not build_site.patch_youtube_addresses(as_built):
+            failures.append("a build cannot keep Quartz's YouTube step off a picture: ofm.ts has changed shape")
         (work / "package.json").write_text('{"type": "module"}\n', encoding="utf-8")
         entry = (ENTRY.replace("__OFM__", json.dumps(str(as_built)))
                  .replace("__VIDEO__", json.dumps(str(TRANSFORMERS / "plantoirVideo.ts")))

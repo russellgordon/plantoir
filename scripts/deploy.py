@@ -193,6 +193,14 @@ def safe_clean_public_dir(public_dir: Path):
     except Exception:
         pass
 
+# Where this deploy's own rebuild writes its report, or None. Set once, by
+# main(), from --report-preflight-changes: Plantoir names the file, and makes
+# what the build would have changed in the course part of the deploy's one
+# step, so Undo Deploy takes it back too (#1097). A deploy typed at a command
+# line names none, and its rebuild writes in the course as before.
+_REPORT_PREFLIGHT_CHANGES = None
+
+
 def rebuild_for_production(course_code: str, section: str, host_os: str, base_url: str = ""):
     """
     Rebuild the section site for production using build_site.py --build-only.
@@ -219,6 +227,8 @@ def rebuild_for_production(course_code: str, section: str, host_os: str, base_ur
         "--build-only",
         f"--host-os={host_os}",
     ]
+    if _REPORT_PREFLIGHT_CHANGES:
+        cmd += ["--report-preflight-changes", _REPORT_PREFLIGHT_CHANGES]
     environment = None
     if base_url:
         environment = dict(os.environ)
@@ -1739,8 +1749,13 @@ def main():
     p.add_argument("--one-page", dest="one_page", default=None,
                    help="Plantoir's own use (#1071 D4c): upload this folder to the section's "
                         "website instead of its built site, and nothing else.")
+    p.add_argument("--report-preflight-changes", metavar="FILE", default=None,
+                   help="Plantoir's own use (#1097): a rebuild this deploy makes writes nothing "
+                        "inside the course, and writes what it would have changed to this file.")
     args = p.parse_args()
 
+    global _REPORT_PREFLIGHT_CHANGES
+    _REPORT_PREFLIGHT_CHANGES = args.report_preflight_changes
     global _HOST_OS
     _HOST_OS = getattr(args, 'host_os', 'unknown')
 

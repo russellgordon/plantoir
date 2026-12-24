@@ -51,7 +51,8 @@ enum DeployCommand {
         destination: CourseConfiguration.DeployDestination,
         cloudflareAccountID: String,
         unattended: Bool = false,
-        keepReplacedIn: URL? = nil
+        keepReplacedIn: URL? = nil,
+        reportFile: URL? = nil
     ) -> [String] {
         var arguments: [String] = [courseCode, String(sectionNumber)]
         // Before the destination, so every shape of deploy carries it in
@@ -59,6 +60,15 @@ enum DeployCommand {
         // today but is still being run by nobody.
         if unattended {
             arguments.append("--non-interactive")
+        }
+        // Where a rebuild the deploy makes for itself (for this
+        // destination's address, or of an older Plantoir's site) writes what
+        // it would have changed in the course, instead of writing it there,
+        // so it lands in the deploy's step (#1097). Given only by a deploy
+        // that is a step, for every kind of destination.
+        if let reportFile {
+            arguments.append(PreviewSettingsStep.reportFlag)
+            arguments.append(reportFile.path)
         }
         if destination.type == "local_folder" {
             arguments.append("--to-folder")

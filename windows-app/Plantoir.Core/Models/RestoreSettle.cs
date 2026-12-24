@@ -258,6 +258,93 @@ public static class RestoreSettle
         public Action<Plantoir.Core.Undo.UndoTrailLine>? HeldListTrail { get; init; }
     }
 
+    // MARK: - Functions: what this program is settling now
+
+    /// <summary>One staging folder a settle of this program is working on (#1082, the mac's <c>Hold</c>).</summary>
+    /// <param name="CoursesFolder">Which courses folder, by <see cref="KeyOfFolder"/>: two spellings of one folder are one.</param>
+    /// <param name="Course">The course its record names, or null for a folder with no record.</param>
+    /// <param name="ProcessId">The program it settles as: this one's id, but for a test that plays two programs.</param>
+    private sealed record Hold(string CoursesFolder, string StagingName, string? Course, int ProcessId);
+
+    /// <summary>
+    /// The staging folders being settled by this program now (#1082). The
+    /// claim on disk names a process, so it keeps two programs apart but says
+    /// nothing true about one: a claim with this program's id may be another
+    /// thread's, at work, or one it could not give back. This tells them
+    /// apart. Read and written under <see cref="HoldsGate"/> only.
+    /// </summary>
+    private static readonly List<Hold> Holds = new();
+    private static readonly object HoldsGate = new();
+
+    /// <summary>
+    /// Whether a settle of this program is working on a restore of
+    /// <paramref name="course"/> now, so its folder may be half moved.
+    /// </summary>
+    internal static bool IsBeingSettledHere(string courses, string course)
+    {
+        lock (HoldsGate)
+        {
+            // Nothing held, as nearly always: the folder is not even looked at.
+            if (Holds.Count == 0) return false;
+        }
+        string folder = KeyOfFolder(courses);
+        lock (HoldsGate)
+        {
+            foreach (Hold hold in Holds)
+            {
+                if (hold.ProcessId == Environment.ProcessId && hold.CoursesFolder == folder
+                    && string.Equals(hold.Course, course, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Whether a settle of this program (playing <paramref name="processId"/>) is working on this staging folder now.</summary>
+    private static bool IsHeldHere(string courses, string stagingName, int processId)
+    {
+        string folder = KeyOfFolder(courses);
+        lock (HoldsGate) return IsAmongTheHolds(folder, stagingName, processId);
+    }
+
+    private static bool IsAmongTheHolds(string folder, string stagingName, int processId)
+    {
+        foreach (Hold hold in Holds)
+        {
+            if (hold.ProcessId == processId && hold.CoursesFolder == folder
+                && string.Equals(hold.StagingName, stagingName, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Takes a staging folder for one settle, or null when another settle of
+    /// this program has it. Never waits: the other may need the Undo list's
+    /// lock, which this one may hold.
+    /// </summary>
+    private static Hold? TakeHold(string courses, string stagingName, string? course, int processId)
+    {
+        var wanted = new Hold(KeyOfFolder(courses), stagingName, course, processId);
+        lock (HoldsGate)
+        {
+            if (IsAmongTheHolds(wanted.CoursesFolder, stagingName, processId)) return null;
+            Holds.Add(wanted);
+            return wanted;
+        }
+    }
+
+    private static void LetGo(Hold hold)
+    {
+        lock (HoldsGate) Holds.Remove(hold);
+    }
+
+    /// <summary>A folder by its volume and number, or by its full path where Windows cannot say (some network drives).</summary>
+    private static string KeyOfFolder(string folder)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Plantoir.Core.Undo.UndoFileIdentity.OfPlace(full) is { } identity) return $"{identity.Volume:x8}:{identity.Index:x16}";
+        return full.ToUpperInvariant();
+    }
+
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());
 
     /// <summary>
@@ -307,7 +394,8 @@ public static class RestoreSettle
             if (RecordFile(staging) is not { } file) continue;
             if (RestoreRecord.Read(file.Path) is not { } record
                 || !string.Equals(record.Course, courseCode, StringComparison.OrdinalIgnoreCase)) continue;
-            var facts = FactsOf(staging, record, courses, now, ClaimedByALiveSettler(staging, file.ClaimedBy, Environment.ProcessId));
+            var facts = FactsOf(staging, record, courses, now,
+                ClaimedByALiveSettler(staging, file.ClaimedBy, Environment.ProcessId, IsHeldHere(courses, name, Environment.ProcessId)));
             bool byThisProcess = OwnerProcessId(record.Owner) == Environment.ProcessId;
             if (facts.WrittenHere && (byThisProcess || !facts.OwnerIsAlive) && !facts.ClaimedByALiveSettler)
             {
@@ -385,7 +473,7 @@ public static class RestoreSettle
         foreach (string listed in folders)
         {
             string staging = listed;
-            if (FolderNameBackFromADeadClaim(listed, seams.ProcessId) is { } original) staging = original;
+            if (FolderNameBackFromADeadClaim(listed, courses, seams.ProcessId) is { } original) staging = original;
             else if (Path.GetFileName(listed).StartsWith('.')) continue;
             if (!Directory.Exists(staging)) continue;
             // The settle of one course (undoSeam): a folder whose record names another course, or no record, is left.
@@ -518,9 +606,22 @@ public static class RestoreSettle
     /// to this process's claim by one rename that cannot go over a name, and
     /// the record read and judged again under it; for a folder with no record,
     /// the folder renamed to this process's name. A claim not acted on is
-    /// given back.
+    /// given back. One that another settle of this program is working on is
+    /// left alone (#1082), so everything below is judged with it held.
     /// </summary>
     private static Settled? SettleOne(string staging, string courses, DateTime nowUtc, Seams seams)
+    {
+        string? course = RecordFile(staging) is { } named ? RestoreRecord.Read(named.Path)?.Course : null;
+        if (TakeHold(courses, Path.GetFileName(staging), course, seams.ProcessId) is not { } hold) return null;
+        try
+        {
+            // Looked at again now it is held: a settle that had it a moment ago may have finished with it.
+            return Directory.Exists(staging) ? SettleOneHeld(staging, courses, nowUtc, seams) : null;
+        }
+        finally { LetGo(hold); }
+    }
+
+    private static Settled? SettleOneHeld(string staging, string courses, DateTime nowUtc, Seams seams)
     {
         var found = RecordFile(staging);
         RestoreRecord? record = null;
@@ -529,7 +630,8 @@ public static class RestoreSettle
             record = RestoreRecord.Read(file.Path);
             if (record is null) return null; // a record that does not read is left alone
         }
-        bool claimedByALiveSettler = ClaimedByALiveSettler(staging, found?.ClaimedBy, seams.ProcessId);
+        // This settle holds the folder, so a claim in this program's own name is one it could not give back.
+        bool claimedByALiveSettler = ClaimedByALiveSettler(staging, found?.ClaimedBy, seams.ProcessId, ownClaimIsHeld: false);
         var before = FactsOf(staging, record, courses, nowUtc, claimedByALiveSettler);
         if (RestoreSettleRule.Decide(before).Action == RestoreSettleRule.Action.Leave) return null;
 
@@ -693,6 +795,12 @@ public static class RestoreSettle
             try
             {
                 File.WriteAllText(settlerFile, WorkLease.LeaseBody(withStart: true));
+                // A claim this program could not give back (#1082) already has its name: it is this settle's.
+                if (string.Equals(recordPath, mine, StringComparison.OrdinalIgnoreCase))
+                {
+                    seams.JustAfterTheClaim?.Invoke(staging);
+                    return new Claim(staging, mine, pid);
+                }
                 seams.JustBeforeTheClaimRename?.Invoke(staging);
                 int renamed = UndoSwap.RenameIfNoOneElseHasIt(recordPath, mine, isFolder: false);
                 if (renamed != 0)
@@ -798,14 +906,16 @@ public static class RestoreSettle
     }
 
     /// <summary>
-    /// Whether the claim on a record is held by a live settler: this process
-    /// (another pass in it), or the process <c>settler.&lt;pid&gt;</c> names,
-    /// judged as a restore's lease is. A claim with no settler's file is a dead one.
+    /// Whether the claim on a record is held by a live settler: this program,
+    /// only while another settle in it is at work on the folder
+    /// (<paramref name="ownClaimIsHeld"/>, #1082), or the process
+    /// <c>settler.&lt;pid&gt;</c> names, judged as a restore's lease is. A
+    /// claim with no settler's file is a dead one.
     /// </summary>
-    private static bool ClaimedByALiveSettler(string staging, int? claimedBy, int thisProcess)
+    private static bool ClaimedByALiveSettler(string staging, int? claimedBy, int thisProcess, bool ownClaimIsHeld)
     {
         if (claimedBy is not { } settler) return false;
-        if (settler == thisProcess) return true;
+        if (settler == thisProcess) return ownClaimIsHeld;
         string body;
         try { body = File.ReadAllText(Path.Combine(staging, SettlerPrefix + settler)); }
         catch { return false; }
@@ -816,9 +926,10 @@ public static class RestoreSettle
     /// A folder with no record claimed as <c>.settling-&lt;pid&gt;-&lt;name&gt;</c>
     /// whose process is gone is renamed back and its path returned, so a
     /// settler that died part way never hides a teacher's files for good (the
-    /// mac's <c>folderNameBackFromADeadClaim</c>). Null otherwise.
+    /// mac's <c>folderNameBackFromADeadClaim</c>). So is one this program
+    /// claimed and no settle here is working on (#1082). Null otherwise.
     /// </summary>
-    private static string? FolderNameBackFromADeadClaim(string listed, int thisProcess)
+    private static string? FolderNameBackFromADeadClaim(string listed, string courses, int thisProcess)
     {
         string name = Path.GetFileName(listed);
         if (!name.StartsWith(SettlingFolderPrefix, StringComparison.Ordinal)) return null;
@@ -826,9 +937,13 @@ public static class RestoreSettle
         int dash = rest.IndexOf('-');
         if (dash <= 0 || !int.TryParse(rest[..dash], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int pid)) return null;
         string original = rest[(dash + 1)..];
-        if (original.Length == 0 || pid == thisProcess || ProcessIsRunning(pid)) return null;
+        if (original.Length == 0) return null;
         string back = Path.Combine(Path.GetDirectoryName(listed)!, original);
-        return UndoSwap.Rename(listed, back, replace: false) == 0 ? back : null;
+        if (pid != thisProcess)
+            return !ProcessIsRunning(pid) && UndoSwap.Rename(listed, back, replace: false) == 0 ? back : null;
+        if (TakeHold(courses, original, course: null, thisProcess) is not { } hold) return null;
+        try { return UndoSwap.Rename(listed, back, replace: false) == 0 ? back : null; }
+        finally { LetGo(hold); }
     }
 
     private static bool ProcessIsRunning(int pid)

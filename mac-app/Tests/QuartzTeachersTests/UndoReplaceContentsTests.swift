@@ -449,6 +449,59 @@ final class UndoReplaceContentsTests: XCTestCase {
         }
     }
 
+    /// #1082: recovery meets a course that another settle of this same
+    /// program is part way through putting back. It judges nothing: the
+    /// step stays on the list as it was, never closed for a half-moved
+    /// course, and the next recovery judges the whole one.
+    func testAStepWhoseCourseIsBeingSettledHereIsLeftForTheNextRecovery() throws {
+        let made: (seq: Int, op: UndoOp) = try makeTheStep()
+        _ = try leaveAStoppedUndo(seq: made.seq, op: made.op, movesMade: Int.max, done: false)
+        let whatRecoverySettled: LockedValue<Int?> = LockedValue(nil)
+        let list: UndoJournal = journal()
+        let folder: URL = root
+        let hooks: RestoreSwap.Hooks = RestoreSwap.Hooks(
+            step: { (_: String) throws in
+            },
+            move: { (source: URL, destination: URL) throws in
+                try FileManager.default.moveItem(at: source, to: destination)
+            },
+            moveBack: { (source: URL, destination: URL) throws in
+                try FileManager.default.moveItem(at: source, to: destination)
+                if whatRecoverySettled.value == nil {
+                    let results: [UndoRecoveryResult] = try list.withLock { writer in
+                        return UndoRecovery.run(writer, resolveRoot: { _ in folder })
+                    }
+                    whatRecoverySettled.value = results.count
+                }
+            },
+            flushes: false
+        )
+        let context: RestoreSettle.Context = RestoreSettle.Context(
+            computer: SharedMediaStore.thisComputer,
+            owner: ProcessLiveness.leaseBody(),
+            processID: getpid(),
+            ownerIsAlive: { (body: String) -> Bool in
+                return WholeCourseRestore.ownerIsAlive(leaseBody: body)
+            },
+            now: Date(),
+            stamp: { () -> String in
+                return ArchiveStamp.text(for: Date())
+            },
+            afterCommit: { (_: String) in
+            },
+            afterPuttingBack: { (_: String) in
+            },
+            hooks: hooks
+        )
+
+        _ = RestoreSettle.settle(coursesDirectoryURL: coursesFolder, context: context)
+
+        XCTAssertEqual(whatRecoverySettled.value, 0, "recovery settled nothing while the course was half moved")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsAfter, "put back whole")
+        XCTAssertEqual(word(journal().undoNewest(resolveRoot: resolve())), "undone", "the step is still offered")
+        XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore)
+    }
+
     // MARK: - Tests: a step with another op beside it (the review of u7-5a, HIGH)
 
     /// An Undo of a step that holds the `replaceContents` and one page

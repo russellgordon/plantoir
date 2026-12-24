@@ -2107,6 +2107,16 @@ ensure_container_runtime() {
     return 0
   fi
 
+  # A Mac that can never run the builder is told at once, before anything is
+  # downloaded or waited for (GitHub #969): inside most virtual machines macOS
+  # says 0 here. The app reads the first line word for word, and says why
+  # (BuilderTrouble.swift). A Mac that gives no answer goes on as before.
+  if [[ "$(sysctl -n kern.hv_support 2>/dev/null || true)" == "0" ]]; then
+    echo "❌ This Mac can't run the website builder."
+    echo "   Open your working folder in Plantoir on another Mac."
+    exit 1
+  fi
+
   # Set when this run starts the builder's virtual machine; preview.sh's
   # reach check reads it (GitHub #234). The same line is in all three
   # launchers so that their copies of this function stay identical.
@@ -2127,8 +2137,11 @@ ensure_container_runtime() {
   else
     # The app's friendlyPhase matches "Starting the website builder" (#228).
     echo "▶️  Starting the website builder…"
+    # A refused start must not end the run here (`set -e` in setup.sh and
+    # deploy.sh): the wait and the restart below come next, then the words
+    # the app reads (GitHub #969).
     # shellcheck disable=SC2046  # deliberate word splitting: these are flags
-    colima start $(_colima_growth_flags)
+    colima start $(_colima_growth_flags) || true
   fi
 
   # The app's friendlyPhase matches "Waiting for the website builder" (#263).
@@ -2159,6 +2172,7 @@ ensure_container_runtime() {
   #   colima stop --force && colima start
   # then re-run this launcher. A teacher is told to restart, which is what
   # cleared the wedged builder in #225.
+  # The app reads this line word for word (BuilderTrouble.swift, #969).
   echo "❌ The website builder did not start."
   echo "   Restart this Mac, then try again."
   exit 1

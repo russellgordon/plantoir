@@ -6105,6 +6105,43 @@ equal widths make aligned numbers "sit at one offset in both" columns. The
 skills follow the 14:19 refinement in both places. That file is his, not
 this repository's, and was left alone.
 
+**An app running, shown on a page (#1080, v2.0.0).** `plantoir-app-recordings`
+makes a still or a short silent video of an app's window for a course page.
+It exists because the first ones, made by an assistant on this Mac on
+2026-12-15, took several failed takes; the method that worked is the skill.
+The rule is `printablePages.agentGuidance.appRecordingsSkill`; its pins are
+in `mustSay`. What was decided, and why:
+
+- **Videos are made with ScreenCaptureKit**, not with macOS's own capture
+  command: its video mode hung with no file at 33 seconds, and once at 26.
+  `SCRecordingOutput` drops the last frame when nothing changes after it,
+  so `nudge` moves the pointer through the closing hold.
+- **A video is of one window, by its window number, never the screen or a
+  region of it** (the owner's rule, 2026-12-17: whatever else is open can
+  show student names). `rec` uses `SCContentFilter(desktopIndependentWindow:)`;
+  the issue's draft filmed a rectangle, and
+  `test_a_video_is_of_one_window_never_the_screen_or_a_region` forbids that
+  form. Measured on macOS 26 with a small app (2026-12-23): a bright window
+  floating over the app and another behind it were in no frame, also with a
+  see-through app window; the app's sheet, popover and menu were in the
+  video; the corners are black; macOS draws its sharing badge over the
+  window's three buttons, and `presenterOverlayPrivacyAlertSetting = .never`
+  does not remove it, so the skill says so. A command line program must ask
+  the window server something first (`CGMainDisplayID()`), or making the
+  one-window filter stops it with an assertion.
+- **The five tools ship as source** in the skill's `tools/` and are compiled
+  into a scratch folder: the skill's own folder is replaced whole by the
+  app. They compile in Swift 6 mode with no opt-out from the data-race
+  check; the issue's `rec.swift` waited on a semaphore, and the shipped one
+  waits for the recorder's own word that the file is finished.
+- **A Mac only.** Windows writes the same files (the skill folder is
+  enumerated), and the skill has an assistant there say so and offer
+  pictures the teacher takes.
+- **`![[clip.mp4|400]]` works** (it did not when the skill was drafted), so
+  the skill says a width sets a video's size.
+- `scripts/test_app_recordings_skill.py` checks the routes, the pins and the
+  tools, and on a Mac compiles each one. It runs none of them.
+
 **Handouts at the owner's own quality (#859 piece B, v2.0.0).** The bar,
 in Russell's words: teachers get handouts "at the quality level that I am
 producing with you on this machine". The plan's audit (30 rules and
@@ -6205,6 +6242,40 @@ fix is in what it is shown, and in a checker that fails:
   be what the button offers, but only after the assistant says students
   who press Print will get the answers and the teacher says yes; an answer
   key alone never is.
+
+
+**The owner's handout rulings of December (#859, v2.0.0).** His rulings of
+2026-12-18 and 2026-12-20, recorded on the issue, are in the skills:
+`plantoir-handouts` section 13 (an exercise is sized by its work, never its
+pages; how task cards, warmups and summaries are designed), section 14
+(exact mathematical words), and three new sections, 15 (how working is set
+out), 16 (colour that means something) and 17 (a package for a student
+working alone). The other skills point there rather than repeat them.
+
+- **The starters keep the rules they teach.** Four workings ran along one
+  line (the check in `Handout.tex`, two in `worked_examples.tex`, all of
+  `Quiz.tex`'s solutions), and an assistant imitates what it is shown, so
+  each is now one step per line;
+  `test_no_shipped_working_runs_along_one_line` keeps it so. The starter
+  gains `\eqout`, `\tint` and the three reserved tints, and so does
+  `Quiz.tex`. `test_no_skill_shows_working_along_one_line` holds the skills'
+  own examples to the rule, and
+  `test_the_three_tints_are_the_same_everywhere` the tints' values.
+- **A table's heading shade is not one of the three.** `tablehead` is a
+  fainter grey-blue; the skill says it never marks a term, rather than
+  changing the look of every table.
+- **The three tints' exact values are ours**: he ruled pale blue, pale
+  orange and pale green, and that they differ in lightness. `#BED7F5`,
+  `#FFDDB2` and `#DEF5D6` have luminances of about 212, 225 and 238 of 255.
+- **Two rulings read together.** On the 18th: no text names a thing by
+  colour alone. On the 20th: name a part by its colour ("the blue region").
+  The skill says to name it by colour, and that every part carries its
+  label.
+- **Not written:** the ` ```tikz left scale=1.5 ` form, because the site
+  does not have it yet (#1116, #1117); those issues add it to
+  `plantoir-math-graphs`. His rulings of 2026-11-15 and 16 (a test's
+  solutions, task-card answers, the question-and-answer audit) are still
+  owed on #859.
 
 **The fix round on #859 B** (Opus implementation review; rulings on the
 issue). Three rules changed:
@@ -15330,7 +15401,7 @@ about 4.5 minutes rather than 7; at 10 Mbit/s about 7.5 rather than 14. The
 app bundle grows from ~125 MB to ~600 MB (599 MB signed); the DMG from 58.8 MB
 to **410,488,446 bytes** with LZMA (ULMO), which publish.sh now uses — the
 planner measured 466 MB with zlib and 432 MB with LZMA on an earlier app, and
-converting took 29 s at the rehearsal; macOS 15, the minimum, reads it. At the
+converting took 29 s at the rehearsal; macOS 15 (15.7.7 is the minimum, #966) reads it. At the
 #312 rehearsal (two `-Sign` builds, 2026-09-26): upload to the notary about
 35 s each, **accepted after 625 s and 203 s** from submission, no issues in the
 notary log (nothing about `vm/*.raw.gz` or the Linux guest agent), stapled,
@@ -18890,8 +18961,9 @@ without resting on that measurement:** immediately before each launch
 `IsolatedLaunch` records every running Plantoir this run did not launch
 (pid, start time and path, wherever it was opened from), and immediately
 after it fails the test, naming the path and pid, if any of them is no
-longer the same process, because the launch ended a Plantoir the run did
-not start. It never skips, quits or relaunches that copy; a copy at another
+longer the same process: either the launch ended a Plantoir the run did
+not start, or whoever opened it quit it at that moment (the message says
+both, #985). It never skips, quits or relaunches that copy; a copy at another
 path otherwise does not touch these tests (element queries go to the
 launched bundle), so they run beside it. **One skip is left as it was, for
 Russell to rule on:** `StateDirectoryUITests.testALaunchKeepsItsStateInItsOwnFolder`
@@ -18905,6 +18977,18 @@ test build its own bundle identifier*: a project change to every Debug
 build, which is also the build the Dock opens. The marketing captures make
 their own `XCUIApplication`, are opt-in and drive the real toolchain, and
 carry no such check.
+
+**Closer still, #985 (2026-12-23).** At a test's end the app is quit through
+XCTest only while a process that is Plantoir AND names that test's own
+folders is running, and what is waited for is that process's exit, not the
+proxy's state: a proxy whose copy has gone may report one somebody else
+opened from the same build. If the kernel's process list cannot be read, the
+folders are left and the console says so. A leftover process is signalled only while its
+start time is the one it was found with, and is still given its ten seconds
+when the kernel has no `kqueue` to spare. A running copy that gives no bundle
+path is refused before a launch, like one from the build folder. One gap is
+inherent: a copy opened from the build folder between that check and
+`launch()`.
 
 `UITestFoldersTests` (in the UI target, launches nothing) pins the name
 check, that a link with a removable name is not followed, and that a link
@@ -19088,6 +19172,7 @@ in `IsolatedLaunch.swift` and `MarketingScreenshotTests.swift`.
 | `UserDefaults(suiteName: "/abs/path/<name>")`? | **Works** from a probe process: writes `/abs/path/<name>.plist`, creating the folders; reads back. |
 | …with `<name>` = the app's OWN bundle identifier, inside the app? | **No — it is the real domain.** In the unit host, `…/ca.russellgordon.Plantoir` created no file and `UserDefaults.standard` saw the write (caught by `StateDirectoryTests`, 2026-09-26; the probe key was removed and the real domain checked clean). |
 | …anywhere else? | **Only under `/private/tmp`.** A probe with the same name under `/private/tmp` wrote the file at the path; under `$TMPDIR` (`/var/folders/…`) or under the home folder — where a UI runner's temp folder is, inside its container — it silently wrote `~/Library/Preferences/<last component>.plist` instead, the REAL preferences folder. (The litter from that probe was deleted.) So a state folder's preferences live in `/private/tmp`, named by a hash of the state folder's path, and the state folder carries a note saying where (`PlantoirDefaults.honouredParent`, `locationNoteName`). Each launch makes that small folder; since #978c `UITestFolders` removes it once the app has quit, building its name by the app's rule from the state folder it made (before that it was left, for macOS to empty `/private/tmp` at restart). The unit test asserts the file appears where the note says and that the standard store never sees the write. |
+| Does a second launch on the same state folder read back what it changes? | **Not by itself (#1121, measured 2026-12-23, macOS 26.6).** When the file is there at a process's first open, each key it held then reads as it was for the whole run: a write or a removal reaches the disk and is never read back; a key it did not hold reads correctly. Tried without effect: `synchronize()`, `CFPreferencesAppSynchronize`, writing before reading, a fresh copy of the file, a renamed folder, removing the quarantine flag, the `/tmp` spelling. An ordinary named suite is not affected, so a teacher's run is not. So `PlantoirDefaults.makeReadyToOpen` takes the settings from the daemon, removes the file, opens the suite and puts the settings back, once per path in each process and before its first open, on whichever thread that is. Two processes live on one folder still saw each other's writes in the same probe. `StateDirectoryTests.testASecondLaunchReadsBackWhatItChanges`. |
 | Does a path suite see the argument domain? | Yes: `-assistantAsksBeforeChanging YES` reads, and is not written into the file. |
 | And the global domain? | Yes: `AppleLocale`, `NSQuitAlwaysKeepsWindows`, `AppleInterfaceStyle`. Reading creates no file. |
 | Can the sandboxed UI runner read the real Logs and Preferences? | Its entitlements carry `temporary-exception.files.absolute-path.read-only` for `/`, plus `(allow signal)`. `StateDirectoryUITests` FAILS rather than skips on any read that is refused, so this is re-measured on every run. Measured green on 2026-09-26: every read of the real trail, `runs/`, `scheduled/`, `assist/`, `builds/`, `LaunchAgents` and the real preferences file succeeded. |
@@ -24567,7 +24652,7 @@ A preview build's newly found folders are a step of their own (ruled 11-26, U4 p
 
 ### U4d-5: a-preview-s-found-folders-are-one-step
 
-A preview the app starts (the section window's Preview, `SectionDetailView.startPreview`; the assistant's rebuild, `AssistToolchainWork.rebuildPreview`) passes `--report-preflight-changes` through the one helper `PreviewSettingsStep.appPreviewArguments`, so the build's preflight writes nothing inside the course and prints one `PLANTOIR_PREFLIGHT_CHANGES:` machine line (the console never shows it; since U4d-P1 it names only the SHA-256 of the report file the build writes, and the report is never shortened). `ScriptRunner` hands that line, whole, once per run, to `whenPreflightReports`, which each caller sets before `run`; `PreviewSettingsStep.land` makes it ONE step, `preview` (named so by U4d-5b2, "Undo Preview"; the window's maker `UndoStepMaker.sheet`, the assistant's its runner's `undoMaker`), holding the course, no section: each settings member an `editJSON` through `CourseConfiguration.planRecordOnDisk(_:at:read:into:)` (a seam that takes the bytes already read), each folder note's page a `write(_:to:plannedFrom:)` of the bytes read with the line's splice applied (`from`, a UTF-8 byte offset, `remove`, a byte count, `insert`, the text put there; U4d-5f, so a long page costs the line only its note, about 470 characters, and is never left out for its length), every file compared with the line's `readSha` on the very bytes the plan is built from. A file whose bytes differ, or cannot be read, or a line that does not read as the build writes it (a member preflight never writes, a page path that is not a relative `….md`, U4d-5b2), or a splice that does not fit the bytes read, makes no step and writes nothing; the next preview reports it again. After the step the app's copy of the settings follows the file (`finishRecord`). A deploy's build the app starts passes the flag too, through the same helper (#1071 D3b, `MultiDestinationDeployRunner.run`): `ScriptRunner.answersThePreflightLater` hands the line over as a preview's, `PreviewSettingsStep.report(line:file:)` reads and checks the file, and the report is held until the legs finish; it is then planned last into the deploy's own step (`comparedReads`, `plan`), not a step of its own, and the sentences and held activity lines follow `answerTheHeldPreflight`. A page or the settings changed during the upload drops the report's part (the deploy is still a step; the next build reports it again); no leg that succeeded lands nothing; a skipped build has no report; an outside assistant's deploy, which is no step (Round 27), does not pass the flag and its build writes as before. Rejected: computing the folder note in Swift from a path and "add" or "remove" (a second copy of the note rule).
+A preview the app starts (the section window's Preview, `SectionDetailView.startPreview`; the assistant's rebuild, `AssistToolchainWork.rebuildPreview`) passes `--report-preflight-changes` through the one helper `PreviewSettingsStep.appPreviewArguments`, so the build's preflight writes nothing inside the course and prints one `PLANTOIR_PREFLIGHT_CHANGES:` machine line (the console never shows it; since U4d-P1 it names only the SHA-256 of the report file the build writes, and the report is never shortened). `ScriptRunner` hands that line, whole, once per run, to `whenPreflightReports`, which each caller sets before `run`; `PreviewSettingsStep.land` makes it ONE step, `preview` (named so by U4d-5b2, "Undo Preview"; the window's maker `UndoStepMaker.sheet`, the assistant's its runner's `undoMaker`), holding the course, no section: each settings member an `editJSON` through `CourseConfiguration.planRecordOnDisk(_:at:read:into:)` (a seam that takes the bytes already read), each folder note's page a `write(_:to:plannedFrom:)` of the bytes read with the line's splice applied (`from`, a UTF-8 byte offset, `remove`, a byte count, `insert`, the text put there; U4d-5f, so a long page costs the line only its note, about 470 characters, and is never left out for its length), every file compared with the line's `readSha` on the very bytes the plan is built from. A file whose bytes differ, or cannot be read, or a line that does not read as the build writes it (a member preflight never writes, a page path that is not a relative `….md`, U4d-5b2), or a splice that does not fit the bytes read, makes no step and writes nothing; the next preview reports it again. After the step the app's copy of the settings follows the file (`finishRecord`). A deploy's build the app starts passes the flag too, through the same helper (#1071 D3b, `MultiDestinationDeployRunner.run`): `ScriptRunner.answersThePreflightLater` hands the line over as a preview's, `PreviewSettingsStep.report(line:file:)` reads and checks the file, and the report is held until the legs finish; it is then planned last into the deploy's own step (`comparedReads`, `plan`), not a step of its own, and the sentences and held activity lines follow `answerTheHeldPreflight`. A page or the settings changed during the upload drops the report's part (the deploy is still a step; the next build reports it again); no leg that succeeded lands nothing; a skipped build has no report; an outside assistant's deploy, which is no step (Round 27), does not pass the flag and its build writes as before. Rejected: computing the folder note in Swift from a path and "add" or "remove" (a second copy of the note rule). A deploy that is a step passes it too, to the build before it and to every leg's `deploy.sh`, which hands it to any rebuild it or `deploy.py` makes (#1097); the newest report that reads lands in the deploy's step.
 
 ### U4d-9: the-figure-add-ons-install-is-one-step
 

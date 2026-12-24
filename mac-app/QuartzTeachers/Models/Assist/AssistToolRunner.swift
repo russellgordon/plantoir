@@ -2897,7 +2897,7 @@ final class AssistToolRunner {
             if window.isPreviewRunning() {
                 await window.stopPreview()
             }
-            if let refusal = window.startPreview() {
+            if let refusal = await window.startPreviewAndHearHowItWent() {
                 return refusal
             }
             return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.previewIsRebuilding(

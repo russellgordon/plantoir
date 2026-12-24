@@ -47,6 +47,21 @@ nav_label: Support
     </details>
 
     <details>
+      <summary>My Mac says Plantoir &ldquo;was not downloaded from the App Store&rdquo;. What do I do?</summary>
+      <div class="answer">
+        <p>Nothing is wrong with the download. This Mac is set to open only apps from the App Store, and Plantoir comes from this site.</p>
+        <p>To allow it:</p>
+        <ol>
+          <li>Open System Settings, choose Privacy &amp; Security, and scroll down to Security.</li>
+          <li>Beside &ldquo;Allow applications from&rdquo;, choose <strong>App Store &amp; Known Developers</strong>.</li>
+          <li>Type your Mac&rsquo;s password when it asks. macOS needs it to change this setting. Plantoir itself does not.</li>
+          <li>Open Plantoir again. macOS says it checked Plantoir for malicious software and found none. Choose <strong>Open</strong>.</li>
+        </ol>
+        <p>If you can&rsquo;t change the setting, your school manages it. Send your IT department <a href="#school-managed-mac">the note below</a>.</p>
+      </div>
+    </details>
+
+    <details>
       <summary>Where do my course files actually live?</summary>
       <div class="answer">
         <p>In a working folder you choose when the app first runs. An ordinary folder, in an ordinary place, with one folder per course inside it.</p>
@@ -129,10 +144,10 @@ nav_label: Support
 <hr class="rule">
 
 <section>
-  <h2>What you need</h2>
+  <h2 id="what-you-need">What you need</h2>
   <div class="note">
     <h3>Mac</h3>
-    <p>macOS 15 or later, with Apple silicon. A few gigabytes of free disk space for the website builder, plus whatever your courses need.</p>
+    <p>macOS 15.7.7 or later, with Apple silicon. A few gigabytes of free disk space for the website builder, plus whatever your courses need.</p>
     <h3>Windows</h3>
     <p>Windows 10 or 11 (64-bit). A few gigabytes of free disk space for the website builder, plus whatever your courses need.</p>
     <h3>Internet</h3>
@@ -151,6 +166,12 @@ nav_label: Support
     <h3>On a school-managed Mac</h3>
     <p>If your account can&rsquo;t install apps, Plantoir asks for an administrator&rsquo;s name and password when you choose to install a new version. Your IT department can do it for you, or install new versions themselves.</p>
     <p>IT can turn the daily check off for everyone with a configuration profile that sets <code>SUEnableAutomaticChecks</code> to <code>false</code> for <code>ca.russellgordon.Plantoir</code> &mdash; or on one Mac with <code>defaults write ca.russellgordon.Plantoir SUEnableAutomaticChecks -bool false</code>. Check for Updates&hellip; still works.</p>
+  </div>
+  <div class="note" id="school-managed-mac">
+    <h3>For your IT department: installing on a school-managed Mac</h3>
+    <p>Plantoir is signed with a Developer ID and notarized by Apple, so you can install it with your device management like any other notarized app.</p>
+    <p>To let teachers open it themselves, allow apps from the App Store and identified developers, or approve Plantoir by its developer team ID: <code>U2ZN2W2UQJ</code>.</p>
+    <p>Plantoir is not in the Mac App Store.</p>
   </div>
   <div class="note">
     <h3>On a school-managed Windows PC</h3>

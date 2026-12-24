@@ -22,17 +22,22 @@
 //                                        stays the picture it always was
 //   null                                 not a video address at all
 //
-// YouTube. Every address Quartz v4.5.0's own YouTube step reads
-// (ofm.ts, ytLinkRegex and ytPlaylistLinkRegex, copied below unchanged, so
-// an address that played before still plays), plus Shorts
-// (youtube.com/shorts/<id>, the form the Share button gives for a Short).
+// YouTube. Every address AT YOUTUBE that Quartz v4.5.0's own YouTube step
+// reads (ofm.ts, ytLinkRegex and ytPlaylistLinkRegex, copied below
+// unchanged, so an address that played before still plays), plus Shorts and
+// live streams (youtube.com/shorts/<id> and /live/<id>, the forms the Share
+// button gives for them). Quartz's expressions alone take a picture at
+// Media/Dev/diagram.png for a video: a "v/" and eleven characters. So the
+// address must be one of YouTube's own first (#940), here and in Quartz's
+// step after this one (build_site.patch_youtube_addresses, the same test).
 // The player is the privacy-enhanced one, www.youtube-nocookie.com (Russell's
 // ruling on #692, 2026-11-13), with the start time a `t=` or `start=` asked
-// for as `start=<seconds>`.
+// for as `start=<seconds>` and an `end=` as `end=<seconds>`.
 //
 // Vimeo. vimeo.com/<id>, vimeo.com/<id>/<hash> (unlisted: the hash is the
 // video's privacy part and the player needs it), the channel and group
-// forms, and a player address pasted as it is. The player is
+// forms, one video inside a showcase, the owner's own vimeo.com/manage/videos
+// address, and a player address pasted as it is. The player is
 // player.vimeo.com/video/<id>, with `h=<hash>` FIRST when there is one and
 // then `dnt=1` (Vimeo's do-not-track setting, the same ruling). Vimeo's own
 // help: "All additional parameters ... must be added after this privacy
@@ -42,6 +47,8 @@
 // Quartz v4.5.0, quartz/plugins/transformers/ofm.ts lines 142 and 143.
 const ytLinkRegex = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/
 const ytPlaylistLinkRegex = /[?&]list=([^#?&]*)/
+
+const YOUTUBE_ADDRESS = /^(?:(?:https?:)?\/\/)?(?:[a-z0-9-]+\.)*(?:youtube(?:-nocookie|kids|education)?\.com|youtube\.googleapis\.com|youtu\.be)\//i
 
 const YOUTUBE_PLAYER = "https://www.youtube-nocookie.com/embed/"
 const VIMEO_PLAYER = "https://player.vimeo.com/video/"
@@ -116,13 +123,16 @@ function partNamed(src, name) {
 }
 
 function youtubePlayer(src) {
+  if (!YOUTUBE_ADDRESS.test(src)) {
+    return null
+  }
   let videoId = null
   const address = parsed(src)
-  const short = address !== null && /(^|\.)youtube\.com$/i.test(address.hostname)
-    ? address.pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/)
+  const shortOrLive = address !== null && /(^|\.)youtube\.com$/i.test(address.hostname)
+    ? address.pathname.match(/^\/(?:shorts|live)\/([A-Za-z0-9_-]{11})\/?$/)
     : null
-  if (short !== null) {
-    videoId = short[1]
+  if (shortOrLive !== null) {
+    videoId = shortOrLive[1]
   } else {
     const match = src.match(ytLinkRegex)
     if (match !== null && match[2].length === 11) {
@@ -145,6 +155,10 @@ function youtubePlayer(src) {
     }
     if (start !== null && start > 0) {
       asked.push("start=" + start)
+    }
+    const end = secondsOf(partNamed(src, "end"))
+    if (end !== null && end > 0) {
+      asked.push("end=" + end)
     }
   }
   const path = videoId !== null ? videoId : "videoseries"
@@ -175,6 +189,15 @@ function vimeoPlayer(address) {
     id = parts[2]
   } else if (parts.length === 4 && parts[0] === "groups" && parts[2] === "videos" && /^\d+$/.test(parts[3])) {
     id = parts[3]
+  } else if (parts.length === 4 && parts[0] === "showcase" && parts[2] === "video" && /^\d+$/.test(parts[3])) {
+    id = parts[3]
+  } else if (parts[0] === "manage" && parts[1] === "videos" && /^\d+$/.test(parts[2] ?? "") && parts.length <= 4) {
+    id = parts[2]
+    // After the number stands the video's privacy part or the name of one of
+    // Vimeo's own settings pages, which the player must not be sent.
+    if (parts.length === 4 && /^[0-9a-f]+$/i.test(parts[3])) {
+      hash = parts[3]
+    }
   }
   if (id === null) {
     return { host: "vimeo", notAVideo: true }

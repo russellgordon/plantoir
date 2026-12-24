@@ -271,7 +271,7 @@ def sketches_on_page(text: str) -> list:
     (the opening fence's line), "body", "key"}] (geogebraFences.fences).
     """
     found = []
-    for block in markdown_code.fenced_blocks(text):
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
         if block["lang"] != LANGUAGE or block["nested"]:
             continue
         found.append({

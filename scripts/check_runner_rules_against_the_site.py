@@ -790,7 +790,7 @@ def colour_corpus() -> dict:
     corpus = {"python": [], "swift": []}
     seen = set()
     for page in sorted(EXAMPLE_CONTENT.rglob("*.md")):
-        for block in markdown_code.fenced_blocks(page.read_text(encoding="utf-8")):
+        for block in markdown_code.fenced_blocks_the_site_shows(page.read_text(encoding="utf-8")):
             language = block["lang"]
             if language in corpus and block["body"] not in seen:
                 seen.add(block["body"])

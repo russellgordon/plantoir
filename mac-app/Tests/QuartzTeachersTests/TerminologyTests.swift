@@ -1,11 +1,9 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// The wizard's factory defaults are school-neutral, and since #891 (2.0.0)
-/// there is no switch that offers one school's own folder and file names
-/// instead. A course made with that switch keeps the names in its settings:
-/// nothing reads `use_lcs_terminology` after set-up, and the app's config
-/// writer keeps keys it does not own.
+/// The "Use Grove-specific terminology" switch (#891): school-neutral factory
+/// defaults, with one toggle offering one school's own folder and file names.
+/// The setting keeps its older name, `use_lcs_terminology`.
 final class TerminologyTests: XCTestCase {
 
     // MARK: - Functions
@@ -19,35 +17,73 @@ final class TerminologyTests: XCTestCase {
     }
 
     @MainActor
-    func testHiddenDefaultsStillCoverTheEarlierNames() {
+    func testTheGroveSetHoldsTheSchoolsOwnNames() {
+        XCTAssertTrue(WizardDefaults.lcsSharedFolders.contains("College Board Curriculum"))
+        XCTAssertTrue(WizardDefaults.lcsSharedFiles.contains("SIC Drop-In Sessions.md"))
+        XCTAssertTrue(WizardDefaults.lcsSharedFiles.contains("Grove Time.md"))
+        XCTAssertFalse(WizardDefaults.lcsSharedFiles.contains("Extra Help.md"))
+    }
+
+    @MainActor
+    func testSwitchingReplacesFactoryItemsAndKeepsCustomOnes() {
+        var files: [String] = WizardDefaults.sharedFiles
+        files.append("Course Calendar.md")
+
+        let switched: [String] = WizardDefaults.switchingFactoryItems(
+            in: files,
+            toFactory: WizardDefaults.lcsSharedFiles,
+            fromFactory: WizardDefaults.sharedFiles
+        )
+        XCTAssertTrue(switched.contains("Grove Time.md"))
+        XCTAssertFalse(switched.contains("Extra Help.md"))
+        XCTAssertTrue(switched.contains("Course Calendar.md"),
+                      "A file the teacher added themselves survives the switch")
+
+        let switchedBack: [String] = WizardDefaults.switchingFactoryItems(
+            in: switched,
+            toFactory: WizardDefaults.sharedFiles,
+            fromFactory: WizardDefaults.lcsSharedFiles
+        )
+        XCTAssertEqual(switchedBack, WizardDefaults.sharedFiles + ["Course Calendar.md"])
+    }
+
+    @MainActor
+    func testHiddenDefaultsCoverBothTerminologies() {
         for name in ["Extra Help.md", "Grove Time.md", "SIC Drop-In Sessions.md", "College Board Curriculum"] {
             XCTAssertTrue(WizardDefaults.hiddenItems.contains(name), "\(name) missing from hidden defaults")
         }
     }
 
-    /// Must fail on the code before #891, which wrote the key into every new
-    /// course's file.
     @MainActor
-    func testANewCourseRecordsNoTerminologyChoice() {
+    func testTheWizardWritesTheTerminologyChoice() {
         let wizard: NewCourseWizardView = NewCourseWizardView()
         let configuration: [String: Any] = wizard.buildConfigurationDictionary(
             code: "ICS3U", name: "Computer Science"
         )
-        XCTAssertNil(configuration["use_lcs_terminology"],
-                     "The switch is gone, so a new course records no choice")
+        XCTAssertEqual(configuration["use_lcs_terminology"] as? Bool, false,
+                       "School-neutral is the factory default")
     }
 
-    /// The wizard's source holds no switch: a scan, because a control left
-    /// in the view with nothing behind it is what a model test cannot see.
-    func testTheWizardHasNoTerminologySwitch() throws {
-        let source: URL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("QuartzTeachers/Views/Wizard/NewCourseWizardView.swift")
-        let text: String = try String(contentsOf: source, encoding: .utf8)
-        XCTAssertFalse(text.contains("usesLCSTerminology"), "NewCourseWizardView still holds the switch's state")
-        XCTAssertFalse(text.contains("LCS-specific terminology"), "NewCourseWizardView still shows the switch")
-        XCTAssertFalse(text.contains("lcsTerminologyToggle"), "NewCourseWizardView still names the switch's control")
-        XCTAssertFalse(text.contains("use_lcs_terminology"), "NewCourseWizardView still writes the key")
+    /// Russell's label (ruling 105), the same on both platforms, and no
+    /// other words about the switch in the wizard. Must fail on the code
+    /// before it came back.
+    @MainActor
+    func testTheSwitchIsShownUnderItsRuledLabel() throws {
+        let repository: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let rules: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(contentsOf: repository.appendingPathComponent("contracts/shared-rules.json"))
+        ) as? [String: Any])
+        let wizard: [String: Any] = try XCTUnwrap(rules["wizard"] as? [String: Any])
+        XCTAssertEqual(WizardWording.terminologySwitchLabel, "Use Grove-specific terminology")
+        XCTAssertEqual(wizard["terminologySwitchLabel"] as? String, WizardWording.terminologySwitchLabel)
+
+        let source: String = try String(contentsOf: repository.appendingPathComponent(
+            "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
+        ), encoding: .utf8)
+        XCTAssertTrue(source.contains("Toggle(WizardWording.terminologySwitchLabel, isOn: $usesLCSTerminology)"))
+        XCTAssertFalse(source.contains("LCS-specific"), "the older label names the school")
     }
 
     /// An earlier course's file keeps the key when the app saves a change to

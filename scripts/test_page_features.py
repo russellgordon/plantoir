@@ -21,12 +21,18 @@ Run with:
 
     python3 scripts/test_page_features.py
 """
+import contextlib
+import io
 import os
+import re
 import shutil
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import build_site
 import contracts
 import page_features
 import site_health
@@ -385,8 +391,51 @@ class RunnerFenceTests(unittest.TestCase):
             with self.subTest(case=case["name"]):
                 found = page_features.runner_fences(case["page"], True)
                 self.assertEqual(len(found), case["runners"])
+                for runner, body in zip(found, case.get("siteBodies", [])):
+                    self.assertEqual(runner["body"], body)
                 self.assertEqual(page_features.runner_fences(case["page"], False), [],
                                  "a page that does not opt in has no runner")
+
+    def test_a_runnable_block_the_site_does_not_open_is_not_a_runner(self):
+        # #937: commented out, inside a <div>, or a paragraph carrying on.
+        for page in ("<!--\n```python run\nprint(1)\n```\n-->\n",
+                     "<div>\n```python run\nprint(1)\n```\n</div>\n",
+                     "Some words.\n    ```python run\n    print(1)\n    ```\n"):
+            with self.subTest(page=page):
+                self.assertEqual(page_features.runner_fences(page, True), [])
+
+    def test_the_build_finds_a_block_whatever_the_page_opens_with(self):
+        # #937, through the two readers the build calls: both take the whole
+        # page. With its settings taken off, a rule under them read as the
+        # start of settings, and an indented bullet lost its indent.
+        def loads(text):
+            # As python-frontmatter does, which a Mac has only in the image.
+            _, settings, content = re.split(r"^-{3,}\s*$", text.strip(), maxsplit=2, flags=re.M)
+            page = types.SimpleNamespace(content=content.strip())
+            page.get = {"codeRunner": "codeRunner: true" in settings}.get
+            return page
+
+        frontmatter = build_site.frontmatter or types.SimpleNamespace(loads=loads)
+        shapes = {
+            "a rule, and another below the block": "---\n\n{fence}\n\n---\n",
+            "an indented bullet": "  - Try it:\n\n      {fence}\n",
+        }
+        for shape, page in shapes.items():
+            for language, engine in (("python", "pyodide"), ("swift", "swift")):
+                indent = "      " if "bullet" in shape else ""
+                fence = f"```{language} run\n{indent}print(1)\n{indent}```"
+                with self.subTest(shape=shape, language=language), tempfile.TemporaryDirectory() as folder, \
+                        mock.patch.object(build_site, "frontmatter", frontmatter), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    content = Path(folder) / "content"
+                    content.mkdir()
+                    (content / "Loops.md").write_text(
+                        "---\ntitle: T\npublish: true\ncodeRunner: true\n---\n" + page.format(fence=fence),
+                        encoding="utf-8")
+                    self.assertEqual(build_site._count_runner_pages(content)[engine], 1)
+                    if language == "swift":
+                        prepared = build_site._prepare_runnable_swift(content, Path(folder) / "out", Path(folder) / "C")
+                        self.assertEqual(prepared["blocks"], 1)
 
     def test_every_ids_case_names_its_runners_as_the_contract_says(self):
         for case in runner_rules("ids", "cases"):

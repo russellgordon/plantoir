@@ -129,14 +129,6 @@ function Enter-NativeRuntime {
   return (Join-Path $NATIVE_RUNTIME 'python\python.exe')
 }
 # =========================================================================
-
-# The container path is gone on Windows: a copy without the bundled runtime
-# cannot build anything, and the fix for a teacher is a reinstall.
-if (-not $NATIVE_RUNTIME) {
-  Write-Host "ERROR: This copy of Plantoir is missing its website builder."
-  Write-Host "Reinstall Plantoir, then try again."
-  exit 1
-}
 $KEY_TARGET     = 'containerized-quartz-netlify'  # Windows Credential Manager target
 # Cloudflare's token lives under its own name, so a teacher who publishes some
 # courses to Netlify and others to Cloudflare keeps both without one clobbering
@@ -185,6 +177,13 @@ $KEEP_REPLACED_IN = ''
 # a section's first deploy stands in for the class site. deploy.py uploads
 # it to the section's recorded website and nothing is built or recorded.
 $ONE_PAGE = ''
+# --report-preflight-changes <file> (#1097), Plantoir's own use, as deploy.sh
+# takes it: a rebuild this deploy makes, here or in deploy.py, writes nothing
+# inside the course and writes what it would have changed to that file
+# (preview.ps1's flag, passed on), so the app makes it part of the deploy's one
+# step. A deploy typed at a prompt passes none, and its rebuild writes in the
+# course as before.
+$REPORT_PREFLIGHT_CHANGES = ''
 $TARGET = 'netlify'
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#739, below).
@@ -215,6 +214,8 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--logout$'         { $RESET_TOKEN = $true; continue }
     '^--keep-replaced-in$' { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --keep-replaced-in"; Show-Help; exit 1 }; $KEEP_REPLACED_IN = [string]$args[$i+1]; $i++; continue }
     '^--keep-replaced-in=(.+)$' { $KEEP_REPLACED_IN = [string]$Matches[1]; continue }
+    '^--report-preflight-changes$' { if ($i + 1 -ge $args.Count -or -not [string]$args[$i+1]) { Write-Host "Missing value for --report-preflight-changes"; Show-Help; exit 1 }; $REPORT_PREFLIGHT_CHANGES = [string]$args[$i+1]; $i++; continue }
+    '^--report-preflight-changes=(.*)$' { if (-not $Matches[1]) { Write-Host "Missing value for --report-preflight-changes"; Show-Help; exit 1 }; $REPORT_PREFLIGHT_CHANGES = [string]$Matches[1]; continue }
     '^--one-page$'       { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --one-page"; Show-Help; exit 1 }; $ONE_PAGE = [string]$args[$i+1]; $i++; continue }
     '^--one-page=(.+)$'  { $ONE_PAGE = [string]$Matches[1]; continue }
     default              { Write-Host "Unknown option: $($args[$i])"; Show-Help; exit 1 }
@@ -237,6 +238,16 @@ if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare') {
   exit 1
 }
 # END Deploy flags
+
+# The container path is gone on Windows: a copy without the bundled runtime
+# cannot build anything, and the fix for a teacher is a reinstall.
+# Asked after the flags, as deploy.sh does: a mistyped command is refused in
+# the same words on a machine with no runtime (#1097).
+if (-not $NATIVE_RUNTIME) {
+  Write-Host "ERROR: This copy of Plantoir is missing its website builder."
+  Write-Host "Reinstall Plantoir, then try again."
+  exit 1
+}
 
 # Called immediately before every question this script asks. Under
 # --non-interactive there is nobody to answer it - the deploy was set to
@@ -973,6 +984,7 @@ function Invoke-BuildFirstWhenAsked([string]$Python) {
   # (GitHub issue #124). Any later flag is one more line here.
   $previewExtra = @()
   if ($NON_INTERACTIVE) { $previewExtra += '--non-interactive' }
+  if ($REPORT_PREFLIGHT_CHANGES) { $previewExtra += @('--report-preflight-changes', $REPORT_PREFLIGHT_CHANGES) }
   & ".\preview.bat" $COURSE_CODE $SECTION_NUM "--build-only" @previewExtra
   if ($LASTEXITCODE -eq 3) {
     # Passed straight through, because 3 means one thing: a question went
@@ -1898,6 +1910,8 @@ if ($NATIVE_RUNTIME) {
   if ($TEAM_SLUG) { $deployArgs += @('--team', $TEAM_SLUG) }
   # The one page (#1071 D4c), handed to deploy.py as one argument.
   if ($ONE_PAGE) { $deployArgs += @('--one-page', $ONE_PAGE) }
+  # The report file (#1097) the same way: deploy.py builds again for its address.
+  if ($REPORT_PREFLIGHT_CHANGES) { $deployArgs += @('--report-preflight-changes', $REPORT_PREFLIGHT_CHANGES) }
   # The token rides the child's environment, never a command line: process
   # environments are not persisted anywhere, and wrangler itself reads
   # CLOUDFLARE_API_TOKEN this way.

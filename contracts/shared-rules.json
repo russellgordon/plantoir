@@ -11957,6 +11957,8 @@
     "structureCaption": "Defaults are fine for most courses",
     "noExampleContentNote": "Example content isn’t available for this course code yet, so the course will start with empty folders ready for your own pages.",
     "noStartingContentNote": "This course will start with empty folders ready for your own pages.",
+    "terminologySwitchLabel": "Use Grove-specific terminology",
+    "terminologySwitchWhy": "GitHub #891. The switch was removed from the Mac and the command line on 2026-11-13 and kept by Russell the next day under a name that does not name the school (label: his ruling of 2026-12-23). It stands alone, with no caption, in the wizard on both platforms, and setup_course.py asks the same words with a question mark. It changes only what a NEW course is offered, for the two shared lists (skeletonToggle.lists.lcs); a course's own saved lists always win. The setting it writes, use_lcs_terminology, and this contract's lcs names keep their older spelling, so a course made before the removal and one made after read the same.",
     "skeletonToggleLabel": "Start from {article} {subject} skeleton",
     "skeletonToggleLabelSubject": {
       "rule": "{subject} is the family's label (support/skeletons/<family>/manifest.json → label) LOWERCASED, except that every entry in properNouns keeps the capitals written here wherever it appears as whole words. {article} is \"an\" or \"a\" for the first word of {subject}, by its first SOUND: \"a\" when the word starts with one of article.consonantSoundVowelStarts (checked first), \"an\" when it starts with one of article.vowelSoundConsonantStarts, otherwise \"an\" before a, e, i, o or u and \"a\" before anything else — every comparison on the lowercased word. The GENERAL family never reaches this: it reads skeletonToggleLabelForAGeneralSkeleton outright. The mac's WizardWording.skeletonToggleLabel(forFamilyNamed:label:) and Windows' equivalent; .claude/skills/example-content/generate_skeletons.py → article_for carries the same two prefix lists for the skeleton pages themselves.",
@@ -11996,32 +11998,39 @@
     "whyThisOneString": "It is the first thing a teacher presses in this app. Both platforms have said Create Course since the wizard existed and nothing pinned it until 2026-09-08 — Windows asserted it only in NewCourseWizardUiTests, which is opt-in behind PLANTOIR_UI_TESTS=1 and part of no gate, and the mac asserted it nowhere. Two apps agreeing by habit is not two apps agreeing on purpose; the first notice of a drift would have been a teacher reading a different button from the one in the other platform's screenshots.",
     "gatedTests": "Each platform's GATED test compares its constant to this key, which pins the constant rather than the rendered button. Only the UI suites see the button itself, and both are opt-in and part of no gate — QuartzTeachersUITests on the mac, [UiFact] under PLANTOIR_UI_TESTS=1 on Windows. Said plainly because the first version of this entry called Windows' arrangement the weakest place a shared sentence can live while the mac had the same arrangement and one fewer test.",
     "skeletonToggle": {
-      "rule": "A skeleton is OFFERED for a course code when a family exists for its prefix AND the teacher is not taking the example content written for that code. One question, in one function — SkeletonCatalog.hasSkeleton(forCode:takingExampleContent:) on the mac, SkeletonCatalog.HasSkeleton on Windows — because three surfaces ask it: the toggle's own visibility, what the structure editor adopts, and the use_skeleton key in course_config.json. A code with ready-made pages therefore has a skeleton too, and gets it the moment those pages are turned down.\n\nAnd then: the structure editor must show what will actually be created, in BOTH directions. Turning \"Start from a <subject> skeleton\" ON adopts that subject's five lists. Turning it OFF puts the defaults back for each list still EQUAL to what the adoption put there, and leaves every other list exactly as the teacher left it. The marks pool is the one exception to that last clause, and why is in (4) below: a pool the teacher ticked is kept, but narrowed to the folders the course will actually have, since a pool naming a folder that has just left the editor is a silent loss of marks rather than a choice. With no adoption to compare against, nothing changes at all.\n\nThe example-content toggle moves the editor exactly as the skeleton toggle does, in both directions: turning example content OFF adopts (the skeleton it has just revealed), turning it back ON restores. A teacher who changes their mind must get the file they would have got without changing it.",
-      "why": "Russell's decision for Windows, 2026-09-06, copied to the mac 2026-09-18 (issue #77). A one-way adoption was this feature's bug in miniature: a teacher who typed SNC4M, watched Investigations and Concepts appear and then turned the toggle off was shown — and got — the science skeleton's folders with none of its pages, while the file said use_skeleton: false. A wizard that lies about what it is about to make is a worse product than one that never asked.\n\nFour consequences, each deliberate (three since #891). (1) A list is recognised as untouched by VALUE, not by a dirty flag: a list edited and then edited BACK to exactly what the adoption set is restored along with the untouched ones, and that is intended — a teacher cannot see the difference between a list they never touched and one they have put back, so neither can the rule. (2) Until 2.0.0 a terminology switch rewrote the two shared lists, so flipping it after an adoption left them unequal to the snapshot; the switch was removed in #891, with its two cases. (3) With no snapshot — the toggle turned off before any code was typed, or on a code whose skeleton was never adopted — NOTHING changes, rather than the defaults being forced over lists the teacher may have edited first. (4) The marks pool can never name a folder that has just left the editor, and that takes TWO rules rather than one: a pool still equal to the adoption's is RE-INFERRED over the restored folders, and a pool the teacher has ticked themselves is kept but NARROWED to the folders the course will actually have. Miss the second and a teacher who adopted the mathematics skeleton, unticked Tasks and then declined the skeleton is shown a checklist with nothing ticked while the wizard writes graded_folders naming Thinking Tasks, a folder the course does not have — and the two apps then write DIFFERENT files for the same clicks, which is what this contract exists to stop. (The wizard's pool is the only net: since GitHub issue #192 setup_course.py writes a saved pool back as it was rather than reconciling it again — gradedFolders.rerunningSetup — so a wizard that wrote something untrue would leave it in the file.) The two apps reach the same answer from opposite ends: the mac narrows the pool inside the restore, Windows leaves it and narrows on every read (CurrentGradedFolders) and again when the file is written.\n\nRejected: tracking a dirty flag per list (a flag has to be got right in every editing path, and gets one wrong the first time a list is changed from somewhere new, where value equality cannot); and a further rule for the narrow hole value equality leaves, which would have made the two apps differ for a case no teacher can tell apart.\n\nA fifth consequence, added 2026-09-21 with the first half of the rule above (GitHub issue #248). Both apps asked \"is there example content for this code?\" rather than \"is the teacher taking it?\", so for all 38 codes with a payload the toggle was never shown, nothing was ever adopted, and use_skeleton was written false whatever the teacher chose. MEASURED by driving the real scripts/setup_course.py through a pty: ICS4U created that way holds 18 .md files; the same code with use_skeleton true holds 47, and the tree and the config are byte-identical to what ICS2O — same family, no payload — has always got. The Python needed no change at all, find_skeleton_dir having never looked at payloads; the whole fault was the two apps, which is exactly the shape of drift this file exists to catch, and it stood for five weeks (091a23dc, 2026-08-13) because nothing here asked the question in the teacher's terms. REJECTED while fixing it: a third \"empty folders\" sentence covering all three situations at once, which would have reworded what ~1,900 codes read; and anything retroactive for courses already created this way — Russell's call, 2026-09-21, having deleted and remade the one course it affected.\n\nA sixth consequence, 2026-09-22 (GitHub issue #251), and it REVERSES a rejection recorded here the day before. #248 also rejected a curriculum-pages toggle for a skeleton that ships a Curriculum folder, on the ground that the fixed and control runs produce identical trees, so adding one would make a payload code behave unlike its own family. Half of that is still right: for the ~1,900 codes with no payload there is nothing to include, and the toggle decides nothing. It was wrong for the 38 that HAVE one — the expectations written for their code exist, the teacher declined the lessons rather than the curriculum, and behaving like its own family is precisely what makes their course wrong. So a payload code that declines its ready-made pages now gets the subject's skeleton WITH the payload's curriculum expectations installed into it, and the three curriculum answers written as they are for a payload course. MEASURED: ICS4U went from 2 curriculum pages — a generic index and a placeholder expectation called A1.1 reading \"DELETE THIS PAGE\" — to 61, MCMPR11 to 59 British Columbia standards with no A1.1 among them, and ICS2O, which has no payload, stayed at 2. The key that says so is expectSavedIncludeCurriculumPages on the payload cases below.",
+      "rule": "A skeleton is OFFERED for a course code when a family exists for its prefix AND the teacher is not taking the example content written for that code. One question, in one function — SkeletonCatalog.hasSkeleton(forCode:takingExampleContent:) on the mac, SkeletonCatalog.HasSkeleton on Windows — because three surfaces ask it: the toggle's own visibility, what the structure editor adopts, and the use_skeleton key in course_config.json. A code with ready-made pages therefore has a skeleton too, and gets it the moment those pages are turned down.\n\nAnd then: the structure editor must show what will actually be created, in BOTH directions. Turning \"Start from a <subject> skeleton\" ON adopts that subject's five lists. Turning it OFF puts the defaults back — the Grove variants for the two SHARED lists when the terminology switch is on, the plain defaults for the two per-section lists, which have no Grove variant — for each list still EQUAL to what the adoption put there, and leaves every other list exactly as the teacher left it. The marks pool is the one exception to that last clause, and why is in (4) below: a pool the teacher ticked is kept, but narrowed to the folders the course will actually have, since a pool naming a folder that has just left the editor is a silent loss of marks rather than a choice. With no adoption to compare against, nothing changes at all.\n\nThe example-content toggle moves the editor exactly as the skeleton toggle does, in both directions: turning example content OFF adopts (the skeleton it has just revealed), turning it back ON restores. A teacher who changes their mind must get the file they would have got without changing it.",
+      "why": "Russell's decision for Windows, 2026-09-06, copied to the mac 2026-09-18 (issue #77). A one-way adoption was this feature's bug in miniature: a teacher who typed SNC4M, watched Investigations and Concepts appear and then turned the toggle off was shown — and got — the science skeleton's folders with none of its pages, while the file said use_skeleton: false. A wizard that lies about what it is about to make is a worse product than one that never asked.\n\nFour consequences, each deliberate. (1) A list is recognised as untouched by VALUE, not by a dirty flag: a list edited and then edited BACK to exactly what the adoption set is restored along with the untouched ones, and that is intended — a teacher cannot see the difference between a list they never touched and one they have put back, so neither can the rule. (2) The terminology switch REWRITES the two shared lists, so flipping it after an adoption leaves them unequal to the snapshot and they stay as the switch left them, while the per-section lists still go back. (3) With no snapshot — the toggle turned off before any code was typed, or on a code whose skeleton was never adopted — NOTHING changes, rather than the defaults being forced over lists the teacher may have edited first. (4) The marks pool can never name a folder that has just left the editor, and that takes TWO rules rather than one: a pool still equal to the adoption's is RE-INFERRED over the restored folders, and a pool the teacher has ticked themselves is kept but NARROWED to the folders the course will actually have. Miss the second and a teacher who adopted the mathematics skeleton, unticked Tasks and then declined the skeleton is shown a checklist with nothing ticked while the wizard writes graded_folders naming Thinking Tasks, a folder the course does not have — and the two apps then write DIFFERENT files for the same clicks, which is what this contract exists to stop. (The wizard's pool is the only net: since GitHub issue #192 setup_course.py writes a saved pool back as it was rather than reconciling it again — gradedFolders.rerunningSetup — so a wizard that wrote something untrue would leave it in the file.) The two apps reach the same answer from opposite ends: the mac narrows the pool inside the restore, Windows leaves it and narrows on every read (CurrentGradedFolders) and again when the file is written.\n\nRejected: tracking a dirty flag per list (a flag has to be got right in every editing path, and gets one wrong the first time a list is changed from somewhere new, where value equality cannot); and a further rule for the narrow hole value equality leaves, which would have made the two apps differ for a case no teacher can tell apart.\n\nA fifth consequence, added 2026-09-21 with the first half of the rule above (GitHub issue #248). Both apps asked \"is there example content for this code?\" rather than \"is the teacher taking it?\", so for all 38 codes with a payload the toggle was never shown, nothing was ever adopted, and use_skeleton was written false whatever the teacher chose. MEASURED by driving the real scripts/setup_course.py through a pty: ICS4U created that way holds 18 .md files; the same code with use_skeleton true holds 47, and the tree and the config are byte-identical to what ICS2O — same family, no payload — has always got. The Python needed no change at all, find_skeleton_dir having never looked at payloads; the whole fault was the two apps, which is exactly the shape of drift this file exists to catch, and it stood for five weeks (091a23dc, 2026-08-13) because nothing here asked the question in the teacher's terms. REJECTED while fixing it: a third \"empty folders\" sentence covering all three situations at once, which would have reworded what ~1,900 codes read; and anything retroactive for courses already created this way — Russell's call, 2026-09-21, having deleted and remade the one course it affected.\n\nA sixth consequence, 2026-09-22 (GitHub issue #251), and it REVERSES a rejection recorded here the day before. #248 also rejected a curriculum-pages toggle for a skeleton that ships a Curriculum folder, on the ground that the fixed and control runs produce identical trees, so adding one would make a payload code behave unlike its own family. Half of that is still right: for the ~1,900 codes with no payload there is nothing to include, and the toggle decides nothing. It was wrong for the 38 that HAVE one — the expectations written for their code exist, the teacher declined the lessons rather than the curriculum, and behaving like its own family is precisely what makes their course wrong. So a payload code that declines its ready-made pages now gets the subject's skeleton WITH the payload's curriculum expectations installed into it, and the three curriculum answers written as they are for a payload course. MEASURED: ICS4U went from 2 curriculum pages — a generic index and a placeholder expectation called A1.1 reading \"DELETE THIS PAGE\" — to 61, MCMPR11 to 59 British Columbia standards with no A1.1 among them, and ICS2O, which has no payload, stayed at 2. The key that says so is expectSavedIncludeCurriculumPages on the payload cases below.",
       "whoRunsIt": "The mac runs every case below in SharedRulesContractTests as of 2026-09-18; WizardStructureTests covers what the cases cannot reach — the pieces the rule is assembled from, and a scan proving the toggle is WIRED, since a control with no handler was the original bug and no test that calls the handler itself can see one. Nothing on Windows reads this key yet — their suite stays GREEN until it is wired in, and as of 2026-09-21 their behaviour is NO LONGER the one described here: SkeletonCatalog.HasSkeleton returns false for any code with example content, and their own SkeletonCatalogTests.HasSkeletonReturnsFalseWhenExampleContentExists asserts that against itself and passes. So what Windows owes is the behaviour AND the test, and the seam to run the cases against (their restore lives inside the private NewCourseDialog.RestoreGenericStructure). The line that WILL go red on their side is ContractTests.SharedRules_ActivityTrailEvents_Exist, over the \"course created\" event added to activityTrail.mustRecord in the same piece — deliberately, because an unrun case is a request nobody reads and a red suite naming the issue is one somebody answers.",
       "courseCode": "SNC4M",
       "otherCourseCode": "AMU3M",
       "lists": {
-        "note": "Two of the five slots cannot tell one answer from another for most codes, which is worth knowing before reading a green run as coverage: every bundled family ships per_section_folders of exactly [\"All Classes\"], which is also the factory default, so only perSectionFILES proves the per-section half of a restore; and every family declares graded_folders of [\"Tasks\"] except MATHEMATICS ([\"Thinking Tasks\", \"Tasks\"]), so a marks-pool expectation means nothing unless its case uses a mathematics code. The cases below that carry courseCode MPM1D are there for exactly that reason. A third thing not to read as coverage: in a runner that resolves the skeleton symbol through the same catalog an adoption copies from, a turnOn case's four list expectations prove that the adoption FIRED rather than what it copied — which is why the MPM1D adoption case spells its marks pool out. The factory values of the five lists follow, so a case can say \"the defaults\" without either app retyping them. BOTH suites must assert these arrays EQUAL their own WizardDefaults constants — that is what stops the vocabulary drifting away from the thing it names, and without it a case could pass against a contract that no longer describes the product. Until #891 (2.0.0) a second set of shared lists stood beside these for a terminology switch; it went with the switch. scripts/setup_course.py keeps its own copies for the command-line wizard and they are deliberately NOT pinned here: the Python's shared-folder lists also carry \"Media\", which both apps leave out because the toolchain manages that folder itself, so an equality test would be asserting a difference that is correct.",
+        "note": "Two of the five slots cannot tell one answer from another for most codes, which is worth knowing before reading a green run as coverage: every bundled family ships per_section_folders of exactly [\"All Classes\"], which is also the factory default, so only perSectionFILES proves the per-section half of a restore; and every family declares graded_folders of [\"Tasks\"] except MATHEMATICS ([\"Thinking Tasks\", \"Tasks\"]), so a marks-pool expectation means nothing unless its case uses a mathematics code. The cases below that carry courseCode MPM1D are there for exactly that reason. A third thing not to read as coverage: in a runner that resolves the skeleton symbol through the same catalog an adoption copies from, a turnOn case's four list expectations prove that the adoption FIRED rather than what it copied — which is why the MPM1D adoption case spells its marks pool out. The factory values of the five lists follow, so a case can say \"the defaults\" without either app retyping them. BOTH suites must assert these arrays EQUAL their own WizardDefaults constants — that is what stops the vocabulary drifting away from the thing it names, and without it a case could pass against a contract that no longer describes the product. The per-section lists have NO Grove variant, the terminology switch rewriting only the two shared ones, so \"lcs\" carries two arrays rather than four. scripts/setup_course.py keeps its own copies for the command-line wizard and they are deliberately NOT pinned here: the Python's shared-folder lists also carry \"Media\", which both apps leave out because the toolchain manages that folder itself, so an equality test would be asserting a difference that is correct.",
         "factory": {
           "sharedFolders": ["Concepts", "Discussions", "Examples", "Exercises", "Ontario Curriculum", "Portfolios", "Recaps", "Setup", "Style", "Tasks", "Tutorials"],
           "sharedFiles": ["Extra Help.md", "Learning Goals.md"],
           "perSectionFolders": ["All Classes"],
           "perSectionFiles": ["Private Notes.md", "Scratch Page.md", "Key Links.md"]
+        },
+        "lcs": {
+          "sharedFolders": ["Concepts", "Discussions", "Examples", "Exercises", "Ontario Curriculum", "College Board Curriculum", "Portfolios", "Recaps", "Setup", "Style", "Tasks", "Tutorials"],
+          "sharedFiles": ["SIC Drop-In Sessions.md", "Grove Time.md", "Learning Goals.md"]
         }
       },
       "symbols": {
         "note": "What a list value in a case's given or expect means. A literal array means itself — used for a teacher's own edit, which belongs to nobody's constants.",
         "factory": "The lists.factory array for that slot.",
+        "lcs": "The lists.lcs array for that slot. Valid for the two SHARED lists only.",
         "skeleton": "The family's own array for that slot, resolved through each app's SkeletonCatalog from support/skeletons/<family>/manifest.json for courseCode — NEVER a literal copy here, because the skeletons are GENERATED (.claude/skills/example-content/generate_skeletons.py writes ~1,950 pages across 50 families) and a copy would be a fixture nobody regenerates. In the gradedFolders slot it means what an adoption sets: the manifest's own graded_folders where it names any, and otherwise the historical rule over the family's own folders — SkeletonCatalog.adoptedGradedFolders on the mac, SkeletonCatalog.AdoptedGradedFolders on Windows.",
-        "skeletonReversed": "The same family array, reversed. Stands for a list a teacher emptied and typed back in a different order: the same names, so a dirty flag would call it untouched, and a different value, so this rule leaves it alone."
+        "skeletonReversed": "The same family array, reversed. Stands for a list a teacher emptied and typed back in a different order: the same names, so a dirty flag would call it untouched, and a different value, so this rule leaves it alone.",
+        "lcsFlippedFromSkeleton": "What the terminology switch leaves behind when it is flipped ON over the family's own list — switchingFactoryItems(in: skeleton, toFactory: lcs, fromFactory: factory) on the mac, SwitchingFactoryItems on Windows. Valid for the two SHARED lists only. Computed rather than written out, so a change to a generated skeleton cannot rot the case."
       },
-      "howToRunACase": "Start with given.lists, a snapshot of what an adoption of given.courseCode (or the courseCode above) would set when given.hasSnapshot is true and no snapshot otherwise, and the toggle itself ON, which is where a new wizard opens. Apply each step in order, each step regardless of what the one before it left the toggle at — a case may open with turnOn on a fixture that has no snapshot, which is a state a real wizard reaches only by other means and is written this way to say what an adoption does from the factory defaults. turnOn adopts unless the teacher's shared folders say the list has been edited (SkeletonCatalog.structureToAdopt / StructureToAdopt, which is the rule that predates this one), recording a fresh snapshot when it does. turnOff restores as the rule above says and then forgets the snapshot. typeAnotherCode is the teacher editing the course-code field to otherCourseCode — a code in a different family — which adopts only while the toggle is ON: the guard in adoptSkeletonStructure / AdoptSkeletonStructure, without which a teacher who declined the skeleton and then corrected a typo in the code is given it back. Be honest about what that case proves: a runner implements the guard itself, so the case pins the RULE and not your app's wiring — deleting the guard from the product leaves it green. Each platform owes its own check that its real adopt entry point reads the toggle (the mac's is a source scan in WizardStructureTests). Compare all five lists with expect. Build each case's fixture on its own: a cache shared between cases would let one case's adoption answer another's.\n\ngiven.takesExampleContent is where the example-content toggle starts, and ABSENT MEANS TRUE — which is where a new wizard opens and which leaves every case written before 2026-09-21 meaning exactly what it meant. A runner must tolerate its absence rather than require it. It is the second half of every adoption question: a case whose courseCode has ready-made pages still resolves a family by prefix, since the prefix map knows nothing about payloads, but nothing is adopted for it WHILE takesExampleContent is true — and everything is adopted for it once that is false, which is the whole of issue #248.\n\nTwo more steps, the two halves of the example-content toggle. declineExampleContent sets takesExampleContent to FALSE and then adopts for given.courseCode (not otherCourseCode — this is the same course, being offered its subject's shape instead of its ready-made pages) reading the same skeletonIsWanted guard turnOn and typeAnotherCode read: a teacher who declined the skeleton and then declined the example content must not have the skeleton handed back. takeExampleContent sets it to TRUE and then restores exactly as turnOff restores, forgetting the snapshot. Three states they reach together are worth saying out loud, because both apps must write the same file in each: a list the teacher EDITED after declining is left alone by the restore, so it travels into a course that is taking ready-made pages (harmless — setup_course.py's example branch overrides the structure and reconciles the marks pool, MEASURED — but the two apps must agree on it); and a second decline after the skeleton was declined adopts NOTHING, the teacher's choice being remembered, with noStartingContentNote on screen.\n\nexpectSavedUseSkeleton, where a case carries it, is what course_config.json must say after the steps — the rule itself, hasSkeleton(courseCode, takingExampleContent) AND skeletonIsWanted. It is the assertion that fails against an app asking only whether example content EXISTS.\n\nexpectSavedIncludeCurriculumPages, where a case carries it, is what course_config.json must say about the curriculum pages — and ABSENT MEANS NOT ASSERTED, so a runner must tolerate its absence rather than require it, exactly as it does given.takesExampleContent. The rule behind it is curriculumPagesOffered: the code has a payload, that payload declares a curriculum folder, AND either the teacher is taking the payload or a skeleton is offered and wanted. It is written for issue #251, where a teacher who declined the ready-made pages and kept the subject's skeleton was given a Curriculum folder holding the skeleton's generic index and one placeholder expectation called A1.1 — so the curriculum coverage map, built from those pages, had one fake cell to colour. MEASURED by driving the real setup_course.py: ICS4U went from 2 curriculum pages to 61, MCMPR11 to 59 British Columbia standards with no A1.1 among them, and ICS2O — which has no payload — stayed at 2. An app that writes false here never runs the launcher's new branch, whatever its interface shows, and the course comes out exactly as broken with every gate green.",
+      "howToRunACase": "Start with given.lists, a snapshot of what an adoption of given.courseCode (or the courseCode above) would set when given.hasSnapshot is true and no snapshot otherwise, the terminology switch at given.usesLCSTerminology, and the toggle itself ON, which is where a new wizard opens. Apply each step in order, each step regardless of what the one before it left the toggle at — a case may open with turnOn on a fixture that has no snapshot, which is a state a real wizard reaches only by other means and is written this way to say what an adoption does from the factory defaults. turnOn adopts unless the teacher's shared folders say the list has been edited (SkeletonCatalog.structureToAdopt / StructureToAdopt, which is the rule that predates this one), recording a fresh snapshot when it does. turnOff restores as the rule above says and then forgets the snapshot. typeAnotherCode is the teacher editing the course-code field to otherCourseCode — a code in a different family — which adopts only while the toggle is ON: the guard in adoptSkeletonStructure / AdoptSkeletonStructure, without which a teacher who declined the skeleton and then corrected a typo in the code is given it back. Be honest about what that case proves: a runner implements the guard itself, so the case pins the RULE and not your app's wiring — deleting the guard from the product leaves it green. Each platform owes its own check that its real adopt entry point reads the toggle (the mac's is a source scan in WizardStructureTests). Compare all five lists with expect. Build each case's fixture on its own: a cache shared between cases would let one case's adoption answer another's.\n\ngiven.takesExampleContent is where the example-content toggle starts, and ABSENT MEANS TRUE — which is where a new wizard opens and which leaves every case written before 2026-09-21 meaning exactly what it meant. A runner must tolerate its absence rather than require it. It is the second half of every adoption question: a case whose courseCode has ready-made pages still resolves a family by prefix, since the prefix map knows nothing about payloads, but nothing is adopted for it WHILE takesExampleContent is true — and everything is adopted for it once that is false, which is the whole of issue #248.\n\nTwo more steps, the two halves of the example-content toggle. declineExampleContent sets takesExampleContent to FALSE and then adopts for given.courseCode (not otherCourseCode — this is the same course, being offered its subject's shape instead of its ready-made pages) reading the same skeletonIsWanted guard turnOn and typeAnotherCode read: a teacher who declined the skeleton and then declined the example content must not have the skeleton handed back. takeExampleContent sets it to TRUE and then restores exactly as turnOff restores, forgetting the snapshot. Three states they reach together are worth saying out loud, because both apps must write the same file in each: a list the teacher EDITED after declining is left alone by the restore, so it travels into a course that is taking ready-made pages (harmless — setup_course.py's example branch overrides the structure and reconciles the marks pool, MEASURED — but the two apps must agree on it); flipping the terminology switch between the two leaves the two shared lists as the switch left them, by consequence (2) above; and a second decline after the skeleton was declined adopts NOTHING, the teacher's choice being remembered, with noStartingContentNote on screen.\n\nexpectSavedUseSkeleton, where a case carries it, is what course_config.json must say after the steps — the rule itself, hasSkeleton(courseCode, takingExampleContent) AND skeletonIsWanted. It is the assertion that fails against an app asking only whether example content EXISTS.\n\nexpectSavedIncludeCurriculumPages, where a case carries it, is what course_config.json must say about the curriculum pages — and ABSENT MEANS NOT ASSERTED, so a runner must tolerate its absence rather than require it, exactly as it does given.takesExampleContent. The rule behind it is curriculumPagesOffered: the code has a payload, that payload declares a curriculum folder, AND either the teacher is taking the payload or a skeleton is offered and wanted. It is written for issue #251, where a teacher who declined the ready-made pages and kept the subject's skeleton was given a Curriculum folder holding the skeleton's generic index and one placeholder expectation called A1.1 — so the curriculum coverage map, built from those pages, had one fake cell to colour. MEASURED by driving the real setup_course.py: ICS4U went from 2 curriculum pages to 61, MCMPR11 to 59 British Columbia standards with no A1.1 among them, and ICS2O — which has no payload — stayed at 2. An app that writes false here never runs the launcher's new branch, whatever its interface shows, and the course comes out exactly as broken with every gate green.",
       "cases": [
         {
           "name": "off, with nothing touched since the adoption",
           "given": {
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "skeleton", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
           },
           "steps": ["turnOff"],
@@ -12029,9 +12038,21 @@
           "why": "The plain case, and the one the bug got wrong. The marks pool is the historical rule read off the restored folders, which is what a brand-new course has always opened with. This is also the case a list edited and edited BACK exactly lands in — the data cannot carry that history, and that is the point: the rule asks what is on screen, not what happened to it."
         },
         {
+          "name": "off, with the terminology switch on",
+          "given": {
+            "hasSnapshot": true,
+            "usesLCSTerminology": true,
+            "lists": {"sharedFolders": "skeleton", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
+          },
+          "steps": ["turnOff"],
+          "expect": {"sharedFolders": "lcs", "sharedFiles": "lcs", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]},
+          "why": "Restoring means restoring what a new course would have opened with NOW, which for a teacher who turned the terminology switch on before typing a code is the Grove set. The two per-section lists have no Grove variant and go back to the plain defaults, which is the half most easily missed."
+        },
+        {
           "name": "off, after the shared folders were edited",
           "given": {
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": ["Investigations", "Tasks", "Field Trips"], "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
           },
           "steps": ["turnOff"],
@@ -12039,9 +12060,21 @@
           "why": "List by list, not all-or-nothing. An earlier version of this on Windows asked one question of the shared folders and replaced all five lists on the answer, which discarded an edited file list. The marks pool is re-inferred over what the editor actually ends up with — the teacher's own folders plus the restored per-section ones — so it cannot name a folder that is no longer there."
         },
         {
+          "name": "off, after the terminology switch was flipped",
+          "given": {
+            "hasSnapshot": true,
+            "usesLCSTerminology": true,
+            "lists": {"sharedFolders": "lcsFlippedFromSkeleton", "sharedFiles": "lcsFlippedFromSkeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
+          },
+          "steps": ["turnOff"],
+          "expect": {"sharedFolders": "lcsFlippedFromSkeleton", "sharedFiles": "lcsFlippedFromSkeleton", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]},
+          "why": "The trap worth knowing: the switch rewrote the two shared lists, so they no longer equal the snapshot and the restore must leave them exactly as they are — including the skeleton's own folders that the switch carried across. The per-section lists it never touched still go back. An implementation that re-snapshotted on the terminology flip would silently restore these two as well, and the teacher would watch their College Board folder disappear."
+        },
+        {
           "name": "off, with a list put back in a different order",
           "given": {
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "skeletonReversed", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
           },
           "steps": ["turnOff"],
@@ -12052,6 +12085,7 @@
           "name": "off, with nothing ever adopted",
           "given": {
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": ["Investigations", "Tasks", "Field Trips"], "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["turnOff"],
@@ -12062,6 +12096,7 @@
           "name": "on, from the factory defaults",
           "given": {
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["turnOn"],
@@ -12072,6 +12107,7 @@
           "name": "on, over lists the teacher has edited",
           "given": {
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": ["Investigations", "Tasks", "Field Trips"], "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["turnOn"],
@@ -12082,6 +12118,7 @@
           "name": "off, then on, then off again",
           "given": {
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "skeleton", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
           },
           "steps": ["turnOff", "turnOn", "turnOff"],
@@ -12093,6 +12130,7 @@
           "given": {
             "courseCode": "MPM1D",
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["turnOn"],
@@ -12104,6 +12142,7 @@
           "given": {
             "courseCode": "MPM1D",
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "skeleton", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": ["Thinking Tasks"]}
           },
           "steps": ["turnOff"],
@@ -12114,6 +12153,7 @@
           "name": "off, then a different course code typed",
           "given": {
             "hasSnapshot": true,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "skeleton", "sharedFiles": "skeleton", "perSectionFolders": "skeleton", "perSectionFiles": "skeleton", "gradedFolders": "skeleton"}
           },
           "steps": ["turnOff", "typeAnotherCode"],
@@ -12126,6 +12166,7 @@
             "courseCode": "ADA1O",
             "takesExampleContent": true,
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["turnOn", "turnOff"],
@@ -12140,6 +12181,7 @@
             "courseCode": "ADA1O",
             "takesExampleContent": true,
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["declineExampleContent"],
@@ -12154,6 +12196,7 @@
             "courseCode": "ADA1O",
             "takesExampleContent": true,
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["declineExampleContent", "turnOff"],
@@ -12168,6 +12211,7 @@
             "courseCode": "MCV4U",
             "takesExampleContent": true,
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["declineExampleContent", "takeExampleContent"],
@@ -12182,6 +12226,7 @@
             "courseCode": "MCV4U",
             "takesExampleContent": true,
             "hasSnapshot": false,
+            "usesLCSTerminology": false,
             "lists": {"sharedFolders": "factory", "sharedFiles": "factory", "perSectionFolders": "factory", "perSectionFiles": "factory", "gradedFolders": ["Tasks"]}
           },
           "steps": ["declineExampleContent"],
@@ -12325,11 +12370,12 @@
         "College Board Curriculum",
         "Curriculum"
       ],
-      "fillRule": "A field moves only while it still holds the value the OTHER choice would have put there — the words of `course` when ticking, of `club` when unticking — so a teacher's own typing survives the box going off and on. The class folder keeps its PLACE in the per-section list and `classFolder` follows it. Ticking removes every `curriculumFolders` name from the shared folders; unticking puts the factory curriculum folder back at its factory position. A skeleton's folders already adopted for the code are given up BEFORE the fill (the skeleton toggle's own restore rule), and adoption does nothing while the box is ticked.",
+      "fillRule": "A field moves only while it still holds the value the OTHER choice would have put there — the words of `course` when ticking, of `club` when unticking — so a teacher's own typing survives the box going off and on. The class folder keeps its PLACE in the per-section list and `classFolder` follows it. Ticking removes every `curriculumFolders` name from the shared folders; unticking puts the terminology's factory curriculum folder back at its factory position. A skeleton's folders already adopted for the code are given up BEFORE the fill (the skeleton toggle's own restore rule), and adoption does nothing while the box is ticked.",
       "cases": [
         {
           "name": "ticking the box fills a club's words and takes the curriculum folder out",
           "isClub": true,
+          "usesLCSTerminology": false,
           "given": {
             "sharedFolders": [
               "Concepts",
@@ -12377,6 +12423,7 @@
         {
           "name": "unticking it puts a course's words and the curriculum folder back",
           "isClub": false,
+          "usesLCSTerminology": false,
           "given": {
             "sharedFolders": [
               "Concepts",
@@ -12424,6 +12471,7 @@
         {
           "name": "a teacher's own words survive the box going off",
           "isClub": false,
+          "usesLCSTerminology": false,
           "given": {
             "sharedFolders": [
               "Concepts",
@@ -12472,6 +12520,7 @@
         {
           "name": "a heading the teacher typed stays when the box goes off, while the club's own words leave",
           "isClub": false,
+          "usesLCSTerminology": false,
           "given": {
             "sharedFolders": [
               "Concepts",
@@ -12520,6 +12569,7 @@
         {
           "name": "the class folder keeps its place in the list",
           "isClub": true,
+          "usesLCSTerminology": false,
           "given": {
             "sharedFolders": [
               "Concepts",
@@ -30357,7 +30407,7 @@
         ]
       },
       "handoutsSkill": {
-        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by the assistant only, neither app reads it and both leave it alone; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page.",
+        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by the assistant only, neither app reads it and both leave it alone; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page. #859 (the owner's rulings of 2026-12-18 and 2026-12-20): sections 15 to 17 say how working is set out, what each reserved colour means and what a package for working alone holds; the starter carries `\\eqout`, `\\tint` and the three tints, and no shipped starter or pattern runs a working along one line (scripts/test_handout_starters.py).",
         "skill": "plantoir-handouts",
         "starters": [
           "starters/Handout.tex",
@@ -30383,13 +30433,17 @@
             "\\hint",
             "\\sv",
             "\\sidenote",
-            "\\method"
+            "\\method",
+            "\\eqout",
+            "\\tint"
           ],
           "starters/Quiz.tex": [
             "\\partindent",
             "\\qlabel",
             "\\qpart",
-            "\\partbox"
+            "\\partbox",
+            "\\eqout",
+            "\\tint"
           ]
         },
         "patterns": [
@@ -30402,6 +30456,12 @@
         "patternsRule": "#859 (2026-11-13): every file under patterns/, each named in the skill in backticks. The .tex patterns compile alone with tectonic, and worked_examples.tex and graphs.tex repeat starters/Handout.tex's preamble line for line between the markers `The starter's preamble` and `End of the starter's preamble`, so a pattern copied into a handout needs nothing added (scripts/test_handout_starters.py compiles them and compares the preambles).",
         "checker": "tools/check_handout.py",
         "checkerRule": "#859 (2026-11-13): a stdlib Python checker shipped with the skill, named in it in backticks, that the assistant runs before handing over when Python is there (the skill's section 8). It reads the source, its wrappers, its PDFs and its folder; prints one line per problem, each starting with a rule's name; exits 1 when there is any; changes and deletes nothing; and ends every run with what it cannot check, which the skill sends to the rendered pages. `--self-test` breaks each rule on a small source and must see it fire, and see nothing on the clean one. scripts/test_handout_starters.py runs the self-test, runs the checker on every starter and pattern (placeholders filled in as a teacher would) expecting nothing, and runs it on a broken copy of the starter for each rule expecting that rule. A rule in its NOTE_RULES (since the #859 fix rounds, `key-only-graph`, the owner ruling a graph only in the key allowed where it serves the topic, and `key-columns`, a key whose `tasks` column count differs, which his own templates do where the answers need the room) is printed as a `note:` line and never counted, so it never makes the exit code 1. Windows inherits it through PythonToolchainTests."
+      },
+      "appRecordingsSkill": {
+        "rule": "The skill `plantoir-app-recordings` (#1080) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so it needs no code on either platform. It makes a still or a short silent video of an app running, for a course page: asks before it drives the teacher's screen, builds what students will have and never a student's repository, hides everything behind the window, takes every still and every video of ONE window, by its window number, never of the screen or a region of it (the owner's rule of 2026-12-17: whatever else is open can show student names), records with real clicks, checks every take, puts the .mp4 in Media, and restores the screen by process id. `tools` are the small Swift programs it ships, each named in the skill in backticks; an assistant compiles them into a scratch folder. It works on a Mac only and says so: on Windows the same files are written, and the skill has the assistant offer pictures the teacher takes instead. It is named by both root files and by each skill in `mentionedBy`, and is not in pageAuthoringSkill.routesTo, whose skills each write a part of a page. scripts/test_app_recordings_skill.py checks all of this on both platforms, and on a Mac compiles each tool in Swift 6 mode.",
+        "skill": "plantoir-app-recordings",
+        "tools": ["tools/backdrop.swift", "tools/frames.swift", "tools/mouse.swift", "tools/nudge.swift", "tools/rec.swift"],
+        "mentionedBy": ["plantoir-page-authoring"]
       },
       "mustSay": {
         "rule": "#758 (2026-11-12). The sentences a skill must keep saying, as data both suites read: each key is a skill folder under support/agent_guidance/skills (or, for a skill named in held.skills, under held.place, where it is kept and not written), and each value the phrases its SKILL.md must contain, as written into BOTH homes (.claude/skills and .agents/skills) by AgentGuidance.write. A phrase is matched after the file is read as UTF-8 and, in the phrase and in the file alike, every run of white space (a line break included) is folded to one space, so re-wrapping a paragraph never breaks a pin; a phrase inside a callout or quote also matches when the file is folded with the `>` markers that begin each of its lines dropped as well (a line break, then white space and `>` marks, becomes one space), so a sentence wrapped inside `> ` lines is found too. Either form matching is a match. A phrase is a sentence or part of one, never a whole section, and it pins a RULE, not a heading. Every phrase was absent from the skill it pins before the piece that added it (a phrase already present proves nothing), and every key must name a skill folder that exists, so a misspelled key fails rather than passing on nothing. A held skill's pins are checked against its folder in held.place by its own Python tests, and the written-homes walk checks that it is NOT written. This is the registry for every skill, not only printing's: it sits under printablePages.agentGuidance because that is where the guidance root (rootFiles, folders, source) lives, and later pieces add their skills' phrases here rather than typing literal checks into each platform's test.",
@@ -30418,12 +30478,15 @@
           "Capture an editor or app window at about 1150 points wide",
           "No line of code wraps in a screenshot.",
           "shrink a copy of each picture to 720 pixels wide and look at it",
-          "about 85 characters before the block scrolls sideways"
+          "about 85 characters before the block scrolls sideways",
+          "sized by the amount and difficulty of its work, never by its length",
+          "with its answers opened, in light and in dark appearance"
         ],
         "plantoir-printing": [
           "A text block prints wrapped whether or not it says `wrap`.",
           "say plainly that students who press Print will get the answers",
-          "is never what the button offers"
+          "is never what the button offers",
+          "Worked solutions on a page are set out as"
         ],
         "plantoir-handouts": [
           "**A lettered part hangs under its first word.**",
@@ -30457,7 +30520,30 @@
           "swap ONCE, after the LAST section has had its homework checked",
           "stays in the handouts folder, outside the course, for the whole hints period",
           "and a section's own line wins over `publish:`",
-          "take `Name - with Hints.pdf` out of `Media`"
+          "take `Name - with Hints.pdf` out of `Media`",
+          "**An exercise is sized by its work, never by its pages.**",
+          "An equals sign starts the first line of the working",
+          "always vertical, one step per line",
+          "Answers in sentence form are exemplars; your wording may vary so long as the meaning is equivalent.",
+          "never copy a whole run of questions",
+          "**Three colours are reserved, and each means one thing.**",
+          "Every part still carries its label",
+          "never the exact number of rows the answer needs",
+          "No number on a warmup repeats a card's question that day",
+          "**No \"harder\" or \"easier\" labels**",
+          "**A notation or a layout is taught directly**",
+          "Task cards are left out, because they need discussion"
+        ],
+        "plantoir-app-recordings": [
+          "and wait for the teacher's go-ahead",
+          "Never record from a student's repository",
+          "Capture the window itself, never a region of the screen",
+          "A video is of one window, by its window number, never the screen or a region of it.",
+          "drops the last frame when nothing on screen changes after it",
+          "**by their process ids** (never `killall`",
+          "It works on a Mac only.",
+          "not the teacher's finished solution with every extension",
+          "never from a project whose window, file header or title shows a person's name"
         ],
         "plantoir-test-authoring": [
           "Please read and decide on all of it before it reaches a student; I draft, you decide.",
@@ -30472,7 +30558,8 @@
           "This version of Plantoir does not help with marking or with report card comments; the files in this kit are for your own marking.",
           "it reads keys, not prose: a name typed inside a value is not something it can find",
           "the checker refuses any key the format does not define",
-          "and each solutions PDF into that unit's `Answer Keys` folder"
+          "and each solutions PDF into that unit's `Answer Keys` folder",
+          "The working in every solution is set out as"
         ],
         "plantoir-unit-planning": [
           "you can also write the unit's test from the plan",
@@ -30854,7 +30941,7 @@
   "figureFences": {
     "rule": "#485 E1. A ```tikz fence (a LaTeX TikZ picture, written as the Obsidian TikZJax plugin reads it) is DRAWN when the site is built, by the same TeX engine that plugin carries (node-tikzjax 1.0.5: its tex.wasm, core.dump and all 212 TeX files are byte-identical to obsidian-tikzjax 0.5.2's, measured by SHA-256), and placed in the page as an SVG: students download no engine. A ```functionplot fence (a graph of y = f(x), in obsidian-functionplot 1.2.1's syntax) is CHECKED when the site is built, with the evaluator the site draws it with (function-plot 1.25.4), and drawn in the student's browser from function-plot served by the site itself - never from another address. Both are emitted as printablePages.figures says (`<figure class=\"pl-figure pl-tikz\">` / `pl-functionplot`) with a figcaption holding the description a screen reader reads. A figure that cannot be drawn shows words.site.diagramCouldNotBeDrawn or graphCouldNotBeDrawn to students and is reported to the teacher (siteHealth.checks -> figuresCouldNotBeDrawn, one finding per section build) and to an assistant (a `plantoir: error:` line per figure, issue #485 section 7.5). Only pages students can see count; the fence IS the opt-in, so there is no page setting and no course switch.",
     "fences": {
-      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase.",
+      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase. The build then leaves out a fence the site's reader opens none for (#937: inside an HTML block, a comment over several lines among them, or indented four columns past its text), as phetFences.fences does; the apps' scan for the figure add-ons still counts one, so these cases do not hold it.",
       "cases": [
         {
           "name": "a tikz fence",
@@ -30991,6 +31078,39 @@
               "engine": "tikz",
               "block": 2,
               "line": 13
+            }
+          ]
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```tikz\n\\begin{document}\n\\end{document}\n```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```tikz\n\\begin{document}\n\\end{document}\n```\n\n</div>\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```tikz\n    \\begin{document}\n    \\end{document}\n    ```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
             }
           ]
         }
@@ -31601,7 +31721,7 @@
   "geogebraFences": {
     "rule": "#578 (v1.9.0). A ```geogebra fence (or ~~~geogebra) on a page students can see becomes a GeoGebra sketch they can drag, opened with a tap and served by the class site itself - never by geogebra.org. Python prepares and Quartz places, as for figureFences: scripts/geogebra.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the sketch's file, takes its size and its thumbnail, and hands the site's transformer (support/quartz/plugins/transformers/plantoirGeoGebra.ts) a manifest in quartz/plantoir-geogebra/; the loader (support/quartz/components/scripts/geogebra.inline.ts) loads GeoGebra's engine from static/geogebra only when a student taps. A fence that cannot be shown stays the plain code block it always was, and the teacher is told where (siteHealth -> geogebraSketchesNotReady, and a `plantoir: error:` line). A site with no sketch carries no static/geogebra, no manifest, and its pages are byte for byte as before.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
+      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks_the_site_shows), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
       "cases": [
         {"name": "a geogebra fence", "page": "Intro.\n\n```geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes", "page": "~~~geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
@@ -31610,7 +31730,82 @@
         {"name": "a space before the language", "page": "Intro.\n\n``` geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes with spaces before the language", "page": "~~~   geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
         {"name": "inside a folded callout", "page": "> [!example]- A sketch\n> ```geogebra\n> f(x) = x^2\n> ```\n", "found": [{"block": 1, "line": 2}]},
-        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]}
+        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]},
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```geogebra\nf(x) = x^2\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```geogebra\nf(x) = x^2\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```geogebra\nf(x) = x^2\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```geogebra\nf(x) = x^2\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            }
+          ]
+        }
       ]
     },
     "settings": {
@@ -32174,7 +32369,7 @@
   "phetFences": {
     "rule": "#674 (v2.0.0). A ```phet fence (or ~~~phet) on a page students can see becomes a card with the simulation's picture, its title, the teacher's description and a button; a tap opens the simulation in place, from the class site's OWN copy, and a student's browser asks PhET nothing. Python prepares and Quartz places, as for geogebraFences: scripts/phet.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the simulation among the copies kept on this computer or downloads it from PhET now (keptDownloads; ruling: downloaded only when a page uses it, and kept), writes it into the site at static/phet/<sim>/ and hands the site's transformer (support/quartz/plugins/transformers/plantoirPhet.ts) a manifest in quartz/plantoir-phet/; the loader (support/quartz/components/scripts/phet.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> phetSimulationsNotReady); a simulation that is not kept and cannot be downloaded STOPS the build (stop). Measured 2026-11-13: documentation/05-build-pipeline.md -> PhET simulations: what the build does; documentation/06-quartz-customizations.md -> S.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests).",
+      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks_the_site_shows, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests). Not a fence, as the site's reader has it (#937): one inside an HTML block (a comment over several lines runs to its `-->`; a <div> and other tags to the next blank line), and one indented four columns or more past the text it sits in.",
       "cases": [
         {
           "name": "a phet fence",
@@ -32240,6 +32435,81 @@
           "name": "a word that only starts with phet",
           "page": "```phetio\nsim: ph-scale\n```\n",
           "found": []
+        },
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```phet\nsim: ph-scale\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```phet\nsim: ph-scale\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```phet\nsim: ph-scale\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```phet\nsim: ph-scale\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            }
+          ]
         }
       ]
     },
@@ -33198,7 +33468,7 @@
         }
       ],
       "pageShapes": {
-        "rule": "Where a fence can SIT, on a page that opts in, read by both sides: the site's transformer (codeRunnerRule.findRunners over Quartz's own parse) and the build's count (page_features.runner_fences over markdown_code.fenced_blocks, the #313 fence rule). `runners` is how many runnable blocks BOTH sides find; `siteBodies` is the code each runnable block holds on the site. A fence opened on a line that opens a list item holding another container on that same line (`- - ```python run`, `1. > ```python run`) is a code block to the site's parser and was nothing to the build's reader, which then misread every fence after it (review S2, measured with remark). The build's reader now opens it too, marked `nested` (markdown_code.fenced_blocks), so the fences after it are read alike; and it is NOT a runner on either side (the transformer skips such a block), so it stays the plain highlighted block it always was. A lazy line (indented less than its list item's content) ends the block on the site and not in the build's reader: both find ONE runner and agree on whether the site carries the engine, which is all #455 asks of the build; the site's body is the one that runs. For Swift (#493) the build compiles the body IT read, so the two keys differ and the site shows that block as plain code with a `plantoir: error:` line (siteDisagrees, words.blockNotCompiled) - the reader was NOT changed to follow lazy lines (#493: the brief keeps the fence rule as it is; the safety net names the block, and the lazy line is a mistake a teacher can see and fix). Where the two still disagree in a shape nobody has measured, siteDisagrees is the safety net.",
+        "rule": "Where a fence can SIT, on a page that opts in, read by both sides: the site's transformer (codeRunnerRule.findRunners over Quartz's own parse) and the build's count (page_features.runner_fences over markdown_code.fenced_blocks, the #313 fence rule). `runners` is how many runnable blocks BOTH sides find; `siteBodies` is the code each runnable block holds on the site. A fence opened on a line that opens a list item holding another container on that same line (`- - ```python run`, `1. > ```python run`) is a code block to the site's parser and was nothing to the build's reader, which then misread every fence after it (review S2, measured with remark). The build's reader now opens it too, marked `nested` (markdown_code.fenced_blocks), so the fences after it are read alike; and it is NOT a runner on either side (the transformer skips such a block), so it stays the plain highlighted block it always was. A lazy line (indented less than its list item's content) ends the block on the site, and since #937 in the build's reader too, so both read the same body. The build's reader is given the WHOLE page, settings included: with them taken off, a rule at the top reads as the start of settings and a first line loses its indent. Where the two still disagree in a shape nobody has measured, siteDisagrees is the safety net.",
         "cases": [
           {
             "name": "at the top level",
@@ -33271,7 +33541,7 @@
             "siteBodies": [
               "x = 8"
             ],
-            "why": "The two-space line ends the list item, and with it the block, on the site; the build's reader keeps it. One runner either way."
+            "why": "The two-space line ends the list item, and with it the block, on both sides."
           },
           {
             "name": "a lazy line in a Swift block in a list item",
@@ -33280,7 +33550,23 @@
             "siteBodies": [
               "let x = 8"
             ],
-            "why": "As the Python case above: one runner on both sides, but the build compiles `let x = 8\\nprint(x)` and the site looks for the key of `let x = 8`, finds none, and shows plain code with a plantoir: error: line (siteDisagrees)."
+            "why": "As the Python case above: the build compiles `let x = 8`, which is the code the site looks for."
+          },
+          {
+            "name": "a page that opens with a rule under its settings, with another below the block (#937)",
+            "page": "---\ntitle: T\ncodeRunner: true\n---\n\n---\n\n```python run\nprint(1)\n```\n\n---\n",
+            "runners": 1,
+            "siteBodies": [
+              "print(1)"
+            ]
+          },
+          {
+            "name": "a page whose first line is an indented bullet holding the block (#937)",
+            "page": "---\ntitle: T\ncodeRunner: true\n---\n  - Try it:\n\n      ```python run\n      print(1)\n      ```\n",
+            "runners": 1,
+            "siteBodies": [
+              "print(1)"
+            ]
           }
         ]
       }
@@ -35248,7 +35534,7 @@
       "Ids are positional: a runnable block inserted ABOVE others gives every block below it a new id, which sets aside students' saved edits on those blocks. Add new blocks after the ones students already use.",
       "Each Run starts from a reset interpreter (harness), but a program can still leave residue in the same page visit: a standard-library module it changed stays changed, and `random`'s state carries on (S3). Stop, then Run, starts clean.",
       "The build's fence reader and the site's parser can still read a shape nobody has measured differently (pageShapes); the site then shows plain code and says so on a `plantoir: error:` line and as a folder problem (siteDisagrees, siteHealth.checks -> runnableCodeShownAsPlainCode).",
-      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counts a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div> - the site then carries the engine for nothing, which costs bytes and nothing else; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), keeps a fence inside a `$$` maths block as maths, and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line; and a lazy line that leaves a list fence open makes the build's reader carry on and count a block the site shows as code text (bytes only). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
+      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counted a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div>, until #937 taught it both; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line. A fence inside a `$$` maths block, and a lazy line that leaves a list fence open, were two more groups until #937 (a page where the site's own parser is irregular is still read the old way). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
       "The page's code needs a browser that runs module workers: Safari and iPadOS 15 or later, Chrome 80 or later, Firefox 114 or later.",
       "A site opened as files on a computer, rather than from its web address, cannot run code: Safari 26.6 and Chrome for Testing 155 run none of a page's scripts from a file (measured 2026-10-17), so the blocks show as their highlighted code with no Run button; a browser that does run them is told words.needsWebAddress. KaTeX's faces DID load from a file in both (measured), so the maths keeps its look.",
       "Swift blocks are read-only (#493 Path A): a student changes the input and runs it again, never the code. Editing would need a compiler somewhere other than the student's browser - the compile service of #493 §7, specified and deliberately not built.",
@@ -35256,7 +35542,7 @@
       "Swift programs are capped at 256 MB of memory (review S5): a list that grows for ever traps in about a tenth of a second instead of filling the tab - and Embedded Swift says so with a misleading `Fatal error: Unexpectedly found nil while unwrapping an Optional value` (measured), not 'out of memory'.",
       "A Swift program that recurses deeply hits the BROWSER's stack before its own: about 5,000 calls in Chrome 155 and only about 2,000 in Safari 26.6 and the iPadOS 26.5 simulator (fine at 2,000, crashing at 3,000, both libraries - implementation review), and it ends with words.crashed and no `Fatal error:` line (review S5). Write recursive examples that stay well under 1,000 calls deep.",
       "`Int` is 32 bits here (wasm32): it holds up to 2,147,483,647, so `13!`, Fibonacci(47) or a large running total overflows - and an overflow stops the program with words.crashed and NO `Fatal error:` line, in both libraries (measured 2026-10-17: `-assert-config Debug` keeps preconditions' messages, but an arithmetic overflow check compiles to a bare trap - even with `-Onone` (7.4 MB unoptimised, the full library), which is therefore no cheap way to a message; swift-gate 15 pins the silent trap). On a Mac or an iPad the same program runs, because Int is 64 bits there. Use `Int64` (or `Double`) for factorials and large totals, or check the range.",
-      "A Swift block whose code the build's fence reader and the site's parser read differently (a lazy line in a list item: pageShapes) has two different keys; the site shows it as plain code with a `plantoir: error:` line naming it and as a folder problem (siteDisagrees, words.blockNotCompiled; siteHealth.checks -> runnableCodeShownAsPlainCode). A Swift fence the build's reader cannot see is never compiled, for the same reason.",
+      "A Swift block whose code the build's fence reader and the site's parser read differently (siteDisagrees) has two different keys; the site shows it as plain code with a `plantoir: error:` line naming it and as a folder problem (siteDisagrees, words.blockNotCompiled; siteHealth.checks -> runnableCodeShownAsPlainCode). A Swift fence the build's reader cannot see is never compiled, for the same reason.",
       "Swift is compiled by the launcher, before the build: on a Mac in the Swift image, on Windows (since v1.8.6, #570) with the swift.org Windows toolchain fetched on first use (swift.windows). deploy.py's own rebuild for a different web address uses only what a preview already compiled.",
       "The first preview with a Swift block downloads about 1.3 GB on a Mac and takes a few minutes (the Swift image, built once per Mac and kept); after that a new block takes about 1-2 s to compile (Embedded) or 7-10 s (the full library, most of it wasm-opt), several at once. On Windows the first time downloads about 2.3 GB (about 30 s on a fast line, about 6 minutes at 50 Mbit/s) and keeps about 0.9 GB; a new block then takes about 5-12 s (Embedded) or about 50 s (the full library, almost all of it wasm-opt), measured on an i5-8365U.",
       "Live input (#583) needs a page its host sends the isolation headers for (isolation): a folder publish, a host that strips headers, a page shown inside a learning platform's frame, a preview opened from another device over the network (not a secure context) and Safari or iPadOS before 15.2 all get the input box, with words.inputAhead.",
@@ -45491,22 +45777,133 @@
         "expect": {
           "unchanged": "<iframe src=\"https://player.vimeo.com/video/22439234\" width=\"640\" height=\"360\" allow=\"fullscreen; picture-in-picture\" allowfullscreen></iframe>"
         }
+      },
+      {
+        "name": "a YouTube live stream or premiere, as the Share button gives it (#940)",
+        "page": "![](https://www.youtube.com/live/WUvTyaaNkzM?si=abcDEF123)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube player address with an end time (#940)",
+        "page": "![](https://www.youtube.com/embed/WUvTyaaNkzM?start=30&end=90)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=30&end=90",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address typed without https:// still plays",
+        "page": "![](www.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address on the phone's site",
+        "page": "![](https://m.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "one Vimeo video inside a showcase (#940)",
+        "page": "![](https://vimeo.com/showcase/1234567/video/76979871)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/76979871?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the Vimeo address in the owner's own browser after an upload (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the owner's own address of an unlisted Vimeo video keeps its privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/abcdef1234)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a word after the number in the owner's own address is not a privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/privacy)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a picture in a folder whose name ends in v is a picture (#940)",
+        "page": "![A diagram](Media/Dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "the same picture in Obsidian's own form (#940)",
+        "page": "![[Media/Dev/diagram.png]]",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "a picture on another website whose folder ends in v",
+        "page": "![](https://example.com/dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
       }
     ],
     "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
-      "A Vimeo showcase is not made a player: its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
+      "A whole Vimeo showcase is not made a player (one video inside it is): its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
       "A video its owner limited to specific domains plays only on the domains listed; the class site's address must be one of them.",
       "Videos need the internet and do not print.",
-      "The YouTube rule is Quartz's own ytLinkRegex, copied unchanged, and it is not limited to YouTube's addresses: a picture whose path has a folder ending in v and an 11-character file name (Media/Dev/diagram.png, as ![](...) or ![[...]]) becomes a player for a video that does not exist (measured 2026-11-13, #692 implementation review finding 3). OFM did the same before #692, to youtube.com, and its own step would still do it after PlantoirVideo, so it is a follow-up, not this piece.",
-      "Three Share-button or browser addresses still show a broken picture, as before #692: youtube.com/live/<id> (a live stream or premiere: no player and no note), vimeo.com/showcase/<sid>/video/<id> (one video in a showcase: the note), and vimeo.com/manage/videos/<id> (the address in the owner's own browser after an upload: the note). A YouTube player address's end= and a playlist's index= are dropped. Measured 2026-11-13; a follow-up."
+      "A playlist's index= is dropped: the player starts at the video named, or at the playlist's first."
     ],
     "rejected": [
       "A tap before a player loads (a card with the video's title and a Play button): offered on #692 and not chosen.",
       "Running after OFM and patching its player: the words in the brackets are already gone.",
-      "Turning OFM's enableYouTubeEmbed off: an edit to every section's settings that buys nothing over leaving it to find nothing.",
+      "Turning OFM's enableYouTubeEmbed off: an <img> typed as HTML with a YouTube address gets its player from that step. It is held to YouTube's own addresses instead (#940, build_site.patch_youtube_addresses), as PlantoirVideo is.",
       "A per-video width (![Title|400](address)): the size is ruled, and the width part is dropped from the title instead.",
       "Vimeo's title=0, byline=0 and portrait=0: the video's owner sets them in Vimeo's embed settings, which is Vimeo's default.",
       "Google Drive, Loom and Stream: each has its own sharing pitfalls, and #692 proposed Vimeo now and the rest later."
@@ -56055,7 +56452,7 @@
       "websiteOp": "One `external` op per web-host leg that succeeded, target `website:<course>/section<N>/<destination>`, destination `netlify` or `cloudflare_pages` (contracts/app-rules.json -> publishingDestinations; GitHub Pages, #669, is designed with it). after is the version the deploy made live and before the version live just before it, from D1's machine line PLANTOIR_DEPLOY_REPLACED: for Netlify {site, version} (the site id and the deploy id), for Cloudflare Pages {project, version} (the project name and the deployment id); exactly those two members, each a non-empty string. before is null for a section's first deploy (no version was live) and the string \"unknown\" when the deploy could not read it (D1). Netlify's op also carries beforeCreated, the earlier version's creation time from D1's line (UTC, ISO 8601), read only to grey an Undo Netlify can no longer do. Undo when the live version equals after: it makes before live by the host's roll-back (Netlify: restore that deploy; Cloudflare: roll back to that deployment), nothing uploaded. Redo when the live version equals before: it makes after live the same way. Any other live version is changed since. A first deploy (before null): Undo publishes the one-page version (every address, and the browser tab, read \"This class website is not available right now.\", Round 9 Q1 and Round 12 R2; D4b) on the same site, keeping its address, and records that version in the `undone` line's `stoodIn` ({target: version}, a key every reader keeps: lines are never rewritten), so Redo rolls forward to after when the live version equals stoodIn; the site record (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) is never in the step and stays. before \"unknown\": Undo is refused as changed since (the first alert below). Compared as editJSON compares. The rows are undo.websiteCheckCases.",
       "order": "THE ORDER D4a FOLLOWS. Undoing and redoing alike, the step's website ops are made FIRST, before any file op of the step and before its folderDeploy ops, one leg after another in the step's op order; each is re-read just before it is set. So a host that cannot be reached, or that turns the roll-back down, stops the Undo before anything in the course has been touched. When a later leg fails, the legs already rolled are set back by the same roll-back the other way (the journal's existing rule: a later change that cannot go in sets it back) before the alert, so the course AND the list stand exactly as they were, as the second alert promises. A file op that cannot go in after the website ops sets them back the same way. The step's other ops follow in the step's ordinary order (opKinds.wholeOps).",
       "folderLeg": "One folderDeploy op per folder leg (file-formats.json -> undoJournal.opKinds.folderDeploy), with these fields: the destination folder; keptIn (the folder D1's --keep-replaced-in filled, made by D3 in the held place courses/_backups/.plantoir-undo-held/, one folder directly in it, named deploy-<pid>-<uuid>, <pid> the process that made it (the process that runs the deploy: the app, or its scheduled run), in decimal ASCII digits as the platform prints a process id, and pruned for good by the list's prune when its step leaves the list, by the held place's existing rules, opKinds.removeTree's heldBy: no second set of rules); keptFiles and written (every file kept and every file written, by path in the destination, with its SHA-256); and added (D1's list, files then folders deepest first). Undo: the added files taken away, then the added folders (each only when empty), then the kept files and folders put back; Redo: the reverse, from the files the Undo took away, which the Undo keeps in the same held folder exactly as D1's keeping does (D4b), checked against written. Changed since: a file at one of its places that is neither what the deploy wrote (written) nor what it replaced (keptFiles), or absent where neither says absent; a kept file gone or changed in keptIn greys the step in both directions, as a heldBy zip gone or changed does (never refused). Round 39 number 5 of 2026-12-12-RULINGS-pm (2026-12-18), the sweep: at the first prune of each working folder in a process (after its recovery, in the same hold), every folder directly in the held place whose name starts deploy-, that no step in the journal names in a folderDeploy op's keptIn, and whose <pid> is not a process running on this computer, is removed for good, and nothing is said. Whether the <pid> is running is judged by the process id alone: the folder is kept while any process with that id is running on this computer, whatever its name and whenever it started, so an id reused by another program only keeps a leftover until a later start. On the Mac that is ProcessLiveness.ownerIsAlive with no name or start time, which judges by the id alone; on Windows it is a check by the process id alone (Windows checks by the process id alone; WorkLease.OwnerIsAlive is not it: given no name and any kind but import, it answers not running without looking). The part of a name after deploy- is read this way: if the whole of it is a UUID (8-4-4-4-12 hexadecimal digits, either case), the name has no <pid>; otherwise, if it is <x>-<UUID>, <x> is the <pid>; a name of any other shape is kept. A name with no <pid> in it (deploy-<UUID>, a dev build's leftover) is removed; a <pid> of 0, a <pid> that is not decimal digits, or a process Plantoir cannot tell is running or not, is kept (a pid of 0 is kept before any liveness check is asked, since both platforms' checks answer not running for it). While the list holds a line this version cannot read, nothing is swept, since the line may name a kept folder; the sweep is not marked as run. The rows are undo.keptPlaceSweepCases.",
-      "step": "Action key deploySection (UndoDeployOffer.deployActionKey, letter for letter), arguments {section}; course and section set; holds section; madeBy menu or builtInAssistant:<conversation id>; a deploy set for later, when it runs (D6), takes the madeBy of the Schedule Deploy step that set it, or sheet when that step is no longer on the list (replaces the madeBy note that no deploy is a step, rulings 17 and 18). Ops, in this order: one website op per web-host leg that succeeded (leg order), one folderDeploy op per folder leg that succeeded, the published-pages fragment the deploy wrote (writeFile with no beforeSha: Undo sets it aside by taking it away, so the section reads \" — Edited\" exactly when it did before and undo.rule.deployed reads the website truthfully; Redo writes it again from its blob), the publish stamp (writeFile of SectionPublishState's file, before and after), and the build's preflight writes (course_config.json and folder notes, landed as a preview's are, U4d-5; D3b). A leg that failed in the deploy has no op. A deploy with no leg that succeeded is no step. The shapes D3 records into undo-action-steps.json (written from the real code, never by hand) are undo.deployStepCases: one destination, two destinations, a first deploy, a folder deploy.",
+      "step": "Action key deploySection (UndoDeployOffer.deployActionKey, letter for letter), arguments {section}; course and section set; holds section; madeBy menu or builtInAssistant:<conversation id>; a deploy set for later, when it runs (D6), takes the madeBy of the Schedule Deploy step that set it, or sheet when that step is no longer on the list (replaces the madeBy note that no deploy is a step, rulings 17 and 18). Ops, in this order: one website op per web-host leg that succeeded (leg order), one folderDeploy op per folder leg that succeeded, the published-pages fragment the deploy wrote (writeFile with no beforeSha: Undo sets it aside by taking it away, so the section reads \" — Edited\" exactly when it did before and undo.rule.deployed reads the website truthfully; Redo writes it again from its blob), the publish stamp (writeFile of SectionPublishState's file, before and after), and the build's preflight writes (course_config.json and folder notes, landed as a preview's are, U4d-5; D3b), from the newest report of the run: the build before the deploy makes one, and a rebuild a leg makes for itself makes another, whole, in its place (#1097; app-rules.json -> launcherFlags.deployExtras, --report-preflight-changes). A leg that failed in the deploy has no op. A deploy with no leg that succeeded is no step. The shapes D3 records into undo-action-steps.json (written from the real code, never by hand) are undo.deployStepCases: one destination, two destinations, a first deploy, a folder deploy.",
       "titles": "Round 20 (2026-12-16) names the item: \"Undo Deploy\" and \"Redo Deploy\" (undo.menuTitleCases' deploySection row, already there from u7-13), with \" (ICS3U)\" for a step in another course (ruling 11, undo.menuAnswerCases). This replaces the design's \"Undo Deploy Section 1\" for the menu item; no \" (Claude)\" (Round 27 number 3: an outside assistant's change is no step). The second alert's last line still reads \"Edit ▸ Undo Deploy Section 1\" as ruled in Round 9 Q3: parked for Russell, not changed here.",
       "greyed": "Known beforehand, so the item is greyed with a reason line (u7-13's availability; D5 computes it off the main actor at the refresh points), never refused: for a web-host leg, in this order, (1) no internet connection, (2) the host's deploy token gone from Settings ▸ Deploying, (3) Undo only, Netlify only: beforeCreated more than 30 days before now (Netlify deletes deploys after 30 days on its free plan; a paid plan's longer keeping is read as 30); Redo only: (3) the live version is neither after nor the version the Undo made live (Round 12 R1: no Redo alert for it). A folder leg is greyed by none of these (an unplugged disk is ruling 10's unreachable place). Several legs: the first leg in op order with a reason gives the line. While it is greyed nothing below it can be undone (ruling 9, linear), as a greyed Undo New Course. The rows are undo.websiteReachCases (named apart from undo.reachCases, which are u7-18's rows of where a working folder is found and whose replay reads other keys).",
       "alerts": {
