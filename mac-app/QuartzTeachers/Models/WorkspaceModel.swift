@@ -2783,8 +2783,8 @@ class WorkspaceModel {
     /// Whether Restore… for a backup of this course waits: a copy of the
     /// course is being zipped (#351), or a Rename folder of it is under way
     /// in any window (#909, the review after the merge of `dev`, HIGH 1).
-    /// The sidebar's, the window's and All Backups' Restore… are disabled
-    /// while it is true, and Course ▸ Restore from Backup… through the
+    /// While it is true the window's Restore… is disabled, the sidebar's and
+    /// All Backups' right-click menus leave theirs out (#1014), and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
         return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
@@ -2846,6 +2846,30 @@ class WorkspaceModel {
             deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
             folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
         )
+    }
+
+    /// Whether the assistant's functions (Publish Pages… and the rest) have
+    /// to wait for this section because something else is changing or copying
+    /// it: another of them, a copy being zipped, a rename, a restore, or an
+    /// Undo or Redo. A deploy is asked apart, since a press reads it afresh
+    /// from disk (`SectionDetailView.verbMayRunNow`) and a drawing does not.
+    func sectionIsHeld(_ courseCode: String, section: Int) -> Bool {
+        return sectionVerbsIfMade?.isRunning == true
+            || sectionIsBeingChanged(section, courseCode: courseCode)
+            || isBeingCopied(courseCode)
+            || longChangeIsUnderWay(courseCode)
+            || isBeingUndone(courseCode, section: section)
+    }
+
+    /// Whether a section row's right-click menu leaves those functions out
+    /// (#1014): while the section is held, or its course is being deployed by
+    /// this app or another program (#1152).
+    func sectionFunctionsWait(_ courseCode: String, section: Int) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return sectionIsHeld(courseCode, section: section)
+            || CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode)
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window

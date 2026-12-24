@@ -8188,8 +8188,9 @@ deploy completed" under the start-of-year group, and why a Revise item is
 greyed. They were drawn exactly like dimmed commands (the inventory's capture
 of the Course menu), and the HIG describes menus as commands only, so they
 are gone from the menu bar; `SubjectMenusHIGTests` fails on any `Text` in
-`SubjectMenus.swift`. A row's context menu keeps its lines; the ruling named
-the two menus.
+`SubjectMenus.swift`. The right-click menus lost theirs with #1014
+(2026-12-24): what cannot be used is left out with its divider, and no line
+says why (`RowMenusLeaveOutTests`).
 
 **The same code, not a copy.** Every menu item calls what its other route
 calls: the sidebar's `performMenuItem` dispatches to the same functions the

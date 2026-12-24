@@ -65,8 +65,6 @@ final class RebuildingToldOnceStartedTests: XCTestCase {
     // MARK: - Functions
 
     override func setUp() async throws {
-        // Process-wide: an earlier class's quit test may leave it set.
-        ScriptRunner.refusesNewRuns = false
         useThrowawayTrail(prefix: "rebuilding-told-trail")
         rootURL = try FixtureWorkspace.materialize()
         try RebuildingToldOnceStartedTests.standIn.write(to: launcherURL, atomically: true, encoding: .utf8)

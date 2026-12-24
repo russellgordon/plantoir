@@ -175,7 +175,8 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     /// and ends).
     func testTheButtonsAndMenusGreyWhileUndoing() throws {
         let greyed: [(function: String, file: String)] = [
-            ("verbMayRunNow", "Views/Section/SectionDetailVerbs.swift"),
+            // What `verbMayRunNow` and a section row's menu both ask (#1014).
+            ("sectionIsHeld", "Models/WorkspaceModel.swift"),
             ("courseRowMenu", "Views/SidebarView.swift"),
             ("restoreOfABackupWaits", "Models/WorkspaceModel.swift"),
         ]
@@ -190,6 +191,10 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         let preview: String = try body(of: "startPreview", in: "Views/Section/SectionDetailView.swift")
         if !preview.contains("isBeingUndone") {
             missing.append("startPreview")
+        }
+        let verbs: String = try body(of: "verbMayRunNow", in: "Views/Section/SectionDetailVerbs.swift")
+        if !verbs.contains("workspace.sectionIsHeld(course.code, section: sectionNumber)") {
+            missing.append("verbMayRunNow")
         }
         XCTAssertEqual(missing, [])
     }

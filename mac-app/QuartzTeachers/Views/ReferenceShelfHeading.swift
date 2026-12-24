@@ -80,11 +80,16 @@ struct ReferenceShelfHeadingMenu: View {
             .accessibilityIdentifier("newReferenceGroup")
         }
         // An arrangement that cannot be read is not a dead end: the way out
-        // is here, said in a sentence. A newer version's arrangement is left
-        // as it is.
+        // is here, said in a sentence by the button's menu; the right-click
+        // menu gives no reasons (#1014). A newer version's arrangement is
+        // left as it is.
         if let refusal = workspace.referenceShelf.refusal {
-            Divider()
-            Text(refusal)
+            if !isTheRightClickMenu || workspace.referenceShelf.mayStartAgain {
+                Divider()
+            }
+            if !isTheRightClickMenu {
+                Text(refusal)
+            }
             if workspace.referenceShelf.mayStartAgain {
                 Button(ReferenceGroupWording.startAgainMenuItem) {
                     workspace.startReferenceGroupsAgain()

@@ -48,13 +48,7 @@ final class CourseRestoreGreysTests: XCTestCase {
         lines.append("Course ▸ Rename: " + (workspace.renameIsUnavailableReason ?? "free"))
 
         // The section menu's start-of-year group and the menu bar's.
-        let startOfYear: String? = SidebarView.whyTheStartOfYearGroupWaits(
-            renaming: workspace.isRenamingAFolder(courseCode),
-            renamingTheCourse: workspace.courseRenameTarget(courseCode) != nil,
-            restoring: workspace.isBeingRestored(courseCode),
-            deploying: false
-        )
-        lines.append("start-of-year group: " + (startOfYear ?? "free"))
+        lines.append("start-of-year group: " + (workspace.startOfYearGroupWaits(courseCode) ? "waits" : "free"))
 
         // Copy a Page… and the menu bar's Get Ready and Copy a Page.
         if workspace.longChangeIsUnderWay(courseCode) {
@@ -118,7 +112,7 @@ final class CourseRestoreGreysTests: XCTestCase {
         return [
             "course row: " + restore,
             "Course ▸ Rename: " + restore,
-            "start-of-year group: " + restore,
+            "start-of-year group: waits",
             "Copy a Page, Preview, Deploy, Section menu: " + restore,
             "section view: " + restore,
             "Restore… of a backup: greyed",
@@ -246,13 +240,6 @@ final class CourseRestoreGreysTests: XCTestCase {
     func testTheReasonsAreAskedInOrder() {
         let restore: String = CourseActivity.availableOnceTheCourseIsRestored
         XCTAssertEqual(restore, "Available once the course restore has finished")
-        XCTAssertEqual(
-            SidebarView.whyTheStartOfYearGroupWaits(renaming: false, restoring: true, deploying: true), restore
-        )
-        XCTAssertEqual(
-            SidebarView.whyTheStartOfYearGroupWaits(renaming: true, renamingTheCourse: true, restoring: false, deploying: false),
-            CourseActivity.availableOnceTheCourseIsRenamed
-        )
         XCTAssertEqual(SectionDetailView.greyedReason(folderReadinessReason: nil, renamingAFolder: false, restoring: true), restore)
         XCTAssertEqual(
             SectionDetailView.greyedReason(folderReadinessReason: "Getting ready", renamingAFolder: false, restoring: true),
@@ -268,11 +255,10 @@ final class CourseRestoreGreysTests: XCTestCase {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
         let copyAPage: String = SheetConventionScanTests.functionBody(named: "copyAPageItem", in: sidebar)
-        XCTAssertTrue(copyAPage.contains("let restoring: Bool = workspace.isBeingRestored(course.code)"), copyAPage)
         // The right-click menu leaves the item out, with no line (#1014).
-        XCTAssertTrue(copyAPage.contains("if !renaming && !restoring && !renamingTheWord {"), copyAPage)
+        XCTAssertTrue(copyAPage.contains("if !workspace.longChangeIsUnderWay(course.code) &&"), copyAPage)
         let startOfYear: String = SheetConventionScanTests.functionBody(named: "startOfYearItems", in: sidebar)
-        XCTAssertTrue(startOfYear.contains("restoring: workspace.isBeingRestored(course.code)"), startOfYear)
+        XCTAssertTrue(startOfYear.contains("workspace.startOfYearGroupWaits(course.code)"), startOfYear)
         XCTAssertTrue(sidebar.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)"))
 
         let sectionView: String = try String(
@@ -286,7 +272,7 @@ final class CourseRestoreGreysTests: XCTestCase {
         let verbs: String = try String(
             contentsOf: views.appendingPathComponent("Section/SectionDetailVerbs.swift"), encoding: .utf8
         )
-        XCTAssertTrue(verbs.contains("workspace.longChangeIsUnderWay(course.code)"), "the Section menu's verbs")
+        XCTAssertTrue(verbs.contains("workspace.sectionIsHeld(course.code, section: sectionNumber)"), "the Section menu's verbs")
         XCTAssertTrue(
             verbs.contains("CourseActivity.courseIsBeingRestored(folderPath: workspaceURL.path, courseCode: course.code)"),
             "Deploy's hold"

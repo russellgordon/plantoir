@@ -1065,17 +1065,13 @@ struct SidebarView: View {
     /// there.
     @ViewBuilder
     func copyAPageItem(course: Course, row: SidebarSelection) -> some View {
-        // Left out while a rename or a restore holds this course (#1014, the
-        // HIG: "Hide unavailable menu items, don't dim them"); the menu bar
-        // dims it. Read where the row renders: the registry is observable,
-        // so the item comes back the moment the work ends. The sheet's
-        // refusal at Copy stays as the backstop.
-        let renaming: Bool = workspace.isRenamingAFolder(course.code)
-        // And while the course is being restored (#899 u7-23).
-        let restoring: Bool = workspace.isBeingRestored(course.code)
-        // And while its Unit word is being renamed (#899 u7-19c).
-        let renamingTheWord: Bool = workspace.isRenamingItsUnitWord(course.code)
-        if !renaming && !restoring && !renamingTheWord {
+        // Left out while a rename, a restore, or an Undo or Redo holds this
+        // course (#1014, the HIG: "Hide unavailable menu items, don't dim
+        // them"); the menu bar dims it for the same reasons. Read where the
+        // row renders: the registry is observable, so the item comes back the
+        // moment the work ends. The sheet's refusal at Copy stays as the
+        // backstop.
+        if !workspace.longChangeIsUnderWay(course.code) && !workspace.isBeingUndone(course.code) {
             Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
                 select(row)
                 copyPageCourse = course
@@ -1097,33 +1093,8 @@ struct SidebarView: View {
         )
     }
 
-    /// Why a section's start-of-year group (Get Ready for the Start of the
-    /// Year…, its Undo, Publish Pages That Links Lead To…) must wait, or nil
-    /// when it need not (#1067). The row's menu leaves the group out while
-    /// there is a reason (#1014), so the reason is not said there.
-    /// The rename is asked first, as the course row's own hold reason asks
-    /// it (`CourseActivity.structuralHoldReason`).
-    static func whyTheStartOfYearGroupWaits(
-        renaming: Bool, renamingTheCourse: Bool = false, restoring: Bool = false,
-        renamingTheUnitWord: Bool = false, deploying: Bool
-    ) -> String? {
-        if renaming {
-            return renameMenuReason(renamingTheCourse: renamingTheCourse)
-        }
-        if restoring {
-            return CourseActivity.availableOnceTheCourseIsRestored
-        }
-        // A Rename Unit Word of the course (#899 u7-19c, Round 19 number 1).
-        if renamingTheUnitWord {
-            return CourseActivity.availableOnceTheUnitWordIsRenamed
-        }
-        if deploying {
-            return CourseActivity.availableOnceDeployCompleted
-        }
-        return nil
-    }
-
-    /// The line under a menu item a rename greys: the course's own line
+    /// The line beside a control a rename greys (Course Settings, a section's
+    /// help tags; no menu says it since #1014): the course's own line
     /// while the course itself is being renamed (#899 pm-5, Russell's words
     /// of 2026-12-12), the folder's otherwise.
     static func renameMenuReason(renamingTheCourse: Bool) -> String {
@@ -1137,19 +1108,12 @@ struct SidebarView: View {
     /// Undo (#899 u7-21).
     @ViewBuilder
     func startOfYearItems(course: Course, sectionNumber: Int) -> some View {
-        // Read where the row renders, as the deploy always was: the
-        // registries are observable, so the menu redraws the moment a
-        // rename or a deploy begins or ends (#1067).
-        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(
-            renaming: workspace.isRenamingAFolder(course.code),
-            renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
-            restoring: workspace.isBeingRestored(course.code),
-            renamingTheUnitWord: workspace.isRenamingItsUnitWord(course.code),
-            deploying: isBeingDeployed(course)
-        )
+        // Left out while it must wait (#1014), by the answer that dims the
+        // menu bar's item. Read where the row renders: the registries are
+        // observable, so the menu redraws the moment a rename or a deploy
+        // begins or ends (#1067).
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
-        // Left out while it must wait (#1014); the menu bar dims it.
-        if reason == nil {
+        if !workspace.startOfYearGroupWaits(course.code) {
             Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
                 select(row)
                 startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
@@ -1782,8 +1746,10 @@ struct SidebarView: View {
         // decision 10 on the plan), run by the section window through the
         // tools' own code — the same items as the Section menu's. Not on a
         // course kept for reference, which nothing writes to: hidden here,
-        // greyed in the menu bar, as every other row item.
-        if !course.isKeptForReference {
+        // greyed in the menu bar, as every other row item. Nor while the
+        // section or its course is held, a deploy of it included (#1152,
+        // ruling 202): a press would only beep.
+        if !course.isKeptForReference && !workspace.sectionFunctionsWait(course.code, section: sectionNumber) {
             sectionVerbItem("Publish Pages…", .publishPages, course: course, sectionNumber: sectionNumber, row: row)
             sectionVerbItem("Hide Pages…", .hidePages, course: course, sectionNumber: sectionNumber, row: row)
             // Titled as the menu bar titles them, from `SectionMenu.title`:
@@ -1898,16 +1864,12 @@ struct SidebarView: View {
     func sectionVerbItem(
         _ title: String, _ item: SubjectMenuRules.Item, course: Course, sectionNumber: Int, row: SidebarSelection
     ) -> some View {
-        let changesPages: Bool = item != .openInBrowser && item != .stopShowingDeployedFolder
         return Button(title) {
             select(row)
             workspace.sectionVerbRequest = SectionVerbRequest(
                 item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
         }
-        // What changes the course's pages waits for a deploy of it, as the
-        // Section menu's items do (#1152, ruling 202).
-        .disabled(changesPages && isBeingDeployed(course))
         .accessibilityIdentifier("\(item.rawValue)-\(course.code)-section\(sectionNumber)")
     }
 
