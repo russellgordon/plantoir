@@ -25,9 +25,9 @@ Rulings 221.13, 221.14 and 221.15 (2026-12-24). **A club reads its own words in 
 
 **221.14 on Windows.** `LinksChecklistSheet.SecondLine` shows no date line for `datedAsTheFirstClass`, in any course, so no teacher on Windows reads either form. That difference from the Mac was there before; showing it would change what an ordinary course reads, so it is not built here. **221.14 is Mac only for now**: the Windows checklist lacks the whole date part of a row, which is a separate issue.
 
-Classes for the clerk: `ClubWordsTests`, `ItemProtectionTests`, `SpecialNamesContractTests`, `ClassPageTermTests`, `MarksFloorContractTests`, `LinksChecklistWordingContractTests`, `PrintablePagesTests`, `SettingsAutosaveTests`, `ContractTests`; on an unlocked desktop `CourseSettingsPrintingUiTests` (in `PrintablePagesUiTests.cs`) and `ClubSettingsUiTests`.
+Classes for the clerk: `ClubWordsTests`, `ItemProtectionTests`, `SpecialNamesContractTests`, `ClassPageTermTests`, `MarksFloorContractTests`, `LinksChecklistWordingContractTests`, `PrintablePagesTests`, `SettingsAutosaveTests`, `ContractTests`, `AgentGuidanceSkillPinsTests`, `PythonToolchainTests`; on an unlocked desktop `CourseSettingsPrintingUiTests` (in `PrintablePagesUiTests.cs`) and `ClubSettingsUiTests`.
 
-Must-fail rows: `vm-tools/guest/221-f-mustfail.json`, 26 (1 to 8, 19 and 20 Mac; 9 to 11 and 21 to 24 Python; 12 to 18, 25 and 26 Windows; 18 needs an unlocked desktop). Run: the Python rows 21 to 24, all red.
+Must-fail rows: `vm-tools/guest/221-f-mustfail.json`, 26 (1 to 8, 19 and 20 Mac; 9 to 11 and 21 to 24 Python; 12 to 18, 25 and 26 Windows; 18 needs an unlocked desktop). Run: 19 to 24, all red. The rest are owed.
 
 ## Owed
 
