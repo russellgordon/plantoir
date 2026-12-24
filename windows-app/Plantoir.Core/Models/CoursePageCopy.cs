@@ -58,14 +58,16 @@ public static class CoursePageCopy
 
     /// <summary>
     /// The pages that may be copied: directly inside a TOP-LEVEL shared folder
-    /// of the source, never a folder's <c>index.md</c>, never deeper. Relative
-    /// paths with forward slashes, sorted.
+    /// of the source, never a folder's <c>index.md</c>, never deeper, and never
+    /// what Undo kept (#1068, ruling 218.3). Relative paths with forward
+    /// slashes, sorted.
     /// </summary>
     public static List<string> Offered(Course source) =>
         FoldersOnDisk(source)
             .SelectMany(folder => SafeFiles(Path.Combine(source.DirectoryPath, folder), "*.md")
                 .Where(file => !Path.GetFileName(file).Equals("index.md", StringComparison.OrdinalIgnoreCase))
                 .Select(file => folder + "/" + Path.GetFileName(file)))
+            .Where(path => !KeptByUndoName.IsInWhatUndoKeeps(path))
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -480,7 +482,10 @@ public static class CoursePageCopy
     private static Dictionary<string, string> PageIndexWithPaths(string courseDirectory)
     {
         var index = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (string path in Walk(courseDirectory).Where(p => p.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        // What Undo kept is no page of the course (#1068): a link reaches the
+        // page the website has, never the kept one of its name.
+        foreach (string path in Walk(courseDirectory).Where(p => p.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+                                                                 && !PagePaths.IsKeptByUndo(courseDirectory, p))
                      .OrderBy(p => p.Count(c => c == Path.DirectorySeparatorChar)).ThenBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             string key = PageKey(Path.GetFileName(path));

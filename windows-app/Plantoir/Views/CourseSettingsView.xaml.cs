@@ -2046,7 +2046,7 @@ public sealed partial class CourseSettingsView : UserControl
                 RefreshSketch();
                 MarkChanged();
             };
-            blanksRow.Children.Add(FormBuilders.LabeledRow(CourseSettingsWording.PrintingBlank(blank), toggle));
+            blanksRow.Children.Add(FormBuilders.LabeledRow(CourseSettingsWording.PrintingBlank(blank, Config.ClassNoun), toggle));
         }
         var blanksPanel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
         blanksPanel.Children.Add(new TextBlock { Text = CourseSettingsWording.PrintingBlanks, FontSize = 13 });

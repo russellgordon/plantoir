@@ -1759,7 +1759,9 @@ struct CourseSettingsView: View {
         // 2026-08-24): the next-class button and the schedule write pages
         // into it. Every other per-section folder can be added or removed.
         if ClassFolder.isTheAllClassesFolder(folder, configured: course.configuration.classFolder) {
-            return .blocked(reason: SpecialNames.classFolderBlocked)
+            return .blocked(reason: SpecialNames.classFolderBlocked(
+                folder: folder, noun: course.configuration.classNoun
+            ))
         }
         return removalProtection(outcome: outcome)
     }

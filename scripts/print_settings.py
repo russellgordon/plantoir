@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 import contracts
+import site_health
 
 CONTRACT_FILE = "shared-rules"
 OUTPUT_NAME = "plantoir_print.json"
@@ -27,10 +28,30 @@ OUTPUT_NAME = "plantoir_print.json"
 PLACES = ("header_left", "footer_left", "none")
 BLANK_ORDER = ("name", "date", "class_number")
 BLANK_WORD_KEYS = {"name": "blankName", "date": "blankDate", "class_number": "blankClassNumber"}
+# Ends the key of a word that has a club's form beside it (clubWords, #1031).
+CLUB_SUFFIX = "ForAMeeting"
 
 
 def _section(*keys):
     return contracts.section(CONTRACT_FILE, "printablePages", *keys)
+
+
+def _words(settings: dict) -> dict:
+    """
+    The words this course's pages print. In a club, a word with a club's form
+    takes it, under the plain key; the ForAMeeting keys themselves are never
+    handed to the site, so an ordinary course's build is what it always was.
+    """
+    contract_words = _section("words")
+    in_a_club = site_health.is_a_club(settings.get("class_noun"))
+    words = {}
+    for key, value in contract_words.items():
+        if key in ("where", "why") or key.endswith(CLUB_SUFFIX):
+            continue
+        if in_a_club:
+            value = contract_words.get(key + CLUB_SUFFIX, value)
+        words[key] = value
+    return words
 
 
 def _place(value, default: str) -> str:
@@ -57,7 +78,7 @@ def compose(settings: dict, displayed_code: str) -> dict:
     "pageLabel": the page's own code fills it per page, because questions and
     answers are counted separately.
     """
-    words = _section("words")
+    words = _words(settings)
     corners = _section("corners")
     school = str(settings.get("print_school_name") or "").strip()
     code = str(displayed_code or "").strip().upper()
@@ -97,15 +118,10 @@ def site_settings(settings: dict, displayed_code: str) -> dict:
     No default way of printing since #499: pressing Print opens a menu and
     nothing prints until one is chosen (decision 29; printablePages.modes.menu).
     """
-    words = {}
-    for key, value in _section("words").items():
-        if key in ("where", "why"):
-            continue
-        words[key] = value
     callouts = _section("answerCallouts")
     return {
         "corners": compose(settings, displayed_code),
-        "words": words,
+        "words": _words(settings),
         "answerKinds": list(callouts["answerKinds"]),
         "answerTitleWords": list(callouts["answerTitleWords"]),
         "curriculumHeadings": list(_section("curriculumConnection", "headingWords")),

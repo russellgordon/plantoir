@@ -95,10 +95,37 @@ class WrittenSettingsTests(unittest.TestCase):
         written = json.loads(path.read_text(encoding="utf-8"))
         words = contracts.section("shared-rules", "printablePages", "words")
         for key, value in words.items():
-            if key in ("where", "why"):
+            if key in ("where", "why") or key.endswith("ForAMeeting"):
                 continue
             self.assertEqual(written["words"][key], value, key)
+            self.assertNotIn(key + "ForAMeeting", written["words"],
+                             "a club's words never reach another course's site (#1031)")
         self.assertNotIn("where", written["words"], "the notes for maintainers do not ship")
+
+    def test_a_clubs_file_carries_the_clubs_word(self):
+        """
+        #1031, ruling 221.15: the corner and the word handed to the page are
+        the club's, under the key the page has always read; nothing else in
+        the file differs from an ordinary course's.
+        """
+        blanks = {"course_code": "CODING", "print_blanks": ["name", "date", "class_number"]}
+        ordinary = json.loads(print_settings.write(self.output, blanks, "CODING").read_text(encoding="utf-8"))
+        club = json.loads(print_settings.write(
+            self.output, dict(blanks, class_noun="meeting"), "CODING").read_text(encoding="utf-8"))
+        words = contracts.section("shared-rules", "printablePages", "words")
+        self.assertEqual(ordinary["words"]["blankClassNumber"], words["blankClassNumber"])
+        self.assertIn(words["blankClassNumber"], ordinary["corners"]["topRight"])
+        self.assertEqual(club["words"]["blankClassNumber"], words["blankClassNumberForAMeeting"])
+        self.assertIn(words["blankClassNumberForAMeeting"], club["corners"]["topRight"])
+        club["words"]["blankClassNumber"] = ordinary["words"]["blankClassNumber"]
+        club["corners"]["topRight"] = ordinary["corners"]["topRight"]
+        self.assertEqual(club, ordinary)
+
+    def test_a_course_whose_word_is_class_is_an_ordinary_course(self):
+        plain = print_settings.write(self.output, {"course_code": "ICS3U"}, "ICS3U").read_bytes()
+        said = print_settings.write(
+            self.output, {"course_code": "ICS3U", "class_noun": "class"}, "ICS3U").read_bytes()
+        self.assertEqual(plain, said)
 
     def test_the_file_carries_the_corners_and_the_rules(self):
         settings = {"course_code": "ICS3U", "print_school_name": "Juniper Hollow Collegiate"}

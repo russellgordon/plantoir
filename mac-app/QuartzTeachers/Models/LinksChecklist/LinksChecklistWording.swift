@@ -79,7 +79,10 @@ nonisolated enum LinksChecklistWording {
 
     static let keepsTheDateItHas: String = "keeps the date it has"
 
-    static func datedAsTheFirstClass(name: String) -> String {
+    static func datedAsTheFirstClass(name: String, noun: ClassNoun) -> String {
+        if noun == .meeting {
+            return "will have the date of \(name), the club’s first meeting"
+        }
         return "will have the date of \(name), the first class of the year"
     }
 

@@ -509,6 +509,9 @@ nonisolated enum CoursePageCopyPlanner {
     /// `index.md` is the way IN to a folder rather than a page anybody links
     /// to, and a per-section page belongs to one section's classes.
     ///
+    /// Nor a page kept by Undo, or one in a folder kept by Undo (#1068,
+    /// ruling 218.3).
+    ///
     /// Only the folder's own top level is listed. Measured: 0 of 452 real
     /// shared pages, 0 of 38 example-content payloads and 0 of 2,038
     /// skeleton pages sit in a subfolder, and `build_site.py`'s
@@ -523,6 +526,9 @@ nonisolated enum CoursePageCopyPlanner {
                     continue
                 }
                 if name.text.lowercased() == "index.md" {
+                    continue
+                }
+                if KeptByUndoName.isInWhatUndoKeeps(relativePath: folderName + "/" + name.text) {
                     continue
                 }
                 found.append(CopyablePage(folderName: folderName, fileName: name))
@@ -1204,6 +1210,11 @@ nonisolated struct CoursePageCopySource: Sendable {
         for item in survey.items where !item.isDirectory {
             let relativePath: String = item.text
             if !relativePath.lowercased().hasSuffix(".md") {
+                continue
+            }
+            // What Undo kept is no page of the course (#1068): a link reaches
+            // the page the website has, never the kept one of its name.
+            if KeptByUndoName.isInWhatUndoKeeps(relativePath: relativePath) {
                 continue
             }
             var components: [String] = []

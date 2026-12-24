@@ -25,6 +25,8 @@ public static class LinksChecklistWording
     public const string KeepsItsDate = @"was published before, so it keeps its date";
     public const string KeepsTheDateItHas = @"keeps the date it has";
     public const string DatedAsTheFirstClass = @"will have the date of {name}, the first class of the year";
+    /// <summary>The same in a club (#1031, ruling 221.14).</summary>
+    public const string DatedAsTheFirstClassForAMeeting = @"will have the date of {name}, the club’s first meeting";
     public const string FirstUsedIn = @"first used in {name} — it will come with that class";
     public const string FirstUsedInForAMeeting = @"first used in {name} — it will come with that meeting";
     public const string ClassRow = @"a class of its own — tick it to publish it now";

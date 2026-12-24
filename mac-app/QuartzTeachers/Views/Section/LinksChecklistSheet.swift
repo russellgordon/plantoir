@@ -303,7 +303,7 @@ final class LinksChecklistSheetModel: Identifiable {
             return LinksChecklistWording.alreadyDatedLike(name: claimant)
         case .datedAsTheFirstClass:
             return LinksChecklistWording.datedAsTheFirstClass(
-                name: naming.name(ofPlace: offer.firstClassPlace ?? "")
+                name: naming.name(ofPlace: offer.firstClassPlace ?? ""), noun: noun
             )
         case .keepsItsDate:
             return LinksChecklistWording.keepsItsDate

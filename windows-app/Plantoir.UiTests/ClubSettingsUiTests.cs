@@ -41,6 +41,26 @@ public class ClubSettingsUiTests
                      "Rename… is enabled for a numbered course; a club's word is chosen once, in the wizard.");
     }
 
+    /// <summary>
+    /// #1031, ruling 221.15: the third blank in a club is Meeting #, in the
+    /// switch's label, the sketch of the corners and the trail's line, as on
+    /// its paper.
+    /// </summary>
+    [UiFact]
+    public void AClubsPrintedBlankIsMeeting()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.Club);
+        app.Find("printBlank_class_number", "the third blank's switch").AsToggleButton().Toggle();
+        Assert.Contains("Meeting #", DrivenApp.TextsUnder(app.Window));
+        string Corner() => app.Find("printCornersSketch_topRight", "the corner sketch's top right").Properties.Name.ValueOrDefault ?? "";
+        Assert.True(Retry.WhileFalse(() => Corner().Contains("Meeting #"), TimeSpan.FromSeconds(10)).Result,
+                    "the corner sketch never showed Meeting #: " + Corner());
+        const string line = "printing: blanks Name, Date → Name, Date, Meeting #";
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10)).Result,
+                    "the trail never said: " + line + " | It said: " + MenuBar.Trail(app));
+    }
+
     [UiFact]
     public void AnOrdinaryCourseHasNoLockedRows()
     {

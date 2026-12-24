@@ -66,6 +66,8 @@ enum CourseSettingsWording {
     nonisolated static let printingBlankName: String = "Name"
     nonisolated static let printingBlankDate: String = "Date"
     nonisolated static let printingBlankClassNumber: String = "Class #"
+    /// The same in a club, whose paper prints it too (#1031, ruling 221.15).
+    nonisolated static let printingBlankClassNumberForAMeeting: String = "Meeting #"
     nonisolated static let printingSchoolNameGoes: String = "School name prints"
     nonisolated static let printingCourseCodeGoes: String = "Course code prints"
     nonisolated static let printingTopLeft: String = "Top left"
@@ -127,13 +129,17 @@ enum CourseSettingsWording {
         return printingNotPrinted
     }
 
-    /// The words for one blank (`CourseConfiguration.printBlankOrder`).
-    nonisolated static func printingBlank(_ blank: String) -> String {
+    /// The words for one blank (`CourseConfiguration.printBlankOrder`), as
+    /// the build prints them on the course's pages (scripts/print_settings.py).
+    nonisolated static func printingBlank(_ blank: String, noun: ClassNoun) -> String {
         if blank == "name" {
             return printingBlankName
         }
         if blank == "date" {
             return printingBlankDate
+        }
+        if noun == .meeting {
+            return printingBlankClassNumberForAMeeting
         }
         return printingBlankClassNumber
     }

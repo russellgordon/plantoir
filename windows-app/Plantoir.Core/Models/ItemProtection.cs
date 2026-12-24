@@ -209,7 +209,7 @@ public static class ItemProtectionRule
         if (name.Equals(ClassFolderRule.FallbackName, StringComparison.OrdinalIgnoreCase)
             || (context.ResolvedClassFolder is { } used
                 && name.Equals(used, StringComparison.OrdinalIgnoreCase)))
-            return ItemProtection.Blocked(SpecialNames.ClassFolderBlocked);
+            return ItemProtection.Blocked(SpecialNames.ClassFolderBlockedFor(name, context.Noun));
 
         // Never `per_section_folders: []`: a section with no folder has
         // nowhere for its lessons to go.
