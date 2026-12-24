@@ -32,6 +32,8 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived.
 
+If a course or a section of that name is there already, it moves to {{control:sidebarArchived}} first, and the archived one takes its place. A course kept for reference comes back beside the one that has its name, with a number after its own. To take any of this back, choose Undo from the Edit menu.
+
 ## Keep an archived course for reference instead
 
 Right-click the archived course and choose {{control:sidebarRowImportForReferenceMenuItem}}. The course goes onto the {{control:referenceCourses}} shelf, where you can read it and copy pages from it. See [Bring in last year's courses](page:import-for-reference).
@@ -52,5 +54,5 @@ Restoring a backup also puts something here. The version of the course you had b
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first.
+- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first. If a section is selected, its course may be archived too: restore the course first, then the section. If the course is being previewed, deployed or copied, wait for that to finish.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.

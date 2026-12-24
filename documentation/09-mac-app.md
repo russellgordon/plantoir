@@ -15314,8 +15314,10 @@ was reproduced first; each fix has a test proven red on 7769cb7a7.
   names the kept folder whenever anything was kept, hidden folders included
   (M-c). A record this computer wrote that nothing is restoring (its writer
   gone, or this very process after a stop whose kept folder could not be
-  moved) is refused with `anEarlierRestoreDidNotFinish`, never "being
-  restored somewhere else" (M-d). What the settles say is added after a
+  moved) is refused as `anEarlierRestoreDidNotFinish`, never "being
+  restored somewhere else" (M-d); since #1163 it is tidied up at the press
+  first, and only what still cannot be is refused ("Restoring over what is
+  there", below). What the settles say is added after a
   problem the alert already shows, not dropped (M-e). M-f and M-g are under
   Known limits above. M-h: when this was written nothing wrote a small
   backup yet, so the Media guard covered every door; 785b-6c and 785b-6d then
@@ -25266,7 +25268,7 @@ Remove Course and Remove Section (`ScheduledDeployCleanup.removeCourse` and `rem
 
 ### u7-4: Restore from Archived is one step
 
-Restore for an archived course or section (`CourseRestorer.restore(_:coursesDirectoryURL:courses:)`) unpacks the archive ONCE, into a hidden staging folder beside the courses on the same volume, and checks it holds what its name promised (`unpack`); then ONE step (`restoreFromArchive`, made by `menu`, holding the course's lease) takes the unpacked folder in as a `createTree` held by that archive (`JournaledStep.takeInTree(from:at:heldBy:heldAt:inZip:)`, u7-2's `heldBy`), MOVES the archive into the hidden held place `courses/_backups/.plantoir-undo-held/` as a `move` op rather than deleting it, and plans the shelf's arrival record for a course (`ReferenceShelfStore.planArrival`, the same change as an arrival with no group, inside the shelf's lock) or the settings' `section_numbers` and `num_sections` for a section, all or none. `heldBy.zip` names the zip where the step leaves it (the held place); going forward (Redo) the zip is still at the step's own move's `from`, in Archived, so `UndoHeldByZip.zipNow(of:in:direction:)` reads it there, and the backups prune leaves both places alone while the step is on the list. Undo takes the folder out and moves the archive back into Archived, byte for byte and listed again; Redo restores it again from it; the list's prune deletes the held archive for good only once the step leaves the list (`releaseZipsInTheHeldPlace`). A page edited in the restored course greys Undo (`UndoMadeFolderCheck`: content made since). Since a course from Archived can only arrive (one already there is refused), the whole-course swap engine (`WholeCourseRestore`, `RestoreSwap` with `Source.archived`) is no longer used for it: a killed step is settled by the list's recovery alone, and the staging folder is removed when the step ends. While Undo is not live, no list would ever release the held archive, so it is deleted after the step as it always was. Nothing a teacher sees changes.
+Restore for an archived course or section (`CourseRestorer.restore(_:coursesDirectoryURL:courses:)`) unpacks the archive ONCE, into a hidden staging folder beside the courses on the same volume, and checks it holds what its name promised (`unpack`); then ONE step (`restoreFromArchive`, made by `menu`, holding the course's lease) takes the unpacked folder in as a `createTree` held by that archive (`JournaledStep.takeInTree(from:at:heldBy:heldAt:inZip:)`, u7-2's `heldBy`), MOVES the archive into the hidden held place `courses/_backups/.plantoir-undo-held/` as a `move` op rather than deleting it, and plans the shelf's arrival record for a course (`ReferenceShelfStore.planArrival`, the same change as an arrival with no group, inside the shelf's lock) or the settings' `section_numbers` and `num_sections` for a section, all or none. `heldBy.zip` names the zip where the step leaves it (the held place); going forward (Redo) the zip is still at the step's own move's `from`, in Archived, so `UndoHeldByZip.zipNow(of:in:direction:)` reads it there, and the backups prune leaves both places alone while the step is on the list. Undo takes the folder out and moves the archive back into Archived, byte for byte and listed again; Redo restores it again from it; the list's prune deletes the held archive for good only once the step leaves the list (`releaseZipsInTheHeldPlace`). A page edited in the restored course greys Undo (`UndoMadeFolderCheck`: content made since). Since a course that is added can only arrive (one already there is swapped since #1162, "Restoring over what is there" below), the whole-course swap engine (`WholeCourseRestore`, `RestoreSwap` with `Source.archived`) is no longer used for it: a killed step is settled by the list's recovery alone, and the staging folder is removed when the step ends. While Undo is not live, no list would ever release the held archive, so it is deleted after the step as it always was. Nothing a teacher sees changes.
 
 ### u7-9: deploy-later-is-a-step
 
@@ -25559,6 +25561,42 @@ Notes: `mac-app/notes/`, by issue number.
 - **A refused move of a deploy's folder (#1111).** The files already moved are put back, each judged on its own; a move that cannot be put back stays in flight, and choosing the item again finishes it. A folder move cut off part way is put back when Plantoir next starts. A file changed by hand is never moved or overwritten.
 - **The archive of a removal (#1114).** The prune knows the archive a removal made, and never deletes one a step on the list still names. A new archive never takes a name already in Archived or in the held place: the time in its name steps on one second until the name is free (Windows waits for the clock instead).
 - **The deploy's record (#1098, #1099).** A run ends only after its last line has been read, so the line saying what a deploy replaced is not lost; and a folder deploy records the section's folder, not the one above it.
+
+## Restoring over what is there (#1162, #1163)
+
+Russell, 2026-12-24 (ruling 211, questions 14b, 15, 21 and 22; ruling 213,
+numbers 1 and 2). Until then Restore from Archive refused a course or a
+section that was there, "Remove it first if you want the archived copy back",
+which was work Plantoir could do.
+
+- **A course** (`WorkspaceModel.restoreOverWhatIsThere`,
+  `CourseRestorer.restoreOverTheCourseThere`): the one there is copied into
+  Archived, then the archive takes its place by the whole-course restore's
+  one staged swap. One Undo step under Restore from Archive's own key: a
+  `replaceContents` and one `move` of the archive into the held place
+  (`UndoArchiveMove`), made once the step has begun and put back when the
+  restore did not happen. The op names the zip where the step LEAVES it, so
+  Redo reads it at the move's `from` (`UndoReplaceContents.zipPlaceNow`), and
+  the list's prune knows the archive by that move
+  (`UndoHeldByZip.releaseAnArchive`).
+- **A section** (`restoreOverTheSectionThere`): the same, by the one-section
+  swap, both sides held zips as for the assistant's window. Its course must be
+  in the sidebar: else Restore is grey at every door and the Archived page
+  says which course to restore first (`isASectionWithoutItsCourse`).
+- **A course kept for reference** never replaces one: it comes back beside it
+  under the next free name, folder and `reference_copy_number` both
+  (`ReferenceStaging.claimTheNextFreeName(passingOverAFolderThere:)`,
+  `copyNumberComingBack`). `course_code` never changes. The archive then no
+  longer holds the course as it lands, so the step's `heldBy` is a zip of the
+  renumbered copy, and the archive still makes its move.
+- **When Restore waits**: a preview, a deploy, a copy, a rename, another
+  restore, an Undo or an outside session (`fromArchivedWaitsCases`), since it
+  can now replace pages those are using.
+- **An earlier restore's leftovers** are tidied up at the press
+  (`WholeCourseRestore.tidyAnEarlierRestore`), under the restore's own hold,
+  so a restore that is at work is never taken for one. Only files that still
+  cannot be moved show the sheet, with Done and Try Again. Rejected: the
+  sentence that said to quit Plantoir and open it again.
 
 ## Removing and restoring ask nothing (#1002 a)
 

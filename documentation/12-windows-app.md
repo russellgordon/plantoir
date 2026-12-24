@@ -7556,7 +7556,8 @@ contract now carries, all as data: the way back keeps `course_config.json`
 aside over a mix (the fault cases' `settingsInTheCourse`); the third refusal
 counts every record but the asking restore's own, which Windows' door must
 be tested end to end to catch (the mac's `WholeCourseRestoreDoorTests`); a
-record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`;
+record's `from` (backups or archived); the refusal `anEarlierRestoreDidNotFinish`
+(tidied up at the press first since #1163, `RestoreSettle.TidyAnEarlierRestore`);
 and the trail event `course restore left as it was`. One sentence differs by
 platform: `wording.unlockIt` is the placeholder `{unlockInTheFileManager}`,
 filled from `placeholders.unlockInTheFileManager.windows`, a draft for the
@@ -19254,6 +19255,14 @@ Notes: `windows-app/notes/949-e1-*.md`, `949-e1b-*`, `949-e1c-*`, `949-e1e-*`, `
 - **The words of 2026-12-17 (E3d).** Get Ready's finished text ends "To take this back, choose Edit > Undo. After that, the backup “…” is the way back."; Make Room no longer says it cannot be taken back; the later classes note is its first sentence alone; the problem report's list names the computer's own record of the crash. Each is held in the ledger until the mac's half (`2026-12-17-mac-words-approved.md`).
 - **Not under a dialog (E3b).** `ChooseEditItem` does nothing while a dialog is open (`DialogGate.IsOpen`); its keys already met `DialogGate.Holds` in `MainWindow.Invoke`. A text box in a dialog keeps its own Ctrl+Z.
 - **Cut, Copy and Paste (E3b, E3c).** Below a separator, with Ctrl+X, Ctrl+C, Ctrl+V shown and no accelerator registered (the box's own keys do the work). They act on the same box Undo does, greyed by `EditClipboardItems.Enabled` (no box; nothing selected; read-only; nothing to paste).
+
+## Restoring over what is there (#1162, #1163, the mac's)
+
+The account and the reasons are `09-mac-app.md`, "Restoring over what is
+there". Here `CourseRestorer.RestoreFromArchived` is the one door: it answers
+with the folder the course came back in and what was kept, and its callers
+select that and say it. `CourseActivity.ASectionWithoutItsCourse` and
+`RestoreFromArchivedWaits` grey Restore at every door.
 
 ## Removing and restoring ask nothing (#1002 a, the mac's)
 
