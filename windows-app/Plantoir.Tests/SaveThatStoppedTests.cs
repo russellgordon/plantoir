@@ -77,6 +77,7 @@ public sealed class SaveThatStoppedTests : IDisposable
             ["pagesYouTicked"] = SaveThatStopped.PagesYouTicked, ["pagesYouNamed"] = SaveThatStopped.PagesYouNamed,
             ["duplicated"] = SaveThatStopped.NotDuplicated, ["madeRoom"] = SaveThatStopped.RoomNotMade,
             ["reDated"] = SaveThatStopped.NotReDated, ["added"] = SaveThatStopped.NotAdded,
+            ["severalAdded"] = SaveThatStopped.SeveralNotAdded,
             ["madeReady"] = SaveThatStopped.NotMadeReady, ["nothingChanged"] = SaveThatStopped.NothingChanged,
             ["inUse"] = SaveThatStopped.InUse, ["inUseBy"] = SaveThatStopped.InUseBy,
             ["couldNotBeSaved"] = SaveThatStopped.CouldNotBeSaved, ["frontPage"] = SaveThatStopped.FrontPage,
@@ -172,6 +173,145 @@ public sealed class SaveThatStoppedTests : IDisposable
         }
         finally { File.SetAttributes(readOnly, FileAttributes.Normal); }
         Assert.False(SavePatience.MayPassByItself(new UndoRefusal(UndoRefusalKind.CouldNotWrite)), "the list itself could not be written");
+    }
+
+    /// <summary>One class or several, in the course's own word (ruling 220.3). MUST FAIL with "The class was not added." for two.</summary>
+    [Fact]
+    public void SeveralClassesNotAddedAreCalledClasses()
+    {
+        JsonArray cases = Rule["addedCases"]!.AsArray();
+        Assert.True(cases.Count >= 4, "the contract's cases are missing");
+        foreach (JsonNode? each in cases)
+        {
+            ClassNoun noun = each!["noun"]!.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
+            Assert.Equal(each["expect"]!.ToString(), new SaveThatStopped.Change.Added(each["count"]!.GetValue<int>()).TitleFor(noun));
+        }
+    }
+
+    // ---- Functions: another change still being made (ruling 220.2) ----------------------
+
+    /// <summary>
+    /// Every sentence of the contract, then the wait, and nothing else, whole
+    /// across to the window. MUST FAIL with any of the four said as its title,
+    /// or with a busy list naming the course.
+    /// </summary>
+    [Fact]
+    public void AnotherChangeStillBeingMadeSaysItsOwnSentence()
+    {
+        JsonArray cases = Rule["anotherChange"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 11, "the contract's cases are missing");
+        foreach (JsonNode? each in cases)
+        {
+            var asked = new SaveThatStopped.WhatWasAsked(each!["what"]?.ToString() ?? "", each["several"]?.GetValue<bool>() ?? false);
+            SaveThatStopped.Change change = each["change"]!.ToString() switch
+            {
+                "published" => new SaveThatStopped.Change.Published(asked),
+                "hidden" => new SaveThatStopped.Change.Hidden(asked),
+                "duplicated" => new SaveThatStopped.Change.Duplicated(),
+                "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
+                string other => throw new Xunit.Sdk.XunitException("a change this test does not know: " + other),
+            };
+            var error = new UndoStepAnotherChangeException(each["listIsBusy"]!.GetValue<bool>());
+            SaveThatStopped said = Assert.IsType<SaveThatStopped>(SaveThatStopped.For(error, change, ClassNoun.Class, Code, _folder));
+            string expected = each["expect"]!.ToString();
+            const string wait = "Wait a moment for it to finish, then try again.";
+            Assert.Equal(expected + "\n\n" + wait, said.AsSentences);
+            Assert.Equal((expected, wait), (said.AsQuestion.Title, said.AsQuestion.Message));
+            Assert.Empty(said.AsQuestion.Rows);
+            Assert.Equal(("Try Again", "Cancel"), (said.AsQuestion.Action, said.AsQuestion.Cancel));
+            Assert.Equal(said, SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
+        }
+    }
+
+    /// <summary>
+    /// Publish, hide, the whole unit and the copy with the list held by another
+    /// change: the sentence, no page changed, and Try Again goes in once the
+    /// list is let go. MUST FAIL with "Nothing was changed." said.
+    /// </summary>
+    [Theory]
+    [InlineData("publishUnit", "Unit 1 could not be published")]
+    [InlineData("publishTwo", "The pages you ticked could not be published")]
+    [InlineData("hideTwo", "The pages you ticked could not be hidden")]
+    [InlineData("wholeUnit", "Unit 1 could not be published")]
+    [InlineData("duplicate", "The page could not be duplicated")]
+    public async Task ABusyListSaysTheChangesOwnSentence(string change, string first)
+    {
+        if (change == "hideTwo") PublishEveryClass();
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        Func<Task> make = Change(workspace, change);
+        var before = SectionSwapFixture.Snapshot(SectionFolder);
+
+        AssistRefusal refusal;
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refusal = await Assert.ThrowsAsync<AssistRefusal>(make);
+
+        SaveThatStopped said = Assert.IsType<SaveThatStopped>(refusal.SaveStopped);
+        Assert.True(said.IsForAnotherChange);
+        Assert.Equal(first + " because another change is still being made.", said.Title);
+        Assert.Equal(said.AsSentences, refusal.Message);
+        Assert.DoesNotContain("Nothing was changed", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
+
+        await Change(workspace, change)();
+        Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    // ---- Functions: a full disk (ruling 220.1) -------------------------------------------
+
+    /// <summary>
+    /// Both cases of the contract, through a real publish: the disk full at a
+    /// page, and at the Undo list, which is written before any page, when
+    /// there is no page to name. The sentence crosses to the window in both.
+    /// MUST FAIL with the row kept, and with the list's reason not carried.
+    /// </summary>
+    [Fact]
+    public async Task AFullDiskSaysSoInPlaceOfTheRow()
+    {
+        JsonNode rule = Rule["aFullDisk"]!;
+        string sentence = rule["sentences"]!["windows"]!.ToString();
+        var casesRun = new List<string>();
+        foreach (JsonNode? each in rule["cases"]!.AsArray())
+        {
+            string stoppedBy = each!["stoppedBy"]!.ToString();
+            casesRun.Add(stoppedBy);
+            bool isFull = true;
+            var seams = stoppedBy == "page"
+                ? new UndoSeams { StagingWriteFailsAt = index => isFull && index == 1 }
+                : new UndoSeams { AsTheBeginIsWritten = () => { if (isFull) throw new IOException("what Windows says", unchecked((int)0x80070070)); } };
+            var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+            {
+                Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null),
+                UndoList = new UndoForThisProcess(Path.Combine(_folder, "state", stoppedBy), null), UndoSeams = seams,
+            };
+            var before = SectionSwapFixture.Snapshot(SectionFolder);
+
+            AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+
+            SaveThatStopped said = Assert.IsType<SaveThatStopped>(refusal.SaveStopped);
+            Assert.Equal("The pages you ticked were not published.", said.Title);
+            Assert.Equal(sentence, said.HowToPutItRight);
+            Assert.Equal("Nothing was changed.\n\n" + sentence, said.AsQuestion.Message);
+            Assert.Empty(said.AsQuestion.Rows);
+            Assert.True(each["row"]!.GetValue<bool>() == said.Row is not null, stoppedBy);
+            // An assistant's words are as they were: it has no Try Again.
+            Assert.DoesNotContain("disk", refusal.Message, StringComparison.Ordinal);
+            Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", refusal.Message, StringComparison.Ordinal);
+            Assert.Equal(said, SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
+            Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
+
+            // Room made: Try Again goes in. The pages are hidden again for the next case.
+            isFull = false;
+            await Change(workspace, "publishTwo")();
+            Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+            foreach (int day in new[] { 1, 2, 3 })
+                File.WriteAllText(Class($"Unit 1, Day {day}"), File.ReadAllText(Class($"Unit 1, Day {day}")).Replace("publish: true", "publish: false"));
+        }
+        Assert.Equal(["page", "theList"], casesRun);
     }
 
     // ---- Functions: tried again by itself -----------------------------------------------
@@ -411,13 +551,13 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
     }
 
-    /// <summary>A file in use and a full disk keep the row, though the page is read-only too; so does access denied to one that is not.</summary>
+    /// <summary>A file in use keeps the row, though the page is read-only too; so does access denied to one that is not. A full disk is said before Read-only.</summary>
     [Fact]
     public void AnyOtherCauseKeepsTheRow()
     {
         string path = "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md";
         SaveThatStopped Said(UndoRefusal refusal) => SaveThatStopped.For(new UndoStepRefusedException(refusal, "refused"),
-            new SaveThatStopped.Change.Duplicated(), ClassNoun.Class, _folder, new Says(null))!;
+            new SaveThatStopped.Change.Duplicated(), ClassNoun.Class, Code, _folder, new Says(null))!;
         string page = Class("Unit 1, Day 2");
         Assert.Null(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).HowToPutItRight);
         File.SetAttributes(page, FileAttributes.ReadOnly);
@@ -425,7 +565,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         {
             Assert.NotNull(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).HowToPutItRight);
             Assert.Null(Said(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)).HowToPutItRight);
-            Assert.Null(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path) { DiskIsFull = true }).HowToPutItRight);
+            Assert.Equal(SaveThatStopped.TheDiskIsFull, Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path) { DiskIsFull = true }).HowToPutItRight);
         }
         finally { File.SetAttributes(page, FileAttributes.Normal); }
     }
@@ -436,8 +576,8 @@ public sealed class SaveThatStoppedTests : IDisposable
     {
         Assert.Equal("Room was not made for meetings.", new SaveThatStopped.Change.MadeRoom().TitleFor(ClassNoun.Meeting));
         Assert.Equal("The meetings were not re-dated.", new SaveThatStopped.Change.ReDated().TitleFor(ClassNoun.Meeting));
-        Assert.Equal("The meeting was not added.", new SaveThatStopped.Change.Added().TitleFor(ClassNoun.Meeting));
-        Assert.Equal("The class was not added.", new SaveThatStopped.Change.Added().TitleFor(ClassNoun.Class));
+        Assert.Equal("The meeting was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Meeting));
+        Assert.Equal("The class was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Class));
     }
 
     /// <summary>Left part way, a page does hold the new content: never said here.</summary>
@@ -445,8 +585,8 @@ public sealed class SaveThatStoppedTests : IDisposable
     public void AStepLeftPartWayIsNeverSaidAsNothingChanged()
     {
         var partWay = new UndoStepLeftPartWayException(new UndoRefusal(UndoRefusalKind.FileIsInUse, "a.md"), [], "part way");
-        Assert.Null(SaveThatStopped.For(partWay, new SaveThatStopped.Change.Added(), ClassNoun.Class, _folder));
-        Assert.Null(SaveThatStopped.For(new IOException("another"), new SaveThatStopped.Change.Added(), ClassNoun.Class, _folder));
+        Assert.Null(SaveThatStopped.For(partWay, new SaveThatStopped.Change.Added(1), ClassNoun.Class, Code, _folder));
+        Assert.Null(SaveThatStopped.For(new IOException("another"), new SaveThatStopped.Change.Added(1), ClassNoun.Class, Code, _folder));
     }
 
     // ---- Functions: from the menu's server to the window ---------------------------------
@@ -490,6 +630,12 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
+
+    private void PublishEveryClass()
+    {
+        foreach (int day in new[] { 1, 2, 3 })
+            File.WriteAllText(Class($"Unit 1, Day {day}"), File.ReadAllText(Class($"Unit 1, Day {day}")).Replace("publish: false", "publish: true"));
+    }
 
     /// <summary>The copies of the course in Backups.</summary>
     private List<string> Copies()
