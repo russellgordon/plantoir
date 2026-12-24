@@ -45554,7 +45554,7 @@
         ]
       },
       "watchedAddresses": {
-        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown. handshakeRefused is the server's own TLS alert handshake_failure (never a certificate that is not accepted, a reset or a timeout), under the same condition as nameNotFound: it closes a copy when stopping, because a deleted project's copies have no certificate any more, but not before the project is aNewProject.settledAt seconds old.",
+        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown. handshakeRefused is the server's own TLS alert handshake_failure (never a certificate that is not accepted, a reset or a timeout), and it closes only a copy, only when stopping, because a deleted project's copies have no certificate any more. Two things must be known, and each one not known makes it unknown: Cloudflare's API answers 404 about the project in the same turn (its record still there, handshakeRefusedStillListed, is not enough, as it is for nameNotFound), and the project is aNewProject.settledAt seconds old (handshakeRefusedTooYoung is before that). No path is excepted: Stop Sharing, its Try Again and lookAgain ask both.",
         "inARow": 3,
         "cases": [
           { "answer": "200", "mainWithAPassword": "open", "copyWithAPassword": "open", "mainWhenStopping": "open", "copyWhenStopping": "open" },
@@ -45577,6 +45577,8 @@
             "mainWhenStopping": "unknown",
             "copyWhenStopping": "unknown"
           },
+          { "answer": "handshakeRefusedStillListed", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "handshakeRefusedTooYoung", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
           { "answer": "nameNotFoundOffline", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
           { "answer": "noAnswer", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
           { "answer": "403", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
@@ -45599,19 +45601,85 @@
           ]
         },
         "aNewProject": {
-          "rule": "A new project's copies fail the secure handshake at their own addresses for its first 120 to 135 s (measured), which is unknown, never closed. So while all that is missing is copies that give no readable answer, the wait runs on until the project is `settledAt` seconds old, by the `created_on` Cloudflare gives for it.",
+          "rule": "A new project's copies fail the secure handshake at their own addresses for its first 120 to 135 s (measured), which is unknown, never closed. So while all that is missing is copies that give no readable answer, the wait runs on until the project is `settledAt` seconds old, by the `created_on` Cloudflare gives for it. A Stop Sharing writes that moment in the year's marker (`createdOn`) before it deletes the project, because Cloudflare has no record afterwards: its Try Again and lookAgain read it there. When Cloudflare does not give one that can be read, and an earlier Stop Sharing has not written one, the moment this Stop Sharing began is written, which the project is certainly no younger than. An age that cannot be read is never old enough.",
           "settledAt": 150
         },
-        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23). Measured once, 2026-12-24, by verify-deploy.sh: about 7 s after a Stop Sharing began every copy's own address stopped giving any HTTP answer, one of them straight from 200, and gave none for the 88 s watched, while the main address answered 530 or 522 to 84 s and then nothing. That the missing answer is a refused handshake is inferred (share_plan.py did not read it as nameNotFound), not yet seen."
+        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23). Measured once, 2026-12-24, by verify-deploy.sh: about 7 s after a Stop Sharing began every copy's own address stopped giving any HTTP answer, one of them straight from 200, and gave none for the 88 s watched, while the main address answered 530 or 522 to 84 s and then nothing. Seen in a second run the same day: the copy went from 200 to a secure connection that fails at 7 s and to the end (65 s), and share_plan.py, which accepts only the alert handshake_failure, accepted it. The main address answered 530 from 11 s, the plans again at 18 s and at 33 s, and 530 from 35 s."
       },
       "lookAgain": {
-        "rule": "While Plantoir is open it looks again at the plans that show a \"may still be open\" or \"still open\" notice (barCases: stopping, stopNotChecked, stillOpen), once as a working folder opens and then `everyMinutes` minutes after each round ends (Russell, 2026-12-23, ruling 187). It is a LOOK only: GET, never an upload, never a delete, nothing changed on a website; and in the year's marker it changes nothing but the notice, and that only once the main address and every address in `notSeenClosed` and `stillOpen` are seen closed together. What an answer means is watchedAddresses.cases, and the same three agreeing answers are asked for: every address at every turn, `turnSeconds` apart, three closed turns in a row, over the main address's minute (watchedAddresses.mainAddress.watchedAtLeast). The first answer that is not closed ends the look, with nothing written, until the next one. nameNotFound is closed only when Cloudflare's service answers about the project in the same turn, which needs the saved token; with no token it is unknown. Closed after a Stop Sharing: the marker is removed, as a Stop Sharing that succeeded removes it, and the tab offers Share Unit Plans. Closed after a password: `stillOpen`, `notSeenClosed` and `provedProtected` go; with `provedProtected` true the marker becomes shared and protected, and without it, it stays sending, so the bar says words.lastShareUnfinished and never that the plans are protected. A saved username and password are left as they are. No look starts, goes on or writes while a deploy or share of that course runs, in this Plantoir or another program, and nothing is written when the marker is no longer byte for byte the one the look began with. Never two rounds at once; a round stops when its window's folder closes.",
+        "rule": "While Plantoir is open it looks again at the plans that show a \"may still be open\" or \"still open\" notice (barCases: stopping, stopNotChecked, stillOpen), once as a working folder opens and then `everyMinutes` minutes after each round ends (Russell, 2026-12-23, ruling 187). It is a LOOK only: GET, never an upload, never a delete, nothing changed on a website; and in the year's marker it changes nothing but the notice, and that only once the main address and every address in `notSeenClosed` and `stillOpen` are seen closed together. What an answer means is watchedAddresses.cases, and the same three agreeing answers are asked for: every address at every turn, `turnSeconds` apart, three closed turns in a row, over the main address's minute (watchedAddresses.mainAddress.watchedAtLeast). The first answer that is not closed ends the look, with nothing written, until the next one. nameNotFound is closed only when Cloudflare's service answers about the project in the same turn, which needs the saved token; with no token it is unknown. handshakeRefused is closed only for a copy after a Stop Sharing, when that service answers 404 in the same turn and the marker's `createdOn` is aNewProject.settledAt seconds past; with no token, or no `createdOn` that can be read, it is unknown. Closed after a Stop Sharing: the marker is removed, as a Stop Sharing that succeeded removes it, and the tab offers Share Unit Plans. Closed after a password: `stillOpen`, `notSeenClosed` and `provedProtected` go; with `provedProtected` true the marker becomes shared and protected, and without it, it stays sending, so the bar says words.lastShareUnfinished and never that the plans are protected. A saved username and password are left as they are. No look starts, goes on or writes while a deploy or share of that course runs, in this Plantoir or another program, and nothing is written when the marker is no longer byte for byte the one the look began with. Never two rounds at once; a round stops when its window's folder closes.",
         "everyMinutes": 3,
         "everyMinutesNote": "Russell, 2026-12-23, ruling 197: the \"every few minutes\" the words say.",
         "turnSeconds": 2,
         "trail": "The two lines there are: \"unit plan sharing stopped\" with \"already gone\" when a stopped year is seen closed, and \"unit plans shared\" from the marker when a protected one is. A look that finds nothing to say writes nothing.",
-        "casesHow": "One marker, the year 2026. `main` and `copy` are what the main address and the copy's own answer at each turn, the last repeated, in watchedAddresses' words. `held` is when a share of the course runs: before the look, or from its second turn. `recordChanges`: the marker is rewritten at the second turn, and stays as rewritten. `after` is the marker afterwards: unchanged (byte for byte), removed, protected (state shared, protected true) or unfinished (state sending, protected false), the last two with `stillOpen`, `notSeenClosed` and `provedProtected` gone and every other key as it was. `looks`, when given, is how many addresses were asked.",
+        "looksAt": "2026-12-24T12:00:00Z",
+        "casesHow": "One marker, the year 2026. `main` and `copy` are what the main address and the copy's own answer at each turn, the last repeated, in watchedAddresses' words. Every look begins at `looksAt`, which a marker's `createdOn` is measured against. `held` is when a share of the course runs: before the look, or from its second turn. `recordChanges`: the marker is rewritten at the second turn, and stays as rewritten. `after` is the marker afterwards: unchanged (byte for byte), removed, protected (state shared, protected true) or unfinished (state sending, protected false), the last two with `stillOpen`, `notSeenClosed` and `provedProtected` gone and every other key as it was. `looks`, when given, is how many addresses were asked.",
         "cases": [
+          {
+            "name": "a copy refuses the secure handshake, the project gone and old enough",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"],
+              "createdOn": "2026-12-01T12:00:00Z"
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefused"],
+            "after": "removed"
+          },
+          {
+            "name": "a copy refuses the secure handshake and Cloudflare's service does not answer",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"],
+              "createdOn": "2026-12-01T12:00:00Z"
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefusedOffline"],
+            "after": "unchanged"
+          },
+          {
+            "name": "a copy refuses the secure handshake and Cloudflare still has the project's record",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"],
+              "createdOn": "2026-12-01T12:00:00Z"
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefusedStillListed"],
+            "after": "unchanged"
+          },
+          {
+            "name": "a copy refuses the secure handshake and the project is a minute old",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"],
+              "createdOn": "2026-12-24T11:59:00Z"
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefused"],
+            "after": "unchanged"
+          },
+          {
+            "name": "a copy refuses the secure handshake and the marker does not say how old the project is",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"]
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefused"],
+            "after": "unchanged"
+          },
+          {
+            "name": "a copy refuses the secure handshake and the project's age cannot be read",
+            "marker": {
+              "name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0,
+              "notSeenClosed": ["https://abcd1234.x.pages.dev/"],
+              "createdOn": "last week"
+            },
+            "main": ["530"],
+            "copy": ["handshakeRefused"],
+            "after": "unchanged"
+          },
           {"name": "stopped plans whose address has closed", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "stillOpen": ["https://x.pages.dev/"]}, "main": ["530"], "after": "removed"},
           {"name": "stopped plans, a copy's own address closed as well", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0, "notSeenClosed": ["https://abcd1234.x.pages.dev/"]}, "main": ["522"], "copy": ["404"], "after": "removed"},
           {"name": "the name is gone and Cloudflare's service answers", "marker": {"name": "x", "address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false, "oldCopies": 0}, "main": ["nameNotFound"], "after": "removed"},
@@ -45805,6 +45873,19 @@
               "handshakeRefused"
             ],
             "outcome": "deleted"
+          },
+          {
+            "name": "the main address is gone and a copy's own address opens once, then refuses the secure handshake while Cloudflare still has the project's record",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "200",
+              "handshakeRefusedStillListed"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopUnconfirmedMessage"
           },
           {
             "name": "the main address is gone and a copy's own address answers 404",
@@ -46361,9 +46442,10 @@
           "newPasswordWaiting",
           "stillOpen",
           "notSeenClosed",
-          "provedProtected"
+          "provedProtected",
+          "createdOn"
         ],
-        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof and the watch of the older copies showed, so a protected share whose older copies were not seen closed asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes, but for a notice lookAgain clears; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). `provedProtected` (ruling 187) is true beside `stillOpen` when the share itself was proved to ask for the password and Cloudflare listed every copy, so that the open addresses are all that is missing; it is what lets lookAgain call the plans protected. Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
+        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof and the watch of the older copies showed, so a protected share whose older copies were not seen closed asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. `createdOn` is only in a marker Stop Sharing wrote: when the project was made (watchedAddresses.aNewProject). No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes, but for a notice lookAgain clears; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). `provedProtected` (ruling 187) is true beside `stillOpen` when the share itself was proved to ask for the password and Cloudflare listed every copy, so that the open addresses are all that is missing; it is what lets lookAgain call the plans protected. Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
       },
       "credential": {
         "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Saved by keychain_save_secret, so it is never in any program's arguments (#922). Never in argv, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",

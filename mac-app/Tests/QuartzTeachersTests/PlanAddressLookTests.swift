@@ -26,13 +26,20 @@ final class PlanAddressLookTests: XCTestCase {
         let state: Mutex<State>
         let mainAddress: String
 
+        /// The date as the look begins; the clock above moves it on.
+        let beganAt: Date
+
         /// Run on the main actor as each turn ends, with how many have ended.
         let afterTurn: @MainActor @Sendable (Int) -> Void
 
         // MARK: - Initializer
 
-        init(mainAddress: String, answers: [String: [String]], afterTurn: @escaping @MainActor @Sendable (Int) -> Void = { (_: Int) in }) {
+        init(
+            mainAddress: String, answers: [String: [String]], beganAt: Date = Date(),
+            afterTurn: @escaping @MainActor @Sendable (Int) -> Void = { (_: Int) in }
+        ) {
             self.mainAddress = mainAddress
+            self.beganAt = beganAt
             self.afterTurn = afterTurn
             var start: State = State()
             start.answers = answers
@@ -65,15 +72,33 @@ final class PlanAddressLookTests: XCTestCase {
             }
         }
 
-        func cloudflareAnswers(aboutProject name: String) async -> Bool {
-            return state.withLock { (state: inout State) -> Bool in
+        /// What Cloudflare's service answers beside one of the contract's words.
+        static func project(beside word: String) -> PlanAddressLook.ProjectAnswer {
+            if word.hasSuffix("Offline") {
+                return .unknown
+            }
+            if word.hasSuffix("StillListed") {
+                return .there
+            }
+            return .gone
+        }
+
+        func whatCloudflareSays(aboutProject name: String) async -> PlanAddressLook.ProjectAnswer {
+            return state.withLock { (state: inout State) -> PlanAddressLook.ProjectAnswer in
                 for words in state.answers.values {
-                    if words.contains("nameNotFoundOffline") {
-                        return false
+                    for word in words {
+                        let answer: PlanAddressLook.ProjectAnswer = StandIn.project(beside: word)
+                        if answer != .gone {
+                            return answer
+                        }
                     }
                 }
-                return name == "x"
+                return name == "x" ? .gone : .unknown
             }
+        }
+
+        func date() -> Date {
+            return beganAt.addingTimeInterval(seconds())
         }
 
         func seconds() -> Double {
@@ -169,6 +194,27 @@ final class PlanAddressLookTests: XCTestCase {
         XCTAssertEqual(watched["inARow"] as? Int, PlanAddressLook.agreeingAnswers)
         let mainAddress: [String: Any] = try XCTUnwrap(watched["mainAddress"] as? [String: Any])
         XCTAssertEqual(mainAddress["watchedAtLeast"] as? Double, PlanAddressLook.mainWatchedSeconds)
+        let aNewProject: [String: Any] = try XCTUnwrap(watched["aNewProject"] as? [String: Any])
+        XCTAssertEqual(aNewProject["settledAt"] as? Double, PlanAddressLook.newProjectSettledSeconds)
+    }
+
+    func testOnlyA404SaysTheProjectIsGone() {
+        XCTAssertEqual(PlanAddressAskingOverHTTPS.projectAnswer(status: 404), .gone)
+        XCTAssertEqual(PlanAddressAskingOverHTTPS.projectAnswer(status: 200), .there)
+        for status in [301, 400, 401, 403, 429, 500, 502] {
+            XCTAssertEqual(PlanAddressAskingOverHTTPS.projectAnswer(status: status), .unknown, "\(status)")
+        }
+    }
+
+    func testAnAgeThatIsNotKnownIsNeverOldEnough() throws {
+        let made: Date = try XCTUnwrap(PlanAddressLook.moment("2026-12-01T12:00:00Z"))
+        XCTAssertNil(PlanAddressLook.moment(nil))
+        XCTAssertNil(PlanAddressLook.moment(""))
+        XCTAssertNil(PlanAddressLook.moment("last week"))
+        XCTAssertFalse(PlanAddressLook.hasSettled(projectMade: nil, at: made))
+        XCTAssertFalse(PlanAddressLook.hasSettled(projectMade: made, at: made.addingTimeInterval(149)))
+        XCTAssertTrue(PlanAddressLook.hasSettled(projectMade: made, at: made.addingTimeInterval(150)))
+        XCTAssertFalse(PlanAddressLook.hasSettled(projectMade: made, at: made.addingTimeInterval(-3600)))
     }
 
     func testOnlyTheServersOwnRefusalIsARefusedHandshake() {
@@ -194,7 +240,7 @@ final class PlanAddressLookTests: XCTestCase {
             for column in columns {
                 let meaning: PlanAddressLook.Meaning = PlanAddressLook.meaning(
                     of: StandIn.answer(word), isMain: column.isMain, isStopping: column.isStopping,
-                    cloudflareAnswers: !word.hasSuffix("Offline")
+                    project: StandIn.project(beside: word), projectHasSettled: !word.hasSuffix("TooYoung")
                 )
                 XCTAssertEqual(meaning.rawValue, testCase[column.key] as? String, "\(word), \(column.key)")
             }
@@ -204,8 +250,10 @@ final class PlanAddressLookTests: XCTestCase {
     /// The invariant: a look changes nothing but the notice, and that only
     /// once every address is seen closed.
     func testEveryLookAgainCase() async throws {
-        let cases: [[String: Any]] = try XCTUnwrap(try PlanAddressLookTests.section("lookAgain")["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 20)
+        let lookAgain: [String: Any] = try PlanAddressLookTests.section("lookAgain")
+        let cases: [[String: Any]] = try XCTUnwrap(lookAgain["cases"] as? [[String: Any]])
+        let looksAt: Date = try XCTUnwrap(PlanAddressLook.moment(lookAgain["looksAt"] as? String))
+        XCTAssertGreaterThanOrEqual(cases.count, 26)
         for (number, testCase) in cases.enumerated() {
             CourseActivity.reset()
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -230,7 +278,9 @@ final class PlanAddressLookTests: XCTestCase {
                 answers[PlanAddressLookTests.copyAddress] = copy
             }
             let code: String = course.code
-            let standIn: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers) { (turns: Int) in
+            let standIn: StandIn = StandIn(
+                mainAddress: PlanAddressLookTests.mainAddress, answers: answers, beganAt: looksAt
+            ) { (turns: Int) in
                 if turns == 1 && held == "during" {
                     CourseActivity.beginPublish(folderPath: folder.path, courseCode: code, sectionNumber: PlanSharing.leaseSection)
                 }

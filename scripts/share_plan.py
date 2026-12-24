@@ -41,6 +41,7 @@ import json
 import os
 import secrets
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -56,6 +57,7 @@ import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy  # noqa: E402
 import reference_course  # noqa: E402
+import stop_preview  # noqa: E402
 import toolchain_paths  # noqa: E402
 import unit_plan_site  # noqa: E402
 
@@ -453,42 +455,55 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     return canonical.get("uses_functions") is True
 
 
+def what_cloudflare_says(token: str, account: str, name: str) -> str:
+    """What Cloudflare's API answers about the project right now: "there" (its
+    record), "gone" (a 404), or "unknown" (anything else, and no answer)."""
+    try:
+        cloudflare_api("GET", project_path(account, name), token, timeout=15)
+        return "there"
+    except RuntimeError as error:
+        return "gone" if "error 404" in str(error) else "unknown"
+    except Exception:
+        return "unknown"
+
+
 def network_is_up(token: str, account: str, name: str) -> bool:
     """Whether Cloudflare's API gives a definite answer about the project
     right now: its record, or that there is none. Asked only after a name did
     not resolve, because a computer that is offline can say that of every
     name."""
-    try:
-        cloudflare_api("GET", project_path(account, name), token, timeout=15)
-        return True
-    except RuntimeError as error:
-        return "error 404" in str(error)
-    except Exception:
-        return False
+    return what_cloudflare_says(token, account, name) != "unknown"
 
 
 class Turn:
-    """One round of looks. Whether the network is up is asked at most once in
-    it, however many names do not resolve."""
+    """One round of looks. Cloudflare's API is asked at most once in it,
+    however many names do not resolve or refuse the handshake."""
 
     def __init__(self, token: str, account: str, name: str):
         self.token = token
         self.account = account
         self.name = name
-        self.up = None
+        self.answer = None
+
+    def cloudflare_says(self) -> str:
+        if self.answer is None:
+            self.answer = what_cloudflare_says(self.token, self.account, self.name)
+        return self.answer
 
     def network_is_up(self) -> bool:
-        if self.up is None:
-            self.up = network_is_up(self.token, self.account, self.name)
-        return self.up
+        return self.cloudflare_says() != "unknown"
+
+    def project_is_gone(self) -> bool:
+        return self.cloudflare_says() == "gone"
 
 
 def what_the_address_says(address: str, turn: Turn) -> str:
     """What a visitor with no password meets, in one word: "opens" (a 200),
     "asks" (a 401), "noPage" (a 404), "gone" (522 or 530, or no such name
     while the network is up), "refused" (the server would not make a secure
-    connection for the name, while the network is up), and "unknown" for everything else: no answer, a
-    timeout, a school filter's 403, a 5xx, a lookup that failed."""
+    connection for the name, while Cloudflare says there is no such project),
+    and "unknown" for everything else: no answer, a timeout, a school
+    filter's 403, a 5xx, a lookup that failed."""
     status, headers = fetch_address(address)
     if status == 200:
         return "opens"
@@ -502,7 +517,7 @@ def what_the_address_says(address: str, turn: Turn) -> str:
         return "gone"
     if headers.get(GONE_KEY) and turn.network_is_up():
         return "gone"
-    if headers.get(REFUSED_HANDSHAKE_KEY) and turn.network_is_up():
+    if headers.get(REFUSED_HANDSHAKE_KEY) and turn.project_is_gone():
         return "refused"
     return "unknown"
 
@@ -615,14 +630,38 @@ def utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def when_made(project: dict | None) -> dt.datetime | None:
+    """The moment Cloudflare says a project was made, None when it does not
+    say or it cannot be read."""
+    made = str((project or {}).get("created_on") or "")
+    if not made.endswith("Z"):
+        return None
+    try:
+        return dt.datetime.strptime(made.removesuffix("Z")[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def made_no_later_than(project: dict | None, marker: dict) -> str:
+    """The marker's `createdOn` for a Stop Sharing: when the project was made,
+    or, when Cloudflare no longer says, what an earlier Stop Sharing wrote.
+    With neither it is this moment, because a project being stopped now was
+    made before now (watchedAddresses.aNewProject)."""
+    moment = when_made(project)
+    if moment is None and marker.get("state") == "stopping":
+        moment = when_made({"created_on": marker.get("createdOn")})
+    if moment is None:
+        moment = utc_now()
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def seconds_until_settled(project: dict | None) -> float:
     """How long until a project is NEW_PROJECT_SETTLED_SECONDS old, by the
-    moment Cloudflare says it was made; 0 when it does not say."""
-    made = str((project or {}).get("created_on") or "")
-    try:
-        moment = dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
-    except ValueError:
-        return 0
+    moment Cloudflare says it was made. An age that cannot be read is never
+    old enough: the whole time, counted from now."""
+    moment = when_made(project)
+    if moment is None:
+        return NEW_PROJECT_SETTLED_SECONDS
     left = NEW_PROJECT_SETTLED_SECONDS - (utc_now() - moment).total_seconds()
     # Never more than a new project needs, whatever this computer's clock says.
     return max(0, min(left, NEW_PROJECT_SETTLED_SECONDS))
@@ -1349,15 +1388,63 @@ def is_a_share_of(words: list, course: str, other_work_too: bool = False) -> boo
     return False
 
 
+def words_of_windows_command(command_line: str) -> list:
+    """A Windows command line's words, quotes taken off and every backslash
+    kept. Empty when a quote is never closed."""
+    reader = shlex.shlex(command_line, posix=True, punctuation_chars=False)
+    reader.whitespace_split = True
+    reader.commenters = ""
+    reader.escape = ""
+    reader.quotes = '"'
+    try:
+        return list(reader)
+    except ValueError:
+        return []
+
+
+def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bool = False) -> list:
+    """The same processes from Windows' own list (stop_preview's reader,
+    empty on any other platform). The app ends the whole tree before it
+    starts a putting back, so this finds what outlived that, or outlived the
+    app itself. The list has no working folders: wrangler is known by the
+    staged folder in its command line."""
+    processes = {}
+    for process in stop_preview.read_windows_snapshot():
+        if process["pid"] != os.getpid():
+            processes[process["pid"]] = process
+    left = set()
+    for number, process in processes.items():
+        command_line = process["commandLine"]
+        if is_a_share_of(words_of_windows_command(command_line), course, other_work_too):
+            left.add(number)
+        elif staging and stop_preview.command_names_directory(command_line, staging):
+            left.add(number)
+    found_more = True
+    while found_more:
+        found_more = False
+        for number, process in processes.items():
+            parent = process["ppid"]
+            if number in left or parent not in left:
+                continue
+            # Windows keeps the number of a parent that has gone, and gives
+            # numbers out again: a process older than its "parent" is not
+            # its child, and is never ended.
+            if process["started"] < processes[parent]["started"]:
+                continue
+            left.add(number)
+            found_more = True
+    return sorted(left)
+
+
 def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: bool = False) -> list:
     """The processes of a stopped share still running in this builder: the
     program itself, all it started, and anything still working in its staged
-    folder (wrangler, once its parent has gone). Empty where there is no
-    /proc: Windows ends the whole tree before it starts a putting back."""
+    folder (wrangler, once its parent has gone). Windows has no /proc: its
+    own process list is read instead."""
     try:
         names = os.listdir(PROCESSES)
     except OSError:
-        return []
+        return what_is_left_on_windows(course, staging, other_work_too)
     parents = {}
     left = set()
     for entry in names:
@@ -1394,10 +1481,8 @@ def end_what_is_left(course: str, staging: str | None, other_work_too: bool = Fa
         if now() - start >= PUT_BACK_PATIENCE_SECONDS:
             raise NotPutBack("the stopped share is still running")
         for number in left:
-            try:
-                os.kill(number, signal.SIGKILL)
-            except OSError:
-                pass
+            # Windows has no SIGKILL; ending a process there is final anyway.
+            stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
         sleep(0.1)
 
 
@@ -1724,6 +1809,9 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str,
     stopping = dict(marker)
     stopping["state"] = "stopping"
     stopping["address"] = address
+    # Cloudflare has no record to ask once the project is gone, so Try Again
+    # and the app's own look read its age here.
+    stopping["createdOn"] = made_no_later_than(project, marker)
     # Nothing has been looked at yet, and every copy is on the list by its
     # own address now, a refused one included.
     stopping.pop("stillOpen", None)
@@ -1761,7 +1849,7 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str,
     for copy in copies:
         watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
     remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS, token, account, name,
-                                  silent_until=seconds_until_settled(project))
+                                  silent_until=seconds_until_settled({"created_on": stopping["createdOn"]}))
     if remaining:
         still_open = []
         for item in remaining:

@@ -3011,6 +3011,7 @@ plans_share() {  # plans_share <logfile> <flags...>
 # only once a Try Again has confirmed it and removed the marker.
 PLANS_TRY_AGAINS=3        # each one watches for 60 to 90 s itself
 PLANS_SEEN_OPEN_WITHIN=30 # seconds before the launcher gave up
+PLANS_WATCH_ON=60         # after "stopped": the main address has given the plans again at 18 s and 33 s
 plans_marker_says() {  # plans_marker_says <key> -> its value, a list one to a line
   python3 - "$PLANS_MARKER" "$1" 2>/dev/null <<'PY'
 import json, sys
@@ -3024,7 +3025,9 @@ import json, sys
 for deployment in json.load(sys.stdin)["result"]:
     print(deployment["url"].rstrip("/") + "/")' 2>/dev/null
 }
-plans_look() {  # plans_look <url> -> the HTTP status, or curl<its exit code>: 35 a refused handshake, 6 no such name
+plans_look() {  # plans_look <url> -> the HTTP status, or curl<its exit code>: 35 no secure connection, 6 no such name
+  # curl's 35 is any secure connection that failed: a refused handshake, a
+  # reset and a cut connection alike.
   local answer code
   answer=$(plan_status "$1"); code=$?
   if [ "$answer" = 000 ]; then echo "curl$code"; else echo "$answer"; fi
@@ -3038,6 +3041,21 @@ plans_watch() {  # plans_watch <file> <url>... : <time> <answer> <url>, every 2 
 }
 plans_last_open() {  # plans_last_open <file> <url> -> when it last answered with the plans, or 0
   awk -v url="$2" '$3 == url && ($2 == 200 || $2 == 401) { last = $1 } END { print last + 0 }' "$1"
+}
+plans_stay_closed() {  # plans_stay_closed <file> <what it is called>: every address, every 2 s for PLANS_WATCH_ON seconds
+  local file="$1" name="$2" url answer turn opened=""
+  : >"$file"
+  for turn in $(seq 1 $((PLANS_WATCH_ON/2))); do
+    for url in ${PLANS_ADDRESSES[@]+"${PLANS_ADDRESSES[@]}"}; do
+      answer=$(plans_look "$url")
+      printf '%s %s %s\n' "$(date +%s)" "$answer" "$url" >>"$file"
+      case "$answer" in 200|401) case " $opened " in *" $url "*) ;; *) opened="$opened $url" ;; esac ;; esac
+    done
+    sleep 2
+  done
+  if [ -z "$opened" ]; then ok "every address stayed closed for $PLANS_WATCH_ON s after $name said stopped"; return 0; fi
+  for url in $opened; do no "$name said stopped and $url answered with the plans again (see $file)"; done
+  return 1
 }
 plans_stop_once() {  # plans_stop_once <log> <what it is called>; 0 stopped, 1 unconfirmed and true, 2 wrong
   local log="$1" name="$2" watch="${1%.log}-watch.txt" watcher status began ended url last open answer
@@ -3062,6 +3080,7 @@ plans_stop_once() {  # plans_stop_once <log> <what it is called>; 0 stopped, 1 u
     done
     [ -z "$open" ] && ok "$name said stopped only once every address had stopped answering" \
       || no "$name said stopped while an address still answered with the plans:$open"
+    plans_stay_closed "${log%.log}-after-watch.txt" "$name" || return 2
     return 0
   fi
   if ! grep -aq "^PLANTOIR_PLAN_STOPPED: .* unconfirmed" "$log"; then
