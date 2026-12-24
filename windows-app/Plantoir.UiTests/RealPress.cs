@@ -324,7 +324,7 @@ internal sealed class ControlOnScreen : IPressTarget
         return said;
     }
 
-    private static string ProgramName(int process)
+    internal static string ProgramName(int process)
     {
         try { using var program = System.Diagnostics.Process.GetProcessById(process); return program.ProcessName; }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return $"process {process}"; }

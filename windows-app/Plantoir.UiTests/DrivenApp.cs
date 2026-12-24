@@ -287,7 +287,9 @@ public sealed class DrivenApp : IDisposable
     public void BringToFront(AutomationElement? other = null)
     {
         IntPtr window = (other ?? Window).Properties.NativeWindowHandle.Value;
-        for (int attempt = 0; attempt < 5 && GetForegroundWindow() != window; attempt++)
+        // As long as any press waits: a window that has just closed leaves one with no name in front for a moment.
+        var asked = Stopwatch.StartNew();
+        while (GetForegroundWindow() != window && asked.Elapsed < RealPress.Patience)
         {
             uint front = GetWindowThreadProcessId(GetForegroundWindow(), out _);
             uint mine = GetCurrentThreadId();
@@ -300,12 +302,14 @@ public sealed class DrivenApp : IDisposable
             finally { if (joined) AttachThreadInput(mine, front, false); }
             Thread.Sleep(200);
         }
-        if (GetForegroundWindow() != window)
+        IntPtr inFront = GetForegroundWindow();
+        if (inFront != window)
         {
             var title = new System.Text.StringBuilder(200);
-            GetWindowText(GetForegroundWindow(), title, title.Capacity);
+            GetWindowText(inFront, title, title.Capacity);
+            GetWindowThreadProcessId(inFront, out uint owner);
             throw new InvalidOperationException(
-                $"Plantoir could not be brought in front of \"{title}\", so a click or typed keys would go there instead.");
+                $"Plantoir could not be brought in front of \"{title}\" ({(inFront == IntPtr.Zero ? "no window" : ControlOnScreen.ProgramName((int)owner))}), so a click or typed keys would go there instead.");
         }
     }
     public string WorkspacePath { get; }

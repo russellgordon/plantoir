@@ -82,7 +82,7 @@ public class PageTablesUiTests
                 EndToEnd.PressMenuBarItem(app, "Section", item);
                 break;
             }
-            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.Now - started < TimeSpan.FromSeconds(30))
+            catch (ClickWouldMissException) when (DateTime.Now - started < TimeSpan.FromSeconds(30))   // refused as greyed
             {
                 MenuBar.Close();
                 Thread.Sleep(500);

@@ -428,10 +428,12 @@ public class SectionAndClassesUiTests
         MenuBar.Close();
     }
 
-    /// <summary>The app's own menu bar's titles, in order (not the title bar's System menu).</summary>
+    /// <summary>The app's own menu bar's titles, in order (not the title bar's System menu); a look that was not answered in time says so, and matches nothing.</summary>
     private static string MenuBarTitles(DrivenApp app) =>
-        string.Join(", ", app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem))
-            .Where(e => e.Parent?.ControlType == ControlType.MenuBar && e.Name != "System").Select(e => e.Name));
+        DrivenApp.Once("the menu bar's titles", () =>
+            string.Join(", ", app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem))
+                .Where(e => e.Parent?.ControlType == ControlType.MenuBar && e.Name != "System").Select(e => e.Name)))
+        ?? "(UI Automation did not answer)";
 
     /// <summary>Whether the menu bar comes to read <paramref name="expected"/>, waited for as every element here is.</summary>
     private static bool MenuBarComesToRead(DrivenApp app, string expected) =>

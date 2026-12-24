@@ -48,12 +48,30 @@ No red shows a control a teacher could not reach, so no fault of the app is prov
 
 **Rows.** The run's "3 doubtful" is row 3: it broke the menu's press too, and now breaks only the button's. 17 to 20 follow the new line; 20 proves something only once its test is green. 21 to 24 are new.
 
-**The clerk's next run** (one VM, 100%, nothing else running), after a build:
+**The clerk's next run** (replaced by the list in the next section):
 1. `HarnessSourceRuleTests`, `RealPressRuleTests`, `ClickRefusalRuleTests`.
 2. `RealPressUiTests` FIVE times. Any red is reported, never run again to green. `ALink...` red: stop.
 3. `MenuBarReach`, `OpenRecent`, `ReferenceGroups`, `MenuGreysUnderADialog`, `CoverageTab`, `PageTables`, `PreviewStartPage`, `MyProgressSettings`: three times each. `ReferenceGroups` and `MyProgressSettings` three times on the tree WITHOUT this branch too, in the same VM.
 4. The other six of the fourteen, once: a press now waits longer.
 5. Rows 1 to 24.
+
+## After VM B's second run (ca6102946, 2026-12-24): the UI tests did not build; repaired by reading, not built
+- **The fault.** `SectionVerbsUiTests` 532 called `CaptureTheWindowIfAsked`, which piece 0 had taken out for `WindowPicture`. #1160 (f7be513a8) added that one call on the tree in the meantime, and the merge put it in with no conflict. It asks `WindowPicture.IfAsked` now. It was the only error of that build; the app and `Plantoir.Tests` built.
+- **Tree fifteen (124bfef09) is merged**, with no conflict in the text. Read again for meaning: `MenuBarUiTests`, `PageTablesUiTests`, and the tree's new or changed tests that press or take pictures. None names a helper this branch took out. `NoTestPhotographsTheScreen` and `EveryKeyATestNamesIsWatched` hold by a search; the find text of all 24 rows is still in its file once.
+- **`PageTablesUiTests.OpenThePicker`:** it tried again on FlaUI's "not enabled", which `Invoke` threw. A greyed item is refused with `ClickWouldMissException` now, so it catches that.
+- **`BringToFront`** (`Settings.TheAccountId…`): tried for the five seconds every press has, not five times in about one second; a refusal also names the program in front.
+- **`MenuBarTitles`** (`SectionAndClasses.TheClassesMenu…`): a look not answered in time is asked again (`DrivenApp.Once`).
+
+**The clerk, one VM at 100%, nothing else running:**
+1. Build the app (x64), `Plantoir.Tests` and `Plantoir.UiTests`. Any error: stop, and copy every line.
+2. `HarnessSourceRuleTests`; in `Plantoir.UiTests`, `RealPressRuleTests`, `ClickRefusalRuleTests`.
+3. `RealPressUiTests` five times. `ALink…` red: stop.
+4. Three times each: `MenuBarReachUiTests`, `OpenRecentUiTests`, `ReferenceGroupsUiTests`, `MenuGreysUnderADialogUiTests`, `CoverageTabUiTests`, `PageTablesUiTests`, `PreviewStartPageUiTests`, `MyProgressSettingsUiTests`, `SettingsUiTests`, `SectionAndClassesUiTests`, `CourseSettingsAutosaveUiTests` (`AChangeIsInTheFile…` alone, for its grey Undo).
+5. Once each: `SectionVerbsUiTests` with `PLANTOIR_UI_CAPTURE_DIR` set (its pictures), and the tree's tests that first meet this harness: `PublishAUnitUiTests`, `DialogsAtTheSmallestWindowUiTests`, `ClassDatesPressesUiTests`, `ClubSettingsUiTests`, `MarksPoolRemovalUiTests`, `AllBackupsUiTests`, `PlanTableUiTests`, `NewCourseWizardUiTests`, `WholeCourseRestoreUiTests`, `AcceleratorUnderDialogUiTests`.
+6. `ReferenceGroupsUiTests` and `MyProgressSettingsUiTests` three times on the tree WITHOUT this branch, in the same VM.
+7. The other classes of step 5 of "For the clerk" below, once. Rows 1 to 24.
+
+For 1139-1, new on the tree: `PublishAUnit` 115, 117 (`Invoke`), 65 (the square of a box: needs a press at a place of its own); `MarksPoolRemoval` 215 (a double-click).
 
 ## The brief's premises on this tree
 - 160 `Invoke()`/`Click()` presses in 52 files are now 198 in 62 (without `HeldKeys`, which is no press); 45 ticks and rows in 20 files are 61 in 27.
