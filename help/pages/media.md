@@ -57,9 +57,17 @@ A sound file or a PDF can carry words too: `![[name.pdf|words]]`. A screen reade
 
 A page often shows a picture smaller than it really is, such as a screenshot of a whole window. On the class website, a student can open such a picture larger.
 
+{{mac}}
 - The student clicks the picture. With the keyboard on the picture, Return or Space does the same.
 - The picture opens over the page. A button named {{say:shared-rules#pictureEnlarger.words.close}} sits above it.
 - A click anywhere, or the Escape key, puts the picture away. The page is where the student left it.
+{{/mac}}
+
+{{windows}}
+- The student clicks the picture. With the keyboard on the picture, Enter or Space does the same.
+- The picture opens over the page. A button named {{say:shared-rules#pictureEnlarger.words.close}} sits above it.
+- A click anywhere, or the Escape key, puts the picture away. The page is where the student left it.
+{{/windows}}
 
 There is nothing to turn on, and nothing to type. A picture opens larger only when there is something to gain:
 
