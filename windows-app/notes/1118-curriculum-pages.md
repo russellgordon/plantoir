@@ -11,6 +11,8 @@ The Windows part was written on a Mac and not built there.
 
 After the review: a hidden curriculum page the links checklist offers through another page is offered the first class's date, the day its site shows (`fromTheLinksChecklist`).
 
+Merged on top of #991 (night of 2026-12-23): only a page that a page students can see links is offered, and this rule says only which day an offered curriculum page takes. A joint case pins both. No Windows product code changed in the merge; the Windows classes have not run on the merged tree.
+
 Set aside, not built:
 - No class in the section has a date: "the first day of class" is then the earliest date on any page, so an old handout's date can land on the curriculum pages.
 - A first class whose time is near midnight in another time zone: the first day is worked out in Toronto time, so curriculum pages can show the day before or after the class's own.

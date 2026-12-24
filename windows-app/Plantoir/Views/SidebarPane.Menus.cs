@@ -299,7 +299,14 @@ public sealed partial class SidebarPane
     /// this window (#581; since #1003 also the closing question and its
     /// alert, so no door here closes Obsidian unasked).
     /// </summary>
-    private ObsidianOpenRoute ObsidianRoute() => new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync));
+    /// <remarks>One for the window, since it holds the window's one wait for Obsidian to close (#1008).</remarks>
+    private ObsidianOpenRoute ObsidianRoute() =>
+        _obsidianRoute ??= new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync, ShowWhenTheSlotIsFree, TheSlotIsFree));
+
+    private ObsidianOpenRoute? _obsidianRoute;
+
+    /// <summary>The window's wait for Obsidian to close ends as Cancel does (#1008).</summary>
+    internal void CancelTheObsidianWaitAsTheWindowCloses() => _obsidianRoute?.CancelTheWaitAsTheWindowCloses();
 
     /// <summary>
     /// Course Settings' How I Teach row (#360): the PAGE, through the closing
@@ -459,6 +466,12 @@ public sealed partial class SidebarPane
                 return true;
             case Item.ScheduleDeploy:
                 if (section is int scheduling) AskWhenToDeploy(course, scheduling, existing: null);
+                return true;
+            case Item.ChangeDeployTime:
+                if (section is int changing && folder is not null
+                    && Plantoir.Core.Assist.TaskScheduling.NextRun(folder, course.Code, changing) is { } setFor)
+                    AskWhenToDeploy(course, changing, existing: setFor);
+                else Refresh();   // gone already: the clock goes, and the menu with it
                 return true;
             case Item.CancelScheduledDeploy:
                 if (section is int cancelling && folder is not null

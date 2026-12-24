@@ -39,6 +39,7 @@ nonisolated enum PlanShareReport {
         "tooLarge": "a file in them was larger than Cloudflare Pages takes",
         "noPassword": "no username and password were given",
         "notProtectedYet": "the address did not yet ask for the password",
+        "stillOpenWithoutPassword": "an address still opened without the password a minute after Cloudflare took it",
         "notAnsweringYet": "the address did not answer yet",
         "cloudflareSaidNo": "Cloudflare did not take them",
         "referenceCourse": "the course is kept for reference",

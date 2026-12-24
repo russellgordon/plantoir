@@ -1202,7 +1202,7 @@ publishes and dates the ticked pages. The rule is shared Python, so Windows
 inherits it; the sheet and the writes are each app's.
 
 **The rule** (`_links_checklist_offer` in `build_site.py`; contract
-`class-planning.json` → `datingPagesAClassBrings.fromTheLinksChecklist`, 21
+`class-planning.json` → `datingPagesAClassBrings.fromTheLinksChecklist`, 23
 cases run by `scripts/test_links_checklist.py`). After the merge, the How I
 Teach sweep and the class and curriculum date passes, from every VISIBLE, DATED class of the
 section, links are followed up to TWO steps — by the #333 finding's own
@@ -1218,14 +1218,14 @@ not walked from; the walk does not go through a folder index or Key Links.
   writes no date for it (`why: datedByTheBuild`). This is recorded as an
   exception to Russell's decision 4 (director's ruling N8): for those pages
   the build's rule wins even over "published before". Decision 4 governs
-  step-2 and other-group pages.
+  step-2 and other-group pages. A curriculum page the build did not date from
+  a class takes the first class's date (`why: datedAsTheFirstClass`), the day
+  its site shows (#1118).
 - **Linked from other pages** (`notReachedByAClass`): every other hidden page
-  a visible page, OR an offered page, links to — closed transitively, stopping
-  at class pages — so publishing everything ticked leaves no new dead link and
-  the checklist does not come back one layer at a time (Q8). Dated as the
+  a page students can see links to. Dated as the
   first class of the year (`datingNonClassPages`).
 - **Classes not yet published** (`class`): hidden classes such a link lands
-  on. Never walked through, never dated, never ticked by default (decision 1).
+  on. Never dated, never ticked by default (decision 1).
   A class ticked by the teacher is published the way the assistant's publish
   of that class would be (Q2): its own pages come with it, dated by that class,
   its date untouched. Where a page is both a row and brought by a ticked class,
@@ -1233,6 +1233,10 @@ not walked from; the walk does not go through a folder index or Key Links.
   (ruling F2). It does NOT repoint the front page (ruling F1): `apply` gained
   `repointsTheFrontPage`, false from the checklist only, and the sheet says so
   in one sentence when a class row is shown.
+- **Only what students can reach** (#991). In every group a page is offered
+  only when a page students can SEE links to it. One that only hidden pages
+  link is left out and joins the list once a page linking it is published, so
+  `dependsOn` is `[]` on every row the build writes.
 - **Ticking.** Everything in the two page groups starts ticked (decision 1),
   EXCEPT a page that a hidden class links directly while no visible class
   does: it starts unticked, saying which class uses it first ("first used in
@@ -1255,7 +1259,9 @@ not walked from; the walk does not go through a folder index or Key Links.
   `CalendarDay` exactly as the assistant's date moves do (ruling N9).
 - **Folder indexes and Key Links** can be offered (a hidden one is still a
   dead link) but are never given a date (`structuralNeverDated`).
-- **Rows that come under another row (#385).** A page no page students can
+- **Rows that come under another row (#385), as it was before #991.** The
+  build no longer offers such a page, so this is the record of why the key
+  and the apps' `followingARow` exist. A page no page students can
   see links, reached only through other offered pages, carries `dependsOn`:
   the offered, NON-class rows that link it, nearest to a visible page first
   (fewest offered pages between, a breadth-first count), then by place, never
@@ -4916,10 +4922,9 @@ and a `--build-only` run that mirrored nothing prints "Nothing to deploy for
 before v1.4.4, #443) and **exits non-zero**. That
 matters more than the sentence: a publish runs `preview.sh --build-only` and
 then `deploy`, so failing the build stops the run at the step that KNOWS the
-reason. The mac shows the alert about new problems on a failed build (since
-#717 from the section's record, which the build wrote before it stopped), so
-the teacher gets **Put them back** → **Preview Again**, and the row stays on
-the Problems tab. Windows does the same since #734: the alert is raised from
+reason. The mac says so in the band at the top of the section's page on a
+failed build too (#991, from the section's record, which the build wrote before
+it stopped); **Show** opens the Problems tab, whose row has the repair button. Windows does the same since #734: the alert is raised from
 the record when the build prints `PLANTOIR_PROBLEMS:` (before Quartz, so
 before the build can stop), not when the preview ends, and a deploy whose
 build failed raises it from its ending (`TakeWhatTheDeployLeft`). Check that

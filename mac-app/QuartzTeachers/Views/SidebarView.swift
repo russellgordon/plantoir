@@ -57,7 +57,8 @@ struct SidebarView: View {
     @State var copyPageCourse: Course?
 
 
-    /// The section "Schedule Deploy…" was chosen on, while its sheet is up.
+    /// The section "Schedule Deploy…" or "Change Deploy Time…" was chosen
+    /// on, while its sheet is up.
     @State var scheduleRequest: ScheduledDeployRequest?
 
     /// The section "Get Ready for the Start of the Year…" (or its undo) was
@@ -621,13 +622,9 @@ struct SidebarView: View {
         }
         .sheet(item: $scheduleRequest) { request in
             if let workspaceURL = workspace.workspaceURL {
-                ScheduleDeploySheet(
-                    course: request.course,
-                    sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL
-                ) {
+                ScheduleDeploySheet(request: request, workspaceURL: workspaceURL, onScheduled: {
                     scheduleGeneration += 1
-                }
+                })
             }
         }
         .alert("Could not change the scheduled deploy", isPresented: scheduleProblemBinding) {
@@ -1120,37 +1117,12 @@ struct SidebarView: View {
     /// course's newest change may be wrong, so the sheet says a preview is
     /// needed first rather than showing it (plan review, finding 15).
     func openTheLinksChecklist(course: Course, sectionNumber: Int) {
-        guard let workspaceURL = workspace.workspaceURL,
-              let read = LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) else {
+        guard let workspaceURL = workspace.workspaceURL else {
             return
         }
-        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
-            courseDirectory: course.directoryURL, section: sectionNumber
+        linksChecklistFromTheMenu = LinksChecklistSheetModel.opened(
+            .fromTheMenu, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
         )
-        var problem: String? = nil
-        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-            problem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
-        } else if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
-            problem = LinksChecklistWording.deployUnderWay(course: course.displayCode)
-        } else if !LinksChecklistGate.isFresh(
-            writtenAt: read.writtenAt, newestContentChange: BuildFreshness.newestContentDate(course: course)
-        ) {
-            problem = LinksChecklistWording.needsAPreviewFirst(
-                course: course.displayCode, section: String(sectionNumber)
-            )
-        }
-        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
-            course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
-            offer: read.offer, answered: answered, occasion: .fromTheMenu, problem: problem
-        )
-        if problem == nil && !model.rows.isEmpty {
-            ActivityTrail.note(
-                .linksChecklistOffered,
-                LinksChecklistPublisher.offeredLine(model: model),
-                course: course.code, section: sectionNumber
-            )
-        }
-        linksChecklistFromTheMenu = model
     }
 
     /// Why a section's start-of-year group (Get Ready for the Start of the
@@ -1862,7 +1834,21 @@ struct SidebarView: View {
         // set before the course was kept
         // must still be turnable off.
         if let scheduledFor {
-            Button(ScheduledDeployRemovalWording.menuItem, systemImage: "clock") {
+            // #525: the same sheet, already holding the time that was set.
+            // Not on a reference course, which can only have its deploy
+            // removed.
+            if !course.isKeptForReference {
+                Button(SectionMenu.title(for: .changeDeployTime, noun: course.configuration.classNoun) ?? "", systemImage: "clock") {
+                    select(row)
+                    scheduleRequest = ScheduledDeployRequest(
+                        course: course,
+                        sectionNumber: sectionNumber,
+                        when: scheduledFor
+                    )
+                }
+                .accessibilityIdentifier("changeDeployTime-\(course.code)-section\(sectionNumber)")
+            }
+            Button(ScheduledDeployRemovalWording.menuItem, systemImage: ScheduledDeployRemovalWording.menuSymbol) {
                 select(row)
                 cancelScheduledDeploy(ScheduledDeployRequest(
                     course: course,
@@ -2291,6 +2277,11 @@ struct SidebarView: View {
             if let course, let sectionNumber {
                 scheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: nil)
             }
+        case .changeDeployTime:
+            if let course, let sectionNumber,
+               let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
+                scheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when)
+            }
         case .cancelScheduledDeploy:
             if let course, let sectionNumber,
                let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
@@ -2396,9 +2387,25 @@ struct ScheduledDeployRequest: Identifiable {
 
     let course: Course
     let sectionNumber: Int
+
+    /// When the section's deploy is already set for, or nil when none is.
     let when: Date?
 
     // MARK: - Computed properties
+
+    /// The time the Schedule Deploy sheet opens holding: the one already
+    /// set (Change Deploy Time…, #525), or tomorrow morning.
+    var startingMoment: Date {
+        return when ?? ScheduleDeploySheet.defaultMoment()
+    }
+
+    /// The action Edit > Undo names (#525, ruling 143).
+    var actionKey: String {
+        if when == nil {
+            return ScheduledDeploy.setActionKey
+        }
+        return ScheduledDeploy.changeActionKey
+    }
 
     var id: String {
         return "\(course.code)-section\(sectionNumber)"

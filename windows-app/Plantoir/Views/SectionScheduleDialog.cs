@@ -94,6 +94,30 @@ public sealed class SectionScheduleDialog : ContentDialog
         MinHeight = 24,
     };
 
+    /// <summary>
+    /// Whether a read is under way. Read the Dates and Remember These Dates are
+    /// both greyed while it is, and no second read starts, so two reads never
+    /// race for what is remembered (#1064's review; the mac's <c>isFetching</c>).
+    /// </summary>
+    private bool _isReading;
+
+    /// <summary>
+    /// Counts what the teacher has changed about WHERE the dates come from (the
+    /// route, the typed text, the file, the sheet's address). A sheet's answer
+    /// for an older count is not used: it is not what is asked for now.
+    /// </summary>
+    private int _askedFor;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#1064): when set, a Google Sheet's read waits for this file
+    /// and takes its lines as the sheet's, and Google is never asked. Set only
+    /// by the app's <c>--class-dates-sheet-answers-from-for-tests</c>, in
+    /// <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? SheetAnswersFromForTests { get; set; }
+#endif
+
     private IReadOnlyList<DateOnly>? _parsedDates;
     private ColumnOrdering? _chosenOrdering;
 
@@ -233,12 +257,13 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// <c>isTheDefault: route != .typed</c>; measured here, Enter in a
     /// multi-line box inserts a line and presses nothing, but the rule is kept
     /// so it does not depend on that). Once dates are read, Remember These
-    /// Dates is the default.
+    /// Dates is the default. While a read is under way both are greyed (#1064).
     /// </summary>
     private void RefreshButtons()
     {
-        bool read = _parsedDates is { Count: > 0 };
-        if (!read) DefaultButton = _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
+        bool read = _parsedDates is { Count: > 0 } && !_isReading;
+        IsSecondaryButtonEnabled = !_isReading;
+        if (!read) DefaultButton = _isReading || _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
         DialogButtons.EnablePrimary(this, read);
     }
 
@@ -375,6 +400,7 @@ public sealed class SectionScheduleDialog : ContentDialog
 
     private void ResetParsed()
     {
+        _askedFor++;
         _parsedDates = null;
         _pendingQuestion = null;
         _chosenOrdering = null;
@@ -408,82 +434,80 @@ public sealed class SectionScheduleDialog : ContentDialog
 
     private async void OnSecondaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        var deferral = args.GetDeferral();
-        try
-        {
-            args.Cancel = true; // keep dialog open
-            await ReadDatesAsync();
-            RefreshButtons();
-        }
-        finally
-        {
-            deferral.Complete();
-        }
+        args.Cancel = true; // keep dialog open; no deferral is held across the reading (#1064)
+        await ReadDatesAsync();
     }
 
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        var deferral = args.GetDeferral();
-        try
+        // A safety net: the button is greyed until dates are read, but if
+        // it is pressed with none (or they were cleared underneath), read now,
+        // as Read the Dates does: the dates found are shown, to be saved by the
+        // next press. No deferral is held across the reading (#1064).
+        if (_parsedDates is null || _parsedDates.Count == 0)
         {
-            // A safety net: the button is greyed until dates are read, but if
-            // it is pressed with none (or they were cleared underneath), read now.
-            if (_parsedDates is null || _parsedDates.Count == 0)
-            {
-                bool ok = await ReadDatesAsync();
-                RefreshButtons();
-                if (!ok || _parsedDates is null || _parsedDates.Count == 0)
-                {
-                    args.Cancel = true;
-                    return;
-                }
-            }
+            args.Cancel = true;
+            await ReadDatesAsync();
+            return;
+        }
 
-            string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
-            var today = DateOnly.FromDateTime(DateTime.Now);
+        string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+        var today = DateOnly.FromDateTime(DateTime.Now);
 
-            // What TimetableMemory.Read would not believe, Write refuses; say
-            // which date rather than "could not save" (#144).
-            if (TimetableMemory.EveryUnbelievable(_parsedDates, today) is { Count: > 0 } impossible)
-            {
-                _statusBlock.Text = ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber);
-                _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-                args.Cancel = true;
-                return;
-            }
+        // What TimetableMemory.Read would not believe, Write refuses; say
+        // which date rather than "could not save" (#144).
+        if (TimetableMemory.EveryUnbelievable(_parsedDates, today) is { Count: > 0 } impossible)
+        {
+            _statusBlock.Text = ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber);
+            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            args.Cancel = true;
+            return;
+        }
 
-            var written = TimetableMemory.WriteDown(_workspacePath, _course.Code, _sectionNumber, _parsedDates, source, today);
-            if (written.Remembered)
+        var written = TimetableMemory.WriteDown(_workspacePath, _course.Code, _sectionNumber, _parsedDates, source, today);
+        if (written.Remembered)
+        {
+            SavedDates = _parsedDates;
+            SavedSource = source;
+            // The dates went in and what their file held is kept beside
+            // it as a hidden file (#899 W7b1, review 1, MEDIUM 1): said
+            // here, the mac's savedWithWhatItHeldKept words, and the
+            // sheet stays open so it is read; Save again closes it, the
+            // same dates changing nothing.
+            if (written.WhatWasKept is { } kept)
             {
-                SavedDates = _parsedDates;
-                SavedSource = source;
-                // The dates went in and what their file held is kept beside
-                // it as a hidden file (#899 W7b1, review 1, MEDIUM 1): said
-                // here, the mac's savedWithWhatItHeldKept words, and the
-                // sheet stays open so it is read; Save again closes it, the
-                // same dates changing nothing.
-                if (written.WhatWasKept is { } kept)
-                {
-                    _statusBlock.Text = TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept);
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-                    args.Cancel = true;
-                }
-            }
-            else
-            {
-                _statusBlock.Text = written.RefusedForAnotherChange ?? "Could not save timetable to disk.";
+                _statusBlock.Text = TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept);
                 _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
                 args.Cancel = true;
             }
         }
-        finally
+        else
         {
-            deferral.Complete();
+            _statusBlock.Text = written.RefusedForAnotherChange ?? "Could not save timetable to disk.";
+            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            args.Cancel = true;
         }
     }
 
-    private async Task<bool> ReadDatesAsync()
+    /// <summary>One read at a time: a press while one is under way does nothing, and the buttons are right again when it ends.</summary>
+    private async Task ReadDatesAsync()
     {
+        if (_isReading) return;
+        _isReading = true;
+        try
+        {
+            await ReadWhatIsAskedForAsync();
+        }
+        finally
+        {
+            _isReading = false;
+            RefreshButtons();
+        }
+    }
+
+    private async Task<bool> ReadWhatIsAskedForAsync()
+    {
+        int askedFor = _askedFor;
         _parsedDates = null;   // a read that fails leaves nothing to remember
         _statusBlock.Text = "";
         _orderingPanel.Visibility = Visibility.Collapsed;
@@ -526,8 +550,12 @@ public sealed class SectionScheduleDialog : ContentDialog
                 }
 
                 var csvUri = SectionScheduleSource.CsvUrlForGoogleSheetLink(url);
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                string csv = await http.GetStringAsync(csvUri);
+                // The one wait in a read, so the one time the buttons are seen
+                // greyed; typed text and a file are read before anything else
+                // can be pressed.
+                RefreshButtons();
+                string csv = await SheetsLines(csvUri);
+                if (askedFor != _askedFor) return false;
                 var lines = csv.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
                 outcome = SectionScheduleSource.Read(lines, "Google Sheet", "Google Sheet", _chosenOrdering, _course.Configuration.ClassNoun);
             }
@@ -559,6 +587,10 @@ public sealed class SectionScheduleDialog : ContentDialog
 
             return false;
         }
+        catch (Exception) when (askedFor != _askedFor)
+        {
+            return false;   // about a sheet no longer asked for: nothing to say
+        }
         catch (AssistRefusal refusal)
         {
             _statusBlock.Text = refusal.Message;
@@ -573,11 +605,24 @@ public sealed class SectionScheduleDialog : ContentDialog
         }
     }
 
+    /// <summary>What the shared sheet holds, as Google gives it.</summary>
+    private static async Task<string> SheetsLines(Uri csvUri)
+    {
+#if DEBUG
+        if (SheetAnswersFromForTests is { } answer)
+        {
+            await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(answer));
+            return await File.ReadAllTextAsync(answer);
+        }
+#endif
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        return await http.GetStringAsync(csvUri);
+    }
+
     private async void AnswerOrdering(ColumnOrdering ordering)
     {
         _chosenOrdering = ordering;
         _orderingPanel.Visibility = Visibility.Collapsed;
         await ReadDatesAsync();
-        RefreshButtons();
     }
 }

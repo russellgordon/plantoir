@@ -154,7 +154,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         XCTAssertEqual(
             ScheduleDeploySheet.scheduleFromTheSavedSettings(
                 windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-                cloudflareAccountID: "", runner: launchControl
+                cloudflareAccountID: "", actionKey: ScheduledDeploy.setActionKey, runner: launchControl
             ),
             refusal
         )
@@ -209,7 +209,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         )
         let refusal: String? = ScheduleDeploySheet.scheduleFromTheSavedSettings(
             windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-            cloudflareAccountID: "", runner: FakeLaunchControl()
+            cloudflareAccountID: "", actionKey: ScheduledDeploy.setActionKey, runner: FakeLaunchControl()
         )
         XCTAssertNotNil(refusal)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
@@ -240,7 +240,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         let launchControl: FakeLaunchControl = FakeLaunchControl()
         XCTAssertNil(ScheduleDeploySheet.scheduleFromTheSavedSettings(
             windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-            cloudflareAccountID: "", runner: launchControl
+            cloudflareAccountID: "", actionKey: ScheduledDeploy.setActionKey, runner: launchControl
         ))
         let plistURL: URL = try XCTUnwrap(launchControl.bootstrappedURLs.first)
         let plist: [String: Any] = try XCTUnwrap(

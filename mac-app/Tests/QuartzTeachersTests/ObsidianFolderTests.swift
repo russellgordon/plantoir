@@ -103,6 +103,8 @@ final class ObsidianFolderTests: XCTestCase {
         let doors: [String] = [
             "    private static func open(target: URL, vaultURL: URL) -> ObsidianHandOver {",
             "    static func quitObsidianAndWait() async {",
+            "    static func askObsidianToQuit() {",
+            "    static func waitUntilObsidianHasClosed() async {",
             "    static func reopenVaults(_ vaultPaths: [String]) {",
         ]
         for door in doors {

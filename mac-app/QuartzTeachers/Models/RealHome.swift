@@ -21,13 +21,13 @@ import Foundation
 /// allow-list, because it cannot reach a real folder under the suite — safe
 /// by construction rather than by review.
 ///
-/// **There is no second door for "the real home, even under the suite".**
-/// One was built (an enum of named uses, each allowed only from listed
-/// files) and deleted in review: with every lookup moved to `forFiles`, the
-/// full suite needed none of them to answer the real value, so the door was
-/// empty and could only ever have been called by nothing. If a test ever
-/// genuinely needs one, it is a new function here and a line in the
-/// tripwire, made in a diff somebody reviews.
+/// **One second door, for one caller.** `realHomeForTheRecorder` answers the
+/// real home to `RealWriteRecorder`, which listens there for what a redirected
+/// copy changes (#985). It exists in Debug builds only, and
+/// `RealHomeTripwireTests` fails if anything else calls it. A wider one was
+/// built before (an enum of named uses, each allowed only from listed files)
+/// and deleted in review, because nothing needed it. Another is a new function
+/// here and a line in the tripwire, made in a diff somebody reviews.
 ///
 /// **Three answers, in this order** (`home(isInsideTestBundle:stateDirectory:systemHome:)`):
 /// the hosted unit suite gets a throwaway home keyed on XCTest being loaded
@@ -167,6 +167,14 @@ nonisolated enum RealHome {
     static var accountName: String {
         return NSUserName()
     }
+
+    #if DEBUG
+    /// The real home, for `RealWriteRecorder` alone (#985): it listens there
+    /// for what a redirected copy changes, and opens nothing.
+    static var realHomeForTheRecorder: URL {
+        return systemHome
+    }
+    #endif
 
     /// The system's answer, asked in exactly one line of the product.
     private static var systemHome: URL {

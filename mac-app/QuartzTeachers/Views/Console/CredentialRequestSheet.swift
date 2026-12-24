@@ -68,6 +68,28 @@ struct CredentialRequestSheet: View {
         return typed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// What is wrong with a unit plan's password as it is typed (#922).
+    /// Every other answer is judged by the launcher or the host.
+    var typedProblem: PlanPasswordCheck.Problem? {
+        if request.name != CredentialRequest.unitPlanPassword.name {
+            return nil
+        }
+        return PlanPasswordCheck.problem(in: answer)
+    }
+
+    var canSend: Bool {
+        return !isBusy && CredentialRequestSheet.canSend(answer, for: request)
+    }
+
+    /// Whether an answer may go. An empty one never does, and a unit plan's
+    /// password goes only when it can be used.
+    static func canSend(_ typed: String, for request: CredentialRequest) -> Bool {
+        if request.name == CredentialRequest.unitPlanPassword.name {
+            return PlanPasswordCheck.canBeUsed(typed)
+        }
+        return !answerToSend(typed, for: request).isEmpty
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -106,9 +128,32 @@ struct CredentialRequestSheet: View {
                         // Named by the label printed above it (#1012).
                         .accessibilityLabel(Text(request.fieldLabel))
                         .accessibilityIdentifier("credentialField")
+                        .overlay {
+                            // Marked at once when it cannot be used (#922);
+                            // the words below say why, so the colour is
+                            // never the only sign.
+                            if typedProblem != nil {
+                                RoundedRectangle(cornerRadius: 5)
+                                    .strokeBorder(StatusColour.blocking.color, lineWidth: 2)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .onSubmit {
                             sendAnswer()
                         }
+                    if let typedProblem {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(PlanPasswordCheck.words(for: typedProblem), id: \.self) { (paragraph: String) in
+                                Text(paragraph)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(StatusColour.blocking.style)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("credentialTypedProblem")
+                    }
                 } else {
                     TextField(request.fieldPlaceholder, text: $answer)
                         .borderedTextField()
@@ -158,7 +203,7 @@ struct CredentialRequestSheet: View {
                 Button(confirmTitle) {
                     sendAnswer()
                 }
-                .defaultButton(isEnabled: !tidiedAnswer.isEmpty && !isBusy)
+                .defaultButton(isEnabled: canSend)
                 .accessibilityIdentifier("credentialSendButton")
             }
         }
@@ -184,7 +229,7 @@ struct CredentialRequestSheet: View {
     // MARK: - Functions
 
     func sendAnswer() {
-        if tidiedAnswer.isEmpty || isBusy {
+        if !canSend {
             return
         }
         onSend(tidiedAnswer)

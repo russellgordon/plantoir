@@ -55,10 +55,12 @@ public sealed class ObsidianNeverClosedUnaskedTests
 
     private static string OurAlertWords(string key) => key switch
     {
-        "title" => ObsidianClosingWording.CouldNotOpenTitle,
-        "didNotClose" => ObsidianClosingWording.CouldNotOpenDidNotClose,
-        "notAdded" => ObsidianClosingWording.CouldNotOpenNotAdded,
-        "ok" => ObsidianClosingWording.CouldNotOpenOk,
+        "title" => ObsidianWaitingWording.CouldNotOpenTitle,
+        "message" => ObsidianWaitingWording.CouldNotOpenMessage,
+        "likelyCauseLabel" => ObsidianWaitingWording.LikelyCauseLabel,
+        "likelyCauseValue" => ObsidianWaitingWording.LikelyCauseValue,
+        "cancel" => ObsidianWaitingWording.Cancel,
+        "tryAgain" => ObsidianWaitingWording.TryAgain,
         _ => throw new Xunit.Sdk.XunitException($"obsidianNeverClosedUnasked.couldNotOpen.{key} has no Windows constant"),
     };
 
@@ -97,7 +99,7 @@ public sealed class ObsidianNeverClosedUnaskedTests
         Assert.StartsWith("Close", ObsidianFigureAddOnsWording.Reopen);
     }
 
-    /// <summary>"Could not open {course} in Obsidian" (ruling 2 on #995): one sentence per failure, and OK alone.</summary>
+    /// <summary>"Could not open {course} in Obsidian" (#1008): a sentence, the likely cause on its own line, Try Again and Cancel.</summary>
     [Fact]
     public void TheAlertsWordsAreTheContracts()
     {
@@ -105,18 +107,28 @@ public sealed class ObsidianNeverClosedUnaskedTests
         int read = 0;
         foreach (var (key, value) in alert)
         {
-            if (key == "note") continue;
+            if (key is "note" or "factsRule") continue;
             Assert.True(value!.ToString() == OurAlertWords(key), $"couldNotOpen.{key} differs");
             read++;
         }
-        Assert.Equal(4, read);
-        Assert.Equal(ObsidianClosingWording.Filling(alert["didNotClose"]!.ToString(), "MPM2D"),
-            ObsidianClosingWording.CouldNotOpenText(ObsidianClosingTrail.Outcome.DidNotClose, "MPM2D"));
-        Assert.Equal(ObsidianClosingWording.Filling(alert["notAdded"]!.ToString(), "MPM2D"),
-            ObsidianClosingWording.CouldNotOpenText(ObsidianClosingTrail.Outcome.NotAdded, "MPM2D"));
-        // Only a failure has an alert.
-        foreach (var outcome in new[] { ObsidianClosingTrail.Outcome.Opened, ObsidianClosingTrail.Outcome.Cancelled, ObsidianClosingTrail.Outcome.NotNeeded })
-            Assert.Throws<ArgumentOutOfRangeException>(() => ObsidianClosingWording.CouldNotOpenText(outcome, "MPM2D"));
+        Assert.Equal(6, read);
+        Assert.Equal(ObsidianClosingWording.Filling(alert["message"]!.ToString(), "MPM2D") + "\n\n" + alert["likelyCauseLabel"] + ": " + alert["likelyCauseValue"],
+            ObsidianWaitingWording.CouldNotOpenText("MPM2D"));
+    }
+
+    /// <summary>"Waiting for Obsidian to close" (#1008), and the numbers of what follows it.</summary>
+    [Fact]
+    public void TheWaitsWordsAndNumbersAreTheContracts()
+    {
+        var waiting = Contract["waiting"]!;
+        Assert.Equal(waiting["title"]!.ToString(), ObsidianWaitingWording.WaitingTitle);
+        Assert.Equal(waiting["message"]!.ToString(), ObsidianWaitingWording.WaitingMessage);
+        Assert.Equal(waiting["cancel"]!.ToString(), ObsidianWaitingWording.Cancel);
+        Assert.Equal(waiting["shownAfterSeconds"]!.GetValue<double>(), ObsidianWaitingWording.SecondsBeforeTheSheet);
+        var after = Contract["afterClosing"]!;
+        Assert.Equal(after["tries"]!.GetValue<int>(), ObsidianWaitingWording.Tries);
+        Assert.Equal(after["secondsBetweenTries"]!.GetValue<double>(), ObsidianWaitingWording.SecondsBetweenTries);
+        Assert.Equal(after["reopensWithinSecondsOfCancel"]!.GetValue<double>(), ObsidianWaitingWording.SecondsReopenedAfterCancel);
     }
 
     [Fact]
@@ -143,7 +155,9 @@ public sealed class ObsidianNeverClosedUnaskedTests
         foreach (var (key, value) in Contract["wording"]!.AsObject())
             if (key != "factsRule") words.Add(("wording." + key, value!.ToString()));
         foreach (var (key, value) in Contract["couldNotOpen"]!.AsObject())
-            if (key != "note") words.Add(("couldNotOpen." + key, value!.ToString()));
+            if (key is not ("note" or "factsRule")) words.Add(("couldNotOpen." + key, value!.ToString()));
+        foreach (string key in new[] { "title", "message", "cancel" })
+            words.Add(("waiting." + key, Contract["waiting"]![key]!.ToString()));
         foreach (var (key, text) in words)
             foreach (string word in banned)
                 Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{key} says {word}");
@@ -166,50 +180,90 @@ public sealed class ObsidianNeverClosedUnaskedTests
     // ---- the close itself -------------------------------------------------------
 
     /// <summary>
-    /// After the quit, a still-running Obsidian is never written under and
-    /// never handed anything. Once it is gone, the course is written into its
-    /// list and everything the list marked open opens again, the course left
-    /// for the caller to open last.
+    /// The wait ends on Windows' own signal that each program has ended, one
+    /// started meanwhile included, and never before (#1008). Real programs of
+    /// this test's own, which end when it closes their input.
     /// </summary>
     [Fact]
-    public async Task CloseAndRegisterWritesNothingUnderAnObsidianThatStayed()
+    public async Task TheWaitEndsOnlyWhenEveryProgramHasEnded()
     {
-        string vault = @"C:\w\MPM2D";
-        var registered = new List<string>();
-        var reopened = new List<IReadOnlyList<string>>();
-        int quits = 0;
-        Task<bool> Close(bool stays) => ObsidianClosingRule.CloseAndRegisterAsync(
-            vault,
-            vaultsMarkedOpen: () => new[] { @"C:\w\ICS3U", @"C:\w\Notes", @"C:\w\MPM2D\" },
-            quit: () => { quits++; return Task.CompletedTask; },
-            stillRunning: () => stays,
-            register: registered.Add,
-            reopen: paths => { reopened.Add(paths); return Task.CompletedTask; });
-
-        Assert.False(await Close(stays: true));
-        Assert.Equal(1, quits);
-        Assert.Empty(registered);
-        Assert.Empty(reopened);
-
-        Assert.True(await Close(stays: false));
-        Assert.Equal(new[] { vault }, registered);
-        Assert.Equal(new[] { @"C:\w\ICS3U", @"C:\w\Notes" }, reopened.Single());
+        using var one = Start();
+        using var other = Start();
+        int looks = 0;
+        IReadOnlyList<System.Diagnostics.Process> Look()
+        {
+            looks++;
+            // The other is seen only by the second look, as one started meanwhile is.
+            var seen = looks == 1 ? one : other;
+            return seen.HasExited ? [] : [System.Diagnostics.Process.GetProcessById(seen.Id)];
+        }
+        Task waiting = ProgramsGone.WaitAsync(Look, CancellationToken.None);
+        Assert.False(waiting.IsCompleted);
+        one.StandardInput.Close();
+        await one.WaitForExitAsync();
+        Assert.False(waiting.IsCompleted);
+        other.StandardInput.Close();
+        await waiting;
+        Assert.True(other.HasExited);
     }
 
-    /// <summary>What opens again is read the add-ons' reopen's way: every vault the list marks open while Obsidian runs, never only what has a window.</summary>
+    /// <summary>A program of this test's own, which ends when its input is closed.</summary>
+    private static System.Diagnostics.Process Start() => System.Diagnostics.Process.Start(
+        new System.Diagnostics.ProcessStartInfo("findstr.exe", "x") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+
+    /// <summary>
+    /// Two in ONE look, as Obsidian's are: both are held before either is
+    /// awaited, or the second's number could be another program's by its turn.
+    /// </summary>
     [Fact]
-    public void WhatOpensAgainIsWhatTheListMarksOpen()
+    public async Task EveryProgramOfOneLookIsHeldFromTheLookOn()
     {
-        string body = Body(Code(Path.Combine(AppFolder, "Views", "FolderActions.cs")), "public static Task<bool> CloseObsidianAndRegister(");
-        Assert.Contains("ObsidianFigureAddOnsOffer.VaultsOpen(", body);
-        Assert.Contains("ObsidianClosingRule.CloseAndRegisterAsync(", body);
+        using var one = Start();
+        using var other = Start();
+        System.Diagnostics.Process[] seen = [System.Diagnostics.Process.GetProcessById(one.Id), System.Diagnostics.Process.GetProcessById(other.Id)];
+        int looks = 0;
+        Task waiting = ProgramsGone.WaitAsync(() => looks++ == 0 ? seen : [], CancellationToken.None);
+        // Set by the wait on that program, which takes its handle.
+        Assert.True(seen[0].EnableRaisingEvents, "the first is not waited on");
+        Assert.True(seen[1].EnableRaisingEvents, "the second is not waited on until the first has ended");
+        other.StandardInput.Close();
+        await other.WaitForExitAsync();
+        Assert.False(waiting.IsCompleted);
+        one.StandardInput.Close();
+        await waiting;
+        Assert.True(one.HasExited);
+    }
+
+    /// <summary>Stopping the wait ends it, with the program left running.</summary>
+    [Fact]
+    public async Task StoppingTheWaitEndsIt()
+    {
+        using var stop = new CancellationTokenSource();
+        Task waiting = ProgramsGone.WaitAsync(() => new[] { System.Diagnostics.Process.GetCurrentProcess() }, stop.Token);
+        Assert.False(waiting.IsCompleted);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    /// <summary>The app hands the wait every Obsidian process, and opens no link for a course that was not added.</summary>
+    [Fact]
+    public void TheAppWaitsForTheProcessesAndHandsOverNoLinkForACourseNotAdded()
+    {
+        Assert.Contains("ProgramsGone.WaitAsync(InThisSession, stop)", Code(Path.Combine(AppFolder, "Views", "ObsidianProcesses.cs")));
+        Assert.DoesNotContain(".Kill(", Code(Path.Combine(AppFolder, "Views", "ObsidianProcesses.cs")));
+        string open = Body(Code(Path.Combine(AppFolder, "Views", "FolderActions.cs")), "public static Task<Plantoir.Core.Models.ObsidianHandOver> OpenInObsidian(");
+        int refused = open.IndexOf("if (!RegisterWithDefaults(vaultPath, bundledDefaultsPath))", StringComparison.Ordinal);
+        int notAdded = open.IndexOf("ObsidianHandOver.NotAdded", StringComparison.Ordinal);
+        Assert.True(refused > 0 && notAdded > refused && open.LastIndexOf("OpenUri(uri)", StringComparison.Ordinal) > notAdded);
+        // Every other close forgets a cancelled wait, whose reopening it would double.
+        Assert.Contains("ObsidianWait.ForgetTheCancelledOne()", Body(Code(Path.Combine(AppFolder, "Views", "FolderActions.cs")), "public static Task<bool> QuitObsidianAndWait("));
     }
 
     // ---- nothing else can close it ----------------------------------------------
 
     /// <summary>
     /// The only code that closes Obsidian is the answer to a question that
-    /// says so: the closing question's (<c>FolderActions.CloseObsidianAndRegister</c>,
+    /// says so: the closing question's (<c>FolderActions.AskObsidianToQuit</c>,
     /// through the world), the add-ons offer's and the reopen question's
     /// (<c>ReopenWithAddOnsAsync</c>, through the world's <c>QuitAndWaitAsync</c>),
     /// and the rename's (Close Obsidian and Rename). Until #1003
@@ -219,28 +273,28 @@ public sealed class ObsidianNeverClosedUnaskedTests
     public void OnlyAnAnswerClosesObsidian()
     {
         var quits = Count(AppFolder, "QuitObsidianAndWait(");
-        // FolderActions: the definition and CloseObsidianAndRegister's quit.
+        // FolderActions: the definition.
         // ObsidianWorld: QuitAndWaitAsync. SidebarPane: the rename's answer.
         // MainWindow.EditMenu: Edit > Undo or Redo's answer, called only by
         // UndoObsidianHold.ClosingObsidianAsync after the yes (#949 E1e).
         // SidebarPane's second: Remove Course's answer (Close Obsidian and
         // Remove), called only by RemoveCourseObsidianQuestion after the yes (#949 E3f).
-        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 2, ["MainWindow.EditMenu.cs"] = 1, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 2 }, quits);
+        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 1, ["MainWindow.EditMenu.cs"] = 1, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 2 }, quits);
         Assert.Equal(new Dictionary<string, int> { ["ObsidianProcesses.cs"] = 1 }, Count(AppFolder, "CloseMainWindow("));
-        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 1, ["ObsidianWorld.cs"] = 1 }, Count(AppFolder, "CloseObsidianAndRegister("));
+        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 1, ["ObsidianWorld.cs"] = 1 }, Count(AppFolder, "AskObsidianToQuit("));
 
-        string open = Body(Code(Path.Combine(AppFolder, "Views", "FolderActions.cs")), "public static Task<bool> OpenInObsidian(");
+        string open = Body(Code(Path.Combine(AppFolder, "Views", "FolderActions.cs")), "public static Task<Plantoir.Core.Models.ObsidianHandOver> OpenInObsidian(");
         Assert.DoesNotContain("QuitObsidianAndWait", open);
-        Assert.DoesNotContain("CloseObsidianAndRegister", open);
+        Assert.DoesNotContain("AskObsidianToQuit", open);
 
         // In the route, the world is closed from two places only, each an answer.
         string route = Code(Path.Combine(CoreFolder, "Models", "ObsidianOpenRoute.cs"));
         Assert.Equal(1, Occurrences(route, "_world.QuitAndWaitAsync("));
         Assert.Contains("_world.QuitAndWaitAsync(", Body(route, "private async Task ReopenWithAddOnsAsync("));
-        Assert.Equal(1, Occurrences(route, "_world.CloseAndRegisterAsync("));
+        Assert.Equal(1, Occurrences(route, "_world.AskToQuit("));
         string asking = Body(route, "private async Task AskClosingAsync(");
-        Assert.Contains("_world.CloseAndRegisterAsync(", asking);
-        Assert.True(asking.IndexOf("_world.AskClosingAsync(", StringComparison.Ordinal) < asking.IndexOf("_world.CloseAndRegisterAsync(", StringComparison.Ordinal),
+        Assert.Contains("_world.AskToQuit(", asking);
+        Assert.True(asking.IndexOf("_world.AskClosingAsync(", StringComparison.Ordinal) < asking.IndexOf("_world.AskToQuit(", StringComparison.Ordinal),
             "the close comes after the question");
     }
 

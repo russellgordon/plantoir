@@ -72,6 +72,8 @@ public static class SubjectMenuRules
         /// <summary>Section ▸ Stop Showing Deployed Folder (#889, the mac's #850): live while this app shows the section's deployed folder.</summary>
         StopShowingDeployedFolder,
         ScheduleDeploy,
+        /// <summary>Section ▸ Change Deploy Time… (#525): the Schedule Deploy dialog, already holding the time that was set. Live only while a deploy is scheduled.</summary>
+        ChangeDeployTime,
         CancelScheduledDeploy,
         GetReadyForTheStartOfTheYear,
         PublishPagesLinksLeadTo,
@@ -159,6 +161,15 @@ public static class SubjectMenuRules
         public bool CanGoBack { get; init; }
         public bool CanGoForward { get; init; }
     }
+
+    /// <summary>
+    /// Whether Get Ready for the Start of the Year… and Publish Pages That
+    /// Links Lead To… wait: ONE rule, asked by the menu bar and by Review… on
+    /// the section's page (<see cref="CourseActivity.TheHiddenPagesListWaits"/>,
+    /// #991, <c>linksChecklist.offeredWhen.onDemand</c>), so two ways to one
+    /// list cannot disagree. The mac's <c>startOfYearGroupWaits</c>.
+    /// </summary>
+    public static bool StartOfYearGroupWaits(Situation situation) => situation.Deploying || situation.FolderRenameUnderWay;
 
     /// <summary>
     /// #949 E2b (the mac's u7-12b): <paramref name="situation"/> with an Undo
@@ -262,14 +273,18 @@ public static class SubjectMenuRules
             // otherwise. Stop writes nothing, so nothing holds it back.
             if (situation.PreviewIsShowing || situation.DeployedFolderReady) enabled.Add(Item.OpenInBrowser);
             if (situation.DeployedFolderShown) enabled.Add(Item.StopShowingDeployedFolder);
-            // Neither on a course kept for reference: nothing deploys from one,
+            // None of the three on a course kept for reference: nothing deploys from one,
             // and the menu bar may not disagree with its row (the mac's ruling
             // on #457's implementation review).
             if (isLive && !situation.HasSchedule) enabled.Add(Item.ScheduleDeploy);
-            if (isLive && situation.HasSchedule) enabled.Add(Item.CancelScheduledDeploy);
+            if (isLive && situation.HasSchedule)
+            {
+                enabled.Add(Item.ChangeDeployTime);
+                enabled.Add(Item.CancelScheduledDeploy);
+            }
             // Get Ready and the links checklist wait for a deploy
             // and for a Rename folder of the course (#1067).
-            if (isLive && !situation.Deploying && !situation.FolderRenameUnderWay)
+            if (isLive && !StartOfYearGroupWaits(situation))
             {
                 enabled.Add(Item.GetReadyForTheStartOfTheYear);
                 if (situation.HasLinksOffer) enabled.Add(Item.PublishPagesLinksLeadTo);

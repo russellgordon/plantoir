@@ -129,7 +129,6 @@ public sealed class SectionDeployRunSourceTests
         Assert.Contains("internal bool IsBusy => _previewRunner.IsRunning || DeployIsUnderWay;", view);
         Assert.Contains("internal bool IsDeploying => DeployIsUnderWay;", view);
         Assert.Contains("SectionDeployRun.UnderWay(_deployRun, _folderThisSectionRegisteredIn, _course.Code, _sectionNumber)", view);
-        Assert.Contains("if (_previewRunner.IsRunning || DeployIsUnderWay) return;", Body(view, "    private void OfferTheLinksChecklistIfWaiting("));
         // The Endings handler redraws: the runner's IsRunning=false arrives before the publish ends.
         string handler = Body(view, "    private void OnDeployRunChanged(");
         Assert.Contains("RefreshChrome();", handler);

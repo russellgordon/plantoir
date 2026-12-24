@@ -1710,6 +1710,11 @@ public sealed partial class AssistWorkspace
         }
 
         using var claim = ClaimTheBuildOrDecline(course, section, "an assistant's deploy", asker);
+        // And the publish lease beside it for the whole deploy, as the section
+        // page and a deploy set for later hold it (file-formats.json ->
+        // workLease.kinds.publish): how Plantoir's windows know this build is a
+        // deploy, and grey what waits for one (#991).
+        using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing);
 
         // Built first only when something asks for it (#799, Russell's ruling
         // on #768: every way of deploying reuses the last build when nothing

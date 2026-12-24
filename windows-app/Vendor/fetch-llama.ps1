@@ -31,11 +31,20 @@ $ArchiveSha256 = "8e03436cf1b52fb858fcf2985f02d8b8af07b914595777725804353391c14b
 
 $VendorDir = $PSScriptRoot
 $Destination = Join-Path $VendorDir "llama"
+# Filled and checked beside it first, then put in its place with one move, so a
+# copy that stops part way never leaves a partial engine there (#779's review).
+$Incoming = Join-Path $VendorDir "llama-incoming"
 
+# A copy already here is checked file by file against the pinned archive's
+# contents (#779); one that differs is fetched again and replaced whole.
+. (Join-Path $PSScriptRoot "llama-files.ps1")
 if (Test-Path (Join-Path $Destination "llama-server.exe")) {
-    Write-Host "[OK] llama.cpp $Build is already in place ($Destination)." -ForegroundColor Green
-    Write-Host "     Delete that folder and re-run to fetch it again."
-    exit 0
+    $differences = Get-AssistantEngineDifferences $Destination
+    if ($differences.Count -eq 0) {
+        Write-Host "[OK] llama.cpp $Build is already in place ($Destination), $($AssistantEngineContents.Count) files checked." -ForegroundColor Green
+        exit 0
+    }
+    Write-Host "The llama.cpp in $Destination is not the pinned ${Build}: $($differences -join '; '). Fetching it again." -ForegroundColor Yellow
 }
 
 $TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("llama-fetch-" + [System.Guid]::NewGuid().ToString("N"))
@@ -69,18 +78,24 @@ try {
     }
 
     $SourceDir = $ServerExe.DirectoryName
-    if (-not (Test-Path $Destination)) {
-        New-Item -ItemType Directory -Path $Destination -Force | Out-Null
+    if (Test-Path -LiteralPath $Incoming) {
+        Remove-Item -LiteralPath $Incoming -Recurse -Force
     }
+    New-Item -ItemType Directory -Path $Incoming -Force | Out-Null
 
     # Copy all binaries and DLLs from the archive directory
     Get-ChildItem -Path "$SourceDir\*" -Include *.exe, *.dll -File | ForEach-Object {
-        Copy-Item -Path $_.FullName -Destination $Destination -Force
+        Copy-Item -Path $_.FullName -Destination $Incoming -Force
     }
 
-    if (-not (Test-Path (Join-Path $Destination "llama-server.exe"))) {
-        throw "Failed to copy llama-server.exe to $Destination"
+    $differences = Get-AssistantEngineDifferences $Incoming
+    if ($differences.Count -gt 0) {
+        throw "What was unpacked is not the pinned ${Build}: $($differences -join '; '). Nothing was installed."
     }
+    if (Test-Path -LiteralPath $Destination) {
+        Remove-Item -LiteralPath $Destination -Recurse -Force
+    }
+    Move-Item -LiteralPath $Incoming -Destination $Destination
 
     $sizeMb = ((Get-ChildItem -Path $Destination -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB)
     Write-Host ("[OK] llama.cpp {0} installed into {1} ({2:N1} MB)." -f $Build, $Destination, $sizeMb) -ForegroundColor Green
@@ -88,5 +103,8 @@ try {
 finally {
     if (Test-Path $TempDir) {
         Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $Incoming) {
+        Remove-Item -LiteralPath $Incoming -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

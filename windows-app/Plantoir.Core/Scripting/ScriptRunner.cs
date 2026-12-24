@@ -22,7 +22,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     private Thread? _readerThread;
     private Thread? _exitThread;
     // Which run is current (#1016 review): bumped by every start, and carried
-    // by each finish the reader and exit watcher post, so a finish that
+    // by each finish posted, so a finish that
     // arrives after the next run has started (a build's late second finish
     // landing on its deploy leg) finishes nothing.
     private int _runNumber;
@@ -370,8 +370,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             // Wide, so a long machine line is not split on its way (#662).
             _process = ConPtyProcess.Start(commandLine.ToString(), workingDirectory,
-                                           columns: ConPtyProcess.LauncherColumns,
-                                           extraEnvironment: extraEnvironment);
+                                           ConPtyProcess.LauncherColumns, rows: 30,
+                                           extraEnvironment, KeepsTheOutputPipeOpenForTests);
         }
         catch (Exception error)
         {
@@ -402,7 +402,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         NotifyRunState();
 
         var process = _process;
-        var readerThread = new Thread(() => ReadLoop(process, thisRun)) { IsBackground = true };
+        var reading = new OutputReading();
+        var readerThread = new Thread(() => ReadLoop(process, thisRun, reading)) { IsBackground = true };
         _readerThread = readerThread;
         readerThread.Start();
 
@@ -410,39 +411,135 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // NOT reliably closed when the child exits — WSL leaves a background
         // process holding it open — so waiting on end-of-stream alone can hang
         // forever and the "Done" state would never appear. When the process
-        // exits we close the pseudo console (unblocking the reader) and finish.
-        _exitThread = new Thread(() => ExitWatch(process, readerThread, thisRun)) { IsBackground = true };
+        // exits we close the pseudo console: what it still holds is passed on
+        // and the reader comes to the end of the stream, and the reader
+        // finishes the run (#1100), so the last line is never lost. On
+        // Windows 11 24H2 and later the close returns at once, and the end of
+        // the stream comes only when every program on that console has gone;
+        // each is told to close. ExitWatch has the one last resort, for a
+        // stream whose end never comes.
+        _exitThread = new Thread(() => ExitWatch(process, thisRun, reading)) { IsBackground = true };
         _exitThread.Start();
     }
 
-    private void ReadLoop(ConPtyProcess process, int runNumber)
+    /// <summary>
+    /// Where a run's reader is, as its exit watcher sees it (#1100): waiting at
+    /// the pipe with nothing there, or busy with what it has read. Written by
+    /// the reader's thread and read by the watcher's.
+    /// </summary>
+    private sealed class OutputReading
+    {
+        private int _reads;
+        private int _isWaiting;
+
+        /// <summary>Set once the reader has come to the end of the stream.</summary>
+        internal readonly ManualResetEventSlim Ended = new();
+
+        /// <summary>How many reads have begun.</summary>
+        internal int Reads => Volatile.Read(ref _reads);
+
+        /// <summary>Whether the reader is at the pipe now, waiting for something to be there.</summary>
+        internal bool IsWaiting => Volatile.Read(ref _isWaiting) == 1;
+
+        internal void GoesToThePipe()
+        {
+            Interlocked.Increment(ref _reads);
+            Volatile.Write(ref _isWaiting, 1);
+        }
+
+        internal void HasWhatItWaitedFor() => Volatile.Write(ref _isWaiting, 0);
+    }
+
+    private void ReadLoop(ConPtyProcess process, int runNumber, OutputReading reading)
     {
         var decoder = Encoding.UTF8.GetDecoder();
         var buffer = new byte[8192];
         var chars = new char[16384];
         while (true)
         {
+            BeforeEachOutputReadForTests?.Invoke();
+            reading.GoesToThePipe();
             int count = process.ReadOutput(buffer);
+            reading.HasWhatItWaitedFor();
             if (count <= 0) break;
             int charCount = decoder.GetChars(buffer, 0, count, chars, 0);
             BufferOutput(new string(chars, 0, charCount));
         }
-        // End of stream (the console closed on its own — the common case).
+        // End of stream: everything the script said has been read, so the run
+        // may finish. Every run that can be read to its end finishes here.
+        reading.Ended.Set();
         process.WaitForExit(10_000);
         int exitCode = process.ExitCode ?? -1;
         Post(() => FinishRunNumber(runNumber, exitCode));
     }
 
-    private void ExitWatch(ConPtyProcess process, Thread readerThread, int runNumber)
+    private void ExitWatch(ConPtyProcess process, int runNumber, OutputReading reading)
     {
         process.WaitForExit(-1);          // block until the child actually exits
         int exitCode = process.ExitCode ?? -1;
-        process.ClosePty();               // unblock the reader so it drains and ends
-        // THIS run's reader, not the field: by now the field may hold the
-        // next run's.
-        readerThread.Join(3000);          // let the final output flush through first
-        Post(() => FinishRunNumber(runNumber, exitCode));
+        process.ClosePty();               // the reader reads what is left, then its end of stream finishes the run
+        if (!TheOutputStaysOpenWithNothingInIt(runNumber, reading)) return;
+        Post(() =>
+        {
+            _outputWasHeldOpen = Volatile.Read(ref _unfinishedRun) == runNumber;
+            FinishRunNumber(runNumber, exitCode);
+        });
     }
+
+    /// <summary>
+    /// The last resort (#1100's review): the script has gone and its console is
+    /// closed, but the output pipe never ends, because some other program holds
+    /// its writing end. One can by accident: Windows makes a copy of that end
+    /// that new programs take with them, for the moment the console is being
+    /// made. Without this the run would show as running for as long as that
+    /// program lives, and Cancel could not end it.
+    ///
+    /// <para>True only when the reader has been waiting at an empty pipe for
+    /// <see cref="QuietSecondsBeforeTheLastResort"/> looks in a row, a second
+    /// apart (five once the teacher has asked it to stop): each thing read
+    /// starts the count again, and a reader that is merely slow is not waiting
+    /// at the pipe, so what the script said last is never left unread. Nothing
+    /// tells Plantoir that another program holds the pipe, so there is no event
+    /// to wait for; looks are counted, not the clock, so a computer that slept
+    /// has not been quiet. False once the run has finished in any other way.</para>
+    /// </summary>
+    private bool TheOutputStaysOpenWithNothingInIt(int runNumber, OutputReading reading)
+    {
+        int quietLooks = 0;
+        int readsSeen = reading.Reads;
+        while (!reading.Ended.Wait(TimeSpan.FromSeconds(1)))
+        {
+            if (Volatile.Read(ref _unfinishedRun) != runNumber) return false;
+            int reads = reading.Reads;
+            if (reading.IsWaiting && reads == readsSeen) quietLooks++;
+            else quietLooks = 0;
+            readsSeen = reads;
+            bool wasAskedToStop = WasStoppedByUser || WasCancelled;
+            int enough = wasAskedToStop
+                ? Math.Min(QuietSecondsOnceAskedToStop, QuietSecondsBeforeTheLastResort)
+                : QuietSecondsBeforeTheLastResort;
+            if (quietLooks >= enough) return true;
+        }
+        return false;
+    }
+
+    /// <summary>How long an ended script's output stays quiet and open before the run finishes without its end (#1100).</summary>
+    internal int QuietSecondsBeforeTheLastResort { get; init; } = 30;
+
+    /// <summary>The same once the teacher has pressed Cancel or Stop.</summary>
+    private const int QuietSecondsOnceAskedToStop = 5;
+
+    /// <summary>Whether the run now finishing ended by the last resort: its trail line says so.</summary>
+    private bool _outputWasHeldOpen;
+
+    /// <summary>#1100: a test keeps the output pipe's writing end open, as a program that inherited it does.</summary>
+    internal bool KeepsTheOutputPipeOpenForTests { get; init; }
+
+    /// <summary>The current run's process, for a test to wait on.</summary>
+    internal ConPtyProcess? ProcessForTests => _process;
+
+    /// <summary>#1100: a test holds the reader back here, as a busy computer can.</summary>
+    internal Action? BeforeEachOutputReadForTests { get; set; }
 
     /// <summary>Makes the next run the current one and returns its number.</summary>
     private int BeginRunNumber()
@@ -462,8 +559,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>
     /// Finishes run <paramref name="runNumber"/> if it is still the current
     /// run, and does nothing if another has started since (#1016 review):
-    /// both the reader and the exit watcher post a finish, and the second
-    /// can arrive after a deploy leg has started on this runner. Without the
+    /// the reader's finish of a run already force-finished
+    /// (<see cref="WaitUntilFinishedOrKill"/>) can arrive after a deploy leg
+    /// has started on this runner. Without the
     /// check it finished the deploy with the build's exit code, disposed the
     /// deploy's process and let its leg report success.
     /// </summary>
@@ -642,7 +740,15 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         onCleanup?.Invoke();
         int cancelledRun = CurrentRunNumber;
         ConPtyProcess? cancelledProcess = _process;
-        SendRaw("\x03");
+        try
+        {
+            SendRaw("\x03");
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or ObjectDisposedException)
+        {
+            // The script and its console have gone already: there is nobody to
+            // interrupt, and ExitWatch ends the run (#1100).
+        }
         return Task.Delay(ControlCGrace).ContinueWith(_ =>
         {
             if (TheFallbackStillOwnsTheRun(cancelledRun))
@@ -715,8 +821,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private void FinishRun(int runNumber, int exitCode)
     {
-        // Either the reader (EOF) or the exit watcher can get here first;
-        // only the first one finishes, and only while its run is current.
+        // The reader (end of stream) or a bounded wait's force-finish can get
+        // here first; only the first one finishes, and only while its run is current.
         if (runNumber == 0 || Interlocked.CompareExchange(ref _unfinishedRun, 0, runNumber) != runNumber) return;
         _promptCheck?.Cancel();
         if (IsAwaitingInput) { IsAwaitingInput = false; Notify(nameof(IsAwaitingInput)); }
@@ -796,8 +902,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
                 ? $" after {Math.Max(1, (int)elapsed.TotalSeconds)}s"
                 : $" after {(int)elapsed.TotalMinutes}m {elapsed.Seconds}s";
         }
+        string heldOpen = _outputWasHeldOpen ? " (another program still held its output open)" : "";
+        _outputWasHeldOpen = false;
         ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
-            $"finished {_launchedScriptName} — {outcome}{duration}");
+            $"finished {_launchedScriptName} — {outcome}{duration}{heldOpen}");
         SaveRunTranscript(outcome + duration);
     }
 
@@ -968,8 +1076,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         var read = BuildMachineLines.Record(line);
         if (read.Problems is { } problems)
         {
-            // #734: mid-build, before Quartz (the #153 timing), so the alert
-            // keeps the moment the folder-problem dialog had. Raised for the
+            // #734: mid-build, before Quartz (the #153 timing), so the line
+            // in the band shows while the build still runs (#991). Raised for the
             // whole app too, so the sidebar and a view whose own runner this
             // is not (a deploy that outlived its view, the in-app assistant's
             // build) read the record again.
@@ -982,6 +1090,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             LinksChecklistMarker = offered;
             Notify(nameof(LinksChecklistMarker));
+            // #991: the band on every window showing the section reads the offer
+            // again, whichever run in this app built it.
+            Plantoir.Core.Models.SectionProblems.NoteLinksMarker(offered);
             return;
         }
         if (read.Finding is not { } finding) return;

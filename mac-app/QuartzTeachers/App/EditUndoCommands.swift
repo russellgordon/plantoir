@@ -296,9 +296,9 @@ final class EditUndoCommandsModel {
     /// of u7-15, LOW 1).
     @ObservationIgnored let windowChosenIn: @MainActor () -> WorkspaceModel?
 
-    /// After a deploy's step moved: its course AND section shown, so the
-    /// section's title (" — Edited" or not) is the visible result (#1071
-    /// D4a; Apple's "Show the results of an undo or redo").
+    /// After a step whose result is on the section's page moved: its course
+    /// AND section shown (`itsResultIsOnTheSectionsPage`; Apple's "Show the
+    /// results of an undo or redo").
     @ObservationIgnored let showSection: @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void
 
     /// After Undo took back a Roll Over whose new website was deployed
@@ -390,6 +390,14 @@ final class EditUndoCommandsModel {
     }
 
     // MARK: - Functions
+
+    /// Whether what a step changed is seen on its section's page: a deploy's
+    /// " — Edited" (#1071 D4a), and the line the band's Dismiss took away
+    /// (#991). Every other step shows its course.
+    static func itsResultIsOnTheSectionsPage(_ actionKey: String?) -> Bool {
+        return actionKey == UndoDeployOffer.deployActionKey
+            || actionKey == LinksChecklistAnswered.dismissActionKey
+    }
 
     /// The app's model.
     static func forTheApp() -> EditUndoCommandsModel {
@@ -798,9 +806,10 @@ final class EditUndoCommandsModel {
             if judged.course != nil {
                 course = judged.courseAfterTheMove
             }
-            if judged.actionKey == UndoDeployOffer.deployActionKey, let course, let section = judged.section {
+            if EditUndoCommandsModel.itsResultIsOnTheSectionsPage(judged.actionKey), let course, let section = judged.section {
                 // A deploy's result is its section, whose title shows
-                // " — Edited" again (#1071 D4a).
+                // " — Edited" again (#1071 D4a); a Dismiss's is the line on
+                // that page (#991).
                 showSection(course, section, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
             } else {
                 showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)

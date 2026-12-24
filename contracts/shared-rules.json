@@ -1145,7 +1145,7 @@
       },
       {
         "event": "offered to publish pages that links lead to",
-        "carries": "the course and section; how many pages in each group (used by a class students can see, linked from other pages, classes); how many are listed under another page (#385); and how many would be published as offered - rows SHOWN ticked: rows that GO and, since #398, rows a ticked class brings (none at opening, since no class starts ticked), so a row under a row that is not going does not count although its own tick is on (#385); the occasion: after a preview, after deploying, on opening after a deploy Plantoir did not watch (scheduled, the assistant, outside), or from the menu. Never a page's name.",
+        "carries": "the course and section; how many pages in each group (used by a class students can see, linked from other pages, classes); how many are listed under another page (#385); and how many would be published as offered - rows SHOWN ticked: rows that GO and, since #398, rows a ticked class brings (none at opening, since no class starts ticked), so a row under a row that is not going does not count although its own tick is on (#385); the occasion: from the band, or from the menu (nothing else opens the list since #991). Never a page's name.",
         "line": "{course}/{section} · offered to publish pages that links lead to {occasion} — {N} used by a class, {N} linked from other pages, {N} classes; {N} listed under another page; {N} ticked",
         "why": "Added with #379. #333's alert was shown and nobody could tell afterwards whether it had been seen; 'why did it ask me to publish 40 pages?' is answered by the occasion and the counts. #385 changed what 'ticked' counts: 'why did it only publish 3 when 5 were ticked?' is answered by the line."
       },
@@ -1157,8 +1157,8 @@
       },
       {
         "event": "left pages hidden that links lead to",
-        "carries": "the course and section; whether it was Not Now or Publish with some unticked; how many pages were left hidden - EVERY page left hidden, of both kinds - and, in brackets, how many of those were left only because the page they come under was left (#385; 0 for Not Now, where the press itself leaves every row). Written when that total is above 0.",
-        "line": "{course}/{section} · left pages hidden that links lead to — {Not Now|some unticked}, {N pages} left hidden ({N} with the page they come under)",
+        "carries": "the course and section; whether it was the band's Dismiss, the list's Not Now, or Publish with some unticked; how many pages were left hidden - EVERY page left hidden, of both kinds - and, in brackets, how many of those were left only because the page they come under was left (#385; 0 for Dismiss and Not Now, where the press itself leaves every row). Written when that total is above 0.",
+        "line": "{course}/{section} · left pages hidden that links lead to — {Dismiss|Not Now|some unticked}, {N pages} left hidden ({N} with the page they come under)",
         "why": "Added with #379. When a student reports a dead link, the trail shows that the teacher was offered it and chose."
       },
       {
@@ -1277,9 +1277,9 @@
       },
       {
         "event": "asked to close Obsidian to open a course",
-        "carries": "the course's code and what the answer to obsidianNeverClosedUnasked's question came to: opened after closing Obsidian, Cancel, nothing to close by then, Obsidian did not close, or it closed and the course could not be added to its list. The exact words are obsidianNeverClosedUnasked.trail.",
+        "carries": "the course's code and what the answer to obsidianNeverClosedUnasked's question came to: opened after closing Obsidian, Cancel, nothing to close by then, Obsidian did not close before Cancel (and, if it closed within a minute of that, that Plantoir opened it again), or it was closed and the course could not be added to its list (also written when Obsidian was not running at the press, #1008). The exact words are obsidianNeverClosedUnasked.trail.",
         "line": "MPM2D · closed Obsidian to add the course to its list, and opened it",
-        "why": "#995. Plantoir closes the teacher's Obsidian here, on their click; and the two failures show nothing on screen, so this line is their only record."
+        "why": "#995. Plantoir closes the teacher's Obsidian here, on their click, and opens it again; 'Obsidian closed and came back by itself' is answered by this line."
       },
       {
         "event": "Swift got ready on this computer",
@@ -1341,10 +1341,10 @@
       },
       {
         "event": "problems changed",
-        "carries": "the course and section, whether a preview or a deploy found it, how many problems were new and how many gone, and the KINDS of each (sectionProblems.kinds' names) - never a page, which is the teacher's own name; and, as a second line of the same event, which answer the teacher gave the alert (Show, the repair, or Not Now)",
+        "carries": "the course and section, whether a preview or a deploy found it, how many problems were new and how many gone, and the KINDS of each (sectionProblems.kinds' names) - never a page, which is the teacher's own name; and, as a second line of the same event, which answer the teacher gave the band's line (Show or Dismiss)",
         "line": "{course}/{section} · the {occasion} found {new} new and {gone} fewer problems (new: {kinds}; gone: {kinds})",
-        "answerLine": "{course}/{section} · answered the alert about new problems: {answer}",
-        "why": "#717. The Problems tab and its marker show what the last build found; nothing shows when a problem first appeared, or that one a teacher swears they fixed came back. Written once per alertKey (sectionProblems.alert), by the app when it first reads a record whose set changed - a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered beside the answers, so a relaunch does not write it again. No line for a tick or for opening the tab: neither changes anything."
+        "answerLine": "{course}/{section} · answered the line about new problems: {answer}",
+        "why": "#717. The Problems tab and its marker show what the last build found; nothing shows when a problem first appeared, or that one a teacher swears they fixed came back. Written once per alertKey (sectionProblems.band), by the app when it first reads a record whose set changed - a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered beside the answers, so a relaunch does not write it again. No line for a tick or for opening the tab: neither changes anything."
       },
       {
         "event": "asked an assistant to fix problems",
@@ -7901,7 +7901,7 @@
         "fixable": false,
         "fill": "{page} is the hidden page's place in the course folder without .md, {count} how many links, {from} and {to} the two ends of one link. `sentence` when there is one link and `sentenceForSeveral` otherwise; `detail` names at most ten links, each through `linkLine`, joined with \", \", then `andMore` with the number left over. Every value is filled in ONE pass, so a page a teacher named \"{course} notes\" is named as it is. ONE finding per section build, never one per link: both apps key a finding on name, course and section, so two per-link findings would collide (#246).",
         "rule": "After the merge and after the How I Teach sweep, every page students can see (not held back by its settings) has its links read - wikilinks and embeds, and Markdown-style links in either shape (followingLinks.markdownStyleLinks), all through the code and comment mask (readingALink.whatIsCode, whatIsAComment). A link is resolved by its path first, then by its name; it is listed when it resolves to a page (.md) that is hidden, and, when a name belongs to several pages, only when EVERY one of them is hidden. Not listed: links from hidden pages, links to pages that do not exist, pictures and files, and the How I Teach page (removed rather than hidden, so a link to it resolves to nothing). Each (from, to) pair once, in page order.",
-        "why": "#333, the director's ruling: a class published by its own flag - in Obsidian, by the assistant, or by #96's Get Ready - can link to pages that are still hidden, and students who follow the link find nothing. The build is the one place that sees every publish (the flag flipped by hand, scheduled deploys, the MCP), so it warns there. Since #379 the warning is also an OFFER: the build writes which hidden pages publishing would bring back to life, and the section window shows them as a checklist (linksChecklist) instead of listing the finding in the alert - the alert remains the fallback for a course kept for reference or a folder whose builder has not yet written an offer. Measured 2026-09-26 on every payload as installed: 0 links from a visible page into a hidden one across all 39, so a new course is not nagged. An emulation of #96's rule (not its code) flipping SNC1W's second class visible lists Unit 1, Day 2 -> What Counts as Evidence, and a section front page that embeds the newest class lists it once that class is hidden by hand. Not repairable: see repair.neverOffered. The trail line is the family's existing 'found a problem with this course's folders' - a stretch of the word for links, as it already is for pageSettingsUnreadable."
+        "why": "#333, the director's ruling: a class published by its own flag - in Obsidian, by the assistant, or by #96's Get Ready - can link to pages that are still hidden, and students who follow the link find nothing. The build is the one place that sees every publish (the flag flipped by hand, scheduled deploys, the MCP), so it warns there. Since #379 the warning is also an OFFER: the build writes which hidden pages publishing would bring back to life, and the section window says so in a line whose Review… opens them as a checklist (linksChecklist). With no offer, as for a course kept for reference, the finding is a row on the Problems tab alone (linksChecklist.fallbackWithNoOffer). Measured 2026-09-26 on every payload as installed: 0 links from a visible page into a hidden one across all 39, so a new course is not nagged. An emulation of #96's rule (not its code) flipping SNC1W's second class visible lists Unit 1, Day 2 -> What Counts as Evidence, and a section front page that embeds the newest class lists it once that class is hidden by hand. Not repairable: see repair.neverOffered. The trail line is the family's existing 'found a problem with this course's folders' - a stretch of the word for links, as it already is for pageSettingsUnreadable."
       },
       {
         "name": "printPdfNotFound",
@@ -8696,8 +8696,8 @@
     "note": "#379, Russell 2026-09-29 (issue comment 'Decisions', which wins over the body), with the director's rulings on the plan and its review. Links on pages students can see that lead to hidden pages used to produce an alert nobody could act on (#333: a count, ten pairs run together, 'and 1 more', OK). The build now works out which hidden pages publishing would bring back to life and offers them as a CHECKLIST in the section window; the teacher ticks and presses Publish.",
     "rule": "The build writes the offer (file-formats.json -> linksChecklistOffer) after the class and curriculum date passes, on EVERY build of a section, by the rule in class-planning.json -> datingPagesAClassBrings.fromTheLinksChecklist. The app reads it, re-reads every row with its own reader, and shows the checklist; on Publish it makes the ticked pages visible and writes the dates the offer gave, through the same writer the assistant's publish uses (one plan for the whole press, one write per page).",
     "groups": {
-      "fromAClass": "Used by a class students can see: hidden pages within two steps of a visible, dated class.",
-      "notReachedByAClass": "Linked from other pages students can see: every other hidden page a visible or offered page links to, closed transitively, stopping at class pages. One sheet covers every dead link (Russell's decision 2). A row reached only through another offered row is listed UNDER that row, in that row's group, rather than here (followingARow, #385).",
+      "fromAClass": "Used by a class students can see: hidden pages within two steps of a visible, dated class, linked from a page students can see.",
+      "notReachedByAClass": "Linked from other pages students can see: every other hidden page such a page links to. One sheet covers every dead link (Russell's decision 2). A page that only hidden pages link is not on the list (#991).",
       "class": "Classes not yet published: hidden class pages such a link lands on (Russell's decision 1)."
     },
     "ticking": "class-planning.json -> datingPagesAClassBrings.fromTheLinksChecklist.ticking. Classes start unticked; a page only a hidden class links directly starts unticked; everything else starts ticked. A row's tick is its OWN: a row reached only through other offered rows (`dependsOn`) keeps the tick it starts with, and goes only with one of those rows (followingARow) (#385).",
@@ -9823,17 +9823,26 @@
       ]
     },
     "offeredWhen": {
-      "afterAWatchedBuild": "After a preview or deploy this section window started, when the build's marker line (marker) ARRIVES naming an offer with pages and the offer file carries that marker's buildId - mid-build, before the site itself is built: the file is complete then, because the build writes it atomically BEFORE printing the marker, and the id check excludes an earlier build's offer. Never on the #333 finding itself, which is announced before the offer exists; a build that ends without a marker (an older builder) gets the alert. The linksIntoHiddenPages finding is then not listed in the folder-problem alert; any other finding is shown first and the checklist follows when the alert has gone (siteHealth.repair.oneAlertAtATime).",
-      "afterAnUnwatchedPublish": "When the section window appears or becomes key, for a build it did not watch - a scheduled deploy, the assistant, the MCP server, a terminal (Russell's decision 3: those publish AS IS and the checklist is shown later).",
-      "onlyWhenFresh": "Never for an offer older than the course's newest change (app-rules.json -> buildFreshness, hidden entries skipped): a page edited since the build may have lost its link or changed its class, so the offer may be wrong. The per-row re-read is the second guard, not the first (plan-review finding 15).",
-      "onlyWhenSomethingNew": "Only when the offer holds a page the teacher has not already answered (file-formats.json -> linksChecklistAnswered). After Publish or Not Now the same set is not offered again; a page joining it brings the checklist back, with the teacher's earlier unticks remembered.",
-      "onDemand": "A menu item in the section's menu opens it whenever an offer exists, so Not Now is not a one-way door; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst).",
-      "never": "For a course kept for reference, and while this app is publishing the course (it waits and is offered when that finishes)."
+      "band": "A line in the band at the top of the section's page, below Plantoir's other notices and above the tabs, under the new-problems line when both show (#991, HIG D13): wording.band, or wording.bandOne for one page, with wording.review and sectionProblems.words.dismiss. The LIST never opens by itself: only a press of Review… or of the menu item opens it. The count is the offer's rows, which are only pages that a page students can see links (class-planning.json -> datingPagesAClassBrings.fromTheLinksChecklist, part 6), so band and list agree. Closing the list with Not Now leaves the line; Publish ends it, and so does a build that writes no offer. Dismiss is one step on the Undo list, action key dismissHiddenPagesLine (Edit reads Undo Dismiss and Redo Dismiss, ruling 152); its Undo and its Redo show the section's page, never the course's settings, and the line comes back or goes at once. An assistive technology is told the sentence once, when the line appears or its words change, and not again when the section is opened again or shown in a second window.",
+      "whenItIsRead": "When the section is shown, when any run in this app prints the build's marker line (marker) - mid-build, the file is complete then, because the build writes it BEFORE printing the marker - when a run of this section ends, when the app or the window comes to the front (a scheduled deploy, the MCP server, a terminal: those publish AS IS, Russell's decision 3), when the list closes, and after an Undo or a Redo chosen in any window on the working folder (every window showing the section says the same at once). Never from the drawing of a view. What was read is kept for as long as the app is open, not by the page alone, so a page shown again starts from the line it had.",
+      "bandCases": [
+        {"name": "no offer", "offer": [], "answered": null, "keptForReference": false, "expect": 0},
+        {"name": "three pages, not answered", "offer": ["A", "B", "C"], "answered": null, "keptForReference": false, "expect": 3},
+        {"name": "one page, not answered", "offer": ["A"], "answered": null, "keptForReference": false, "expect": 1},
+        {"name": "every page answered", "offer": ["A", "B"], "answered": ["A", "B"], "keptForReference": false, "expect": 0},
+        {"name": "a page joined since the answer: the line comes back and counts the whole list", "offer": ["A", "B", "C"], "answered": ["A", "B"], "keptForReference": false, "expect": 3},
+        {"name": "fewer pages than were answered", "offer": ["A"], "answered": ["A", "B"], "keptForReference": false, "expect": 0},
+        {"name": "a course kept for reference", "offer": ["A"], "answered": null, "keptForReference": true, "expect": 0}
+      ],
+      "onlyWhenFresh": "The LIST, not the band: an offer older than the course's newest change (app-rules.json -> buildFreshness, hidden entries skipped) may be wrong, so Review… and the menu item open the list saying a preview is needed first. The line itself stays until it is answered or a later build changes the offer. The per-row re-read is the second guard, not the first (plan-review finding 15).",
+      "onlyWhenSomethingNew": "The line shows only when the offer holds a page the teacher has not already answered (file-formats.json -> linksChecklistAnswered). Publish and the band's Dismiss answer it; the list's Not Now answers nothing, so the line stays (Russell 2026-12-23, R43-61). A page joining the offer brings the line back, with the teacher's earlier unticks remembered.",
+      "onDemand": "The menu item in the section's menu opens the list whenever an offer exists, band or no band; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst). The band's Review… opens it by the same rule, and is greyed in every case the menu bar's item is greyed for this section: while any section of the course is being deployed by this app, from any window or by the assistant with no window; while a folder of the course, the course itself or its word for a unit is being renamed; while the course is being restored from a backup; and while an Undo or a Redo is moving part of it. One rule answers both (mac: SubjectMenuRules.startOfYearGroupWaits). Dismiss is not greyed.",
+      "never": "No line in the band for a course kept for reference, which has no offer."
     },
-    "answered": "Publish and Not Now both record the set of places offered and which were left unticked, in the app's own file (linksChecklistAnswered) - never the build's. Two windows or two copies of the app writing it: the last one wins, which is acceptable because the worst outcome is being offered the same checklist once more (plan-review note 13). Since #385 `leftUnticked` holds only rows whose OWN tick the teacher left off: a row left only because the row it comes under was left is not remembered as unticked, so it comes back ticked the next time that row is ticked (followingARow.answered).",
+    "answered": "Publish and the band's Dismiss both record the set of places offered and which were left unticked, in the app's own file (linksChecklistAnswered) - never the build's. Two windows or two copies of the app writing it: the last one wins, which is acceptable because the worst outcome is being offered the same checklist once more (plan-review note 13). Since #385 `leftUnticked` holds only rows whose OWN tick the teacher left off: a row left only because the row it comes under was left is not remembered as unticked, so it comes back ticked the next time that row is ticked (followingARow.answered).",
     "unattendedPublishesAsIs": "Nothing in the build or deploy.py changes a page's visibility; a scheduled, assistant, MCP or terminal publish goes out as it is, and the offer file and the trail are all it leaves (siteHealth.scheduledDeployPublishesAnyway; Russell's decision 3).",
-    "referenceCourse": "No offer is written for a course kept for reference (or one whose settings cannot say), and any offer is removed; the finding's alert is shown exactly as before.",
-    "fallbackWithNoOffer": "A linksIntoHiddenPages finding with NO matching offer (a folder whose builder is older than the app) is shown in the alert exactly as before. A checklist that silently never appears is the failure; the alert is the honest floor.",
+    "referenceCourse": "No offer is written for a course kept for reference (or one whose settings cannot say), and any offer is removed; the finding is a row on the Problems tab.",
+    "fallbackWithNoOffer": "A linksIntoHiddenPages finding with NO matching offer has no line of its own in the band: it is a row on the Problems tab like every other, and the new-problems line counts it.",
     "knownDifference": "The checklist publishes pages because links lead to them, up to two steps from a class; the assistant publishes a class the teacher named and takes its pages transitively (followingLinks.publishing.why). Their REACH differs on purpose; their dating agrees (publishedBeforeIsRecorded).",
     "marker": {
       "prefix": "PLANTOIR_LINKS_CHECKLIST:",
@@ -9843,6 +9852,9 @@
     },
     "wording": {
       "menuItem": "Publish Pages That Links Lead To…",
+      "band": "Pages students can see link to {count} hidden pages.",
+      "bandOne": "Pages students can see link to a hidden page.",
+      "review": "Review…",
       "sheetTitle": "Links to Hidden Pages in {course} Section {section}",
       "intro": "Pages students can see link to these pages, which are still hidden. The ticked pages will be published.",
       "fromAClassHeading": "Used by a class students can see",
@@ -10475,7 +10487,7 @@
             "firstUsedIn": null
           }
         ],
-        "answer": "notNow",
+        "answer": "publish",
         "untick": [
           "Concepts/Published Once"
         ],
@@ -28732,6 +28744,7 @@
       "openInBrowser",
       "stopShowingDeployedFolder",
       "scheduleDeploy",
+      "changeDeployTime",
       "cancelScheduledDeploy",
       "getReadyForTheStartOfTheYear",
       "publishPagesLinksLeadTo",
@@ -28766,7 +28779,7 @@
           "groups": [
             ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
             ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
-            ["deploy", "scheduleDeploy", "cancelScheduledDeploy"],
+            ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy"],
             ["sectionReviseWith"],
             ["sectionOpenInObsidian", "sectionShowInFinder", "sectionNewTerminalAtFolder"],
             ["removeSection"]
@@ -28790,16 +28803,11 @@
           "then": "A separator, then Set Up an Assistant... (no item of `items`: it opens Settings and is never greyed), on the platforms that have it (#903 on Windows)."
         }
       },
-      "reservedPlaces": [
-        {
-          "item": "changeDeployTime",
-          "issue": 525,
-          "menu": "section",
-          "after": "scheduleDeploy",
-          "before": "cancelScheduledDeploy",
-          "why": "Ruled with grouping A (2026-11-20): Change Deploy Time... goes between Schedule Deploy... and Remove Scheduled Deploy when #525 builds it, and becomes an item of `items` then. Not built in #990."
-        }
-      ],
+      "reservedPlaces": [],
+      "changeDeployTime": {
+        "note": "GitHub #525 (Russell, 2026-11-12; as drawn on prototype page four, 2026-12-23). In the Section menu between Schedule Deploy... and Remove Scheduled Deploy, live only while the selected section has a deploy scheduled and the course is not kept for reference; in a section row's right-click menu above Remove Scheduled Deploy, there only while one is scheduled, never dimmed (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). It opens the Schedule Deploy sheet already holding the time that was set; its Schedule button replaces the schedule. The title is the same in both menus and never carries the time.",
+        "title": "Change Deploy Time…"
+      },
       "menuBar": {
         "mac": ["Plantoir", "File", "Edit", "View", "Course", "Section", "Classes", "Window", "Help"],
         "windows": ["File", "Edit", "Course", "Section", "Classes", "View", "Help"],
@@ -29056,6 +29064,7 @@
           "back",
           "backUpNow",
           "cancelScheduledDeploy",
+          "changeDeployTime",
           "classDates",
           "copyAPage",
           "deploy",
@@ -40637,13 +40646,13 @@
   },
   "sectionProblems": {
     "appliesOn": ["mac", "windows"],
-    "note": "A section's record of its problems (#717): one ROW per problem the last build of the section met, kept beside its built site and shown on the section's Problems tab, a sidebar marker and - only when the set CHANGED - an alert that offers Show. Replaces putting every folder problem in a dialog on every build. Worded by siteHealth's own makers, one item at a time (scripts/section_problems.py), so a row says exactly what the folder problem says about that item; the reasons inside a row come through the same functions the console and the PLANTOIR_HEALTH: line use (a figure's through figureFences.words.reasons and, since #718, words.reasonsWithoutDetail). The PLANTOIR_HEALTH: lines, the assistant's and the MCP server's sentences are unchanged: one list (the tab), and the alert points at it (#717 ruling 8).",
+    "note": "A section's record of its problems (#717): one ROW per problem the last build of the section met, kept beside its built site and shown on the section's Problems tab, a sidebar marker and, while new problems are unanswered, counted by a line in the band at the top of the section's page (band). Replaces putting every folder problem in a dialog on every build. Worded by siteHealth's own makers, one item at a time (scripts/section_problems.py), so a row says exactly what the folder problem says about that item; the reasons inside a row come through the same functions the console and the PLANTOIR_HEALTH: line use (a figure's through figureFences.words.reasons and, since #718, words.reasonsWithoutDetail). The PLANTOIR_HEALTH: lines, the assistant's and the MCP server's sentences are unchanged: one list (the tab), and the band's line points at it (#717 ruling 8).",
     "file": {
       "name": ".problems.json",
       "where": "<builds root>/<COURSE>/section<N>/.problems.json - beside .build-id and .visible-pages.json, outside public/ (plan review, MED 4): archiving a section removes it with the section's build, it moves with a renamed course and goes with a discarded one, and it survives --full-rebuild and a recreated workspace. On the mac reached through the course's .merged_output link; on Windows it is PLANTOIR_BUILD_ROOT's.",
       "version": 1,
       "fields": "{version, course, section, buildId, builtAt (UTC, ISO 8601), occasion: preview | deploy (a build that is not a preview: --build-only), rows, pagesShown (the build's visible pages by place in the course folder, the .visible-pages.json rule), before (the ids of the previous record's rows), changed: {new, gone} (ids, against before), siteSaidComplete, alertKey}. A row: {id, kind, page, reason (the item's reason key, or empty), item (the one piece of the finding's list that names it), sentence, detail (the finding's, for this item alone), fixable, prompt (prompt's rule), from: build | site | deploy, firstSeen, lastSeen, carried (true when this build did not check it)}.",
-      "writers": "Three writers, each owning the rows whose `from` is its own. build_site.py writes the record afresh once the pages the build shows are known and BEFORE Quartz (plan review, HIGH 3; #153's mid-build timing holds, and it is printed before the links checklist's marker, so the checklist follows the alert): every row its checks found, plus the previous record's site and deploy rows CARRIED unchanged with `carried` true, because this build has not checked them yet. site_said.py, run by the site's emitter on its first emit of EVERY site build (plan review, HIGH 1: before #717 it ran only when something disagreed, so a fixed block's row would have stayed for ever), replaces the site rows and sets siteSaidComplete - only in a record whose buildId is its own. deploy.py replaces the deploy rows when a deploy reaches the check that refuses (Cloudflare's largest file), and clears them when a Netlify deploy succeeds for a course that no longer goes to Cloudflare; build_site.py drops them at the next build of such a course (deployRefusals.filesTooLargeForCloudflare.carryOver). Every write is atomic, never fails a build, and prints the marker.",
+      "writers": "Three writers, each owning the rows whose `from` is its own. build_site.py writes the record afresh once the pages the build shows are known and BEFORE Quartz (plan review, HIGH 3; #153's mid-build timing holds, and it is printed before the links checklist's marker, so an app that reads at the second marker finds both): every row its checks found, plus the previous record's site and deploy rows CARRIED unchanged with `carried` true, because this build has not checked them yet. site_said.py, run by the site's emitter on its first emit of EVERY site build (plan review, HIGH 1: before #717 it ran only when something disagreed, so a fixed block's row would have stayed for ever), replaces the site rows and sets siteSaidComplete - only in a record whose buildId is its own. deploy.py replaces the deploy rows when a deploy reaches the check that refuses (Cloudflare's largest file), and clears them when a Netlify deploy succeeds for a course that no longer goes to Cloudflare; build_site.py drops them at the next build of such a course (deployRefusals.filesTooLargeForCloudflare.carryOver). Every write is atomic, never fails a build, and prints the marker.",
       "firstSeen": "carried from the previous record's row with the same id; otherwise the record's builtAt. lastSeen is the builtAt of the build that last found it, so a carried row shows when it was really last seen."
     },
     "marker": {
@@ -40735,8 +40744,8 @@
         {"name": "every row fixed in the source", "rows": ["fixedInTheSource", "fixedInTheSource"], "expect": true}
       ]
     },
-    "alert": {
-      "rule": "After a build, a short alert says how many NEW problems it found and offers Show, which selects the Problems tab of the section (#717 ruling 7) - only when the record's changed.new is not empty AND its alertKey has not been answered. Answered means any button, recorded by alertKey in a file of the app's own beside the builds root, one per working folder (mac: ~/Library/Application Support/Plantoir/problems-acknowledged/<folder id>.json; Windows, since #734: %LOCALAPPDATA%/Plantoir/problems-acknowledged/<folder id>.json, under the app's own state folder, which --state-dir moves, while the record itself is read where the launchers built, which it does not; plan review, HIGH 2), so a relaunch does not raise yesterday's alert again. A record whose changes are all gone raises nothing: the marker and the tab go by themselves. Raised by the section's own view: mid-build when its preview prints the marker (the #153 timing - a missing front page stops the preview finishing), when its deploy ends, and when the section is opened onto a record whose alert has not been answered (a scheduled deploy, the assistant, the MCP server, a terminal). The site's merge of the same build keeps the alertKey, so it never raises a second; a deploy newly refused keys a new one. BY DESIGN, and so stated (implementation review L6): a row the site adds after the build's alert was answered raises nothing - it is on the tab and keeps the marker on - and the trail's line, written once per alertKey when the app first reads the record, counts the rows the record had then, which in a run the app watched is the build's before the site's. One dialog: it replaces the per-build folder-problem dialog, and #706's findings left by a deploy that outlived its view come to it rather than to a second (plan review, MED 8). The links checklist (#379) follows it. A fixable new problem keeps its repair (siteHealth.repair) on the alert and on the tab.",
+    "band": {
+      "rule": "After a build, a line in the band at the top of the section's page says how many NEW problems there are (words.bandOne, words.bandSeveral) with words.show and words.dismiss (#717 ruling 7; a line and not an alert since #991, HIG D13: nothing interrupts unasked). Show selects the Problems tab of the section. Both answer the line; nothing else a teacher does removes it. NEW means not yet answered: the count is the record's rows whose ids are not in the section's `seen` list, or are in the record's changed.new, while the record's alertKey has not been answered. So a line nobody answered STAYS, whichever build found the problems (Russell 2026-12-23, R43-60: a preview finds two, the deploy after it finds the same two and nothing new, and the line still says two); it counts fewer as they are put right, and goes by itself when a build finds none of them. Answering records the alertKey, and every row id of that record as `seen`. Reading a record whose alertKey is already answered makes `seen` exactly its row ids, so a row the site adds after the answer raises nothing, then or at the next build; reading any other record drops from `seen` the ids it no longer has and those in its changed.new, so a problem that went and came back is new again. The answers are one file of the app's own per working folder, never in the record, which the build rewrites (mac: ~/Library/Application Support/Plantoir/problems-acknowledged/<folder id>.json; Windows, since #734: %LOCALAPPDATA%/Plantoir/problems-acknowledged/<folder id>.json, under the app's own state folder, which --state-dir moves, while the record itself is read where the launchers built, which it does not; plan review, HIGH 2): {version, sections: {\"<course lowercased>/<section>\": {answered, noted, seen}}}, so a relaunch does not bring back a line that was dismissed. Read when a record can have changed: mid-build when any run in this app prints the marker (the #153 timing - a missing front page stops the preview finishing), when a deploy ends, when the section is opened, and when the app comes to the front (a scheduled deploy, the assistant, the MCP server, a terminal). Never from the drawing of a view. The sidebar's warning is untouched by an answer: it stays until the problems are fixed (sectionMarker). VoiceOver hears a line once, when it appears or its words change. A fixable problem's repair is on the Problems tab (siteHealth.repair), not in the band.",
       "acknowledgedKept": 20,
       "cases": [
         {"name": "new problems, not answered", "new": 2, "gone": 0, "answered": false, "expect": true},
@@ -40745,6 +40754,17 @@
         {"name": "answered already", "new": 1, "gone": 0, "answered": true, "expect": false},
         {"name": "answered, then the app was opened again", "new": 1, "gone": 0, "answered": true, "relaunched": true, "expect": false},
         {"name": "the site's merge of a build already answered", "new": 2, "gone": 0, "answered": true, "sameAlertKey": true, "expect": false}
+      ],
+      "howTheSequencesRun": "Each sequence is one section, from nothing answered. A `build` step reads a record with that alertKey, those row ids and that changed.new; `press` is Show or Dismiss, `relaunch` starts the app again. `shows` is the line's count after the step, 0 for no line.",
+      "sequences": [
+        {"name": "ignored, then deployed: the same problems, none new, and the line stays (R43-60)", "steps": [{"build": "B1", "rows": ["a", "b"], "new": ["a", "b"], "shows": 2}, {"build": "B2", "rows": ["a", "b"], "new": [], "shows": 2}]},
+        {"name": "ignored, then one put right and one more found", "steps": [{"build": "B1", "rows": ["a", "b"], "new": ["a", "b"], "shows": 2}, {"build": "B2", "rows": ["b", "c"], "new": ["c"], "shows": 2}, {"build": "B3", "rows": ["c"], "new": [], "shows": 1}]},
+        {"name": "ignored, then a build finds nothing: the line goes by itself", "steps": [{"build": "B1", "rows": ["a"], "new": ["a"], "shows": 1}, {"build": "B2", "rows": [], "new": [], "shows": 0}]},
+        {"name": "dismissed, then the same problems again: no line", "steps": [{"build": "B1", "rows": ["a", "b"], "new": ["a", "b"], "shows": 2}, {"press": "Dismiss", "shows": 0}, {"build": "B2", "rows": ["a", "b"], "new": [], "shows": 0}, {"relaunch": true, "shows": 0}]},
+        {"name": "shown, then one more found: only the new one is counted", "steps": [{"build": "B1", "rows": ["a", "b"], "new": ["a", "b"], "shows": 2}, {"press": "Show", "shows": 0}, {"build": "B2", "rows": ["a", "b", "c"], "new": ["c"], "shows": 1}]},
+        {"name": "dismissed, put right, then back again: new once more", "steps": [{"build": "B1", "rows": ["a"], "new": ["a"], "shows": 1}, {"press": "Dismiss", "shows": 0}, {"build": "B2", "rows": [], "new": [], "shows": 0}, {"build": "B3", "rows": ["a"], "new": ["a"], "shows": 1}]},
+        {"name": "the site adds a row after the answer: no line then, nor at the next build", "steps": [{"build": "B1", "rows": ["a"], "new": ["a"], "shows": 1}, {"press": "Dismiss", "shows": 0}, {"build": "B1", "rows": ["a", "s"], "new": ["a", "s"], "shows": 0}, {"build": "B2", "rows": ["a", "s"], "new": [], "shows": 0}]},
+        {"name": "ignored, then the app was opened again: the line is still there", "steps": [{"build": "B1", "rows": ["a"], "new": ["a"], "shows": 1}, {"relaunch": true, "shows": 1}]}
       ]
     },
     "words": {
@@ -40760,16 +40780,14 @@
       "wholeCourse": "Whole course",
       "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.",
       "fixedInTheSource": "Fixed in the source — preview or deploy this section to update it.",
-      "alertTitleOne": "A new problem in {course} Section {section}",
-      "alertTitleSeveral": "{count} new problems in {course} Section {section}",
-      "alertMessage": "Show opens this section’s Problems tab, which names the page of each problem and what to change.",
-      "alertAlsoGoneOne": "One problem found before is gone.",
-      "alertAlsoGoneSeveral": "{count} problems found before are gone.",
+      "bandOne": "A new problem in {course} Section {section}.",
+      "bandSeveral": "{count} new problems in {course} Section {section}.",
       "show": "Show",
+      "dismiss": "Dismiss",
       "markerHelp": "The last preview or deploy of this section found problems. Open its Problems tab to see them."
     },
-    "trail": "One 'problems changed' line per alertKey whose changed is not empty, written by the app when it first reads the record - from a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered in the same file as the answers, so a relaunch does not write it again. It carries the counts and the KINDS, never a page. A second line of the same event records the answer to the alert (Show, the repair, or Not Now). Nothing for a tick or for opening the tab: neither changes anything.",
-    "knownLimits": "The alert's count is changed.new against the previous BUILD; a deploy of an old build that is newly refused re-counts that build's own new rows beside the refusal. A section built by a copy of Plantoir from before #717 has no record until it is built again, and shows no marker meanwhile. A deploy that does not rebuild (a public/ that was already deploy-fresh) leaves the record as the build that made it wrote it. A self-check question is identified by its place (`n`), not its content (kindsRule): inserting a question above a broken one reads as one new problem and one gone, and raises the alert. A row the site adds after the build's alert was answered raises nothing (alert.rule)."
+    "trail": "One 'problems changed' line per alertKey whose changed is not empty, written by the app when it first reads the record - from a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered in the same file as the answers, so a relaunch does not write it again. It carries the counts and the KINDS, never a page. A second line of the same event records the answer to the band's line (Show or Dismiss). Nothing for a tick or for opening the tab: neither changes anything.",
+    "knownLimits": "The band counts problems nobody has answered; a deploy of an old build that is newly refused re-counts that build's own new rows beside the refusal. A section built by a copy of Plantoir from before #717 has no record until it is built again, and shows no marker meanwhile. A deploy that does not rebuild (a public/ that was already deploy-fresh) leaves the record as the build that made it wrote it. A self-check question is identified by its place (`n`), not its content (kindsRule): inserting a question above a broken one reads as one new problem and one gone, and raises the alert. A row the site adds after the build's alert was answered raises nothing (alert.rule)."
   },
   "unitPlanning": {
     "rule": "A course's unit plans (#707) are a small site of their own, for the teacher and the colleagues they plan with and never for students, written by an outside assistant through the `plantoir-unit-planning` skill (agentGuidance below) into `folder`, one sub-folder per unit, laid out as siteLayout says. The app never writes a plan's pages; it keeps assets/ the app's own (tab.assetsMirror). It READS each unit's plan.json (planFile) to name the plans in a Revise door's opening message (app-rules.json -> outsideAgents.greetingUnitPlans), and to know which plans the course page's Planning tab offers (tab, #708). Sharing (#709) is its sub-key share.",
@@ -43444,7 +43462,7 @@
         "shareButton": "Share"
       },
       "interruptionCases": {
-        "rule": "A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `state` shared and `oldCopies` counted before the deletes; and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
+        "rule": "A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `oldCopies` counted, and the older copies' addresses in `notSeenClosed`, before the deletes: `state` shared for a share without a password, still sending and not protected for one with a password, until every address is seen to be closed (#1087); and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
         "cases": [
           {
             "name": "a first share stopped after its project was made",
@@ -43530,13 +43548,28 @@
             "choice": "shareProtected",
             "point": "duringTheDeletes",
             "marker": {
-              "state": "shared",
-              "protected": true,
+              "state": "sending",
+              "protected": false,
               "address": true,
-              "oldCopies": true
+              "oldCopies": true,
+              "notSeenClosed": true
             },
-            "bar": "protected",
-            "nextShare": "protected, and it deletes the older copy"
+            "bar": "unfinished",
+            "nextShare": "protected, as last asked; it deletes the older copy and looks at every address on the list"
+          },
+          {
+            "name": "a protected share stopped while it waits for the older copy to close",
+            "before": "open",
+            "choice": "shareProtected",
+            "point": "duringTheWait",
+            "marker": {
+              "state": "sending",
+              "protected": false,
+              "address": true,
+              "notSeenClosed": true
+            },
+            "bar": "unfinished",
+            "nextShare": "protected, as last asked; Cloudflare no longer lists the older copy, so it is looked at from the marker's list"
           },
           {
             "name": "Stop Sharing stopped after the delete",
@@ -43548,7 +43581,7 @@
               "protected": false,
               "address": true
             },
-            "bar": "stopping",
+            "bar": "stopNotChecked",
             "nextShare": "Stop Sharing again"
           },
           {
@@ -43582,7 +43615,7 @@
         ]
       },
       "barCases": {
-        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus): no marker, or one with no address, is notShared; state sending is unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); state stopping is stopping (words.stopUnconfirmed, with Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status until a later share deletes the older copy (review M2).",
+        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus): no marker, or one with no address, is notShared; state stopping comes next, and is stopping when `stillOpen` names an address (words.stopUnconfirmedTitle, stopUnconfirmedMessage and stopUnconfirmedAdvice) and stopNotChecked when it does not (the same, with stopNotCheckedMessage in place of stopUnconfirmedMessage: Plantoir does not know), either with Try Again, which is Stop Sharing without asking a second time; a marker that asked for a password and whose `stillOpen` names an address is stillOpen, whatever its state (words.stillOpenTitle, stillOpenMessage and stillOpenAdvice, with Try Again, which is Share Again, and Stop Sharing; #1087); state sending is otherwise unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). An earlier school year has Stop Sharing only, so its stillOpen has no Try Again and says words.stillOpenAdviceEarlierYear in place of stillOpenAdvice. `notSeenClosed` alone changes nothing on the bar. oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status, a banner included, until a later share deletes the older copy (review M2); words.newPasswordNotInUse is shown under a banner too. Neither is shown while a Stop Sharing runs.",
         "cases": [
           {
             "marker": null,
@@ -43612,12 +43645,54 @@
           {
             "marker": {
               "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stillOpen",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stopping",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "unfinished",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
               "state": "stopping",
               "protected": true,
               "asked": "protected",
               "oldCopies": 0
             },
-            "bar": "stopping",
+            "bar": "stopNotChecked",
             "oldCopiesLine": false
           },
           {
@@ -43662,11 +43737,122 @@
             },
             "bar": "protected",
             "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 1,
+              "stillOpen": [
+                "https://abcd1234.x.pages.dev/"
+              ],
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stillOpen",
+            "oldCopiesLine": true
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "protected",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "unfinished",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "stillOpen": [
+                "https://x.pages.dev/"
+              ]
+            },
+            "bar": "stopping",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "stopping",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "stopNotChecked",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "shared",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 0,
+              "notSeenClosed": [
+                "https://abcd1234.x.pages.dev/"
+              ]
+            },
+            "bar": "open",
+            "oldCopiesLine": false
           }
         ]
       },
+      "watchedAddresses": {
+        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown.",
+        "inARow": 3,
+        "cases": [
+          { "answer": "200", "mainWithAPassword": "open", "copyWithAPassword": "open", "mainWhenStopping": "open", "copyWhenStopping": "open" },
+          { "answer": "401", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "open", "copyWhenStopping": "open" },
+          { "answer": "404", "mainWithAPassword": "unknown", "copyWithAPassword": "closed", "mainWhenStopping": "unknown", "copyWhenStopping": "closed" },
+          { "answer": "522", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "530", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "nameNotFound", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          { "answer": "nameNotFoundOffline", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "noAnswer", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "403", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "502", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
+          { "answer": "503", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" }
+        ],
+        "mainAddress": {
+          "rule": "The main address is called closed only after at least `watchedAtLeast` seconds, the last `closedForTheLast` seconds of looks all closed (an unknown answer starts them again, as an open one does) and three in a row; it is given up on at `giveUpAt` seconds, which ends in the \"may still be open\" words. It applies to every Stop Sharing and to a password added where the earlier version did not ask for one. Every address goes on being looked at until all are closed together; a copy that has closed counts as open again only if it opens.",
+          "watchedAtLeast": 60,
+          "closedForTheLast": 30,
+          "giveUpAt": 90,
+          "measured": "2026-12-23, on the real service (#992): after a roll-back the main address gave the version before, already deleted, now and then for up to about 36 s, with up to 24 s of good answers between, in one run of four. Whether a password added and a project deleted do the same has not been measured.",
+          "casesHow": "The main address is asked at 0, 2, 4 … seconds and is closed at every look but those in `openAt` and `unknownAt`. `closedAt` is the second it is called closed; null is given up on.",
+          "cases": [
+            { "name": "closed from the first look", "openAt": [], "unknownAt": [], "closedAt": 60 },
+            { "name": "the version before at 12 s and at 36 s, as measured", "openAt": [12, 36], "unknownAt": [], "closedAt": 68 },
+            { "name": "the version before at 58 s", "openAt": [58], "unknownAt": [], "closedAt": 90 },
+            { "name": "no readable answer at 50 s", "openAt": [], "unknownAt": [50], "closedAt": 82 },
+            { "name": "the version before at 40 s and at 62 s: too late to be sure", "openAt": [40, 62], "unknownAt": [], "closedAt": null }
+          ]
+        },
+        "aNewProject": {
+          "rule": "A new project's copies fail the secure handshake at their own addresses for its first 120 to 135 s (measured), which is unknown, never closed. So while all that is missing is copies that give no readable answer, the wait runs on until the project is `settledAt` seconds old, by the `created_on` Cloudflare gives for it.",
+          "settledAt": 150
+        },
+        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23)."
+      },
       "stopCases": {
-        "rule": "What Stop Sharing says, from what the address answers after the delete (fix review M2). It says stopped only on an answer that PROVES the site is gone: 522 or 530 (measured after a delete), or the name no longer resolving. Anything else is unknown (no answer at all, a timeout, a school filter's 403, a 5xx, a 404) and is fetched again every 2 s for up to 30 s; 200, 401 or any answer carrying X-Plantoir-Share is the plans still answering. Not proven by 30 s: words.stopUnconfirmed, the outcome unconfirmed, exit 1, the marker kept as stopping, the row kept with Stop Sharing, and the saved username and password kept (deploy.sh deletes them only after a Stop Sharing that exited 0). `delete` is what Cloudflare answered to the delete; `answers` is what the address says, in order, the last repeated.",
+        "goneInARow": 3,
+        "rule": "What Stop Sharing says, from what the addresses answer after the delete (fix review M2; watchedAddresses says what each answer means). It says stopped only once the main address AND every copy's own address are closed together: three closed answers in a row from a copy (`goneInARow`), and from the main address at least 60 s of looks, the last 30 s all closed (watchedAddresses.mainAddress; #1087: seen once, stopped was said while the address still answered). They are fetched every 2 s, for up to 90 s. Not proven by then: words.stopUnconfirmedTitle; then words.stopUnconfirmedMessage when an address last answered as open, or words.stopNotCheckedMessage when none did, because Plantoir then does not know; then words.stopUnconfirmedAdvice; the outcome unconfirmed, exit 1, the marker kept as stopping, the row kept with Stop Sharing, and the saved username and password kept (deploy.sh deletes them only after a Stop Sharing that exited 0). `delete` is what Cloudflare answered to the delete; `answers` is what the main address says, in order, the last repeated; `copy`, when given, is the same for the copy's own address (otherwise it answers 530); `says` is the message's key in an unconfirmed case. nameNotFoundOffline is a name that does not resolve while Cloudflare's API does not answer either.",
         "cases": [
           {
             "name": "530 straight after the delete",
@@ -43686,6 +43872,27 @@
             "outcome": "deleted"
           },
           {
+            "name": "gone once, then the plans again from another of Cloudflare's servers, then gone",
+            "delete": "deleted",
+            "answers": [
+              "530",
+              "200",
+              "530"
+            ],
+            "outcome": "deleted"
+          },
+          {
+            "name": "gone every other time: never three in a row",
+            "delete": "deleted",
+            "answers": [
+              "530",
+              "530",
+              "200"
+            ],
+            "repeats": "all",
+            "outcome": "unconfirmed"
+          },
+          {
             "name": "the name no longer resolves",
             "delete": "deleted",
             "answers": [
@@ -43699,7 +43906,8 @@
             "answers": [
               "noAnswer"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a school filter's 403",
@@ -43707,7 +43915,8 @@
             "answers": [
               "403"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a 502",
@@ -43715,7 +43924,8 @@
             "answers": [
               "502"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "a 404",
@@ -43723,7 +43933,8 @@
             "answers": [
               "404"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "the delete says 404 and the plans still answer: another account",
@@ -43731,7 +43942,8 @@
             "answers": [
               "200"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopUnconfirmedMessage"
           },
           {
             "name": "the delete says 404 and the address is offline",
@@ -43739,7 +43951,8 @@
             "answers": [
               "noAnswer"
             ],
-            "outcome": "unconfirmed"
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
           },
           {
             "name": "the delete says 404 and the address answers 530",
@@ -43748,6 +43961,50 @@
               "530"
             ],
             "outcome": "alreadyGone"
+          },
+          {
+            "name": "the name does not resolve because the computer is offline",
+            "delete": "deleted",
+            "answers": [
+              "nameNotFoundOffline"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address still opens",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "200"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopUnconfirmedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address gives no answer",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "noAnswer"
+            ],
+            "outcome": "unconfirmed",
+            "says": "stopNotCheckedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address answers 404",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "404"
+            ],
+            "outcome": "deleted"
           }
         ]
       },
@@ -44066,7 +44323,7 @@
         "measured": "The main address answered the new deployment 0.2 to 2.2 s after wrangler returned, every time (2026-11-12); one open re-share still met the old protected deployment for 2.2 s."
       },
       "oldDeployments": {
-        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true). A delete that fails: the plans are shared as asked, refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again.",
+        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true); each one's own address is written to the marker's `notSeenClosed` BEFORE its delete, because Cloudflare then lists it no longer. A delete that fails: refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again. Since #1087 a protected share then looks, every 2 s, at its main address and at every address in `notSeenClosed` (a copy whose delete was refused, and one from an earlier share, included), as a visitor with no password, until all are closed together: three closed answers in a row from a copy, and from the main address the longer watch of watchedAddresses.mainAddress when the marker had an address that did not ask for a password (a first share, and a protected one over a protected one, need three answers only, for up to 60 s), because a delete Cloudflare has accepted can take a while to reach all of its servers. All closed: shared, protected true. Otherwise the marker says state sending and protected false and keeps every address not seen closed: with an address that last opened, `stillOpen` names it and refusals.stillOpenWithoutPassword is the reason; with none that did, or when Cloudflare did not list the copies, refusals.notProtectedYet. A protected share whose proof failed is not waited for: every address is looked at once. A share without a password looks at the listed copies for about 4 s, only to take off the list those that give three closed answers. The current deployment's own address is not looked at: it is the same deployment, with the same worker, that the proof has just seen ask for the password.",
         "why": "Measured 2026-11-12 (S3): every deploy is also a deployment with an address of its own, and after an open share was re-shared protected, the OLD open deployment's own address still served the list of plans and a PDF with 200 and no password, while the main address answered 401. After its delete the old address answered 404 within 10 s (S4). The active production deployment cannot be deleted (400, 8000034)."
       },
       "warningSheet": {
@@ -44290,17 +44547,112 @@
           "documents",
           "documentsShared",
           "documentsHeldBack",
-          "newPasswordWaiting"
+          "newPasswordWaiting",
+          "stillOpen",
+          "notSeenClosed"
         ],
-        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
+        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
       },
       "credential": {
-        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Never in argv beyond the Keychain store's instant, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
+        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Saved by keychain_save_secret, so it is never in any program's arguments (#922). Never in argv, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
         "usernamePattern": "^[A-Za-z0-9._-]{1,32}$",
-        "passwordRule": "8 to 64 printable ASCII characters (space to ~)"
+        "passwordRule": "8 to 64 printable ASCII characters (space to ~)",
+        "passwordCheck": {
+          "why": "#922 (ruling 103, drawing 8): the app's box is marked at once and Continue is greyed while the password cannot be used. The first that fits is said: a line break, another character that cannot be used, too long. A password still too short greys Continue and is not marked, because it is not wrong yet. The launcher asks again for any it cannot use, in its own prompt.",
+          "words": {
+            "lineBreak": [
+              "This password has a line break in it, probably picked up when it was copied.",
+              "Type the password instead."
+            ],
+            "otherCharacter": [
+              "Type a password of 8 to 64 letters, digits, spaces or symbols."
+            ],
+            "tooLong": [
+              "This password is too long. Use 8 to 64 characters."
+            ]
+          },
+          "lineBreaks": "U+000A to U+000D, U+0085, U+2028 and U+2029",
+          "cases": [
+            {
+              "typed": "",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "short12",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "exactly8",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": " two spaces ",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": "tooLong",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-pass\nword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-password\r\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u2028password",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u000bpassword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "motdepass\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\tpassword",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            }
+          ]
+        }
       },
       "stopSharing": {
-        "rule": "--plans --stop-sharing [--year YYYY] marks the year's marker stopping, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed). After a delete, or a 404, the address is fetched every 2 s for up to 30 s, and stopped is said only once it no longer answers with the plans (200, 401, or any answer carrying X-Plantoir-Share): a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Still answering at 30 s: words.stopUnconfirmed, the marker kept as stopping, the outcome unconfirmed, and the bar keeps the row with Stop Sharing.",
+        "rule": "--plans --stop-sharing [--year YYYY] asks Cloudflare for every copy's own address (it has no list afterwards; no answer is words.stopFailed with nothing deleted), marks the year's marker stopping with those addresses in `notSeenClosed`, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed), with the addresses. After a delete, or a 404, the main address and every copy's own are fetched every 2 s (#1087), and stopped is said only once all are closed together: the main address watched as watchedAddresses.mainAddress says, and three closed answers in a row from each copy (stopCases): one is not enough, because while Cloudflare is slow one of its servers can say gone while another still answers with the plans; a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Not proven in that time: the words in stopCases, the marker kept as stopping, the outcome unconfirmed, and the bar shows them as a banner with Try Again (words.tryAgain), which stops again without asking a second time. While a Stop Sharing runs the bar shows words.stoppingTitle and stoppingMessage in the same place.",
         "measured": "2026-11-12: a project holding 2 deployments deleted with 200 and nothing deleted first; the address answered 530 or 522 within 5 s, stopped resolving after about 100 s, and never answered 200 again in 3 minutes. A deleted project's *.pages.dev name could later be taken by another account; the suffix makes that a matter of chance, not of guessing (not measured: it needs a second account)."
       },
       "markers": {
@@ -44309,6 +44661,11 @@
         "refused": "PLANTOIR_PLAN_REFUSED: <CODE+> <refusal key> [<count>] (notConfirmed when the teacher said no to the lists; listNotShareable when the lists the app settled named a file the share would never send)",
         "stopped": "PLANTOIR_PLAN_STOPPED: <CODE+> <year> <address|none> <deleted|alreadyGone|failed|unconfirmed>",
         "rule": "Printed by share_plan.py for the app to read and keep out of the console (app-rules.json -> markerOrigins, origin shared-python). <CODE+> is the course with its one permitted space written +, as every other marker writes it."
+      },
+      "wordsRuled": {
+        "note": "Ruled by Russell word for word, 2026-12-23 (#1087): do not reword.",
+        "stopNotCheckedMessage": "ruling 156",
+        "stillOpenAdviceEarlierYear": "ruling 169"
       },
       "words": {
         "sharedThroughCloudflare": "Unit plans are shared as a small website of their own on Cloudflare Pages, one for each school year.",
@@ -44348,7 +44705,17 @@
         "courseBusy": "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished.",
         "consoleSheetTitle": "Sharing unit plans",
         "lastShareUnfinished": "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing.",
-        "stopUnconfirmed": "Plantoir asked Cloudflare to stop sharing these plans, but the address still answers, so they may still be open. Try Stop Sharing again in a few minutes.",
+        "stoppingTitle": "Stopping sharing…",
+        "stoppingMessage": "Waiting for the address to close.",
+        "stopUnconfirmedTitle": "These plans may still be open.",
+        "stopUnconfirmedMessage": "Plantoir asked Cloudflare to stop sharing them, but the address still opens. Cloudflare may be slow right now.",
+        "stopNotCheckedMessage": "Plantoir asked Cloudflare to stop sharing them, but could not check that the address has closed.",
+        "stopUnconfirmedAdvice": "Wait a few minutes, then choose Try Again.",
+        "stillOpenTitle": "These plans still open without the password.",
+        "stillOpenMessage": "Cloudflare has the new password but may be slow to use it.",
+        "stillOpenAdvice": "Wait a few minutes, then choose Try Again. To close them now, choose Stop Sharing.",
+        "stillOpenAdviceEarlierYear": "To close them now, choose Stop Sharing.",
+        "tryAgain": "Try Again",
         "newPasswordSavedTitle": "Share the plans again with the new password?",
         "newPasswordSavedMessage": "The new password is not in use yet.",
         "askedForNowLabel": "Asked for now",
@@ -44369,6 +44736,7 @@
         "stillSharing": "These unit plans are already being shared, so they cannot be shared again until that has finished.",
         "notToAFolder": "Unit plans are shared through Cloudflare Pages, not to a folder.",
         "netlifyNever": "Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password.",
+        "stillOpenWithoutPassword": "words.stillOpenTitle, stillOpenMessage and stillOpenAdvice",
         "notAnsweringYet": "These plans were sent, but their address did not answer yet, so Plantoir cannot say they are shared. Share Again in a minute.",
         "cloudflareSaidNo": "Cloudflare did not take these plans, so they were not shared. The reason Cloudflare gave is above.",
         "referenceCourse": "referenceCourses.refusal.sentence, unchanged",
@@ -44386,7 +44754,7 @@
         "a share without --protect removing the password: protection is sticky, and only --remove-password drops it, after the warning",
         "functions/_middleware.js instead of _worker.js: wrangler takes functions/ from the folder it runs in, not the uploaded one",
         "PBKDF2 at 100,000 iterations: 16.1 ms against a 10 ms CPU limit",
-        "the credential in argv (beyond the Keychain store's instant), an environment variable, a file under courses/, or the marker",
+        "the credential in argv, an environment variable, a file under courses/, or the marker",
         "staging under the builds root: a temp folder in the website builder is never backed up and needs no link",
         "a new work-lease kind for sharing: publish already means sending something somewhere to every reader of a lease",
         "the account id or project id in the marker: every call is by name",
@@ -56232,6 +56600,7 @@
       {"action": "rollOver", "undo": "Undo Roll Over to a New Year", "redo": "Redo Roll Over to a New Year", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "getReadyForTheStartOfTheYear", "undo": "Undo Get Ready", "redo": "Redo Get Ready", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "scheduleDeploy", "undo": "Undo Schedule Deploy", "redo": "Redo Schedule Deploy", "words": "ruled: Round 20, 2026-12-16"},
+      {"action": "changeDeployTime", "undo": "Undo Change Deploy Time", "redo": "Redo Change Deploy Time", "words": "ruled: 143, 2026-12-23 (#525): the sheet opened by Change Deploy Time…; the assistant's schedule_deploy stays scheduleDeploy, replacing or not"},
       {"action": "cancelScheduledDeploy", "undo": "Undo Remove Scheduled Deploy", "redo": "Redo Remove Scheduled Deploy", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "deploySection", "undo": "Undo Deploy", "redo": "Redo Deploy", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "setSchoolYear", "undo": "Undo Set School Year", "redo": "Redo Set School Year", "words": "ruled: Round 20, 2026-12-16"},
@@ -56249,6 +56618,7 @@
       {"action": "notTodayOnTheFrontPage", "undo": "Undo Hide Today's Class", "redo": "Redo Hide Today's Class", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "notTodayOnTheFrontPage", "classNoun": "meeting", "undo": "Undo Hide Today's Meeting", "redo": "Redo Hide Today's Meeting", "words": "ruled: Round 20, 2026-12-16 (the course's own class word)"},
       {"action": "answerTheLinksChecklist", "undo": "Undo Publish Pages That Links Lead To", "redo": "Redo Publish Pages That Links Lead To", "words": "ruled: Round 20, 2026-12-16"},
+      {"action": "dismissHiddenPagesLine", "undo": "Undo Dismiss", "redo": "Redo Dismiss", "words": "ruled: Round 43, ruling 152, 2026-12-23 (the band's Dismiss; a key of its own, because Publish in the list keeps answerTheLinksChecklist)"},
       {"action": "keepClassesDatedLater", "undo": "Undo Keep Later Classes", "redo": "Redo Keep Later Classes", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "keepClassesDatedLater", "classNoun": "meeting", "undo": "Undo Keep Later Meetings", "redo": "Redo Keep Later Meetings", "words": "ruled: Round 20, 2026-12-16 (the course's own class word)"},
       {"action": "addFolder", "undo": "Undo Add Folder", "redo": "Redo Add Folder", "words": "ruled: Round 20, 2026-12-16"},
@@ -56567,8 +56937,8 @@
     }
   },
   "obsidianNeverClosedUnasked": {
-    "note": "#995 (HIG stage 2, finding D21 of #975), v2.0.0, mac first; Windows since #1003 (v2.0.0, ObsidianNeverClosedUnaskedTests there too). couldNotOpen is Windows first (#1003, Russell's ruling 2 on #995, 2026-11-19); the mac owes it. Obsidian keeps its list of vaults in memory and writes it back whole when it quits, so a course it has never seen can be added only while it is closed. Until #995 the mac app quit a running Obsidian for that without asking, with every course open in it. Russell's ruling Q13 on #975 (2026-11-18): Plantoir never closes Obsidian without asking, and the button that goes ahead says plainly that Obsidian will be closed. documentation/09-mac-app.md -> \"Plantoir never closes Obsidian unasked (#995)\".",
-    "rule": "Every route that hands Obsidian a file (Open in Obsidian from any menu, button or the assistant, a Coverage tab code, Course Settings' How I Teach row) asks wording.title BEFORE closing Obsidian whenever closeCases says ask; Cancel opens nothing and closes nothing, and wording.closeAndOpen closes Obsidian, adds the course, opens again everything Obsidian had open, then opens what was asked for. What opens again is every vault Obsidian's list (obsidian.json) marks open, read before the quit: the add-ons' reopen's own rule (obsidianAddOnsForFigures.sequence step 8). Three more rules (#995 reviews): (1) at the answer closeCases is read again, and if it no longer says ask (Obsidian has quit, or now knows the course) the file is simply opened and nothing is closed; (2) if Obsidian is still running after the quit and the wait, nothing is written into its list and nothing is handed to it (it does not know the course, so a link would only show its own error), and trail.didNotClose is written; if it closed but the file still cannot be handed over (the list could not be written), trail.notAdded is written; since Russell's ruling 2 on #995 (2026-11-19) each of the two also shows couldNotOpen's alert (Windows since #1003; on the mac, until it follows, neither shows anything on screen); (3) if Obsidian starts between the press's check and the hand-over, nothing is handed over and the question is asked instead of the press doing nothing. Every answer writes one trail line (activityTrail.mustRecord: asked to close Obsidian to open a course). The add-ons offer (obsidianAddOnsForFigures) titles its yes wording.offerAddClosingObsidian instead of offerAdd whenever that yes closes Obsidian (the course is open in it, or Plantoir cannot tell: openStateCases open or cannotTell). When the course was closed while the offer was shown and is open by the time Add Them is pressed, Obsidian is not closed: the reopen question (obsidianAddOnsForFigures.wording.reopenTitle) asks first. The rename's question (Close Obsidian and Rename) already met the ruling.",
+    "note": "#995 (HIG stage 2, finding D21 of #975), v2.0.0, mac first; Windows since #1003 (v2.0.0, ObsidianNeverClosedUnaskedTests there too). The waiting sheet, couldNotOpen as it is now and afterClosing are the mac's first (#1008, Russell's rulings 127 and 132 of 2026-12-23, prototype page four, drawings 33a and 33b); they replace couldNotOpen's two OK alerts of 2026-11-19, and Windows owes them. Obsidian keeps its list of vaults in memory and writes it back whole when it quits, so a course it has never seen can be added only while it is closed. Until #995 the mac app quit a running Obsidian for that without asking, with every course open in it. Russell's ruling Q13 on #975 (2026-11-18): Plantoir never closes Obsidian without asking, and the button that goes ahead says plainly that Obsidian will be closed. documentation/09-mac-app.md -> \"Plantoir never closes Obsidian unasked (#995)\".",
+    "rule": "Every route that hands Obsidian a file (Open in Obsidian from any menu, button or the assistant, a Coverage tab code, Course Settings' How I Teach row) asks wording.title BEFORE closing Obsidian whenever closeCases says ask; Cancel opens nothing and closes nothing, and wording.closeAndOpen closes Obsidian, adds the course, opens again everything Obsidian had open, then opens what was asked for. What opens again is every vault Obsidian's list (obsidian.json) marks open, read before the quit: the add-ons' reopen's own rule (obsidianAddOnsForFigures.sequence step 8). Three more rules (#995 reviews): (1) at the answer closeCases is read again, and if it no longer says ask (Obsidian has quit, or now knows the course) the file is simply opened and nothing is closed; (2) after the quit is asked for, Plantoir waits for Obsidian to close for as long as it takes, on the system's own notice that it has gone, never by looking again on a timer; afterClosing says what is shown and done; while Obsidian runs nothing is written into its list and nothing is handed to it (it does not know the course, so a link would only show its own error), and Plantoir never forces it to quit; (3) if Obsidian starts between the press's check and the hand-over, nothing is handed over and the question is asked instead of the press doing nothing. Every answer writes one trail line (activityTrail.mustRecord: asked to close Obsidian to open a course). The add-ons offer (obsidianAddOnsForFigures) titles its yes wording.offerAddClosingObsidian instead of offerAdd whenever that yes closes Obsidian (the course is open in it, or Plantoir cannot tell: openStateCases open or cannotTell). When the course was closed while the offer was shown and is open by the time Add Them is pressed, Obsidian is not closed: the reopen question (obsidianAddOnsForFigures.wording.reopenTitle) asks first. The rename's question (Close Obsidian and Rename) already met the ruling.",
     "closeCases": {
       "note": "Whether handing Obsidian the file means asking first: Obsidian is running and no vault in its list (obsidian.json) is the file's folder or holds it. `registryVaults` null means there is no list at all; a list that cannot be read counts as holding nothing, the safe direction.",
       "cases": [
@@ -56647,19 +57017,65 @@
       "cancel": "Cancel",
       "offerAddClosingObsidian": "Close Obsidian and Add Them"
     },
+    "waiting": {
+      "note": "#1008, drawing 33b: the sheet shown while Obsidian has been asked to close and has not. A spinner, message beside it, and cancel. It goes by itself when Obsidian closes, however it comes to close.",
+      "shownAfterSeconds": 5,
+      "shownAfterWhy": "An Obsidian with nothing to ask closes quickly, and a sheet that comes and goes at once is a flash. Five seconds is the wait both apps had before.",
+      "title": "Waiting for Obsidian to close",
+      "message": "{course} will open as soon as it does.",
+      "cancel": "Cancel"
+    },
     "couldNotOpen": {
-      "note": "Russell's ruling 2 on #995 (2026-11-19): when Close Obsidian and Open cannot finish, an alert titled title, one sentence and ok, following the existing \"Could not rename\" alert. didNotClose is his suggested sentence, for trail.didNotClose; notAdded is the sentence for trail.notAdded, written under #1003 in didNotClose's shape and put to him to confirm. Shown after the trail line is written. Windows since #1003; the mac owes it (#995's follow-up).",
+      "note": "#1008, drawing 33a: the alert when Obsidian closed but the course could not be added to its list, after Plantoir has tried again by itself (afterClosing.tries). Never shown for an Obsidian that has not closed: that is waiting. It gives no steps: tryAgain does all of it.",
+      "factsRule": "After message, a blank line, then likelyCauseLabel: likelyCauseValue on a line of its own, as wording.factsRule.",
       "title": "Could not open {course} in Obsidian",
-      "didNotClose": "Obsidian did not close, so {course} could not be added to its list. Close Obsidian yourself, then open the course again.",
-      "notAdded": "Obsidian closed, but {course} could not be added to its list. Close Obsidian yourself, then open the course again.",
-      "ok": "OK"
+      "message": "{course} could not be added to Obsidian’s list.",
+      "likelyCauseLabel": "Likely cause",
+      "likelyCauseValue": "Another program, such as antivirus software, was using the list; or the disk is full",
+      "cancel": "Cancel",
+      "tryAgain": "Try Again"
+    },
+    "afterClosing": {
+      "note": "#1008: what happens after wording.closeAndOpen, as cases each app runs through its own route with every door to Obsidian replaced.",
+      "tries": 5,
+      "secondsBetweenTries": 0.5,
+      "reopensWithinSecondsOfCancel": 60,
+      "rule": "The course is added only once Obsidian has gone. Adding it fails when the list cannot be read or cannot be written; a list that is there but cannot be read is never replaced with a new one, which would lose every course in it. Plantoir tries `tries` times, secondsBetweenTries apart, saying nothing, and then shows couldNotOpen. tryAgain does the same again, unless Obsidian is running by then, when wording's question is asked as for any press. couldNotOpen's cancel opens again what Obsidian had open, as opensAgainValue promised. The same tries and the same alert follow when Obsidian is not running at the press (or has quit by the answer) and the course cannot be added: the open that failed is the first try, no link is ever handed over for a course that was not added, nothing is opened again since nothing was closed, and the assistant's press waits for the tries and answers that nothing was opened when they all fail. One wait at a time in a window: a later press takes an earlier one's place, and only a wait that is still going on may show waiting, so its cancel, a later press or Obsidian closing also stops the shownAfterSeconds of a sheet not yet up. waiting's cancel leaves the course unopened; if Obsidian then closes within reopensWithinSecondsOfCancel (ruling 157: it was still closing because Plantoir had asked), Plantoir opens again what it had open and adds nothing; later than that the closing is the teacher's own, the wait is dropped and nothing opens again. Nor does it when the teacher has meanwhile agreed to another close (this question, the add-ons' or the rename's), which reads what is open for itself.",
+      "keys": {
+        "closes": "When Obsidian closes: atOnce, afterTheSheet (once waiting is up) or never; or notRunning, when Obsidian is not running at the press, so nothing is asked or closed.",
+        "closesAfterCancelSeconds": "How long after waiting's cancel Obsidian closes; absent when it does not matter.",
+        "cancelsTheWait": "waiting's cancel is pressed before Obsidian closes.",
+        "failedWrites": "How many times in a row adding the course fails, counted from the first try.",
+        "answer": "What is pressed on couldNotOpen: cancel, tryAgain, or null when it is not shown.",
+        "expect.shows": "The sheets and alerts shown, in order.",
+        "expect.opensTheCourse": "The course is added to the list and opened.",
+        "expect.opensAgain": "What Obsidian had open is opened again, once.",
+        "expect.trail": "The lines of `trail` written, in order."
+      },
+      "cases": [
+        {"name": "Obsidian closes at once and the course is added", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": true, "trail": ["opened"]}},
+        {"name": "Obsidian closes after the sheet is up", "closes": "afterTheSheet", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": true, "opensAgain": true, "trail": ["opened"]}},
+        {"name": "Obsidian never closes", "closes": "never", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": []}},
+        {"name": "Cancel, and Obsidian stays open", "closes": "never", "cancelsTheWait": true, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": ["didNotClose"]}},
+        {"name": "Cancel, and Obsidian closes 10 seconds later: it opens again", "closes": "afterTheSheet", "cancelsTheWait": true, "closesAfterCancelSeconds": 10, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": true, "trail": ["didNotClose", "openedAgainAfterCancel"]}},
+        {"name": "Cancel, and the teacher closes Obsidian 5 minutes later: it is left alone", "closes": "afterTheSheet", "cancelsTheWait": true, "closesAfterCancelSeconds": 300, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": ["didNotClose"]}},
+        {"name": "The list is busy for a moment: nothing is shown", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 4, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": true, "trail": ["opened"]}},
+        {"name": "The list stays busy, and the teacher cancels", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 5, "answer": "cancel", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": false, "opensAgain": true, "trail": ["notAdded"]}},
+        {"name": "The list stays busy, and Try Again works", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 5, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": true, "opensAgain": true, "trail": ["notAdded", "opened"]}},
+        {"name": "Try Again fails too, and the alert comes back", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 10, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen", "couldNotOpen"], "opensTheCourse": false, "opensAgain": false, "trail": ["notAdded", "notAdded"]}},
+        {"name": "Obsidian not running, and the course is added", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": false, "trail": []}},
+        {"name": "Obsidian not running, and the list is busy for a moment: nothing is shown", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 4, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": false, "trail": []}},
+        {"name": "Obsidian not running, the list stays busy, and the teacher cancels", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 5, "answer": "cancel", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": false, "opensAgain": false, "trail": ["notAdded"]}},
+        {"name": "Obsidian not running, the list stays busy, and Try Again works", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 5, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": true, "opensAgain": false, "trail": ["notAdded", "notNeeded"]}}
+      ]
     },
     "trail": {
-      "note": "One line per answer, under the event \"asked to close Obsidian to open a course\". {course} is the course's code.",
+      "note": "One line for what each answer came to, under the event \"asked to close Obsidian to open a course\". {course} is the course's code. notAdded is also the line when Obsidian was not running at the press; notNeeded follows it when tryAgain then opens the course.",
       "opened": "{course} · closed Obsidian to add the course to its list, and opened it",
       "cancelled": "{course} · chose Cancel: Obsidian was not closed and the course did not open",
       "notNeeded": "{course} · opened in Obsidian without closing it: by the answer, Obsidian had quit or knew the course",
       "didNotClose": "{course} · Obsidian did not close, so the course was not added to its list and did not open",
+      "openedAgainAfterCancel": "{course} · Obsidian closed after Cancel, so Plantoir opened it again",
       "notAdded": "{course} · Obsidian closed, but the course could not be added to its list, so it did not open"
     },
     "knownLimits": [

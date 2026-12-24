@@ -608,7 +608,8 @@ class TheKeychainSave(unittest.TestCase):
     token is invented."""
 
     TOKENS = ("plain-Token_123.abc", "with space", 'dq"inside', "back\\slash", "end\\",
-              "sq'inside", "dollar$HOME", "semi;colon", "#hash", "tab\tin", '"', 'a\\"b')
+              "sq'inside", "dollar$HOME", "semi;colon", "#hash", "tab\tin", '"', 'a\\"b',
+              'science-dept: two  spaces, "quotes" and a \\ at the end ')
 
     def setUp(self):
         self.shell = launcher_harness._a_bash_that_can_run_deploy_sh()
@@ -756,6 +757,28 @@ class TheKeychainSave(unittest.TestCase):
             with self.subTest(store=name):
                 self.assertIn(f'keychain_save_secret "${service}" "$USER" "$1"', body)
                 self.assertNotIn("-w \"$1\"", body)
+
+    def test_the_plans_password_and_the_account_id_save_through_it_too(self):
+        """#922. MUST-FAIL before it: both were written on the store tool's
+        command line, where `ps` shows them."""
+        text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        for name, call in (
+            ("set_plan_credential_keychain", 'keychain_save_secret "$PLAN_KEYCHAIN_SERVICE" "$PLAN_KEYCHAIN_ACCOUNT" "$1"'),
+            ("set_cf_account_keychain", 'keychain_save_secret "$CF_ACCOUNT_KEYCHAIN_SERVICE" "$USER" "$1"'),
+        ):
+            begin = text.index(f"\n{name}() {{\n") + 1
+            body = text[begin:text.index("\n}\n", begin)]
+            with self.subTest(store=name):
+                self.assertIn(call, body)
+
+    def test_no_script_starts_the_store_tool_with_a_secret_to_save(self):
+        """Every save in the launcher and in the deploy check (#922)."""
+        for script in ("deploy.sh", "verify-deploy.sh"):
+            for number, line in enumerate((REPOSITORY_ROOT / script).read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                with self.subTest(script=script, line=number):
+                    self.assertNotRegex(line, r"security\s+add-generic-password")
 
 
 if __name__ == "__main__":

@@ -105,19 +105,23 @@ public sealed class SectionProblemsStoreTests : IDisposable
     }
 
     [Fact]
-    public void AnAnsweredAlertIsNotRaisedAgain_EvenAfterARelaunch()
+    public void AnAnsweredLineDoesNotComeBack_EvenAfterARelaunch()
     {
         WriteRecord(1, SectionProblemsContractTests.RecordJson);
         SectionProblems.Reload(_folder, Course());
-        var due = SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1);
-        Assert.NotNull(due);
-        SectionProblems.Answer(due!, SectionProblemsRules.AnsweredShow, _folder, "MPM2D", 1);
-        Assert.Null(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
+        Assert.True(Waiting() > 0);
+        int said = 0;
+        void Count(string folder, string course) => said++;
+        SectionProblems.Changed += Count;
+        try { SectionProblems.Answer(SectionProblemsRules.AnsweredShow, _folder, "MPM2D", 1); }
+        finally { SectionProblems.Changed -= Count; }
+        Assert.Equal(1, said);   // a second window on the section loses the line at once
+        Assert.Equal(0, Waiting());
 
         SectionProblems.Reset();   // a relaunch: memory gone, the file stays
         SectionProblems.Reload(_folder, Course());
-        Assert.Null(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
-        Assert.Contains("MPM2D/1 · answered the alert about new problems: Show", TrailText());
+        Assert.Equal(0, Waiting());
+        Assert.Contains("MPM2D/1 · answered the line about new problems: Show", TrailText());
     }
 
     /// <summary>
@@ -130,33 +134,102 @@ public sealed class SectionProblemsStoreTests : IDisposable
     {
         WriteRecord(1, SectionProblemsContractTests.RecordJson);
         SectionProblems.Reload(_folder, Course());
-        var due = SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1)!;
-        SectionProblems.Answer(due, SectionProblemsRules.AnsweredNotNow, _folder, "MPM2D", 1);
+        SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, _folder, "MPM2D", 1);
         File.Delete(ProblemsAcknowledgements.PathFor(_folder));
-        Assert.Null(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
+        Assert.Equal(0, Waiting());
         SectionProblems.Reset();
         SectionProblems.Reload(_folder, Course());
-        Assert.NotNull(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
+        Assert.True(Waiting() > 0);
+    }
+
+    private int Waiting() => SectionProblems.UnansweredCount(_folder, "MPM2D", 1);
+
+    public static IEnumerable<object[]> Sequences() =>
+        ContractLoader.LoadJson("shared-rules.json")["sectionProblems"]!["band"]!["sequences"]!.AsArray()
+            .Select(c => new object[] { c!["name"]!.ToString() });
+
+    /// <summary><c>sectionProblems.band.sequences</c> (#991), run through the store, the record on disk and the answers file.</summary>
+    [Theory]
+    [MemberData(nameof(Sequences))]
+    public void SequenceMatchesTheContract(string name)
+    {
+        var sequence = ContractLoader.LoadJson("shared-rules.json")["sectionProblems"]!["band"]!["sequences"]!.AsArray()
+            .First(c => c!["name"]!.ToString() == name)!;
+        int number = 0;
+        foreach (var step in sequence["steps"]!.AsArray())
+        {
+            number++;
+            if (step!["build"] is { } build)
+            {
+                var record = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["version"] = 1, ["course"] = "MPM2D", ["section"] = 1, ["buildId"] = build.ToString(),
+                    ["builtAt"] = "2026-11-01T14:00:00Z", ["occasion"] = "preview", ["alertKey"] = build.ToString(),
+                    ["changed"] = new System.Text.Json.Nodes.JsonObject { ["new"] = step["new"]!.DeepClone(), ["gone"] = new System.Text.Json.Nodes.JsonArray() },
+                    ["rows"] = new System.Text.Json.Nodes.JsonArray(step["rows"]!.AsArray().Select(id =>
+                        (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["id"] = id!.ToString(), ["kind"] = "figuresCouldNotBeDrawn", ["page"] = "p", ["sentence"] = "s" }).ToArray()),
+                };
+                WriteRecord(1, record.ToJsonString());
+                File.SetLastWriteTimeUtc(SectionProblemsRecord.PathFor(_builds, "MPM2D", 1), new DateTime(2026, 11, 1, 14, number, 0, DateTimeKind.Utc));
+            }
+            else if (step["press"] is { } press) SectionProblems.Answer(press.ToString(), _folder, "MPM2D", 1);
+            else SectionProblems.Reset();
+            SectionProblems.Reload(_folder, Course());
+            Assert.True(step["shows"]!.GetValue<int>() == Waiting(), $"{name}, step {number}: {Waiting()}");
+        }
     }
 
     /// <summary>
-    /// Once a record has been read, whether its alert is due is answered from
-    /// memory: the interface thread asks every 300 ms while the links checklist
-    /// waits, and must not read the disk to answer (#734 review, finding 3).
+    /// Narrator hears a line once: not when the section is opened again, nor
+    /// for a second window; again when its words change or it comes back
+    /// (#991, point 9). The page reports "no line" only when there is none in
+    /// the store, which outlives it.
     /// </summary>
     [Fact]
-    public void WhetherTheAlertIsDueIsAnsweredFromMemory()
+    public void NarratorHearsALineOnce()
     {
-        WriteRecord(1, SectionProblemsContractTests.RecordJson);
-        SectionProblems.Reload(_folder, Course());
-        // Another program's answer, written after the read: not seen until a relaunch.
-        var outside = ProblemsAcknowledgements.Read(_folder);
-        outside.RememberAnswered("B2", "MPM2D", 1);
-        outside.Write(_folder);
-        Assert.NotNull(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
-        SectionProblems.Reset();
-        SectionProblems.Reload(_folder, Course());
-        Assert.Null(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
+        bool New(string? sentence, string line = "hidden pages") => SectionProblems.IsNewToNarrator(sentence, line, _folder, "MPM2D", 1);
+        Assert.False(New(null));
+        Assert.True(New("two"));
+        Assert.False(New("two"));
+        Assert.True(New("two", "problems"));
+        Assert.True(New("three"));
+        Assert.False(New(null));
+        Assert.True(New("three"));
+    }
+
+    /// <summary>The hidden pages' line comes from the offer on disk, says when it moved, and outlives the page showing it.</summary>
+    [Fact]
+    public void TheHiddenPagesLineIsReadFromTheOffer()
+    {
+        var course = Course();
+        string offer = Plantoir.Core.Assist.LinksChecklistOffer.PathFor(course.DirectoryPath, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(offer)!);
+        File.WriteAllText(offer, """{"version": 1, "course": "MPM2D", "section": 1, "buildId": "b", "pages": [{"place": "A", "group": "fromAClass", "ticked": true, "dependsOn": []}, {"place": "B", "group": "class", "ticked": false, "dependsOn": []}]}""");
+        int said = 0;
+        void Count(string folder, string code) => said++;
+        SectionProblems.Changed += Count;
+        try
+        {
+            SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
+            SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
+            Assert.Equal((2, 1), (SectionProblems.HiddenPagesCount(_folder, "mpm2d", 1), said));
+            Assert.Equal(0, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 2));
+
+            // What a page draws, asked as it asks. A page made again draws once
+            // BEFORE its first read, and that is not "no line": Narrator is not told again.
+            bool Said() => SectionProblems.IsNewToNarrator(
+                Plantoir.Core.Assist.LinksChecklistWording.BandLine(SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1)), "hidden pages", _folder, "MPM2D", 1);
+            Assert.True(Said());
+            Assert.False(Said());
+            SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
+            Assert.False(Said());
+
+            File.Delete(offer);   // a build that writes no offer
+            SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
+            Assert.Equal((0, 2), (SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1), said));
+        }
+        finally { SectionProblems.Changed -= Count; }
     }
 
     [Fact]
@@ -180,7 +253,6 @@ public sealed class SectionProblemsStoreTests : IDisposable
             .Replace("\"gone\": [\"quizzesNotReady|Unit 1/Quiz|\"]", "\"gone\": []"));
         SectionProblems.Reload(_folder, Course());
         Assert.DoesNotContain("problems", TrailText());
-        Assert.Null(SectionProblems.RecordWithAnAlertDue(_folder, "MPM2D", 1));
         Assert.True(SectionProblems.HasMarker(_folder, "MPM2D", 1), "the marker stays while the record has rows");
     }
 
@@ -216,16 +288,6 @@ public sealed class SectionProblemsStoreTests : IDisposable
         Assert.Equal(SectionProblems.Tab.Problems, SectionProblems.TabFor(_folder, "MPM2D", 1));
         SectionProblems.Show(SectionProblems.Tab.Problems, _folder, "MPM2D", 2);
         Assert.Equal(SectionProblems.Tab.Website, SectionProblems.TabFor(_folder, "MPM2D", 2));
-    }
-
-    [Fact]
-    public void OneViewHoldsTheAlertForASection()
-    {
-        Assert.True(SectionProblems.ClaimTheAlert(_folder, "MPM2D", 1, "B2"));
-        Assert.False(SectionProblems.ClaimTheAlert(_folder.ToLowerInvariant(), "mpm2d", 1, "B2"), "a second window on the section waits");
-        Assert.True(SectionProblems.ClaimTheAlert(_folder, "MPM2D", 2, "B3"));
-        SectionProblems.ReleaseTheAlert(_folder, "MPM2D", 1);
-        Assert.True(SectionProblems.ClaimTheAlert(_folder, "MPM2D", 1, "B2"));
     }
 
     /// <summary>

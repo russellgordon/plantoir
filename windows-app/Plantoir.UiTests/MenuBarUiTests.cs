@@ -66,7 +66,7 @@ internal static class MenuBar
 }
 
 /// <summary>
-/// #488 through the real window: the Course, Section and Help menus REACH
+/// #488 through the real window: the Course and Section menus REACH
 /// what their context-menu and toolbar twins reach — each item opens its own
 /// dialog, which is then cancelled, so nothing is changed or scheduled.
 /// </summary>
@@ -74,7 +74,7 @@ internal static class MenuBar
 public class MenuBarReachUiTests
 {
     [UiFact]
-    public void CourseSectionAndHelpItemsOpenWhatTheirOtherRoutesOpen()
+    public void CourseAndSectionItemsOpenWhatTheirOtherRoutesOpen()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 
@@ -97,14 +97,6 @@ public class MenuBarReachUiTests
         Assert.Equal("Schedule a deploy", schedule.Name);
         // #547: the battery line is RENDERED, as its own text under the opening.
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, DrivenApp.TextsUnder(schedule));
-        MenuBar.CloseDialog(app);
-
-        // Help ▸ Publishing and Deploying…, in the contract's words.
-        var wording = EndToEnd.Contract("assist-wording.json")["wording"]!;
-        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
-        var explained = MenuBar.Dialog(app, "Help > Publishing and Deploying…");
-        Assert.Equal(wording["publishingAndDeployingTitle"]!.ToString(), explained.Name);
-        Assert.Contains(wording["publishingAndDeployingExplained"]!.ToString(), DrivenApp.TextsUnder(explained));
         MenuBar.CloseDialog(app);
     }
 }
@@ -408,8 +400,8 @@ public class SectionAndClassesUiTests
     public void TheClassesMenuIsTitledMeetingsWhileAClubIsSelected()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
-        const string ForACourse = "File, Course, Section, Classes, View, Help";
-        const string ForAClub = "File, Course, Section, Meetings, View, Help";
+        const string ForACourse = "File, Edit, Course, Section, Classes, View, Help";
+        const string ForAClub = "File, Edit, Course, Section, Meetings, View, Help";
 
         app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
         Assert.True(MenuBarComesToRead(app, ForACourse), $"a course's menu bar reads {MenuBarTitles(app)}");
@@ -467,7 +459,7 @@ public class SectionAndClassesUiTests
         // as a menu bar.
         var titles = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem))
             .Where(e => e.Parent?.ControlType == ControlType.MenuBar && e.Name != "System").Select(e => e.Name).ToList();
-        Assert.Equal(new[] { "File", "Course", "Section", "Classes", "View", "Help" }, titles);
+        Assert.Equal(new[] { "File", "Edit", "Course", "Section", "Classes", "View", "Help" }, titles);
 
         // A COURSE row selected: the rule greys every Section and Classes item,
         // and every one is still drawn, in the layout's order and groups.
@@ -508,6 +500,8 @@ public class SectionAndClassesUiTests
         var section = MenuBar.Open(app, "Section", "sectionRemoveSection");
         Assert.Equal("Remove Section", section["sectionRemoveSection"].Name);
         Assert.Equal("Remove Scheduled Deploy", section["sectionCancelScheduledDeploy"].Name);
+        Assert.Equal("Change Deploy Time…", section["sectionChangeDeployTime"].Name);
+        Assert.False(section["sectionChangeDeployTime"].IsEnabled, "Section > Change Deploy Time… was live with no deploy scheduled");
         MenuBar.Close();
 
         // Classes > Class Dates… opens the section's class dates, as the row's menu does.

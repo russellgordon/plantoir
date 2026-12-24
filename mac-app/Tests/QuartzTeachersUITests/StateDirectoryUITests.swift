@@ -26,9 +26,16 @@ import AppKit
 /// `PlantoirDefaults.appKitOwnedKeyPrefixes`, as what the guard restores.
 ///
 /// Not opt-in: it takes seconds and needs no model, the standing of its
-/// neighbours. It SKIPS when another Plantoir is running, because that copy's
-/// own writes to the trail could not be told apart from a leak — and it
-/// never quits the teacher's copy to make room.
+/// neighbours. **It runs whether or not the teacher's own Plantoir is open**
+/// (#985): the copy under test records what it writes itself
+/// (`RealWriteRecorder`, in the product), so its own write to a real record
+/// fails the test whoever else is running, and a file the teacher's copy
+/// changed meanwhile is not taken for a leak. It skips only when that copy was
+/// open AND something changed that the record cannot answer for, and it says
+/// what; and, whoever is running, when macOS dropped file events, so that the
+/// record is not complete. It never quits the teacher's copy. A run beside an open Plantoir
+/// proves less than one alone: see "The recorder" in
+/// `documentation/09-mac-app.md`.
 final class StateDirectoryUITests: XCTestCase {
 
     // MARK: - Stored properties
@@ -44,13 +51,24 @@ final class StateDirectoryUITests: XCTestCase {
     // MARK: - The test
 
     func testALaunchKeepsItsStateInItsOwnFolder() throws {
-        try requireNoOtherPlantoirIsRunning()
+        endTheCopyAnEarlierTestLeft()
+        var anotherPlantoirWasOpen: Bool = IsolatedLaunch.otherCopiesRunningNow().isEmpty == false
+        var cannotTell: [String] = []
 
         let before: RealStateSnapshot = try RealStateSnapshot.take()
 
         // Without `-assistantAsksBeforeChanging`: an argument-domain value
         // would mask the write this test watches for.
-        let launch: IsolatedLaunch = try IsolatedLaunch.launch()
+        let recordURL: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("plantoir-state-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("real-writes.txt")
+        try FileManager.default.createDirectory(
+            at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        UITestFolders.removeWhenThisTestEnds(recordURL.deletingLastPathComponent())
+        let launch: IsolatedLaunch = try IsolatedLaunch.launch(
+            extraArguments: [RealWriteRecord.flag, recordURL.path]
+        )
         let application: XCUIApplication = launch.application
         let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
         XCTAssertTrue(courseRow.waitForExistence(timeout: 20), "The fixture course never appeared.")
@@ -100,20 +118,38 @@ final class StateDirectoryUITests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
-        XCTAssertEqual(
-            framesSeen, [],
-            "The teacher's saved main-window frame changed while the app under test was running (#361)."
-        )
+        if IsolatedLaunch.otherCopiesRunningNow().isEmpty == false {
+            anotherPlantoirWasOpen = true
+        }
+        if anotherPlantoirWasOpen && framesSeen.isEmpty == false {
+            cannotTell.append("the saved main-window frame, which another Plantoir's window may have changed")
+        } else {
+            XCTAssertEqual(
+                framesSeen, [],
+                "The teacher's saved main-window frame changed while the app under test was running (#361)."
+            )
+        }
 
         // ⌘Q rather than `terminate()`, so the app's own quit path runs —
         // the one that writes the open folders and would stop containers.
+        let processes: [Int32] = LaunchProcesses.copiesOfPlantoir(naming: [launch.stateDirectory.path])
+        XCTAssertEqual(processes.count, 1, "The app under test was not found among the running processes.")
         application.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(
             application.wait(for: .notRunning, timeout: 30),
             "The app did not quit on ⌘Q, so its quit path was not exercised."
         )
+        // `finished` is the last thing the process writes, after macOS may
+        // already call the app "not running": wait for the process to go.
+        XCTAssertEqual(
+            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(30)), [],
+            "The app under test was still ending 30 seconds after it quit."
+        )
 
         // POSITIVE controls — what makes the negative half able to fail.
+        let record: RealWriteRecord = RealWriteRecord(text: try String(contentsOf: recordURL, encoding: .utf8))
+        XCTAssertTrue(record.isWatching, "The app under test never began recording its own writes.")
+        XCTAssertFalse(record.stopsForNoKnownReason, "The record of the app's own writes stops before the app ended.")
         XCTAssertGreaterThanOrEqual(
             launch.trailLines().count, 1,
             "Nothing in the redirected trail at \(launch.trailURL.path): the app is not keeping its trail there."
@@ -127,68 +163,52 @@ final class StateDirectoryUITests: XCTestCase {
             + "the app is not keeping its preferences there."
         )
 
-        // NEGATIVE: the real state, polled for the same ten seconds, since
-        // the preferences daemon writes to disk lazily.
-        var after: RealStateSnapshot = try RealStateSnapshot.take()
-        var differences: [String] = before.differences(from: after)
-        let deadline: Date = Date().addingTimeInterval(10)
-        while differences.isEmpty && Date() < deadline {
-            Thread.sleep(forTimeInterval: 1)
-            after = try RealStateSnapshot.take()
-            differences = before.differences(from: after)
+        // NEGATIVE: the real state, looked at for the same ten seconds, since
+        // the preferences daemon writes to disk lazily. Never cut short by a
+        // first difference: that may be another Plantoir's, with this copy's
+        // still to come.
+        let differences: [RealStateDifference] = try RealStateDifference.everySeen(inLooks: 11, secondsBetween: 1) {
+            return before.differences(from: try RealStateSnapshot.take())
+        }
+        if IsolatedLaunch.otherCopiesRunningNow().isEmpty == false {
+            anotherPlantoirWasOpen = true
         }
         XCTAssertEqual(
-            differences, [],
-            "The app under test changed the teacher's REAL state. (A scheduled publish of the teacher's own that "
-            + "fired during the run would also show here, as a changed file under scheduled/.)"
+            record.leakedFiles(home: IsolatedLaunch.realHome()), [],
+            "The app under test itself wrote to the teacher's REAL records."
         )
+        let verdict = record.verdict(on: differences, anotherPlantoirWasOpen: anotherPlantoirWasOpen)
+        XCTAssertEqual(
+            verdict.leaks, [],
+            "The app under test changed the teacher's REAL state. (With no other Plantoir seen, two things of the "
+            + "teacher's own would also show here: a scheduled publish that fired during the run, as a changed file under "
+            + "scheduled/, and a Plantoir opened and quit between two of this test's looks for one.)"
+        )
+        cannotTell += verdict.cannotTell
+        // A test that has already failed stays failed; one whose failures
+        // cannot be read is skipped, never passed.
+        let failuresSoFar: Int = testRun?.failureCount ?? 0
+        if let message = record.skipMessage(cannotTell: cannotTell), failuresSoFar == 0 {
+            throw XCTSkip(message)
+        }
     }
 
     // MARK: - Functions
 
-    /// Skips when another Plantoir is running. Its writes to the real trail
-    /// would read as a leak, and the teacher's copy is theirs to quit.
-    func requireNoOtherPlantoirIsRunning() throws {
-        // The copy a previous UI test left running is this runner's own, not
-        // the teacher's: end it first. Only it — never a copy this runner did
-        // not launch.
-        if let leftOver = IsolatedLaunch.lastLaunched {
-            // Only while a copy this runner launched is still running: once
-            // it has gone, the proxy may report somebody else's (#985).
-            IsolatedLaunch.forgetCopiesThatHaveEnded()
-            if IsolatedLaunch.copiesLaunchedHere.isEmpty == false {
-                leftOver.terminate()
-            }
-            IsolatedLaunch.lastLaunched = nil
+    /// The copy a previous UI test left running is this runner's own, not
+    /// the teacher's: end it first. Only it — never a copy this runner did
+    /// not launch.
+    func endTheCopyAnEarlierTestLeft() {
+        guard let leftOver = IsolatedLaunch.lastLaunched else {
+            return
         }
-        let running: [NSRunningApplication] = NSRunningApplication.runningApplications(
-            withBundleIdentifier: "ca.russellgordon.Plantoir"
-        )
-        var ownedHere: [NSRunningApplication] = []
-        for application in running {
-            // Another ACCOUNT's copy (a fast-user-switched session) writes
-            // another home's trail, and is no reason to skip: only this
-            // account's copies count.
-            if StateDirectoryUITests.ownerOfProcess(application.processIdentifier) == getuid() {
-                ownedHere.append(application)
-            }
+        // Only while a copy this runner launched is still running: once it
+        // has gone, the proxy may report somebody else's (#985).
+        IsolatedLaunch.forgetCopiesThatHaveEnded()
+        if IsolatedLaunch.copiesLaunchedHere.isEmpty == false {
+            leftOver.terminate()
         }
-        if !ownedHere.isEmpty {
-            var described: [String] = []
-            for application in ownedHere {
-                described.append("pid \(application.processIdentifier) at \(application.bundleURL?.path ?? "?")")
-            }
-            throw XCTSkip(
-                "Quit Plantoir first: its own writes to the trail cannot be told apart from the app under test. "
-                + "Running: \(described)"
-            )
-        }
-    }
-
-    /// The user id a process runs as, asked of the kernel (the runner cannot
-    /// spawn `ps`). Nil when no process holds that id.
-    static func ownerOfProcess(_ processID: Int32) -> uid_t? {
-        return LaunchProcesses.owner(ofProcess: processID)
+        IsolatedLaunch.lastLaunched = nil
     }
 
     /// Polls a condition for up to `seconds`.
@@ -287,26 +307,28 @@ struct RealStateSnapshot {
 
     /// Everything that differs, as sentences that name the path or key but
     /// never a value's contents.
-    func differences(from later: RealStateSnapshot) -> [String] {
-        var result: [String] = []
+    func differences(from later: RealStateSnapshot) -> [RealStateDifference] {
+        var result: [RealStateDifference] = []
         for (path, description) in files {
             let laterDescription: String = later.files[path] ?? "absent"
             if laterDescription != description {
-                result.append("\(path): \(description) → \(laterDescription)")
+                result.append(RealStateDifference(
+                    subject: .file(path: path), sentence: "\(path): \(description) → \(laterDescription)"
+                ))
             }
         }
         for (path, laterDescription) in later.files where files[path] == nil {
-            result.append("\(path): new (\(laterDescription))")
+            result.append(RealStateDifference(subject: .file(path: path), sentence: "\(path): new (\(laterDescription))"))
         }
         for (key, value) in preferences {
             if later.preferences[key] != value {
-                result.append("real preference \(key) changed")
+                result.append(RealStateDifference(subject: .setting(key: key), sentence: "real preference \(key) changed"))
             }
         }
         for (key, _) in later.preferences where preferences[key] == nil {
-            result.append("real preference \(key) was added")
+            result.append(RealStateDifference(subject: .setting(key: key), sentence: "real preference \(key) was added"))
         }
-        return result.sorted()
+        return result
     }
 
     static func describe(_ url: URL) throws -> String {

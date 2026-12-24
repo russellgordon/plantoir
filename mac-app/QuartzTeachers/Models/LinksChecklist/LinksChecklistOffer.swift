@@ -230,6 +230,13 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
 
     // MARK: - Stored properties
 
+    /// The step the list's Publish makes: "Undo Publish Pages That Links
+    /// Lead To".
+    static let publishActionKey: String = "answerTheLinksChecklist"
+
+    /// The step the band's Dismiss makes: "Undo Dismiss" (#991, ruling 152).
+    static let dismissActionKey: String = "dismissHiddenPagesLine"
+
     let offered: Set<String>
     let leftUnticked: Set<String>
 
@@ -265,8 +272,12 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
     /// wins between two windows: the worst outcome is being asked once more.
     ///
     /// Through the door (#899, U3): planned into `step` when the answer is
-    /// part of a larger step (Publish's pages), otherwise one step of its own.
-    func write(courseDirectory: URL, section: Int, at moment: Date = Date(), into step: JournaledStep? = nil) throws {
+    /// part of a larger step (Publish's pages), otherwise one step of its
+    /// own, named by `actionKey`.
+    func write(
+        courseDirectory: URL, section: Int, at moment: Date = Date(), into step: JournaledStep? = nil,
+        actionKey: String = LinksChecklistAnswered.publishActionKey
+    ) throws {
         let url: URL = LinksChecklistAnswered.fileURL(courseDirectory: courseDirectory, section: section)
         let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
         let object: [String: Any] = [
@@ -282,7 +293,7 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
         }
         let own: JournaledStep = JournaledStep(
             courseCode: courseDirectory.lastPathComponent, courseDirectory: courseDirectory,
-            section: section, maker: UndoStepMaker.sheet("answerTheLinksChecklist")
+            section: section, maker: UndoStepMaker.sheet(actionKey)
         )
         own.write(data, to: url)
         try own.make()
@@ -295,11 +306,10 @@ nonisolated enum LinksChecklistGate {
 
     // MARK: - Types
 
-    /// When the teacher is being offered it — also what the trail line says.
+    /// What the teacher pressed to open it — also what the trail line says.
+    /// Nothing opens it by itself (#991).
     enum Occasion: String, Sendable {
-        case afterAPreview = "after a preview"
-        case afterPublishing = "after deploying"
-        case onOpening = "on opening, after a deploy Plantoir did not watch"
+        case fromTheBand = "from the band"
         case fromTheMenu = "from the menu"
     }
 
@@ -327,12 +337,30 @@ nonisolated enum LinksChecklistGate {
         return newestContentChange <= writtenAt
     }
 
-    /// Whether a watched build's marker points at the offer on disk.
+    /// The check whose pages the list holds.
+    static let findingName: String = "linksIntoHiddenPages"
+
+    /// Whether a build's marker points at the offer on disk.
     static func markerMatches(_ marker: LinksChecklistMarker, offer: LinksChecklistOffer) -> Bool {
         guard marker.pages > 0, let markerBuild = marker.buildId, let offerBuild = offer.buildId else {
             return false
         }
         return markerBuild == offerBuild && marker.section == offer.section
+    }
+
+    /// How many pages the band's line says are linked to, 0 for no line
+    /// (`offeredWhen.bandCases`, #991): the whole offer, while it holds a page
+    /// the teacher has not answered.
+    static func bandCount(
+        offer: LinksChecklistOffer?, answered: LinksChecklistAnswered?, isKeptForReference: Bool
+    ) -> Int {
+        guard let offer, !isKeptForReference else {
+            return 0
+        }
+        if !holdsSomethingNew(offer, answered: answered) {
+            return 0
+        }
+        return offer.rows.count
     }
 
     /// Where a row starts: the offer's own tick, unless the teacher unticked
@@ -517,65 +545,5 @@ nonisolated enum LinksChecklistGate {
         for child in childrenOf[row.place] ?? [] {
             appendShown(child, depth: depth + 1, group: group, childrenOf: childrenOf, visited: &visited, into: &shown)
         }
-    }
-}
-
-/// What the section window does with the #333 finding when a build reports
-/// it (`shared-rules.json` → `linksChecklist.offeredWhen` and
-/// `fallbackWithNoOffer`). Pure, so every branch is a unit test.
-nonisolated enum LinksChecklistRouting {
-
-    // MARK: - Types
-
-    enum Route: Equatable {
-        /// List the finding in the folder-problem alert, exactly as before.
-        case alert
-        /// Leave it out of the alert and show the checklist instead.
-        case checklist
-        /// The build has not said yet whether it wrote an offer: hold it.
-        case waitForTheBuild
-    }
-
-    // MARK: - Functions
-
-    /// The check the checklist replaces.
-    static let findingName: String = "linksIntoHiddenPages"
-
-    /// For a build this window watched. The alert is the floor: a course
-    /// kept for reference, a build that finished without saying it wrote an
-    /// offer (a builder older than this app — Trap 1), or an offer that is
-    /// not this build's, all get the alert as before.
-    static func route(
-        marker: LinksChecklistMarker?,
-        offer: LinksChecklistOffer?,
-        isKeptForReference: Bool,
-        buildHasFinished: Bool
-    ) -> Route {
-        if isKeptForReference {
-            return .alert
-        }
-        guard let marker else {
-            return buildHasFinished ? .alert : .waitForTheBuild
-        }
-        guard let offer, LinksChecklistGate.markerMatches(marker, offer: offer) else {
-            return .alert
-        }
-        return .checklist
-    }
-
-    /// For a publish this window did not watch (the scheduled run's findings,
-    /// shown when the window next appears): the finding leaves the alert only
-    /// when the checklist will really be shown.
-    static func findingsForTheAlert(
-        _ findings: [SiteHealthFinding], checklistWillBeShown: Bool
-    ) -> [SiteHealthFinding] {
-        if !checklistWillBeShown {
-            return findings
-        }
-        var kept: [SiteHealthFinding] = []
-        for finding in findings where finding.name != findingName {
-            kept.append(finding)
-        }
-        return kept
     }
 }

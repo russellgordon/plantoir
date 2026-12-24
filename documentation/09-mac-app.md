@@ -661,8 +661,7 @@ that finished while the teacher was on section 2 showed "Done" on return.
   into an observed dictionary from `body` would be a state change during a
   view update. The run itself is observable.
 - `SectionDeployRun` holds the runner, `isPreparing`, the deploy's `folder`,
-  and `findingsAreWaiting` plus an
-  `endings` counter. **It is never replaced**: a running task holds it, and a
+  and an `endings` counter. **It is never replaced**: a running task holds it, and a
   view that found a new object would watch something nothing writes. A
   finished run keeps its legs until that section's next deploy starts over
   the same runner, but it is SHOWN only by the rule in the next bullet. It
@@ -677,13 +676,11 @@ that finished while the teacher was on section 2 showed "Done" on return.
   `deployAndWait`'s awaits. Re-keying there would leave the first folder's run
   "preparing" until quit and drive the second folder's runner (plan review,
   H1). `run.isPreparing` is cleared by a `defer` on every return.
-- Findings go through the run: `deployAndWait` calls `run.noteEnded()`.
-  Whichever view shows the section takes them, in `.onChange(of:
-  deployRun.endings)` or on appearing. `takeFindings()` reads and clears, so
-  two windows on one section raise the dialog once. (Since #717 the findings
-  only route the links checklist; the dialog is the section's Problems alert,
-  raised from its record when the deploy has ended — "A section's Problems
-  tab, its marker and its alert" below.)
+- What a deploy found is read from its record: `deployAndWait` calls
+  `run.noteEnded()`, and whichever view shows the section reads again in
+  `.onChange(of: deployRun.endings)` or on appearing (`takeWhatTheDeployLeft`).
+  The band says it ("What a build found is a line in a band" below); nothing
+  is taken, so two windows on one section say the same.
 - `SectionDetailView.deployIsAvailable` and `deployIsUnderWay` add
   `CourseActivity.sectionPublishIsRunning`. That record is written by the
   window's deploy (through `claimAPublish`) and by the assistant's windowless
@@ -1204,53 +1201,28 @@ identifier.
 **Rejected:** a second triangle (plan review, MED 7 — two near-identical
 glyphs, two meanings).
 
-**The alert.** Raised only when the record found something NEW
-(`changed.new`) and its `alertKey` has not been answered
-(`SectionProblemsRules.alertIsDue`). Raised by the section's own view: mid-build
-when its preview prints the marker (the #153 timing), when ANY run in this app
-prints one (`SectionProblems.markersArrived` — the in-app assistant's build of
-the open section among them; implementation review L5), when its deploy ends
-(`takeWhatTheDeployLeft`), and when the section is opened, or the app comes
-back to the front (the MCP server's builds, a terminal's), onto a record
-nobody has answered. **By design, and so stated** (L6): the site's merge of a
-build keeps that build's alert key, so a row the site adds after the alert was
-answered raises nothing — it is on the tab and keeps the marker on — and the
-trail's line, written once per alert key when the app first reads the
-record, counts the rows the record had then (in a run the app watched, the
-build's, before the site's). Title from
-`sectionProblems.words` (one or several new problems), message: the new
-problem's own sentence when there is one, where Show takes you, how many went.
-Buttons: **Show** (selects the Problems tab), the repair when a NEW problem has
-one, and **Not Now**. No "Don't ask again" box: the #495 add-ons offer's
-suppression toggle sat on the window's whole content, and a suppression toggle
-applies to every dialog presented within the view it is on, so it appeared on
-this alert too (#731, found driving this piece) — ticking it silently turned
-the add-ons offer off. The offer is now presented from a view of its own
-behind the content (`ObsidianAddOnsOfferDialog.offerHost`), and
-`testEachSuppressionToggleIsTheAddOnsOffersOrTheStopQuestions` holds that there is one
-toggle for it in the app's views, there (the only other is the stop
-questions' box on the progress panel's Cancel, #988). Every answer is remembered by alert key in
+**No alert.** Until #991 new problems raised one, with Show, the repair and
+Not Now. They are now a line in the band at the top of the section's page
+("What a build found is a line in a band" below), read at the moments the alert
+was raised: mid-build when a run in this app prints the marker (the #153
+timing), when a deploy ends, when the section is opened, and when the app comes
+back to the front. A repair is made on the Problems tab. Answers are remembered
+by alert key in
 `~/Library/Application Support/Plantoir/problems-acknowledged/<folder id>.json`
-(last 20 per section), so a relaunch does not raise yesterday's alert again
-(plan review, HIGH 2) — never in the record, which the build rewrites. A record
-whose changes are all GONE raises nothing (ruling 7 says "finds new"): the
-marker and the tab go by themselves.
+(last 20 per section; plan review, HIGH 2), never in the record, which the
+build rewrites. The overnight record (`takeFolderProblems`) is still TAKEN on
+opening, so it does not pile up; the section's record holds the same problems,
+one row each. The PLANTOIR_HEALTH: line, the "folder problem found" trail line
+and the assistant's sentences (`SiteHealthFinding.appending`) are unchanged.
 
-**One dialog.** The alert IS the old `.findings` case of the view's one
-health alert, so the repair outcome, the preview alert (#397) and the links
-checklist (#379) keep their order: the checklist follows the alert. Nothing is
-queued behind another dialog any more (`heldHealthFindings` is gone): an alert
-that is due stays due in the store until answered, so whatever is in front of
-it going away asks again (`showAnythingWaiting`, the checklist sheet's
-dismissal). `showHealthFindings` now only routes the #333 finding to the
-checklist. #706's findings left by a deploy that outlived its view come to this
-alert rather than to a second one (plan review, MED 8). On opening, the
-overnight record (`takeFolderProblems`) is still TAKEN, so it does not pile up,
-but its findings no longer have a dialog of their own: the section's record
-holds the same problems, one row each. The PLANTOIR_HEALTH: line, the
-"folder problem found" trail line and the assistant's sentences
-(`SiteHealthFinding.appending`) are unchanged — no tool description or
-`AssistWording` byte moved (`test_tool_surface_digest.py` before and after).
+**The add-ons offer's box (#731).** A suppression toggle applies to every
+dialog presented within the view it is on, and the #495 offer's sat on the
+window's whole content, so it appeared on the old alert too. The offer is
+presented from a view of its own behind the content
+(`ObsidianAddOnsOfferDialog.offerHost`), and
+`testEachSuppressionToggleIsTheAddOnsOffersOrTheStopQuestions` holds that there
+is one toggle for it in the app's views, there (the only other is the stop
+questions' box on the progress panel's Cancel, #988).
 
 **The trail.** "problems changed" (`ActivityTrail.Event.problemsChanged`,
 `activityTrail.mustRecord`): one line per alert key whose set changed, the
@@ -2169,7 +2141,7 @@ put-back (D1) and the new Remove for a downloaded model (D22).
 
 **Ruled since, by the director on 2026-11-18:** the quit question keeps no
 default button, as built; the Plan Share tables (D4) keep no default; the
-links checklist's Not Now stays until #991.
+links checklist's Not Now stays: it leaves the line in the band (#991).
 
 **Titles** (Q2). Alerts: "Always use 'Cancel' to title a button that cancels
 the alert's action." Retitled: Keep My Old Token and Don't Save It → Cancel
@@ -2185,8 +2157,8 @@ because it opens the class-dates sheet (Buttons ▸ macOS). Its decline, Cancel
 until the #987 review, is Not Now (`AssistWording.declineDatesButton`): the
 offer is one the assistant raised by itself. Left as they were,
 and listed as questions: the links checklist's Not Now (the same sheet opens
-by itself after a build and from the menu), ruled since: it stays as it is
-until #991 stops that sheet opening by itself. The scheduled deploy's question
+by itself after a build and from the menu), ruled since: it stays. Since #991
+that sheet opens only on a press. The scheduled deploy's question
 is ruled too (Russell, 2026-11-18): its verb is Remove, so the command is
 Remove Scheduled Deploy…, the question "Remove the scheduled deploy?", and its
 buttons Cancel (leading, Escape) and Remove
@@ -2497,9 +2469,8 @@ older date until the next reading: stale, but honestly dated (the plan
 review's LOW).
 
 **Nothing pops up over the tab** (Russell, 2026-11-12). While Coverage shows,
-`SectionTabs.alertsWait` holds what a build can raise: the Problems alert stays
-due in its store, the links checklist waits as `pendingLinksChecklist`, and a
-late "the preview did not appear" (`showALateRefusal`, which arrives long
+`SectionTabs.alertsWait` holds what could be raised: what a build found is a
+line in the band above the tabs (#991), which interrupts nothing, and a late "the preview did not appear" (`showALateRefusal`, which arrives long
 after any press) is held until the teacher leaves the tab. The refusal of the
 tab's own START is said in the tab instead, and only that: it is taken only
 while the start's own synchronous call runs (`SectionTabs.refusalIsTheTabs`,
@@ -4814,9 +4785,19 @@ brought to match in stage 3.
   193.0 at open and the columns ended at 501.5 in 501 once the rows
   arrived, so the sideways bar came back; SwiftUI's `TableColumn` gives
   no way to make a column resizable by a person without also sharing the
-  table's own changes with it. Still owed: a way to let them be widened
-  that keeps them at 501; until then a long folder name is read from its
-  help tag. `testThePickerShowsNoSidewaysScrollBar`
+  table's own changes with it. Built since (#1025, `DraggableTableColumns`,
+  behind the table): the set widths stay, and the view opens the columns of
+  the `NSTableView` underneath to dragging. What one column is dragged, Page
+  gives up, down to its own least, where the drag stops; dragging Page's line
+  gives the room to Folder. The columns therefore always fill the table and
+  the sideways bar cannot come, on a sheet made wider or narrower too. The
+  widths go back into the sheet's `@State`, since SwiftUI sets every column
+  afresh when the rows change (measured: widths, limits and resizing mask all
+  go back). The limits are set again on `NSWindow.didUpdateNotification`,
+  which follows every event. SwiftUI's table is an `NSOutlineView`, whose
+  resize notice has its own name. They open at 135 and 175 each time; a
+  chosen width is not remembered. `testFolderAndDateCanBeDraggedWider` drags
+  the real header. `testThePickerShowsNoSidewaysScrollBar`
   checks both moments with no tolerance (the first version allowed half a
   point, which was the fault, so it passed either way) and that the
   sideways scroll bar is still on, and fails with the widths put back.
@@ -8024,9 +8005,19 @@ item.
 
 **Left where they are.** The two Undo items stay in Section, last in the
 publishing group, until #899 U7 folds them into Edit ▸ Undo. Change Deploy
-Time… (#525) is not built; its place is in `layout.reservedPlaces`, between
-Schedule Deploy… and Remove Scheduled Deploy, and a test fails the day it
-becomes an item without a place in the layout.
+Time… (#525) is between Schedule Deploy… and Remove Scheduled Deploy, live
+only while the section has a deploy set for later and the course is not kept
+for reference. A section row's right-click menu has it above Remove Scheduled
+Deploy, there only while a deploy is set (HIG, Context menus: "Hide
+unavailable menu items, don't dim them"). Both open the Schedule Deploy sheet
+already holding the time that was set (`ScheduledDeployRequest.startingMoment`),
+and Schedule replaces the schedule, as one Undo step with an action key of its
+own, `changeDeployTime`, so the Edit menu reads "Undo Change Deploy Time" and
+"Redo Change Deploy Time" (ruling 143). The assistant's `schedule_deploy` is
+always `scheduleDeploy`, even when it replaces one. The title carries no
+time, on either platform (`layout.changeDeployTime`). In the row's menu Remove
+Scheduled Deploy has an icon of its own beside Change's clock.
+`ChangeDeployTimeTests`.
 
 **Ellipses** (ruled on #990, 2026-11-20: "an ellipsis goes on a command only
 when more information must be provided … a confirmation does not count"):
@@ -8374,9 +8365,9 @@ all. They are Section menu items now, in two groups after Open in Browser:
 | Class Dates… | the class dates sheet (`SectionScheduleSheet`) | — |
 | Roll Over to a New Year… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over to a New Year…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
 
-Help ▸ Publishing and Deploying… says what the two words mean, in an alert of
-its own, with or without a window (`publishingAndDeployingExplained` — said
-to the teacher; the assistant's `whatPublishingMeans` says "the teacher").
+Help ▸ Publishing and Deploying opens Help's page about the two words, with or
+without a window (an alert until #991; the assistant's own sentence is
+`whatPublishingMeans`).
 The section row's context menu carries Publish Pages…, Hide Pages…, Publish
 Class for a Date… and Add Class…, and selects the row first. Add Class… took
 Add Next Class's place there in #897 (Russell ruled it on 2026-11-13, after
@@ -10128,14 +10119,8 @@ offer's step 6 in `obsidianAddOnsForFigures.sequence` says the same.
 **Asked again at the answer** (reviews of #995): if Obsidian has quit or now
 knows the course, it just opens. If Obsidian does not close after the wait,
 nothing is written under it and nothing is handed to it: it does not know
-the course, so a link would only show Obsidian's own error
-(`FolderActions.closeObsidianAndRegister` answers whether it closed). If it
-closed but the hand-over still fails (the list could not be written), nothing
-more is tried. Both failures are on the trail only ("asked to close Obsidian
-to open a course", `obsidianNeverClosedUnasked.trail`): the route has no
-on-screen report for a course that could not be opened in Obsidian, and
-designing one is Russell's (a morning question, recommending the nearest
-existing words). And if Obsidian starts between the route's check and the
+the course, so a link would only show Obsidian's own error (what is shown
+then is in the next section, #1008). And if Obsidian starts between the route's check and the
 open, `FolderActions.open` hands nothing over and answers false, and the
 route asks instead of the press doing nothing. What opens again after the
 close is every vault Obsidian's list marks open, read before the quit — the
@@ -10152,13 +10137,63 @@ opens Obsidian too, so all three answers would have to carry the closing).
 
 **Ruled since (Russell, 2026-11-19, on #995):** the reopen question's button
 is "Close and Reopen Obsidian" (`obsidianAddOnsForFigures.wording.reopen`,
-changed on both apps under #1003), and an answer that cannot finish shows an
-alert, "Could not open {course} in Obsidian", one sentence and OK
-(`obsidianNeverClosedUnasked.couldNotOpen`). Windows shows that alert since
-#1003; **the mac does not yet**, and still writes only the trail line. Windows
-records the trail event since #1003 (its `NamedGapLedger.cs` entry is gone):
+changed on both apps under #1003). An answer that could not finish was to show
+an alert with one sentence and OK, which only Windows built (#1003); #1008
+replaced it on both, below. Windows records the trail event since #1003 (its `NamedGapLedger.cs` entry is gone):
 `documentation/12-windows-app.md` → "Windows never closes Obsidian unasked
 (#1003)".
+
+## Waiting for Obsidian to close (#1008)
+
+What follows "Close Obsidian and Open", from prototype page four, drawings 33a
+and 33b (Russell's rulings 127 and 132, 2026-12-23). The rule, the words, the
+numbers and the cases are `obsidianNeverClosedUnasked.waiting`,
+`.couldNotOpen` and `.afterClosing`; `ObsidianWaitingTests` plays every case
+through the route.
+
+- **The wait has no end of its own.** `FolderActions.waitUntilClosed` listens
+  for the notice the Mac sends every app when another one quits
+  (`NSWorkspace.didTerminateApplicationNotification`), and starts listening
+  before it first looks, so a quit in between is not missed. It counts a
+  process as gone when its notice has come, even if the list of running apps
+  has not caught up. It replaced looking every tenth of a second for five
+  seconds. The add-ons' reopen and the rename still use that older wait
+  (`quitObsidianAndWait`).
+- **The sheet** (`ObsidianWaitingSheet`) comes up when Obsidian has not closed
+  after five seconds, the length of the old wait, so that an ordinary close
+  shows nothing. It goes by itself. Obsidian is never forced to quit.
+- **Cancel** leaves the course unopened. The wait goes on behind it
+  (`ObsidianWait.cancelledOne`, one for the whole app, since there is one
+  Obsidian), and if Obsidian closes within 60 seconds of the
+  Cancel, what it had open opens again. A close later than that is the
+  teacher's own and is left alone (ruling 157): the wait is dropped, by a time
+  limit that is meant, since the Mac sends no notice that an app refused to
+  quit.
+  Any other close that is agreed to takes its place.
+- **One wait in a window.** `ObsidianWait.state` says whether it still waits;
+  only then may its sheet come up, and whatever ends it (Cancel, a later press,
+  Obsidian closing) also cancels the five seconds of a sheet not yet up. Before
+  the review a second press within the five seconds let the first one's sheet
+  come up, and Cancel brought it back.
+- **The alert** comes up only when the course could not be added to the list
+  after five tries half a second apart. Try Again does all of it again; if
+  Obsidian has been opened meanwhile, the closing question is asked, since
+  Plantoir never closes it unasked. Cancel opens again what Obsidian had open.
+- **Obsidian not running** takes the same tries and the same alert.
+  `FolderActions.open` answers `.notAdded` and hands no link over, since
+  Obsidian would not know the course; `openObsidian` then tries again
+  (`obsidianAddingWork`). The assistant's press waits for that, and says
+  nothing was opened when it fails.
+- **The list is never replaced.** `FolderActions.registerVault` throws where it
+  used to swallow. Before #1008 a list that was there but could not be read, or
+  was cut short, was written over with a new one holding this course alone,
+  which would have taken every other course out of Obsidian. A list whose
+  `vaults` is not an object is refused too. The write is atomic, here and in the
+  rename's `repointVaults`, so a full disk leaves the old list whole.
+
+**Rejected:** showing the sheet at once (it would flash by at every ordinary
+close); a limit on the wait (Obsidian may be asking the teacher something, and
+"however Obsidian comes to close" is the ruling).
 
 ## Open in Obsidian opens the page the preview shows (#518)
 
@@ -18024,7 +18059,7 @@ locked is not asked about either (#276).
 
 **It rides the preview alert; the window still has three.** A fourth `.alert`
 on this view is the segfault described under "A test host that segfaults"
-and in the comment on `healthDialog`. So the preview alert became ONE value,
+and in the comment on the view's alerts. So the preview alert became ONE value,
 `PreviewAlert` (`.refusal(title, sentence)` or `.todaysClass(offer)`), with
 presentation in `previewAlertIsUp`. The value is never cleared by the
 dismissal — only replaced by the next alert — because clearing it made the
@@ -18044,14 +18079,10 @@ alert's own action was lost with the dismissal — the teacher pressed Show, the
 page changed, and no preview came (plan review, finding 1). A refusal from the
 preview wins over the front-page sentence; the trail has both.
 
-**The links checklist waits behind it.** The question invites a look at the
-front page in Obsidian, and coming back makes the window key, which offers a
-waiting checklist (#379). `requestLinksChecklist` and `showAnythingWaiting`
-hold it behind the preview alert as they hold it behind the folder dialog
-(plan review, finding 3; `testTheLinksChecklistWaitsBehindThePreviewAlert`). Folder findings wait
-behind it too (`showHealthFindings`, `settleHeldLinksFinding`): an assistant's
-build can finish while the question is up, and a second alert raised then
-loses one of them. They are shown by `showAnythingWaiting` once it has gone.
+**Nothing a build finds waits behind it.** Since #991 new problems and links to
+hidden pages are lines in the band, so an assistant's build that finishes while
+the question is up changes a line and raises nothing. A repair's outcome, the
+one alert left, is shown by `showAnythingWaiting` once the question has gone.
 A refusal that arrived while the question was up is not dropped if the
 button's own preview is refused as well: the two are said in one alert, the
 earlier first (`SectionDetailView.joining`).
@@ -18167,28 +18198,9 @@ The section window's answer to #333's alert. The rule that chooses the pages
 is the build's (shared Python, `documentation/05-build-pipeline.md` → "The
 links checklist (#379)"); this is the app's half.
 
-- **Where it comes from.** `ScriptRunner` collects `PLANTOIR_LINKS_CHECKLIST:`
-  lines as they arrive (`linksChecklistMarkers`), beside the health findings.
-  `SectionDetailView.showHealthFindings` routes the #333 finding through
-  `LinksChecklistRouting.route` (pure, unit-tested): a course kept for
-  reference → the alert; no marker yet and the build still going → HELD
-  (`heldLinksFinding`), because the finding is announced before the date
-  passes and the offer after them; the build finished with no marker (a
-  builder older than the app) → the alert; a marker whose `buildId` matches
-  the offer file → the checklist, and the finding leaves the alert. The
-  marker's arrival (`onChange` of the markers' count) and the end of the
-  preview wait / deploy settle a held finding.
-- **Publishes it did not watch.** When the window appears, becomes key, or
-  stops being busy, `offerTheLinksChecklistIfWaiting` reads the offer and shows
-  it when it is FRESH (written after the course's newest content change —
-  `BuildFreshness.newestContentDate`, hidden entries skipped), holds a page the
-  teacher has not answered, the course is not kept for reference and is not
-  being published. The scheduled run's folder-problem record drops the #333
-  finding only when that holds too; otherwise the alert is the floor.
-- **One alert at a time.** Other findings are shown first; the checklist waits
-  in `pendingLinksChecklist` and `showAnythingWaiting` presents it after the
-  alert has gone. Each build's offer is put in front of the teacher once per
-  window (`linksChecklistBuildsHandled`).
+- **How the teacher hears of it.** A line in the band at the top of the
+  section's page, never the list by itself (#991; "What a build found is a
+  line in a band", at the end of this page).
 - **The sheet** (`LinksChecklistSheet` + `LinksChecklistSheetModel`, testable
   without a window): three groups under headings, each row a checkbox with a
   second line — the date it will have, or "first used in …" for a page that
@@ -18918,14 +18930,9 @@ longer the same process: either the launch ended a Plantoir the run did
 not start, or whoever opened it quit it at that moment (the message says
 both, #985). It never skips, quits or relaunches that copy; a copy at another
 path otherwise does not touch these tests (element queries go to the
-launched bundle), so they run beside it. **One skip is left as it was, for
-Russell to rule on:** `StateDirectoryUITests.testALaunchKeepsItsStateInItsOwnFolder`
-skips while any Plantoir of this account is open, because it asserts that
-the teacher's REAL trail, preferences and Application Support did not
-change during the launch, and another copy's own writes to them cannot be
-told apart from a leak without a design change (attributing each write to
-a process). Before #978c the way to run the target was to quit the
-teacher's Plantoir first; an agent must not do that. *Rejected: giving the
+launched bundle), so they run beside it. `StateDirectoryUITests` skipped
+while one was open until #985 (Russell, 2026-12-23: "a recorder in the test
+copy"); see "The recorder" below. *Rejected: giving the
 test build its own bundle identifier*: a project change to every Debug
 build, which is also the build the Dock opens. The marketing captures make
 their own `XCUIApplication`, are opt-in and drive the real toolchain, and
@@ -19141,8 +19148,77 @@ at stake), selects a section and quits with ⌘Q so the quit path runs. Then the
 POSITIVE controls: the redirected trail has lines, the redirected preferences
 (found through the note) hold `assistantAsksBeforeChanging` (polled 10 s: `cfprefsd` flushes lazily).
 Then the negative half: every real item unchanged, polled the same 10 s. It
-skips when another Plantoir is running — that copy's writes could not be told
-apart from a leak — and never quits the teacher's copy to make room.
+never quits the teacher's copy, and runs whether or not it is open.
+
+**The recorder (#985).** `RealWriteRecorder` (`Models/RealWriteRecorder.swift`,
+Debug builds only) starts first thing in `PlantoirMain`, and only when a launch
+gives both `--state-dir` and `--ui-test-record-real-writes <file>`; any other
+launch makes none of it. It writes one line per thing this copy changes in the
+real home outside its state folder. macOS's file events mark a change made by
+the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
+2026-12-23, macOS 26.6:
+
+| Write | Seen as this copy's own? |
+|---|---|
+| Append, atomic write, rename, `setAttributes`, delete, `mmap` | Yes, whichever call makes it. |
+| A child process's write, or another program's | No: reported unmarked. |
+| Both to one file, either order, with 0 s and 1 s of coalescing; one own write among 3,000 of another's | Yes: the two are never merged into one event. |
+| A file held open | Only when it closes, so files still open for writing at the end are listed (`held`). |
+| A setting through `UserDefaults` | Not as a file (the preferences daemon writes it). `didChangeNotification` is posted for this process's changes only, so the keys that differ then are listed by name (`setting`, or `appkit` for AppKit's own). |
+| A setting through `CFPreferences` | No notice, so only at the last look: named if it still differs at the end, **not seen** if it was put back. |
+| Whether a child was started | Yes, from the kernel (`NOTE_FORK`): `child`. What it wrote is **not seen**. |
+
+The end is certain, not timed: the recorder finishes from `atexit`, after the
+whole quit path, by making an empty file in the state folder and waiting for
+that file's own event, which comes after every earlier one. Then it writes
+`finished`; without that line the test fails, unless macOS said it dropped
+events, when the marker's own may be among them and the test skips.
+
+Once that event has come it looks again at the files still open and at every
+setting: a setting's notice is delivered on the main queue, so one changed on
+another thread just before the end would otherwise have no line. AppKit's own
+keys (`PlantoirDefaults.appKitOwnedKeyPrefixes`) are written on every run and
+put back at once, so they get a line of their own kind (`appkit`). What another
+thread does between that last look and the process's end has no line; only the
+comparison can catch it.
+
+The verdict (`RealWriteRecord.verdict`; it lives in `Tests/Shared`, so the unit
+suite tests it): a real Plantoir file in the record fails the test whoever else
+is running. A setting in the record counts by itself, whether or not the saved
+file ever showed it: the preferences daemon may not have written it yet, or it
+may have been put back. `appkit` lines do not; only the comparison judges
+those. The comparison takes its whole ten seconds and is never ended by a first
+difference, which may be the other copy's own. With no other Plantoir open,
+anything in either fails the test.
+
+**With another Plantoir open, these are skipped, by name, and only when they did
+change:** a real setting, since the preferences daemon writes everybody's; the
+main window's saved frame, for the same reason; and a file the record does not
+name. That file is nearly always the other copy's, but it could have been
+written by a program this copy started (this test always starts one), or by a
+program macOS started for it (a launch agent, a helper service, an app opened
+through the workspace), which is not a child and leaves no line at all. So it is
+said, never passed over. An open copy that writes nothing gives no skip. The
+skip's words claim nothing beyond the list.
+
+**When macOS drops file events (`missed`), the test skips, alone or not**, in a
+sentence of its own. The comparison covers the trail, `runs`, `scheduled`,
+`assist`, `builds`, the agents and the settings; for `undo`, `tools`,
+`toolchain-index`, `set-up` and `models`, and for anything deeper than one level
+in the compared folders, the record is the only witness. It happens when a great
+deal is written in the home folder meanwhile, such as a build.
+
+**What no run sees.** In those same uncompared places, a write by a child, or by
+a program macOS started for the app, is in neither the record nor the
+comparison, and passes. This test always starts a child, so it cannot skip for
+that. A `CFPreferences` change put back before the end is seen by neither.
+
+**A run beside an open Plantoir proves less than one alone.** In the compared
+places, a child's leak, a leaked setting and a leak by a program macOS started
+fail the test alone, and only skip it beside another copy. So each Mac release
+runs this test once with no other Plantoir open and nothing building, and it must
+read passed, not skipped: a skip leaves `xcodebuild` successful, and no gate runs
+this test (`cut-release`, step 2d).
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI
 write their window frames, split-view positions and open/save panel folders
@@ -20483,7 +20559,8 @@ view comes next) and #668 (Open Settings… on the Cannot Deploy Yet alert)
 had grown the body to one chain of **25 modifiers** on its `VStack`. 26.6
 gave up on it — `SectionDetailView.swift:990:13: the compiler is unable to
 type-check this expression in reasonable time`, pointing at the
-`raiseTheProblemsAlertIfDue()` call in the links checklist's `onDismiss` —
+`raiseTheProblemsAlertIfDue()` call (gone since #991) in the links checklist's
+`onDismiss` —
 so `publish.sh -Sign` failed twice at the cut. **Xcode 27 compiles it**, in
 5,649 ms, and every gate before the cut (the mac suite, `verify.sh`, the
 plain Debug builds) runs under `xcode-select`'s 27, so nothing failed until
@@ -20566,8 +20643,21 @@ this is the app's half.
 - **Never safer than the site** (implementation review H1): a marker left in
   state `sending` by a share that stopped part way reads as
   `words.lastShareUnfinished` (the plans may be open), and one in state
-  `stopping` as `words.stopUnconfirmed`, each with Stop Sharing
+  `stopping` as a banner, each with Stop Sharing
   (`PlanSharing.barStatus`, `barCases`).
+- **The banner (#1087)**: `PlanSharing.notice` gives `PlanShareNoticeView` its
+  words: Stopping sharing… while a Stop Sharing runs, then, after a minute,
+  that the plans may still be open (saying the address still opens only when
+  one was seen open; Try Again stops again, without a second question) or that they still open without the password (Try Again is Share
+  Again, for this school year only, because it sends what is in the plans now;
+  an earlier year's banner names Stop Sharing instead). The older copy's line
+  and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
+- **A password that cannot be used (#922)** is marked in the credential sheet
+  as it is typed, with the reason, and Continue is greyed
+  (`PlanPasswordCheck`, `credential.passwordCheck`). SwiftUI's secure field
+  keeps a pasted line break (seen 2026-12-23, macOS 26), so it can be named;
+  sent on, it would have ended the answer early. A password still too short
+  only greys Continue.
 - **Before EVERY share (#833)** the launcher lists the plan's documents, each
   with where it starts, and asks. The app reads one JSON marker line per
   document (`PlanShareLists`, `PlanShareDocument`, kept out of the console)
@@ -22205,7 +22295,8 @@ in `windows-app/notes/899-u7-11-no-lock-wait.md`. Also in
 | Write How I Teach / start the page from Course Settings | `writeHowITeach` / `HowITeachPage.startOrFindOffTheMainActor` | `writeHowITeach` / `startHowITeachPage` | the page, `holds: course`, no section |
 | Get Ready for the Start of the Year | `StartOfYearPlanner.apply` | `getReadyForTheStartOfTheYear` | every page hidden and every stray per-section key set, front page as recompute |
 | Today's class on the front page / Not Today | `TodaysClassOnTheFrontPage.show` / `NotToday.write` | `showTodaysClassOnTheFrontPage` / `notTodayOnTheFrontPage` | the front page (content) / `section<N>.front-page-not-today.json` |
-| Publish pages links lead to (the links checklist), Not Now | `LinksChecklistPublisher.publish` / `LinksChecklistAnswered.write` | `answerTheLinksChecklist` | the pages, `section<N>.links-checklist-answered.json`, and the later classes it published kept, in ONE step (the front page is not repointed, #379 ruling F1) |
+| Publish pages links lead to (the links checklist; its Not Now makes no step, #991) | `LinksChecklistPublisher.publish` | `answerTheLinksChecklist` | the pages, `section<N>.links-checklist-answered.json`, and the later classes it published kept, in ONE step (the front page is not repointed, #379 ruling F1) |
+| Dismiss, on the section page's line about hidden pages (#991) | `LinksChecklistPublisher.dismiss` | `dismissHiddenPagesLine` | `section<N>.links-checklist-answered.json` |
 | Classes dated later kept at Deploy | `ClassesDatedLater.keep` / `KeptRecord.write` | `keepClassesDatedLater` | `section<N>.later-classes-kept.json` |
 
 `madeBy` is the runner's surface: `menu`, `builtInAssistant:<id>`, or
@@ -24773,7 +24864,7 @@ Restore for an archived course or section (`CourseRestorer.restore(_:coursesDire
 
 ### u7-9: deploy-later-is-a-step
 
-Setting a deploy for later (the Schedule Deploy sheet, and both assistants' `schedule_deploy`) and cancelling one (the sidebar's context menu, and both assistants' `cancel_scheduled_deploy`) are each ONE step (#899 u7-9; Russell's ruling 23 of 2026-11-14: "Setting or cancelling a deploy for later IS a step"), actions `scheduleDeploy` and `cancelScheduledDeploy`, holds `section`, whose op is the `external` target `scheduledDeploy:<label>` (`UndoScheduledDeploys`, the op family the rollover already uses): its value the job's plist and wrapper script bytes before and after. A set's before is nothing, or the earlier job's bytes when it replaces one (same section, same working folder); a cancel's after is nothing, one op for each of the folder's jobs for the section. `ScheduledDeploy.scheduleDeploy` still boots out the earlier job first (#409) and says on the trail what it always said; the script and plist are written, and the job handed to launchd, by the step. Undo cancels a new job, sets a cancelled one again while its moment is ahead (`canSet`), and restores a replaced one: setting a job where a plist stands boots the label out once the files are written, just before the job is handed over, since launchd will not load a second job under one label. A moment already past is left apart and named, as the rollover's is. launchd refusing a new job records nothing and leaves no plist and no script (until now the script was left behind). A write that fails before the plist leaves an earlier job's plist as it was, so "still stands" stays true. The tidy of jobs whose moment has gone by (`cancel_scheduled_deploy` with nothing ahead) and the cleanups of #236 are not a teacher's cancel and stay outside the door. The writer scan's `ScheduledDeploy.swift` entry no longer says "held for Russell (M10)". The deploy that fires is #1071's (D6).
+Setting a deploy for later (the Schedule Deploy sheet, and both assistants' `schedule_deploy`) and cancelling one (the sidebar's context menu, and both assistants' `cancel_scheduled_deploy`) are each ONE step (#899 u7-9; Russell's ruling 23 of 2026-11-14: "Setting or cancelling a deploy for later IS a step"), actions `scheduleDeploy` (`changeDeployTime` when the sheet was opened by Change Deploy Time…, #525) and `cancelScheduledDeploy`, holds `section`, whose op is the `external` target `scheduledDeploy:<label>` (`UndoScheduledDeploys`, the op family the rollover already uses): its value the job's plist and wrapper script bytes before and after. A set's before is nothing, or the earlier job's bytes when it replaces one (same section, same working folder); a cancel's after is nothing, one op for each of the folder's jobs for the section. `ScheduledDeploy.scheduleDeploy` still boots out the earlier job first (#409) and says on the trail what it always said; the script and plist are written, and the job handed to launchd, by the step. Undo cancels a new job, sets a cancelled one again while its moment is ahead (`canSet`), and restores a replaced one: setting a job where a plist stands boots the label out once the files are written, just before the job is handed over, since launchd will not load a second job under one label. A moment already past is left apart and named, as the rollover's is. launchd refusing a new job records nothing and leaves no plist and no script (until now the script was left behind). A write that fails before the plist leaves an earlier job's plist as it was, so "still stands" stays true. The tidy of jobs whose moment has gone by (`cancel_scheduled_deploy` with nothing ahead) and the cleanups of #236 are not a teacher's cancel and stay outside the door. The writer scan's `ScheduledDeploy.swift` entry no longer says "held for Russell (M10)". The deploy that fires is #1071's (D6).
 
 ### u7-5a: replaceContents, a course's contents replaced in place
 
@@ -25125,3 +25216,37 @@ The details and the measurements are in `mac-app/notes/batch-B.md` and
 - **The Go button's blue and the deploying symbol are Color Sets (#1122)**,
   `GoButtonTint` and `DeployingSymbol`. The Go button is that blue for the
   Multicolor and Blue accents, and the teacher's own accent colour otherwise.
+
+## What a build found is a line in a band (#991)
+
+New problems used to raise an alert, and links to hidden pages opened a sheet.
+Both interrupted unasked (HIG, Alerts: "Avoid using an alert merely to provide
+information"). `SectionFindingsBand` now says both at the top of the section's
+page, below the other notices and above the tabs; `SectionDetailFindings.swift`
+holds where the sentences come from and what the buttons do.
+
+- **The problems line stays until it is answered.** "New" is not the last
+  build's `changed.new`: a teacher who ignores a preview's line and deploys
+  would lose it. A row is new until an answer (Show or Dismiss) covered it;
+  `SectionProblemsRules.unansweredIDs` and `seenIDs`, and `seen` in the answers
+  file (`sectionProblems.band`, `sequences`).
+- **The hidden pages line** counts the offer on disk unless an answer covers it
+  (`LinksChecklistGate.bandCount`). Publish and Dismiss answer; Not Now does
+  not. The count is kept in `SectionProblems.shared`, not in the view: a view's
+  own state starts at no line each time the section is opened, and VoiceOver
+  then heard the same sentence again. An offer older than the course's newest change keeps its line, and
+  Review… then says a preview is needed first, as the menu item does.
+- **Band and list agree** because the builder offers only pages that a page
+  students can see links to (`_links_checklist_offer`).
+- **When it is read:** `markersArrived`, which both build markers move for any
+  run in the app; the section appearing; a run ending; the app or a window
+  coming to the front; the list closing; an Undo or a Redo chosen in any window
+  on the folder (`undoResultsShown`). Never from a view's `body`.
+- **Dismiss is a step of its own**, `dismissHiddenPagesLine`, so Edit reads
+  "Undo Dismiss"; Publish in the list keeps `answerTheLinksChecklist`. Its Undo
+  and Redo show the section's page, as a deploy's do
+  (`EditUndoCommandsModel.itsResultIsOnTheSectionsPage`), not Course Settings.
+- **Review… is greyed when its menu item is**, by the same rule:
+  `SubjectMenuRules.startOfYearGroupWaits`.
+- **Help ▸ Publishing and Deploying** opens Help's page of that name; it was an
+  alert too.

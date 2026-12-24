@@ -127,42 +127,34 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
                      "an answered file was written")
     }
 
-    /// RED on the tests-first commit: the menu and the section window's own
-    /// offers ask the rename first (source reading, as
+    /// The menu item and the band's Review… open the list by one function,
+    /// which asks the rename first (source reading, as
     /// `StartOfYearRestoreOfferTests` does).
-    func testTheLinksChecklistIsNotOfferedWhileAFolderIsRenamed() throws {
+    func testTheLinksChecklistSaysAFolderIsBeingRenamed() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
-
-        let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        let menuBody: String = try XCTUnwrap(
-            FolderRenameRefusesLinksAndGetReadyTests.functionBody(in: sidebar, startingAt: "func openTheLinksChecklist("),
-            "the sidebar no longer has openTheLinksChecklist"
+        let sheet: String = try String(
+            contentsOf: views.appendingPathComponent("Section/LinksChecklistSheet.swift"), encoding: .utf8
+        )
+        let openedBody: String = try XCTUnwrap(
+            FolderRenameRefusesLinksAndGetReadyTests.functionBody(in: sheet, startingAt: "static func opened("),
+            "the list no longer has opened("
         )
         try FolderRenameRefusesLinksAndGetReadyTests.assert(
-            "courseIsRenamingAFolder(", comesBefore: "coursePublishIsRunning(", in: menuBody
-        )
-
-        let section: String = try String(
-            contentsOf: views.appendingPathComponent("Section/SectionDetailView.swift"), encoding: .utf8
-        )
-        let waitingBody: String = try XCTUnwrap(
-            FolderRenameRefusesLinksAndGetReadyTests.functionBody(in: section, startingAt: "func linksChecklistWaiting("),
-            "the section window no longer has linksChecklistWaiting"
+            "courseIsRenamingAFolder(", comesBefore: "coursePublishIsRunning(", in: openedBody
         )
         try FolderRenameRefusesLinksAndGetReadyTests.assert(
-            "courseIsRenamingAFolder(", comesBefore: "coursePublishIsRunning(", in: waitingBody
+            "courseIsRenamingAFolder(", comesBefore: "ActivityTrail.note(", in: openedBody
         )
-
-        let presentBody: String = try XCTUnwrap(
-            FolderRenameRefusesLinksAndGetReadyTests.functionBody(in: section, startingAt: "func presentLinksChecklist("),
-            "the section window no longer has presentLinksChecklist"
-        )
-        try FolderRenameRefusesLinksAndGetReadyTests.assert(
-            "courseIsRenamingAFolder(", comesBefore: "linksChecklistBuildsHandled.insert(", in: presentBody
-        )
-        try FolderRenameRefusesLinksAndGetReadyTests.assert(
-            "courseIsRenamingAFolder(", comesBefore: "ActivityTrail.note(", in: presentBody
-        )
+        for (file, function) in [
+            ("SidebarView.swift", "func openTheLinksChecklist("),
+            ("Section/SectionDetailFindings.swift", "func reviewTheHiddenPages(")
+        ] {
+            let source: String = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            let body: String = try XCTUnwrap(
+                FolderRenameRefusesLinksAndGetReadyTests.functionBody(in: source, startingAt: function), "\(file) no longer has \(function)"
+            )
+            XCTAssertTrue(body.contains("LinksChecklistSheetModel.opened("), "\(function) opens the list its own way")
+        }
     }
 
     // MARK: - Functions: the contract

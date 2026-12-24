@@ -40,7 +40,7 @@ public class SectionVerbsUiTests
     private static string[] MenuCopies(DrivenApp app)
     {
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1.zip") : Array.Empty<string>();
+        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1_shared-media.zip") : Array.Empty<string>();
     }
 
     [UiFact]
@@ -141,7 +141,7 @@ public class SectionVerbsUiTests
 
         Assert.Contains("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 3")));
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         Assert.Empty(MenuCopies(app));
         Assert.Contains($"{Code}/1 · the Classes menu backed up the course as ", MenuBar.Trail(app));
         Assert.Contains($"{Code}/1 · Classes ▸ Add Class… — carried out, the next class in this unit", MenuBar.Trail(app));
@@ -200,7 +200,7 @@ public class SectionVerbsUiTests
         using var app = ACourseWithTwoClasses();
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        File.WriteAllText(marker, """{"name": "uiverb-s1-2025-gordon"}""");
+        File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         var startNew = WaitFor(app, "sectionVerbRollOverWebsite-new", "the new-website answer");
@@ -231,7 +231,7 @@ public class SectionVerbsUiTests
 
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         string trail = MenuBar.Trail(app);
         Assert.Contains($"{Code}/1 · Classes ▸ Roll Over to a New Year… — ", trail);
         Assert.Contains("website: kept", trail);

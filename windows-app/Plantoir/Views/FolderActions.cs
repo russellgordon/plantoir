@@ -168,22 +168,8 @@ public static class FolderActions
     /// </summary>
     public static bool ObsidianIsRunning => ObsidianProcesses.IsRunning;
 
-    /// <summary>
-    /// Obsidian's registry as it is on disk now, or null. Read with
-    /// <c>FileShare.ReadWrite</c>: Obsidian rewrites it in place, and a read
-    /// that refuses to share would fail at exactly that moment (#581).
-    /// </summary>
-    public static string? ReadObsidianRegistry()
-    {
-        try
-        {
-            if (!File.Exists(ObsidianRegistryPath)) return null;
-            using var stream = new FileStream(ObsidianRegistryPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
-        }
-        catch { return null; }
-    }
+    /// <summary>Obsidian's registry as it is on disk now, or null (<see cref="Plantoir.Core.Models.ObsidianVaultList.Read"/>).</summary>
+    public static string? ReadObsidianRegistry() => Plantoir.Core.Models.ObsidianVaultList.Read(ObsidianRegistryPath);
 
     /// <summary>Obsidian opens FILES, not folders: target the landing page.</summary>
     public static string ObsidianTarget(string folderPath, string vaultPath)
@@ -195,54 +181,13 @@ public static class FolderActions
 
     public static string ObsidianUri(string path) => Plantoir.Core.Models.PreviewedPageSource.ObsidianLink(path);
 
-    public static bool FolderIsInRegisteredVault(string folderPath, string? registryJson)
-    {
-        if (registryJson is null) return false;
-        try
-        {
-            if (JToken.Parse(registryJson) is not JObject registry ||
-                registry["vaults"] is not JObject vaults) return false;
-            foreach (var entry in vaults.Properties())
-            {
-                if (entry.Value is not JObject vault || vault["path"]?.ToString() is not { } vaultPath) continue;
-                if (string.Equals(folderPath, vaultPath, StringComparison.OrdinalIgnoreCase)) return true;
-                if (folderPath.StartsWith(vaultPath.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-        }
-        catch { }
-        return false;
-    }
-
-    /// <summary>Adds the vault, preserving every vault the teacher already has.</summary>
-    public static string RegistryJsonAfterRegistering(string? existingJson, string vaultPath,
-                                                     string identifier, long timestampMs)
-    {
-        JObject registry;
-        try { registry = existingJson is null ? new JObject() : (JObject)JToken.Parse(existingJson); }
-        catch { registry = new JObject(); }
-        if (registry["vaults"] is not JObject vaults) { vaults = new JObject(); registry["vaults"] = vaults; }
-        vaults[identifier] = new JObject { ["path"] = vaultPath, ["ts"] = timestampMs };
-        return registry.ToString(Newtonsoft.Json.Formatting.None);
-    }
-
-    public static void RegisterVault(string vaultPath)
-    {
-        try
-        {
-            string? existing = ReadObsidianRegistry();
-            // A registry that is there and could not be read is never replaced
-            // by one holding only this vault: that would lose every other one.
-            if (existing is null && File.Exists(ObsidianRegistryPath)) return;
-            string identifier = string.Concat(Enumerable.Range(0, 16)
-                .Select(_ => "0123456789abcdef"[Random.Shared.Next(16)]));
-            string updated = RegistryJsonAfterRegistering(existing, vaultPath, identifier,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            Directory.CreateDirectory(Path.GetDirectoryName(ObsidianRegistryPath)!);
-            File.WriteAllText(ObsidianRegistryPath, updated);
-        }
-        catch { }
-    }
+    /// <summary>
+    /// Adds the course to Obsidian's list, unless it is in it
+    /// (<see cref="Plantoir.Core.Models.ObsidianVaultList.Add"/>). False when it
+    /// could not be: the list is as it was, and why is in startup.log.
+    /// </summary>
+    public static bool RegisterVault(string vaultPath) =>
+        Plantoir.Core.Models.ObsidianVaultList.Add(ObsidianRegistryPath, vaultPath, App.LogDiagnostic);
 
     /// <summary>
     /// Opens a folder's landing page, or <paramref name="page"/> when one is
@@ -252,15 +197,15 @@ public static class FolderActions
     /// <para><b>Never closes Obsidian (#1003, the mac's #995, D21).</b> Until
     /// #1003 a course a running Obsidian had never seen was registered here by
     /// quitting it, with every vault it had open, and nobody was asked. Now
-    /// that case hands nothing over and answers false: the route
+    /// that case hands nothing over and answers MustCloseFirst: the route
     /// (<c>ObsidianOpenRoute</c>) asks "Close Obsidian to open {course}?"
-    /// first, and on Close Obsidian and Open calls
-    /// <see cref="CloseObsidianAndRegister"/>, after which the course IS
-    /// registered and this opens it straight away. The false is also the
+    /// first, and on Close Obsidian and Open waits for it to close and adds the
+    /// course (<see cref="RegisterWithDefaults"/>), after which the course IS
+    /// registered and this opens it straight away. It is also the
     /// backstop for the one moment the route cannot see: Obsidian started
     /// between its check and this call.</para>
     /// </summary>
-    public static Task<bool> OpenInObsidian(string revealFolder, string vaultPath, string bundledDefaultsPath,
+    public static Task<Plantoir.Core.Models.ObsidianHandOver> OpenInObsidian(string revealFolder, string vaultPath, string bundledDefaultsPath,
                                             string? page = null)
     {
         string target = page ?? ObsidianTarget(revealFolder, vaultPath);
@@ -268,46 +213,29 @@ public static class FolderActions
         string? registryJson = ReadObsidianRegistry();
         bool running = ObsidianIsRunning;
 
-        if (FolderIsInRegisteredVault(target, registryJson))
+        if (Plantoir.Core.Models.ObsidianFigureAddOnsOffer.VaultThatOpens(target, registryJson) is not null)
         {
             if (!running) EnableAutoRevealInLayout(vaultPath);
             OpenUri(uri);
-            return Task.FromResult(true);
+            return Task.FromResult(Plantoir.Core.Models.ObsidianHandOver.HandedOver);
         }
-        if (running) return Task.FromResult(false);
+        if (running) return Task.FromResult(Plantoir.Core.Models.ObsidianHandOver.MustCloseFirst);
         // Obsidian is not running, so its list can be written without closing
         // anything: it reads the list fresh when the link starts it.
-        RegisterWithDefaults(vaultPath, bundledDefaultsPath);
+        // Not added: Obsidian would not know the course and the link would only
+        // show Obsidian's own error, so it is not handed over (#1008).
+        if (!RegisterWithDefaults(vaultPath, bundledDefaultsPath))
+            return Task.FromResult(Plantoir.Core.Models.ObsidianHandOver.NotAdded);
         OpenUri(uri);
-        return Task.FromResult(true);
+        return Task.FromResult(Plantoir.Core.Models.ObsidianHandOver.HandedOver);
     }
 
-    /// <summary>
-    /// The answer Close Obsidian and Open (#1003), and ONLY that answer:
-    /// notes every vault Obsidian's list marks open (the add-ons' reopen's
-    /// rule, <c>ObsidianFigureAddOnsOffer.VaultsOpen</c>, so a hidden
-    /// Obsidian's courses come back too), quits Obsidian and waits, and - only
-    /// once it is gone - seeds the defaults, patches auto-reveal, registers the
-    /// course and opens again what was open. The caller then opens the course
-    /// itself, last. If Obsidian did not close (a question of its own on
-    /// screen), nothing is written under it and nothing is handed to it.
-    /// Answers whether Obsidian closed. The rule is <c>ObsidianClosingRule.CloseAndRegisterAsync</c>.
-    /// </summary>
-    public static Task<bool> CloseObsidianAndRegister(string vaultPath, string bundledDefaultsPath) =>
-        Plantoir.Core.Models.ObsidianClosingRule.CloseAndRegisterAsync(
-            vaultPath,
-            vaultsMarkedOpen: () => Plantoir.Core.Models.ObsidianFigureAddOnsOffer.VaultsOpen(ObsidianIsRunning, ReadObsidianRegistry()),
-            quit: () => QuitObsidianAndWait(),
-            stillRunning: () => ObsidianIsRunning,
-            register: vault => RegisterWithDefaults(vault, bundledDefaultsPath),
-            reopen: paths => ReopenVaults(paths));
-
-    /// <summary>The writes that may happen only while Obsidian is closed: the defaults, auto-reveal, and the course in its list.</summary>
-    private static void RegisterWithDefaults(string vaultPath, string bundledDefaultsPath)
+    /// <summary>The writes that may happen only while Obsidian is closed: the defaults, auto-reveal, and the course in its list. False when the course could not be added to the list (#1008).</summary>
+    public static bool RegisterWithDefaults(string vaultPath, string bundledDefaultsPath)
     {
         SeedObsidianDefaultsIfMissing(vaultPath, bundledDefaultsPath);
         EnableAutoRevealInLayout(vaultPath);
-        RegisterVault(vaultPath);
+        return RegisterVault(vaultPath);
     }
 
     private static void OpenUri(string uri)
@@ -325,7 +253,15 @@ public static class FolderActions
     /// Obsidian with two vaults open kept running — and the registration and
     /// rename paths that call this went on to write under it.
     /// </summary>
-    public static Task<bool> QuitObsidianAndWait() => ObsidianProcesses.QuitAndWaitAsync();
+    /// <remarks>A close the teacher has agreed to, which opens again what is open for itself: a wait cancelled a moment ago has nothing left to open (#1008).</remarks>
+    public static Task<bool> QuitObsidianAndWait()
+    {
+        Plantoir.Core.Models.ObsidianWait.ForgetTheCancelledOne();
+        return ObsidianProcesses.QuitAndWaitAsync();
+    }
+
+    /// <summary>Asks Obsidian to quit, as its own Quit does, and returns at once: a question of its own may be on screen, and it is never forced (#1008).</summary>
+    public static void AskObsidianToQuit() => ObsidianProcesses.AskToQuit();
 
     /// <summary>
     /// Opens each of these vaults again, in order, so the last is in front
