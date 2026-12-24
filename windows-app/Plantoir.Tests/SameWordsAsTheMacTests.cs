@@ -61,6 +61,34 @@ public class SameWordsAsTheMacTests
         Assert.True(At("SectionHeaderWithCaption(ClassPageSchemes.Say(Config.ClassNoun, \"Class Pages\"") < At("SectionHeaderWithCaption(\"Deploying\", null)"), "Class Pages is after Deploying");
     }
 
+    /// <summary>
+    /// Course Settings' last parts stand in the Mac's order, read from the
+    /// Mac's own source. Tab goes through them in the order they are added:
+    /// the page gives none a place of its own.
+    /// </summary>
+    [Fact]
+    public void MarksMyProgressAndSidebarVisibilityStandInTheMacsOrder()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "CourseSettings", "CourseSettingsView.swift"));
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "CourseSettingsView.xaml.cs"));
+        InOrder(mac, "FormSectionHeader(\"Content Structure\")", "FormSectionHeader(\"Marks\")", "MyProgressSettingsView(course: course)",
+                "FormSectionHeader(\"Sidebar Visibility\")", "ChosenSectionSettingsView(");
+        InOrder(windows, "SectionHeaderWithCaption(\"Content Structure\"", "SectionHeaderWithCaption(\"Marks\"", "SectionHeaderWithCaption(CourseSettingsWording.MyProgressHeader",
+                "SectionHeaderWithCaption(\"Sidebar Visibility\"", "        BuildSectionSettings();");
+        Assert.DoesNotContain("TabIndex", windows);
+
+        static void InOrder(string source, params string[] parts)
+        {
+            int before = -1;
+            foreach (string part in parts)
+            {
+                int at = source.IndexOf(part, StringComparison.Ordinal);
+                Assert.True(at > before, part + " is gone or out of its place");
+                before = at;
+            }
+        }
+    }
+
     /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>
     [Fact]
     public void TheReportThatCouldNotBeSavedSaysTheMacsSentence()
