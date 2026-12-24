@@ -1563,7 +1563,8 @@ internal sealed class SectionVerbDialog
     /// <summary>
     /// A rollover that could not finish, with nothing changed (#958, the
     /// mac's <c>rollOverStopped</c>): that in bold, led by the red mark of a
-    /// problem; what could not be updated and the likely cause; what to do.
+    /// problem; what could not be updated and the likely cause; what to do. A
+    /// read-only page says how to put it right instead (ruling 216).
     /// Try Again is the default button, and Done closes.
     /// </summary>
     private void ShowThatItStopped(RollOverLastStep.Stop stop)
@@ -1589,15 +1590,15 @@ internal sealed class SectionVerbDialog
         Grid.SetColumn(said, 1);
         title.Children.Add(said);
 
-        var why = Words(RollOverLastStep.Sentence(stop, _course.Configuration.ClassNoun) + " " + RollOverLastStep.LikelyCause(stop.At));
-        AutomationProperties.SetAutomationId(why, "sectionVerbStoppedWhy");
-        var next = Words(AssistWording.RollOverWaitAndTryAgain);
-        AutomationProperties.SetAutomationId(next, "sectionVerbStoppedNext");
-
         var panel = new StackPanel { Spacing = 12, MinWidth = 420 };
         panel.Children.Add(title);
-        panel.Children.Add(why);
-        panel.Children.Add(next);
+        IReadOnlyList<string> paragraphs = RollOverLastStep.Paragraphs(stop, _course.Configuration.ClassNoun);
+        for (int index = 0; index < paragraphs.Count; index++)
+        {
+            var paragraph = Words(paragraphs[index]);
+            AutomationProperties.SetAutomationId(paragraph, index == 0 ? "sectionVerbStoppedWhy" : "sectionVerbStoppedNext");
+            panel.Children.Add(paragraph);
+        }
         SetContent(panel);
         _dialog.PrimaryButtonText = AssistWording.RollOverTryAgainButton;
         DialogButtons.EnablePrimary(_dialog, true);

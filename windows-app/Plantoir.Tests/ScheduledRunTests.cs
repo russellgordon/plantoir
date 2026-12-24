@@ -76,8 +76,8 @@ public class ScheduledRunTests : IDisposable
     [Fact]
     public void TheWindowSurvivesASaveOnWindows()
     {
-        // Preserved on write even though this app offers no control for it:
-        // losing it would silently reset a choice a teacher made on a Mac.
+        // Another setting's change leaves it alone: losing it would silently
+        // reset a choice the teacher made, here or on a Mac.
         string path = Path.Combine(_root, "course_config.json");
         File.WriteAllText(path, """{ "course_code": "ICS3U", "scheduled_deploy_may_run_late_days": 14 }""");
         var config = CourseConfiguration.FromBytes(File.ReadAllBytes(path));
