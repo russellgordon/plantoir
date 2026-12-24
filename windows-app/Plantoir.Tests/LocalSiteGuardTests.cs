@@ -65,14 +65,15 @@ public sealed class LocalSiteGuardTests : IDisposable
     /// <summary>
     /// This PC's own <c>file:</c> address names its file, written with no host
     /// (.NET leaves out the slash before the drive there) or as <c>localhost</c>;
-    /// one with no drive, or an escaped separator, names nothing.
+    /// one with no drive, or on another machine, names nothing. .NET reads an escaped
+    /// slash in a <c>file:</c> address as a slash, and the inside check judges that same path.
     /// </summary>
     [Theory]
     [InlineData("file:///C:/plans/unit%201/index.html", @"C:\plans\unit 1\index.html")]
     [InlineData("file:///C:/plans/index.html#l3", @"C:\plans\index.html")]
     [InlineData("file://localhost/C:/plans/index.html", @"C:\plans\index.html")]
     [InlineData("file:///etc/hosts", null)]
-    [InlineData("file:///C:/plans/a%2Fb.html", null)]
+    [InlineData("file:///C:/plans/a%2Fb.html", @"C:\plans\a\b.html")]
     [InlineData("file://server/share/index.html", null)]
     public void AFileAddressNamesThisPCsFile(string address, string? path) =>
         Assert.Equal(path, LocalSiteGuard.PathOfFileAddress(address));
