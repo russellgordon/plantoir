@@ -359,6 +359,13 @@ final class RollOverLastStepTests: XCTestCase {
             started.replacingOccurrences(of: "{places}", with: "a, b")
         )
         XCTAssertEqual(RollOverLastStep.TrailWords.puttingTheRecordBack, words["puttingTheRecordBack"] as? String)
+        // A record that could not be put back: kept here, never said (ruling 211.26I).
+        let moved: [String: Any] = try XCTUnwrap(words["aRecordStillMoved"] as? [String: Any])
+        typealias Stopped = AssistToolRunner.RolloverStoppedAfterARecordMoved
+        XCTAssertEqual(Stopped.activityRecordLine(moved: "{moved}"), moved["line"] as? String)
+        XCTAssertEqual(Stopped.recordStillMoved(legacy: "{legacy}", place: "{place}"), moved["record"] as? String)
+        XCTAssertEqual(Stopped.leftoverStillMoved(legacy: "{legacy}", place: "{place}"), moved["leftover"] as? String)
+        XCTAssertEqual(Stopped.unreadableStillMoved(current: "{current}", aside: "{aside}"), moved["unreadable"] as? String)
         let previousTrail: ProblemReportStore = ActivityTrail.store
         defer {
             ActivityTrail.store = previousTrail

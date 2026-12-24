@@ -2725,7 +2725,7 @@ nonisolated enum AssistWording {
     // The window's own sentences are unchanged.
 
     static func menuRollOverTitle(course: String, section: String) -> String {
-        return "Roll over \(course) Section \(section)"
+        return "Roll Over \(course) Section \(section)"
     }
 
     /// The last date on file is before today: probably last year's. It
