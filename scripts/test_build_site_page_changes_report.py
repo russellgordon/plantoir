@@ -353,7 +353,7 @@ class BuildPageChangesReportTests(unittest.TestCase):
         body = source[start:source.index("\ndef ", start + 1)]
         self.assertEqual(body.count("print_the_build_changes("), 1)
         announced = body.index("announce_dated_pages(dating, course_code, section_number, "
-                               "console=report_console(page_changes))")
+                               "console=report_console(page_changes),")
         self.assertLess(body.index("copy_the_section_front_page("), announced,
                         "the front page's sentence is in the console list before the dates'")
         printed = body.index("print_the_build_changes(")

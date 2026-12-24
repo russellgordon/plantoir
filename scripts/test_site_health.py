@@ -153,6 +153,23 @@ class SiteHealthTests(unittest.TestCase):
         self.assertEqual(site_health.findings(facts, "ICS3U", 1), [],
                          "a course that switched the map off must not be nagged about it")
 
+    def test_a_club_hears_meeting_and_a_course_hears_what_it_did(self):
+        """shared-rules.json -> clubWords (#1031)."""
+        entry = site_health._checks_by_name()["courseTeachesNothing"]
+        fill = {"course": "ICS3U", "section": "1"}
+        for noun, sentence_key, detail_key in (
+            (None, "sentence", "detail"),
+            ("class", "sentence", "detail"),
+            ("meeting", "sentenceForAMeeting", "detailForAMeeting"),
+        ):
+            facts = {**HEALTHY, "class_pages_found": False, "class_noun": noun}
+            found = site_health.findings(facts, "ICS3U", 1)
+            self.assertEqual(_names(found), ["courseTeachesNothing"])
+            self.assertEqual(found[0].sentence, site_health.filled(entry[sentence_key], fill))
+            self.assertEqual(found[0].detail, site_health.filled(entry[detail_key], fill))
+            if noun == "meeting":
+                self.assertNotRegex(found[0].sentence + found[0].detail, r"\b[Cc]lass(es)?\b")
+
     def test_the_sentence_names_the_course_and_section(self):
         facts = dict(HEALTHY)
         facts["curriculum_found"] = False
