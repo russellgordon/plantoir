@@ -49,3 +49,5 @@ On this Mac, 2026-12-24, one held run: the six Mac rows put in together turned e
 The review's fixes, same day: with all eight Mac rows in, the rename, − and contract tests went red. The first rename test, which renamed twice in one test, failed 2 of 8 repeats: its second field, opened the moment the first went, did not take the keyboard. It is two tests now, each on a fresh folder.
 
 `testTheRealDeleteKeyWaitsForTheRow` presses the real key and pins what the teacher sees, but it stays green with our guard taken out: with no row highlighted, the list sends no Delete at all. The guard, and the nil that dims Edit ▸ Delete, are pinned by source in `SidebarDeleteKeyTests.testTheSidebarRunsTheMenuItem`.
+
+**Owed on the Mac:** `SidebarRowInTheListTests` whole, on a Mac whose keyboard is free (it drives the window). On the second Mac at 40956a26d both rename tests passed, once, and the Delete test failed: its second press came before the command was live. It now waits for the key window and a live −, and has not been run since. At the merged head (72bae3ea7) only the classes that need no window were run: 14 tests, 0 failures.
