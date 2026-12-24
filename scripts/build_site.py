@@ -8112,6 +8112,10 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 
     #940 (ruling 209.24L): a screen reader hears the words typed, without the
     size, or the file's name when none were typed. Quartz named neither.
+
+    #1168 (ruling 213.12): the same namer names a sound file's player
+    (`aria-label`) and a PDF's frame (`title`, the name an iframe has). Neither
+    has a size to type, so a number after the bar is one of the words.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
@@ -8119,11 +8123,15 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 ''',
           r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
 
-// Plantoir (#940): what a screen reader calls a video of the teacher's own,
-// safe inside a double-quoted attribute. The words typed, without a size, or
-// the file's name when there are none.
-const plantoirVideoLabel = (typed: string | null | undefined, file: string): string => {
-  let label = (typed ?? "").replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
+// Plantoir (#940, #1168): what a screen reader calls a video, a sound file or
+// a PDF of the teacher's own, safe inside a double-quoted attribute. The words
+// typed, without a size where the file takes one (a video), or the file's name
+// when there are none.
+const plantoirVideoLabel = (typed: string | null | undefined, file: string, takesASize = true): string => {
+  let label = (typed ?? "").trim()
+  if (takesASize) {
+    label = label.replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
+  }
   if (label === "") {
     label = file.slice(file.lastIndexOf("/") + 1)
     try {
@@ -8169,8 +8177,12 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string): str
                   type: "html",
                   value: `<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}></video>`,
                 }
-''')),
-        "a video of the teacher's own keeps the full width whatever size is typed, and has no name for a screen reader")
+'''),
+         ('value: `<audio src="${url}" controls></audio>`',
+          'value: `<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, false)}" controls></audio>`'),
+         ('value: `<iframe src="${url}" class="pdf"></iframe>`',
+          'value: `<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, false)}"></iframe>`')),
+        "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
 
 
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"

@@ -7,7 +7,8 @@ v4.5.0, on every build, so a section made by a released version gets them too:
   it has on its own page (`patch_embedded_list_indent`, styles/base.scss);
 - #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
   (`patch_video_embed_size`, plugins/transformers/ofm.ts), and #1128 so does
-  `![words|400](Media/clip.mp4)`;
+  `![words|400](Media/clip.mp4)`; the same change names the video, and #1168 a
+  sound file and a PDF, for a screen reader;
 - #1140 `![words|400](Media/picture.png)` draws the picture 400 px wide, as
   `![[picture.png|400]]` does (`patch_picture_embed_size`, the same file);
 - #940 a picture in a folder whose name ends in v is not a YouTube video
@@ -66,6 +67,18 @@ STOCK_OFM = '''const videoExtensionRegex = new RegExp(/\\.(mp4|webm|ogg|avi|mov|
                       value: `<video src="${url}" controls></video>`,
                     }
                   } else if (
+                    [".mp3", ".webm", ".wav", ".m4a", ".ogg", ".3gp", ".flac"].includes(ext)
+                  ) {
+                    return {
+                      type: "html",
+                      value: `<audio src="${url}" controls></audio>`,
+                    }
+                  } else if ([".pdf"].includes(ext)) {
+                    return {
+                      type: "html",
+                      value: `<iframe src="${url}" class="pdf"></iframe>`,
+                    }
+                  } else {
             visit(tree, "image", (node, index, parent) => {
               if (parent && index != undefined && videoExtensionRegex.test(node.url)) {
                 const newNode: Html = {
@@ -150,6 +163,16 @@ class VideoEmbedSizeTests(OneFilePatch):
         self.assertEqual(text.count("const plantoirVideoLabel = "), 1)
         self.assertIn('<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls>', text)
         self.assertIn('<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}>', text)
+
+    def test_a_sound_file_and_a_pdf_are_named_by_the_videos_own_rule(self):
+        # #1168, ruling 213.12. A sound player is named by aria-label, a frame
+        # by its title. What a screen reader is given for each way of typing it
+        # is in scripts/check_video_rules_against_the_site.py.
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        self.assertIn('<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, false)}" controls></audio>', text)
+        self.assertIn('<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, false)}"></iframe>', text)
+        self.assertNotIn('<audio src="${url}" controls>', text)
+        self.assertNotIn('class="pdf"></iframe>', text)
 
     def test_the_picture_form_reads_a_size_by_the_same_expression(self):
         # #1128: ![words|400](Media/clip.mp4), whose words Quartz hands over
