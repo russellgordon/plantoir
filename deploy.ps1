@@ -845,7 +845,7 @@ if (-not $RESET_TOKEN) { Stop-WhileThisSectionDeploys $COURSE_CODE ([string]$SEC
 #
 # Taken whoever starts it. The Plantoir that started this run reads them as its
 # own (WorkLease.HolderIsOwn), and when that Plantoir has ended they are another
-# program's, so Deploy is greyed until this run ends too.
+# program's, so the window builds and deploys nothing until this run ends too.
 #
 # Taking them and giving them back each write a line on the trail, left out
 # while the Plantoir that started this run is running (it hands its process id
