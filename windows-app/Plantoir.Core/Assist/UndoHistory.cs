@@ -72,6 +72,14 @@ public sealed class UndoHistory
         NoDeployReads,
     }
 
+    /// <summary>
+    /// Held for each look at, or change of, <see cref="_entries"/>, never while
+    /// a file is read or written (#1096): a question reads the list while a
+    /// change is under way. What is still being recorded (<see cref="_open"/>
+    /// and its words) is one change's alone; plantoir-mcp carries out one
+    /// change at a time.
+    /// </summary>
+    private readonly object _listGate = new();
     private readonly List<Entry> _entries = new();
     private Dictionary<string, FileState>? _open;
     private string _description = "";
@@ -80,7 +88,11 @@ public sealed class UndoHistory
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
 
-    public IReadOnlyList<Entry> Entries => _entries;
+    /// <summary>The list as it stands now, oldest first: a copy, which a change made meanwhile does not alter.</summary>
+    public IReadOnlyList<Entry> Entries
+    {
+        get { lock (_listGate) return _entries.ToArray(); }
+    }
 
     /// <summary>
     /// Start recording an operation. Nested calls are ignored — the outermost
@@ -217,8 +229,12 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            _entries.Add(new Entry(_description, DateTime.Now, touched) { Where = _where });
-            while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+            var entry = new Entry(_description, DateTime.Now, touched) { Where = _where };
+            lock (_listGate)
+            {
+                _entries.Add(entry);
+                while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+            }
         }
         _open = null;
     }
@@ -241,9 +257,12 @@ public sealed class UndoHistory
             if (later.Contains(path)) second[path] = state;
             else first[path] = state;
         }
-        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where });
-        if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
-        while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+        lock (_listGate)
+        {
+            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where });
+            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
+            while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+        }
         _open = null;
     }
 
@@ -252,7 +271,10 @@ public sealed class UndoHistory
     /// (<c>undoFiles</c>): <see cref="End"/> drops a file whose BEFORE equals
     /// its AFTER, and one row is exactly that file.
     /// </summary>
-    internal void Remember(Entry entry) => _entries.Add(entry);
+    internal void Remember(Entry entry)
+    {
+        lock (_listGate) _entries.Add(entry);
+    }
 
     /// <summary>Abandon recording, for an operation that threw partway.</summary>
     public void Abandon() => _open = null;
@@ -268,11 +290,11 @@ public sealed class UndoHistory
     /// </summary>
     public UndoResult Undo()
     {
-        if (_entries.Count == 0)
+        if (Entries is not { Count: > 0 } entries)
             return new UndoResult(false, "This conversation hasn’t changed anything yet.",
                 Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
 
-        var entry = _entries[^1];
+        var entry = entries[^1];
         var restored = new List<string>();
         var alreadyBack = new List<string>();
         var skipped = new List<string>();
@@ -317,7 +339,10 @@ public sealed class UndoHistory
         // after sorting out whatever is holding the other files — and the
         // files an earlier press put back no longer count against it (#564).
         bool cameOff = skipped.Count == 0;
-        if (cameOff) _entries.RemoveAt(_entries.Count - 1);
+        if (cameOff)
+        {
+            lock (_listGate) _entries.Remove(entry);
+        }
 
         // Succeeded is the mac's `!restored.isEmpty || entryCameOff`: something
         // was written back, or the change is off the list (every file back).

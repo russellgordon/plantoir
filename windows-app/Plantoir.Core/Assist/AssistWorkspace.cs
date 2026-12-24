@@ -116,15 +116,26 @@ public sealed partial class AssistWorkspace
     /// ended, and a teacher back a month later may genuinely have forgotten,
     /// so the smaller promise is the right one.</para>
     /// </remarks>
-    public bool NoteExplainedThisConversation(string courseCode, int sectionNumber) =>
-        !_sectionsToldWhatPublishingMeans.Add($"{courseCode}/{sectionNumber}");
+    public bool NoteExplainedThisConversation(string courseCode, int sectionNumber)
+    {
+        // Asked by a question, which may run beside another (#1096).
+        lock (_sectionsToldWhatPublishingMeans)
+            return !_sectionsToldWhatPublishingMeans.Add($"{courseCode}/{sectionNumber}");
+    }
 
     /// <summary>
     /// The copy saved before this conversation's FIRST change, or null while
     /// it has only read. What "Restore Section N…" puts back. The most recent
     /// one when a session unlocked to a course has changed several.
     /// </summary>
-    public string? ConversationBackupPath { get; private set; }
+    public string? ConversationBackupPath
+    {
+        get => _conversationBackupPath;
+        private set => _conversationBackupPath = value;
+    }
+
+    /// <summary>Set by a change, read by every answer, a question's beside it included (#1096).</summary>
+    private volatile string? _conversationBackupPath;
 
     /// <summary>
     /// Saves a copy of the course before the first change of a conversation,
@@ -4398,7 +4409,18 @@ public sealed partial class AssistWorkspace
     /// (#1068): on the menu's server from the call's <c>_meta</c>
     /// (<see cref="TryingAgainMetaKey"/>), set for one call.
     /// </summary>
-    public bool IsTryingAgain { get; set; }
+    /// <remarks>
+    /// Like the three below, held per flow of execution (#1096), as
+    /// <see cref="PlanningThrough"/> is: calls run side by side on one
+    /// workspace, and none reads another's.
+    /// </remarks>
+    public bool IsTryingAgain
+    {
+        get => _isTryingAgainHere.Value;
+        set => _isTryingAgainHere.Value = value;
+    }
+
+    private readonly AsyncLocal<bool> _isTryingAgainHere = new();
 
     /// <summary>The key in a tools/call request's <c>_meta</c> that says it is a Try Again: "yes".</summary>
     public const string TryingAgainMetaKey = "plantoirTryingAgain";
@@ -4433,7 +4455,13 @@ public sealed partial class AssistWorkspace
     /// <c>plantoir-mcp</c>'s filter, so the copy and its trail line name
     /// Section or Classes. Section otherwise.
     /// </summary>
-    public SubjectMenuLayout.Menu MenuOfTheChange { get; set; } = SubjectMenuLayout.Menu.Section;
+    public SubjectMenuLayout.Menu MenuOfTheChange
+    {
+        get => _menuOfTheChangeHere.Value ?? SubjectMenuLayout.Menu.Section;
+        set => _menuOfTheChangeHere.Value = value;
+    }
+
+    private readonly AsyncLocal<SubjectMenuLayout.Menu?> _menuOfTheChangeHere = new();
 
     /// <summary>The key in a tools/call request's <c>_meta</c> that names the menu (its contract name).</summary>
     public const string MenuMetaKey = "plantoirMenu";
@@ -4443,7 +4471,13 @@ public sealed partial class AssistWorkspace
     /// chosen on (#1027), from the call's <c>_meta</c> (<see cref="CourseMetaKey"/>),
     /// set for one call by <c>plantoir-mcp</c>'s filter; null otherwise.
     /// </summary>
-    public string? MenuCourseOfTheCall { get; set; }
+    public string? MenuCourseOfTheCall
+    {
+        get => _menuCourseOfTheCallHere.Value;
+        set => _menuCourseOfTheCallHere.Value = value;
+    }
+
+    private readonly AsyncLocal<string?> _menuCourseOfTheCallHere = new();
 
     /// <summary>
     /// On the menu's server: what the Roll Over dialog chose for each custom
@@ -4453,7 +4487,13 @@ public sealed partial class AssistWorkspace
     /// <see cref="SpeaksFromTheMenu"/>: an assistant that sends it is refused
     /// as if it had not.
     /// </summary>
-    public System.Text.Json.Nodes.JsonObject? MenuDomainsOfTheCall { get; set; }
+    public System.Text.Json.Nodes.JsonObject? MenuDomainsOfTheCall
+    {
+        get => _menuDomainsOfTheCallHere.Value;
+        set => _menuDomainsOfTheCallHere.Value = value;
+    }
+
+    private readonly AsyncLocal<System.Text.Json.Nodes.JsonObject?> _menuDomainsOfTheCallHere = new();
 
     /// <summary>What a call's arguments carry under <see cref="RollOverCustomDomain.MenuArgument"/>, or null.</summary>
     public static System.Text.Json.Nodes.JsonObject? MenuDomainsIn(IReadOnlyDictionary<string, System.Text.Json.JsonElement>? arguments) =>

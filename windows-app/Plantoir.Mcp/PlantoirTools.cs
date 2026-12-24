@@ -2510,10 +2510,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// server's list holds, and <see cref="AssistWorkspace.ChangedKey"/>,
     /// whether this call changed anything at all, for the window's trail line.
     /// </summary>
-    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result)
+    /// <param name="isAChange">False for a question: it changed nothing, and leaves alone what a change beside it has noted (#1096).</param>
+    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result,
+                                           bool isAChange = true)
     {
         // Read for every client, so the no-undo-entry note never outlives its call.
-        bool changed = workspace.TakeWhetherTheCallChangedAnything(topBefore);
+        bool changed = isAChange && workspace.TakeWhetherTheCallChangedAnything(topBefore);
         if (!workspace.SpeaksFromTheMenu) return result;
         result.Meta ??= new JsonObject();
         result.Meta[AssistWorkspace.ChangesToUndoKey] = workspace.History?.Entries.Count ?? 0;

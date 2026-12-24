@@ -72,6 +72,10 @@ the rebuild are **one** operation, and:
   aborting if the backup fails — `courses/` is line 1 of the `.gitignore`, so
   there is no `git checkout` undo. **And every write has a `plan_` twin that
   changes nothing**, whose output is written to be read aloud.
+- **Changes go one at a time; a question never waits** (#1096,
+  `ChangesInTurn.cs`). The MCP library starts every call at once, so two
+  changes sent together would share one undo entry. A tool waits its turn
+  unless its `ReadOnly` flag is set (or it is `explain_publishing`).
 - **Publishing follows two hops, hiding one.** A class links to a concept and
   the concept to its expectations, so one hop would leave a visible page
   pointing at a hidden one — 42 pages sat two or three hops out in the sample

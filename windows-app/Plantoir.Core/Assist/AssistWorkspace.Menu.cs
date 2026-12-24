@@ -161,6 +161,7 @@ public sealed partial class AssistWorkspace
     /// </remarks>
     public const string ChangedKey = "plantoir.app/changed";
 
+    /// <summary>One change's alone: set, read and cleared inside its turn in plantoir-mcp, never by a question (#1096).</summary>
     private bool _changedWithNoUndoEntry;
 
     /// <summary>

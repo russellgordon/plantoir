@@ -123,6 +123,7 @@ var builder = Host.CreateApplicationBuilder();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 
 builder.Services.AddSingleton(workspace);
+var changesInTurn = new ChangesInTurn();
 builder.Services.AddMcpServer(options =>
     {
         options.ServerInfo = new Implementation { Name = "plantoir", Version = "0.1.0" };
@@ -135,7 +136,10 @@ builder.Services.AddMcpServer(options =>
     .WithToolsFromAssembly()
     // Nothing writes to a course kept for reference (#241), asked BEFORE the
     // tool is dispatched: ReferenceWriteGate.
+    // Changes one at a time, questions at once (#1096): the library starts
+    // every call side by side. ChangesInTurn.
     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellation) =>
+        await changesInTurn.Answer(context.Params?.Name, async () =>
     {
         var arguments = context.Params?.Arguments is { } given
             ? new Dictionary<string, System.Text.Json.JsonElement>(given) : null;
@@ -159,8 +163,8 @@ builder.Services.AddMcpServer(options =>
         }
         var topBefore = workspace.TopOfTheUndoList;
         // #990: the window names the menu its item is in, in the call's _meta,
-        // so the copy saved before it names Section or Classes. One call at a
-        // time on the menu's server, and back to Section after it.
+        // so the copy saved before it names Section or Classes. These four are
+        // this call's alone (#1096), and forgotten after it.
         workspace.MenuOfTheChange = AssistWorkspace.MenuNamed(
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
         // #1027: the selected section's course, for a sentence with no course of its own.
@@ -187,8 +191,8 @@ builder.Services.AddMcpServer(options =>
             workspace.IsTryingAgain = false;
             workspace.MenuDomainsOfTheCall = null;
         }
-        return PlantoirTools.AfterCall(workspace, topBefore, result);
-    }));
+        return PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.IsAChange(context.Params?.Name));
+    }, cancellation)));
 
 try { await builder.Build().RunAsync(); }
 finally
