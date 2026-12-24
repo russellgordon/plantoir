@@ -10,7 +10,7 @@ namespace Plantoir.Tests;
 /// a refused click archives nothing (the <c>Archived</c> listing before and
 /// after); the whole course is archived first; the busy refusal is asked again
 /// after the archive; <c>section restored</c> is written only once the section
-/// is back; and the dialog that offers it has Restore Section N as its
+/// is back; and the dialog that offers it has Restore Section N first, no
 /// default, Restore Whole Course beside it and Cancel as its close button.
 /// </summary>
 [Collection(SharedActivityState.Name)]
