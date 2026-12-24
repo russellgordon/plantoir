@@ -2002,8 +2002,9 @@ before today, a domain that does not look like one, a page with no room for
 a key). A caution always carries its symbol, `exclamationmark.triangle`. A
 problem that stops carries the filled red circle with an exclamation mark,
 `exclamationmark.circle.fill`, **beside a row of a list and on a status line**
-(ruling 221.16: a place a deploy could not reach, "Something went wrong", a
-course that cannot come across), and **no sign in a sheet still being filled
+(ruling 221.16: "Something went wrong", a course that cannot come across; a
+place a deploy could not reach wears a plain cross instead, `xmark` in the
+primary label colour, as on Windows, ruling 223.14), and **no sign in a sheet still being filled
 in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
 task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
@@ -2039,7 +2040,7 @@ each place had still apply; VoiceOver hears the words alone. Where the
 words can be selected and copied (Schedule a Deploy's plan, a section
 schedule's failure) it is `RefusedEntry.sentence`, which has no symbol to copy.
 One symbol per meaning, app-wide: the console's "Failed" and "Something went
-wrong" and a failed deploy leg use the same red mark. `filledSymbolName` adds
+wrong" use the same red mark (a failed deploy leg does not, ruling 223.14). `filledSymbolName` adds
 ".fill" for the other two only, since the red mark is already the filled one.
 `OneRedMarkTests` holds where each may be used.
 
