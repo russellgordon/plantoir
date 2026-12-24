@@ -230,6 +230,34 @@ public class ReferenceGroupsUiTests
         Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromSeconds(1)) is not null, seconds: 60), "Undo did not bring the group back");
     }
 
+    /// <summary>Rulings 213.8 and 213.9: F2 opens Rename Group on the selected group, and the − button removes it; a school year's own group answers neither.</summary>
+    [UiFact]
+    public void F2RenamesAndTheMinusButtonRemovesTheSelectedGroup()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        string id = MakeAGroup(app, "From colleagues");
+        bool MinusIs(bool enabled) => Becomes(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled);
+
+        app.ClickMiddleOf(app.Find("referenceYear-2025", "the school year's row"));
+        Assert.True(MinusIs(false), "− is offered on a school year's own group");
+        Keyboard.Type(VirtualKeyShort.F2);
+
+        app.ClickMiddleOf(app.Find("referenceGroup-" + id, "the group's row"));
+        Assert.True(app.OpenDialog() is null, "F2 opened a dialog on a school year's own group");
+        Assert.True(MinusIs(true), "− is grey on a group the teacher made");
+        Keyboard.Type(VirtualKeyShort.F2);
+        Assert.Equal("From colleagues", app.Find("referenceGroupName", "the group's name").Patterns.Value.Pattern.Value.Value);
+        NameIt(app, "Shared with me");
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id)?.Name == "Shared with me"), "F2 did not rename the group");
+
+        Assert.True(MinusIs(true), "− went grey after the rename");
+        app.Find("removeSelectedButton", "the − button").AsButton().Invoke();
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromMilliseconds(400)) is null, seconds: 60), "− did not remove the group");
+        Assert.Null(app.OpenDialog());
+        Undo(app);
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromSeconds(1)) is not null, seconds: 60), "Undo did not bring the group back");
+    }
+
     [UiFact]
     public void ACourseIsMovedIntoAGroupAndTheGroupRemovedAndBroughtBack()
     {

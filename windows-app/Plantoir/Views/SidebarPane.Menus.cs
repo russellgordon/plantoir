@@ -105,6 +105,14 @@ public sealed partial class SidebarPane
     internal bool AHeadingIsHighlighted => Tree.SelectedItem is SidebarRow { Selection: null };
 
     /// <summary>
+    /// The row of <paramref name="selection"/>, only while the list has it: not
+    /// kept out by the filter, nor under a folded heading (ruling 213.10, #1164).
+    /// What − and the Delete key act on. The menus act on the selection itself.
+    /// </summary>
+    private SidebarRow? RowInTheList(SidebarSelection? selection) => selection is null ? null
+        : SidebarTreePath.InTheList(_roots, row => row.Children, row => Equals(row.Selection, selection), row => row.IsExpanded);
+
+    /// <summary>
     /// The other way round: a selection made elsewhere (the last one, restored
     /// at launch; the assistant's; a row made again by a rename) highlights its
     /// row. No other row stays highlighted when it has none on screen. Folds
@@ -115,12 +123,7 @@ public sealed partial class SidebarPane
     private void HighlightTheSelection(bool evenFromAHeading = false)
     {
         if (_followingTheTree) return;
-        SidebarRow? target = null;
-        if (Workspace.Selection is { } selection)
-        {
-            var path = SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, selection));
-            if (path.Count > 0 && path.Take(path.Count - 1).All(group => group.IsExpanded)) target = path[^1];
-        }
+        SidebarRow? target = RowInTheList(Workspace.Selection);
         var highlighted = Tree.SelectedItem as SidebarRow;
         if (ReferenceEquals(highlighted, target)) return;
         bool fromAHeading = highlighted is { Selection: null };

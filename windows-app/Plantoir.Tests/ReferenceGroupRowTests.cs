@@ -170,8 +170,10 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("CourseActivity.SectionIsBeingDeployed(folder, course.Code, deployedIn)", menus);
         string groups = Source("Views", "SidebarPane.ReferenceGroups.cs");
         Assert.Contains("ReferenceGroupActions.OnScreen(selection, GroupsDrawnNow(), headingIsOpen: _referenceGroup is { IsExpanded: true })", groups);
-        // Folding or opening the heading rules the menus again.
-        Assert.Equal(3, Source("Views", "SidebarPane.xaml.cs").Split("if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();").Length);
+        // Folding or opening any heading rules the menus and − again.
+        string sidebar = Source("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("RefreshSectionsWork(row); _window.ApplyMenuEnablement();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
+        Assert.Contains("nor a group what the menus act on. _window.ApplyMenuEnablement();", Between(sidebar, "private void Tree_Collapsed(", "public void Attach("));
         string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item)", "if (course is null) return true;");
         Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { } renamed", perform);
         Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed", perform);

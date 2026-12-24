@@ -451,17 +451,24 @@ public sealed partial class SidebarPane : UserControl
         var row = Tree.SelectedItem as SidebarRow;
         var kind = SidebarDeleteKey.RowOf(row?.Selection, isTheBackupsGroup: row is not null && ReferenceEquals(row, _backupsGroup));
         if (SidebarDeleteKey.ItemFor(kind) is not { } item) return;
+        // Never a row the filter or a folded heading keeps out of the list (ruling 213.10).
+        if (RowInTheList(row?.Selection) is null) return;
         if (row?.Selection is { } selection && !Equals(Workspace.Selection, selection)) SelectRow(selection);
         _window.RunFromTheSidebar(item);
     }
 
-    /// <summary>The − button greys exactly when its menu item would (#491 item 5; <c>SidebarDeleteKey.MinusButtonIsEnabled</c>).</summary>
+    /// <summary>
+    /// The − button greys when its menu item would (#491 item 5;
+    /// <c>SidebarDeleteKey.MinusButtonIsEnabled</c>), and while the selected
+    /// row is not in the list (ruling 213.10). Asked again after each letter in
+    /// the filter box (<see cref="Refresh"/>) and each fold.
+    /// </summary>
     internal void RefreshMinusButton(SubjectMenuRules.Situation situation)
     {
         // Not greyed for a dialog: the dialog's own overlay already covers it,
         // and a − left grey after the dialog closed would wait for the next
         // refresh. The click asks the rule again, dialog included.
-        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false });
+        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
     }
 
     /// <summary>
@@ -475,7 +482,7 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
-        if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();   // its groups are in sight again
+        _window.ApplyMenuEnablement();   // the selected row may be in the list again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
     }
@@ -536,8 +543,8 @@ public sealed partial class SidebarPane : UserControl
                 row.IsExpanded = false;
                 RecordExpansion(row, expanded: false);
                 RefreshSectionsWork(row);
-                // A group folded out of sight is no longer what the menus act on.
-                if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();
+                // A row folded away is no longer what − acts on, nor a group what the menus act on.
+                _window.ApplyMenuEnablement();
                 return;
             }
             if (!row.IsExpanded) return;
@@ -1826,13 +1833,14 @@ public sealed partial class SidebarPane : UserControl
     private void Add_Click(object sender, RoutedEventArgs e) => _ = OpenNewCourseWizard();
 
     /// <summary>
-    /// The − button runs Remove Course or Remove Section through the menu
+    /// The − button runs Remove Course, Remove Section or Remove Group through the menu
     /// bar's guard (#491 item 5): greyed where the item is, so on a section of
     /// a course kept for reference it does nothing — it used to remove the
     /// whole course there. A backup or an archive is never −'s to delete.
     /// </summary>
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
+        if (RowInTheList(Workspace.Selection) is null) return;
         var kind = SidebarDeleteKey.RowOf(Workspace.Selection, isTheBackupsGroup: false);
         if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item);
     }

@@ -7244,6 +7244,9 @@ in the menu bar and left out of the row's own menu.
   Rebuild Preview waits as the Preview button does.
 - **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
   list from the disk, and the menus are ruled often.
+- **F2 opens Rename Group… on a selected group** (ruling 213.8). One key cannot
+  sit on two items, so `ApplyMenuEnablement` moves it between Rename and Rename
+  Group…, as it does Ctrl+Shift+O, and the menu shows it on the one it runs.
 
 **Pinned** by `ReferenceGroupRowTests`, `SubjectMenusContractTests`,
 `SidebarDeleteKeyContractTests` and, in a real window, `ReferenceGroupsUiTests`.
@@ -10772,7 +10775,16 @@ on what the teacher sees highlighted. Measured too: Delete reaches
 (`Core/Models/SidebarDeleteKey.MinusButtonIsEnabled`, refreshed with the menu
 bar's enablement — every trigger `ApplyMenuEnablement` hears — and not greyed
 for a dialog, whose overlay covers it anyway): greyed on a backup, an archive
-and a section of a course kept for reference. **It used to remove the WHOLE
+and a section of a course kept for reference. A group the teacher made is
+removed too (ruling 213.9).
+
+**Both act only on a row that is in the list** (ruling 213.10, #1164): one the
+Filter box shows, under headings that are all open (`RowInTheList`, over
+`SidebarTreePath.InTheList`). A selected course outside it stays selected with
+its page open, and the menus still act on it. − is asked again after each letter
+in the filter and each fold.
+
+**The − button on a reference section, before #491.** **It used to remove the WHOLE
 COURSE there**: `ConfirmRemove` turned a reference section's removal into the
 course's, silently. That coercion is now an early `return` — a guard for any
 caller that skips the rule — and the "removing the only section removes the
@@ -10788,11 +10800,10 @@ depends on them). A reference SECTION offers none
 (`interface.whatIsWithheld`); backup and archived rows already ended with
 their Delete….
 
-`SidebarDeleteKeyContractTests` runs the 6 cases and checks the − button
-against every `subjectMenus` case whose row is a course or a section. **No
-`minusButtonCases` key was proposed** (decided on the plan review): those
-cases already pin it, and the mac implements and tests the same rule
-(`SidebarMinusButtonTests`). Through the window: `SidebarDeleteKeyUiTests`
+`SidebarDeleteKeyContractTests` runs the 7 cases, `minusButton` and
+`renameKey`, and checks the − button against every `subjectMenus` case whose
+row is a course, a section or a group. `SidebarRowInTheListTests` runs
+`rowInTheList`. Through the window: `SidebarDeleteKeyUiTests`
 (Delete on ICS3U removes it at once, #1002; on a
 reference section nothing opens and − is greyed) and
 `ReferenceCourseUiTests.AReferenceSectionOffersNoRemoveSection`.

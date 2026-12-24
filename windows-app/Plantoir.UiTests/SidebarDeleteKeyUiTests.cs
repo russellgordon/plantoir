@@ -47,4 +47,39 @@ public class SidebarDeleteKeyUiTests
         Assert.True(app.OpenDialog() is null, $"Delete on a reference section opened \"{app.OpenDialog()?.Name}\"");
         Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.FromSeconds(2)));
     }
+
+    /// <summary>
+    /// Ruling 213.10 (#1164): a selected course the Filter box hides keeps its
+    /// page, and Course ▸ Remove Course stays live, but − is grey until the
+    /// course's row is in the list again.
+    /// </summary>
+    [UiFact]
+    public void ACourseTheFilterHidesStaysOpenAndTheMinusButtonWaitsForItsRow()
+    {
+        using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
+        bool MinusBecomes(bool enabled) => Retry.WhileFalse(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled,
+                                                            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+
+        app.SelectCourse("ICS3U");
+        app.Find("courseSettingsForm", "the Course Settings form");
+        Assert.True(MinusBecomes(true), "− is grey on a course in the list");
+
+        var filter = app.Find("courseFilterField", "the sidebar's filter");
+        filter.Patterns.Value.Pattern.SetValue("2025");   // the reference course's folder only
+        Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
+        Assert.NotNull(app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)));   // the page is still open
+
+        filter.Patterns.Value.Pattern.SetValue("");
+        Assert.True(MinusBecomes(true), "− did not come back with the course's row");
+        Assert.True(Retry.WhileFalse(() => app.Find("sidebar-ICS3U", "the course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
+                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the course's row came back without its highlight");
+
+        // The menu acts on the open course whether its row is in the list or not.
+        filter.Patterns.Value.Pattern.SetValue("2025");
+        Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
+        EndToEnd.PressMenuBarItem(app, "Course", "courseRemoveCourse");
+        string course = Path.Combine(app.WorkspacePath, "courses", "ICS3U");
+        Assert.True(Retry.WhileFalse(() => !Directory.Exists(course), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+                    "Course ▸ Remove Course did not act on the open course");
+    }
 }

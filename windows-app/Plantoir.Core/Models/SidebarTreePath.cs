@@ -14,4 +14,17 @@ public static class SidebarTreePath
         }
         return [];
     }
+
+    /// <summary>
+    /// The first row that <paramref name="isIt"/>, only while it is IN the list
+    /// (ruling 213.10, #1164): every row above it <paramref name="isOpen"/>.
+    /// Null under a folded heading, and when the filter left it out of the
+    /// tree. A row scrolled out of view is in the list.
+    /// </summary>
+    public static TRow? InTheList<TRow>(IEnumerable<TRow> roots, Func<TRow, IEnumerable<TRow>> children, Func<TRow, bool> isIt, Func<TRow, bool> isOpen)
+        where TRow : class
+    {
+        IReadOnlyList<TRow> path = To(roots, children, isIt);
+        return path.Count > 0 && path.Take(path.Count - 1).All(isOpen) ? path[^1] : null;
+    }
 }
