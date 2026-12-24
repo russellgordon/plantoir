@@ -269,13 +269,8 @@ final class CourseRestoreGreysTests: XCTestCase {
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
         let copyAPage: String = SheetConventionScanTests.functionBody(named: "copyAPageItem", in: sidebar)
         XCTAssertTrue(copyAPage.contains("let restoring: Bool = workspace.isBeingRestored(course.code)"), copyAPage)
-        XCTAssertTrue(copyAPage.contains(".disabled(renaming || restoring)"), copyAPage)
-        XCTAssertTrue(
-            FolderRenameGreysRowMenuTests.withSpacesCollapsed(copyAPage).contains(
-                "if restoring { Text(CourseActivity.availableOnceTheCourseIsRestored) }"
-            ),
-            copyAPage
-        )
+        // The right-click menu leaves the item out, with no line (#1014).
+        XCTAssertTrue(copyAPage.contains("if !renaming && !restoring && !renamingTheWord {"), copyAPage)
         let startOfYear: String = SheetConventionScanTests.functionBody(named: "startOfYearItems", in: sidebar)
         XCTAssertTrue(startOfYear.contains("restoring: workspace.isBeingRestored(course.code)"), startOfYear)
         XCTAssertTrue(sidebar.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)"))

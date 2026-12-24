@@ -158,15 +158,16 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         }
     }
 
-    /// A reference course's Back Up Now greys while the course is undone.
-    func testAReferenceCoursesBackUpGreysWhileUndoing() throws {
+    /// A reference course's Back Up Now is not in its right-click menu while
+    /// the course is undone (#1014).
+    func testAReferenceCoursesBackUpIsLeftOutWhileUndoing() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        XCTAssertEqual(
-            sidebar.components(
-                separatedBy: ".disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))"
-            ).count - 1, 2, "a reference course's Back Up Now, beside the one already greyed"
-        )
+        XCTAssertTrue(sidebar.contains("if !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code) {"))
+        // And Remove, on a live and a reference course alike.
+        let mayBeRemoved: String = SheetConventionScanTests.functionBody(named: "mayBeRemovedNow", in: sidebar)
+        XCTAssertTrue(mayBeRemoved.contains("!workspace.isBeingUndone(course.code)"), mayBeRemoved)
+        XCTAssertEqual(sidebar.components(separatedBy: "if mayBeRemovedNow(course) {").count - 1, 3)
     }
 
     /// The buttons and menus that start work grey while the section, or the
@@ -182,7 +183,7 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         for place in greyed {
             let text: String = try body(of: place.function, in: place.file)
             // The row's menu is handed what its row read (`undoing`).
-            if !text.contains("BeingUndone") && !text.contains("|| undoing") {
+            if !text.contains("BeingUndone") && !text.contains("&& !undoing") {
                 missing.append(place.function)
             }
         }

@@ -211,11 +211,13 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.backup(item.id))
                                 .accessibilityIdentifier("backup-\(item.id)")
                                 .contextMenu {
-                                    Button("Restore…", systemImage: "arrow.uturn.backward") {
-                                        select(SidebarSelection.backup(item.id))
-                                        workspace.backupRestoreRequest = item
+                                    // Left out, not dimmed, while it must wait (#1014).
+                                    if !workspace.restoreOfABackupWaits(item.courseCode) {
+                                        Button("Restore…", systemImage: "arrow.uturn.backward") {
+                                            select(SidebarSelection.backup(item.id))
+                                            workspace.backupRestoreRequest = item
+                                        }
                                     }
-                                    .disabled(workspace.restoreOfABackupWaits(item.courseCode))
                                     // The Import sheet, with this zip already
                                     // chosen (#572): the same door, not a
                                     // fourth one.
@@ -252,11 +254,13 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.archived(item.id))
                                 .accessibilityIdentifier("archived-\(item.id)")
                                 .contextMenu {
-                                    Button("Restore", systemImage: "arrow.uturn.backward") {
-                                        select(SidebarSelection.archived(item.id))
-                                        workspace.restore(item)
+                                    // Left out, not dimmed, while it must wait (#1014).
+                                    if !workspace.restoreFromArchivedWaits(item.courseCode) {
+                                        Button("Restore", systemImage: "arrow.uturn.backward") {
+                                            select(SidebarSelection.archived(item.id))
+                                            workspace.restore(item)
+                                        }
                                     }
-                                    .disabled(workspace.restoreFromArchivedWaits(item.courseCode))
                                     // A whole course only: a section's archive
                                     // holds no course to read (#572).
                                     if item.sectionNumber == nil {
@@ -1084,32 +1088,23 @@ struct SidebarView: View {
     /// there.
     @ViewBuilder
     func copyAPageItem(course: Course, row: SidebarSelection) -> some View {
-        // Greyed while a Rename Folder holds this course, with the menu's
-        // own rename line directly beneath it (#1067, Russell 2026-12-11:
-        // "Yes"). Read where the row renders: the registry is observable,
-        // so the item comes back the moment the rename ends. The sheet's
+        // Left out while a rename or a restore holds this course (#1014, the
+        // HIG: "Hide unavailable menu items, don't dim them"); the menu bar
+        // dims it. Read where the row renders: the registry is observable,
+        // so the item comes back the moment the work ends. The sheet's
         // refusal at Copy stays as the backstop.
         let renaming: Bool = workspace.isRenamingAFolder(course.code)
-        let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil
         // And while the course is being restored (#899 u7-23).
         let restoring: Bool = workspace.isBeingRestored(course.code)
         // And while its Unit word is being renamed (#899 u7-19c).
         let renamingTheWord: Bool = workspace.isRenamingItsUnitWord(course.code)
-        Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
-            select(row)
-            copyPageCourse = course
-        }
-        .disabled(renaming || restoring)
-        .disabled(renamingTheWord)
-        .accessibilityIdentifier("copyAPage-\(course.code)")
-        if renaming {
-            Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse))
-        }
-        if restoring {
-            Text(CourseActivity.availableOnceTheCourseIsRestored)
-        }
-        if renamingTheWord && !renaming && !restoring {
-            Text(CourseActivity.availableOnceTheUnitWordIsRenamed)
+        if !renaming && !restoring && !renamingTheWord {
+            Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
+                select(row)
+                copyPageCourse = course
+            }
+            .accessibilityIdentifier("copyAPage-\(course.code)")
+            Divider()
         }
     }
 
@@ -1126,8 +1121,9 @@ struct SidebarView: View {
     }
 
     /// Why a section's start-of-year group (Get Ready for the Start of the
-    /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed, or nil
-    /// when it is not (#1067). The line shown beneath the greyed group.
+    /// Year…, its Undo, Publish Pages That Links Lead To…) must wait, or nil
+    /// when it need not (#1067). The row's menu leaves the group out while
+    /// there is a reason (#1014), so the reason is not said there.
     /// The rename is asked first, as the course row's own hold reason asks
     /// it (`CourseActivity.structuralHoldReason`).
     static func whyTheStartOfYearGroupWaits(
@@ -1175,24 +1171,22 @@ struct SidebarView: View {
             deploying: isBeingDeployed(course)
         )
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
-        Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
-            select(row)
-            startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
-        }
-        .disabled(reason != nil)
-        .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
-        // The links checklist, on demand (#379): whenever the last build left
-        // an offer. A course kept for reference never has one.
-        if LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) != nil {
-            Button(LinksChecklistWording.menuItem, systemImage: "link") {
+        // Left out while it must wait (#1014); the menu bar dims it.
+        if reason == nil {
+            Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
                 select(row)
-                openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
+                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
             }
-            .disabled(reason != nil)
-            .accessibilityIdentifier("linksChecklist-\(course.code)-section\(sectionNumber)")
-        }
-        if let reason {
-            Text(reason)
+            .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
+            // The links checklist, on demand (#379): whenever the last build
+            // left an offer. A course kept for reference never has one.
+            if LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) != nil {
+                Button(LinksChecklistWording.menuItem, systemImage: "link") {
+                    select(row)
+                    openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
+                }
+                .accessibilityIdentifier("linksChecklist-\(course.code)-section\(sectionNumber)")
+            }
         }
     }
 
@@ -1246,26 +1240,15 @@ struct SidebarView: View {
         )
     }
 
-    /// The line (or lines) under the Revise items saying why they are greyed
-    /// — each distinct reason ONCE, for the items actually drawn, so a Claude or
-    /// Codex session greying all three is one line rather than three (#458).
-    @ViewBuilder
-    func reviseNotes(course: Course, sectionNumber: Int?) -> some View {
-        let notes: [String] = reviseNoteLines(course: course, sectionNumber: sectionNumber)
-        ForEach(notes, id: \.self) { note in
-            Text(note)
-        }
-    }
-
     /// Revise With ▸, as the menu bar draws it (#457, the HIG sweep): the
     /// row's Claude…, Codex… and (on a section) Local AI Assistant… items in
-    /// one submenu, with the reasons any is greyed under them. Until the
+    /// one submenu, an item that must wait left out (#1014). Until the
     /// sweep the row's menu called the same commands "Revise with Claude…"
     /// and so on at the top level — one command, two names.
     ///
-    /// Always drawn on a live course's rows since #855, as the menu bar draws
-    /// it, ending with Set Up an Assistant… (the same view the menu bar
-    /// uses). Still left out on a course kept for reference, where no door
+    /// Drawn on a live course's rows since #855, ending with Set Up an
+    /// Assistant… (the same view the menu bar uses). Left out whole when
+    /// every assistant this Mac has must wait (`reviseWithIsOffered`), and on a course kept for reference, where no door
     /// opens (decision s), and with no working folder.
     ///
     /// Its own icon since #990 (D43), the items' sparkles: on a course row
@@ -1276,7 +1259,7 @@ struct SidebarView: View {
     /// them" (Context menus).
     @ViewBuilder
     func reviseWithSubmenu(course: Course, sectionNumber: Int?, row: SidebarSelection) -> some View {
-        if !course.isKeptForReference && workspace.workspaceURL != nil {
+        if reviseWithIsDrawn(course: course, sectionNumber: sectionNumber) {
             Menu("Revise With", systemImage: "sparkles") {
                 reviseWithClaudeItem(course: course, row: row)
                 reviseWithCodexItem(course: course, row: row)
@@ -1284,8 +1267,7 @@ struct SidebarView: View {
                 if let sectionNumber {
                     reviseWithAIItem(course: course, sectionNumber: sectionNumber)
                 }
-                reviseNotes(course: course, sectionNumber: sectionNumber)
-                if reviseWithHasAnItem(course: course, sectionNumber: sectionNumber) {
+                if !reviseItemsThisMacHas(sectionNumber: sectionNumber).isEmpty {
                     Divider()
                 }
                 SetUpAnotherAssistantButton(title: AssistantSetUpWording.menuItem, from: .reviseWith)
@@ -1293,47 +1275,57 @@ struct SidebarView: View {
         }
     }
 
-    /// Whether any Revise item would be drawn on this row — the same three
-    /// conditions the items themselves draw on.
-    func reviseWithHasAnItem(course: Course, sectionNumber: Int?) -> Bool {
+    /// Whether this row's menu holds Revise With at all.
+    func reviseWithIsDrawn(course: Course, sectionNumber: Int?) -> Bool {
         if course.isKeptForReference || workspace.workspaceURL == nil {
             return false
         }
-        if ClaudeCodeLauncher.isAvailable || CodexLauncher.isAvailable {
-            return true
-        }
-        if OutsideAssistantPresence.shared.copilotIsInstalled {
-            return true
-        }
-        return sectionNumber != nil && AssistHardwareBudget.current().canRunAssistant
-    }
-
-    /// The distinct reasons behind `reviseNotes`, in the items' order.
-    func reviseNoteLines(course: Course, sectionNumber: Int?) -> [String] {
-        var lines: [String] = []
-        if course.isKeptForReference {
-            return lines
-        }
-        var asked: [CourseActivity.ReviseItem] = []
-        if ClaudeCodeLauncher.isAvailable {
-            asked.append(.claude)
-        }
-        if CodexLauncher.isAvailable {
-            asked.append(.codex)
-        }
-        if OutsideAssistantPresence.shared.copilotIsInstalled {
-            asked.append(.copilot)
-        }
-        if sectionNumber != nil && AssistHardwareBudget.current().canRunAssistant {
-            asked.append(.localAssistant)
-        }
-        for item in asked {
-            if let reason = reviseReason(item, course: course, sectionNumber: sectionNumber),
-               !lines.contains(reason) {
-                lines.append(reason)
+        let installed: [CourseActivity.ReviseItem] = reviseItemsThisMacHas(sectionNumber: sectionNumber)
+        var waiting: [CourseActivity.ReviseItem] = []
+        for item in installed {
+            if reviseReason(item, course: course, sectionNumber: sectionNumber) != nil {
+                waiting.append(item)
             }
         }
-        return lines
+        return SidebarView.reviseWithIsOffered(installed: installed, waiting: waiting)
+    }
+
+    /// Whether Revise With belongs in a row's menu (#1014, as drawn on
+    /// prototype page four): not when every assistant this Mac has must wait,
+    /// since it would then hold only Set Up an Assistant…, as though none
+    /// were set up. With none set up, that item is what it is for.
+    static func reviseWithIsOffered(
+        installed: [CourseActivity.ReviseItem], waiting: [CourseActivity.ReviseItem]
+    ) -> Bool {
+        if installed.isEmpty {
+            return true
+        }
+        for item in installed {
+            if !waiting.contains(item) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The Revise items this Mac can draw on a row, in the menu's order: the
+    /// same conditions the items themselves draw on. The local assistant
+    /// works per section, so a course row never has it.
+    func reviseItemsThisMacHas(sectionNumber: Int?) -> [CourseActivity.ReviseItem] {
+        var installed: [CourseActivity.ReviseItem] = []
+        if ClaudeCodeLauncher.isAvailable {
+            installed.append(.claude)
+        }
+        if CodexLauncher.isAvailable {
+            installed.append(.codex)
+        }
+        if OutsideAssistantPresence.shared.copilotIsInstalled {
+            installed.append(.copilot)
+        }
+        if sectionNumber != nil && AssistHardwareBudget.current().canRunAssistant {
+            installed.append(.localAssistant)
+        }
+        return installed
     }
 
     /// The open/closed state of one course's disclosure triangle, living
@@ -1385,13 +1377,15 @@ struct SidebarView: View {
     /// its year, so it offers neither (Russell, 2026-11-12).
     @ViewBuilder
     func referenceGroupMenu(_ group: ReferenceShelfGroup) -> some View {
-        if group.isRenamable {
+        if group.isRenamable && workspace.referenceGroupsMayChange {
             Button(ReferenceGroupWording.renameGroupMenuItem, systemImage: "pencil") {
                 workspace.renameGroupRequest = group
             }
-            .disabled(!workspace.referenceGroupsMayChange)
             .accessibilityIdentifier("renameReferenceGroup-\(group.id)")
         }
+        // The one item of the sidebar's row menus that is dimmed: the
+        // contract's words are "Greyed while…" (`referenceGroups`), and no
+        // other menu holds it (#1014).
         if group.group.isMade {
             Button(ReferenceGroupWording.removeGroupMenuItem, systemImage: "folder.badge.minus") {
                 Task { @MainActor in
@@ -1409,30 +1403,31 @@ struct SidebarView: View {
     /// and does nothing. The Course menu draws the same list.
     @ViewBuilder
     func moveToGroupMenu(for course: Course, row: SidebarSelection) -> some View {
-        Menu(ReferenceGroupWording.moveToGroupMenuItem, systemImage: "folder") {
-            ForEach(workspace.referenceMoveTargets(for: course)) { target in
-                Toggle(target.title, isOn: Binding(
-                    get: { return target.isCurrent },
-                    set: { _ in
-                        if target.isCurrent {
-                            return
+        if workspace.referenceGroupsMayChange {
+            Menu(ReferenceGroupWording.moveToGroupMenuItem, systemImage: "folder") {
+                ForEach(workspace.referenceMoveTargets(for: course)) { target in
+                    Toggle(target.title, isOn: Binding(
+                        get: { return target.isCurrent },
+                        set: { _ in
+                            if target.isCurrent {
+                                return
+                            }
+                            select(row)
+                            workspace.moveReferenceCourse(course, to: target.place)
                         }
-                        select(row)
-                        workspace.moveReferenceCourse(course, to: target.place)
-                    }
-                ))
-                .accessibilityIdentifier("moveToGroup-\(course.code)-\(target.id)")
+                    ))
+                    .accessibilityIdentifier("moveToGroup-\(course.code)-\(target.id)")
+                }
+                Divider()
+                Button(ReferenceGroupWording.newGroupMenuItem) {
+                    select(row)
+                    workspace.newGroupThenMove = course.code
+                    workspace.isMakingAReferenceGroup = true
+                }
+                .accessibilityIdentifier("moveToNewGroup-\(course.code)")
             }
-            Divider()
-            Button(ReferenceGroupWording.newGroupMenuItem) {
-                select(row)
-                workspace.newGroupThenMove = course.code
-                workspace.isMakingAReferenceGroup = true
-            }
-            .accessibilityIdentifier("moveToNewGroup-\(course.code)")
+            .accessibilityIdentifier("moveToGroup-\(course.code)")
         }
-        .disabled(!workspace.referenceGroupsMayChange)
-        .accessibilityIdentifier("moveToGroup-\(course.code)")
     }
 
     @ViewBuilder
@@ -1445,7 +1440,6 @@ struct SidebarView: View {
                     .contextMenu {
                         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
                         openInObsidianItem(forReferenceCourse: course, sectionNumber: sectionNumber, row: row)
-                        Divider()
                         folderMenuItems(for: course.sectionDirectoryURL(forSection: sectionNumber), row: row)
                     }
             }
@@ -1459,7 +1453,6 @@ struct SidebarView: View {
                 .contextMenu {
                     let row: SidebarSelection = SidebarSelection.course(course.code)
                     openInObsidianItem(forReferenceCourse: course, sectionNumber: nil, row: row)
-                    Divider()
                     Button(ReferenceWording.setSchoolYearMenuItem, systemImage: "calendar") {
                         select(row)
                         workspace.schoolYearRequestCode = course.code
@@ -1468,20 +1461,22 @@ struct SidebarView: View {
                     moveToGroupMenu(for: course, row: row)
                     Divider()
                     copyAPageItem(course: course, row: row)
-                    Divider()
                     // Backing up only READS the course, and a reference
                     // course restores as a reference course — the marker
                     // travels in its settings, and the restore locks it
                     // again.
-                    Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
-                        select(row)
-                        Task { await workspace.backUp(course) }
+                    if !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code) {
+                        Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
+                            select(row)
+                            Task { await workspace.backUp(course) }
+                        }
+                        Divider()
                     }
-                    .disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))
-                    Divider()
                     folderMenuItems(for: course.directoryURL, row: row)
-                    Divider()
-                    removeItem("Remove Course", course: course, row: row)
+                    if mayBeRemovedNow(course) {
+                        Divider()
+                        removeItem("Remove Course", course: course, row: row)
+                    }
                 }
         }
     }
@@ -1578,13 +1573,16 @@ struct SidebarView: View {
     /// every Open in Obsidian takes (`WorkspaceModel.openInObsidian`).
     @ViewBuilder
     func openInObsidianItem(course: Course, sectionNumber: Int?, row: SidebarSelection) -> some View {
-        Button("Open in Obsidian", systemImage: "square.and.pencil") {
-            select(row)
-            // #518: a SECTION row opens the page its preview shows, while it
-            // shows one; a course row (no section) opens the course.
-            workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+        // Left out on a Mac without Obsidian (#1014); the menu bar dims it.
+        if FolderActions.obsidianIsInstalled {
+            Button("Open in Obsidian", systemImage: "square.and.pencil") {
+                select(row)
+                // #518: a SECTION row opens the page its preview shows, while
+                // it shows one; a course row (no section) opens the course.
+                workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+            }
+            Divider()
         }
-        .disabled(!FolderActions.obsidianIsInstalled)
     }
 
     /// The same item on a course kept for reference, with the calm note in
@@ -1598,15 +1596,17 @@ struct SidebarView: View {
     /// Obsidian directly, like any other course's.
     @ViewBuilder
     func openInObsidianItem(forReferenceCourse course: Course, sectionNumber: Int?, row: SidebarSelection) -> some View {
-        Button("Open in Obsidian", systemImage: "square.and.pencil") {
-            select(row)
-            // The one route (`WorkspaceModel.openInObsidian`), which locks
-            // the pages again and asks for the note the first time — and, for
-            // a section row, opens the page its preview shows (#518).
-            workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+        if FolderActions.obsidianIsInstalled {
+            Button("Open in Obsidian", systemImage: "square.and.pencil") {
+                select(row)
+                // The one route (`WorkspaceModel.openInObsidian`), which locks
+                // the pages again and asks for the note the first time — and,
+                // for a section row, opens the page its preview shows (#518).
+                workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+            }
+            .accessibilityIdentifier("openInObsidian-\(course.code)")
+            Divider()
         }
-        .disabled(!FolderActions.obsidianIsInstalled)
-        .accessibilityIdentifier("openInObsidian-\(course.code)")
     }
 
 
@@ -1624,12 +1624,12 @@ struct SidebarView: View {
         // instead — see the greeting.
         if ClaudeCodeLauncher.isAvailable,
            !course.isKeptForReference,
+           reviseReason(.claude, course: course, sectionNumber: nil) == nil,
            let folder = workspace.workspaceURL {
             Button(ClaudeCodeLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
                 reviseWithClaude(course: course, folder: folder)
             }
-            .disabled(reviseReason(.claude, course: course, sectionNumber: nil) != nil)
             .accessibilityIdentifier("reviseWithClaude-\(course.code)")
         }
     }
@@ -1667,12 +1667,12 @@ struct SidebarView: View {
     func reviseWithCodexItem(course: Course, row: SidebarSelection) -> some View {
         if CodexLauncher.isAvailable,
            !course.isKeptForReference,
+           reviseReason(.codex, course: course, sectionNumber: nil) == nil,
            let folder = workspace.workspaceURL {
             Button(CodexLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
                 reviseWithCodex(course: course, folder: folder)
             }
-            .disabled(reviseReason(.codex, course: course, sectionNumber: nil) != nil)
             .accessibilityIdentifier("reviseWithCodex-\(course.code)")
         }
     }
@@ -1707,12 +1707,12 @@ struct SidebarView: View {
     func reviseWithCopilotItem(course: Course, row: SidebarSelection) -> some View {
         if OutsideAssistantPresence.shared.copilotIsInstalled,
            !course.isKeptForReference,
+           reviseReason(.copilot, course: course, sectionNumber: nil) == nil,
            let folder = workspace.workspaceURL {
             Button(CopilotLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
                 reviseWithCopilot(course: course, folder: folder)
             }
-            .disabled(reviseReason(.copilot, course: course, sectionNumber: nil) != nil)
             .accessibilityIdentifier("reviseWithCopilot-\(course.code)")
         }
     }
@@ -1755,24 +1755,15 @@ struct SidebarView: View {
         // to stop reading it.
         if AssistHardwareBudget.current().canRunAssistant,
            !course.isKeptForReference,
+           // Read during the row's render: the registry is observable, so the
+           // menu is right the moment an assistant opens or closes. Since
+           // #458 a session open on the course elsewhere holds it too.
+           reviseReason(.localAssistant, course: course, sectionNumber: sectionNumber) == nil,
            let folder = workspace.workspaceURL {
-            // Read HERE, during the row's render, not inside the button's
-            // closure — the registry is observable, so the row redraws and
-            // the menu is right the moment an assistant opens or closes.
-            // Reading it in the closure would show the answer from whenever
-            // the row last drew, which is the staleness bug the course
-            // activity registry already taught us.
-            //
-            // Since #458 a Claude, Codex or GitHub Copilot session open on the course elsewhere greys
-            // it too; the line saying why is drawn once under all three
-            // Revise items (`reviseNotes`), so the same reason is not said
-            // three times.
-            let blocked: String? = reviseReason(.localAssistant, course: course, sectionNumber: sectionNumber)
             Button(ReviseWithMenu.localAssistantTitle, systemImage: "sparkles") {
                 select(SidebarSelection.section(course.code, sectionNumber))
                 reviseWithLocalAssistant(course: course, sectionNumber: sectionNumber, folder: folder)
             }
-            .disabled(blocked != nil)
             .accessibilityIdentifier("reviseWithAI-\(course.code)-section\(sectionNumber)")
         }
     }
@@ -1800,11 +1791,15 @@ struct SidebarView: View {
         // editing and folder actions made it
         // read as an afterthought.
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
-        reviseWithSubmenu(course: course, sectionNumber: sectionNumber, row: row)
-        Divider()
+        if reviseWithIsDrawn(course: course, sectionNumber: sectionNumber) {
+            reviseWithSubmenu(course: course, sectionNumber: sectionNumber, row: row)
+            Divider()
+        }
+        // An item that cannot be used now is left out with its divider, never
+        // dimmed (#1014, the HIG's context menus): each group ends with its
+        // own divider, up to the folder items, which are always here.
         openInObsidianItem(course: course, sectionNumber: sectionNumber, row: row)
         deployedFolderItems(course: course, sectionNumber: sectionNumber, row: row)
-        Divider()
         // The assistant's four everyday functions (#457 batch B; Russell's
         // decision 10 on the plan), run by the section window through the
         // tools' own code — the same items as the Section menu's. Not on a
@@ -1881,9 +1876,11 @@ struct SidebarView: View {
         }
         Divider()
         folderMenuItems(for: course.sectionDirectoryURL(forSection: sectionNumber), row: row)
-        Divider()
         // No ellipsis since #990: it only asks for a confirmation.
-        removeItem("Remove Section", course: course, row: row)
+        if mayBeRemovedNow(course) {
+            Divider()
+            removeItem("Remove Section", course: course, row: row)
+        }
     }
 
     /// Open in Browser and Stop Showing Deployed Folder on a section row
@@ -1893,7 +1890,7 @@ struct SidebarView: View {
     /// is selected first and its window acts, so the one Open in Browser
     /// opens the preview there if one is showing.
     ///
-    /// A group of their own, after a divider, since #990 (D43): they have no
+    /// A group of their own, before a divider, since #990 (D43): they have no
     /// icon, and they sat in Open in Obsidian's group, which has one — "provide
     /// icons for all menu items in a group, or none of them" (Menus ▸ Icons).
     @ViewBuilder
@@ -1905,14 +1902,14 @@ struct SidebarView: View {
             let shown: Bool = DeployedFolderShows.shared.show(
                 courseCode: course.code, sectionNumber: sectionNumber, workingFolderPath: folder
             ) != nil
-            if lookup.decision == .offered || shown {
-                Divider()
-            }
             if lookup.decision == .offered {
                 sectionVerbItem(DeployedFolderWording.menuItem, .openInBrowser, course: course, sectionNumber: sectionNumber, row: row)
             }
             if shown {
                 sectionVerbItem(DeployedFolderWording.stopMenuItem, .stopShowingDeployedFolder, course: course, sectionNumber: sectionNumber, row: row)
+            }
+            if lookup.decision == .offered || shown {
+                Divider()
             }
         }
     }
@@ -1935,21 +1932,24 @@ struct SidebarView: View {
     /// A live course row's context menu.
     @ViewBuilder
     /// `undoing`: an Undo or Redo is moving part of the course (#899
-    /// u7-12b); what would change or copy it is greyed for that moment,
-    /// with no line of its own.
+    /// u7-12b). What cannot be used now is left out with its divider, never
+    /// dimmed (#1014, the HIG's context menus); the menu bar's Course menu
+    /// dims it in its usual place.
     func courseRowMenu(course: Course, busyReason: String?, structuralReason: String?, undoing: Bool = false) -> some View {
         let row: SidebarSelection = SidebarSelection.course(course.code)
-        reviseWithSubmenu(course: course, sectionNumber: nil, row: row)
+        // Revise With shares Open in Obsidian's group, so the divider is here
+        // only when that item, which brings its own, is not.
+        if reviseWithIsDrawn(course: course, sectionNumber: nil) {
+            reviseWithSubmenu(course: course, sectionNumber: nil, row: row)
+            if !FolderActions.obsidianIsInstalled {
+                Divider()
+            }
+        }
         if course.isKeptForReference {
             openInObsidianItem(forReferenceCourse: course, sectionNumber: nil, row: row)
         } else {
             openInObsidianItem(course: course, sectionNumber: nil, row: row)
         }
-        Divider()
-        // Renaming moves the folder a preview is
-        // serving out of, so it waits for the
-        // same quiet moment adding a section
-        // does — and says so in the same words.
         // A course kept for reference is FROZEN,
         // so every item that would change it is
         // not drawn at all — hidden rather than
@@ -1969,73 +1969,74 @@ struct SidebarView: View {
             moveToGroupMenu(for: course, row: row)
             Divider()
         } else {
-            Button(ReferenceWording.keepACopyMenuItem, systemImage: "books.vertical") {
-                select(row)
-                keepACopyCourse = course
+            if busyReason == nil && !undoing {
+                Button(ReferenceWording.keepACopyMenuItem, systemImage: "books.vertical") {
+                    select(row)
+                    keepACopyCourse = course
+                }
+                .accessibilityIdentifier("keepACopy-\(course.code)")
+                Divider()
             }
-            .disabled(busyReason != nil || undoing)
-            .accessibilityIdentifier("keepACopy-\(course.code)")
-            Divider()
-            // The one item here that does NOT select its row
-            // first: a rename field opened in the same turn as a
-            // selection change loses focus to the sidebar and
-            // closes (#293, measured — see the selection's
-            // onChange). The field works on an unselected row.
-            // "Rename", as Course ▸ Rename names it (#457, the HIG sweep).
-            Button("Rename", systemImage: "pencil") {
-                workspace.renamingCourseCode = course.code
+            // Renaming moves the folder a preview is serving out of, and
+            // adding a section re-runs the course setup, which rewrites the
+            // course's folders: neither while a preview or a deploy could be
+            // reading them.
+            if structuralReason == nil && !undoing {
+                // The one item here that does NOT select its row
+                // first: a rename field opened in the same turn as a
+                // selection change loses focus to the sidebar and
+                // closes (#293, measured — see the selection's
+                // onChange). The field works on an unselected row.
+                // "Rename", as Course ▸ Rename names it (#457, the HIG sweep).
+                Button("Rename", systemImage: "pencil") {
+                    workspace.renamingCourseCode = course.code
+                }
+                .accessibilityIdentifier("renameCourse-\(course.code)")
+                Divider()
+                Button("Add Section…", systemImage: "doc.badge.plus") {
+                    select(row)
+                    addSection(to: course)
+                }
+                Divider()
             }
-            .disabled(structuralReason != nil || undoing)
-            .accessibilityIdentifier("renameCourse-\(course.code)")
-            Divider()
-            // Adding a section re-runs the course
-            // setup, which rewrites the course's
-            // folders — never while a preview or
-            // publish could be reading them.
-            Button("Add Section…", systemImage: "doc.badge.plus") {
-                select(row)
-                addSection(to: course)
-            }
-            .disabled(structuralReason != nil || undoing)
-            if let structuralReason {
-                Text(structuralReason)
-            }
-            Divider()
         }
         copyAPageItem(course: course, row: row)
-        Divider()
-        // Backing up only READS the course, so
-        // it stays available even mid-preview —
-        // the moment before risky editing is
-        // exactly when it's wanted.
-        Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
-            select(row)
-            Task { await workspace.backUp(course) }
+        // Backing up only READS the course, so it stays here even
+        // mid-preview — the moment before risky editing is exactly when it's
+        // wanted. One copy at a time (#351): the zip runs off the main actor,
+        // so a second press is possible while the first is saving.
+        if !workspace.isBeingCopied(course.code) && !undoing {
+            Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
+                select(row)
+                Task { await workspace.backUp(course) }
+            }
+            Divider()
         }
-        // One copy at a time (#351): the zip runs
-        // off the main actor now, so a second press
-        // is possible while the first is saving.
-        .disabled(workspace.isBeingCopied(course.code) || undoing)
-        Divider()
         folderMenuItems(for: course.directoryURL, row: row)
-        Divider()
-        removeItem("Remove Course", course: course, row: row)
+        if mayBeRemovedNow(course) {
+            Divider()
+            removeItem("Remove Course", course: course, row: row)
+        }
     }
 
     /// The row's Remove item: LAST, behind a divider, destructive (#457, the
     /// HIG sweep; Backups and Archived already ended this way). It selects
     /// its row and does what the − button and the menu bar do — archiving,
-    /// never deleting. Greyed while a copy of the course is being
-    /// zipped, as the menu item is. A section of a course kept for reference
-    /// has no Remove Section (`interface.whatIsWithheld`); its course keeps
-    /// Remove Course.
+    /// never deleting. Drawn only while `mayBeRemovedNow`. A section of a
+    /// course kept for reference has no Remove Section
+    /// (`interface.whatIsWithheld`); its course keeps Remove Course.
     func removeItem(_ title: String, course: Course, row: SidebarSelection) -> some View {
         return Button(title, systemImage: "archivebox", role: .destructive) {
             select(row)
             removeTheSelection()
         }
-        // And while an Undo or Redo moves part of the course (#899 u7-12b).
-        .disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))
+    }
+
+    /// Not while a copy of the course is being zipped, nor while an Undo or
+    /// Redo moves part of it (#899 u7-12b): the row's menu then leaves
+    /// Remove out with its divider (#1014), and the menu bar dims it.
+    func mayBeRemovedNow(_ course: Course) -> Bool {
+        return !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code)
     }
 
     // MARK: - The menu bar's Course and Section menus (#457)
