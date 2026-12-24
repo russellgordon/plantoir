@@ -131,6 +131,278 @@
     "note": "The words that reach the tools literally, because the card phrasings that carry them are matched in code and never sent to the model. 'Tomorrow' arriving as the word 'tomorrow' has to be understood where it lands. The seven weekday names arrive the same way, from the eight fixed 'publish <day>'s class' phrasings, and mean the NEXT such day counting today. WHERE the word is understood is a platform matter and deliberately not pinned here: both apps now settle the word where the call is made AND understand it in the tool, by different routes. The mac settles it in AssistAgent as the call is created - which covers a date the model filled in as well as a card's word - and its runner still reads one, for MCP callers with no card. Windows settles it in AssistCardCommand.ToJsonObject at match time, because its binder would drop an argument the tool does not declare, and understands it in the tool as well for the same reason. Windows now settles it in AssistAgent as the call is created TOO, which is the mac's shape and covers the other path - a date the MODEL filled in, which no card ever touches - so on both sides the approval card, the plan twin and the act carry one settled argument rather than a word each reads against its own clock; which argument is asked of the tool's own schema, so an argument that is a day AND a time, like schedule_deploy's when, is left alone by construction. Neither may CAPTURE the day: a runner or a server that outlives a calendar day must read the clock per call, or a window left open across midnight publishes yesterday's answer and reports success. What both must agree on is which day the word names, which is what these cases are.",
     "today": "2026-09-08"
   },
+  "rowsBeforeRemembering": {
+    "cases": [
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-15",
+          "2026-12-15"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "3, from Tuesday 8 September to Tuesday 15 December 2026"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          },
+          {
+            "label": "Replaces",
+            "value": "2 dates remembered on 1 September 2026, from timetable.csv"
+          }
+        ],
+        "name": "both dates in one year: the year is said once",
+        "replacing": {
+          "dates": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "recorded": "2026-09-01",
+          "source": "timetable.csv"
+        },
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2029-02-06",
+          "2029-06-19"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "2, from Tuesday 6 February to Tuesday 19 June 2029"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          }
+        ],
+        "name": "one year, and not the one it is now: the year is still said, once",
+        "replacing": null,
+        "source": "pasted by hand",
+        "why": "The year is never left out because it is this year, or put in because it is not."
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2027-01-05",
+          "2027-06-24"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "3, from Tuesday 8 September 2026 to Thursday 24 June 2027"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          }
+        ],
+        "name": "two years: each date has its year",
+        "replacing": null,
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2026-09-08"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "1, on Tuesday 8 September 2026"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          }
+        ],
+        "name": "one date",
+        "replacing": null,
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "2, from Tuesday 8 September to Thursday 10 September 2026"
+          },
+          {
+            "label": "From",
+            "value": "a Google Sheet, day first"
+          }
+        ],
+        "name": "no dates are remembered yet: there is no Replaces row",
+        "replacing": null,
+        "source": "a Google Sheet, day first",
+        "why": "A fact that is missing is no row, never a blank one."
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-15",
+          "2026-12-15"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "3, from Tuesday 8 September to Tuesday 15 December 2026"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          },
+          {
+            "label": "Replaces",
+            "value": "2 dates remembered, from timetable.csv"
+          }
+        ],
+        "name": "the day the old dates were remembered is not known",
+        "replacing": {
+          "dates": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "recorded": null,
+          "source": "timetable.csv"
+        },
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-15",
+          "2026-12-15"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "3, from Tuesday 8 September to Tuesday 15 December 2026"
+          },
+          {
+            "label": "From",
+            "value": "timetable.xlsx, block H"
+          },
+          {
+            "label": "Replaces",
+            "value": "1 date remembered on 1 September 2026, from timetable.csv"
+          }
+        ],
+        "name": "one date is replaced",
+        "replacing": {
+          "dates": [
+            "2026-09-08"
+          ],
+          "recorded": "2026-09-01",
+          "source": "timetable.csv"
+        },
+        "source": "timetable.xlsx, block H"
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-15",
+          "2026-12-15"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "3, from Tuesday 8 September to Tuesday 15 December 2026"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          },
+          {
+            "label": "Replaces",
+            "value": "1 date remembered, from timetable.csv"
+          }
+        ],
+        "name": "one date is replaced, and its day is not known",
+        "replacing": {
+          "dates": [
+            "2026-09-08"
+          ],
+          "recorded": null,
+          "source": "timetable.csv"
+        },
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "expectRows": [
+          {
+            "label": "Dates",
+            "value": "2, from Tuesday 8 September to Thursday 10 September 2026"
+          },
+          {
+            "label": "From",
+            "value": "pasted by hand"
+          },
+          {
+            "label": "Replaces",
+            "value": "2 dates remembered on 1 September 2026, from timetable.csv"
+          }
+        ],
+        "name": "the same dates from somewhere else are a change",
+        "replacing": {
+          "dates": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "recorded": "2026-09-01",
+          "source": "timetable.csv"
+        },
+        "source": "pasted by hand"
+      },
+      {
+        "dates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "expectRows": null,
+        "name": "the same dates from the same place: nothing would change",
+        "replacing": {
+          "dates": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "recorded": "2026-09-01",
+          "source": "timetable.csv"
+        },
+        "source": "timetable.csv",
+        "why": "There is nothing to check, so there are no rows. The sentence is assist-wording.json's classDatesAlreadyRecorded, or its ...ForAMeeting twin in a club, as it was."
+      }
+    ],
+    "days": {
+      "recorded": "1 September 2026",
+      "withItsYear": "Tuesday 8 September 2026",
+      "withoutItsYear": "Tuesday 8 September"
+    },
+    "labels": {
+      "dates": "Dates",
+      "from": "From",
+      "replaces": "Replaces"
+    },
+    "note": "What a teacher checks before the dates are remembered (rulings 222.12 and 223.19): rows, the same on both computers. On the mac they are the second step of the Class Dates sheet; on Windows they are under the box in its one dialog. They take the place of three sentences there: classDatesToRemember, classDatesReplace and classDatesCameFrom in assist-wording.json. An ASSISTANT's plan and answers do not change: they are still said in sentences. dates is in order, with no repeats. replacing is what the section has now: recorded is null when that day is not known, and replacing is null when it has nothing. expectRows is every row, in order, and null when no rows are drawn. The words are the same in a club: no row says class. The label is written with no colon; the app draws it. {first}, {last} and {recorded} are days, written as days.withItsYear, except that {firstWithoutItsYear} is written as days.withoutItsYear and {recorded} as days.recorded, in English whatever the computer's own settings are.",
+    "values": {
+      "datesInOneYear": "{count}, from {firstWithoutItsYear} to {last}",
+      "datesInTwoYears": "{count}, from {first} to {last}",
+      "oneDate": "1, on {first}",
+      "replaces": "{count} dates remembered on {recorded}, from {source}",
+      "replacesNamingOne": "1 date remembered on {recorded}, from {source}",
+      "replacesOneWithNoDay": "1 date remembered, from {source}",
+      "replacesWithNoDay": "{count} dates remembered, from {source}"
+    }
+  },
   "rowsWithSeveralColumns": {
     "cases": [
       {
