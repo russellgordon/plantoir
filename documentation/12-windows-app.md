@@ -7061,7 +7061,9 @@ Replace. It takes the new course already staged and claimed.
   when the swap is refused as in use, `OpenFilesIn` opens each file of the old
   course for reading with no sharing: a sharing violation is an open file.
   `HeldFiles.IsHeld` would find none, since it asks for delete access and the
-  reference lock refuses that. With no open file found, `couldNotReplace` stays.
+  reference lock refuses that. A file Windows hides by its attribute
+  (`Thumbs.db`) is "a file in it"; `.merged_output` and the staged copy are not
+  looked in. With no open file found, `couldNotReplace` stays.
   The trail's lines never carry the file's name (`NotReplaced.ForTheTrail`).
 - **Stop works until the swap.** `Replace` asks once more after the backup and its
   checks, the last moment at which nothing of the old course has been touched.

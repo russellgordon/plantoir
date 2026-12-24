@@ -821,11 +821,7 @@ enum ReferenceReplacer {
             let detail: String = error.localizedDescription
             var problem: Problem = .couldNotReplace(course: course)
             if case JournaledStepError.refused(.fileIsInUse, _) = error {
-                // Looked for while the staged course is still there.
-                problem = ReferenceReplacer.whyWhenInUse(
-                    course: course, open: await world.openFiles(oldURL),
-                    openInTheNewCourse: await world.openFiles(stagingURL)
-                )
+                problem = ReferenceReplacer.whyWhenInUse(course: course, open: await world.openFiles(oldURL))
             }
             throw ReferenceReplacer.givingUp(
                 problem, asked: asked, group: group, stagingURL: stagingURL,
@@ -866,11 +862,10 @@ enum ReferenceReplacer {
 
     /// What is said when the swap was refused as in use (`openFile`): a file
     /// of the old course another program has open, by its own name; "a file
-    /// in it" when only a hidden one, or one of the staged course, is open;
-    /// and `couldNotReplace` when none is found, since the same refusal is
+    /// in it" when only a hidden one is open; and `couldNotReplace` when none is found, since the same refusal is
     /// given for causes that are not an open file.
-    static func whyWhenInUse(course: String, open: [String], openInTheNewCourse: [String]) -> Problem {
-        if open.isEmpty && openInTheNewCourse.isEmpty {
+    static func whyWhenInUse(course: String, open: [String]) -> Problem {
+        if open.isEmpty {
             return .couldNotReplace(course: course)
         }
         for path in open.sorted() {

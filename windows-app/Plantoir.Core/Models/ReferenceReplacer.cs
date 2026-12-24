@@ -431,9 +431,9 @@ public static class ReferenceReplacer
                 throw new GivenUp(new NotReplaced("replaceReferenceCourse", course,
                     RefusedForAnotherChange.Said(RefusedForAnotherChange.ReplaceReferenceCourse(course, another.ListIsBusy))), "the Undo list was held");
             }
-            // Looked for while the staged course is still there, and only when the swap was refused as in use (openFile).
+            // Looked for only when the swap was refused as in use (openFile).
             NotReplaced why = error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }
-                ? WhyWhenInUse(course, OpenFilesIn(place), OpenFilesIn(staging)) : CouldNotReplace(course);
+                ? WhyWhenInUse(course, OpenFilesIn(place)) : CouldNotReplace(course);
             throw new GivenUp(why,
                               error is UndoStepRefusedException refused ? refused.Refusal.Kind.ToString() : ActivityTrail.ErrorKind(error));
         }
@@ -452,23 +452,24 @@ public static class ReferenceReplacer
     /// <summary>
     /// What is said when the swap was refused as in use (<c>openFile</c>): a
     /// file of the old course another program has open, by its own name; "a
-    /// file in it" when only a hidden one, or one of the staged course, is
-    /// open; and <c>couldNotReplace</c> when none is found, since Windows gives
+    /// file in it" when only a hidden one is open; and <c>couldNotReplace</c> when none is found, since Windows gives
     /// the same refusal for other causes.
     /// </summary>
     /// <param name="course">The code a teacher reads.</param>
-    /// <param name="open">The open files of the old course, by their paths inside it.</param>
-    /// <param name="openInTheNewOne">The same of the staged course.</param>
-    internal static NotReplaced WhyWhenInUse(string course, IReadOnlyCollection<string> open, IReadOnlyCollection<string> openInTheNewOne)
+    /// <param name="open">The open files of the old course.</param>
+    internal static NotReplaced WhyWhenInUse(string course, IReadOnlyCollection<OpenFile> open)
     {
-        if (open.Count == 0 && openInTheNewOne.Count == 0) return CouldNotReplace(course);
+        if (open.Count == 0) return CouldNotReplace(course);
         string without = ReferenceReplaceWording.AFileIsOpen(course);
-        foreach (string inside in open.Order(StringComparer.Ordinal))
+        foreach (OpenFile file in open.OrderBy(one => one.Inside, StringComparer.Ordinal))
         {
-            if (!IsHidden(inside)) return new NotReplaced("fileIsOpen", course, ReferenceReplaceWording.FileIsOpen(course, inside[(inside.LastIndexOf('/') + 1)..]), without);
+            if (!file.HiddenByWindows && !IsHidden(file.Inside)) return new NotReplaced("fileIsOpen", course, ReferenceReplaceWording.FileIsOpen(course, file.Inside[(file.Inside.LastIndexOf('/') + 1)..]), without);
         }
         return new NotReplaced("aFileIsOpen", course, without);
     }
+
+    /// <summary>An open file: its path inside the course with <c>/</c>, and whether it, or a folder on the way to it, has the Hidden or System attribute (<c>Thumbs.db</c>, <c>desktop.ini</c>).</summary>
+    internal sealed record OpenFile(string Inside, bool HiddenByWindows);
 
     /// <summary>A name, or a folder on the way to it, that begins with a full stop, and the "~$" file Word keeps beside an open document.</summary>
     private static bool IsHidden(string inside)
@@ -481,28 +482,31 @@ public static class ReferenceReplacer
     }
 
     /// <summary>
-    /// The files under <paramref name="folder"/> that are open somewhere, by
-    /// their paths inside it with <c>/</c>. Each is opened for reading with no
+    /// The files under <paramref name="folder"/> that are open somewhere. The
+    /// built website of an older course (<c>.merged_output</c>) is no part of
+    /// it and is not looked in, as in <c>Compare</c>. Each is opened for reading with no
     /// sharing and closed at once: a sharing violation is another program's
     /// open file. Not <see cref="HeldFiles.IsHeld"/>, which asks for delete
     /// access: a reference course's files refuse that by their lock, so it
     /// would find none.
     /// </summary>
-    internal static List<string> OpenFilesIn(string folder)
+    internal static List<OpenFile> OpenFilesIn(string folder)
     {
-        var open = new List<string>();
-        var pending = new Stack<(string Folder, string Inside)>();
-        pending.Push((folder, ""));
+        var open = new List<OpenFile>();
+        var pending = new Stack<(string Folder, string Inside, bool Hidden)>();
+        pending.Push((folder, "", false));
         while (pending.Count > 0)
         {
-            (string next, string inside) = pending.Pop();
+            (string next, string inside, bool inAHiddenFolder) = pending.Pop();
             FileSystemInfo[] entries;
             try { entries = new DirectoryInfo(next).GetFileSystemInfos("*", ReferenceLock.Unfiltered); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
             foreach (FileSystemInfo entry in entries)
             {
-                if (entry is DirectoryInfo) pending.Push((entry.FullName, inside + entry.Name + "/"));
-                else if (IsOpen(entry.FullName)) open.Add(inside + entry.Name);
+                if (inside.Length == 0 && entry.Name == ".merged_output") continue;
+                bool hidden = inAHiddenFolder || (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
+                if (entry is DirectoryInfo) pending.Push((entry.FullName, inside + entry.Name + "/", hidden));
+                else if (IsOpen(entry.FullName)) open.Add(new OpenFile(inside + entry.Name, hidden));
             }
         }
         return open;

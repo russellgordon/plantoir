@@ -13175,11 +13175,12 @@ busy, which would leave a grey button in a question with no reason beside it.
 **A file open in another program** (ruling 209.14, `openFile`). When the swap
 is refused as in use, `FilesOpenElsewhere` asks the system which files of the
 old course another program has open, and `whyWhenInUse` names the first that is
-not hidden (`fileIsOpen`), says "a file in it" for a hidden one or one of the
-staged course (`aFileIsOpen`), and keeps `couldNotReplace` when none is open:
+not hidden (`fileIsOpen`), says "a file in it" for a hidden one
+(`aFileIsOpen`), never looks in the staged copy, and keeps `couldNotReplace` when none is open:
 `UndoRefusal.fileIsInUse` is given for every error that is not a full disk or a
 permission, so it proves nothing by itself. macOS renames a folder while a file
-in it is open, so the sentence is rare on a Mac. The trail's lines always say
+in it is open, so the sentence is rare on a Mac, and the file named may then not
+be what refused the swap. The trail's lines always say
 "a file in it" (`sentenceForTheTrail`): a file's name can be its title.
 
 Nothing on a failure path deletes the old course. Every case, with the steps

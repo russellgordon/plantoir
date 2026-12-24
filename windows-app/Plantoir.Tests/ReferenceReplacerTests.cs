@@ -413,7 +413,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         foreach (JsonNode? theCase in Replacing["openFile"]!["cases"]!.AsArray())
         {
             string key = theCase!["said"]!.ToString();
-            ReferenceReplacer.NotReplaced why = ReferenceReplacer.WhyWhenInUse("ICS3U", PathsIn(theCase["open"]), PathsIn(theCase["inTheNewCourse"]));
+            ReferenceReplacer.NotReplaced why = ReferenceReplacer.WhyWhenInUse("ICS3U", OpenFilesOf(theCase));
             string sentence = Replacing["wording"]![key]!.ToString().Replace("{course}", "ICS3U", StringComparison.Ordinal)
                 .Replace("{file}", theCase["file"]?.ToString() ?? "", StringComparison.Ordinal);
             Assert.True(key == why.WordingKey && sentence == why.Message, $"{theCase["name"]}: {why.Message}");
@@ -424,12 +424,49 @@ public sealed class ReferenceReplacerTests : IDisposable
         Assert.Equal(6, replayed);
     }
 
-    private static List<string> PathsIn(JsonNode? list)
+    private static List<ReferenceReplacer.OpenFile> OpenFilesOf(JsonNode theCase)
     {
-        var paths = new List<string>();
-        if (list is null) return paths;
-        foreach (JsonNode? path in list.AsArray()) paths.Add(path!.ToString());
-        return paths;
+        var hidden = new List<string>();
+        if (theCase["hiddenOnWindows"] is { } marked)
+        {
+            foreach (JsonNode? path in marked.AsArray()) hidden.Add(path!.ToString());
+        }
+        var open = new List<ReferenceReplacer.OpenFile>();
+        foreach (JsonNode? path in theCase["open"]!.AsArray())
+        {
+            string inside = path!.ToString();
+            open.Add(new ReferenceReplacer.OpenFile(inside, hidden.Contains(inside)));
+        }
+        return open;
+    }
+
+    /// <summary>A file Windows hides by its attribute, or by its folder's, is found and never named.</summary>
+    [Theory]
+    [InlineData("Media/Thumbs.db", "Media/Thumbs.db", FileAttributes.Hidden)]
+    [InlineData("Media/desktop.ini", "Media/desktop.ini", FileAttributes.System)]
+    [InlineData("Kept/Notes.docx", "Kept", FileAttributes.Hidden)]
+    public void AnOpenFileWindowsHidesIsNeverNamed(string inside, string marked, FileAttributes attribute)
+    {
+        TheOldCourseAndTheNewOne();
+        AddAFile(inside);
+        ReferenceLock.Clear(Place);
+        string hides = Path.Combine(Place, marked.Replace('/', '\\'));
+        File.SetAttributes(hides, File.GetAttributes(hides) | attribute);
+        ReferenceLock.Lock(Place);
+        using FileStream held = OpenAsWordDoes(inside);
+        List<ReferenceReplacer.OpenFile> open = ReferenceReplacer.OpenFilesIn(Place);
+        Assert.Equal(new ReferenceReplacer.OpenFile(inside, true), Assert.Single(open));
+        Assert.Equal(ReferenceReplaceWording.AFileIsOpen("ICS3U"), ReferenceReplacer.WhyWhenInUse("ICS3U", open).Message);
+    }
+
+    /// <summary>The built website in an older course's folder is no part of the course.</summary>
+    [Fact]
+    public void AnOpenFileOfTheBuiltWebsiteIsNotLookedFor()
+    {
+        TheOldCourseAndTheNewOne();
+        AddAFile(".merged_output/section1/index.html");
+        using FileStream held = OpenAsWordDoes(".merged_output/section1/index.html");
+        Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
     }
 
     /// <summary>Found by a sharing violation though the file is locked, and only while it is open.</summary>
@@ -440,7 +477,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         AddAFile("section1/Unit 2 Handout.docx");
         Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
         using (OpenAsWordDoes("section1/Unit 2 Handout.docx"))
-            Assert.Equal("section1/Unit 2 Handout.docx", Assert.Single(ReferenceReplacer.OpenFilesIn(Place)));
+            Assert.Equal(new ReferenceReplacer.OpenFile("section1/Unit 2 Handout.docx", false), Assert.Single(ReferenceReplacer.OpenFilesIn(Place)));
         Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
     }
 

@@ -604,6 +604,7 @@ final class ReferenceReplacerTests: XCTestCase {
             if failAt == "takeOutOld" && folderURL == old {
                 return [openFile ?? ""]
             }
+            // Open in the new course's hidden copy: never reported (L1).
             if failAt == "takeInNew" && folderURL == staging {
                 return ["section1/index.md"]
             }
@@ -719,11 +720,13 @@ final class ReferenceReplacerTests: XCTestCase {
         XCTAssertEqual(cases.count, 6, "The contract's cases did not load.")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
+            if testCase["hiddenOnWindows"] != nil {
+                continue
+            }
             let key: String = try XCTUnwrap(testCase["said"] as? String)
             let problem: ReferenceReplacer.Problem = ReferenceReplacer.whyWhenInUse(
                 course: "ICS3U",
-                open: try XCTUnwrap(testCase["open"] as? [String]),
-                openInTheNewCourse: testCase["inTheNewCourse"] as? [String] ?? []
+                open: try XCTUnwrap(testCase["open"] as? [String])
             )
             XCTAssertEqual(problem.wordingKey, key, name)
             let sentence: String = try XCTUnwrap(wording[key] as? String)
