@@ -14,28 +14,10 @@ Invariant: a folder that cannot be listed counts as changed, so a deploy never t
 
 The folder is closed BEFORE the build starts: closing it changes its own change time, so closing it afterwards builds with or without the fix.
 
-## The shared contract case: NOT added, for the merge
-`windows-app/Plantoir.Tests/FreshnessCases.cs` `Apply` throws on a `do` it does not know, so the case would turn `ReuseTheLastBuildTests.TheAppsAnswerIsTheContracts` red until Windows has the new verb. The Windows rule itself is already held by `ReuseTheLastBuildTests.AFolderThatCannotBeListedCountsAsChanged`.
-
-The case, for `contracts/app-rules.json`, `buildFreshness.reuseTheLastBuild.cases`, before "never built":
-
-```json
-{
-  "name": "a folder that cannot be listed",
-  "changes": [ { "when": "beforeTheBuildStarted", "do": "denyListing", "path": "notes" } ],
-  "expect": "build",
-  "because": "pages",
-  "why": "What is in it is unknown, so the last build is not trusted (#870). Denied before the build started: denying it afterwards changes the folder's own change time, which builds anyway."
-}
-```
-
-With it, in the same tree:
-1. `casesShape`: add "denyListing (the folder's permission to be listed taken away; the runner gives it back before it cleans up)".
-2. `knownLimits`: the sentence "No case here holds it yet; each reader has a test of its own." goes.
-3. `FreshnessCases.cs` `Apply`: `case "denyListing"`, the deny rule `AFolderThatCannotBeListedCountsAsChanged` makes, removed again before `Dispose`.
-4. `scripts/freshness_cases.py` and the Swift `apply` already know the verb by `chmod 0`. On Windows `chmod` does not stop a listing: the Python runner there needs `icacls <folder> /deny <user>:(RD)` or a skip that says why.
-5. The two Swift every-case tests must give the permission back (`setAttributes` 0o755) before `tearDown`, or the scratch folder stays.
-6. The count of cases, if the README census gives one.
+## The shared contract case: added with the Windows half
+"a folder that cannot be listed" in `contracts/app-rules.json`, `buildFreshness.reuseTheLastBuild.cases`, with the verb `denyListing` in `casesShape`. Each runner takes the permission away, asks, and gives it back.
+- Mac (`ReuseTheLastBuildTests.swift`) and Python (`freshness_cases.py`): `chmod 0`. Skipped, saying so, as root; Python also on Windows, where `chmod` does not stop a listing.
+- Windows (`FreshnessCases.cs`): a deny rule on listing. The case runs in `ReuseTheLastBuildTests.TheClosedFolderCasesAreTheContracts`, skipped where a deny rule does not stop the account (an administrator over SSH, as on the PC): run it in a VM. `BuildFreshness` has no seam for its listing, so nothing stands in for it there.
 
 ## Owed
 `verify.sh` and `verify-deploy.sh`: `deploy.sh` changed.

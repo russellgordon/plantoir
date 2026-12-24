@@ -2453,7 +2453,7 @@ does not build uploads the old site. Closed in 1.9.3 (#749):
 since it was built, and builds again otherwise, however it was started.**
 Russell's ruling, 2026-11-12, on #768: Deploy pressed in the app, a deploy
 set for later, and `deploy.sh`, `deploy.ps1` or `deploy.bat` typed at a
-command line, on either platform. The rule and its 29 cases are
+command line, on either platform. The rule and its 30 cases are
 `contracts/app-rules.json` → `buildFreshness.reuseTheLastBuild`; this
 section is the reasoning.
 
@@ -2867,7 +2867,9 @@ see the reason for.
   one, and neither is a course folder that is not there
   (`ReuseTheLastBuildTests.testAFolderThatCannotBeListedCountsAsChanged`,
   `DeploySHAsksTheSameQuestion.test_a_folder_that_cannot_be_listed_is_a_change`).
-  Reach is low: the teacher's own course and a denied ACL. A junction whose TARGET is gone
+  The shared case is "a folder that cannot be listed" (`denyListing`); a
+  runner that is root, or over SSH an administrator on Windows, skips it and
+  says so. Reach is low: the teacher's own course and a denied ACL. A junction whose TARGET is gone
   is not such a folder: it is an entry with its own times, read like any
   other, and is not walked (`ADanglingJunctionInsideTheCourseIsNotAFolderThatCannotBeListed`;
   the fixes review measured it making every Deploy build before), as

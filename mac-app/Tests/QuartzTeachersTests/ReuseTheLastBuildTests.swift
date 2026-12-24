@@ -176,6 +176,36 @@ final class ReuseTheLastBuildTests: XCTestCase {
         return found
     }
 
+    /// The folders a case's `denyListing` steps close.
+    private func foldersClosed(by testCase: [String: Any]) -> [String] {
+        var closedFolders: [String] = []
+        for change in testCase["changes"] as? [[String: Any]] ?? [] where change["do"] as? String == "denyListing" {
+            if let path = change["path"] as? String {
+                closedFolders.append(path)
+            }
+        }
+        return closedFolders
+    }
+
+    /// Root lists every folder, so a case that closes one means nothing there.
+    private func isSkippedForRoot(_ testCase: [String: Any]) -> Bool {
+        if geteuid() != 0 || foldersClosed(by: testCase).isEmpty {
+            return false
+        }
+        print("Skipped, because root can list every folder: \(testCase["name"] ?? "a case")")
+        return true
+    }
+
+    /// Gives back what `denyListing` took, or the scratch folder could not be
+    /// removed.
+    private func openTheFoldersClosed(by testCase: [String: Any], in courseURL: URL) throws {
+        for folder in foldersClosed(by: testCase) {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: courseURL.appendingPathComponent(folder).path
+            )
+        }
+    }
+
     /// Makes the case. Returns the working folder and the course.
     private func build(_ testCase: [String: Any], theCourse: [String]) throws -> (workingFolder: URL, course: Course) {
         let caseURL: URL = scratchURL.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -292,9 +322,13 @@ final class ReuseTheLastBuildTests: XCTestCase {
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
         XCTAssertGreaterThan(cases.count, 20)
         for testCase in cases {
+            if isSkippedForRoot(testCase) {
+                continue
+            }
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let built: (workingFolder: URL, course: Course) = try build(testCase, theCourse: theCourse)
             let reason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: built.course, sectionNumber: 1)
+            try openTheFoldersClosed(by: testCase, in: built.course.directoryURL)
             XCTAssertEqual(reason?.rawValue, try ReuseTheLastBuildTests.expectedInTheApps(testCase), name)
         }
     }
@@ -425,9 +459,13 @@ final class ReuseTheLastBuildTests: XCTestCase {
         let theCourse: [String] = try XCTUnwrap(rule["theCourse"] as? [String])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
         for testCase in cases {
+            if isSkippedForRoot(testCase) {
+                continue
+            }
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let built: (workingFolder: URL, course: Course) = try build(testCase, theCourse: theCourse)
             let run: (built: Bool, marker: String) = try scheduledRun(in: built.workingFolder)
+            try openTheFoldersClosed(by: testCase, in: built.course.directoryURL)
             let expected: String? = try ReuseTheLastBuildTests.expectedInTheApps(testCase)
             XCTAssertEqual(run.built, expected != nil, name)
             XCTAssertEqual(run.marker, expected ?? "", name)

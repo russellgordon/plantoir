@@ -106,8 +106,17 @@ def _can_make_links() -> bool:
 CAN_MAKE_LINKS = _can_make_links()
 
 
+def _closes_a_folder(case: dict) -> bool:
+    for change in case.get("changes", []):
+        if change["do"] == "denyListing":
+            return True
+    return False
+
+
 def _skipped_here(case: dict) -> bool:
     if case.get("courseFolderIsALink") and not CAN_MAKE_LINKS:
+        return True
+    if _closes_a_folder(case) and not freshness_cases.can_close_a_folder():
         return True
     return ON_WINDOWS and "windows" in case.get("knownLimitOn", [])
 
@@ -185,8 +194,11 @@ class TheSharedAnswerIsTheContracts(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     course, section = freshness_cases.build(
                         Path(tmp), case, CONTRACT["theCourse"], THIS_TOOLCHAIN, ANOTHER_TOOLCHAIN, PREVIEW_PAGE)
-                    reason = toolchain_paths.why_build_before_deploying(
-                        course, section, toolchain_id=THIS_TOOLCHAIN)
+                    try:
+                        reason = toolchain_paths.why_build_before_deploying(
+                            course, section, toolchain_id=THIS_TOOLCHAIN)
+                    finally:
+                        freshness_cases.open_the_closed_folders(course, case)
                 expect, because = freshness_cases.expected(case, reads_the_stamp=True)
                 if expect == "reuse":
                     self.assertIsNone(reason)
@@ -205,7 +217,10 @@ class TheSharedAnswerIsTheContracts(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     course, section = freshness_cases.build(
                         Path(tmp), case, CONTRACT["theCourse"], THIS_TOOLCHAIN, ANOTHER_TOOLCHAIN, PREVIEW_PAGE)
-                    reason = toolchain_paths.why_the_pages_ask_for_a_build(course, section)
+                    try:
+                        reason = toolchain_paths.why_the_pages_ask_for_a_build(course, section)
+                    finally:
+                        freshness_cases.open_the_closed_folders(course, case)
                 expect, because = freshness_cases.expected(case, reads_the_stamp=False)
                 if expect == "reuse":
                     self.assertIsNone(reason)
@@ -295,6 +310,8 @@ class DeploySHAsksTheSameQuestion(unittest.TestCase):
     def test_every_case(self):
         for case in CONTRACT["cases"]:
             with self.subTest(case=case["name"]):
+                if _closes_a_folder(case) and not freshness_cases.can_close_a_folder():
+                    self.skipTest("root can list every folder: " + case["name"])
                 with tempfile.TemporaryDirectory() as tmp:
                     course, section = freshness_cases.build(
                         Path(tmp), case, CONTRACT["theCourse"], THIS_TOOLCHAIN, ANOTHER_TOOLCHAIN, PREVIEW_PAGE)
@@ -303,7 +320,10 @@ class DeploySHAsksTheSameQuestion(unittest.TestCase):
                         # itself says nothing about a site with no front page.
                         self.assertEqual(self._ask(course, section, pages_only=True), "none")
                         continue
-                    answer = self._ask(course, section, pages_only=False)
+                    try:
+                        answer = self._ask(course, section, pages_only=False)
+                    finally:
+                        freshness_cases.open_the_closed_folders(course, case)
                 expect, because = freshness_cases.expected(case, reads_the_stamp=True)
                 if expect == "reuse":
                     self.assertEqual(answer, "none")

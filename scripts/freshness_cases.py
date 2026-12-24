@@ -110,6 +110,28 @@ def _apply(course: Path, change: dict) -> None:
         raise ValueError(f"no such change in the contract: {what}")
 
 
+def closed_folders(course: Path, case: dict) -> list:
+    """The folders a case's `denyListing` steps close."""
+    found = []
+    for change in case.get("changes", []):
+        if change["do"] == "denyListing":
+            found.append(course / change["path"])
+    return found
+
+
+def open_the_closed_folders(course: Path, case: dict) -> None:
+    """Gives back what `denyListing` took, before the scratch folder goes."""
+    for folder in closed_folders(course, case):
+        folder.chmod(0o755)
+
+
+def can_close_a_folder() -> bool:
+    """Whether `denyListing` means anything here: root lists every folder,
+    and on Windows chmod does not stop a listing (Windows' own runner,
+    FreshnessCases.cs, uses an access rule)."""
+    return os.name != "nt" and os.geteuid() != 0
+
+
 def _changes(case: dict, when: str):
     found = []
     for change in case.get("changes", []):
