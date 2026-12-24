@@ -145,17 +145,22 @@ extension SectionVerbSheet {
         .accessibilityIdentifier("sectionVerbSheetReDateTable")
     }
 
-    /// The failure with its cause and what to do. The triangle is the one a
-    /// blocking line wears everywhere.
+    /// The failure with its cause and what to do. The symbol is the stop
+    /// sign a blocking line wears everywhere (#969: keep the stop sign); the
+    /// title is in the ordinary text colour, as drawn.
     @ViewBuilder
     var rollOverCouldNotFinish: some View {
         if let record = model.rollOverStoppedAt {
-            StatusColour.blocking.sentence(AssistWording.rollOverStoppedTitle(
+            let title: String = AssistWording.rollOverStoppedTitle(
                 course: model.courseName, section: String(model.sectionNumber)
-            ))
-            .bold()
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
+            )
+            let symbol: Text = Text(Image(systemName: StatusColour.blocking.symbolName))
+                .foregroundStyle(StatusColour.blocking.style)
+            Text("\(symbol) \(title)")
+                .bold()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(Text(title))
+                .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
             Text(record.sentence(noun: model.noun) + " " + record.likelyCause)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sectionVerbSheetStoppedAt")
