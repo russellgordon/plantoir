@@ -1802,9 +1802,12 @@ before each look. When a try ends or a look clears a notice, the share bar has t
 open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
 nothing is left to tell. A try after a failed one is on the trail only if it succeeds
 (`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
-share bar and the quit may both notice it. Over a Stop Sharing or a Change Password, which nothing
-puts back, the question keeps "The unit plans may be left partly shared until
-you share them again." (`messageForOtherPlanWork`). `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
+share bar and the quit may both notice it. A Stop Sharing and a Change Password are put
+back the same way, under the same question (#1153, ruling 205,
+`stopPutsBack.otherPlanWork`): one cancelled before the website builder was
+given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
+just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
+told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
 preview).
 

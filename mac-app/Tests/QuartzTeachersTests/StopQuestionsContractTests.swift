@@ -103,7 +103,7 @@ final class StopQuestionsContractTests: XCTestCase {
         XCTAssertEqual(ShareStopWording.stopButton, share["stopButton"] as? String)
         XCTAssertEqual(ShareStopWording.cancelButton, share["cancelButton"] as? String)
         XCTAssertEqual(StopQuestionSettingsWording.asksBeforeStoppingAShare, share["settingLabel"] as? String)
-        XCTAssertEqual(ShareStopWording.messageForOtherPlanWork, share["messageForOtherPlanWork"] as? String)
+        XCTAssertNil(share["messageForOtherPlanWork"], "one sentence for every share, stop and change (#1153)")
     }
 
     /// The box and the Settings section are the contract's `wording`.

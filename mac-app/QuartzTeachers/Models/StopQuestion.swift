@@ -175,12 +175,9 @@ nonisolated enum ShareStopWording {
     /// shared plans down in the Planning tab.
     static let title: String = "Stop this share?"
 
-    /// A stopped share is put back as it was (#992, ruling 191).
+    /// A stopped share is put back as it was (#992, ruling 191), and so is a
+    /// Stop Sharing or a Change Password (#1153, ruling 205).
     static let message: String = PlanSharingWording.stopShareMessage
-
-    /// The same question over a Stop Sharing or a Change Password, which
-    /// nothing puts back.
-    static let messageForOtherPlanWork: String = "The unit plans may be left partly shared until you share them again."
 
     /// Stops the share: the default button, with Return.
     static let stopButton: String = "Stop Share"

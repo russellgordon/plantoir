@@ -1359,10 +1359,8 @@ class InterruptionTests(ShareTestCase):
                 self.assertFalse(self.cred_file.exists(), "the credential file was left behind")
 
 
-class PutBackTests(ShareTestCase):
-    """unitPlanning.share.stopPutsBack (#992): after a Cancel or a kill at any
-    point of a share, --put-back leaves the address, the password protection
-    and the marker exactly as before the share began, or says it did not."""
+class PutBackTestCase(ShareTestCase):
+    """What a stop at a chosen point needs."""
 
     CHOICES = {"shareOpen": [], "shareProtected": ["--protect"], "removePassword": ["--remove-password"]}
 
@@ -1472,6 +1470,12 @@ class PutBackTests(ShareTestCase):
         with self.assertRaises(Interrupted):
             self.run_share(*flags)
         self.let_go()
+
+
+class PutBackTests(PutBackTestCase):
+    """unitPlanning.share.stopPutsBack (#992): after a Cancel or a kill at any
+    point of a share, --put-back leaves the address, the password protection
+    and the marker exactly as before the share began, or says it did not."""
 
     def test_every_point_ends_exactly_as_before(self):
         points = share_plan.share_words()["stopPutsBack"]["points"]
@@ -1901,7 +1905,7 @@ class PutBackTests(ShareTestCase):
         self.stop_a_share("removePassword", "duringTheUpload")
         original = share_plan.what_is_left_of_the_share
         self.addCleanup(setattr, share_plan, "what_is_left_of_the_share", original)
-        share_plan.what_is_left_of_the_share = lambda course, staging: [2 ** 30]
+        share_plan.what_is_left_of_the_share = lambda course, staging, other_work_too=False: [2 ** 30]
         status, text = self.run_share("--put-back")
         self.assertEqual(status, 1)
         self.assertIn("notPutBack", text)
@@ -1913,6 +1917,159 @@ class PutBackTests(ShareTestCase):
         for secret in (PASSWORD, USERNAME, TOKEN, ACCOUNT, unit_plan_site.credential_b64(USERNAME, PASSWORD)):
             self.assertNotIn(secret, text)
         self.assertEqual(self.before_file().stat().st_mode & 0o777, 0o600)
+
+
+class OtherPlanWorkPutBackTests(PutBackTestCase):
+    """stopPutsBack.otherPlanWork (#1153): a cancelled Stop Sharing or Change
+    Password leaves every file, and the website, exactly as before."""
+
+    def every_file(self):
+        found = {}
+        for path in sorted((self.course_dir / ".cloudflare_sites").iterdir()):
+            found[path.name] = path.read_bytes()
+        return found
+
+    def test_every_moment_of_a_stop_is_as_before_or_stopped(self):
+        """A Stop Sharing cancelled at the n-th call to Cloudflare or to the
+        address, for every n, before and after an earlier stopped share."""
+        for earlier in (None, b'{\n  "phase": "putBack",\n  "share": "abc"\n}'):
+            n = 0
+            as_before = 0
+            finished = 0
+            while True:
+                n += 1
+                self.setUp()
+                self.share_before("protected")
+                self.assertEqual(self.run_share("--remove-password")[0], 0)
+                if earlier is not None:
+                    self.before_file().write_bytes(earlier)
+                files = self.every_file()
+                was = self.everything()
+                calls = {"made": 0}
+                cloudflare = self.cloudflare
+
+                def counting(real):
+                    def called(*arguments, **keywords):
+                        calls["made"] += 1
+                        if calls["made"] == n:
+                            raise Interrupted()
+                        return real(*arguments, **keywords)
+                    return called
+
+                share_plan.cloudflare_api = counting(cloudflare.api)
+                share_plan.fetch_address = counting(cloudflare.fetch)
+                try:
+                    self.run_share("--stop")
+                    ended = True
+                except Interrupted:
+                    ended = False
+                self.let_go()
+                if ended:
+                    break
+                with self.subTest(n=n, earlier=earlier is not None):
+                    status, text = self.run_share("--put-back", "--cancelled")
+                    self.assertEqual(status, 0, text)
+                    if self.cloudflare.projects:
+                        as_before += 1
+                        self.assertEqual(self.everything(), was, text)
+                        self.assertEqual(self.every_file(), files)
+                        self.assertNotIn("tooLateToCancel", text)
+                    else:
+                        finished += 1
+                        self.assertEqual(self.every_file(), {})
+                        self.assertIn("PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel", text)
+                        self.assertIn("PLANTOIR_PLAN_STOPPED:", text)
+            self.assertEqual(as_before, 2, "Cloudflare is asked two things before anything is deleted")
+            self.assertGreater(finished, 1)
+
+    def test_a_stop_says_when_it_is_too_late_and_not_before(self):
+        self.share_before("open")
+        seen = []
+        real = self.cloudflare.api
+
+        def api(method, path, token, payload=None, timeout=None):
+            seen.append((method, self.phase(), self.marker()["state"]))
+            return real(method, path, token, payload)
+        share_plan.cloudflare_api = api
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(seen, [("GET", None, "shared"), ("GET", None, "shared"), ("DELETE", "stopping", "stopping")])
+        self.assertIn("PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel", text)
+        self.assertFalse(self.before_file().exists())
+
+    def test_a_stop_cloudflare_refuses_leaves_the_earlier_record(self):
+        self.share_before("open")
+        earlier = b'{"phase": "putBack", "share": "abc"}'
+        self.before_file().write_bytes(earlier)
+        self.cloudflare.delete_project_fails = True
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.before_file().read_bytes(), earlier)
+        self.assertEqual(self.marker()["state"], "shared")
+        self.assertEqual(len(self.every_file()), 2)
+
+    def test_a_stop_finished_after_a_refusal_names_the_marker_from_before_it(self):
+        """The putting back finishes a stop, and Cloudflare refuses: the
+        marker is the one from before the stop, not `stopping`."""
+        self.share_before("open")
+
+        def refuse_and_stop(method, path, token, payload=None, timeout=None):
+            if method == "DELETE":
+                raise Interrupted()
+            return self.cloudflare.api(method, path, token, payload)
+        share_plan.cloudflare_api = refuse_and_stop
+        with self.assertRaises(Interrupted):
+            self.run_share("--stop")
+        self.let_go()
+        self.assertEqual(self.marker()["state"], "stopping")
+        self.cloudflare.delete_project_fails = True
+        status, text = self.run_share("--put-back", "--cancelled")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.marker()["state"], "shared")
+        self.assertIsNone(self.phase())
+
+    def test_a_stop_after_one_that_a_power_cut_ended_can_still_be_cancelled(self):
+        self.share_before("open")
+        self.before_file().write_text(json.dumps({"phase": "stopping", "marker": "{}"}, indent=2), encoding="utf-8")
+
+        def cut(*arguments, **keywords):
+            raise Interrupted()
+        share_plan.cloudflare_api = cut
+        with self.assertRaises(Interrupted):
+            self.run_share("--stop")
+        self.let_go()
+        was = self.everything()
+        status, text = self.run_share("--put-back", "--cancelled")
+        self.assertEqual((status, self.everything()), (0, was), text)
+        self.assertIn("nothingToPutBack", text)
+
+    def test_a_password_noted_and_then_cancelled_leaves_every_file_as_it_was(self):
+        """The launcher saves the password only after the note, so until then
+        the note is taken back: by --put-back after a Cancel, and by the
+        launcher when the Keychain refuses."""
+        for earlier in (None, b'{"phase": "sending", "share": "abc"}'):
+            for back in (["--put-back", "--cancelled"], ["--new-password-not-saved"]):
+                with self.subTest(earlier=earlier, back=back):
+                    self.setUp()
+                    self.share_before("protected")
+                    if earlier is not None:
+                        self.before_file().write_bytes(earlier)
+                    files = self.every_file()
+                    status, text = self.run_share("--new-password-waiting")
+                    self.assertEqual(status, 0, text)
+                    self.assertTrue(self.marker()["newPasswordWaiting"])
+                    self.assertEqual(self.phase(), "asking")
+                    status, text = self.run_share(*back)
+                    self.assertEqual(status, 0, text)
+                    self.assertEqual(self.every_file(), files)
+
+    def test_a_cancel_ends_what_is_left_of_a_stop_and_a_later_try_does_not(self):
+        words = ["python3", "/opt/scripts/share_plan.py", "--host-os", "mac", "--course", "SNC2D"]
+        for other in ("--stop", "--new-password-waiting"):
+            self.assertTrue(share_plan.is_a_share_of(words + [other], "SNC2D", other_work_too=True))
+            self.assertFalse(share_plan.is_a_share_of(words + [other], "ICS3U", other_work_too=True))
+            self.assertFalse(share_plan.is_a_share_of(words + [other], "SNC2D"))
+        self.assertFalse(share_plan.is_a_share_of(words + ["--put-back"], "SNC2D", other_work_too=True))
 
 
 class ThisSharesOwnDeploymentTests(ShareTestCase):

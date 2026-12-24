@@ -131,17 +131,14 @@ final class PlanShareRunner {
         return false
     }
 
-    /// Whether what runs is a share, which a stop puts back, and not a Stop
-    /// Sharing or a Change Password.
+    /// Whether what runs is a share, and not a Stop Sharing or a Change
+    /// Password. A Cancel puts each of them back (#992, #1153).
     var isAShare: Bool {
         return CourseActivity.PlanWork.of(choice) == .sharing
     }
 
     /// The lines under the sheet's title.
     var statusLines: [String] {
-        if !isAShare {
-            return []
-        }
         return PlanSharing.statusLines(steps: runner.planShareSteps, isPuttingBack: (isPuttingBack || theSharePutsBack) && !isPastTakingBack)
     }
 
@@ -152,14 +149,29 @@ final class PlanShareRunner {
     /// read, and a putting back that finishes a share takes seconds to print
     /// it. The file is this run's own only once the share sends, or while a
     /// share is put back: before that it may be an earlier share's.
+    ///
+    /// A Stop Sharing has the same moment, when Cloudflare is told to delete:
+    /// nothing deleted can be put back (#1153).
     var isPastTakingBack: Bool {
         if runner.planShareSteps.contains(.tooLateToCancel) {
             return true
+        }
+        if !isAShare {
+            if !isPuttingBack && !theBuilderHasTheWork {
+                return false
+            }
+            return phaseInTheFile == .stopping
         }
         if !isPuttingBack && !runner.planShareSteps.contains(.sending) {
             return false
         }
         return phaseInTheFile == .closing
+    }
+
+    /// Whether the website builder was given this Stop Sharing or Change
+    /// Password. Until then it has changed nothing.
+    private var theBuilderHasTheWork: Bool {
+        return runner.planShareSteps.contains(.handedOver)
     }
 
     private var phaseInTheFile: PlanShareBefore.Phase? {
@@ -182,11 +194,6 @@ final class PlanShareRunner {
             return false
         }
         return PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
-    }
-
-    /// The stop question's sentence where its own is not true.
-    var stopMessage: String? {
-        return isAShare ? nil : ShareStopWording.messageForOtherPlanWork
     }
 
     /// What the sheet says when it could not be put back.
@@ -257,14 +264,25 @@ final class PlanShareRunner {
             return
         }
         owesAnEnd = false
+        if stopping == .endingTheShare && runner.lastExitCode != 0 && !isAShare && !theBuilderHasTheWork {
+            // Nothing was changed, so there is nothing to put back.
+            stopping = .no
+            runner.isBetweenPhases = false
+            // Without this the sheet would say "Something went wrong" as it
+            // closes.
+            runner.lastExitCode = nil
+            releaseTheCourse()
+            isShowingSheet = false
+            return
+        }
         if stopping == .endingTheShare && runner.lastExitCode != 0 && !isLeftForTheNextOpening {
             // The course stays held: the putting back is the same work.
             runThePuttingBack()
             return
         }
         if stopping == .endingTheShare {
-            // It had finished before the Cancel reached it: it is shared, and
-            // the sheet says so.
+            // It had finished before the Cancel reached it: it is shared, or
+            // stopped, or the password is saved, and the sheet says so.
             runner.wasCancelled = false
             runner.wasStoppedByUser = false
         }
@@ -315,15 +333,12 @@ final class PlanShareRunner {
         )
     }
 
-    /// Cancel, from the console. A share is ended where it runs, in the
+    /// Cancel, from the console, of a share, a Stop Sharing or a Change
+    /// Password. It is ended where it runs, in the
     /// website builder, by the ^C a deploy's Cancel types (SIGTERM to the
     /// launcher alone never reached it, and the share went on to the end:
     /// measured, #992), and then everything is put back (`finished`).
     func cancel() {
-        if !isAShare {
-            runner.stopByUser()
-            return
-        }
         if !runner.isRunning || cancelIsGrey {
             return
         }

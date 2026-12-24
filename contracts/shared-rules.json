@@ -45071,7 +45071,8 @@
           "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
           "rule": "Written (mode 600) before the share asks its question, removed when the share ends. `phase` says how far the share had got; `marker` is the marker's exact text, null when there was none; `share` this share's id; `asked` protected or open; `staging` the staged folder; and once Cloudflare is about to be asked for anything `name`, `projectWasThere` and `live` (the copy that was live, null for none). Never a username, a password, a token or an account id.",
           "phases": {
-            "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it.",
+            "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it. A Change Password's too (otherPlanWork), until its password is saved.",
+            "stopping": "A Stop Sharing whose delete is on its way (otherPlanWork): --put-back finishes the stop, saying steps.tooLateToCancel first. Not due for a later try, and says nothing in the Planning tab, whose words are the marker's.",
             "sending": "Due: everything is put back, at once after a Cancel, before the app goes for Quit Anyway, or when the working folder is next opened (laterTries), and before the next share.",
             "closing": "Past the point of no return: --put-back finishes the share instead, saying steps.tooLateToCancel first, and then what a share says: the sheet stays open and says how it ended.",
             "putBack": "Done. With `lookOnceMore`, --put-back looks once at the next opening for a copy that came late. Without `cancelled`, the Planning tab says words.putBackAfterStopping until the next share."
@@ -45079,6 +45080,7 @@
         },
         "steps": {
           "marker": "PLANTOIR_PLAN_STEP: <CODE> <step>",
+          "handedOver": "printed by the launcher, and only for a Stop Sharing or a Change Password: the website builder is about to be given the work, so a Cancel from here runs --put-back; one before it has changed nothing, and the sheet closes",
           "sending": "words.sendingThePlans",
           "tooLateToCancel": "the new version has given its proof and the older copies go next: Cancel is grey from here, and an open Stop this share? question closes. The before file says closing first, and counts the same once the share has printed sending, or while it is put back",
           "closingOlderCopy": "words.closingOlderCopy; a first share has none and skips it",
@@ -45090,6 +45092,51 @@
           "putBack": "exit 0: as before, and seen to be",
           "nothingToPutBack": "exit 0: nothing had been sent, or nothing was left to do",
           "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow"
+        },
+        "otherPlanWork": {
+          "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. The question is stopQuestions.questions.share's, its sentence included; the sheet says words.puttingBack with Cancel grey, and closes by itself.",
+          "stopSharing": "Nothing is written until every copy's address is known and Cloudflare is about to be told to delete the project. Then the before file says `stopping` with the marker's exact text, steps.tooLateToCancel is printed, the marker says stopping and the delete goes. What Cloudflare has deleted cannot be put back, so from that step Cancel is grey and the stop is finished; one that a Cancel met just then is finished by --put-back, which deletes the saved password as a Stop Sharing does. A delete Cloudflare refuses puts the marker back.",
+          "changePassword": "The launcher asks for the new username and password and keeps them in memory. share_plan.py --new-password-waiting writes the before file (`asking`, with the marker's exact text) and the marker; then the launcher saves the password; then it removes the before file and passes on markers.passwordSaved. Before the password is saved, a Cancel puts the marker back; after it, the change is made, and the dialog follows. When the password cannot be saved, share_plan.py --new-password-not-saved puts the marker back.",
+          "keptRecord": "A record an earlier share left waits as plans-<year>.before-kept, byte for byte, while a Stop Sharing or a Change Password has one of its own in its place, and is put back with it. A Stop Sharing that deletes the project removes it: there is no share left to put back.",
+          "cases": [
+            {
+              "choice": "stop",
+              "steps": [],
+              "cancelIsGrey": false,
+              "afterCancel": "nothingRuns"
+            },
+            {
+              "choice": "stop",
+              "steps": [
+                "handedOver"
+              ],
+              "cancelIsGrey": false,
+              "afterCancel": "putBack"
+            },
+            {
+              "choice": "stop",
+              "steps": [
+                "handedOver",
+                "tooLateToCancel"
+              ],
+              "cancelIsGrey": true,
+              "afterCancel": "cannotBePressed"
+            },
+            {
+              "choice": "changePassword",
+              "steps": [],
+              "cancelIsGrey": false,
+              "afterCancel": "nothingRuns"
+            },
+            {
+              "choice": "changePassword",
+              "steps": [
+                "handedOver"
+              ],
+              "cancelIsGrey": false,
+              "afterCancel": "putBack"
+            }
+          ]
         },
         "seconds": {
           "quiet": 10,
@@ -46183,7 +46230,7 @@
         ]
       },
       "changePasswordCases": {
-        "rule": "#833 (Russell, 2026-11-13: 'Yes, in an after the password is changed dialog, which the teacher must acknowledge', the version that offers to send now). Change Password… only SAVES the new username and password (deploy.sh --plans --protect --change-password --password-only: asked in the console as before, kept in the Keychain, and share_plan.py --new-password-waiting writes `newPasswordWaiting` true into the year's marker when it has an address, printing markers.passwordSaved). Then a dialog the teacher must answer, in #834's shape: words.newPasswordSavedTitle, the one-sentence words.newPasswordSavedMessage, then labelled rows (askedForNowLabel and askedForNowValue, whatChangesItLabel and whatChangesItValue, and earlierYearsLabel and earlierYearsValue only when an earlier school year is still shared), with Share Again (words.shareAgain, the default) and Later (words.later; Escape is Later). Closed any other way without an answer (Command-Period, or however the system ends the sheet), the question is answered Cancel, exactly once, and an answered question records nothing more when its sheet closes (#973, Russell 2026-11-16). Share Again goes through the same path as the bar's own button: the two tables first, as before every share. While the marker says `newPasswordWaiting`, the bar shows words.newPasswordNotInUse under the status, across a relaunch, until a share PROVES the address (state shared, written only after the proof); a share that fails, is cancelled, or is declined at the tables leaves it. When the year's plans have no address, Change Password is not on the bar at all: the first protected share asks for the password and sends it in one go, and no dialog follows. The fact that a new password waits for a share is never in a tooltip only.",
+        "rule": "#833 (Russell, 2026-11-13: 'Yes, in an after the password is changed dialog, which the teacher must acknowledge', the version that offers to send now). Change Password… only SAVES the new username and password (deploy.sh --plans --protect --change-password --password-only: asked in the console as before, and share_plan.py --new-password-waiting writes `newPasswordWaiting` true into the year's marker when it has an address, printing markers.passwordSaved; the Keychain is given the password last, stopPutsBack.otherPlanWork). Then a dialog the teacher must answer, in #834's shape: words.newPasswordSavedTitle, the one-sentence words.newPasswordSavedMessage, then labelled rows (askedForNowLabel and askedForNowValue, whatChangesItLabel and whatChangesItValue, and earlierYearsLabel and earlierYearsValue only when an earlier school year is still shared), with Share Again (words.shareAgain, the default) and Later (words.later; Escape is Later). Closed any other way without an answer (Command-Period, or however the system ends the sheet), the question is answered Cancel, exactly once, and an answered question records nothing more when its sheet closes (#973, Russell 2026-11-16). Share Again goes through the same path as the bar's own button: the two tables first, as before every share. While the marker says `newPasswordWaiting`, the bar shows words.newPasswordNotInUse under the status, across a relaunch, until a share PROVES the address (state shared, written only after the proof); a share that fails, is cancelled, or is declined at the tables leaves it. When the year's plans have no address, Change Password is not on the bar at all: the first protected share asks for the password and sends it in one go, and no dialog follows. The fact that a new password waits for a share is never in a tooltip only.",
         "cases": [
           {
             "name": "changed while shared",
@@ -46432,7 +46479,7 @@
             "value": "Stay on this {machine}"
           }
         ],
-        "rule": "--plans --stop-sharing [--year YYYY] asks Cloudflare for every copy's own address (it has no list afterwards; no answer is words.stopFailed with nothing deleted), marks the year's marker stopping with those addresses in `notSeenClosed`, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed), with the addresses. After a delete, or a 404, the main address and every copy's own are fetched every 2 s (#1087), and stopped is said only once all are closed together: the main address watched as watchedAddresses.mainAddress says, and three closed answers in a row from each copy (stopCases): one is not enough, because while Cloudflare is slow one of its servers can say gone while another still answers with the plans; a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Not proven in that time: the words in stopCases, the marker kept as stopping, the outcome unconfirmed, and the bar shows them as a banner with Try Again (words.tryAgain), which stops again without asking a second time. While a Stop Sharing runs the bar shows words.stoppingTitle and stoppingMessage in the same place.",
+        "rule": "--plans --stop-sharing [--year YYYY] asks Cloudflare for every copy's own address (it has no list afterwards; no answer is words.stopFailed with nothing deleted and nothing written, #1153), marks the year's marker stopping with those addresses in `notSeenClosed`, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed), with the addresses. After a delete, or a 404, the main address and every copy's own are fetched every 2 s (#1087), and stopped is said only once all are closed together: the main address watched as watchedAddresses.mainAddress says, and three closed answers in a row from each copy (stopCases): one is not enough, because while Cloudflare is slow one of its servers can say gone while another still answers with the plans; a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Not proven in that time: the words in stopCases, the marker kept as stopping, the outcome unconfirmed, and the bar shows them as a banner with Try Again (words.tryAgain), which stops again without asking a second time. While a Stop Sharing runs the bar shows words.stoppingTitle and stoppingMessage in the same place.",
         "measured": "2026-11-12: a project holding 2 deployments deleted with 200 and nothing deleted first; the address answered 530 or 522 within 5 s, stopped resolving after about 100 s, and never answered 200 again in 3 minutes. A deleted project's *.pages.dev name could later be taken by another account; the suffix makes that a matter of chance, not of guessing (not measured: it needs a second account)."
       },
       "markers": {
@@ -58926,8 +58973,7 @@
       "share": {
         "title": "Stop this share?",
         "message": "The unit plans stay as they were before this share began.",
-        "messageForOtherPlanWork": "The unit plans may be left partly shared until you share them again.",
-        "messageForOtherPlanWorkWhy": "A stopped share is put back as it was (#992, ruling 191, unitPlanning.share.stopPutsBack), so message is true of every share. The same question over a Stop Sharing or a Change Password keeps the sentence it had, because nothing puts those back. The question closes, and Cancel is grey, once the share can no longer be stopped (steps.tooLateToCancel).",
+        "messageWhy": "True of a share, and of a Stop Sharing or a Change Password, because each is put back as it was (unitPlanning.share.stopPutsBack, #992 and #1153, rulings 191 and 205). The question closes, and Cancel is grey, once the work can no longer be stopped (steps.tooLateToCancel).",
         "stopButton": "Stop Share",
         "cancelButton": "Cancel",
         "settingLabel": "Ask before stopping a share of unit plans"

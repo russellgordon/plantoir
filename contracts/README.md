@@ -1986,7 +1986,9 @@ For #992 `barCases` is 19 (each may carry `before`), `interruptionCases` stays
 are two more AUTHORED lists. Joined with rulings 197, 204 and 207,
 `stopPutsBack.laterTries.cases` (5, run by `PlanSharePutBackTests`) is one more, and
 `quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.cases` grew 14 → 18 (each may
-carry `expectRows`).
+carry `expectRows`). #1153 adds one AUTHORED list, `stopPutsBack.otherPlanWork.cases`
+(5, run by `PlanSharePutBackTests`), one phase (`stopping`) and one step (`handedOver`),
+and takes out `stopQuestions.questions.share.messageForOtherPlanWork`.
 
 **Re-taken 2026-11-12 for #750 (750a)**, on `issue/750a-marking-tests-from-scans` off `dev` aa1ec89eb, which read **458**: **462**. (The review-fixes rounds changed `scanCases.cases` and `boxCases` (8 each after the third), grew `namedCopies.cases` to 10, and added no list.) Four lists added, all AUTHORED, all under `shared-rules.json` → `assessment`: `identifiers.cases` (6), `redaction.boxCases` (4), `redaction.scanCases.cases` (12) and `namedCopies.cases` (7). They are read only by the `scripts/test_marking_*.py` files, which Windows already runs through `PythonToolchainTests`, so nothing turns Windows red. `mustSay` gained the `plantoir-marking` key and one `plantoir-handouts` phrase, which Windows' mirror of the mustSay walk (#758's `windows` issue) will read when it lands. `activityTrail.mustRecord` is unchanged (155 at that base): the app does nothing new. Whichever of this and a branch merged into `dev` since lands second re-takes the count rather than adding in its head.
 

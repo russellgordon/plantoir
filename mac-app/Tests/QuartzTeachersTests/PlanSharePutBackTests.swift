@@ -307,14 +307,126 @@ final class PlanSharePutBackTests: XCTestCase {
         XCTAssertEqual(asked().count, 1, "nothing is put back")
     }
 
-    /// A Stop Sharing is not put back, and its question does not promise it.
-    func testAStopSharingKeepsItsOwnSentence() {
+    // MARK: - Tests: Stop Sharing and Change Password (#1153)
+
+    /// A Stop Sharing or a Change Password that waits to be stopped, having
+    /// said `steps`, and a putting back that ends as `putBack` says.
+    private static func launcherOfOtherWork(steps: [String], putBack: String) -> String {
+        var saying: String = ""
+        for step in steps {
+            saying += "echo \"PLANTOIR_PLAN_STEP: SNC2D \(step)\"\n"
+        }
+        return """
+            before=courses/SNC2D/.cloudflare_sites/plans-2026.before
+            echo "$*" >> asked.txt
+            case " $* " in
+              *" --put-back "*)
+                \(putBack) ;;
+            esac
+            \(saying)
+            echo READY
+            trap 'exit 130' INT
+            read -r _
+            exit 0
+            """
+    }
+
+    private func startOtherWork(_ choice: PlanSharing.Choice, on planRunner: PlanShareRunner, course: Course) async throws {
+        planRunner.start(
+            course: course, folder: folder, choice: choice, includeAnswerKeys: false, year: 2026, cloudflareAccountID: ""
+        )
+        XCTAssertTrue(planRunner.runner.isRunning, planRunner.runner.launchProblem ?? "")
+        let deadline: Date = Date().addingTimeInterval(20)
+        while !planRunner.runner.transcript.lines.contains("READY") && Date() < deadline {
+            await Task.yield()
+        }
+        XCTAssertTrue(planRunner.runner.transcript.lines.contains("READY"))
+    }
+
+    func testEveryCaseOfACancelledStopSharingOrChangePassword() async throws {
+        let rules: [String: Any] = try PlanSharePutBackTests.stopPutsBack()
+        let section: [String: Any] = try XCTUnwrap(rules["otherPlanWork"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let what: String = "\(testCase)"
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent("asked.txt"))
+            let choice: PlanSharing.Choice = testCase["choice"] as? String == "stop" ? .stop : .changePassword
+            let course: Course = try course(launcher: PlanSharePutBackTests.launcherOfOtherWork(
+                steps: try XCTUnwrap(testCase["steps"] as? [String]), putBack: "exit 0"
+            ))
+            let planRunner: PlanShareRunner = PlanShareRunner()
+            try await startOtherWork(choice, on: planRunner, course: course)
+            XCTAssertEqual(planRunner.cancelIsGrey, testCase["cancelIsGrey"] as? Bool, what)
+            planRunner.cancel()
+            let after: String = try XCTUnwrap(testCase["afterCancel"] as? String)
+            if after == "cannotBePressed" {
+                XCTAssertEqual(planRunner.stopping, .no, what)
+                XCTAssertTrue(planRunner.runner.isRunning, what)
+                planRunner.runner.send(line: "")
+                _ = await planRunner.runner.waitUntilFinished()
+                planRunner.finished()
+                XCTAssertEqual(asked().count, 1, what)
+                XCTAssertTrue(planRunner.isShowingSheet, what)
+                continue
+            }
+            XCTAssertTrue(planRunner.cancelIsGrey, what)
+            XCTAssertEqual(planRunner.statusLines, [PlanSharingWording.puttingBack], what)
+            _ = await planRunner.runner.waitUntilFinished()
+            planRunner.finished()
+            if after == "putBack" {
+                XCTAssertEqual(planRunner.stopping, .puttingBack, what)
+                XCTAssertTrue(CourseActivity.courseIsBusy(folderPath: folder.path, courseCode: "SNC2D"), what)
+                _ = await planRunner.runner.waitUntilFinished()
+                planRunner.finished()
+                XCTAssertEqual(asked().last, "SNC2D --plans --put-back --cancelled --year 2026 --non-interactive", what)
+            }
+            XCTAssertEqual(asked().count, after == "putBack" ? 2 : 1, what)
+            XCTAssertEqual(planRunner.stopping, .no, what)
+            XCTAssertFalse(planRunner.isShowingSheet, what)
+            XCTAssertFalse(planRunner.isAskingAboutNewPassword, what)
+            XCTAssertFalse(CourseActivity.courseIsBusy(folderPath: folder.path, courseCode: "SNC2D"), what)
+        }
+    }
+
+    /// The Cancel met the delete on its way: the stop is finished, and the
+    /// sheet stays to say how it ended.
+    func testACancelThatMetTheDeleteLeavesTheSheetToSayItStopped() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcherOfOtherWork(
+            steps: ["handedOver"],
+            putBack: #"echo "PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel"; exit 0"#
+        ))
         let planRunner: PlanShareRunner = PlanShareRunner()
-        planRunner.choice = .stop
-        XCTAssertEqual(planRunner.stopMessage, ShareStopWording.messageForOtherPlanWork)
+        try await startOtherWork(.stop, on: planRunner, course: course)
+        planRunner.cancel()
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertTrue(planRunner.isShowingSheet)
+        XCTAssertEqual(planRunner.stopping, .no)
         XCTAssertEqual(planRunner.statusLines, [])
-        planRunner.choice = .removePassword
-        XCTAssertNil(planRunner.stopMessage)
+        XCTAssertFalse(planRunner.runner.wasCancelled)
+    }
+
+    /// The file says the delete is on its way before the line can be read.
+    /// One left by an earlier stop says nothing of this one.
+    func testCancelIsGreyFromTheFileOfAStopSharing() async throws {
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcherOfOtherWork(
+            steps: ["handedOver"], putBack: "exit 0"
+        ))
+        try await startOtherWork(.stop, on: planRunner, course: course)
+        XCTAssertFalse(planRunner.cancelIsGrey)
+        try Data(#"{"phase": "stopping"}"#.utf8).write(
+            to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        )
+        XCTAssertTrue(planRunner.cancelIsGrey)
+        planRunner.runner.planShareSteps = []
+        XCTAssertFalse(planRunner.cancelIsGrey, "the website builder has not been given the work")
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
     }
 
     // MARK: - Tests: a share that puts itself back (ruling 204)

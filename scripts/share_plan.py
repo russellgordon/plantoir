@@ -7,7 +7,8 @@ Windows' runtime), never by hand in the ordinary course of things:
 
     python3 /opt/scripts/share_plan.py --host-os mac --course <CODE>
         [--protect | --remove-password] [--include-answer-keys] [--year YYYY]
-        [--stop] [--new-password-waiting] [--non-interactive]
+        [--stop] [--new-password-waiting | --new-password-not-saved]
+        [--non-interactive]
     python3 /opt/scripts/share_plan.py --host-os mac --course <CODE>
         --put-back [--cancelled] [--do-not-wait] [--year YYYY]
 
@@ -808,12 +809,15 @@ def note_new_password(course: str, course_dir: Path, year: int) -> int:
     """unitPlanning.share.changePasswordCases: Change Password saved a new
     password and shared nothing. The year's marker says the new password is
     waiting when the plans have an address, so the bar says so until a share
-    proves it; with no address there is nothing to wait for."""
+    proves it; with no address there is nothing to wait for. Said before the
+    launcher saves the password, which is the last thing a Change Password
+    does, so the marker as it was is kept until then (#1153)."""
     path = marker_path(course_dir, year)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
     if not marker or not marker.get("address"):
         print(f"{PASSWORD_SAVED_MARKER} {code_word(course)} {year} notShared", flush=True)
         return 0
+    set_the_record_aside(course_dir, year, {"phase": "asking", "marker": marker_text(path)})
     updated = dict(marker)
     updated["newPasswordWaiting"] = True
     write_marker(path, updated)
@@ -1197,6 +1201,47 @@ def forget_before(course_dir: Path, year: int) -> None:
         pass
 
 
+def kept_before_path(course_dir: Path, year: int) -> Path:
+    """Where a record an earlier share left waits while a Stop Sharing or a
+    Change Password has one of its own in its place (#1153)."""
+    return course_dir / ".cloudflare_sites" / f"plans-{int(year)}.before-kept"
+
+
+def set_the_record_aside(course_dir: Path, year: int, data: dict) -> None:
+    """Writes `data` as the year's record, for a Stop Sharing or a Change
+    Password. One an earlier share left is kept beside it, byte for byte."""
+    kept = kept_before_path(course_dir, year)
+    record = before_path(course_dir, year)
+    if (read_before(course_dir, year) or {}).get("phase") != "stopping":
+        if record.exists():
+            restore_marker(kept, marker_text(record))
+        else:
+            restore_marker(kept, None)
+    write_before(course_dir, year, data)
+
+
+def bring_the_record_back(course_dir: Path, year: int) -> None:
+    """The year's record as it was before `set_the_record_aside`."""
+    try:
+        os.replace(kept_before_path(course_dir, year), before_path(course_dir, year))
+    except FileNotFoundError:
+        forget_before(course_dir, year)
+
+
+def forget_every_record(course_dir: Path, year: int) -> None:
+    restore_marker(kept_before_path(course_dir, year), None)
+    forget_before(course_dir, year)
+
+
+def take_the_note_back(course_dir: Path, year: int) -> None:
+    """A Change Password ended before its password was saved: the marker says
+    again what it said before."""
+    before = read_before(course_dir, year)
+    if (before or {}).get("phase") == "asking":
+        restore_marker(marker_path(course_dir, year), before.get("marker"))
+        bring_the_record_back(course_dir, year)
+
+
 def share_to_finish(before: dict | None) -> dict | None:
     """A share stopped after ITS point of no return, still to be finished
     when the next one begins. That one does the same work once it is proved;
@@ -1283,25 +1328,28 @@ def parent_of_process(number: int) -> int | None:
         return None
 
 
-def is_a_share_of(words: list, course: str) -> bool:
+def is_a_share_of(words: list, course: str, other_work_too: bool = False) -> bool:
     """Whether a process's words are share_plan.py sharing THIS course: not a
-    putting back, a Stop Sharing, or another course's share."""
+    putting back, or another course's share. A Stop Sharing or a Change
+    Password counts only with `other_work_too`: after a Cancel, which is of
+    whatever ran, and never for a later try (#1153)."""
     is_this_program = False
     for word in words[:3]:
         if word.endswith("share_plan.py"):
             is_this_program = True
     if not is_this_program:
         return False
-    for other_work in ("--put-back", "--stop", "--new-password-waiting"):
-        if other_work in words:
-            return False
+    if "--put-back" in words:
+        return False
+    if not other_work_too and ("--stop" in words or "--new-password-waiting" in words):
+        return False
     for index in range(len(words) - 1):
         if words[index] == "--course" and words[index + 1] == course:
             return True
     return False
 
 
-def what_is_left_of_the_share(course: str, staging: str | None) -> list:
+def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: bool = False) -> list:
     """The processes of a stopped share still running in this builder: the
     program itself, all it started, and anything still working in its staged
     folder (wrangler, once its parent has gone). Empty where there is no
@@ -1317,7 +1365,7 @@ def what_is_left_of_the_share(course: str, staging: str | None) -> list:
             continue
         number = int(entry)
         parents[number] = parent_of_process(number)
-        if is_a_share_of(words_of_process(number), course):
+        if is_a_share_of(words_of_process(number), course, other_work_too):
             left.add(number)
             continue
         if staging:
@@ -1337,10 +1385,10 @@ def what_is_left_of_the_share(course: str, staging: str | None) -> list:
     return sorted(left)
 
 
-def end_what_is_left(course: str, staging: str | None) -> None:
+def end_what_is_left(course: str, staging: str | None, other_work_too: bool = False) -> None:
     start = now()
     while True:
-        left = what_is_left_of_the_share(course, staging)
+        left = what_is_left_of_the_share(course, staging, other_work_too)
         if not left:
             return
         if now() - start >= PUT_BACK_PATIENCE_SECONDS:
@@ -1499,7 +1547,7 @@ def put_back(course: str, course_dir: Path, year: int, token: str, account: str,
     next try. The one function a later try calls, whoever makes it."""
     before = read_before(course_dir, year)
     try:
-        end_what_is_left(course, (before or {}).get("staging"))
+        end_what_is_left(course, (before or {}).get("staging"), cancelled)
     except NotPutBack:
         if before is None or before.get("phase") not in ("asking", "sending"):
             before = {"asked": "open"}
@@ -1512,9 +1560,17 @@ def put_back(course: str, course_dir: Path, year: int, token: str, account: str,
         # Nothing had been asked of Cloudflare.
         remove_staged_folder(before.get("staging"))
         restore_marker(marker_path(course_dir, year), before.get("marker"))
-        leave_nothing_due(course_dir, year, before)
+        if kept_before_path(course_dir, year).exists():
+            bring_the_record_back(course_dir, year)
+        else:
+            leave_nothing_due(course_dir, year, before)
         say_put_back(course, year, "nothingToPutBack")
         return 0
+    if phase == "stopping":
+        # The delete was on its way: nothing deleted can be put back, so the
+        # Stop Sharing is finished instead (otherPlanWork, #1153).
+        say_step(course, "tooLateToCancel")
+        return stop(course, course_dir, year, token, account, before.get("marker"))
     if phase == "closing":
         # Said again, so the sheet shows a share being finished.
         say_step(course, "tooLateToCancel")
@@ -1625,15 +1681,24 @@ def say_stop_failed(course: str, year: int, address: str) -> None:
     print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} failed", flush=True)
 
 
-def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> int:
+def stop(course: str, course_dir: Path, year: int, token: str, account: str,
+         marker_before: str | None = None) -> int:
     """unitPlanning.share.stopSharing: stopped is said only once every address
     (the main one, and each copy's own) was fetched and is closed (review M5,
     #1087). A delete Cloudflare answers with 404 proves nothing on its own:
     the token may now reach another account, and the site in the first one is
-    still up."""
+    still up. No file is written until Cloudflare is about to be told to
+    delete, so a Cancel before then leaves everything as it was, and from
+    then on the stop is finished (stopPutsBack.otherPlanWork, #1153).
+    `marker_before` is the marker's text from before a stop being finished."""
     path = marker_path(course_dir, year)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
+    if marker_before is None and (read_before(course_dir, year) or {}).get("phase") == "stopping":
+        # Left by a stop that a power cut ended: this one is not that one.
+        forget_every_record(course_dir, year)
     if not marker or not marker.get("name"):
+        if marker_before is not None:
+            forget_every_record(course_dir, year)
         print(f"{STOPPED_MARKER} {code_word(course)} {year} none alreadyGone", flush=True)
         return 0
     name = marker["name"]
@@ -1645,12 +1710,17 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         project = None
     listed = every_copys_address(token, account, name)
     if listed is None:
+        # A stop being finished keeps its marker and its record: Cloudflare
+        # did not say whether the delete had reached it.
         say_stop_failed(course, year, address)
         return 1
     copies = []
     for copy in merged(copies_to_look_at(marker), listed):
         if copy != address:
             copies.append(copy)
+    text_before = marker_before if marker_before is not None else marker_text(path)
+    set_the_record_aside(course_dir, year, {"phase": "stopping", "marker": text_before})
+    say_step(course, "tooLateToCancel")
     stopping = dict(marker)
     stopping["state"] = "stopping"
     stopping["address"] = address
@@ -1676,14 +1746,15 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
     if outcome == "failed":
         # Cloudflare refused the delete: the site is up as it was, but for
         # copies deleted one by one above, which stay on the list.
-        restored = dict(marker)
+        restored = json.loads(text_before)
         if copies:
             restored["notSeenClosed"] = copies
         write_marker(path, restored)
+        bring_the_record_back(course_dir, year)
         say_stop_failed(course, year, address)
         return 1
     # The project is gone, so there is no share left to put back (#992).
-    forget_before(course_dir, year)
+    restore_marker(kept_before_path(course_dir, year), None)
     # A stop that cannot tell keeps the marker, the row and the saved
     # password (fix review M2).
     watched = [Watched(address, STOP_CLOSED_MAIN, STOP_OPEN, settles=True)]
@@ -1706,6 +1777,7 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         if not_seen_closed:
             stopping["notSeenClosed"] = not_seen_closed
         write_marker(path, stopping)
+        forget_before(course_dir, year)
         words = share_words()["words"]
         print("❌ " + words["stopUnconfirmedTitle"])
         print("   " + words["stopUnconfirmedMessage" if still_open else "stopNotCheckedMessage"])
@@ -1716,6 +1788,7 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         path.unlink()
     except OSError:
         pass
+    forget_before(course_dir, year)
     print(f"✅ Stopped sharing {course}'s unit plans for {unit_plan_site.year_label(year)}.")
     print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} {outcome}", flush=True)
     return 0
@@ -1756,6 +1829,8 @@ def main(argv=None) -> int:
                         help="With --non-interactive and no password: send the answer keys the lists settle in Shared.")
     parser.add_argument("--new-password-waiting", action="store_true",
                         help="Change Password saved a new password and shared nothing (#833): say so in the year's marker.")
+    parser.add_argument("--new-password-not-saved", action="store_true",
+                        help="The launcher could not save the new password: take the note in the marker back (#1153).")
     parser.add_argument("--credential-file", default=None,
                         help="The file the launcher left the username and password in (a path, never the secret).")
     args = parser.parse_args(argv)
@@ -1797,6 +1872,9 @@ def main(argv=None) -> int:
         if args.new_password_waiting:
             forget_credential()
             return note_new_password(course, course_dir, year)
+        if args.new_password_not_saved:
+            take_the_note_back(course_dir, year)
+            return 0
         token = os.getenv("CLOUDFLARE_API_TOKEN") or ""
         if not token:
             print("❌ No Cloudflare token was handed over, so nothing was shared.")

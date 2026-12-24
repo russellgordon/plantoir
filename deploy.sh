@@ -3719,13 +3719,11 @@ ask_for_the_plan_credential() {
     IFS= read -rsp "Please choose a password of 8 to 64 letters, digits, spaces or symbols: " password; echo
   done
   PLAN_CRED="${username}:${password}"
-  # Saved now only by Change Password's --password-only; a share saves it
-  # once the plans' address uses it (#833, review L3), so a first share that
-  # fails leaves no Keychain item behind.
+  # Never saved here. A share saves it once the plans' address uses it (#833,
+  # review L3), so a first share that fails leaves no Keychain item behind;
+  # Change Password's --password-only saves it as the last thing it does, so
+  # one that is cancelled changes nothing (#1153).
   PLAN_CRED_TO_SAVE="$PLAN_CRED"
-  if [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
-    save_the_plan_credential
-  fi
 }
 
 save_the_plan_credential() {
@@ -6115,8 +6113,8 @@ if [[ "$PLANS_MODE" == "true" ]]; then
     if [[ "$PLAN_CANCELLED" == "true" ]]; then _plan_opts+=(--cancelled); fi
     if [[ "$PLAN_DO_NOT_WAIT" == "true" ]]; then _plan_opts+=(--do-not-wait); fi
   elif [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
-    # The new password is saved in the Keychain already; share_plan.py only
-    # notes in the year's marker that it waits for a share (#833).
+    # share_plan.py only notes in the year's marker that the new password
+    # waits for a share (#833); the password itself is saved after that.
     _plan_opts+=(--new-password-waiting)
   elif [[ "$PLAN_SHARE_PROTECTED" == "true" ]]; then
     _plan_opts+=(--protect)
@@ -6127,6 +6125,47 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_KEYS_OPENLY" == "true" ]]; then _plan_opts+=(--send-answer-keys-openly); fi
   if [[ "$NON_INTERACTIVE" == "true" ]]; then _plan_opts+=(--non-interactive); fi
   _share_rc=0
+  _plan_before="${PLAN_MARKER_HOST%.json}.before"
+  # From here a Cancel of a Stop Sharing or a Change Password may have
+  # something to put back, and before it never has: the app goes by this line
+  # (stopPutsBack.steps.handedOver, #1153).
+  if [[ "$PLAN_STOP" == "true" || "$PLAN_PASSWORD_ONLY" == "true" ]]; then
+    echo "PLANTOIR_PLAN_STEP: ${COURSE_CODE// /+} handedOver"
+  fi
+  if [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
+    # The marker first, then the Keychain, then the record that would take the
+    # marker back. What share_plan.py says of the saved password is kept until
+    # it is true. Neither ^C nor a stop is heard between the last two.
+    _noted="$(docker exec -e PLAN_COURSE="${COURSE_CODE}" "$CONTAINER_NAME" \
+      sh -lc 'python3 /opt/scripts/share_plan.py --host-os mac --course "$PLAN_COURSE" "$@"' \
+      share_plan "${_plan_opts[@]}")" || _share_rc=$?
+    if [[ "$_share_rc" -ne 0 ]]; then
+      if [[ -n "$_noted" ]]; then printf '%s\n' "$_noted" | grep -v '^PLANTOIR_PLAN_PASSWORD_SAVED:' || true; fi
+      exit "$_share_rc"
+    fi
+    trap '' INT TERM HUP
+    if ! set_plan_credential_keychain "$PLAN_CRED_TO_SAVE"; then
+      docker exec -e PLAN_COURSE="${COURSE_CODE}" "$CONTAINER_NAME" \
+        sh -lc 'python3 /opt/scripts/share_plan.py --host-os mac --course "$PLAN_COURSE" "$@"' \
+        share_plan --year "$PLAN_YEAR" --new-password-not-saved || true
+      exit 1
+    fi
+    PLAN_CRED_TO_SAVE=""
+    if [[ -f "${_plan_before}-kept" ]]; then
+      mv -f "${_plan_before}-kept" "$_plan_before"
+    elif grep -q '"phase": "asking"' "$_plan_before" 2>/dev/null; then
+      rm -f "$_plan_before"
+    fi
+    echo "✅ Saved the username and password for these unit plans in the macOS Keychain."
+    if [[ -n "$_noted" ]]; then printf '%s\n' "$_noted"; fi
+    exit 0
+  fi
+  # A Stop Sharing the putting back finishes (#1153) leaves the Keychain as
+  # any other Stop Sharing does.
+  _stop_to_finish="false"
+  if [[ "$PLAN_PUT_BACK" == "true" ]] && grep -q '"phase": "stopping"' "$_plan_before" 2>/dev/null; then
+    _stop_to_finish="true"
+  fi
   # The year's marker as it is before the share, to tell a share that was put
   # back from one that got as far as the address (#992).
   _marker_before="$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)"
@@ -6144,7 +6183,7 @@ if [[ "$PLANS_MODE" == "true" ]]; then
     if [[ "$PLAN_REMOVE_PASSWORD" == "true" && "$PLAN_STOP" != "true" ]]; then
       delete_plan_credential_keychain
     fi
-    if [[ "$PLAN_STOP" == "true" ]]; then
+    if [[ "$PLAN_STOP" == "true" || "$_stop_to_finish" == "true" ]]; then
       _still_shared="false"
       # Exactly plans-<year>.json: a marker a reference copy moved aside
       # (plans-<year>.previous-<moment>.json) is not a year still shared.
