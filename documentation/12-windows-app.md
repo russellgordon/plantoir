@@ -19379,3 +19379,32 @@ Section Settings"). What differs here:
   `CourseConfiguration.NameShown`, which the end of an edit writes too.
 
 **A step with no course (#1127)** that removes course folders (`removeTree` of `courses/<name>`) holds every one of them as a whole course, all or none: `UndoStepLease.Of` answers a list, and `UndoHeldLeases` takes it in one fixed order and lets each go once, in the move and in recovery alike. Its Undo locks every reference course it brings back before the leases go (`ReferenceCourseUpkeep.LockCoursesBroughtBack`).
+
+## A course folder that cannot be opened (#870, the mac's)
+
+The build stops and says which folder (docs 05, "A folder that cannot be opened
+stops the build"); the words are `shared-rules.json` → `folderNotOpened`. What
+Windows does with it, all from `CourseFolderNotOpened` (Core):
+
+- **One reader.** `BuildMachineLines.Record` reads the marker, writes the trail
+  line (never the folder's name) and hands the folder back; `ScriptRunner`,
+  plantoir-mcp's `OutputCapture` and, through it, `LaunchOutcome` keep it.
+- **The dialog** (`CourseFolderNotOpenedDialog`) waits for the window's one
+  dialog slot on the holding popup's `Closed` event (`DialogGate.WhenFreeAsync`).
+  A deploy's folder waits in the section's `SectionDeployRun`, so a teacher who
+  left the section still gets it and one window of two says it; a preview's is
+  read from the page's own runner.
+- **An assistant's rebuild** is a `--build-only` run, which prints a deploy's
+  words. `AssistWorkspace` knows what it asked for, so the answer is
+  `ForAPreview()` and the progress goes through `InAPreviewsWords`: an assistant
+  that reads "Then deploy again." may tell the teacher to deploy. The swap
+  matches on plain letters only.
+- **A deploy set for later.** The wrapper copies the marker's line, whole, as
+  the FIFTH line of the record it was about to write. Rejected: having the app
+  add it afterwards, because the watcher may already have shown the record, and
+  reading the JSON in the wrapper, because no JSON is read in shell.
+- **plantoir-mcp reads a launcher's output as UTF-8.** It named no encoding, so
+  a folder called "Médias" could reach the teacher garbled.
+
+Tests: `CourseFolderNotOpenedTests`, `ScheduledWrapperRunTests`,
+`BuildMachineLinesTests`, `CourseFolderNotOpenedUiTests`.

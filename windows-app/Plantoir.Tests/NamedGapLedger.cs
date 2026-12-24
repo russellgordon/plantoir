@@ -591,7 +591,6 @@ internal static class NamedGapLedger
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
-    private const string Reason870 = "a course's folder that could not be opened, said in a sheet and on the trail, is #870's Windows half; the build already stops and prints why";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -646,7 +645,6 @@ internal static class NamedGapLedger
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
-        Owed(ActivityTrailEvents, 870, V200, Reason870, "folder could not be opened for a build"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences

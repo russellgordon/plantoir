@@ -79,12 +79,17 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
         if os.name == "nt":
             # A mode does not stop a listing there; a rule against listing does.
             account = os.environ["USERNAME"]
-            subprocess.run(["icacls", str(folder), "/deny", f"{account}:(RD)"], check=True, capture_output=True)
-            self.addCleanup(subprocess.run, ["icacls", str(folder), "/remove:d", account],
-                            check=True, capture_output=True)
+            self.icacls(folder, "/deny", f"{account}:(RD)")
+            self.addCleanup(self.icacls, folder, "/remove:d", account)
             return
         folder.chmod(0)
         self.addCleanup(folder.chmod, 0o755)
+
+    def icacls(self, folder: Path, *rule: str) -> None:
+        """Changes who may list a folder on Windows; a refusal is failed with icacls's own words."""
+        ran = subprocess.run(["icacls", str(folder), *rule], capture_output=True, text=True, errors="replace")
+        if ran.returncode != 0:
+            self.fail(f"icacls {' '.join(rule)} exited {ran.returncode}: {(ran.stdout + ran.stderr).strip()}")
 
     def build(self, build_only=True, host_os="mac"):
         """What was printed, and how the build ended: its exit status, or

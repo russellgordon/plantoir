@@ -177,13 +177,15 @@ opened without them.
   `--build-only` run too, so the app that started it says the preview's words.
 - **A deploy set for later names the folder** in the notification and in the
   section's window: the run reads the marker in its own log and keeps the
-  folder as a third line of its record (`folderNotOpened.scheduled`).
+  folder as a third line of its record (`folderNotOpened.scheduled`). On
+  Windows the wrapper copies the marker's own line into the record as its fifth
+  (docs 12, "A course folder that cannot be opened").
 - **A site built earlier is not a way round it**: a folder that cannot be listed
   counts as changed (`buildFreshness.reuseTheLastBuild`), so the deploy builds,
   and stops here.
 
 Contract: `shared-rules.json` → `folderNotOpened`. Tests:
-`scripts/test_folder_not_opened.py`, `CourseFolderNotOpenedTests` on the Mac.
+`scripts/test_folder_not_opened.py`, and `CourseFolderNotOpenedTests` on each platform.
 
 <a name="how-i-teach"></a>
 

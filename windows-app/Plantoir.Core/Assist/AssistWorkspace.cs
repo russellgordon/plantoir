@@ -1814,6 +1814,11 @@ public sealed partial class AssistWorkspace
                     AppendingFindings(course, section, ran,
                         MultiDestinationDeployRunner.RefusalAnswer(course.Code, section.ToString(), buildRefusal).Message),
                     null);
+            // A folder of the course that could not be opened (#870): title,
+            // reason and advice, in place of all of the sentence below.
+            if (!ran.Succeeded && ran.FolderNotOpened is { } folder)
+                return new AssistResult(false,
+                    AppendingFindings(course, section, ran, folder.Answer(course.Code, section.ToString())), null);
             if (!ran.Succeeded)
                 return new AssistResult(false,
                     // What the build said about the folders belongs HERE most of
@@ -2007,7 +2012,10 @@ public sealed partial class AssistWorkspace
                     "Look it over in Plantoir, and deploy it there when you're happy."), null)
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
-                    "Nothing was changed. " + PreviewDidNotBuildHere(course, section, build)), null);
+                    // A folder that could not be opened says exactly the ruled
+                    // words (#870): nothing goes in front of its title.
+                    (build.FolderNotOpened is null ? "Nothing was changed. " : "")
+                    + PreviewDidNotBuildHere(course, section, build)), null);
     }
 
     /// <summary>
@@ -2034,7 +2042,8 @@ public sealed partial class AssistWorkspace
             build = await _launcher.Run("preview",
                 PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true,
                                                   reportFile: report.FilePath),
-                _folder, progress, cancellation);
+                // #870: this run prints a deploy's words for a folder it cannot open.
+                _folder, CourseFolderNotOpened.InAPreviewsWords(progress), cancellation);
         }
         catch
         {
@@ -2559,13 +2568,18 @@ public sealed partial class AssistWorkspace
     /// <para>Never <c>wording.whereTheOutputIs</c> and never the raw log:
     /// this is said to a caller that has no window, and a log handed to a
     /// model gets restated line by line in its reply. The mac says the same
-    /// two sentences (#481, its <c>AssistSiteWork</c>). Accepted, as on the
-    /// mac: <c>Explanation</c> can lift a sentence written for a deploy ("…
-    /// then deploy again") into a preview build's answer.</para>
+    /// two sentences (#481, its <c>AssistSiteWork</c>).</para>
+    ///
+    /// <para>A folder of the course that could not be opened (#870) is asked
+    /// for first, and always said in a PREVIEW's words, whatever the build's
+    /// line was for: a rebuild is a <c>--build-only</c> run, which prints a
+    /// deploy's. Accepted, as on the mac, for the other reasons only:
+    /// <c>Explanation</c> can lift a sentence written for a deploy.</para>
     /// </remarks>
     private static string PreviewDidNotBuildHere(Course course, int section, LaunchOutcome build)
     {
         string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (build.FolderNotOpened is { } folder) return folder.ForAPreview().Answer(course.Code, number);
         return FailureExplainer.Explanation(build.Message) is { } reason
             ? AssistWording.PreviewDidNotBuildBecause(course.Code, number, reason)
             : AssistWording.PreviewDidNotBuildForACallerWithNoWindow(course.Code, number);
@@ -6365,8 +6379,11 @@ public readonly record struct LaunchOutcome(
     LinksChecklistMarker? LinksChecklist = null,
     string? PreflightChangesLine = null,
     IReadOnlyList<string>? HeldStepTrailLines = null,
-    IReadOnlyList<string>? DeployReplacedLines = null)
+    IReadOnlyList<string>? DeployReplacedLines = null,
+    CourseFolderNotOpened? FolderNotOpened = null)
 {
+    // FolderNotOpened: the course's folder the run's build could not open
+    // (#870); null when it opened every one, or failed another way.
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over
     // once the run has ended; null when the build printed none.
