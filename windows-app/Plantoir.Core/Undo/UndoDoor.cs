@@ -173,6 +173,12 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
 
     /// <summary>
+    /// <see cref="UndoOutcomeKind.CouldNotRecordTheStep"/> because the disk is
+    /// full (#595): the list keeps every file of a folder a step takes in.
+    /// </summary>
+    internal bool NoRoomInTheList { get; init; }
+
+    /// <summary>
     /// <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/> because the list's
     /// lock was held (#899 Win-36): it covers every course, so the refusal names
     /// none. False for a step of the same course left part way.
@@ -565,7 +571,7 @@ internal sealed partial class UndoDoor
             // As the mac's JournaledWrite.perform(ops:): a step given as its
             // ops is refused before anything changes when the list cannot be
             // written.
-            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep) { NoRoomInTheList = Models.ReferenceImport.TheDiskIsFull(error) };
         }
         begunStep = step;
         return new UndoOutcome(UndoOutcomeKind.Applied, Seq: seq);
@@ -1061,10 +1067,22 @@ internal sealed partial class UndoDoor
                     if (_journal.Blob(name) is null) throw new BlobGoneException();
                 }
             }
-            if (blobs.Count > 0) writer.WriteBlobs(blobs, BlobParallelism);
-            if (blobFiles is not null)
+            try
             {
-                foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
+                if (blobs.Count > 0) writer.WriteBlobs(blobs, BlobParallelism);
+                if (blobFiles is not null)
+                {
+                    foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
+                }
+                _seams?.OnceTheContentIsKept?.Invoke();
+            }
+            catch
+            {
+                // No step: none of the content stored for it is left behind,
+                // which on a full disk would hold the room the teacher is told
+                // to make (#595). No line names it yet.
+                _journal.DeleteUnneededContent(writer);
+                throw;
             }
             long seq = writer.Folded.NextSeq;
             // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).

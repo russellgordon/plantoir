@@ -12214,6 +12214,22 @@ with nothing behind it on the trail. Each early `continue` in
 `ReferenceImporter.importCourses` that appends `.notImported` now calls
 `noteNotImported` first; the reason is the teacher's sentence, the same shape
 #245's claim refusals already wrote, so one event does not carry two formats.
+
+**When the disk fills, the reason says so and what to do** (#595, ruling
+217.4; `referenceCourses.importing.whenTheDiskFills`, `ReferenceImportDiskFullTests`
+on both apps): "ICS3U was not imported. The disk is full. Make some room and
+import the course again." The error is asked, never its words (`FullDisk` here,
+`ReferenceImport.TheDiskIsFull` on Windows), and three places used to lose the
+system's number before the importer could ask: the copier's own error, the claim
+of the hidden folder, and the Undo list, which answered only "could not record
+the step". The last matters most where a disk cannot share a file's space (NTFS,
+Mac OS Extended): the list keeps every file of a course it takes in, so an
+import needs room for the course TWICE, and the disk is as likely to fill then
+as during the copy. A begin that fails while storing content now deletes what it
+stored in the same hold (`deleteUnneededContent`): until then it stayed until the
+next step was made, holding the room the teacher had just been told to make.
+Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
+would have changed what every other action says.
 Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
 `testAFolderAlreadyThereLeavesALineOnTheTrail`.
 

@@ -510,11 +510,12 @@ nonisolated enum JournaledWrite {
     /// ops out from the files' before and after.
     ///
     /// A list that cannot be written refuses the step before anything
-    /// changes.
+    /// changes; `whenItCannotBegin` is given the error.
     static func perform(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        whenItCannotBegin: (Error) -> Void = { _ in }
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
         for op in draft.allOps where op.knownKind != .recompute {
@@ -552,6 +553,7 @@ nonisolated enum JournaledWrite {
             if UndoTrailHook.listWasHeldByAnotherChange(error) {
                 return .theListIsBusy
             }
+            whenItCannotBegin(error)
             return .couldNotRecordTheStep
         }
         if UndoKillPoints.stopsHere(.afterBegin) {
@@ -741,11 +743,19 @@ nonisolated enum JournaledWrite {
             if let waiting = UndoRecovery.deadStepThatKeepsAFileTrue(writer, course: draft.course) {
                 throw UndoJournalError.notTheNewestStep(waiting)
             }
-            for blob in draft.blobs {
-                try writer.writeBlob(blob)
-            }
-            for blobFile in draft.blobFiles {
-                try writer.writeBlob(copying: blobFile)
+            do {
+                for blob in draft.blobs {
+                    try writer.writeBlob(blob)
+                }
+                for blobFile in draft.blobFiles {
+                    try writer.writeBlob(copying: blobFile)
+                }
+            } catch {
+                // No step: none of the content stored for it is left behind,
+                // which on a full disk would hold the room the teacher is
+                // told to make (#595). No line names it yet.
+                UndoPruning.deleteUnneededContent(writer)
+                throw error
             }
             let seq: Int = writer.fold.highestSeq + 1
             let madeAt: Date = journal.now()

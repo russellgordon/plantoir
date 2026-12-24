@@ -394,6 +394,24 @@ internal sealed class UndoJournal
     }
 
     /// <summary>
+    /// Deletes the content no step on the list needs: what a begin that failed
+    /// had stored (#595; the mac's <c>deleteUnneededContent</c>). Only inside
+    /// the list's lock, after recovery, and never failing the caller, whose own
+    /// error is the one that is said.
+    /// </summary>
+    internal void DeleteUnneededContent(UndoJournalWriter writer)
+    {
+        try
+        {
+            foreach (string blob in Deletable(writer.Reading()).Blobs) TryDelete(BlobPath(blob));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The next prune deletes it.
+        }
+    }
+
+    /// <summary>
     /// A step closed <c>unsettled</c> leaves nothing of the journal's in a
     /// course (<c>rule.recovery</c>, <c>undoJournal.stagedFiles</c>, #899 W2b):
     /// its staged files go now when its folder can be reached. A folder

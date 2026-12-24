@@ -203,7 +203,19 @@ nonisolated final class JournaledStep: Sendable {
     /// no disk is read under it.
     private let planned: Mutex<Planned> = Mutex(Planned())
 
+    /// Whether the disk was full when the list was asked to take this step
+    /// (`theListHadNoRoom`).
+    private let noRoomInTheList: Mutex<Bool> = Mutex(false)
+
     // MARK: - Computed properties
+
+    /// Why `make()` threw `couldNotRecordTheStep`, when it was a full disk
+    /// (#595): the list keeps the files of a folder it takes in.
+    var theListHadNoRoom: Bool {
+        return noRoomInTheList.withLock { (hadNoRoom: inout Bool) -> Bool in
+            return hadNoRoom
+        }
+    }
 
     /// Whether nothing has been planned.
     var isEmpty: Bool {
@@ -1401,7 +1413,15 @@ nonisolated final class JournaledStep: Sendable {
         defer {
             JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: plan.places)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(
+            ops: draft, in: journal, places: plan.places,
+            whenItCannotBegin: { problem in
+                let diskIsFull: Bool = FullDisk.isTheReason(for: problem)
+                noRoomInTheList.withLock { (hadNoRoom: inout Bool) in
+                    hadNoRoom = diskIsFull
+                }
+            }
+        )
         switch outcome {
         case .applied, .appliedOverAnotherChange, .changedNothing:
             return
