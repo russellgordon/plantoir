@@ -87,7 +87,7 @@ public static class ReferenceReplaceWording
         $"The backup that was made is in Backups in the sidebar as {folder}, without those files. " +
         $"Keep {course} and choose another school year for the new one, or delete that backup if you do not need it.";
 
-    /// <summary><c>couldNotReplace</c>: for any cause but an open file.</summary>
+    /// <summary><c>couldNotReplace</c>: for any cause but an open file or an open folder.</summary>
     public static string CouldNotReplace(string course) => $"{course} could not be replaced. It is as it was.";
 
     /// <summary><c>fileIsOpen</c>: <paramref name="file"/> is the open file's own name (ruling 209.14).</summary>
@@ -97,6 +97,10 @@ public static class ReferenceReplaceWording
     /// <summary><c>aFileIsOpen</c>: a file is open, and it cannot be told which, or it is a hidden one.</summary>
     public static string AFileIsOpen(string course) =>
         $"{course} was left as it was, because a file in it is open in another program. Close it there, then try again.";
+
+    /// <summary><c>folderIsOpen</c>: no file is open, but a folder is, in File Explorer or a terminal (ruling 213.4).</summary>
+    public static string FolderIsOpen(string course) =>
+        $"{course} was left as it was, because its folder is open in another window or program. Close it there, then try again.";
 
     /// <summary><c>couldNotPutBackYet</c>: the next reading of the folder puts it back.</summary>
     public static string CouldNotPutBackYet(string course) =>
