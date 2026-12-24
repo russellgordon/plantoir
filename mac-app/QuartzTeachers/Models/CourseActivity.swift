@@ -863,6 +863,20 @@ enum CourseActivity {
         return watcher.aDeployIsRunning(forCourse: courseCode)
     }
 
+    /// The same question of ONE section, for Rebuild Preview (#1152, ruling
+    /// 209.19): a deploy of this section by this app, or by another program
+    /// that names it or names none. A sibling's deploy is not one (#835).
+    static func sectionIsBeingDeployed(folderPath: String, courseCode: String, sectionNumber: Int) -> Bool {
+        if sectionPublishIsRunning(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
+            return true
+        }
+        let folder: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        guard let watcher = LeaseWatchers.shared.watcher(forFolder: folder) else {
+            return false
+        }
+        return watcher.aDeployIsRunning(forCourse: courseCode, section: sectionNumber)
+    }
+
     /// The same question asked at a press, with the leases read from disk at
     /// that moment: the backstop for a deploy that began after the control
     /// was drawn.
@@ -1054,6 +1068,11 @@ enum CourseActivity {
         }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
+        }
+        // A deploy by another program (#1152, ruling 209.19): this app's own
+        // is in `busyDescription`.
+        if courseIsBeingDeployed(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceDeployCompleted
         }
         if let revisedElsewhere {
             if revisedElsewhere {

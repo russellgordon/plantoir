@@ -44,6 +44,9 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   Move to Group
   Keep a Copy for Reference…
   ----
+  Rename Group…
+  Remove Group
+  ----
   Back Up Now
   Restore from Backup…
   ----

@@ -247,6 +247,7 @@ final class MainWindowTitleTests: XCTestCase {
             (name: "an archive", selection: .archived(archive.id)),
             (name: "a backup", selection: .backup(backup.id)),
             (name: "All Backups", selection: .allBackups),
+            (name: "a group of reference courses", selection: .referenceGroup("other")),
         ]
         for (name, selection) in selections {
             let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
