@@ -42198,7 +42198,7 @@
       "trailLine": "could not open one of the course's folders, so the website was not built"
     },
     "readingCases": {
-      "caseShape": "output is what the deploy printed. folder is the place read from the marker and name the folder's own name; explained is what FailureExplainer answers, by platform. folder null: the output is not this trouble.",
+      "caseShape": "output is what the deploy printed. folder is the place read from the marker and nameShown the folder's own name; explained is what FailureExplainer answers, by platform: read from the reason's own line, because a console leaves machine lines out. folder null: no whole marker is there; no explained: the output is not this trouble.",
       "cases": [
         {
           "name": "a shared folder",
@@ -42225,6 +42225,14 @@
           "nameShown": "Médias “B”",
           "explained": {
             "mac": "Plantoir could not open the folder “Médias “B””, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again."
+          }
+        },
+        {
+          "name": "the console's text, with the machine line left out",
+          "output": "❌ Plantoir could not open the folder “Labs”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+          "folder": null,
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again."
           }
         },
         {
