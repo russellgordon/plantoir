@@ -40,7 +40,9 @@ Under the row, Plantoir says:
 
 The page is the one named exactly How I Teach, at the top of the course folder, beside the course's other top pages. Capital letters do not matter: a page named how i teach is the same page.
 
-Any other name is an ordinary page. A page named `How I Teach 1` or `How-I-Teach` goes on the website like any other page.
+Any other name is an ordinary page, with one exception. A page named `How I Teach 1` or `How-I-Teach` goes on the website like any other page.
+
+The exception is a copy that Undo kept beside the page. It is named `How I Teach (kept by Undo)`, and a later one has a number after it, as in `How I Teach (kept by Undo) 2`. Plantoir keeps these copies off the website too.
 
 ## What to write
 
@@ -62,7 +64,7 @@ Plantoir keeps the page off every website it makes for the course, at every prev
 
 {{menu:publishPages}} never lists the page.
 
-A page at the top of the course may have a name that begins the same way but is not exactly How I Teach. Plantoir then says that the page will be on the website like any other.
+A page at the top of the course may have a name that begins the same way but is not exactly How I Teach. Plantoir then says that the page will be on the website like any other. It does not say so about a copy kept by Undo, which stays off the website.
 
 To show students something like it, write a page with another name.
 
