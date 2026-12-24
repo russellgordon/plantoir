@@ -415,7 +415,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;
             trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders);
+        // Off the UI thread: it may look at the file refused (ruling 216).
+        EditUndoSaid? toSay = await Task.Run(() => EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders, folder));
         await Refresh();
         return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
     }

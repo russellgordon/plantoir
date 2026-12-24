@@ -205,7 +205,7 @@
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
    "windows": {
-    "label": "Go back a page",
+    "label": "Back",
     "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
    }
   },
@@ -215,7 +215,7 @@
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
    "windows": {
-    "label": "Go forward a page",
+    "label": "Forward",
     "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
    }
   },
@@ -225,7 +225,7 @@
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
    "windows": {
-    "label": "Reload this page",
+    "label": "Reload",
     "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
    }
   },
@@ -657,7 +657,9 @@
     "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle"
    },
    "windows": {
-    "none": "Course settings have no such setting."
+    "label": "How late a scheduled deploy may still run",
+    "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "typeOrPaste": {
@@ -1363,7 +1365,7 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
    "windows": {
-    "label": "Include explanations on Curriculum Coverage page",
+    "label": "Explain the map on the page",
     "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
    }
   },
@@ -1492,7 +1494,7 @@
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
    "windows": {
-    "label": "Short label beside emoji (\u2264 12 characters)",
+    "label": "Short label",
     "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
    }
   },
@@ -2417,7 +2419,7 @@
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
    "windows": {
-    "label": "Cloudflare Account ID",
+    "label": "Account ID",
     "file": "windows-app/Plantoir/Views/DeployingSettingsPane.cs"
    }
   },
@@ -2554,7 +2556,7 @@
     "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift"
    },
    "windows": {
-    "label": "Save and Continue",
+    "label": "Continue",
     "file": "windows-app/Plantoir/Views/TaskProgressView.xaml.cs"
    }
   },
@@ -3161,7 +3163,7 @@
    }
   },
   "allBackupsDeleteBackupButton": {
-   "label": "Delete Backup",
+   "label": "Delete 1 Backup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
@@ -3624,7 +3626,7 @@
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
    "windows": {
-    "label": "Could not save report",
+    "label": "The report could not be saved",
     "file": "windows-app/Plantoir/MainWindow.xaml.cs"
    }
   },

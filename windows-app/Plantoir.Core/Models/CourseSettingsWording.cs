@@ -23,6 +23,19 @@ public static class CourseSettingsWording
     /// </summary>
     public const string DeployFolderGone = "Select a new folder to make it possible to deploy your site.";
 
+    // ---- How late a scheduled deploy may still run (#1172) -------------------
+    // shared-rules.json -> scheduledDeployCancellation.wording, pinned by
+    // ScheduledDeployLatenessSettingTests.
+
+    public const string MayRunLateTitle = "How late a scheduled deploy may still run";
+    public const string MayRunLateCaption =
+        "A deploy set to happen on its own runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
+        "it runs the deploy the next time this computer wakes instead. This setting identifies how long after your chosen time " +
+        "the deploy is still worth doing. If your computer wakes after this time, Plantoir will cancel the scheduled deploy.";
+
+    /// <summary>What one of <see cref="CourseConfiguration.OfferedMayRunLateDays"/> is called: "1 week" for 7.</summary>
+    public static string MayRunLateChoice(int days) => Plantoir.Core.Assist.ScheduledDeploy.WindowInWords(days);
+
     // ---- Section settings and their previews (#986) --------------------------
 
     public const string SectionSettingsHeader = "Section Settings";
