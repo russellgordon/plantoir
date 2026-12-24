@@ -76,7 +76,7 @@ public static class ReferenceCopier
     }
 
     /// <summary>
-    /// Keeps a copy in the place of the course in <paramref name="replacing"/>,
+    /// Keeps a copy in the place of the course <paramref name="answer"/> names,
     /// once the teacher chose Replace (#826, #1002): made first under that
     /// course's staging name, then put in its place by
     /// <see cref="ReferenceReplacer.Replace"/>, as one Undo step. The shelf
@@ -84,14 +84,15 @@ public static class ReferenceCopier
     /// question was about, or nothing is made. Throws <see cref="NotMade"/>.
     /// Run it OFF the UI thread.
     /// </summary>
-    public static Made KeepACopyReplacing(Course course, string replacing, int? schoolYear, string coursesDirectory,
+    public static Made KeepACopyReplacing(Course course, ReferenceReplacer.Answer.Replace answer, int? schoolYear, string coursesDirectory,
         IReadOnlyCollection<ReferenceCourse.Shelved> shelved, ReferenceReplacer.World world,
         IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default)
     {
         string shownFrom = ReferenceCourse.ShownCode(course);
+        string replacing = answer.FolderName;
         try
         {
-            if (ReferenceCourse.CourseInTheWay(shownFrom, ReferenceShelf.Place.ForYear(schoolYear), shelved)?.FolderName != replacing)
+            if (!ReferenceReplacer.IsStillInTheWay(answer, ReferenceCourse.CourseInTheWay(shownFrom, ReferenceShelf.Place.ForYear(schoolYear), shelved)?.FolderName, coursesDirectory))
                 throw new NotMade(ReferenceReplaceWording.NotTheCourseInTheWay(replacing));
             var claim = ReferenceStaging.TryClaim(coursesDirectory, replacing, ReferenceReplaceWording.AlreadyBeingReplaced(replacing));
             if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw new NotMade(claim.Reason ?? "");

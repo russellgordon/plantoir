@@ -876,7 +876,7 @@ public sealed class ReferenceShelfTests : IDisposable
             Directory.CreateDirectory(Path.Combine(live, "section1"));
             File.WriteAllText(Path.Combine(live, "course_config.json"), "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"num_sections\": 1}");
             File.WriteAllText(Path.Combine(live, "section1", "index.md"), "# This year\n");
-            ReferenceCopier.KeepACopyReplacing(CourseAt(live), "ICS3U-2025", 2025, courses, TheOneInTheWay, AReplace(list));
+            ReferenceCopier.KeepACopyReplacing(CourseAt(live), new ReferenceReplacer.Answer.Replace("ICS3U-2025"), 2025, courses, TheOneInTheWay, AReplace(list));
             Assert.Equal("# This year\n", File.ReadAllText(Path.Combine(courses, "ICS3U-2025", "section1", "index.md")));
             return Task.CompletedTask;
         },

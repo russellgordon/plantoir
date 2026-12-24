@@ -43,12 +43,19 @@ public static class ReferenceReplacer
         /// <summary>It arrives beside the one already there, as "ICS3U 2".</summary>
         public sealed record KeepBoth : Answer;
 
-        /// <summary>It takes the place of the course in that folder.</summary>
-        public sealed record Replace(string FolderName) : Answer;
+        /// <summary>It takes the place of the course in that folder, and of that very folder when <paramref name="Folder"/> is known.</summary>
+        public sealed record Replace(string FolderName, VeryFolder? Folder = null) : Answer;
     }
 
+    /// <summary>
+    /// Which folder a folder IS: its volume's serial number and its own file ID
+    /// there. A course another window puts in its place has the same name and
+    /// another ID.
+    /// </summary>
+    public sealed record VeryFolder(uint Volume, ulong FileId);
+
     /// <summary>The question a door asks before anything is made, and the folder of the course it is about.</summary>
-    public sealed record NameIsTaken(string FolderName, FactsQuestion Question);
+    public sealed record NameIsTaken(string FolderName, FactsQuestion Question, VeryFolder? Folder = null);
 
     /// <summary>A replace that did not happen: its message is the sentence the teacher reads, <see cref="WordingKey"/> its key in the contract.</summary>
     public sealed class NotReplaced(string wordingKey, string course, string sentence) : Exception(sentence)
@@ -132,6 +139,65 @@ public static class ReferenceReplacer
     }
 
     /// <summary>
+    /// The shelf as the folder holds it NOW, whatever a window last listed:
+    /// what the three doors ask about, and act on, when their own button is
+    /// pressed (<c>replacing.question.rule</c>). Another window, or File
+    /// Explorer, may have added or removed a course since.
+    /// </summary>
+    public static List<ReferenceCourse.Shelved> ShelvedOnDisk(string coursesDirectory, DateOnly today)
+    {
+        var there = new List<Course>();
+        foreach (string name in FolderNamesOnDisk(coursesDirectory))
+        {
+            if (CourseOnTheShelf(name, coursesDirectory) is { } course) there.Add(course);
+        }
+        return ReferenceCourse.Shelf(there, today, ReferenceShelfStore.Read(coursesDirectory).Arrangement);
+    }
+
+    /// <summary>The names inside <c>courses</c> that a new course folder cannot take, hidden ones left out.</summary>
+    public static List<string> FolderNamesOnDisk(string coursesDirectory)
+    {
+        var names = new List<string>();
+        try
+        {
+            foreach (string path in Directory.EnumerateFileSystemEntries(coursesDirectory))
+            {
+                string name = Path.GetFileName(path);
+                if (!name.StartsWith('.')) names.Add(name);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>Which folder is at <paramref name="folder"/> now, or null when none is or it cannot be said.</summary>
+    internal static VeryFolder? VeryFolderAt(string folder) =>
+        UndoFileIdentity.OfPlace(folder) is { } identity ? new VeryFolder(identity.Volume, identity.Index) : null;
+
+    /// <summary>
+    /// Whether the course the teacher answered Replace about is still the one
+    /// in the way (<c>replacing.twoAtOnce</c>): not gone, renamed, moved to
+    /// another group, or replaced by another window since. When it is not,
+    /// nothing is made, and the sentence is <c>notTheCourseInTheWay</c>.
+    /// </summary>
+    internal static bool IsStillInTheWay(Answer.Replace answer, string? inTheWayNow, string coursesDirectory)
+    {
+        if (inTheWayNow != answer.FolderName) return false;
+        return answer.Folder is null || VeryFolderAt(Path.Combine(coursesDirectory, answer.FolderName)) == answer.Folder;
+    }
+
+    /// <summary>
+    /// Why a window that was answered Replace cannot go ahead, or null: asked
+    /// BEFORE anything is made, so the teacher is still in that window.
+    /// <paramref name="inTheWayNow"/> is what that window would ask about now.
+    /// </summary>
+    public static string? RefusalAtThePress(Answer.Replace answer, ReferenceCourse.TakenName? inTheWayNow, string coursesDirectory, World world) =>
+        IsStillInTheWay(answer, inTheWayNow?.FolderName, coursesDirectory)
+            ? Refusal(answer.FolderName, coursesDirectory, world)?.Message
+            : ReferenceReplaceWording.NotTheCourseInTheWay(answer.FolderName);
+
+    /// <summary>
     /// Why that course cannot be replaced right now, or null: for a door to
     /// ask BEFORE the new course is made. The act asks it all again.
     /// </summary>
@@ -185,15 +251,6 @@ public static class ReferenceReplacer
     // ---- Functions: the question ---------------------------------------------------
 
     /// <summary>
-    /// The shelf as a door reads it when its button is pressed: without a
-    /// course the window still lists but that is no longer on disk, or no
-    /// longer kept for reference. It has no name to take, so nothing is asked
-    /// about it and the new course simply arrives.
-    /// </summary>
-    public static List<ReferenceCourse.Shelved> StillOnTheShelf(IEnumerable<ReferenceCourse.Shelved> shelf, string coursesDirectory) =>
-        shelf.Where(one => CourseOnTheShelf(one.FolderName, coursesDirectory) is not null).ToList();
-
-    /// <summary>
     /// The question about a course whose name one being brought in would take
     /// (<c>replacing.question</c>). Asked whatever that course is doing: only
     /// Replace is refused while it is in use (<see cref="Refusal(string, string, World)"/>),
@@ -204,10 +261,11 @@ public static class ReferenceReplacer
     public static NameIsTaken? QuestionAbout(ReferenceCourse.TakenName taken, string coursesDirectory)
     {
         if (CourseOnTheShelf(taken.FolderName, coursesDirectory) is not { } there) return null;
+        VeryFolder? folder = VeryFolderAt(there.DirectoryPath);
         int pages = Compare(null, there.DirectoryPath, taken.FolderName, []) is BackupCheck.HoldsTheCourse holds ? holds.Pages : 0;
         return new NameIsTaken(taken.FolderName, ReferenceReplaceWording.Question(
             ReferenceCourse.ShownCode(there), GroupLabelOf(there, coursesDirectory), there.SectionNumbers.Count, pages,
-            DayItWasMade(there.DirectoryPath), taken.FolderName, taken.KeepBothAdds));
+            DayItWasMade(there.DirectoryPath), taken.FolderName, taken.KeepBothAdds), folder);
     }
 
     /// <summary>The day a folder was made, long style, or null when it cannot be read: Windows then answers 1601.</summary>

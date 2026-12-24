@@ -101,7 +101,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
                 {
                     int? number = answer is ReferenceReplacer.Answer.KeepBoth ? ReferenceCourse.CopyNumberForAnArrival("ICS3U", 2025, shelf) : null;
                     return (answer is ReferenceReplacer.Answer.Replace replace
-                        ? ReferenceCopier.KeepACopyReplacing(CourseAt(Live), replace.FolderName, 2025, Courses, shelf, World(list), null, stop)
+                        ? ReferenceCopier.KeepACopyReplacing(CourseAt(Live), replace, 2025, Courses, shelf, World(list), null, stop)
                         : ReferenceCopier.KeepACopy(CourseAt(Live), ReferenceCourse.ProposedFolderName("ICS3U", 2025, existing), 2025, Courses, null, stop, list, copyNumber: number),
                         null, null);
                 }
@@ -228,13 +228,28 @@ public sealed class ReferenceNameTakenTests : IDisposable
     public void ACourseNoLongerThereIsNotAskedAbout()
     {
         var taken = new ReferenceCourse.TakenName(Old, "ICS3U 2");
-        Assert.Equal(new[] { TheOldOne }, ReferenceReplacer.StillOnTheShelf([TheOldOne], Courses));
+        Assert.Equal(new[] { TheOldOne }, OnDisk());
         ReferenceLock.Clear(OldPlace);
         WriteCourse(OldPlace, "# Old\n", "");
-        Assert.Empty(ReferenceReplacer.StillOnTheShelf([TheOldOne], Courses));
+        Assert.Empty(OnDisk());
         Directory.Delete(OldPlace, recursive: true);
-        Assert.Empty(ReferenceReplacer.StillOnTheShelf([TheOldOne], Courses));
+        Assert.Empty(OnDisk());
         Assert.Null(ReferenceReplacer.QuestionAbout(taken, Courses));
+    }
+
+    private List<ReferenceCourse.Shelved> OnDisk() => ReferenceReplacer.ShelvedOnDisk(Courses, new DateOnly(2026, 9, 20));
+
+    /// <summary>A course another window put on the shelf since this one was drawn is asked about, and its folder name is taken.</summary>
+    [Fact]
+    public void ACourseThatArrivedSinceIsAskedAbout()
+    {
+        const string arrived = "ICS4U-2025";
+        Assert.DoesNotContain(arrived, ReferenceReplacer.FolderNamesOnDisk(Courses));
+        WriteCourse(Path.Combine(Courses, arrived), "# New\n", ", \"kept_for_reference\": true, \"reference_school_year\": 2025");
+
+        Assert.Equal(new[] { Old, arrived }, OnDisk().Select(one => one.FolderName));
+        Assert.Contains(arrived, ReferenceReplacer.FolderNamesOnDisk(Courses));
+        Assert.DoesNotContain(".internal", ReferenceReplacer.FolderNamesOnDisk(Courses));
     }
 
     // ---- Functions: the answers, at each door --------------------------------------
@@ -328,6 +343,48 @@ public sealed class ReferenceNameTakenTests : IDisposable
         AssertNothingChanged(door, ReplaceIt, [new ReferenceCourse.Shelved("ICS3U", 2025, "ICS3U-other")], Said("notTheCourseInTheWay", ("folder", Old)));
     }
 
+    /// <summary>
+    /// "That very folder": another course put at the same place, under the same
+    /// name, while the question was up is not the one it was about. Known by
+    /// the folder's own file ID, never by its name or its dates.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Doors))]
+    public void AnotherCourseUnderTheSameNameIsNotReplaced(string door)
+    {
+        var taken = new ReferenceCourse.TakenName(Old, "ICS3U 2");
+        ReferenceReplacer.NameIsTaken asked = ReferenceReplacer.QuestionAbout(taken, Courses)!;
+        Assert.NotNull(asked.Folder);
+        var answer = new ReferenceReplacer.Answer.Replace(asked.FolderName, asked.Folder);
+        Assert.Null(ReferenceReplacer.RefusalAtThePress(answer, taken, Courses, World(List())));
+
+        DateTime made = Directory.GetCreationTimeUtc(OldPlace);
+        ReferenceLock.Clear(OldPlace);
+        Directory.Move(OldPlace, Path.Combine(_root, "moved-away"));
+        WriteCourse(OldPlace, "# Another\n", ", \"kept_for_reference\": true, \"reference_school_year\": 2025");
+        Directory.SetCreationTimeUtc(OldPlace, made);
+        ReferenceLock.Lock(OldPlace);
+
+        string sentence = Said("notTheCourseInTheWay", ("folder", Old));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, taken, Courses, World(List())));
+        AssertNothingChanged(door, answer, [TheOldOne], sentence);
+    }
+
+    /// <summary>Gone, renamed or moved to another group: said by the window that asked, before anything is made, and never as "only a course kept for reference".</summary>
+    [Fact]
+    public void AtThePressACourseThatIsNotInTheWayIsSaidSo()
+    {
+        ReferenceReplacer.World world = World(List());
+        string sentence = Said("notTheCourseInTheWay", ("folder", Old));
+        var answer = (ReferenceReplacer.Answer.Replace)ReplaceIt;
+        Assert.Null(ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, null, Courses, world));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName("ICS3U-other", "ICS3U 2"), Courses, world));
+        _obsidianHoldsIt = true;
+        Assert.Equal(Said("openInObsidian", ("course", "ICS3U")),
+            ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
+    }
+
     /// <summary>While another replace, or an import, holds its name.</summary>
     [Theory]
     [InlineData(KeepACopy)]
@@ -369,13 +426,19 @@ public sealed class ReferenceNameTakenTests : IDisposable
     public void EachDoorAsksTheOneQuestionAndHandsTheAnswerOn()
     {
         string shelf = View("SidebarPane.Reference.cs");
-        Assert.Contains("ContentDialogResult.Primary => new ReferenceReplacer.Answer.Replace(taken.FolderName),", shelf);
+        Assert.Contains("ContentDialogResult.Primary => new ReferenceReplacer.Answer.Replace(taken.FolderName, taken.Folder),", shelf);
         Assert.Contains("ContentDialogResult.Secondary => new ReferenceReplacer.Answer.KeepBoth(),", shelf);
         Assert.Equal(2, shelf.Split("answer = await AskAboutTheTakenName(question);").Length - 1);   // Keep a Copy, Import
-        Assert.Contains("ReferenceCopier.KeepACopyReplacing(course, replace.FolderName, year, coursesDirectory, shelf, world, progress)", shelf);
+        Assert.Contains("ReferenceCopier.KeepACopyReplacing(course, replace, year, coursesDirectory, shelf, world, progress)", shelf);
         Assert.Contains("new ReferenceImport.Request(r.Course, ChosenYear(r.Year), answer)", shelf);
         Assert.Contains("ReferenceReplaceWording.ReplacedNote(replaced.ShownCode, replaced.Group, replaced.FolderName)", shelf);
         Assert.Contains("wizard.GoOnWith(await AskAboutTheTakenName(taken));", View("SidebarPane.xaml.cs"));
-        Assert.Contains("CourseFolderNamesHere, ShelvedHere, group,\n                answer, SidebarPane.ReplaceWorld());", View("NewCourseDialog.cs"));
+        string wizard = View("NewCourseDialog.cs");
+        Assert.Contains("ReferenceReplacer.FolderNamesOnDisk(Workspace.CoursesDirectory(workspacePath)), ShelvedHere, group,\n                answer, SidebarPane.ReplaceWorld());", wizard);
+        // Replace is asked again at each press, before anything is made, of the shelf as the disk holds it.
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world)", wizard);
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world)", shelf);
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world)", shelf);
+        Assert.Contains("ShelfAtThePress() => ReferenceReplacer.ShelvedOnDisk(Workspace.CoursesDirectory(), Today);", shelf);
     }
 }

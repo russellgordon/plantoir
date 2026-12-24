@@ -27,14 +27,16 @@ WRITTEN, NOT BUILT: no machine. Started 2026-12-24 03:25, hard stop 06:45. From 
 - Keep a Copy for Reference: `SidebarPane.Reference.cs`, `KeepACopy` and `MakeTheCopy`; `ReferenceCopier.KeepACopyReplacing`. The course made is now selected on the shelf.
 - A Replace refused at the press is said in the window that asked, its button live; the sentence goes at the next press or when the year or the group changes.
 
-Not copied from the Mac, on purpose: the "Only a course kept for reference can be replaced" dead end for a course gone from the disk; "Other" in the import's summary for a group the teacher renamed; its button order; and making an ordinary new course after Replace when the course in the way has changed (the contract's `twoAtOnce` says nothing is made).
+Not copied from the Mac, on purpose: its button order. The Mac's three faults this piece did not copy (a dead end for a course gone from the disk, "Other" for a renamed group, an ordinary new course after Replace) are mended there (`1002-e`, b30480479).
+
+At the merge into int/69 (2026-12-24; written, not built): the contract's new words for `question.rule` and `twoAtOnce` were met. The shelf and the folder names are read from the disk at each press; "that very folder" is its volume and file ID, carried in the question and the answer; the window that asked says `notTheCourseInTheWay` before anything is made. Tests: `ACourseThatArrivedSinceIsAskedAbout`, `AnotherCourseUnderTheSameNameIsNotReplaced`, `AtThePressACourseThatIsNotInTheWayIsSaidSo` (`ReferenceNameTakenTests`). Rows 14 to 16 and 20 follow the code, 24 and 25 are new.
 
 ## For the clerk
 
 1. Build `Plantoir.Core`, `Plantoir`, `plantoir-mcp`, `Plantoir.Tests` and `Plantoir.UiTests`.
 2. Classes: `ReferenceNameTakenTests` (new), `ReferenceCreationTests`, `ReferenceReplacerTests`, `ReferenceShelfTests`, `ReferenceCopierTests`, `ReferenceImportTests`, `ReferenceZipSourceTests`, `ReferenceCopyNumberTests`, `ReferenceCourseTests`, `UndoReplacementPairCasesTests`, `RefusedForAnotherChangeTests`, `ContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `BackupOccasionTests`, `UndoHeldByZipTests`, `UndoRemoveCourseStepTests`, `UndoCourseListingTests`, `DateTextTests`, `ConfirmationFolderGuardTests`, `QuestionDialogScanTests`, `DialogTitleScanTests`, `RefusedEntryTests`, `UndoWriterScanTests`, and every `Undo*` class once.
 3. Window tests, `PLANTOIR_UI_TESTS=1`: `ReferenceNameTakenUiTests` (new, three), `ReferenceCourseUiTests`, `NewReferenceCourseUiTests`, `ImportForReferenceUiTests`.
-4. Rows 1 to 23: `vm-tools/guest/826-win-mustfail.json`.
+4. Rows 1 to 25: `vm-tools/guest/826-win-mustfail.json`.
 5. Never seen run: `Directory.Move` and `MoveFileEx` of a folder whose files carry the DENY entries; names outside ASCII in a zip .NET wrote; a zip cut to 300 bytes; the wizard shown again after it has hidden itself.
 6. One picture of the question, by `plantoir-shot.sh` or the Windows equivalent for one window. Nobody has seen it drawn.
 

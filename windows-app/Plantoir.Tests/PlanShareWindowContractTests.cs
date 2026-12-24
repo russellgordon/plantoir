@@ -359,4 +359,16 @@ public sealed class PlanShareWindowContractTests : IDisposable
     [InlineData("PLANTOIR_PLAN_REFUSED: SNC2D somethingNew")]
     [InlineData("Sharing SNC2D's unit plans")]
     public void AnotherLineLeavesNothingOnTheTrail(string line) => Assert.Null(PlanShareReport.From(line));
+
+    /// <summary>The lists' right-click menu leaves out a move that cannot be made, and never dims it (<c>subjectMenus.rule</c>, #1014).</summary>
+    [Fact]
+    public void ARowThatCannotBeMovedHasNoRightClickMenu()
+    {
+        string tables = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PlanShareTablesView.cs")).Replace("\r\n", "\n");
+        int asked = tables.IndexOf("        if (document.Movable)\n        {\n", StringComparison.Ordinal);
+        Assert.True(asked > 0);
+        int menu = tables.IndexOf("row.ContextFlyout = ", StringComparison.Ordinal);
+        Assert.InRange(menu, asked, tables.IndexOf("\n        }\n", asked, StringComparison.Ordinal));
+        Assert.DoesNotContain("IsEnabled = document.Movable", tables);
+    }
 }

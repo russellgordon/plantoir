@@ -7035,14 +7035,17 @@ Replace. It takes the new course already staged and claimed.
   that is refused, the same dialog is shown again with every choice kept. The
   wizard hides itself and `OpenNewCourseWizard` carries the answer back
   (`TakeTheQuestion`, `GoOnWith`). Rejected: a new dialog filled in again.
-- **A course gone from the disk is not in the way** (`StillOnTheShelf`), so
-  nothing is asked about it. The mac says "Only a course kept for reference can
-  be replaced" there, to a teacher who asked to replace nothing.
-- **A Replace whose course is no longer the one in the way makes nothing**, at
-  all three doors (`notTheCourseInTheWay`). The mac's wizard and import then
-  make an ordinary new course; the contract's `twoAtOnce` says nothing is made.
+- **The shelf is read from the disk at each press** (`ShelvedOnDisk`), as are the
+  folder names (`FolderNamesOnDisk`): a course gone since is not in the way and
+  nothing is asked, and one that arrived since is asked about.
+- **A Replace whose course is no longer that very folder makes nothing**, at all
+  three doors: the window stays and says `notTheCourseInTheWay`
+  (`RefusalAtThePress`), and each act asks again (`IsStillInTheWay`). The folder
+  is known by its volume and file ID (`UndoFileIdentity.OfPlace`), as the mac
+  knows it by its file number. Rejected: its name (another window's course has
+  the same one) and its dates (a copy can carry them).
 - **The import's summary names the group the question named**, a teacher's own
-  name for the group with no school year included. The mac says "Other" there.
+  name for the group with no school year included.
 
 ### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 

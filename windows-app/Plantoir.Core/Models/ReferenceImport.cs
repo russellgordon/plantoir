@@ -348,14 +348,15 @@ public static class ReferenceImport
             // course in past it (#1002): Keep Both, with a number of its own,
             // or a replace, and only of the course the question was about.
             int? copyNumber = null;
-            string? replacing = (request.Answer as ReferenceReplacer.Answer.Replace)?.FolderName;
+            var toReplace = request.Answer as ReferenceReplacer.Answer.Replace;
+            string? replacing = toReplace?.FolderName;
             if (request.Answer is ReferenceReplacer.Answer.KeepBoth)
                 copyNumber = ReferenceCourse.CopyNumberForAnArrival(shown, request.SchoolYear, shelf);
-            else if (replacing is not null)
+            else if (toReplace is not null)
             {
-                if (ReferenceCourse.CourseInTheWay(shown, ReferenceShelf.Place.ForYear(request.SchoolYear), shelf)?.FolderName != replacing)
+                if (!ReferenceReplacer.IsStillInTheWay(toReplace, ReferenceCourse.CourseInTheWay(shown, ReferenceShelf.Place.ForYear(request.SchoolYear), shelf)?.FolderName, coursesDirectory))
                 {
-                    outcomes.Add(NotImported(ReferenceReplaceWording.NotTheCourseInTheWay(replacing)));
+                    outcomes.Add(NotImported(ReferenceReplaceWording.NotTheCourseInTheWay(toReplace.FolderName)));
                     continue;
                 }
             }

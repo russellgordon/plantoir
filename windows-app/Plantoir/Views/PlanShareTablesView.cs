@@ -285,13 +285,17 @@ public sealed class PlanShareTablesView : UserControl
         };
         AutomationProperties.SetName(row, string.Join(", ", cells.Where(cell => cell.Length > 0)));
         PlanShareTable other = table.Which == PlanShareTable.Shared ? PlanShareTable.NotShared : PlanShareTable.Shared;
-        var move = new MenuFlyoutItem
+        // A right-click menu leaves out what cannot be used, and never dims it
+        // (shared-rules.json → subjectMenus.rule, #1014): here that is its one item.
+        if (document.Movable)
         {
-            Text = table.Which == PlanShareTable.Shared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared,
-            IsEnabled = document.Movable,
-        };
-        move.Click += (_, _) => MoveTheChosen(table.Which, other);
-        row.ContextFlyout = new MenuFlyout { Items = { move } };
+            var move = new MenuFlyoutItem
+            {
+                Text = table.Which == PlanShareTable.Shared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared,
+            };
+            move.Click += (_, _) => MoveTheChosen(table.Which, other);
+            row.ContextFlyout = new MenuFlyout { Items = { move } };
+        }
         // As File Explorer: a right-click on a row that is not chosen chooses it alone.
         row.ContextRequested += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
         return row;

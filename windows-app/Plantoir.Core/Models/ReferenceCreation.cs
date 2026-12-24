@@ -164,7 +164,7 @@ public static class ReferenceCreation
 
         ReferenceShelf.Place place = PlaceFor(schoolYear, madeGroup);
         if (answer is ReferenceReplacer.Answer.Replace replace)
-            return PrepareToReplace(replace.FolderName, configuration, code, schoolYear, coursesDirectory, shelved, madeGroup);
+            return PrepareToReplace(replace, configuration, code, schoolYear, coursesDirectory, shelved, madeGroup);
 
         // The shelf rule again, at the act: Keep Both is the answer that lets
         // the course in past it, with a number of its own.
@@ -193,10 +193,11 @@ public static class ReferenceCreation
     /// THAT course's staging name or not at all, and only while it is still
     /// the course in the way (<c>replacing.twoAtOnce</c>).
     /// </summary>
-    private static Prepared PrepareToReplace(string folderName, JObject configuration, string code, int? schoolYear, string coursesDirectory,
+    private static Prepared PrepareToReplace(ReferenceReplacer.Answer.Replace answer, JObject configuration, string code, int? schoolYear, string coursesDirectory,
         IReadOnlyCollection<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup)
     {
-        if (ReferenceCourse.CourseInTheWay(code, PlaceFor(schoolYear, madeGroup), shelved)?.FolderName != folderName)
+        string folderName = answer.FolderName;
+        if (!ReferenceReplacer.IsStillInTheWay(answer, ReferenceCourse.CourseInTheWay(code, PlaceFor(schoolYear, madeGroup), shelved)?.FolderName, coursesDirectory))
             throw Refused(code, folderName, ReferenceReplaceWording.NotTheCourseInTheWay(folderName));
         var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, ReferenceReplaceWording.AlreadyBeingReplaced(folderName));
         if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw Refused(code, folderName, claim.Reason ?? "");

@@ -465,7 +465,7 @@ public sealed class NewCourseDialog : ContentDialog
             if (answer is ReferenceReplacer.Answer.Replace replace)
             {
                 var world = SidebarPane.ReplaceWorld();
-                string? notNow = (await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.Refusal(replace.FolderName, coursesDirectory, world)))?.Message;
+                string? notNow = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world));
                 if (notNow is null) return true;
                 ShowValidation(notNow);
                 (_notReplaced, _saysWhyNotReplaced) = (taken, true);
@@ -1752,7 +1752,8 @@ public sealed class NewCourseDialog : ContentDialog
             string? group = ReferenceGroup?.Id;
             if (!await TheNameIsSettled(answer, Workspace.CoursesDirectory(workspacePath))) return;
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
-            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere, group,
+            await _creator.CreateReferenceCourse(configuration, year, workspacePath,
+                ReferenceReplacer.FolderNamesOnDisk(Workspace.CoursesDirectory(workspacePath)), ShelvedHere, group,
                 answer, SidebarPane.ReplaceWorld());
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
