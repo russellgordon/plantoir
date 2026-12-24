@@ -1096,6 +1096,12 @@ case, is `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are do
 09's "A section's Coverage tab (#793)"; the work is the `windows` issue for
 #793.
 
+**Built so far (#811):** the rules and the state are in Core
+(`Models/CoverageTab.cs`, `Models/SectionCoverage.cs`), tested against every
+case of `coverageTab.tab`; `SectionProblems.TabsShown` is the one list of a
+section's tabs. The tab itself, its guarded page view and Make the Map Again's
+own start are what remains.
+
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the
 row's item, or `fixedInTheSource` in secondary text; the whole sentence and
