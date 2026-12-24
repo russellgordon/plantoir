@@ -6,13 +6,13 @@ import Foundation
 /// rule (`backups.sharedMedia.sweepRule`; when it runs is
 /// `backups.sharedMedia.sweepRunsWhen`).
 ///
-/// Three doors, each starting exactly ONE sweep: `WorkspaceModel.deleteBackups`
+/// Four doors, each starting exactly ONE sweep: `WorkspaceModel.deleteBackups`
 /// after its removals (one backup or several), `CourseArchiver.pruneBackups`
-/// after its removals (every saved copy), and `WorkspaceModel.pointAtFolder`
+/// after its removals (every saved copy), `BackupSpaceKeeper` when its pass
+/// removed something (#1063), and `WorkspaceModel.pointAtFolder`
 /// when a window opens a working folder (which catches a backup removed in
-/// Finder, and gives the later sweeps that the rule's day of waiting needs).
-/// The space-cap removals of #1063 will go through the delete door, so the
-/// sweep follows them with no code of their own.
+/// Finder, and gives the later sweeps that the rule's day of waiting needs; one more
+/// follows when that opening's pruning deleted a backup, #1145).
 ///
 /// Nothing in the product awaits the task: a delete or a saved copy never
 /// waits for a sweep, and the sweep never waits for the store's lock.

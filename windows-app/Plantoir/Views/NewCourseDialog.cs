@@ -49,7 +49,7 @@ public sealed class NewCourseDialog : ContentDialog
     private readonly ComboBox _provinceBox = new() { MinWidth = 220 };
     private string _province = "ON";
 
-    private readonly TextBlock _codeWarning;
+    private readonly RefusedEntry _codeEntry;
     private readonly TextBox _nameBox = new();
     private readonly TextBox _shortBox = FormBuilders.ClubShortLabelBox("");
     private readonly StackPanel _shortRow;
@@ -62,7 +62,8 @@ public sealed class NewCourseDialog : ContentDialog
     private readonly TextBox _unitWordBox = new() { PlaceholderText = ClassPageTerm.DefaultWord };
     private readonly TextBlock _unitWordCaption = FormBuilders.ExampleCaption(
         ClassPageTerm.Caption(null));
-    private readonly TextBlock _unitWordWarning = FormBuilders.WarningCaption("");
+    private readonly RefusedEntry _unitWordEntry;
+    private readonly RefusedEntry _sectionsEntry;
     private readonly TextBlock _sectionsCaption;
 
     // ---- "This is a club" (#274, mac #267; #390, mac #368) ----------------
@@ -73,7 +74,7 @@ public sealed class NewCourseDialog : ContentDialog
     private bool _settingClubInCode;
     private readonly StackPanel _clubRows = new() { Spacing = 4, Visibility = Visibility.Collapsed };
     private readonly TextBox _classFolderBox = new() { Text = ClubVocabulary.Course.ClassFolder };
-    private readonly TextBlock _classFolderWarning = FormBuilders.WarningCaption("");
+    private readonly RefusedEntry _classFolderEntry;
     private readonly TextBox _headingBox = new() { Text = ClubVocabulary.Course.FrontPageHeading };
     private readonly ComboBox _nounBox = new() { MinWidth = 160, Items = { "class", "meeting" }, SelectedIndex = 0 };
     private TextBlock? _codeLabel, _nameLabel, _unitWordLabel, _markerCaption, _gradeCaption, _namingHeading;
@@ -161,8 +162,14 @@ public sealed class NewCourseDialog : ContentDialog
 
     private List<string> CourseFolderNamesHere => _window.Workspace.Courses.Select(course => course.Code).ToList();
 
+    /// <summary>The Group picker (#827), beside the school year while the choice is on; drawn only when there is a group to choose.</summary>
+    private readonly ComboBox _referenceGroupBox = new() { Header = ReferenceGroupWording.Wording["groupPickerLabel"], MinWidth = 220 };
+
+    /// <summary>The group chosen, or null for "Its school year".</summary>
+    private ReferenceShelf.MadeGroup? ReferenceGroup => (_referenceGroupBox.SelectedItem as ComboBoxItem)?.Tag as ReferenceShelf.MadeGroup;
+
     private List<ReferenceCourse.Shelved> ShelvedHere =>
-        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now));
+        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now), _window.SidebarPane.ShelfNow().Arrangement);
 
     private ReferenceChoice OfferedChoice => ReferenceCreation.Offered(NormalizedCode,
         hasReadyMadePages: ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode),
@@ -261,7 +268,12 @@ public sealed class NewCourseDialog : ContentDialog
         _window = window;
         _cameForReference = forReference;
         _referenceBox.IsChecked = forReference;
-        _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)));
+        ReferenceShelf.Arrangement shelf = window.SidebarPane.ShelfNow().Arrangement;
+        _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)), shelf.NoYearTitle);
+        _referenceGroupBox.Items.Add(new ComboBoxItem { Content = ReferenceGroupWording.Wording["groupPickerDefault"] });
+        foreach (ReferenceShelf.MadeGroup group in ReferenceShelf.MadeGroupsInOrder(shelf.Groups))
+            _referenceGroupBox.Items.Add(new ComboBoxItem { Content = group.Name, Tag = group });
+        _referenceGroupBox.SelectedIndex = 0;
         _creator = new NewCourseCreator(new ScriptRunner(System.Threading.SynchronizationContext.Current))
         {
             SkeletonsRoot = SkeletonsRoot,
@@ -341,13 +353,11 @@ public sealed class NewCourseDialog : ContentDialog
             Visibility = Visibility.Collapsed,
         };
         _sectionsCaption = FormBuilders.ExampleCaption("e.g. 1,3 — comma-separated");
-        _codeWarning = new TextBlock
-        {
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-        };
+        // What is refused in a box is marked in it, one way everywhere (#1154).
+        _codeEntry = new RefusedEntry(_codeBox, "newCourseCodeWarning");
+        _sectionsEntry = new RefusedEntry(_sectionsBox, "newCourseSectionsProblem");
+        _unitWordEntry = new RefusedEntry(_unitWordBox, "newCourseUnitWordProblem");
+        _classFolderEntry = new RefusedEntry(_classFolderBox, "clubClassFolderProblem");
         _gradeWarningSlot = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         _structureCaption = FormBuilders.ExampleCaption("Defaults are fine for most courses");
         _structureLockedNote = FormBuilders.ExampleCaption(WizardWording.StructureFromExampleNote);
@@ -365,7 +375,6 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(_codeBox, "newCourseCodeBox");
         AutomationProperties.SetAutomationId(_nameBox, "newCourseNameBox");
         AutomationProperties.SetAutomationId(_sectionsBox, "newCourseSectionsBox");
-        AutomationProperties.SetAutomationId(_codeWarning, "newCourseCodeWarning");
         AutomationProperties.SetAutomationId(_validationText, "newCourseValidation");
         AutomationProperties.SetAutomationId(_suggestionsRow, "newCourseSuggestions");
 
@@ -468,7 +477,7 @@ public sealed class NewCourseDialog : ContentDialog
     /// courseCode.problems).
     /// </summary>
     private string? CourseCodeProblem() =>
-        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere);
+        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere, ReferenceGroup);
 
     /// <summary>
     /// Explain the blocker next to the field, so a greyed-out Create button is
@@ -478,8 +487,7 @@ public sealed class NewCourseDialog : ContentDialog
     private void RefreshCodeValidation()
     {
         string? problem = CourseCodeProblem();
-        _codeWarning.Text = problem ?? "";
-        _codeWarning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        _codeEntry.Show(problem);
     }
 
     // ---- Form ------------------------------------------------------------
@@ -524,11 +532,10 @@ public sealed class NewCourseDialog : ContentDialog
         provinceRow.Children.Add(FormBuilders.ExampleCaption("Narrows the course-code search below — typing a code straight through still works either way"));
         form.Children.Add(provinceRow);
 
-        var codeRow = FormBuilders.LabeledRow(WizardWording.ForACourse.CodeLabel, _codeBox);
+        var codeRow = FormBuilders.LabeledRow(WizardWording.ForACourse.CodeLabel, _codeEntry);
         _codeLabel = (TextBlock)codeRow.Children[0];
         codeRow.Children.Add(FormBuilders.ExampleCaption(
             "e.g. ICS3U — or a club name like CODING. Start typing to search known course codes and names."));
-        codeRow.Children.Add(_codeWarning);
         form.Children.Add(codeRow);
         form.Children.Add(BuildReferenceChoice());
 
@@ -555,7 +562,7 @@ public sealed class NewCourseDialog : ContentDialog
 
         form.Children.Add(_shortRow);
 
-        var sectionsRow = FormBuilders.LabeledRow("Timetable section numbers", _sectionsBox);
+        var sectionsRow = FormBuilders.LabeledRow("Timetable section numbers", _sectionsEntry);
         sectionsRow.Children.Add(_sectionsCaption);
         form.Children.Add(sectionsRow);
         _sectionsBox.TextChanged += (_, _) => { RefreshSectionsValidation(); RefreshCreateEnabled(); RefreshFontSample(); };
@@ -564,21 +571,18 @@ public sealed class NewCourseDialog : ContentDialog
         _clubRows.Children.Add(_namingHeading);
         _clubRows.Children.Add(FormBuilders.ExampleCaption(WizardWording.ForAClub.NamingCaption));
         AutomationProperties.SetAutomationId(_classFolderBox, "clubClassFolderField");
-        AutomationProperties.SetAutomationId(_classFolderWarning, "clubClassFolderProblem");
         AutomationProperties.SetAutomationId(_headingBox, "clubFrontPageHeadingField");
         AutomationProperties.SetAutomationId(_nounBox, "clubNounPicker");
-        var classFolderRow = FormBuilders.LabeledRow(WizardWording.ClubClassFolderRow, _classFolderBox);
-        classFolderRow.Children.Add(_classFolderWarning);
+        var classFolderRow = FormBuilders.LabeledRow(WizardWording.ClubClassFolderRow, _classFolderEntry);
         _clubRows.Children.Add(classFolderRow);
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubFrontPageHeadingRow, _headingBox));
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubNounRow, _nounBox));
         form.Children.Add(_clubRows);
         _classFolderBox.TextChanged += (_, _) => { RenameClubClassFolder(); RefreshCreateEnabled(); };
 
-        var unitWordRow = FormBuilders.LabeledRow("What do you call a unit?", _unitWordBox);
+        var unitWordRow = FormBuilders.LabeledRow("What do you call a unit?", _unitWordEntry);
         _unitWordLabel = (TextBlock)unitWordRow.Children[0];
         unitWordRow.Children.Add(_unitWordCaption);
-        unitWordRow.Children.Add(_unitWordWarning);
         form.Children.Add(unitWordRow);
         _unitWordBox.TextChanged += (_, _) => { RefreshUnitWord(); RefreshCreateEnabled(); };
         RefreshUnitWord();
@@ -598,7 +602,8 @@ public sealed class NewCourseDialog : ContentDialog
         form.Children.Add(FormBuilders.EmojiChoiceField("Header emoji",
             () => _emoji, v => _emoji = v, () => { }));
 
-        var schemes = ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json"));
+        var schemes = ColourSchemeCatalog.SchemesToList(_schemeId,
+            ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
         var schemeBox = new ComboBox { MinWidth = 300 };
         int schemeIndex = 0;
         for (int i = 0; i < schemes.Count; i++)
@@ -607,6 +612,7 @@ public sealed class NewCourseDialog : ContentDialog
             if (schemes[i].Id == _schemeId) schemeIndex = i;
         }
         schemeBox.SelectedIndex = schemes.Count > 0 ? schemeIndex : -1;
+        AutomationProperties.SetAutomationId(schemeBox, "newCourseColourScheme");
         var swatchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         void RenderSchemeSwatches()
         {
@@ -752,19 +758,15 @@ public sealed class NewCourseDialog : ContentDialog
             bool wasLcs = _useLcs;
             if (lcsToggle.IsOn == wasLcs) return;
             _useLcs = lcsToggle.IsOn;
-            _sharedFolders = WizardDefaults.SwitchingFactoryItems(_sharedFolders,
-                _useLcs ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders,
-                wasLcs ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders);
+            _sharedFolders = ClubFill.SharedFoldersAfterTheTerminologySwitch(IsClub, _sharedFolders, _useLcs);
             _sharedFiles = WizardDefaults.SwitchingFactoryItems(_sharedFiles,
                 _useLcs ? WizardDefaults.LcsSharedFiles : WizardDefaults.SharedFiles,
                 wasLcs ? WizardDefaults.LcsSharedFiles : WizardDefaults.SharedFiles);
             RebuildStructureLists();   // the editors re-read the swapped lists
         };
         AutomationProperties.SetAutomationId(lcsToggle, "lcsTerminologyToggle");
-        var lcsRow = FormBuilders.LabeledRow("Use LCS-specific terminology", lcsToggle);
-        lcsRow.Children.Add(FormBuilders.ExampleCaption(
-            "e.g. “Grove Time” instead of “Extra Help”, plus the College Board Curriculum folder"));
-        _structureEditorArea.Children.Add(lcsRow);
+        // The label is Russell's (ruling 105); it stands alone.
+        _structureEditorArea.Children.Add(FormBuilders.LabeledRow(WizardWording.TerminologySwitchLabel, lcsToggle));
         AutomationProperties.SetAutomationId(_structureExpander, "structureDisclosure");
         _structureEditorArea.Children.Add(_structureExpander);
         // Marks sits OUTSIDE the "Folders and files" disclosure: a teacher who
@@ -801,15 +803,18 @@ public sealed class NewCourseDialog : ContentDialog
     {
         AutomationProperties.SetAutomationId(_referenceBox, "referenceToggle");
         AutomationProperties.SetAutomationId(_referenceYearBox, "referenceSchoolYearPicker");
+        AutomationProperties.SetAutomationId(_referenceGroupBox, "referenceGroupPicker");
         AutomationProperties.SetAutomationId(_referenceOffer, "referenceOffer");
         AutomationProperties.SetAutomationId(_noReadyMadePages, "noReadyMadePagesForReference");
 
         _referenceToggleRows.Children.Add(_referenceBox);
         _referenceToggleRows.Children.Add(FormBuilders.ExampleCaption(ReferenceCreation.Wording["toggleCaption"]));
         _referenceToggleRows.Children.Add(_referenceYearBox);
+        _referenceToggleRows.Children.Add(_referenceGroupBox);
         _referenceBox.Checked += (_, _) => OnReferenceBoxChanged();
         _referenceBox.Unchecked += (_, _) => OnReferenceBoxChanged();
         _referenceYearBox.SelectionChanged += (_, _) => { RefreshCodeValidation(); RefreshCreateEnabled(); };
+        _referenceGroupBox.SelectionChanged += (_, _) => { RefreshCodeValidation(); RefreshCreateEnabled(); };
 
         var keepForReference = new Button { Content = ReferenceCreation.Wording["offerButton"], HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetAutomationId(keepForReference, "keepForReferenceButton");
@@ -858,6 +863,7 @@ public sealed class NewCourseDialog : ContentDialog
         static Visibility ShownWhen(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
         _referenceToggleRows.Visibility = ShownWhen(choice == ReferenceChoice.Toggle);
         _referenceYearBox.Visibility = ShownWhen(KeepsForReference);
+        _referenceGroupBox.Visibility = ShownWhen(KeepsForReference && _referenceGroupBox.Items.Count > 1);
         _referenceOfferRow.Visibility = ShownWhen(choice == ReferenceChoice.OfferUnderTheRefusal);
         _referenceOffer.Text = ReferenceCreation.Say("offerUnderTheRefusal", NormalizedCode);
         _noReadyMadePages.Visibility = ShownWhen(choice == ReferenceChoice.NoReadyMadePages);
@@ -1522,9 +1528,7 @@ public sealed class NewCourseDialog : ContentDialog
             _lastClassFolder = typed;
             RebuildStructureLists();
         }
-        string? problem = ClubClassFolderProblem();
-        _classFolderWarning.Text = problem ?? "";
-        _classFolderWarning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        _classFolderEntry.Show(ClubClassFolderProblem());
     }
 
     /// <summary>
@@ -1588,9 +1592,7 @@ public sealed class NewCourseDialog : ContentDialog
         _unitWordCaption.Text = IsClub
             ? WizardWording.ClubPageWordCaption(ClassPageTerm.Cleaned(typed))
             : ClassPageTerm.Caption(typed);
-        string? problem = ClassPageTerm.Problem(typed);
-        _unitWordWarning.Text = problem ?? "";
-        _unitWordWarning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        _unitWordEntry.Show(ClassPageTerm.Problem(typed));
     }
 
     /// <summary>Whether the unit word is usable, for the Create button.</summary>
@@ -1599,16 +1601,9 @@ public sealed class NewCourseDialog : ContentDialog
     private void RefreshSectionsValidation()
     {
         string? problem = SectionNumbersProblem(_sectionsBox.Text);
-        if (problem is null)
-        {
-            _sectionsCaption.Text = "e.g. 1,3 — comma-separated";
-            _sectionsCaption.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        }
-        else
-        {
-            _sectionsCaption.Text = problem;
-            _sectionsCaption.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        }
+        _sectionsEntry.Show(problem);
+        // The sentence says how to write them, and stands in the example's place.
+        _sectionsCaption.Visibility = problem is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RefreshGradeWarning()
@@ -1676,7 +1671,7 @@ public sealed class NewCourseDialog : ContentDialog
             int? year = ReferenceYear;
             var configuration = BuildConfiguration(code, TypedName);
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
-            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere);
+            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere, ReferenceGroup?.Id);
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
             CreatedCourseCode = _creator.MadeReferenceFolderName;

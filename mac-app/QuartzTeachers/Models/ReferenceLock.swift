@@ -411,7 +411,10 @@ nonisolated enum ReferenceLock {
         if recorded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return ReferenceCourseIsFrozen(displayCode: courseDirectory.lastPathComponent)
         }
-        return ReferenceCourseIsFrozen(displayCode: recorded)
+        return ReferenceCourseIsFrozen(displayCode: ReferenceCourseRule.shownName(
+            ofCode: recorded,
+            copyNumber: ReferenceCourseRule.copyNumber(readFrom: decoded["reference_copy_number"])
+        ))
     }
 
     /// Whether this file carries the user-immutable flag RIGHT NOW.

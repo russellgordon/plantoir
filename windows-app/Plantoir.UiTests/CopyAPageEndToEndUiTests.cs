@@ -116,16 +116,18 @@ public class CopyAPageEndToEndUiTests
         ExpectSentence(app, EndToEnd.Say(wording["thatCourseHasNowhereToPutIt"]!, ("course", Nowhere)));
         Assert.False(app.Find(CopyAPageDialogIds.Primary, "the Copy button").IsEnabled);
 
-        // 3. A destination being deployed right now is refused before anything is written.
+        // 3. A destination being deployed right now greys Copy as the deploy begins, and
+        //    gives it back as it ends, the dialog open all the while (#1152).
         //    The lease is a real one, held by THIS process, exactly as a deploy holds it.
         app.Find("copyPageDestination", "Copy into").AsComboBox().Select(Destination);
+        bool CopyIsLive() => app.Find(CopyAPageDialogIds.Primary, "the Copy button").IsEnabled;
+        Assert.True(Retry.WhileFalse(CopyIsLive, TimeSpan.FromSeconds(5)).Result, "Copy was not offered");
         using (WorkLease.Take(app.WorkspacePath, Destination, WorkLease.Publishing))
         {
-            var copy = app.Find(CopyAPageDialogIds.Primary, "the Copy button").AsButton();
-            Assert.True(Retry.WhileFalse(() => copy.IsEnabled, TimeSpan.FromSeconds(5)).Result, "Copy was not offered");
-            copy.Invoke();
             ExpectSentence(app, EndToEnd.Say(wording["thatCourseIsDeployingRightNow"]!, ("course", Destination)));
+            Assert.False(CopyIsLive(), "Copy stayed live while the course it copies into was being deployed");
         }
+        Assert.True(Retry.WhileFalse(CopyIsLive, TimeSpan.FromSeconds(15)).Result, "Copy did not come back when the deploy ended");
         Assert.False(File.Exists(Path.Combine(app.WorkspacePath, "courses", Destination, "Concepts", "Wattage.md")),
                      "the page was copied into a course that was being deployed");
         EndToEnd.CloseCopyAPage(app);

@@ -2999,6 +2999,130 @@ plans_share() {  # plans_share <logfile> <flags...>
   run_deploy "$log" "$COURSE" --plans --year "$PLANS_YEAR" --non-interactive "$@"
 }
 
+# BEGIN plans_stop_leg
+# Stop Sharing, held to what it says (#709 M5, #1087). It watches the main
+# address and every copy's own for 60 to 90 s and says one of two things, and
+# both are right when they are true:
+#   stopped      every address is closed, and the year's marker is gone;
+#   unconfirmed  an address still opened. The marker stays, says "stopping" and
+#                names the address, and Try Again (the same command) finishes it.
+# So this leg watches the same addresses itself, beside the launcher: an
+# unconfirmed stop passes only when this leg saw that address open too, and
+# only once a Try Again has confirmed it and removed the marker.
+PLANS_TRY_AGAINS=3        # each one watches for 60 to 90 s itself
+PLANS_SEEN_OPEN_WITHIN=30 # seconds before the launcher gave up
+PLANS_WATCH_ON=60         # after "stopped": the main address has given the plans again at 18 s and 33 s
+plans_marker_says() {  # plans_marker_says <key> -> its value, a list one to a line
+  python3 - "$PLANS_MARKER" "$1" 2>/dev/null <<'PY'
+import json, sys
+value = json.load(open(sys.argv[1])).get(sys.argv[2]) or ""
+print("\n".join(value) if isinstance(value, list) else value)
+PY
+}
+plans_copies() {  # every copy's own address, as Cloudflare lists them now
+  plans_api "$PLANS_NAME/deployments" | python3 -c '
+import json, sys
+for deployment in json.load(sys.stdin)["result"]:
+    print(deployment["url"].rstrip("/") + "/")' 2>/dev/null
+}
+plans_look() {  # plans_look <url> -> the HTTP status, or curl<its exit code>: 35 no secure connection, 6 no such name
+  # curl's 35 is any secure connection that failed: a refused handshake, a
+  # reset and a cut connection alike.
+  local answer code
+  answer=$(plan_status "$1"); code=$?
+  if [ "$answer" = 000 ]; then echo "curl$code"; else echo "$answer"; fi
+}
+plans_watch() {  # plans_watch <file> <url>... : <time> <answer> <url>, every 2 s, until stopped
+  local file="$1" url; shift
+  while :; do
+    for url in "$@"; do printf '%s %s %s\n' "$(date +%s)" "$(plans_look "$url")" "$url" >>"$file"; done
+    sleep 2
+  done
+}
+plans_last_open() {  # plans_last_open <file> <url> -> when it last answered with the plans, or 0
+  awk -v url="$2" '$3 == url && ($2 == 200 || $2 == 401) { last = $1 } END { print last + 0 }' "$1"
+}
+plans_stay_closed() {  # plans_stay_closed <file> <what it is called>: every address, every 2 s for PLANS_WATCH_ON seconds
+  local file="$1" name="$2" url answer turn opened=""
+  : >"$file"
+  for turn in $(seq 1 $((PLANS_WATCH_ON/2))); do
+    for url in ${PLANS_ADDRESSES[@]+"${PLANS_ADDRESSES[@]}"}; do
+      answer=$(plans_look "$url")
+      printf '%s %s %s\n' "$(date +%s)" "$answer" "$url" >>"$file"
+      case "$answer" in 200|401) case " $opened " in *" $url "*) ;; *) opened="$opened $url" ;; esac ;; esac
+    done
+    sleep 2
+  done
+  if [ -z "$opened" ]; then ok "every address stayed closed for $PLANS_WATCH_ON s after $name said stopped"; return 0; fi
+  for url in $opened; do no "$name said stopped and $url answered with the plans again (see $file)"; done
+  return 1
+}
+plans_stop_once() {  # plans_stop_once <log> <what it is called>; 0 stopped, 1 unconfirmed and true, 2 wrong
+  local log="$1" name="$2" watch="${1%.log}-watch.txt" watcher status began ended url last open answer
+  : >"$watch"
+  began=$(date +%s)
+  plans_watch "$watch" ${PLANS_ADDRESSES[@]+"${PLANS_ADDRESSES[@]}"} &
+  watcher=$!
+  plans_share "$log" --stop-sharing; status=$?
+  ended=$(date +%s)
+  kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+  for url in ${PLANS_ADDRESSES[@]+"${PLANS_ADDRESSES[@]}"}; do
+    last=$(plans_last_open "$watch" "$url")
+    if [ "$last" = 0 ]; then last="never answered with the plans"; else last="last answered with the plans at $((last-began)) s"; fi
+    MEASURED+=("$name, $((ended-began)) s (#1087): $url $last; its answers, in order: $(awk -v url="$url" '$3 == url && $2 != before { printf "%s%s", (before == "" ? "" : ", "), $2; before = $2 }' "$watch")")
+  done
+  if [ "$status" = 0 ]; then
+    [ ! -e "$PLANS_MARKER" ] && ok "$name removed the year's marker" || no "$name said stopped and left the year's marker"
+    open=""
+    for url in ${PLANS_ADDRESSES[@]+"${PLANS_ADDRESSES[@]}"}; do
+      answer=$(plan_status "$url")
+      case "$answer" in 200|401) open="$open $url ($answer)" ;; esac
+    done
+    [ -z "$open" ] && ok "$name said stopped only once every address had stopped answering" \
+      || no "$name said stopped while an address still answered with the plans:$open"
+    plans_stay_closed "${log%.log}-after-watch.txt" "$name" || return 2
+    return 0
+  fi
+  if ! grep -aq "^PLANTOIR_PLAN_STOPPED: .* unconfirmed" "$log"; then
+    no "$name failed (see $log)"; return 2
+  fi
+  if [ "$(plans_marker_says state)" != "stopping" ]; then
+    no "$name could not confirm the stop and did not keep the year's marker as stopping"; return 2
+  fi
+  open=$(plans_marker_says stillOpen)
+  if [ -z "$open" ]; then
+    no "$name could not check an address this Mac was watching: $(plans_marker_says notSeenClosed | tr '\n' ' ')(see $watch)"; return 2
+  fi
+  for url in $open; do
+    last=$(plans_last_open "$watch" "$url")
+    if [ "$last" -lt $((ended-PLANS_SEEN_OPEN_WITHIN)) ]; then
+      no "$name said $url still opens, and this check had not seen it open for $PLANS_SEEN_OPEN_WITHIN s (see $watch)"; return 2
+    fi
+  done
+  ok "$name said the plans may still be open, and they were: $(echo $open)"
+  return 1
+}
+plans_stop_leg() {
+  local copy outcome tries=0
+  PLANS_ADDRESSES=("$PLANS_URL")
+  # Asked before the stop: afterwards Cloudflare has no list.
+  for copy in $(plans_copies) $(plans_marker_says notSeenClosed); do
+    case " ${PLANS_ADDRESSES[*]} " in *" $copy "*) ;; *) PLANS_ADDRESSES+=("$copy") ;; esac
+  done
+  [ "${#PLANS_ADDRESSES[@]}" -gt 1 ] || no "Cloudflare listed no copy of the plans, so only the main address is watched"
+  plans_stop_once "$WORK/plans-stop.log" "Stop Sharing"; outcome=$?
+  while [ "$outcome" = 1 ] && [ "$tries" -lt "$PLANS_TRY_AGAINS" ]; do
+    tries=$((tries+1))
+    plans_stop_once "$WORK/plans-stop-again-$tries.log" "Try Again $tries after Stop Sharing"; outcome=$?
+  done
+  [ "$outcome" = 1 ] && no "the plans were still open after Stop Sharing and $tries Try Agains"
+  [ "$outcome" = 0 ] && ok "Stop Sharing ended with every address closed (Try Agains needed: $tries)"
+  _stopped=false
+  for _ in $(seq 1 15); do [ "$(plan_status "$PLANS_URL")" != "200" ] && { _stopped=true; break; }; sleep 2; done
+  [ "$_stopped" = true ] && ok "the address no longer answers 200" || no "the address still answers 200 after Stop Sharing"
+}
+# END plans_stop_leg
+
 # The launcher's own save, cut from it by its markers, so these invented
 # values are on no command line either (#922).
 eval "$(sed -n '/^# BEGIN keychain_save$/,/^# END keychain_save$/p' "$REPO/deploy.sh")"
@@ -3099,17 +3223,7 @@ else
       && ok "the address did not change" || no "the address changed"
 
     # 6. Stop sharing.
-    plans_share "$WORK/plans-stop.log" --stop-sharing && ok "Stop Sharing exited 0" || no "Stop Sharing failed"
-    [ ! -e "$PLANS_MARKER" ] && ok "Stop Sharing removed the year's marker" || no "Stop Sharing left the year's marker"
-    # Stop Sharing says stopped only once the address stopped answering, so
-    # the very next fetch must not be the plans (#709 M5).
-    case "$(plan_status "$PLANS_URL")" in
-      200|401) no "Stop Sharing said stopped while the address still answered with the plans" ;;
-      *) ok "Stop Sharing said stopped only once the address had stopped answering" ;;
-    esac
-    _stopped=false
-    for _ in $(seq 1 15); do [ "$(plan_status "$PLANS_URL")" != "200" ] && { _stopped=true; break; }; sleep 2; done
-    [ "$_stopped" = true ] && ok "the address stopped answering 200 within 30 s" || no "the address still answers 200 after Stop Sharing"
+    plans_stop_leg
     if [ "$_stopped" = true ]; then
       # Gone already: only this leg's own entry leaves the list.
       _kept=()

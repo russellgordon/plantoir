@@ -8,10 +8,17 @@ struct RollOverDomainStep: View {
 
     @Binding var question: RollOverCustomDomain.Question
 
-    /// Whether the box has been left with what is in it now.
-    @State private var boxWasLeft: Bool = false
+    /// Whether what is in the box is refused (#1154). Once marked, it stays
+    /// so until it can be a domain, as Course Settings' box does.
+    @State private var isMarked: Bool = false
 
     @FocusState private var boxHasTheKeyboard: Bool
+
+    // MARK: - Computed properties
+
+    var problem: String? {
+        return isMarked ? AssistWording.rollOverDomainNotPossible : nil
+    }
 
     // MARK: - Body
 
@@ -37,12 +44,14 @@ struct RollOverDomainStep: View {
                 TextField(AssistWording.rollOverDomainLabel, text: $question.typed, prompt: Text(verbatim: ""))
                     .labelsHidden()
                     .borderedTextField()
+                    .refusedEntry(problem)
                     .autocorrectionDisabled()
                     .focused($boxHasTheKeyboard)
                     .accessibilityLabel(Text(AssistWording.rollOverDomainLabel))
                     .accessibilityIdentifier("rollOverDomainField")
-                if question.isMarked(boxWasLeft: boxWasLeft) {
-                    StatusColour.blocking.sentence(AssistWording.rollOverDomainNotPossible)
+                if let problem {
+                    RefusedEntry.sentence(problem)
+                        .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("rollOverDomainNotPossible")
                 }
@@ -50,14 +59,16 @@ struct RollOverDomainStep: View {
             .padding(.leading, 20)
             .onAppear {
                 boxHasTheKeyboard = true
+                // What was typed before the step was left is still in the box.
+                isMarked = question.isMarked(boxWasLeft: true)
             }
             .onChange(of: boxHasTheKeyboard) { _, hasIt in
                 if !hasIt {
-                    boxWasLeft = true
+                    isMarked = question.isMarked(boxWasLeft: true)
                 }
             }
             .onChange(of: question.typed) {
-                boxWasLeft = false
+                isMarked = question.isMarked(boxWasLeft: isMarked)
             }
         }
     }

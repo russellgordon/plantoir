@@ -283,7 +283,7 @@ public static class CourseRestorer
         config.FinishWrite(course.ConfigFilePath, planned);
     }
 
-    /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
+    /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>CourseBeforeARestore</c>).</summary>
     public enum WhatHappensToTheCourse
     {
         /// <summary>A course the sidebar lists: archived first, then replaced.</summary>

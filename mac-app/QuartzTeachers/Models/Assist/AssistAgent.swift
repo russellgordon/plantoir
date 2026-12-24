@@ -190,13 +190,16 @@ final class AssistAgent {
          sectionNumber: Int,
          client: AssistModelClient,
          tools: AssistToolRunner,
-         planMode: AssistPlanMode) {
+         planMode: AssistPlanMode,
+         noun: ClassNoun = .class) {
         self.courseCode = courseCode
         self.sectionNumber = sectionNumber
         self.client = client
         self.tools = tools
         self.planMode = planMode
-        messages = [AssistMessage.system(AssistAgent.systemPrompt(course: courseCode, section: sectionNumber))]
+        messages = [AssistMessage.system(
+            AssistAgent.systemPrompt(course: courseCode, section: sectionNumber, noun: noun)
+        )]
         // So that winding a turn back can never reach past the system prompt,
         // even if something were ever to reach `think()` without `say()`.
         messageCountAtTheStartOfTheTurn = messages.count
@@ -1783,8 +1786,13 @@ final class AssistAgent {
     /// in ordinary speech and the model will happily conflate them; saying
     /// plainly that they are different is what stops "publish tomorrow's
     /// class" turning into a live site.
-    nonisolated static func systemPrompt(course: String, section: Int) -> String {
-        return """
+    ///
+    /// `noun` adds one last line in a club, so that what the model writes to
+    /// the teacher says "meeting" (#1041, Russell 2026-11-25). In a course
+    /// whose pages are classes nothing is added and the prompt is byte for
+    /// byte the one the routing measurements were made against.
+    nonisolated static func systemPrompt(course: String, section: Int, noun: ClassNoun = .class) -> String {
+        let instructions: String = """
         You are Plantoir's assistant, helping a teacher with \(course) section \(section). \
         Choose exactly one tool at a time and fill in its arguments from what the teacher said. \
         Publishing and unpublishing are safe to do straight away — every change is backed up \
@@ -1803,5 +1811,11 @@ final class AssistAgent {
         the change in front of students immediately and that reviewing the preview first is the \
         safer order — then do as they decide.
         """
+        switch noun {
+        case .class:
+            return instructions
+        case .meeting:
+            return instructions + "\n" + AssistWording.instructionsSayMeeting
+        }
     }
 }

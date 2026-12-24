@@ -550,6 +550,9 @@ public sealed class DenyBitesFactAttribute : FactAttribute
 {
     private static readonly Lazy<bool> DenyBites = new(Probe);
 
+    /// <summary>The probe's answer, for the other facts that close a folder (<see cref="ClosedFolderFactAttribute"/>).</summary>
+    internal static bool Bites => DenyBites.Value;
+
     public DenyBitesFactAttribute()
     {
         if (!DenyBites.Value)

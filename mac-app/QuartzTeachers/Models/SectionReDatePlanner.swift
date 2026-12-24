@@ -390,6 +390,9 @@ struct SectionReDatePlan {
 
     let moves: [ReDatedPage]
 
+    static let curriculumPagesAreLeftAlone: String =
+        "Curriculum pages are left alone — Plantoir dates those itself every time it builds the site."
+
     // MARK: - Computed properties
 
     var changesNothing: Bool {
@@ -416,20 +419,8 @@ struct SectionReDatePlan {
             return lines.joined(separator: "\n")
         }
 
-        lines.append(AssistWording.pagesRunFrom(
-            count: classCount,
-            first: "\(firstDay.text) (\(firstDay.weekdayName))",
-            last: "\(lastDay.text) (\(lastDay.weekdayName))",
-            noun: noun
-        ))
-        if spareDates > 0 {
-            lines.append("\(spareDates) recorded \(spareDates == 1 ? "date is" : "dates are") "
-                         + "left over at the end.")
-        }
-        if overflowing > 0 {
-            lines.append(AssistWording.pagesWithNoDayOfTheirOwn(
-                count: overflowing, lastDay: lastDay.text, noun: noun
-            ))
+        for sentence in sentencesAboutTheDates(noun: noun) {
+            lines.append(sentence)
         }
         lines.append("")
 
@@ -461,8 +452,29 @@ struct SectionReDatePlan {
         }
 
         lines.append("")
-        lines.append("Curriculum pages are left alone — Plantoir dates those itself every time it "
-                     + "builds the site.")
+        lines.append(SectionReDatePlan.curriculumPagesAreLeftAlone)
         return lines.joined(separator: "\n")
+    }
+
+    /// How far the classes run, and the dates or classes left over: said
+    /// above the pages, on the card and in the sheet.
+    func sentencesAboutTheDates(noun: ClassNoun) -> [String] {
+        var sentences: [String] = []
+        sentences.append(AssistWording.pagesRunFrom(
+            count: classCount,
+            first: "\(firstDay.text) (\(firstDay.weekdayName))",
+            last: "\(lastDay.text) (\(lastDay.weekdayName))",
+            noun: noun
+        ))
+        if spareDates > 0 {
+            sentences.append("\(spareDates) recorded \(spareDates == 1 ? "date is" : "dates are") "
+                             + "left over at the end.")
+        }
+        if overflowing > 0 {
+            sentences.append(AssistWording.pagesWithNoDayOfTheirOwn(
+                count: overflowing, lastDay: lastDay.text, noun: noun
+            ))
+        }
+        return sentences
     }
 }

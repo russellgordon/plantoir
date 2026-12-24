@@ -7,7 +7,10 @@ Windows' runtime), never by hand in the ordinary course of things:
 
     python3 /opt/scripts/share_plan.py --host-os mac --course <CODE>
         [--protect | --remove-password] [--include-answer-keys] [--year YYYY]
-        [--stop] [--new-password-waiting] [--non-interactive]
+        [--stop] [--new-password-waiting | --new-password-not-saved]
+        [--non-interactive]
+    python3 /opt/scripts/share_plan.py --host-os mac --course <CODE>
+        --put-back [--cancelled] [--do-not-wait] [--year YYYY]
 
 The rules are contracts/shared-rules.json -> unitPlanning.share, and the
 order below is the one that keeps the worst fault away: a plan a teacher
@@ -35,12 +38,15 @@ import argparse
 import base64
 import datetime as dt
 import json
+import ntpath
 import os
 import secrets
 import re
+import shlex
 import shutil
 import signal
 import socket
+import ssl
 import sys
 import tempfile
 import time
@@ -52,6 +58,7 @@ import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy  # noqa: E402
 import reference_course  # noqa: E402
+import stop_preview  # noqa: E402
 import toolchain_paths  # noqa: E402
 import unit_plan_site  # noqa: E402
 
@@ -68,12 +75,19 @@ SHARED_MARKER = "PLANTOIR_PLAN_SHARED:"
 REFUSED_MARKER = "PLANTOIR_PLAN_REFUSED:"
 STOPPED_MARKER = "PLANTOIR_PLAN_STOPPED:"
 PASSWORD_SAVED_MARKER = "PLANTOIR_PLAN_PASSWORD_SAVED:"
+# How far a share or a putting back has got (stopPutsBack.steps), and how a
+# putting back ended (stopPutsBack.outcomes), #992.
+STEP_MARKER = "PLANTOIR_PLAN_STEP:"
+PUT_BACK_MARKER = "PLANTOIR_PLAN_PUT_BACK:"
 
 # What fetch_address puts in its headers when the name did not resolve.
 GONE_KEY = "x-plantoir-gone"
 
 # What it puts there when the answer began and its page was cut off.
 CUT_OFF_KEY = "x-plantoir-cut-off"
+
+# What it puts there when the server refused the secure handshake.
+REFUSED_HANDSHAKE_KEY = "x-plantoir-refused-handshake"
 
 # The resolver's two ways of saying "there is no such name". Any other
 # failure of a lookup (EAI_AGAIN above all, which is a resolver that could
@@ -114,6 +128,19 @@ PROOF_EVERY = 2
 # gone while another still answers with the plans.
 AGREEING_ANSWERS = 3
 NEW_PROJECT_SECONDS = 60
+# Putting back after a stopped share (#992, stopPutsBack.seconds). A killed
+# upload's copy appeared within 1.5 s or never (measured 2026-12-23), so ten
+# quiet seconds; the main address gave the new version for up to 36 s and an
+# error until 40 s, with up to 24 s of good answers between, so the minute is
+# never ended early on agreeing answers.
+PUT_BACK_QUIET_SECONDS = 10
+PUT_BACK_EVERY = 1
+PUT_BACK_ADDRESS_SECONDS = 60
+PUT_BACK_ADDRESS_GIVE_UP_SECONDS = 90
+# How long Cloudflare may go on not answering before Plantoir says so, and
+# how long one putting back may go on acting without the website settling.
+PUT_BACK_PATIENCE_SECONDS = 15
+PUT_BACK_LONGEST_SECONDS = 120
 NAME_TRIES = 3
 
 # The calls that reach the network, named here so the tests can replace them.
@@ -162,9 +189,19 @@ def fetch_address(url: str, credential: str | None = None):
         # (`what_the_address_says`): some systems say it when offline too.
         if isinstance(error.reason, socket.gaierror) and error.reason.errno in NO_SUCH_NAME:
             return None, {GONE_KEY: "nameNotFound"}
+        if refused_the_handshake(error.reason):
+            return None, {REFUSED_HANDSHAKE_KEY: "yes"}
         return None, {}
     except Exception:
         return None, {}
+
+
+def refused_the_handshake(reason) -> bool:
+    """Whether the server itself answered that it has no secure connection to
+    give for this name (the TLS alert handshake_failure). A certificate this
+    computer will not accept (a school's filter), a reset and a timeout are
+    not that."""
+    return isinstance(reason, ssl.SSLError) and "ALERT_HANDSHAKE_FAILURE" in (getattr(reason, "reason", None) or "")
 
 
 def _lower(headers) -> dict:
@@ -342,13 +379,17 @@ def wait_for_project(token: str, account: str, name: str) -> dict | None:
         sleep(PROOF_EVERY)
 
 
-def make_project(token: str, account: str, course: str, year: int) -> dict:
+def make_project(token: str, account: str, course: str, year: int, note_name=None) -> dict:
     """A new project for this year, named with a fresh suffix; a name taken in
     this account (409) gets another suffix, at most NAME_TRIES times."""
     surname = deploy.get_or_prompt_teacher_last_name()
     last_error = None
     for _ in range(NAME_TRIES):
         name = unit_plan_site.project_name(course, year, surname, unit_plan_site.new_suffix())
+        if note_name is not None:
+            # On disk before it is asked for: a share killed at this instant
+            # must not leave a project nothing names (#992).
+            note_name(name)
         try:
             return cloudflare_api("POST", f"/accounts/{account}/pages/projects", token, {
                 "name": name,
@@ -415,41 +456,55 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     return canonical.get("uses_functions") is True
 
 
+def what_cloudflare_says(token: str, account: str, name: str) -> str:
+    """What Cloudflare's API answers about the project right now: "there" (its
+    record), "gone" (a 404), or "unknown" (anything else, and no answer)."""
+    try:
+        cloudflare_api("GET", project_path(account, name), token, timeout=15)
+        return "there"
+    except RuntimeError as error:
+        return "gone" if "error 404" in str(error) else "unknown"
+    except Exception:
+        return "unknown"
+
+
 def network_is_up(token: str, account: str, name: str) -> bool:
     """Whether Cloudflare's API gives a definite answer about the project
     right now: its record, or that there is none. Asked only after a name did
     not resolve, because a computer that is offline can say that of every
     name."""
-    try:
-        cloudflare_api("GET", project_path(account, name), token, timeout=15)
-        return True
-    except RuntimeError as error:
-        return "error 404" in str(error)
-    except Exception:
-        return False
+    return what_cloudflare_says(token, account, name) != "unknown"
 
 
 class Turn:
-    """One round of looks. Whether the network is up is asked at most once in
-    it, however many names do not resolve."""
+    """One round of looks. Cloudflare's API is asked at most once in it,
+    however many names do not resolve or refuse the handshake."""
 
     def __init__(self, token: str, account: str, name: str):
         self.token = token
         self.account = account
         self.name = name
-        self.up = None
+        self.answer = None
+
+    def cloudflare_says(self) -> str:
+        if self.answer is None:
+            self.answer = what_cloudflare_says(self.token, self.account, self.name)
+        return self.answer
 
     def network_is_up(self) -> bool:
-        if self.up is None:
-            self.up = network_is_up(self.token, self.account, self.name)
-        return self.up
+        return self.cloudflare_says() != "unknown"
+
+    def project_is_gone(self) -> bool:
+        return self.cloudflare_says() == "gone"
 
 
 def what_the_address_says(address: str, turn: Turn) -> str:
     """What a visitor with no password meets, in one word: "opens" (a 200),
     "asks" (a 401), "noPage" (a 404), "gone" (522 or 530, or no such name
-    while the network is up), and "unknown" for everything else: no answer, a
-    timeout, a school filter's 403, a 5xx, a lookup that failed."""
+    while the network is up), "refused" (the server would not make a secure
+    connection for the name, while Cloudflare says there is no such project),
+    and "unknown" for everything else: no answer, a timeout, a school
+    filter's 403, a 5xx, a lookup that failed."""
     status, headers = fetch_address(address)
     if status == 200:
         return "opens"
@@ -463,6 +518,8 @@ def what_the_address_says(address: str, turn: Turn) -> str:
         return "gone"
     if headers.get(GONE_KEY) and turn.network_is_up():
         return "gone"
+    if headers.get(REFUSED_HANDSHAKE_KEY) and turn.project_is_gone():
+        return "refused"
     return "unknown"
 
 
@@ -473,7 +530,10 @@ def what_the_address_says(address: str, turn: Turn) -> str:
 PASSWORD_CLOSED_MAIN = ("asks", "gone")
 PASSWORD_CLOSED_COPY = ("asks", "noPage", "gone")
 PASSWORD_OPEN = ("opens",)
-STOP_CLOSED_COPY = ("noPage", "gone")
+# A copy of a deleted project has no certificate any more, so nobody can open
+# it. A new project's copies refuse in the same way BEFORE they open, so
+# `wait_until_closed` counts it only once the project is settled.
+STOP_CLOSED_COPY = ("noPage", "gone", "refused")
 STOP_CLOSED_MAIN = ("gone",)
 STOP_OPEN = ("opens", "asks", "answers")
 
@@ -493,9 +553,11 @@ class Watched:
         self.seen_open = False
         self.is_closed = False
 
-    def look(self, turn: Turn, start: float) -> None:
+    def look(self, turn: Turn, start: float, settled_after: float = 0) -> None:
         looked_at = now()
         word = what_the_address_says(self.address, turn)
+        if word == "refused" and looked_at - start < settled_after:
+            word = "unknown"
         if word in self.closed:
             if self.agreeing == 0:
                 self.closed_since = looked_at
@@ -544,7 +606,7 @@ def wait_until_closed(watched: list, seconds: float, token: str, account: str, n
             # no seconds still looks at each of them once.
             if failing and seconds > 0 and now() - start >= max(seconds, silent_until):
                 break
-            item.look(turn, start)
+            item.look(turn, start, silent_until)
             if item.agreeing == 0:
                 failing = True
         remaining = not_closed(watched)
@@ -569,14 +631,38 @@ def utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def when_made(project: dict | None) -> dt.datetime | None:
+    """The moment Cloudflare says a project was made, None when it does not
+    say or it cannot be read."""
+    made = str((project or {}).get("created_on") or "")
+    if not made.endswith("Z"):
+        return None
+    try:
+        return dt.datetime.strptime(made.removesuffix("Z")[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def made_no_later_than(project: dict | None, marker: dict) -> str:
+    """The marker's `createdOn` for a Stop Sharing: when the project was made,
+    or, when Cloudflare no longer says, what an earlier Stop Sharing wrote.
+    With neither it is this moment, because a project being stopped now was
+    made before now (watchedAddresses.aNewProject)."""
+    moment = when_made(project)
+    if moment is None and marker.get("state") == "stopping":
+        moment = when_made({"created_on": marker.get("createdOn")})
+    if moment is None:
+        moment = utc_now()
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def seconds_until_settled(project: dict | None) -> float:
     """How long until a project is NEW_PROJECT_SETTLED_SECONDS old, by the
-    moment Cloudflare says it was made; 0 when it does not say."""
-    made = str((project or {}).get("created_on") or "")
-    try:
-        moment = dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
-    except ValueError:
-        return 0
+    moment Cloudflare says it was made. An age that cannot be read is never
+    old enough: the whole time, counted from now."""
+    moment = when_made(project)
+    if moment is None:
+        return NEW_PROJECT_SETTLED_SECONDS
     left = NEW_PROJECT_SETTLED_SECONDS - (utc_now() - moment).total_seconds()
     # Never more than a new project needs, whatever this computer's clock says.
     return max(0, min(left, NEW_PROJECT_SETTLED_SECONDS))
@@ -763,12 +849,15 @@ def note_new_password(course: str, course_dir: Path, year: int) -> int:
     """unitPlanning.share.changePasswordCases: Change Password saved a new
     password and shared nothing. The year's marker says the new password is
     waiting when the plans have an address, so the bar says so until a share
-    proves it; with no address there is nothing to wait for."""
+    proves it; with no address there is nothing to wait for. Said before the
+    launcher saves the password, which is the last thing a Change Password
+    does, so the marker as it was is kept until then (#1153)."""
     path = marker_path(course_dir, year)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
     if not marker or not marker.get("address"):
         print(f"{PASSWORD_SAVED_MARKER} {code_word(course)} {year} notShared", flush=True)
         return 0
+    set_the_record_aside(course_dir, year, {"phase": "asking", "marker": marker_text(path)})
     updated = dict(marker)
     updated["newPasswordWaiting"] = True
     write_marker(path, updated)
@@ -792,6 +881,7 @@ def settle_for_this_share(listing, protected: bool, include_answer_keys: bool, r
 def share(course: str, course_dir: Path, year: int, protect: bool, remove_password: bool,
           include_answer_keys: bool, token: str, account: str, send_keys_openly: bool = False) -> int:
     path = marker_path(course_dir, year)
+    marker_before = marker_text(path)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
     protected = decide_protected(marker, protect, remove_password)
     credential = None
@@ -833,14 +923,26 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
     settled, held = settle_for_this_share(listing, protected, include_answer_keys, remembered, send_keys_openly)
 
     share_id = secrets.token_hex(8)
-    staging_root = Path(tempfile.mkdtemp(prefix="plantoir-plans-"))
+    staging_root = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX))
+    # Everything a putting back needs, on disk before the first thing that
+    # could need it (stopPutsBack.beforeFile, #992).
+    before_share = {
+        "phase": "asking", "share": share_id, "marker": marker_before,
+        "asked": "protected" if protected else "open", "staging": str(staging_root),
+    }
+    unfinished = share_to_finish(read_before(course_dir, year))
+    if unfinished is not None:
+        before_share["unfinished"] = unfinished
+    write_before(course_dir, year, before_share)
     old_cwd = os.getcwd()
     try:
         public = staging_root / "public"
         if not confirm_the_share(course, year, listing, settled, protected, include_answer_keys):
             print(share_words()["openShareLists"]["declined"])
             print(f"{REFUSED_MARKER} {code_word(course)} notConfirmed", flush=True)
+            leave_nothing_due(course_dir, year, before_share)
             return 0
+        say_step(course, "sending")
         # The app writes the places the teacher settled into the marker
         # before it answers (rememberedChoices): read them again now, and
         # share exactly the documents that were listed and settle in Shared.
@@ -861,11 +963,20 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         project_is_new = True
         if marker and marker.get("name"):
             name = marker["name"]
+            before_share.update(website_before(token, account, name))
+        before_share["phase"] = "sending"
+
+        def note_name(chosen: str) -> None:
+            before_share.update({"name": chosen, "projectWasThere": False, "live": None})
+            write_before(course_dir, year, before_share)
+
+        if marker and marker.get("name"):
+            write_before(course_dir, year, before_share)
             remade = deploy.remake_pages_project_if_gone(token, account, name)
             project_is_new = remade is not None
             project = remade or wait_for_project(token, account, name)
         else:
-            project = make_project(token, account, course, year)
+            project = make_project(token, account, course, year, note_name)
             name = project.get("name")
             first = {"name": name, "subdomain": project.get("subdomain"), "year": year}
             first.update(carried(marker, choices))
@@ -935,7 +1046,7 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             # wait_for_project saw the project's record; the upload is
             # answered by another part of Cloudflare, later still (#1072).
             deploy.wait_until_new_project_takes_uploads(token, account, name)
-        deploy_to_cloudflare(public, name, token, account)
+        deploy_to_cloudflare(public, name, token, account, share_message(share_id))
     finally:
         os.chdir(old_cwd)
         shutil.rmtree(staging_root, ignore_errors=True)
@@ -945,6 +1056,9 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
 
     proven = prove(address, protected, credential_kept, token, account, name, share_id)
     credential_kept = None
+    if not proven:
+        # Ruling 204: put back as it was, and the older copy never removed.
+        raise NotProved(protected)
     older = older_deployments(token, account, name)
     record = {
         "name": name,
@@ -954,13 +1068,12 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         # A password is not called on until every copy's own address is seen
         # to be closed as well, so a Cancel from here to there leaves the
         # share unfinished (interruptionCases, #1087).
-        "state": "shared" if proven and not protected else "sending",
+        "state": "sending" if protected else "shared",
         "asked": "protected" if protected else "open",
         "protected": False,
         "failClosed": fail_closed,
-        "answerKeys": "in" if (keys_in or not proven and (marker or {}).get("answerKeys") == "in") else "out",
-        "answerKeysLeftOut": (0 if (keys_in or not proven and (marker or {}).get("answerKeys") == "in")
-                              else staged.answer_keys_left_out),
+        "answerKeys": "in" if keys_in else "out",
+        "answerKeysLeftOut": 0 if keys_in else staged.answer_keys_left_out,
         "lastShared": utc_now_text(),
         "units": staged.units,
         # Counted before the deletes, so a Cancel during them leaves the bar
@@ -969,12 +1082,38 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         "documentsShared": staged.documents_shared,
         "documentsHeldBack": staged.documents_held_back,
     }
-    # A new password waiting for a share stops waiting only once the
-    # address is proved (changePasswordCases).
-    record.update(carried(marker, choices, proven=proven))
+    # A new password waiting for a share stops waiting now that the address
+    # is proved (changePasswordCases).
+    record.update(carried(marker, choices, proven=True))
     if to_look_at:
         record["notSeenClosed"] = to_look_at
+    # The point of no return (#992): the copies before this one go next, so
+    # from here a stopped share is finished and no longer taken back.
+    closing = {
+        "phase": "closing", "share": share_id, "protected": protected, "record": record,
+        "wasOpen": bool((marker or {}).get("address")) and (marker or {}).get("protected") is not True,
+        "createdOn": (project or {}).get("created_on"),
+    }
+    write_before(course_dir, year, closing)
+    say_step(course, "tooLateToCancel")
+    return finish_share(course, course_dir, year, closing, older, token, account)
+
+
+def finish_share(course: str, course_dir: Path, year: int, closing: dict, older: list | None,
+                 token: str, account: str) -> int:
+    """What is left once the address has given its proof: the copies
+    before this one are deleted and watched until they are closed, and the
+    share is called what it is. Run by the share itself, and by --put-back
+    for a share that was ended here (stopPutsBack.phases.closing)."""
+    path = marker_path(course_dir, year)
+    record = closing["record"]
+    protected = closing["protected"]
+    name = record["name"]
+    address = record["address"]
+    project = {"created_on": closing.get("createdOn")}
     write_marker(path, record)
+    if older is None or older or record.get("notSeenClosed"):
+        say_step(course, "closingOlderCopy")
 
     def note_addresses(found: list) -> None:
         record["notSeenClosed"] = merged(record.get("notSeenClosed"), found)
@@ -987,19 +1126,13 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         # Only a version before this one that may have been open can still be
         # given by the main address: a first share has none, and one that
         # asked for a password is no different to a visitor without it.
-        was_open = bool((marker or {}).get("address")) and (marker or {}).get("protected") is not True
+        was_open = closing["wasOpen"]
         watched = [Watched(address, PASSWORD_CLOSED_MAIN, PASSWORD_OPEN, settles=was_open)]
         for copy in record.get("notSeenClosed") or []:
             if copy != address:
                 watched.append(Watched(copy, PASSWORD_CLOSED_COPY, PASSWORD_OPEN))
-        # A share the address did not prove is not waited for: it is not
-        # called protected whatever the copies say, and a copy leaves the
-        # list only on its three closed answers, as ever.
-        if proven:
-            remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
-                                          token, account, name, silent_until=seconds_until_settled(project))
-        else:
-            remaining = wait_until_closed(watched, 0, token, account, name)
+        remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
+                                      token, account, name, silent_until=seconds_until_settled(project))
         still_open = []
         for item in remaining:
             if item.seen_open:
@@ -1011,17 +1144,22 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         record.pop("notSeenClosed", None)
         if not_seen_closed:
             record["notSeenClosed"] = not_seen_closed
-        shown_protected = proven and not remaining and all_listed
+        shown_protected = not remaining and all_listed
         if shown_protected:
             record["state"] = "shared"
             record["protected"] = True
         if still_open:
             record["stillOpen"] = still_open
+            if all_listed:
+                # The open addresses are all that is missing, so the app may
+                # call the plans protected once it sees them closed
+                # (unitPlanning.share.lookAgain).
+                record["provedProtected"] = True
             write_marker(path, record)
+            forget_before(course_dir, year)
             say_still_open(course)
             return 1
-        proven = shown_protected
-    elif proven and record.get("notSeenClosed"):
+    elif record.get("notSeenClosed"):
         # Open plans updated often would otherwise add an address each time.
         watched = []
         for copy in record["notSeenClosed"]:
@@ -1033,20 +1171,603 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         if left:
             record["notSeenClosed"] = left
     write_marker(path, record)
-    if not proven:
-        if protected:
-            say_refused(course, "notProtectedYet")
-        else:
-            say_refused(course, "notAnsweringYet")
+    forget_before(course_dir, year)
+    if protected and not shown_protected:
+        say_refused(course, "notProtectedYet")
         return 1
     if old_copies:
         print("⚠️ " + share_words()["refusals"]["oldCopyStillThere"])
     print(f"✅ Shared {course}'s unit plans for {unit_plan_site.year_label(year)}: {address}")
     print(f"{SHARED_MARKER} {code_word(course)} {year} {address} "
-          f"protected:{'yes' if shown_protected else 'no'} failClosed:{'yes' if fail_closed else 'no'} "
-          f"answerKeys:{record['answerKeys']} units:{staged.units} oldCopies:{old_copies} "
-          f"documents:{staged.documents_shared} heldBack:{staged.documents_held_back}", flush=True)
+          f"protected:{'yes' if shown_protected else 'no'} failClosed:{'yes' if record['failClosed'] else 'no'} "
+          f"answerKeys:{record['answerKeys']} units:{record['units']} oldCopies:{old_copies} "
+          f"documents:{record['documentsShared']} heldBack:{record['documentsHeldBack']}", flush=True)
     return 0
+
+
+# ----------------------------------------------------------------- put back
+
+# The staged copy's folder, so a putting back removes nothing named otherwise.
+STAGING_PREFIX = "plantoir-plans-"
+PROCESSES = Path("/proc")
+# The working folder's own copy, as its launcher names it on Windows.
+THIS_PROGRAM = os.path.abspath(__file__)
+
+
+class NotPutBack(Exception):
+    """Plantoir could not see the website as it was before the share."""
+
+
+class NotProved(Exception):
+    """The new version was sent, and its address did not give this share's
+    own answers within PROOF_SECONDS (ruling 204)."""
+
+    def __init__(self, protected: bool):
+        super().__init__("the address did not prove the share")
+        self.protected = protected
+
+
+def put_back_what_was_not_proved(course: str, course_dir: Path, year: int, token: str, account: str,
+                                 protected: bool) -> None:
+    """A share never proved is put back at once, and the Planning tab says so
+    until the next share, as after a power cut: the teacher did not stop it.
+    The trail keeps why, whether or not it could be put back."""
+    if put_back(course, course_dir, year, token, account) == 0:
+        print("❌ " + share_words()["words"]["putBackAfterStopping"])
+    print(f"{REFUSED_MARKER} {code_word(course)} {'notProtectedYet' if protected else 'notAnsweringYet'}", flush=True)
+
+
+def share_message(share_id: str) -> str:
+    """What a share's copy carries at Cloudflare, so that only its own copy
+    is ever taken back: another computer's share is left alone."""
+    return "Plantoir share " + share_id
+
+
+def before_path(course_dir: Path, year: int) -> Path:
+    return course_dir / ".cloudflare_sites" / f"plans-{int(year)}.before"
+
+
+def read_before(course_dir: Path, year: int) -> dict | None:
+    path = before_path(course_dir, year)
+    return unit_plan_site.read_json_file(path) if path.exists() else None
+
+
+def write_before(course_dir: Path, year: int, data: dict) -> None:
+    write_marker(before_path(course_dir, year), data)
+
+
+def forget_before(course_dir: Path, year: int) -> None:
+    try:
+        before_path(course_dir, year).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def kept_before_path(course_dir: Path, year: int) -> Path:
+    """Where a record an earlier share left waits while a Stop Sharing or a
+    Change Password has one of its own in its place (#1153)."""
+    return course_dir / ".cloudflare_sites" / f"plans-{int(year)}.before-kept"
+
+
+def set_the_record_aside(course_dir: Path, year: int, data: dict) -> None:
+    """Writes `data` as the year's record, for a Stop Sharing or a Change
+    Password. One an earlier share left is kept beside it, byte for byte."""
+    kept = kept_before_path(course_dir, year)
+    record = before_path(course_dir, year)
+    if (read_before(course_dir, year) or {}).get("phase") != "stopping":
+        if record.exists():
+            restore_marker(kept, marker_text(record))
+        else:
+            restore_marker(kept, None)
+    write_before(course_dir, year, data)
+
+
+def bring_the_record_back(course_dir: Path, year: int) -> None:
+    """The year's record as it was before `set_the_record_aside`."""
+    try:
+        os.replace(kept_before_path(course_dir, year), before_path(course_dir, year))
+    except FileNotFoundError:
+        forget_before(course_dir, year)
+
+
+def forget_every_record(course_dir: Path, year: int) -> None:
+    restore_marker(kept_before_path(course_dir, year), None)
+    forget_before(course_dir, year)
+
+
+def take_the_note_back(course_dir: Path, year: int) -> None:
+    """A Change Password ended before its password was saved: the marker says
+    again what it said before."""
+    before = read_before(course_dir, year)
+    if (before or {}).get("phase") == "asking":
+        restore_marker(marker_path(course_dir, year), before.get("marker"))
+        bring_the_record_back(course_dir, year)
+
+
+def share_to_finish(before: dict | None) -> dict | None:
+    """A share stopped after ITS point of no return, still to be finished
+    when the next one begins. That one does the same work once it is proved;
+    stopped before then, it hands this back."""
+    if (before or {}).get("phase") == "closing":
+        return before
+    return (before or {}).get("unfinished")
+
+
+def leave_nothing_due(course_dir: Path, year: int, before: dict) -> None:
+    """After everything is as it was before the share: its record goes, or
+    gives way to the share that was still to be finished then."""
+    unfinished = share_to_finish(before)
+    if unfinished is None:
+        forget_before(course_dir, year)
+    else:
+        write_before(course_dir, year, unfinished)
+
+
+def marker_text(path: Path) -> str | None:
+    """The marker's exact text, None when there is none."""
+    try:
+        return path.read_bytes().decode("utf-8", errors="surrogateescape")
+    except FileNotFoundError:
+        return None
+
+
+def restore_marker(path: Path, text: str | None) -> None:
+    """The marker byte for byte as it was, or none when there was none."""
+    if text is None:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name("." + path.name + ".tmp")
+    temporary.write_bytes(text.encode("utf-8", errors="surrogateescape"))
+    try:
+        os.chmod(temporary, 0o600)
+    except OSError:
+        pass
+    os.replace(temporary, path)
+
+
+def say_step(course: str, step: str) -> None:
+    """One line for the app's sheet to go by (stopPutsBack.steps)."""
+    print(f"{STEP_MARKER} {code_word(course)} {step}", flush=True)
+
+
+def website_before(token: str, account: str, name: str) -> dict:
+    """What a putting back returns the website to: whether the project is
+    there, and which copy is live. A share that cannot learn this sends
+    nothing, because it could not be taken back."""
+    try:
+        project = cloudflare_api("GET", project_path(account, name), token, timeout=15)
+    except RuntimeError as error:
+        if "error 404" not in str(error):
+            raise
+        return {"name": name, "projectWasThere": False, "live": None}
+    except Exception as error:
+        raise RuntimeError(f"no answer ({error})") from error
+    canonical = (project or {}).get("canonical_deployment") or {}
+    return {"name": name, "projectWasThere": True, "live": canonical.get("id")}
+
+
+def words_of_process(number: int) -> list:
+    try:
+        raw = (PROCESSES / str(number) / "cmdline").read_bytes()
+    except OSError:
+        return []
+    words = []
+    for word in raw.split(b"\0"):
+        words.append(word.decode("utf-8", errors="replace"))
+    return words
+
+
+def parent_of_process(number: int) -> int | None:
+    try:
+        status = (PROCESSES / str(number) / "stat").read_text(encoding="utf-8", errors="replace")
+        # The name in brackets may hold spaces and brackets of its own.
+        return int(status.rpartition(")")[2].split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def is_a_share_of(words: list, course: str, other_work_too: bool = False) -> bool:
+    """Whether a process's words are share_plan.py sharing THIS course: not a
+    putting back, or another course's share. A Stop Sharing or a Change
+    Password counts only with `other_work_too`: after a Cancel, which is of
+    whatever ran, and never for a later try (#1153)."""
+    is_this_program = False
+    for word in words[:3]:
+        if word.endswith("share_plan.py"):
+            is_this_program = True
+    if not is_this_program:
+        return False
+    if "--put-back" in words:
+        return False
+    if not other_work_too and ("--stop" in words or "--new-password-waiting" in words):
+        return False
+    for index in range(len(words) - 1):
+        if words[index] == "--course" and words[index + 1] == course:
+            return True
+    return False
+
+
+def words_of_windows_command(command_line: str) -> list:
+    """A Windows command line's words, quotes taken off and every backslash
+    kept. Empty when a quote is never closed."""
+    reader = shlex.shlex(command_line, posix=True, punctuation_chars=False)
+    reader.whitespace_split = True
+    reader.commenters = ""
+    reader.escape = ""
+    reader.quotes = '"'
+    try:
+        return list(reader)
+    except ValueError:
+        return []
+
+
+def runs_this_very_program(words: list) -> bool:
+    """Whether a Windows command runs this working folder's own copy of
+    share_plan.py. Windows' list is the whole computer's, and another working
+    folder may hold the same course; the launcher names the program by its
+    full path in the folder's .toolchain. Any other spelling is a no."""
+    own = ntpath.normcase(ntpath.normpath(THIS_PROGRAM))
+    for word in words[:3]:
+        if word.endswith("share_plan.py"):
+            return ntpath.normcase(ntpath.normpath(word)) == own
+    return False
+
+
+def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bool = False) -> dict:
+    """The same processes from Windows' own list (stop_preview's reader,
+    empty on any other platform), each with when it started. The app ends the
+    whole tree before it starts a putting back, so this finds what outlived
+    that, or outlived the app itself. The list has no working folders:
+    wrangler is known by the staged folder in its command line, whose name is
+    random for each share. NotPutBack when the list could not be read."""
+    if staging and not ntpath.basename(staging).startswith(STAGING_PREFIX):
+        staging = None
+    try:
+        listed = stop_preview.read_windows_processes()
+    except stop_preview.ProcessListUnreadable as error:
+        raise NotPutBack("what is still running could not be read") from error
+    processes = {}
+    for process in listed:
+        if process["pid"] != os.getpid():
+            processes[process["pid"]] = process
+    left = set()
+    for number, process in processes.items():
+        command_line = process["commandLine"]
+        words = words_of_windows_command(command_line)
+        if runs_this_very_program(words) and is_a_share_of(words, course, other_work_too):
+            left.add(number)
+        elif staging and stop_preview.command_names_directory(command_line, staging):
+            left.add(number)
+    found_more = True
+    while found_more:
+        found_more = False
+        for number, process in processes.items():
+            parent = process["ppid"]
+            if number in left or parent not in left:
+                continue
+            # Windows keeps the number of a parent that has gone, and gives
+            # numbers out again: a process older than its "parent" is not
+            # its child, and is never ended. Nor is one when Windows does not
+            # say when either began (0).
+            started = process["started"]
+            parent_started = processes[parent]["started"]
+            if started <= 0 or parent_started <= 0 or started < parent_started:
+                continue
+            left.add(number)
+            found_more = True
+    return {number: processes[number]["started"] for number in sorted(left)}
+
+
+def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: bool = False) -> dict:
+    """The processes of a stopped share still running in this builder: the
+    program itself, all it started, and anything still working in its staged
+    folder (wrangler, once its parent has gone). Windows has no /proc: its
+    own process list is read instead, and only there is each one's value when
+    it started, None here."""
+    try:
+        names = os.listdir(PROCESSES)
+    except OSError:
+        return what_is_left_on_windows(course, staging, other_work_too)
+    parents = {}
+    left = set()
+    for entry in names:
+        if not entry.isdigit() or int(entry) == os.getpid():
+            continue
+        number = int(entry)
+        parents[number] = parent_of_process(number)
+        if is_a_share_of(words_of_process(number), course, other_work_too):
+            left.add(number)
+            continue
+        if staging:
+            try:
+                works_in = os.readlink(PROCESSES / entry / "cwd")
+            except OSError:
+                continue
+            if works_in == staging or works_in.startswith(staging + "/"):
+                left.add(number)
+    found_more = True
+    while found_more:
+        found_more = False
+        for number, parent in parents.items():
+            if parent in left and number not in left:
+                left.add(number)
+                found_more = True
+    return dict.fromkeys(sorted(left))
+
+
+def end_what_is_left(course: str, staging: str | None, other_work_too: bool = False) -> None:
+    start = now()
+    while True:
+        left = what_is_left_of_the_share(course, staging, other_work_too)
+        if not left:
+            return
+        if now() - start >= PUT_BACK_PATIENCE_SECONDS:
+            raise NotPutBack("the stopped share is still running")
+        for number, started in left.items():
+            if started is None:
+                stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+            else:
+                stop_preview.stop_the_one_listed(number, started)
+        sleep(0.1)
+
+
+def remove_staged_folder(staging: str | None) -> None:
+    """A share killed outright leaves its staged copy of the plans behind."""
+    if staging and Path(staging).name.startswith(STAGING_PREFIX):
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def copies_of_this_share(deployments: list, share_id: str) -> list:
+    ids = []
+    for deployment in deployments:
+        details = (deployment.get("deployment_trigger") or {}).get("metadata") or {}
+        if deployment.get("id") and details.get("commit_message") == share_message(share_id):
+            ids.append(deployment["id"])
+    return ids
+
+
+def take_back_once(token: str, account: str, before: dict) -> tuple[bool, bool]:
+    """One look at the website, and whatever it calls for. Returns whether
+    anything had to be done, and whether the new version was the live one.
+    Raises when Cloudflare does not answer or refuses, and NotPutBack when
+    what is there is neither the version before nor this share's."""
+    name = before["name"]
+    live_before = before.get("live")
+    try:
+        project = cloudflare_api("GET", project_path(account, name), token, timeout=15)
+    except RuntimeError as error:
+        if "error 404" not in str(error):
+            raise
+        if live_before is None:
+            return False, False
+        raise NotPutBack("the website is not in this account")
+    deployments = cloudflare_api("GET", project_path(account, name) + "/deployments", token, timeout=15) or []
+    canonical = ((project or {}).get("canonical_deployment") or {}).get("id")
+    ours = copies_of_this_share(deployments, before["share"])
+    was_live = canonical is not None and canonical in ours
+    if live_before is None:
+        # Nothing was live before, and Cloudflare never deletes the live
+        # copy, so the project goes: only while every copy in it is this
+        # share's own.
+        if len(ours) != len(deployments) or (canonical is not None and not was_live):
+            raise NotPutBack("another copy is there")
+        if before.get("projectWasThere") and not ours:
+            return False, False
+        cloudflare_api("DELETE", project_path(account, name), token, timeout=60)
+        return True, was_live
+    if was_live:
+        cloudflare_api("POST", project_path(account, name) + f"/deployments/{live_before}/rollback", token,
+                       timeout=60)
+        return True, True
+    if canonical != live_before:
+        raise NotPutBack("another copy is live")
+    for copy in ours:
+        cloudflare_api("DELETE", project_path(account, name) + f"/deployments/{copy}?force=true", token, timeout=60)
+    return bool(ours), False
+
+
+def take_back(course: str, token: str, account: str, before: dict, quiet_seconds: float) -> float | None:
+    """Takes this share's copy back until Cloudflare's own record has shown
+    the website as it was for `quiet_seconds`. Returns the moment it was put
+    back when the new version had been live, None when it never was."""
+    start = now()
+    quiet_since = start
+    answered = start
+    put_back_at = None
+    while True:
+        try:
+            acted, was_live = take_back_once(token, account, before)
+        except NotPutBack:
+            raise
+        except Exception as error:
+            # No answer is not "nothing there": the quiet starts again.
+            quiet_since = None
+            if now() - answered >= PUT_BACK_PATIENCE_SECONDS:
+                raise NotPutBack(str(error)) from error
+        else:
+            answered = now()
+            if was_live:
+                if put_back_at is None:
+                    say_step(course, "newVersionWasLive")
+                put_back_at = answered
+            if acted or quiet_since is None:
+                quiet_since = answered
+            if not acted and answered - quiet_since >= quiet_seconds:
+                return put_back_at
+        if now() - start >= PUT_BACK_LONGEST_SECONDS:
+            raise NotPutBack("the website did not settle")
+        sleep(PUT_BACK_EVERY)
+
+
+def gives_the_version_before(before: dict, marker: dict, address: str, token: str, account: str) -> bool:
+    """Whether the address answers as it did before the share, and not from
+    this share's copy. An answer Plantoir cannot read is a no."""
+    status, headers = fetch_address(address)
+    if headers.get("x-plantoir-share", "") == before["share"]:
+        return False
+    if before.get("live") is None:
+        # The project is gone, or holds nothing.
+        if headers.get(GONE_KEY):
+            return network_is_up(token, account, before["name"])
+        return status == 404 or status in GONE_STATUSES
+    if marker.get("protected") is True:
+        return status == 401
+    return status in (200, 401)
+
+
+def wait_out_the_minute(before: dict, marker: dict, address: str, put_back_at: float,
+                        token: str, account: str) -> None:
+    """The main address is watched for the whole minute after the putting
+    back, whatever it says meanwhile, and has to end it on agreeing answers
+    from the version before."""
+    agreeing = 0
+    while True:
+        if gives_the_version_before(before, marker, address, token, account):
+            agreeing += 1
+        else:
+            agreeing = 0
+        waited = now() - put_back_at
+        if waited >= PUT_BACK_ADDRESS_SECONDS and agreeing >= AGREEING_ANSWERS:
+            return
+        if waited >= PUT_BACK_ADDRESS_GIVE_UP_SECONDS:
+            raise NotPutBack("the address does not give the version before")
+        sleep(PROOF_EVERY)
+
+
+def say_not_put_back(course: str, year: int, before: dict) -> None:
+    words = share_words()["words"]
+    may_open = "password" if before.get("asked") == "protected" else "anyone"
+    print("❌ " + words["notPutBackTitle"])
+    print("   " + words["notPutBackPassword" if may_open == "password" else "notPutBackOpen"])
+    print("   " + words["notPutBackAdvice"])
+    print(f"{PUT_BACK_MARKER} {code_word(course)} {year} notPutBack mayOpen:{may_open}", flush=True)
+
+
+def say_put_back(course: str, year: int, outcome: str) -> None:
+    print(f"{PUT_BACK_MARKER} {code_word(course)} {year} {outcome}", flush=True)
+
+
+def put_back(course: str, course_dir: Path, year: int, token: str, account: str,
+             cancelled: bool = False, wait: bool = True) -> int:
+    """unitPlanning.share.stopPutsBack: after a share was stopped, by Cancel,
+    by Quit or by a power cut, ends what is left of it and leaves the
+    address, the password protection and the marker exactly as before it
+    began. Relies on nothing the stopped share did on its way out. Says
+    `putBack` only for what it has seen; otherwise the record stays, for the
+    next try. The one function a later try calls, whoever makes it."""
+    before = read_before(course_dir, year)
+    try:
+        end_what_is_left(course, (before or {}).get("staging"), cancelled)
+    except NotPutBack:
+        if before is None or before.get("phase") not in ("asking", "sending"):
+            before = {"asked": "open"}
+        say_not_put_back(course, year, before)
+        return 1
+    # Read again: the share may have gone on until it was ended just now.
+    before = read_before(course_dir, year)
+    phase = (before or {}).get("phase")
+    if phase == "asking":
+        # Nothing had been asked of Cloudflare.
+        remove_staged_folder(before.get("staging"))
+        restore_marker(marker_path(course_dir, year), before.get("marker"))
+        if kept_before_path(course_dir, year).exists():
+            bring_the_record_back(course_dir, year)
+        else:
+            leave_nothing_due(course_dir, year, before)
+        say_put_back(course, year, "nothingToPutBack")
+        return 0
+    if phase == "stopping":
+        # The delete was on its way: nothing deleted can be put back, so the
+        # Stop Sharing is finished instead (otherPlanWork, #1153).
+        say_step(course, "tooLateToCancel")
+        return stop(course, course_dir, year, token, account, before.get("marker"))
+    if phase == "closing":
+        # Said again, so the sheet shows a share being finished.
+        say_step(course, "tooLateToCancel")
+        older = older_deployments(token, account, before["record"]["name"])
+        return finish_share(course, course_dir, year, before, older, token, account)
+    if phase == "putBack":
+        return look_once_more(course, course_dir, year, token, account, before)
+    if phase != "sending":
+        say_put_back(course, year, "nothingToPutBack")
+        return 0
+    if cancelled and before.get("cancelled") is not True:
+        before["cancelled"] = True
+        write_before(course_dir, year, before)
+    say_step(course, "puttingBack")
+    remove_staged_folder(before.get("staging"))
+    try:
+        marker = json.loads(before.get("marker") or "{}")
+    except ValueError:
+        marker = {}
+    try:
+        put_back_at = take_back(course, token, account, before, PUT_BACK_QUIET_SECONDS)
+        if put_back_at is not None and wait:
+            subdomain = marker.get("subdomain")
+            if not subdomain:
+                during = unit_plan_site.read_json_file(marker_path(course_dir, year)) or {}
+                subdomain = during.get("subdomain")
+            if subdomain:
+                wait_out_the_minute(before, marker, f"https://{subdomain}/", put_back_at, token, account)
+    except NotPutBack:
+        say_not_put_back(course, year, before)
+        return 1
+    restore_marker(marker_path(course_dir, year), before.get("marker"))
+    if share_to_finish(before) is not None:
+        leave_nothing_due(course_dir, year, before)
+    else:
+        before["phase"] = "putBack"
+        before["lookOnceMore"] = True
+        write_before(course_dir, year, before)
+    say_put_back(course, year, "putBack")
+    return 0
+
+
+def look_once_more(course: str, course_dir: Path, year: int, token: str, account: str, before: dict) -> int:
+    """At the next opening after a putting back: one look for a copy that
+    appeared later than any measured. Nothing found, or no answer, changes
+    nothing a teacher was told."""
+    if before.get("lookOnceMore") is True:
+        try:
+            deployments = cloudflare_api("GET", project_path(account, before["name"]) + "/deployments", token,
+                                         timeout=15)
+        except RuntimeError as error:
+            deployments = [] if "error 404" in str(error) else None
+        except Exception:
+            deployments = None
+        if deployments is None:
+            say_put_back(course, year, "nothingToPutBack")
+            return 0
+        if copies_of_this_share(deployments, before["share"]):
+            before["phase"] = "sending"
+            before.pop("lookOnceMore")
+            write_before(course_dir, year, before)
+            return put_back(course, course_dir, year, token, account)
+        before.pop("lookOnceMore")
+        if before.get("cancelled") is True:
+            forget_before(course_dir, year)
+        else:
+            # Kept for its one line in the Planning tab until the next share.
+            write_before(course_dir, year, before)
+    say_put_back(course, year, "nothingToPutBack")
+    return 0
+
+
+def put_back_after_a_failure(course: str, course_dir: Path, year: int, token: str, account: str) -> None:
+    """A share that failed before its point of no return is taken back by the
+    share itself. The teacher has just been told that it failed, so nothing
+    more is said of it later."""
+    before = read_before(course_dir, year)
+    if before is None:
+        return
+    if before.get("phase") == "asking":
+        leave_nothing_due(course_dir, year, before)
+    elif before.get("phase") == "sending":
+        put_back(course, course_dir, year, token, account, cancelled=True)
 
 
 # --------------------------------------------------------------------- stop
@@ -1074,15 +1795,24 @@ def say_stop_failed(course: str, year: int, address: str) -> None:
     print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} failed", flush=True)
 
 
-def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> int:
+def stop(course: str, course_dir: Path, year: int, token: str, account: str,
+         marker_before: str | None = None) -> int:
     """unitPlanning.share.stopSharing: stopped is said only once every address
     (the main one, and each copy's own) was fetched and is closed (review M5,
     #1087). A delete Cloudflare answers with 404 proves nothing on its own:
     the token may now reach another account, and the site in the first one is
-    still up."""
+    still up. No file is written until Cloudflare is about to be told to
+    delete, so a Cancel before then leaves everything as it was, and from
+    then on the stop is finished (stopPutsBack.otherPlanWork, #1153).
+    `marker_before` is the marker's text from before a stop being finished."""
     path = marker_path(course_dir, year)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
+    if marker_before is None and (read_before(course_dir, year) or {}).get("phase") == "stopping":
+        # Left by a stop that a power cut ended: this one is not that one.
+        forget_every_record(course_dir, year)
     if not marker or not marker.get("name"):
+        if marker_before is not None:
+            forget_every_record(course_dir, year)
         print(f"{STOPPED_MARKER} {code_word(course)} {year} none alreadyGone", flush=True)
         return 0
     name = marker["name"]
@@ -1094,15 +1824,23 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         project = None
     listed = every_copys_address(token, account, name)
     if listed is None:
+        # A stop being finished keeps its marker and its record: Cloudflare
+        # did not say whether the delete had reached it.
         say_stop_failed(course, year, address)
         return 1
     copies = []
     for copy in merged(copies_to_look_at(marker), listed):
         if copy != address:
             copies.append(copy)
+    text_before = marker_before if marker_before is not None else marker_text(path)
+    set_the_record_aside(course_dir, year, {"phase": "stopping", "marker": text_before})
+    say_step(course, "tooLateToCancel")
     stopping = dict(marker)
     stopping["state"] = "stopping"
     stopping["address"] = address
+    # Cloudflare has no record to ask once the project is gone, so Try Again
+    # and the app's own look read its age here.
+    stopping["createdOn"] = made_no_later_than(project, marker)
     # Nothing has been looked at yet, and every copy is on the list by its
     # own address now, a refused one included.
     stopping.pop("stillOpen", None)
@@ -1125,19 +1863,22 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
     if outcome == "failed":
         # Cloudflare refused the delete: the site is up as it was, but for
         # copies deleted one by one above, which stay on the list.
-        restored = dict(marker)
+        restored = json.loads(text_before)
         if copies:
             restored["notSeenClosed"] = copies
         write_marker(path, restored)
+        bring_the_record_back(course_dir, year)
         say_stop_failed(course, year, address)
         return 1
+    # The project is gone, so there is no share left to put back (#992).
+    restore_marker(kept_before_path(course_dir, year), None)
     # A stop that cannot tell keeps the marker, the row and the saved
     # password (fix review M2).
     watched = [Watched(address, STOP_CLOSED_MAIN, STOP_OPEN, settles=True)]
     for copy in copies:
         watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
     remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS, token, account, name,
-                                  silent_until=seconds_until_settled(project))
+                                  silent_until=seconds_until_settled({"created_on": stopping["createdOn"]}))
     if remaining:
         still_open = []
         for item in remaining:
@@ -1153,6 +1894,7 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         if not_seen_closed:
             stopping["notSeenClosed"] = not_seen_closed
         write_marker(path, stopping)
+        forget_before(course_dir, year)
         words = share_words()["words"]
         print("❌ " + words["stopUnconfirmedTitle"])
         print("   " + words["stopUnconfirmedMessage" if still_open else "stopNotCheckedMessage"])
@@ -1163,6 +1905,7 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         path.unlink()
     except OSError:
         pass
+    forget_before(course_dir, year)
     print(f"✅ Stopped sharing {course}'s unit plans for {unit_plan_site.year_label(year)}.")
     print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} {outcome}", flush=True)
     return 0
@@ -1192,20 +1935,29 @@ def main(argv=None) -> int:
     parser.add_argument("--include-answer-keys", action="store_true")
     parser.add_argument("--year", type=int, default=None)
     parser.add_argument("--stop", action="store_true")
+    parser.add_argument("--put-back", action="store_true",
+                        help="After a stopped share: end what is left of it and put everything back as it was (#992).")
+    parser.add_argument("--cancelled", action="store_true",
+                        help="With --put-back: the teacher stopped the share, so the Planning tab says nothing of it.")
+    parser.add_argument("--do-not-wait", action="store_true",
+                        help="With --put-back: do not wait out the minute the address may take (Quit).")
     parser.add_argument("--non-interactive", action="store_true")
     parser.add_argument("--send-answer-keys-openly", action="store_true",
                         help="With --non-interactive and no password: send the answer keys the lists settle in Shared.")
     parser.add_argument("--new-password-waiting", action="store_true",
                         help="Change Password saved a new password and shared nothing (#833): say so in the year's marker.")
+    parser.add_argument("--new-password-not-saved", action="store_true",
+                        help="The launcher could not save the new password: take the note in the marker back (#1153).")
     parser.add_argument("--credential-file", default=None,
                         help="The file the launcher left the username and password in (a path, never the secret).")
     args = parser.parse_args(argv)
     deploy.NON_INTERACTIVE = bool(args.non_interactive)
     global CRED_FILE
     CRED_FILE = Path(args.credential_file) if args.credential_file else None
-    # The app's Cancel ends a share with SIGTERM; a closed terminal sends
-    # SIGHUP. Both leave through the same finally as ^C does, so the
-    # credential file and its folder go (fix review LOW).
+    # The app's Cancel types ^C and then runs --put-back (#992). A SIGTERM or
+    # a closed terminal's SIGHUP that does reach this program (one sent to
+    # deploy.sh alone does not: measured 2026-12-23) leaves
+    # through the same finally as ^C does, so the credential file and its folder go (fix review LOW).
     # Windows has no SIGHUP, and the tuple itself raised there before the
     # try below could catch it, so it is asked for by name.
     for number in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
@@ -1237,6 +1989,9 @@ def main(argv=None) -> int:
         if args.new_password_waiting:
             forget_credential()
             return note_new_password(course, course_dir, year)
+        if args.new_password_not_saved:
+            take_the_note_back(course_dir, year)
+            return 0
         token = os.getenv("CLOUDFLARE_API_TOKEN") or ""
         if not token:
             print("❌ No Cloudflare token was handed over, so nothing was shared.")
@@ -1246,9 +2001,22 @@ def main(argv=None) -> int:
             account = discover_cloudflare_account(token)
         if args.stop:
             return stop(course, course_dir, year, token, account)
-        status = share(course, course_dir, year, args.protect, args.remove_password,
-                       args.include_answer_keys, token, account, args.send_answer_keys_openly)
+        if args.put_back:
+            return put_back(course, course_dir, year, token, account, args.cancelled, not args.do_not_wait)
+        stopped_in = (read_before(course_dir, year) or {}).get("phase")
+        if stopped_in == "sending":
+            # A share stopped earlier is put back before anything is shared.
+            if put_back(course, course_dir, year, token, account) != 0:
+                return 1
+        try:
+            status = share(course, course_dir, year, args.protect, args.remove_password,
+                           args.include_answer_keys, token, account, args.send_answer_keys_openly)
+        except NotProved as unproved:
+            put_back_what_was_not_proved(course, course_dir, year, token, account, unproved.protected)
+            forget_a_marker_that_never_shared(course_dir, year)
+            return 1
         if status != 0:
+            put_back_after_a_failure(course, course_dir, year, token, account)
             forget_a_marker_that_never_shared(course_dir, year)
         return status
     except RuntimeError as error:
@@ -1261,7 +2029,8 @@ def main(argv=None) -> int:
         # neither is ever sent to its API.
         print(f" Cloudflare said: {error}")
         say_refused(course, "cloudflareSaidNo")
-        if not args.stop and not args.new_password_waiting:
+        if not args.stop and not args.new_password_waiting and not args.put_back:
+            put_back_after_a_failure(course, course_dir, year, token, account)
             forget_a_marker_that_never_shared(course_dir, args.year if args.year is not None
                                               else unit_plan_site.school_year(today()))
         return 1

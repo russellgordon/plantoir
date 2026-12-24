@@ -1,10 +1,484 @@
 {
   "backups": {
-    "note": "What happens to backups over time (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's cap, not a figure the teacher reads. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, deleteCases the delete.",
+    "note": "What happens to backups over time (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's limit (spaceLimit below), and Settings > Backups is the one place the space is shown. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, deleteCases the delete.",
     "assistantKept": 5,
     "assistantKeptWhy": "The assistant saves one backup per conversation whether or not anybody asked, so it clears up after itself: the five most recent of ITS backups of a course are kept, counted per course, and a backup whose stamp cannot be true is neither counted nor deleted (zipNames.couldHaveBeenStamped).",
     "teacherBackupsPruned": "never",
     "teacherBackupsPrunedWhy": "A backup made on purpose before a risky change should not vanish because ten more were made after it - deciding on a teacher's behalf that last month's copy has expired is not the app's call. The answer was never to remove them on the teacher's behalf: the Backups list lets the teacher delete several at once, and the teacher decides what goes. (#242 first showed the space they take; no backup shows a size since Russell's ruling of 2026-12-07.) A cap for teacher backups with the oldest shown before removal was the alternative considered and not chosen.",
+    "howLongItStays": {
+      "why": "Russell, 2026-12-23, ruling 200 (page nine, 6a and 7a): one backup is shown as rows, not a paragraph, and All Backups has a Kept column and no paragraph under the table. The words follow who made the backup, never the menu's name; a copy saved before an action is named as the teacher's, so it reads as 'teacher'.",
+      "label": "Kept",
+      "inThePane": {
+        "teacher": "Until you delete it",
+        "assistant": "Until there are five newer ones, or backups reach their space limit",
+        "menu": "Until there are five newer ones, or backups reach their space limit"
+      },
+      "inAllBackups": {
+        "teacher": "Until you delete it",
+        "assistant": "Until newer ones replace it",
+        "menu": "Until newer ones replace it"
+      },
+      "paneRowsWhy": "The rows of one backup's pane, in this order, under the course code: when it was made, who or what made it, how long it stays. The second is 'Made by: You' for the teacher's and 'Made: ' with zipNames' description, its first letter a capital, for the rest (rulings 178 and 200). Then Restore… and Delete Backup.",
+      "paneRowsCases": [
+        { "name": "ICS3U_backup_2026-08-11_221530.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made by", "You"], ["Kept", "Until you delete it"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_assistant-section1.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made", "Before an assistant chat about Section 1"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_menu-section1.zip", "noun": "class", "rows": [["Backed up", "{WHEN}"], ["Made", "Before a change from the Section menu to Section 1"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] },
+        { "name": "ICS3U_backup_2026-08-11_221530_classes-section2.zip", "noun": "meeting", "rows": [["Backed up", "{WHEN}"], ["Made", "Before a change from the Meetings menu to Section 2"], ["Kept", "Until there are five newer ones, or backups reach their space limit"]] }
+      ]
+    },
+    "spaceLimit": {
+      "why": "#1063 (Russell, 2026-12-06 and 2026-12-23, R43-80 and R43-92). The limit is on what ONE working folder's backups use on the disk, over all its courses. It is an app-level setting, kept as 'key'. After every backup Plantoir saves on its own (the assistant's, a menu's, and one saved before an action), the oldest backups of 'assistant' and 'menu' are moved to the Trash (the Recycle Bin) until the rest fit. A Back Up the teacher pressed removes nothing. A copy saved before an action is the teacher's and is never removed (Russell, 2026-12-23, ruling 180). The keep-five rules (assistantKept) run first, and ask who holds a backup in the same way (pruneHolds).",
+      "key": "backupSpaceLimit",
+      "default": "1GB",
+      "choices": [
+        {
+          "stored": "500MB",
+          "title": "500 MB",
+          "bytes": 500000000
+        },
+        {
+          "stored": "1GB",
+          "title": "1 GB",
+          "bytes": 1000000000
+        },
+        {
+          "stored": "2GB",
+          "title": "2 GB",
+          "bytes": 2000000000
+        },
+        {
+          "stored": "5GB",
+          "title": "5 GB",
+          "bytes": 5000000000
+        },
+        {
+          "stored": "noLimit",
+          "title": "No Limit",
+          "bytes": null
+        }
+      ],
+      "whatIsCounted": "Every zip Backups lists, in every folder of courses/_backups, and each picture of the shared store once, however many of those backups list it (its size is the one in the backup's own list). Archives and the wizard's own zips are not backups and are not counted. A picture no backup lists is not counted: the sweep takes it.",
+      "neverRemoved": [
+        "a backup made by 'teacher', which Backups says 'You made' of: Back Up Now's, and one saved before an action, which is named the same",
+        "one a step on the working folder's Undo list names",
+        "one an open assistant conversation, or an outside session, can restore from",
+        "one whose stamp cannot be true (zipNames.couldHaveBeenStamped)",
+        "the backup just made, and any other whose own pass has not finished",
+        "the newest backup of the working folder, whoever made it, by the stamp and then by the file's name, of the stamps that can be true",
+        "every backup of a course that is being copied, or put back from a backup, in this program or in another (another program's live 'build' lease on the course)",
+        "one that is being put back (the whole course, or one section from the menu or from the assistant's window), held by that work from the press until it ends on every way out, never by a window that can close first; one being opened for reference, held from when the sheet starts reading the zip until it has been opened or refused; or one that an open Restore question is about",
+        "one of the assistant's stamped at or after the moment another program's live 'assist' lease was taken: that session may have made it and not have recorded it yet. Never a menu's: no session makes one, so an open session does not hold them",
+        "a small backup whose picture list cannot be read"
+      ],
+      "rule": "Oldest first, by the stamp and then by the file's name, stopping as soon as the rest fit (at the limit exactly, they fit). If they would not fit with every removable one gone, NOTHING is removed. A drive with no Trash: nothing is removed. One sweep of the shared store follows the removals. Not a step on the Undo list: the Trash is the way back.",
+      "onePassAtATime": "The passes of one working folder run one after another, never together, each measuring only once the one before it has finished. Who holds a backup is asked AFTER the measuring, in the same turn as the removals (one lock on Windows), and a backup whose file has gone since the measuring is left out. The limit is read from the store in that turn, not from a copy kept in memory.",
+      "whoRemoves": "Only the app. The process an outside assistant talks to (plantoir --mcp-stdio, plantoir-mcp) starts no pass and shows no alert: it cannot see what the app's own open conversation, Restore question or restore holds. The next backup the app saves makes the room.",
+      "whenItCannotKnow": "NOTHING is removed when who holds a backup cannot be told: the working folder's Undo list, its identifier, a step or a line on the list, the activity folder, or another live program's assist or build lease or held-backup record is there and cannot be read, or an assist lease says no moment. An Undo list that cannot be read holds everything, never nothing. A held-backup record counts while its process id is running, even with no assist lease.",
+      "onWindows": "'the Recycle Bin' for 'the Trash' throughout. Windows also keeps more in these cases, never less; (1) to (3) hold for the limit and for the keep-five rule (pruneHolds) alike, (4) and (5) for the limit alone: (1) plantoir-mcp saves the copies of Plantoir's OWN assistant window and menus too, and the assistant's one takes an 'assist' lease, so it counts as another program's session: while a Plantoir assistant window is open, every copy of the assistant's stamped since it opened stays, in every course, and goes at the next pass after it closes. (2) A copy stamped since a call from the app to one of those servers began stays until the call has ended and its own pass has started. (3) Another program's live 'copy' lease holds the course, as its 'build' lease does. (4) Settings that cannot be read: nothing is removed. (5) A backup kept online only, or one too large for the Recycle Bin beside the others of its pass, stays: Delete Backup asks about those.",
+      "picturesOfARemovedBackup": "Before a small backup is moved to the Trash its pictures are held in the shared store exactly as Delete Backup holds them: a list of kind 'undo' in lists/ (undo-space-<UUID>.json), kept sharedMedia's undoListDays from then, so the backup can be put back whole for as long as after a Delete Backup. A hold that cannot be written: that backup is not moved. A move that fails lets its hold go. Held pictures no remaining backup lists are not counted (whatIsCounted), as after Delete Backup, so their space comes back only when the hold ends.",
+      "removeCases": [
+        {
+          "name": "under the limit nothing goes",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 600000000,
+          "fits": true
+        },
+        {
+          "name": "at the limit exactly nothing goes",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 1000000000,
+          "fits": true
+        },
+        {
+          "name": "the oldest go, and it stops as soon as the rest fit",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-04_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-04_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1600000000,
+          "fits": true
+        },
+        {
+          "name": "oldest over all the courses of the folder",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "MPM2D_backup_2026-08-30_120000_menu-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "MPM2D_backup_2026-08-30_120000_menu-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "the teacher's own is older and stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-08-21_090000.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "the teacher's own alone pass the limit: Plantoir's stay",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-08-21_090000.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-08-22_090000.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 200000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 1300000000,
+          "fits": false,
+          "expectTeachersOwn": 1100000000
+        },
+        {
+          "name": "one the Undo list or an open conversation holds stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000,
+              "held": true
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1400000000,
+          "fits": true
+        },
+        {
+          "name": "the backup just made is never removed",
+          "limit": "500MB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [],
+          "expectInUse": 600000000,
+          "fits": false
+        },
+        {
+          "name": "a stamp that cannot be true is counted and never removed",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2569-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1300000000,
+          "fits": true
+        },
+        {
+          "name": "a shared picture is counted once, and removing one backup of two frees only its zip",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000,
+              "pictures": {
+                "a": 700000000
+              }
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000,
+              "pictures": {
+                "a": 700000000
+              }
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 200000000,
+              "pictures": {
+                "b": 100000000
+              }
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "the newest is never removed, though another was just made",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "MPM2D_backup_2026-09-02_120001_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [],
+          "expectInUse": 1200000000,
+          "fits": false
+        },
+        {
+          "name": "a newest stamp that cannot be true does not stand for the newest",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2569-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            }
+          ],
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1100000000,
+          "fits": true
+        },
+        {
+          "name": "a small backup whose picture list cannot be read stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000,
+              "listUnreadable": true
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "no limit removes nothing",
+          "limit": "noLimit",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 9000000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 9000000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 18000000000,
+          "fits": true
+        }
+      ],
+      "alert": {
+        "why": "Once ever, app-wide, after a backup of any kind leaves the folder's backups at 80% of the limit or more, over that folder's window, unless the teacher's own alone pass the limit (the pane's line says that). It never comes back, even if the limit changes. Open Settings… opens the Backups pane.",
+        "firstTime": "Russell, 2026-12-23, ruling 181: until the alert has been answered NOTHING is removed, whatever the backups use. Whether it was answered is taken when the backup is SAVED, so one saved while the alert is up, or before it, removes nothing: the first removal is after the next backup. With no window on the folder the alert cannot be shown, so nothing is removed and it stays owed.",
+        "dueCases": [
+          {"name": "just under 80%", "limit": "1GB", "teachersOwn": 0, "plantoirs": 799999999, "expectDue": false},
+          {"name": "at 80%", "limit": "1GB", "teachersOwn": 0, "plantoirs": 800000000, "expectDue": true},
+          {"name": "past the limit", "limit": "1GB", "teachersOwn": 300000000, "plantoirs": 900000000, "expectDue": true},
+          {"name": "the teacher's own alone are close, and at the limit", "limit": "1GB", "teachersOwn": 1000000000, "plantoirs": 0, "expectDue": true},
+          {"name": "the teacher's own alone pass the limit", "limit": "1GB", "teachersOwn": 1000000001, "plantoirs": 100000000, "expectDue": false},
+          {"name": "no limit", "limit": "noLimit", "teachersOwn": 0, "plantoirs": 9000000000, "expectDue": false}
+        ],
+        "toldKey": "backupSpaceLimitTold",
+        "atPercent": 80,
+        "title": "Your backups are close to their limit.",
+        "message": "They use {used} of {limit}. At the limit, Plantoir moves the oldest backups it made on its own to the Trash.",
+        "second": "Backups you made with Back Up Now are never removed.",
+        "buttons": [
+          "Not Now",
+          "Open Settings…"
+        ],
+        "defaultButton": "Open Settings…",
+        "onWindows": "'the Recycle Bin' for 'the Trash'"
+      },
+      "pane": {
+        "title": "Backups",
+        "after": "deploying",
+        "uses": "Backups use {used}",
+        "menu": "the five choices",
+        "folderName": "With more than one working folder open, the front one's name is above the line; its backups are the ones counted.",
+        "noFolderOpen": "The menu with no total beside it: its label is the pane's title (Russell, 2026-12-23, ruling 182).",
+        "overColour": "the sign and the words in the warning colour, as the other panes' warnings",
+        "over": "Backups that are kept until you delete them use {teachers}, which is over the limit.",
+        "overWhen": "only while the teacher's own alone pass the limit (not at it): no alert, no banner",
+        "showAllBackups": {
+          "title": "Show All Backups…",
+          "why": "Russell, 2026-12-23, rulings 192 and 200 (8a): a button that takes the teacher to where backups are browsed and deleted. In a row of its own under the menu, always shown. It brings the window of the folder the pane counts to the front with All Backups selected and the Backups group open (Windows: opens the All Backups window); Settings stays open.",
+          "greyWhen": "no working folder is open, or the folder in front has no backups: All Backups is not in the sidebar then"
+        }
+      },
+      "sizeWords": {
+        "why": "Decimal, as the Finder counts. The only place a backup's space is named is the pane and its alert.",
+        "cases": [
+          [
+            0,
+            "0 KB"
+          ],
+          [
+            1,
+            "1 KB"
+          ],
+          [
+            340000,
+            "340 KB"
+          ],
+          [
+            999600,
+            "1 MB"
+          ],
+          [
+            1000000,
+            "1 MB"
+          ],
+          [
+            640400000,
+            "640 MB"
+          ],
+          [
+            820000000,
+            "820 MB"
+          ],
+          [
+            999600000,
+            "1 GB"
+          ],
+          [
+            1000000000,
+            "1 GB"
+          ],
+          [
+            1100000000,
+            "1.1 GB"
+          ],
+          [
+            1960000000,
+            "2 GB"
+          ],
+          [
+            12340000000,
+            "12.3 GB"
+          ]
+        ]
+      }
+    },
     "mediaIsAlwaysIncluded": true,
     "mediaIsAlwaysIncludedWhy": "Every backup restores the whole course, Media included. A Back Up the teacher presses carries its Media in its zip (measured at 467 MB and 9.7 s for a real course with 487 MB of Media). Every copy Plantoir saves on its own (the assistant's, the Section menu's, and those saved before an action) keeps each Media file once in the working folder's store (sharedMedia below), and its restore puts them back from there, so nothing is deleted (#785, Russell's ruling 2026-11-13; ANSWERS 2026-12-06). REJECTED, and recorded so it is not proposed again: a lighter backup that leaves Media out. Restoring one would DELETE the course's Media.",
     "neverDeletedWhileAConversationCanRestoreFromIt": true,
@@ -106,6 +580,346 @@
         "why": "Six assistant backups beside an archive and the wizard's automatic zip: only the oldest assistant backup goes. The other two share the folder but are not backups at all."
       }
     ],
+    "pruneHolds": {
+      "note": "#1145. Which backups the keep-five rules (assistantKept, pruneCases) pass over because something still needs them. Before this they asked the Undo list only, so five newer copies deleted the copy an open conversation's Restore button needs, or one being restored from, outright. AUTHORED; edit as text. cases run the pruning with one hold in force, then again once it is free.",
+      "rule": "Work out which backups are past the five newest as pruneCases has it, then, in the same turn (one lock on Windows), ask who holds a backup with the SAME question the space limit asks (spaceLimit.neverRemoved; BackupSpaceKeeper.heldPaths on the mac), and delete those nothing holds. A held one is passed over: nothing is written, said or tried again, and the next pruning of the course deletes it if it is free by then.",
+      "held": "Every hold of spaceLimit.neverRemoved: an open conversation's copy, here or an outside session's; one of the assistant's stamped since another program's assistant session began; every backup of a course being copied or put back, here or in another program; one being put back or read; one an open Restore question is about; one a step on the Undo list names; and the backup just made, with any other whose own space pass has not finished. A backup the teacher made, and one whose stamp cannot be true, are never candidates (pruneCases). Not taken over: 'a small backup whose picture list cannot be read' and 'the newest of the working folder', which are about counting space and are no hold.",
+      "count": "A held backup still COUNTS among the five, so nothing else is kept because of it. The one exception is as it was: a backup a step on the Undo list names is left out of the count.",
+      "itsOwnCopy": "The pruning runs after a saved copy, and that copy's own record (the course is being copied) is ended first, in the same turn; otherwise the course would hold all of its own backups and nothing would ever be pruned. Another copy of the course still under way does hold them.",
+      "whoRemoves": "Only the app, as spaceLimit.whoRemoves says and for the same reason: the process an outside assistant talks to deletes nothing, because it cannot see the app's Restore question or what the app is reading. The app prunes in its place (appPrunes).",
+      "appPrunes": "The app prunes a course after every backup it saves of it, and EVERY course of a working folder when a window opens the folder and at the start of each space pass, whatever saved the backup and whether or not the space alert has been answered. So copies an outside assistant made, in a course the app itself never backs up, come back to five. All of a folder's courses are asked about and deleted in one turn, by the rule above; the listing before it runs off the main thread and nothing waits for it. When anything was deleted, one sweep follows and every window on the folder reads its backups again. Nothing is said and nothing is written on the trail, as after any pruning.",
+      "whenItCannotKnow": "NOTHING is deleted when who holds a backup cannot be told (spaceLimit.whenItCannotKnow), an Undo list that cannot be read included. The sweep of the shared pictures still follows, as after every pruning.",
+      "heldByValues": {
+        "conversation": "an assistant window open in this program made heldBackup",
+        "outsideSession": "another live program's held-backup record names heldBackup",
+        "courseBeingPutBack": "the course is being put back from a backup in this program",
+        "beingRead": "heldBackup is being put back or opened for reference (BackupsInUse on the mac)",
+        "restoreQuestion": "a window's Restore question is open about heldBackup",
+        "undoList": "a step on the working folder's Undo list names heldBackup",
+        "cannotTell": "another live program's held-backup record is there and names nothing",
+        "outsideAssistantsProcess": "the pruning runs in the process an outside assistant talks to; free means it runs in the app",
+        "anotherCopy": "another copy of the course is being saved in this program",
+        "outsideBuild": "another live program holds a 'build' lease on the course",
+        "sinceASessionBegan": "another live program's 'assist' lease was taken at sessionBegan (UTC), and it has recorded nothing",
+        "waitingForItsPass": "heldBackup was just made and its own space pass has not finished"
+      },
+      "cases": [
+        {
+          "name": "the copy an open conversation can restore from stays though five are newer",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "conversation",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "why": "The oldest of six would go. It is deleted by the next pruning once the window is closed."
+        },
+        {
+          "name": "only the held one is passed over",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "conversation",
+          "heldBackup": "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+          "expectDeleted": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "Seven: the two oldest are past the five. The one nobody holds goes at once."
+        },
+        {
+          "name": "a held backup counts among the five",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "conversation",
+          "heldBackup": "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+          "expectDeleted": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "expectDeletedOnceFree": [],
+          "why": "The newest is held. Left out of the count, the oldest would be kept because of it."
+        },
+        {
+          "name": "the copy an outside session recorded stays",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "outsideSession",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "why": "Claude, Codex or GitHub Copilot, open in another program."
+        },
+        {
+          "name": "a course being put back keeps every backup",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "courseBeingPutBack",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "Which one the restore reads is not asked: all of the course's stay until it ends."
+        },
+        {
+          "name": "a backup being read stays",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "beingRead",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "why": "Restore Section from the menu or the assistant's window, or a zip opened for reference."
+        },
+        {
+          "name": "the backup a Restore question is about stays",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "restoreQuestion",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "why": "The teacher is looking at the question; the backup must be there when they answer."
+        },
+        {
+          "name": "the menus' copies are passed over in the same way",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_menu-section1.zip"
+          ],
+          "heldBy": "beingRead",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_menu-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_menu-section1.zip"
+          ],
+          "why": "The two groups of five follow one rule."
+        },
+        {
+          "name": "a backup on the Undo list is held and not counted",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "undoList",
+          "heldBackup": "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "why": "As it was before #1145 (undo.heldByCases): five others, so nothing goes."
+        },
+        {
+          "name": "nothing is deleted when it cannot be told who holds what",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "cannotTell",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "A record that does not read could name any of them."
+        },
+        {
+          "name": "the process an outside assistant talks to deletes nothing",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "outsideAssistantsProcess",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "It cannot see what the app's windows hold."
+        },
+        {
+          "name": "another copy of the course under way keeps every backup",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "anotherCopy",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "A restore copies the course before it reads its backup. The pruning's own copy has ended by then (itsOwnCopy)."
+        },
+        {
+          "name": "a course another program is building or putting back keeps every backup",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip"
+          ],
+          "heldBy": "outsideBuild",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip"
+          ],
+          "why": "Its lease does not say whether it is a restore."
+        },
+        {
+          "name": "the assistant's copies made since an outside session began stay",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-08_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-09_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-10_120000_assistant-section1.zip"
+          ],
+          "heldBy": "sinceASessionBegan",
+          "sessionBegan": "2026-09-03T00:00:00.0000000Z",
+          "expectDeleted": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip"
+          ],
+          "why": "It may have made any of them and not have recorded it yet. The one from before it began goes at once."
+        },
+        {
+          "name": "an outside session does not hold the menus' copies",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-07_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-08_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-09_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-10_120000_menu-section1.zip"
+          ],
+          "heldBy": "sinceASessionBegan",
+          "sessionBegan": "2026-09-03T00:00:00.0000000Z",
+          "expectDeleted": [
+            "ICS3U_backup_2026-09-01_120000_menu-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_menu-section1.zip"
+          ],
+          "expectDeletedOnceFree": [],
+          "why": "No session makes a menu's copy. Held, a day of menu work beside an open session would keep every one."
+        },
+        {
+          "name": "the backup just made stays though five others carry later stamps",
+          "course": "ICS3U",
+          "existing": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-03_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-04_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-05_120000_assistant-section1.zip",
+            "ICS3U_backup_2026-09-06_120000_assistant-section1.zip"
+          ],
+          "heldBy": "waitingForItsPass",
+          "heldBackup": "ICS3U_backup_2026-09-01_120000_assistant-section1.zip",
+          "expectDeleted": [],
+          "expectDeletedOnceFree": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1.zip"
+          ],
+          "why": "The clock may have been set back. What asked for the copy is about to hold it."
+        }
+      ]
+    },
     "deleteCases": [
       {
         "name": "several backups are deleted at once, and only those",
@@ -276,7 +1090,7 @@
         "leftoverHours": 24
       },
       "sweepRule": "Applied in this order. (1) A small backup whose list cannot be read, or any file in lists/ or pending/ that cannot be read or is of a kind or format this version does not know, stops the sweep: NOTHING is deleted or removed, and the trail says why. (2) Needed: every checksum named by a small backup that is in _backups/<any folder>/ (or its sync placeholder); by a backup's list in lists/ whose zip is not there but which was written less than listWithoutItsZipHours ago (another computer's list that synced before its zip); by an Undo list written less than undoListDays ago, whichever computer wrote it (#899 plan 4.5); by a pending list of a backup still being written, for pendingListHours from its writtenAt, or longer while the process it names still runs on THIS computer (a process id means nothing on another); and by a FINISHED backup's pending list (finishedAt set) for pendingListHours after finishedAt, whatever runs. Every age is a moment a list wrote down, never a file's date. When ANOTHER computer wrote a pending list or a list whose zip is not here (or the list does not say which computer), its hours count from the LATER of that moment and when this computer first saw the list (listsFirstSeen in its sweep record, kept for every such list), so a computer whose clock runs behind, or a list that syncs late, still gets its hours here (#785 fix review, M-a); a list this computer wrote keeps its own moment. A moment more than futureAllowedHours ahead of this computer's clock, on any list, is counted from when this computer first saw that list. A first-sight moment in this computer's future is replaced by now. (3) A store file that is not needed is deleted only when THIS computer first found it unneeded unneededBeforeDeletedHours or more ago, by its own record (sweep-<computer>.json), or unneededBeforeDeletedWhenSharedDays once another computer has written to the store: a list, a pending list or a small backup naming another computer as its host, or another computer's sweep record, ever seen (the record keeps sharedWithAnotherComputer once true). The first sweep to find a file unneeded writes the moment down; a first moment in this computer's future is replaced by now. (4) A name in files/ that is neither a checksum nor an unfinished copy (.incoming-...) is never touched. (5) Lists and pending lists that protect nothing are removed after the files. (6) What a crash left that names nothing (_backups/<CODE>/.writing-*.zip, the store's .incoming-* folders, .writing-* temporaries in the store, lists/ and pending/) is removed once its own modification date is more than leftoverHours old. The sweep takes the store's lock exclusively and never waits: while a backup or a restore holds it on this computer, the sweep deletes nothing.",
-      "sweepRunsWhen": "The sweep runs once after a delete of one or several backups (after every zip of that delete is gone), once after each pruning (every saved copy prunes), and once when a window opens a working folder. It never runs inside a delete, never waits for the store's lock (a busy store deletes nothing and the next sweep runs), and runs by no other door; nothing else deletes anything in the store. So the space a deleted backup used comes back a day or more after the delete (fourteen days once another computer has written to the store), when a later sweep finds its pictures still unneeded.",
+      "sweepRunsWhen": "The sweep runs once after a delete of one or several backups (after every zip of that delete is gone), once after each pruning (every saved copy prunes), and once when a window opens a working folder, with one more when that opening, or a space pass, deleted a backup (pruneHolds.appPrunes, spaceLimit.rule). It never runs inside a delete, never waits for the store's lock (a busy store deletes nothing and the next sweep runs), and runs by no other door; nothing else deletes anything in the store. So the space a deleted backup used comes back a day or more after the delete (fourteen days once another computer has written to the store), when a later sweep finds its pictures still unneeded.",
       "sweepRuleWhy": "Deleting a store file is the one step that can lose a teacher's only copy of a picture, so every doubt keeps the file: what cannot be read stops everything, and nothing is deleted the first time it is found unneeded. The wait is recorded by the sweeping computer itself because a file's own dates cannot carry it: a copy keeps the source's modification date (#785 plan review, amendment 1: a picture taken in 2024 and copied in today looks two years old). TWO COMPUTERS on one synced folder: a picture computer B has just listed again in a new backup copies nothing into the store, so the only sign of B's reliance is B's pending list; it is the first file B writes, and it is kept for a day after B's backup finishes so a sync service can carry it to A before A's sweep, and once A has seen any sign of another computer it waits fourteen days rather than one. Fourteen days covers up to fourteen days between A first finding a file unneeded and B's lists naming it arriving at A; the wait runs from A's first finding, not from B's backup, so a file A found unneeded on day 1 goes on day 15 even if B wrote on day 2 and its lists arrive on day 16. The cost is only that space comes back two weeks after a delete on a shared folder. Measured before this rule by the #785 implementation review (W3): with an hour of sync lag, A deleted the picture and B's restore then could not find it. NO WAIT CLOSES THIS RACE against a sync delay of any length: if B's lists arrive after A's wait, the picture is gone, and B's restore then goes ahead without it and names it afterwards as not put back, by path (restoreRule), never skipping it silently. REJECTED: a guard on the store file's modification date (copies keep the source's); an added/ record of when each file ENTERED the store, reconsidered after W3 and still rejected, because a file B lists again entered the store long ago, so the record says nothing about B's reliance: the kept pending list names every file a backup relies on, new and old, and is the stronger record; honouring a pending list by its process id on any computer (meaningless on another).",
       "howToRunASweepCase": "Each single letter a to f stands for a checksum of 64 of that letter; store lists files/ entries, as a letter or as a literal name (kept under files/aa/). backups are the small backups present, each with the letters its list names (or unreadable true) and, when not this computer, computer another. listsWithoutTheirZips, undoLists and pendingLists give each list's age (hoursAgo or daysAgo; a negative age is in the future), its computer (this or another), when this computer first saw it (firstSeenDaysAgo for an Undo list, used only when its moment is far ahead; firstSeenHoursAgo for a pending list or a list without its zip that another computer wrote; absent means now; a list without its zip with no computer is treated as another computer's), and for a pending list whether its process still runs on this computer and, for a finished backup, finishedHoursAgo. sharedWithAnotherComputer and anotherComputersSweepRecord are what this computer already knows. leftovers are a crash's leftovers by path from courses/ with hoursAgo, their own modification date. unneededSinceHoursAgo is this computer's record before the sweep. Expected: expectKeptEverything (and nothing deleted or removed), expectDeleted (letters or names), expectStillRecorded (entries the record holds after the sweep), expectListsRemoved (by index: undo0, pending1, withoutZip0), expectFirstSeenRecorded (every list recorded as first seen: each pending list and list without its zip another computer wrote, and a far-future list), expectLeftoversRemoved (by path). expectFirstSeenHoursAgo gives, by list index name, the moment recorded as first seen after the sweep, in hours before now (0 means recorded as now).",
       "sweepCases": [
@@ -1393,9 +2207,9 @@
       ]
     },
     "restoreOneSection": {
-      "note": "Restore from Backup... for a backup made for ONE section (#897, piece C; Russell's ruling 2026-11-13: the default button is \"Restore Section N\", with \"Restore Whole Course\" as the other). AUTHORED; edit as text. offerCases run the rule that decides whether the alert offers one section (OneSectionRestore.offeredSection on the mac); namingCases run what counts as the course naming its class pages the same way; filesOutsideTheSection is every file of one section that lives outside section<N>/, with what the one-section restore does with it; wording is every sentence the alert and its finished line say, as templates ({CODE} the course folder's code, {N} the section, {MADE_BY} the backup's own who-made-it ending, {WHEN} its moment, {COUNT} a count over 1, {REASON} the file system's own words, {KEPT} where set-aside files were kept, as a path inside the working folder). The built-in assistant window's \"Restore Section N...\" is NOT this route: its surface and its sentences on success are unchanged (#897, frozen), so it keeps restoringOneSectionsKeys alone and brings back none of filesOutsideTheSection. By Russell's ruling on #897 (2026-11-13) it shares the staged swap with this route, over the section folder only, and the stopped-part-way sentence (wording.stoppedPartWay, without stoppedPartWayArchived). Restore Whole Course, the alert's other button, is staged too since #909 (backups.restoreWholeCourse), on an engine of its own that writes a record and is settled at the next reading. These two section routes keep their own swap but, since #899 u7-6a, write the same record as a whole restore (file-formats.json -> restoreRecord, kind section) before the first move, and are settled by the same rule (restoreWholeCourse.recoveryCases, whose rows marked kind section say so): a stop before the commit is put back whole, one after it is finished whole, a way back that cannot finish keeps the set-aside copy as Section N before a restore. A folder an older build left with no record keeps the rule for a folder with no record: never removed for its age alone while it holds more than an unpacked backup, and kept in courses/_backups/ where a teacher can open it.",
-      "routeWhy": "A backup the Section menu or the assistant made before changing Section 2 is a copy of the WHOLE course, and a whole-course restore from it throws away an evening's marking in Section 1. Offering the one section the backup was made for, as the default, is the same scope the assistant's own button has always had; the whole course stays one button away. The whole course is archived first either way, so nothing is lost before Undo (#899) exists.",
-      "offeredWhy": "Offered only when each of these holds, and each is a fault that would report success otherwise: the backup's NAME says it was made for one section (read through the maker in zipNames, never by matching text); that section is in the course now (a section removed since has nowhere to go); the course is one the teacher teaches (a reference course is restored whole or not at all); no rename of the course's word for a unit or of its folders is half done (its record is still on disk); the zip holds section<N>/; and the course's naming fits the backup's (namingCases: the word for a unit, the class page scheme and the class folder are the same, and every folder in the backup's shared and per-section folder lists is still listed, in any order, since a folder rename rewrites links in every page; a folder ADDED since never withdraws the offer, because every preview build adds a folder it finds to those lists). Each namingCases case carries difference: null, classPages (wording.namingChanged) or folders (wording.foldersChanged). A section of 'Unit 3, Day 2' pages put back into a course that now says 'Module' no longer counts as classes, so Add Next Class starts again at Module 1, Day 1 and Re-date passes them over, all after 'Section 2 is back to how it was'. When it is not offered, the alert is the whole-course one, unchanged. Every one is asked AGAIN at the click, BEFORE the whole course is archived (a refused click leaves nothing in Archived), with wording.notMadeForThisSection, sectionNotInCourse, renameUnfinished, namingChanged or foldersChanged; and the naming once more of the unpacked backup, from the settings as SAVED on disk.",
+      "note": "Restore from Backup... for a backup made for ONE section (#897, piece C; Russell's ruling 2026-11-13: \"Restore Section N\" is offered, with \"Restore Whole Course\" as the other; no button is the default since R43-83, 2026-12-23). AUTHORED; edit as text. offerCases run the rule that decides whether the question offers one section (OneSectionRestore.offeredSection on the mac); namingCases run what counts as the course naming its class pages the same way; filesOutsideTheSection is every file of one section that lives outside section<N>/, with what the one-section restore does with it; wording is every sentence the question and its finished line say, as templates ({CODE} the course folder's code, {N} the section, {MADE_BY} the backup's own who-made-it ending, {WHEN} its moment, {COUNT} a count over 1, {REASON} the file system's own words, {KEPT} where set-aside files were kept, as a path inside the working folder). The built-in assistant window's \"Restore Section N...\" is NOT this route: its surface and its sentences on success are unchanged (#897, frozen), so it keeps restoringOneSectionsKeys alone and brings back none of filesOutsideTheSection. By Russell's ruling on #897 (2026-11-13) it shares the staged swap with this route, over the section folder only, and the stopped-part-way sentence (wording.stoppedPartWay, without stoppedPartWayArchived). Restore Whole Course, the question's other button, is staged too since #909 (backups.restoreWholeCourse), on an engine of its own that writes a record and is settled at the next reading. These two section routes keep their own swap but, since #899 u7-6a, write the same record as a whole restore (file-formats.json -> restoreRecord, kind section) before the first move, and are settled by the same rule (restoreWholeCourse.recoveryCases, whose rows marked kind section say so): a stop before the commit is put back whole, one after it is finished whole, a way back that cannot finish keeps the set-aside copy as Section N before a restore. A folder an older build left with no record keeps the rule for a folder with no record: never removed for its age alone while it holds more than an unpacked backup, and kept in courses/_backups/ where a teacher can open it.",
+      "routeWhy": "A backup the Section menu or the assistant made before changing Section 2 is a copy of the WHOLE course, and a whole-course restore from it throws away an evening's marking in Section 1. Offering the one section the backup was made for is the same scope the assistant's own button has always had; the whole course stays one button away. The whole course is archived first either way, so nothing is lost before Undo (#899) exists.",
+      "offeredWhy": "Offered only when each of these holds, and each is a fault that would report success otherwise: the backup's NAME says it was made for one section (read through the maker in zipNames, never by matching text); that section is in the course now (a section removed since has nowhere to go); the course is one the teacher teaches (a reference course is restored whole or not at all); no rename of the course's word for a unit or of its folders is half done (its record is still on disk); the zip holds section<N>/; and the course's naming fits the backup's (namingCases: the word for a unit, the class page scheme and the class folder are the same, and every folder in the backup's shared and per-section folder lists is still listed, in any order, since a folder rename rewrites links in every page; a folder ADDED since never withdraws the offer, because every preview build adds a folder it finds to those lists). Each namingCases case carries difference: null, classPages (wording.namingChanged) or folders (wording.foldersChanged). A section of 'Unit 3, Day 2' pages put back into a course that now says 'Module' no longer counts as classes, so Add Next Class starts again at Module 1, Day 1 and Re-date passes them over, all after 'Section 2 is back to how it was'. When it is not offered, the question is the whole-course one. Every one is asked AGAIN at the click, BEFORE the whole course is archived (a refused click leaves nothing in Archived), with wording.notMadeForThisSection, sectionNotInCourse, renameUnfinished, namingChanged or foldersChanged; and the naming once more of the unpacked backup, from the settings as SAVED on disk.",
       "offerCases": [
         {
           "name": "a Section menu backup for a section that is there: offered",
@@ -1726,9 +2540,36 @@
         {"name": "in the other section: left where they are, nothing kept", "files": ["section1/.git/HEAD", "section1/build/app.js"], "kept": [], "inPlace": ["section1/.git/HEAD", "section1/build/app.js"]},
         {"name": "names made again, inside the section: removed with the copy, never kept", "files": ["section2/.cache/x", "section2/__pycache__/x.pyc", "section2/Unit 1/.quartz-cache/x"], "kept": [], "inPlace": []}
       ],
+      "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. {MADE_BY} is the backup's own who-made-it ending with its first letter a capital (Before an assistant chat about Section 2). Three buttons, left to right: Cancel, wording.restoreWholeCourseButton, wording.restoreSectionButton (R43-83: three buttons, no default; it replaces the ruling of 2026-11-13 that Restore Section N was the default).",
+      "questionRows": [
+        {
+          "label": "Backed up",
+          "value": "{WHEN}"
+        },
+        {
+          "label": "Made",
+          "value": "{MADE_BY}"
+        },
+        {
+          "label": "Section {N}",
+          "value": "Its pages, settings, class dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"
+        },
+        {
+          "label": "Other sections",
+          "value": "Change only with Restore Whole Course"
+        },
+        {
+          "label": "{CODE} as it is now",
+          "value": "Moves to Archived, at the bottom of the sidebar"
+        },
+        {
+          "label": "This backup",
+          "value": "Kept"
+        }
+      ],
       "wording": {
         "title": "Restore {CODE} from this backup?",
-        "message": "This backup was made {MADE_BY}, on {WHEN}.\n\nRestore Section {N} puts back that section alone: its pages, its settings on the pages every section shares, its class dates and its record of what was published. Your other sections are not touched. Anything changed in Section {N} since then goes back too, including work done in Obsidian.\n\nRestore Whole Course puts every section back to how it was then.\n\nEither way, nothing is lost: the course as it is now moves to Archived, at the bottom of the sidebar, where you can get it back. This backup is kept.",
+        "message": "Section {N} can go back on its own, or the whole course can.",
         "restoreSectionButton": "Restore Section {N}",
         "restoreWholeCourseButton": "Restore Whole Course",
         "doneTitle": "Section {N} of {CODE} is back",
@@ -1752,7 +2593,7 @@
         "stoppedPartWayNothingToOpen": "The restore of Section {N} stopped part way, so Section {N} may now hold some files from the backup and some as they were. Nothing was deleted, and none of your pages are left set aside.",
         "stoppedPartWayArchived": "The course as it was before you pressed Restore is in Archived, at the bottom of the sidebar.",
         "renameUnfinished": "Section {N} cannot be put back on its own while a rename in {CODE} has not finished. Finish it in Course Settings, or Restore Whole Course instead.",
-        "doneJoin": "The finished line is done, then each of hiddenSince, notPutBack, notSaved, websiteUnchanged and leftOutKept that applies, in that order, each after a blank line (two newlines). leftOutKept applies when the restore kept folders backups leave out from inside the section (leftOutFolders): leftOutKeptOne for one, with {NAME} its path inside the section, parts joined by '/' ('.git' at the section's top, 'Unit 1/My App/.git' deeper), and leftOutKeptMany for more than one; {KEPT} is the kept folder's own name ('<CODE> not in the archive <stamp>'), the last part of its path. The assistant window says the same sentence as a line of its own after its success sentence. websiteUnchanged applies when the section has a live website marker and the backup's (compared as parsed JSON) is missing or different; with no live marker nothing is said. stoppedPartWay (or stoppedPartWayNothingToOpen, when the kept folder holds no file whose path has no part starting with a dot: every page went back and only hidden records are left) is followed by a space and stoppedPartWayArchived on this route, and stands alone in the assistant window, which archives nothing first and does NOT put its own 'Nothing was put back:' before it. {KEPT} is a path inside the working folder. The default button is restoreSectionButton; restoreWholeCourseButton and Cancel are the others."
+        "doneJoin": "The finished line is done, then each of hiddenSince, notPutBack, notSaved, websiteUnchanged and leftOutKept that applies, in that order, each after a blank line (two newlines). leftOutKept applies when the restore kept folders backups leave out from inside the section (leftOutFolders): leftOutKeptOne for one, with {NAME} its path inside the section, parts joined by '/' ('.git' at the section's top, 'Unit 1/My App/.git' deeper), and leftOutKeptMany for more than one; {KEPT} is the kept folder's own name ('<CODE> not in the archive <stamp>'), the last part of its path. The assistant window says the same sentence as a line of its own after its success sentence. websiteUnchanged applies when the section has a live website marker and the backup's (compared as parsed JSON) is missing or different; with no live marker nothing is said. stoppedPartWay (or stoppedPartWayNothingToOpen, when the kept folder holds no file whose path has no part starting with a dot: every page went back and only hidden records are left) is followed by a space and stoppedPartWayArchived on this route, and stands alone in the assistant window, which archives nothing first and does NOT put its own 'Nothing was put back:' before it. {KEPT} is a path inside the working folder. No button is the default (R43-83): Cancel, restoreWholeCourseButton, restoreSectionButton, left to right."
       }
     },
     "restoreWholeCourse": {
@@ -2393,7 +3234,7 @@
           "trail": null
         },
         {
-          "name": "a restore killed between done and the keep, whose record keeps what was replaced: finished, every file the folder held kept, and where is said once (the fix review's I-a; round four: the settle said nothing, though confirmKeptWithItsBackups promises the teacher is told where)",
+          "name": "a restore killed between done and the keep, whose record keeps what was replaced: finished, every file the folder held kept, and where is said once (the fix review's I-a; round four: the settle said nothing)",
           "state": "done; keepsWhatWasReplaced true; the old copy still aside; owner gone",
           "course": "theBackup",
           "says": "keptWhatWasInTheFolder",
@@ -2649,6 +3490,41 @@
         }
       ],
       "reasonWhy": "The plan review, M6: {REASON} is the file system's words, and Foundation's move error names both ends, so a teacher could be shown a staging folder or an id. A POSIX code is said through strerror. On Windows an error carrying a Win32 code is said in the system's words for that code, which name no path, and each row's windows form is the error as Windows meets it and the reason Windows says. Otherwise a message naming .internal, restoring, as-it-was, the newcomers' folder or restore.json is replaced. A backup the unpacker (ditto on the mac) cannot open is said with the fixed reason of the row \"the unpacker's own words, which name the backup's file, are not shown\", because those words begin with the backup's real path under courses/_backups/ and a backup is named only as the Backups list names it (the director's rule of 2026-12-06, 785b-6b): the words go to the trail line course restore left as it was, in brackets, and nowhere else. That fixed reason is what the assistant window says; Restore and Restore Section from the Backups list say backupCouldNotBeOpenedTitle and backupCouldNotBeOpened instead (wording.joins). A disk-full message is still recognised from them first (diskFullCases).",
+      "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. The title is restoreOneSection.wording.title, the sentence wording.confirmMessage, the buttons Cancel and Restore. A row with a when is drawn only then: madeByTheTeacher (You) or notMadeByTheTeacher ({MADE_BY} as in restoreOneSection.questionRows); listed when the course is one the sidebar lists, so it is archived first; folderNotListed when its folder is there but is not one, so it is kept with its backups. With no folder there is nothing to say about the course as it is now, so there is no row.",
+      "questionRows": [
+        {
+          "label": "Backed up",
+          "value": "{WHEN}"
+        },
+        {
+          "label": "Made by",
+          "value": "You",
+          "when": "madeByTheTeacher"
+        },
+        {
+          "label": "Made",
+          "value": "{MADE_BY}",
+          "when": "notMadeByTheTeacher"
+        },
+        {
+          "label": "Not included",
+          "value": "Anything added since then"
+        },
+        {
+          "label": "{CODE} as it is now",
+          "value": "Moves to Archived, at the bottom of the sidebar",
+          "when": "listed"
+        },
+        {
+          "label": "{CODE} as it is now",
+          "value": "Kept in a folder of its own with its backups",
+          "when": "folderNotListed"
+        },
+        {
+          "label": "This backup",
+          "value": "Kept"
+        }
+      ],
       "wording": {
         "leftAsItWas": "{CODE} was left as it was, because the restore could not finish: {REASON}",
         "leftAsItWasLocked": "{CODE} was left as it was, because \"{NAME}\" in it is locked or cannot be changed. Unlock it, then restore again.",
@@ -2690,16 +3566,14 @@
         "picturesMissing": "Everything else in the course is back as it was in the backup. The pictures listed below could not be found on this computer. This can happen when the backup was made on another computer and its pictures have not finished syncing.\n\nTo get them back, wait until the working folder has finished syncing, then choose Restore from Backup… and pick this same backup again. Or copy the pictures into the course's Media folder yourself, in the folders shown below.",
         "picturesMissingColumn": "Picture",
         "copyListButton": "Copy List",
-        "confirmArchived": "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back.",
-        "confirmKeptWithItsBackups": "Nothing is lost, though: what is in the {CODE} folder now is kept in a folder of its own with its backups, and you are told where once the restore is done.",
-        "confirmNoCourseFolder": "There is no {CODE} folder now, so nothing is replaced.",
-        "joins": "Each failure is said in the backup alert titled Could not restore {CODE} (BackupProblemTitle.restoring). The one exception is a restore refused because the backup file itself will not unpack (damaged, or not finished downloading; a full disk while unpacking is ranOutOfSpace, as before): it is said in that alert with backupCouldNotBeOpenedTitle as its title and backupCouldNotBeOpened as its message, with OK alone, and the same holds for Restore Section N from Restore from Backup... (#785 MP2, Russell's ruling 9 of 2026-12-07, approved as written). Three more refusals of a backup are said in that same alert, under backupCouldNotBeOpenedTitle with OK alone, each with its own message ({CODE} the course being restored), from Restore from Backup... and from Restore Section N alike (#785 night-1, Russell's pm round 2 of 2026-12-12, approved as written): backupHoldsNoCopy when the backup holds no copy of the course; backupSettingsUnreadable when the course settings inside it cannot be read; backupPictureListUnreadable when a small backup's list of pictures cannot be read. Import for Reference from a small backup whose list cannot be read is not a restore and keeps sharedMedia.wording.listUnreadable. The assistant window still says the error's own description there. leftAsItWasLocked and leftAsItWasFolderLocked (the course folder itself refuses changes: Locked, or no write permission, so the folder is named and not the item that moved first) are each followed by a space and unlockIt, whose {unlockInTheFileManager} each app fills with its own words (placeholders); Windows also says leftAsItWasInUse for a file another program holds open. Before anything moves, a safety copy of the course refused because a file in it is open in another program is said in its own alert, titled notRestoredTitle, with safetyCopyBlockedByAnOpenFile ({NAME} the open file's own name, in both places) and two buttons, tryAgainButton, the default, and the platform's own Cancel; Try Again restores from the same backup at once, without asking again. The same holds for Restore Section's safety copy of the whole course: the same title with the course code, the same message, and Try Again restores the same section from the same backup at once (#873 R5m, Russell's rulings 5 and 9 of 2026-12-07 and his answer of that night). Windows says these; the Mac's copy never meets a file held open by another program and cannot tell that cause, so it says them nowhere. A safety copy refused for any other cause, or without the file named, is said as before. leftAsItWas is followed by a space and newcomersKept when newcomers were kept. stoppedPartWay (stoppedPartWayNothingToOpen when nothing at all was kept: a kept folder holding only hidden items, .obsidian or .internal, is named too, the implementation review's M-c) is followed by a space, notInTheSidebar and a space and restoreAgainToPutItRight when the course has no course_config.json, then a space and restoreOneSection.wording.stoppedPartWayArchived when the course was archived first. At the next reading, what the settles say is shown once in that alert's place, titled didNotFinishTitle, each sentence after a blank line, and ADDED after a problem the alert is already showing rather than dropped (the review's M-e): didNotFinish (didNotFinishFromArchived when the record's from is archived; either with newcomersKept), stoppedPartWay as above without stoppedPartWayArchived, setAsideFilesKept (#873 R2m, Russell's ruling 2 of 2026-12-07: {CODE} is the course the kept folder \"Files a restore set aside\" is filed under in the backups folder; setAsideFilesKeptCourseUnknown in its place when no course could be told from the folder, which is then kept in the backups folder itself; setAsideFilesKeptBeforeARestore in its place when the folder had this computer's own record, whose kept folder is named \"{CODE} before a restore\" and the date; none of the three names a path, and none is said when the kept folder holds no file), or unfinishedOnAnotherComputer, once per opening of the window for each restore another computer wrote that this one leaves alone while its course has no course_config.json here (the review's I2). An alert that holds setAsideFilesKept or either companion has two buttons, OK, the default, and showSetAsideFolderButton beside it (showSetAsideFolderButtonOnWindows on Windows: shared-rules.json, workingFolderPathBar's reveal action, its macLabel and windowsLabel, #873 R3m, Russell's rulings 3 and 8 of 2026-12-07), which closes the alert and shows the kept folder that sentence names selected in its parent, that action's meaning. On Windows, Escape closes the alert as OK does; on the Mac OK is the default button and answers Return (Russell's pm round 3 of 2026-12-12). When one reading said it of two or more kept folders, all of them are shown, selected together (Russell's answers of the night of 2026-12-07). An alert that holds unfinishedOnAnotherComputer has checkAgainButton beside OK, which stays the default (#873 R10m, Russell's ruling 10 of 2026-12-07); Check Again closes the alert and reads the working folder again as File ▸ Reload Courses does, forgetting for that one look that this opening has already said it: a course whose restore has finished appears in the sidebar and nothing more is said of it, and one still unfinished is said again in the same alert, with the same buttons (Russell's answer of the night of 2026-12-07). An alert holding both that sentence and setAsideFilesKept (or a companion) has both buttons beside OK. An alert that holds none of setAsideFilesKept and its two companions, and no unfinishedOnAnotherComputer, has OK alone. After the last of those sentences, in whichever alert they are shown, comes didNotFinishCause, once, after a blank line, when at least one of them came from this computer's own settles; never when the only sentences are unfinishedOnAnotherComputer (#873 R1m, Russell's rulings 1 and 10 of 2026-12-07). {KEPT} is a path inside the working folder (never in setAsideFilesKept and its two companions); {SIZE} a size as the Finder writes one; {NAME} a top-level item of the course. A restore that WORKED and kept files says, in the same alert titled restoredTitle, keptWhatWasInTheFolder (everything that was in a course folder no archive was made of) and keptWhatTheArchiveMayNotHold (keptFolders), each after a blank line, when no picture is missing. A restore from Backups that could not find some of a backup's pictures (backups.sharedMedia.restoreRule) shows instead ONE dialog in the shape of the Section menu's plan sheet, and not that alert (#785 pm-3, Russell's rounds 5 and 6 of 2026-12-12): picturesMissingTitle as its title; picturesMissing, its two paragraphs; when the restore also kept files, the kept sentences above (keptWhatWasInTheFolder, keptWhatTheArchiveMayNotHold, joined as in that alert) as a paragraph of their own; then a standard read-only table with one column headed picturesMissingColumn (also the table's name for VoiceOver) and one row per missing picture, its folder inside the Media folder and its name (\"unit 2/graph.png\"), in the order the restore hands them back; copyListButton at the bottom left (leading edge), which puts every row on the clipboard at once, one picture per line, and does not close the dialog; and OK, the default, at the bottom right (trailing edge), which closes it. No sentence the teacher reads, in that dialog or in any alert, names a picture. The whole-course confirmation (Restore from Backup..., one paragraph before This backup is kept.) ends with confirmArchived when the course is one the sidebar lists, so it is archived first; confirmKeptWithItsBackups when the folder is there but is not one (the fix review's I-b: it said moves to Archived, and nothing was); confirmNoCourseFolder when there is no folder."
+        "confirmMessage": "{CODE} goes back to how it was when this backup was made.",
+        "joins": "Each failure is said in the backup alert titled Could not restore {CODE} (BackupProblemTitle.restoring). The one exception is a restore refused because the backup file itself will not unpack (damaged, or not finished downloading; a full disk while unpacking is ranOutOfSpace, as before): it is said in that alert with backupCouldNotBeOpenedTitle as its title and backupCouldNotBeOpened as its message, with OK alone, and the same holds for Restore Section N from Restore from Backup... (#785 MP2, Russell's ruling 9 of 2026-12-07, approved as written). Three more refusals of a backup are said in that same alert, under backupCouldNotBeOpenedTitle with OK alone, each with its own message ({CODE} the course being restored), from Restore from Backup... and from Restore Section N alike (#785 night-1, Russell's pm round 2 of 2026-12-12, approved as written): backupHoldsNoCopy when the backup holds no copy of the course; backupSettingsUnreadable when the course settings inside it cannot be read; backupPictureListUnreadable when a small backup's list of pictures cannot be read. Import for Reference from a small backup whose list cannot be read is not a restore and keeps sharedMedia.wording.listUnreadable. The assistant window still says the error's own description there. leftAsItWasLocked and leftAsItWasFolderLocked (the course folder itself refuses changes: Locked, or no write permission, so the folder is named and not the item that moved first) are each followed by a space and unlockIt, whose {unlockInTheFileManager} each app fills with its own words (placeholders); Windows also says leftAsItWasInUse for a file another program holds open. Before anything moves, a safety copy of the course refused because a file in it is open in another program is said in its own alert, titled notRestoredTitle, with safetyCopyBlockedByAnOpenFile ({NAME} the open file's own name, in both places) and two buttons, tryAgainButton, the default, and the platform's own Cancel; Try Again restores from the same backup at once, without asking again. The same holds for Restore Section's safety copy of the whole course: the same title with the course code, the same message, and Try Again restores the same section from the same backup at once (#873 R5m, Russell's rulings 5 and 9 of 2026-12-07 and his answer of that night). Windows says these; the Mac's copy never meets a file held open by another program and cannot tell that cause, so it says them nowhere. A safety copy refused for any other cause, or without the file named, is said as before. leftAsItWas is followed by a space and newcomersKept when newcomers were kept. stoppedPartWay (stoppedPartWayNothingToOpen when nothing at all was kept: a kept folder holding only hidden items, .obsidian or .internal, is named too, the implementation review's M-c) is followed by a space, notInTheSidebar and a space and restoreAgainToPutItRight when the course has no course_config.json, then a space and restoreOneSection.wording.stoppedPartWayArchived when the course was archived first. At the next reading, what the settles say is shown once in that alert's place, titled didNotFinishTitle, each sentence after a blank line, and ADDED after a problem the alert is already showing rather than dropped (the review's M-e): didNotFinish (didNotFinishFromArchived when the record's from is archived; either with newcomersKept), stoppedPartWay as above without stoppedPartWayArchived, setAsideFilesKept (#873 R2m, Russell's ruling 2 of 2026-12-07: {CODE} is the course the kept folder \"Files a restore set aside\" is filed under in the backups folder; setAsideFilesKeptCourseUnknown in its place when no course could be told from the folder, which is then kept in the backups folder itself; setAsideFilesKeptBeforeARestore in its place when the folder had this computer's own record, whose kept folder is named \"{CODE} before a restore\" and the date; none of the three names a path, and none is said when the kept folder holds no file), or unfinishedOnAnotherComputer, once per opening of the window for each restore another computer wrote that this one leaves alone while its course has no course_config.json here (the review's I2). An alert that holds setAsideFilesKept or either companion has two buttons, OK, the default, and showSetAsideFolderButton beside it (showSetAsideFolderButtonOnWindows on Windows: shared-rules.json, workingFolderPathBar's reveal action, its macLabel and windowsLabel, #873 R3m, Russell's rulings 3 and 8 of 2026-12-07), which closes the alert and shows the kept folder that sentence names selected in its parent, that action's meaning. On Windows, Escape closes the alert as OK does; on the Mac OK is the default button and answers Return (Russell's pm round 3 of 2026-12-12). When one reading said it of two or more kept folders, all of them are shown, selected together (Russell's answers of the night of 2026-12-07). An alert that holds unfinishedOnAnotherComputer has checkAgainButton beside OK, which stays the default (#873 R10m, Russell's ruling 10 of 2026-12-07); Check Again closes the alert and reads the working folder again as File ▸ Reload Courses does, forgetting for that one look that this opening has already said it: a course whose restore has finished appears in the sidebar and nothing more is said of it, and one still unfinished is said again in the same alert, with the same buttons (Russell's answer of the night of 2026-12-07). An alert holding both that sentence and setAsideFilesKept (or a companion) has both buttons beside OK. An alert that holds none of setAsideFilesKept and its two companions, and no unfinishedOnAnotherComputer, has OK alone. After the last of those sentences, in whichever alert they are shown, comes didNotFinishCause, once, after a blank line, when at least one of them came from this computer's own settles; never when the only sentences are unfinishedOnAnotherComputer (#873 R1m, Russell's rulings 1 and 10 of 2026-12-07). {KEPT} is a path inside the working folder (never in setAsideFilesKept and its two companions); {SIZE} a size as the Finder writes one; {NAME} a top-level item of the course. A restore that WORKED and kept files says, in the same alert titled restoredTitle, keptWhatWasInTheFolder (everything that was in a course folder no archive was made of) and keptWhatTheArchiveMayNotHold (keptFolders), each after a blank line, when no picture is missing. A restore from Backups that could not find some of a backup's pictures (backups.sharedMedia.restoreRule) shows instead ONE dialog in the shape of the Section menu's plan sheet, and not that alert (#785 pm-3, Russell's rounds 5 and 6 of 2026-12-12): picturesMissingTitle as its title; picturesMissing, its two paragraphs; when the restore also kept files, the kept sentences above (keptWhatWasInTheFolder, keptWhatTheArchiveMayNotHold, joined as in that alert) as a paragraph of their own; then a standard read-only table with one column headed picturesMissingColumn (also the table's name for VoiceOver) and one row per missing picture, its folder inside the Media folder and its name (\"unit 2/graph.png\"), in the order the restore hands them back; copyListButton at the bottom left (leading edge), which puts every row on the clipboard at once, one picture per line, and does not close the dialog; and OK, the default, at the bottom right (trailing edge), which closes it. No sentence the teacher reads, in that dialog or in any alert, names a picture. The whole-course confirmation (Restore from Backup...) is confirmMessage over questionRows, whose when says which row is drawn for the course as it is now."
       },
       "placeholders": {
         "rule": "A placeholder unlockIt carries, filled by each app with its own words because the way to unlock an item differs by platform, as deployTokens.placeholders -> {deployingSettings} is. The mac's words are its sentence before this placeholder existed, byte for byte. Windows' are a draft for the Windows session to confirm against File Explorer (the implementation review's I6).",
         "unlockInTheFileManager": {"mac": "In the Finder, select it, choose File ▸ Get Info, and untick Locked, or give yourself Read & Write under Sharing & Permissions.", "windows": "In File Explorer, right-click it, choose Properties, and untick Read-only, or give yourself Modify on the Security tab."}
       },
-      "heldRules": "Russell's held questions, each built as recommended behind ONE named rule on the mac, so a ruling the other way is one line: M11 tellsTheTeacherOnceAfterPuttingRight (true: didNotFinish is said once; false: the trail line only); M12 leavesWhatBackupsLeaveOut (true: keptInPlace; false: today's behaviour, everything moved and deleted); M13 aLockedItemAtTheTopChangesNothing (true: leftAsItWasLocked; false: Finder's Locked cleared on the course's top-level items before the swap); M15, behind M11's same rule (round four): a settle that finishes a restore and keeps files says the sentence the restore itself says, keptWhatWasInTheFolder or keptWhatTheArchiveMayNotHold, once (false: the trail lines only, and confirmKeptWithItsBackups's promise is then untrue after a crash).",
+      "heldRules": "Russell's held questions, each built as recommended behind ONE named rule on the mac, so a ruling the other way is one line: M11 tellsTheTeacherOnceAfterPuttingRight (true: didNotFinish is said once; false: the trail line only); M12 leavesWhatBackupsLeaveOut (true: keptInPlace; false: today's behaviour, everything moved and deleted); M13 aLockedItemAtTheTopChangesNothing (true: leftAsItWasLocked; false: Finder's Locked cleared on the course's top-level items before the swap); M15, behind M11's same rule (round four): a settle that finishes a restore and keeps files says the sentence the restore itself says, keptWhatWasInTheFolder or keptWhatTheArchiveMayNotHold, once (false: the trail lines only, and the teacher is then not told where after a crash).",
       "knownLimits": [
         "Kept folders ACCUMULATE: nothing in either app deletes one, and a course with a nested .git, node_modules, dist, build or out below its top makes a '<CODE> not in the archive <stamp>' folder on EVERY restore that is archived first, history included (Russell's ruling of 2026-11-14 that backups will hold .git is a follow-on piece). Measured on 2026-11-14 (909/round4/gitsize/): a sample project of 24 Swift files with 12 commits has a .git of 81 KB logical (1.3 MB on disk: 4 KB blocks over many small objects). They are named once in the alert, never listed, counted or pruned.",
         "While Obsidian is open on the course it rewrites .obsidian/workspace.json every few seconds, so a hidden file changed during the archive is kept by the same rule as a page (Russell's ruling, round four), and most such restores make a small '<CODE> not in the archive' folder holding it.",
@@ -3467,7 +4341,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Classes menu to Section 2",
-        "kept": "The Classes menu made this one before a change; the five most recent the Section and Classes menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#990 (Russell, 2026-11-20: name the real menu). Add Class..., Class Dates..., Re-date Classes..., Make Room for Classes... and Roll Over... are in the Classes menu (shared-rules.json -> subjectMenus.layout), so the copy saved before one of them says so: 'classes-section' in the name, and the Classes menu in the Backups list. A copy from a Section item keeps the 'menu-section' name every menu copy had before #990, so a copy made before the split still reads as it was written. Pruned with the Section menu's (backups.pruneCases): the menus keep their five most recent between them. A released app before #990 does not know the piece and leaves the copy unlisted, as zipNames does with any maker it does not know."
       },
       {
@@ -3479,7 +4353,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Meetings menu to Section 2",
-        "kept": "The Meetings menu made this one before a change; the five most recent the Section and Meetings menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#990 (Russell, 2026-11-20 evening: in a club the menu itself is titled Meetings, so no sentence a club's teacher reads says 'class'). The same file as the Classes case above, for a course whose class pages are meetings (`noun`, course_config.json -> class_noun): the name does not change, and the Backups list names the menus as that course's menu bar titles them (shared-rules.json -> subjectMenus.layout.titleForAMeeting). The noun is read from the course the backup belongs to when the list is drawn; a backup of a course no longer in the folder is read by its code (a club's code means meetings)."
       },
       {
@@ -3491,8 +4365,8 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Section menu to Section 2",
-        "kept": "The Section menu made this one before a change; the five most recent the Section and Meetings menus made are kept.",
-        "why": "#990: a Section copy in a club. Section keeps its title in a club; the sentence on how many the two menus keep names Meetings beside it."
+        "kept": "Until there are five newer ones, or backups reach their space limit",
+        "why": "#990: a Section copy in a club. Section keeps its title in a club."
       },
       {
         "kind": "backup",
@@ -3502,7 +4376,7 @@
         "moment": "2026-08-11 22:15:30",
         "section": 2,
         "description": "before a change from the Section menu to Section 2",
-        "kept": "The Section menu made this one before a change; the five most recent the Section and Classes menus made are kept.",
+        "kept": "Until there are five newer ones, or backups reach their space limit",
         "why": "#457 batch B: the copy the Section menu saves before each change it makes (Publish Pages..., Hide Pages... and the rest of the assistant's functions, run from the menu bar). Its own ending, never `_assistant-section<N>`: a teacher who declined the assistant must not see a backup said to be from an assistant chat they never had, and the Backups list says which section the change was made to. Read by both apps; one written by either is listed and restored by the other."
       },
       {

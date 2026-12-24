@@ -55,6 +55,9 @@ struct AllBackupsView: View {
                     TableColumn("Made By") { row in
                         Text(madeBy(row.item, noun: workspace.classNoun(ofCourse: row.item.courseCode)))
                     }
+                    TableColumn(BackupItem.keptLabel) { row in
+                        Text(row.item.keptInBrief)
+                    }
                 }
                 // Right-click acts on the rows under the pointer and selects
                 // them first, as the sidebar's rows do (#457, the HIG sweep).
@@ -65,9 +68,6 @@ struct AllBackupsView: View {
                 .onDeleteCommand(perform: requestDeletingTheSelection)
                 .accessibilityIdentifier("allBackupsTable")
                 HStack {
-                    Text("Plantoir never deletes a backup you made. The assistant keeps only its five most recent for each course. Select the ones you no longer need — ⌘-click or ⇧-click for several — and delete them.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
                     Spacer()
                     Button(deleteButtonTitle, role: .destructive) {
                         deleteChosen(selectedItems)

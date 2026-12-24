@@ -127,6 +127,9 @@ public sealed class CopyAPageDialog
         // window's, which is the one a window closed with the dialog up and
         // the marketing capture's dialog (never closed by itself) reach.
         CourseActivity.FolderRenameChanged += FolderRenameChanged;
+        // #1152: and a deploy, by this app or by another program.
+        CourseActivity.PublishChanged += DeployChanged;
+        LeaseWatcher.Changed += DeployChanged;
         _dialog.Closed += (_, _) => LetGo();
         _owner.Closed += OwnerClosed;
         _dialog.Closing += (_, args) => { if (_copyIsRunning) args.Cancel = true; };
@@ -178,12 +181,16 @@ public sealed class CopyAPageDialog
 
     private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
 
+    private void DeployChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
+
     private void OwnerClosed(object sender, WindowEventArgs args) => LetGo();
 
-    /// <summary>Lets go of the rename notice and of the window's close; safe to call twice.</summary>
+    /// <summary>Lets go of the rename's and the deploys' notices and of the window's close; safe to call twice.</summary>
     private void LetGo()
     {
         CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        CourseActivity.PublishChanged -= DeployChanged;
+        LeaseWatcher.Changed -= DeployChanged;
         _owner.Closed -= OwnerClosed;
     }
 
@@ -232,9 +239,11 @@ public sealed class CopyAPageDialog
 
     private void RefreshAsk()
     {
-        if (_stage != Stage.Ask) return;
+        // Nor while a copy from this stage runs: a notice must not make Copy live again beside it.
+        if (_stage != Stage.Ask || _copyIsRunning) return;
         // A Rename folder of the source (first) or of the destination (last)
-        // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal).
+        // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal),
+        // as a deploy of the destination does (#1152).
         string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
         _askNote.Text = problem ?? "";
         _askNote.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;

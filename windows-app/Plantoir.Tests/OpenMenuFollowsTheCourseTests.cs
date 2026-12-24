@@ -266,6 +266,27 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         Assert.Contains("Sidebar.LetGoOfOpenMenusAsTheWindowCloses();", Source("Plantoir", "MainWindow.xaml.cs"));
     }
 
+    /// <summary>
+    /// #1152: a section row's Publish Pages…, Hide Pages…, Publish Class for a
+    /// Date… and Add Class… are greyed by the menu bar's rule for that row, read
+    /// as the menu opens and while it is open, another program's deploy included.
+    /// </summary>
+    [Fact]
+    public void ASectionRowsFunctionsGreyByTheMenuBarsRule()
+    {
+        string menu = Method(Source("Plantoir", "Views", "SidebarPane.xaml.cs"), "private MenuFlyout SectionMenu(Course course, int number)", "return menu;");
+        foreach (string item in new[] { "PublishPages", "HidePages", "PublishClassForADate", "AddClass" })
+            Assert.Contains("AddFunction(SubjectMenuRules.Item." + item + ", ", menu);
+        Assert.Equal(2, menu.Split("RunSectionVerbFromARow(").Length);
+        string whenItOpens = menu.Substring(menu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal));
+        Assert.Contains("SubjectMenuRules.Enabled(_window.SituationFor(row))", whenItOpens);
+        Assert.Contains("foreach (var (item, shown) in functions) shown.IsEnabled = live.Contains(item);", whenItOpens);
+
+        string helper = Method(Source("Plantoir", "Views", "SidebarPane.Menus.cs"), "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");
+        Assert.Contains("LeaseWatcher.Changed += Changed;", BodyAt(helper, helper.IndexOf("menu.Opening +=", StringComparison.Ordinal)));
+        Assert.Contains("LeaseWatcher.Changed -= Changed;", helper);
+    }
+
     /// <summary>B: every window's menu bar follows a deploy beginning or ending, beside the rename's subscription, and lets go on close.</summary>
     [Fact]
     public void EveryWindowsMenuBarFollowsADeploy()

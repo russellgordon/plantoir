@@ -32,7 +32,16 @@ public static class ReferenceImport
     {
         ["menuItem"] = "Import Courses for Reference…",
         ["title"] = "Import courses for reference",
-        ["explanation"] = "Plantoir copies the courses you tick into this working folder and keeps them for reference. The folder you choose is left exactly as it is.",
+        ["explanation"] = "Plantoir copies the courses you tick into this working folder and keeps them for reference. The folder, backup or archive you choose is left exactly as it is.",
+        ["zipCouldNotBeOpened"] = "{zip} could not be opened. It may be damaged, or it may not be a zip file.",
+        ["zipIsNotSafeToOpen"] = "{zip} holds files that would be put outside its own folder, or shortcuts to other places, so nothing was taken from it.",
+        ["zipHoldsNoCourse"] = "{zip} does not hold a course. Choose a backup or an archive of a whole course, or a folder.",
+        ["zipHoldsSeveralCourses"] = "{zip} holds more than one course. Choose a backup or an archive of one course.",
+        ["zipIsFarLargerThanACourse"] = "{zip} would unpack to far more than any course holds, so nothing was taken from it.",
+        // "this Mac" there, this machine's own word here (specialNames.platformWording.machine).
+        ["zipNeedsMoreRoom"] = "There is not enough free space on this PC to bring in {zip}, which unpacks to {size}. Make some room and try again.",
+        ["chooserMessage"] = "Choose the folder you kept last year's classes in, or a backup or archive of a course.",
+        ["importForReferenceMenuItem"] = "Import for Reference…",
         ["noCoursesThere"] = "There are no courses in {folder}. Choose the folder you kept that year's classes in.",
         ["thatIsTheFolderYouHaveOpen"] = "That is the folder you already have open. To keep one of these courses for reference, use Keep a Copy for Reference… on the course itself.",
         ["insideTheFolderYouHaveOpen"] = "{folder} is inside the folder you already have open. Choose a folder somewhere else.",
@@ -72,6 +81,24 @@ public static class ReferenceImport
     public static string MenuItem => Wording["menuItem"];
     public static string Title => Wording["title"];
     public static string Explanation => Wording["explanation"];
+    // A small backup is named as every sentence names it (BackupItem.NameAsShown).
+    public static string ZipCouldNotBeOpened(string zip) => Say("zipCouldNotBeOpened", ("zip", BackupItem.NameAsShown(zip)));
+    public static string ZipIsNotSafeToOpen(string zip) => Say("zipIsNotSafeToOpen", ("zip", BackupItem.NameAsShown(zip)));
+    public static string ZipHoldsNoCourse(string zip) => Say("zipHoldsNoCourse", ("zip", BackupItem.NameAsShown(zip)));
+    public static string ZipHoldsSeveralCourses(string zip) => Say("zipHoldsSeveralCourses", ("zip", BackupItem.NameAsShown(zip)));
+    public static string ZipIsFarLargerThanACourse(string zip) => Say("zipIsFarLargerThanACourse", ("zip", BackupItem.NameAsShown(zip)));
+    public static string ZipNeedsMoreRoom(string zip, string size) => Say("zipNeedsMoreRoom", ("zip", BackupItem.NameAsShown(zip)), ("size", size));
+    public static string ChooserMessage => Wording["chooserMessage"];
+    public static string ImportForReferenceMenuItem => Wording["importForReferenceMenuItem"];
+
+    /// <summary>
+    /// Windows' own two buttons on the question Import Courses for Reference…
+    /// begins with (Russell, 2026-11-13): a Windows picker chooses folders or
+    /// files, never both, so each button opens the one that can.
+    /// </summary>
+    public const string ChooseAFolder = "Choose a Folder…";
+    public const string ChooseABackupOrArchive = "Choose a Backup or Archive…";
+
     public static string NoCoursesThere(string folder) => Say("noCoursesThere", ("folder", folder));
     public static string ThatIsTheFolderYouHaveOpen => Wording["thatIsTheFolderYouHaveOpen"];
     public static string InsideTheFolderYouHaveOpen(string folder) => Say("insideTheFolderYouHaveOpen", ("folder", folder));

@@ -2665,33 +2665,51 @@ finished" → `launcherLineWhenItLetsItsSectionGo`; course code and section
 only). A forgotten Terminal window sitting at one of `deploy.sh`'s questions
 now greys that section until it is closed, and "Deploy was grey all
 afternoon" needs a line to start from (CLAUDE.md rule 5, the review's I2). A
-deploy the app started takes no lease and so writes neither line, so nothing
-is written twice; `kill -9` writes no second line, and its lease reads as gone
+deploy the app started writes neither line, so nothing is written twice: the
+app sets `PLANTOIR_LEASES_HELD_BY` to its own id on every launcher it starts
+(`HelperPrograms.environment`), and each line is left out while that process
+is running. When it has ended by the time the leases are given back, the second
+line is written alone (#962): that run was greying the section, and the app's
+own "started deploy.sh" line will never have a finish. `kill -9` writes no second line, and its lease reads as gone
 at once.
 
 **When it takes none.** For `--reset-token` and `--logout` (nothing is
-deployed), for `--plans` (course-wide sharing, left as it was), and when
-`PLANTOIR_LEASES_HELD_BY` names a process that is running. The app sets that
-variable to its own id on every launcher it starts
-(`HelperPrograms.environment`), because each door of the app that runs
-`deploy.sh` (the window, the in-app assistant, `--mcp-stdio`, a deploy set for
-later) already holds both leases, and a second pair under the child's id would
-be a stranger's to the app: its window would grey its own other sections in
-another program's words.
+deployed) and for `--plans` (course-wide sharing, left as it was).
 
-**A leftover scheduled run is covered only in part.** The variable is read
-once, when `deploy.sh` starts. A leftover run (#439) is one whose app was
-ended while its script carried on, and that usually happens while `deploy.sh`
-is already running, since a scheduled run spends most of its time there. Such
-a `deploy.sh` saw a live app at its start and holds no lease for the rest of
-its run: measured by the #829 implementation review, the holder alive at the
-start and killed during the deploy's build, leases held `[]`. Only a
-`deploy.sh` that STARTS after its app has gone (the deploy leg after the app
-was ended during the build leg) takes its own. The rest err the old way:
-Deploy stays pressable and the guard refuses in words. Closing it for real
-means the app counting a lease whose holder descends from it as its own (the
-process table gives each process's parent), so the child could always take
-its leases; that is a follow-up issue, not this piece.
+**Whoever starts it, and whose lease it is (#962).** Until #962 a `deploy.sh`
+the app started took none, because each door of the app that runs it (the
+window, the in-app assistant, `--mcp-stdio`, a deploy set for later) already
+holds both leases, and a second pair under the child's id would have been a
+stranger's to the app. The answer was read once, when `deploy.sh` started. A
+leftover run (#439) is one whose app was ended while its script carried on,
+usually while `deploy.sh` was already running, so it held no lease for the
+rest of its run (measured by the #829 implementation review: the holder killed
+during the deploy's build, leases held `[]`), and Deploy stayed pressable.
+
+Now `deploy.sh` always takes them, and the app asks the process table whose
+child a holder is, at the moment it reads the leases
+(`ProcessLiveness.descends`, `workLeases.ownDescendants`): a lease whose holder
+this program started, directly or through a script it started, is its own.
+**The walk up stops at the first Plantoir program it meets**, the holder itself
+included: if that is not this program the lease is another's, even when this
+program started that one. On Windows the window's assistant is a child process,
+`plantoir-mcp`, whose build lease is what keeps the window from building the
+same course at the same time, so "any descendant" would have let two builds into
+one folder. A Plantoir program is known by the name the process table gives
+(`ownDescendants.plantoirPrograms`: `Plantoir`, `plantoir-mcp`), and a name that
+cannot be read counts as one. No way was found for a second Plantoir to be the
+app's child on the Mac, so nothing changes there. When
+the app is ended, macOS hands its launcher to launchd at once, so the launcher
+is nobody's child, and its leases grey Deploy with nothing for the script or
+the next Plantoir to do. That holds once `deploy.sh` is running. A scheduled
+run builds first (`preview.sh --build-only`), which takes no lease, so when the
+app is ended during that build Deploy can be pressed until `deploy.sh` starts,
+and the press is refused in words, as before. A parent that started after its child is not its
+parent (the id was handed on); macOS cannot show one, Windows can. The rule
+sits in `WorkLeaseFiles.everyLeaseHeldElsewhere`, the one reader, so the Deploy
+button, the declines, a scheduled deploy's wait and the update gate all follow
+it. Another copy of Plantoir reading the folder counts both pairs as another
+program's, which they are.
 
 **Given back on every way out a trap sees.** A later `trap … EXIT` replaces an
 earlier one, so the two EXIT traps set after the leases (the getting-ready
@@ -2719,17 +2737,51 @@ kernel's `p_starttime.tv_sec` 20 of 20.
 **Rejected.** Line 4 left empty (judged on the name alone, an id handed to any
 other `bash` would grey Deploy for that process's life); reading the
 microseconds with perl or osascript (not a launcher's tools, and no host
-Python on a teacher's Mac); the child taking leases beside the app's and the
-app telling its own child's from a stranger's (it does not know its children's
-ids at the moment it reads the folder, for the scheduled wrapper's legs; the
-review found the process table can answer that through each holder's parent,
-which is the follow-up above);
+Python on a teacher's Mac); deciding from
+the variable whether to take the leases (#829's first build; the app it names
+can end later);
 leases from `preview.sh --build-only` typed in Terminal too (not #829's case;
 the guard still refuses it in words). Known limits: the moment is to the
 second, so an app lease taken later in the same second reads the Terminal
 deploy as earlier and backs off, which is the safe direction; the help
 sentence names the programs a lease used to come from and not a deploy typed
 in Terminal (a question for Russell on #829).
+
+**Windows (#956, #962).** `deploy.ps1` takes the same two leases, after its
+#467 guard and its "Course folder not found" refusal, and gives them back in one
+`finally` that covers the rest of the script, so an `exit`, an error and ^C all
+pass through it. Its start is written as the app writes one, to the microsecond,
+so nothing there needs whole seconds; the reader compares a start with no point
+on its whole seconds all the same. `LauncherEnvironment` hands every launcher
+`PLANTOIR_LEASES_HELD_BY`. The reader is `WorkLease.HolderIsOwn`, asked for every
+lease file read (`WorkLease.Others`), with parents and names from one Windows
+snapshot of the process table (`ProcessTable`) and the starts compared at every
+step. When it gives its leases back `deploy.ps1` asks again whether the Plantoir
+that started it is running, and compares that program's start as well as its id,
+because Windows hands ids on sooner. Until Windows reads a lease's sixth line
+(#868) the leases hold the whole course for another program, as every lease
+does there. As it takes the two leases and as it gives them back it touches
+`%LOCALAPPDATA%\Plantoir\lease-notice\changed` (`Send-LeaseNotice`, #1152), which
+tells every open Plantoir to read the leases again; it never makes that file, since
+Plantoir does, and with none nobody is listening
+([12](12-windows-app.md) → "Another program's deploy is followed live"). Pinned by
+`LauncherLeaseTests`, which runs the real `deploy.ps1`, and `LeaseNoticeTests`.
+
+**A cancelled deploy on Windows.** The app's Cancel sends ^C through the pseudo-console
+and ends the run two seconds later if it is still going (`ScriptRunner.CancelByUser`).
+Measured in a Windows 11 VM on 2026-12-23: while `deploy.ps1` was building the site
+again through `preview.bat`, ^C ended the build and then `cmd.exe` asked "Terminate
+batch job (Y/N)?" and waited, so `deploy.ps1` never reached its `finally`, was ended
+two seconds later, and both lease files stayed. So `deploy.ps1` starts `preview.ps1`
+itself, and a cancelled one ends in about 0.2 s. Windows PowerShell exits 0 when ^C
+ends it, so `MultiDestinationDeployRunner` never counts a cancelled leg as deployed,
+whatever it exited with. A run that still has to be ended outright cannot remove its files, so whoever
+started it does once it has ended, by its process id and while its handle is open:
+`ScriptRunner` for the window, `LauncherRunner` for the assistant's server
+(`MachineWork.SweepLeasesOf`, which never throws: it runs while the run's end is still
+being told). A run typed in a terminal, a scheduled one, or Undo's upload of one page
+(`UndoOnePageLauncher`) that is ended outright still leaves its two files; every reader
+takes them as gone.
 
 #### Before building, preview.sh makes sure this Mac can reach the builder (#234)
 
@@ -2939,7 +2991,10 @@ all XNU compares).
   `--change-password`, or with a flag that shares or stops sharing, is
   refused. A password asked for a share is saved in the Keychain only once
   that share succeeded or gave the year an address, so a first share that
-  fails keeps none (#833, review L3); `--password-only` saves it at once.
+  fails keeps none (#833, review L3); `--password-only` saves it last, after
+  the year's marker says that it waits, so a cancelled one changes nothing
+  (#1153). `--put-back` also takes back a cancelled `--password-only`, and
+  finishes a `--stop-sharing` whose delete was already on its way.
   `--send-answer-keys-openly` (#833, review M2) lets a share with no
   password and nobody at the lists (`--non-interactive`) send the answer
   keys the lists settle in Shared, which it otherwise holds back; it is
@@ -3229,7 +3284,7 @@ and what was measured.
       follows the new owner and leaves that chain out, so a deploy in it
       would be let through (failing open). Every real chain has a live
       parent (the app's console, `plantoir-mcp`, a wrapper waiting on
-      `Start-Process`, `deploy.ps1` waiting on `preview.bat`), so this was
+      `Start-Process`, `deploy.ps1` waiting on `preview.ps1`), so this was
       written down rather than guarded (#467 implementation review, L2).
     - What the app, `plantoir-mcp`, the wrapper and the `.bat` files start is
       always `-File "<absolute path>"`, so every deploy a teacher can start

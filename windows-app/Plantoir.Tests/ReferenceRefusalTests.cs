@@ -329,6 +329,127 @@ public class ReferenceRefusalTests : IDisposable
         Assert.Equal("No course you are teaching is called ICS3U. ICS3U-2025 is kept for reference and shows that code \u2014 name it as ICS3U-2025.", refused.Message);
     }
 
+    private const string SecondCopyOfMcv4u =
+        """{"course_code":"MCV4U","kept_for_reference":true,"reference_school_year":2025,"reference_copy_number":2,"section_numbers":[1],"num_sections":1}""";
+
+    /// <summary>#1002 d: the bare code names every copy, and the shown name only its own.</summary>
+    [Fact]
+    public void ABareCodeNamesBothCopiesAndTheShownNameOnlyItsOwn()
+    {
+        Make("MCV4U-2025", """{"course_code":"MCV4U","kept_for_reference":true,"reference_school_year":2025,"section_numbers":[1],"num_sections":1}""");
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher());
+        var byCode = Assert.Throws<AssistRefusal>(() => workspace.Course("MCV4U"));
+        Assert.Contains("show that code: MCV4U-2025, MCV4U-2025-2.", byCode.Message);
+        var byName = Assert.Throws<AssistRefusal>(() => workspace.Course("mcv4u 2"));
+        Assert.Contains("name it as MCV4U-2025-2.", byName.Message);
+        Assert.DoesNotContain("MCV4U-2025,", byName.Message);
+        Assert.Equal("MCV4U-2025-2", workspace.Course("MCV4U-2025-2").Code);
+    }
+
+    /// <summary>#1002 d: an assistant is given the real code as the course code, and the shown name on a line of its own, for a second copy only.</summary>
+    [Fact]
+    public void ListCoursesGivesTheRealCodeOfASecondCopyAndTheNameTheTeacherReads()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        string said = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher())).ListCourses().ReplaceLineEndings("\n");
+        Assert.Contains("  course code: MCV4U\n  shown to the teacher as: MCV4U 2\n", said);
+        Assert.DoesNotContain("course code: MCV4U 2", said);
+        Assert.Equal(2, said.Split("shown to the teacher").Length);
+    }
+
+    // ---- The session briefing: interface.theMCPSurface ---------------------
+
+    private static readonly DateOnly BriefingDay = new(2026, 9, 20);
+
+    /// <summary>
+    /// The MCP <c>instructions</c> name each course kept for reference, as the
+    /// mac's do: folder, REAL code, year, and for a second copy the name the
+    /// teacher reads. Straight after the back-up sentence, and nothing else moves.
+    /// </summary>
+    [Fact]
+    public void TheSessionBriefingNamesEachReferenceCourse()
+    {
+        Make("ICS3U-2025-2", """{"course_code":"ICS3U","kept_for_reference":true,"reference_school_year":2025,"reference_copy_number":2,"section_numbers":[1],"num_sections":1}""");
+        Make("MCV4U-REF", """{"course_code":"MCV4U","kept_for_reference":true,"section_numbers":[1],"num_sections":1}""");
+
+        string said = McpInstructions.For(new AssistWorkspace(_folder, new FakeLauncher()), BriefingDay);
+
+        const string paragraph =
+            "Some courses in this folder are kept for reference: they are read-only sources, and Plantoir never deploys them.\n\n" +
+            "  ICS3U-2025 \u2014 ICS3U, 2025\u201326\n" +
+            "  ICS3U-2025-2 \u2014 ICS3U, 2025\u201326, shown to the teacher as ICS3U 2\n" +
+            "  MCV4U-REF \u2014 MCV4U, Other\n\n" +
+            "Address one by the name on the left. Reading them works as it does anywhere else; anything that would change or deploy one is refused.";
+        Assert.StartsWith(McpInstructions.BackUpBeforeTheFirstChange + "\n\n" + paragraph + "\n\n", said, StringComparison.Ordinal);
+        Assert.Equal(McpInstructions.Text, said.Replace("\n\n" + paragraph, "", StringComparison.Ordinal));
+    }
+
+    /// <summary>Every row of <c>copyNumber.shownCases</c>, as the briefing says it: the real code always, the shown name only where it differs, and a course being taught not at all.</summary>
+    [Fact]
+    public void TheSessionBriefingSaysEveryShownCaseOfTheContract()
+    {
+        JsonNode rules = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!;
+        Assert.Contains("The session briefing (initialize.instructions) names each one", rules["interface"]!["theMCPSurface"]!.ToString());
+        JsonArray cases = rules["copyNumber"]!["shownCases"]!.AsArray();
+        Assert.Equal(9, cases.Count);
+        foreach (JsonNode? testCase in cases)
+        {
+            bool isKept = testCase!["keptForReference"]!.GetValue<bool>();
+            string code = testCase["code"]!.ToString(), shown = testCase["expect"]!.ToString(), name = testCase["name"]!.ToString();
+            string stored = testCase["stored"] is { } value ? $", \"reference_copy_number\": {value.ToJsonString()}" : "";
+            Make("ICS3U-2025", $"{{\"course_code\": \"{code}\", \"kept_for_reference\": {(isKept ? "true" : "false")}, \"reference_school_year\": 2025, \"section_numbers\": [1]{stored}}}");
+
+            List<string> lines = McpInstructions.ReferenceCourseLines(new AssistWorkspace(_folder, new FakeLauncher()).Courses(), BriefingDay);
+
+            if (!isKept)
+            {
+                Assert.True(lines.Count == 0, name);
+                continue;
+            }
+            string expected = $"  ICS3U-2025 \u2014 {code}, 2025\u201326" + (shown == code ? "" : $", shown to the teacher as {shown}");
+            Assert.True(lines.Count == 1 && lines[0] == expected, $"{name}: {string.Join(" | ", lines)}");
+        }
+    }
+
+    /// <summary>With no reference course the instructions are as they were; Plantoir's own window is told nothing of one (#241); and the server sends this text.</summary>
+    [Fact]
+    public void TheBriefingIsUnchangedWithNoReferenceCourseAndInPlantoirsOwnWindow()
+    {
+        var local = new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow };
+        Assert.Equal(McpInstructions.Text, McpInstructions.For(local, BriefingDay));
+        Directory.Delete(Path.Combine(_folder, "courses", "ICS3U-2025"), recursive: true);
+        Assert.Equal(McpInstructions.Text, McpInstructions.For(new AssistWorkspace(_folder, new FakeLauncher()), BriefingDay));
+        string program = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Mcp", "Program.cs"));
+        Assert.Contains("options.ServerInstructions = McpInstructions.For(workspace, ", program);
+    }
+
+    /// <summary>#1002 d: every refusal names a second copy with its number, the deploy's own among them.</summary>
+    [Fact]
+    public void ARefusalNamesASecondCopyWithItsNumber()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        Course second = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        Assert.Equal(ReferenceCourse.RefusalSentence("MCV4U 2"), ScheduledDeploy.Problem(second, 1, DateTime.Now.AddDays(1), DateTime.Now));
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            CourseArchiver.ArchiveAndRemoveSection(second, 1, Path.Combine(_folder, "courses")));
+        Assert.Equal(ReferenceCourse.StaysAsItIs("MCV4U 2"), refused.Message);
+    }
+
+    /// <summary>#1002 d: a second copy archived and restored is still "MCV4U 2".</summary>
+    [Fact]
+    public void ARestoredSecondCopyKeepsItsNumber()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        string courses = Path.Combine(_folder, "courses");
+        Course second = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        string archive = CourseArchiver.ArchiveAndRemoveCourse(second, courses);
+        Assert.False(Directory.Exists(second.DirectoryPath));
+        CourseRestorer.Restore(ArchivedItem.From(archive, "MCV4U-2025-2")!, courses, Workspace.DiscoverCourses(_folder));
+        Course restored = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        Assert.Equal("MCV4U 2", ReferenceCourse.ShownCode(restored));
+    }
+
     [Fact]
     public void ListCoursesTellsAnOutsideSessionAndNotTheLocalWindow()
     {

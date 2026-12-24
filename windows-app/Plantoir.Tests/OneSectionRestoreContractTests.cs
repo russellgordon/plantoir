@@ -32,8 +32,7 @@ public sealed class OneSectionRestoreContractTests
     public void TheDialogsWordsAndTheRefusalsAreTheContractsTemplates()
     {
         Assert.Equal(Filled("title", 2, code: "ICS3U"), OneSectionRestoreWording.Title("ICS3U"));
-        Assert.Equal(Filled("message", 2, madeBy: "before a change from the Section menu to Section 2", when: "November 21, 2026 at 3:15 AM"),
-                     OneSectionRestoreWording.Message(2, "before a change from the Section menu to Section 2", "November 21, 2026 at 3:15 AM"));
+        Assert.Equal(Filled("message", 2), OneSectionRestoreWording.Message(2));
         Assert.Equal(Filled("restoreSectionButton", 3), OneSectionRestoreWording.RestoreSectionButton(3));
         Assert.Equal(Template("restoreWholeCourseButton"), OneSectionRestoreWording.RestoreWholeCourseButton);
         Assert.Equal(Filled("doneTitle", 2, code: "ICS3U"), OneSectionRestoreWording.DoneTitle(2, "ICS3U"));

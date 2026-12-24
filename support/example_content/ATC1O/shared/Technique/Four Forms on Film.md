@@ -33,7 +33,7 @@ A beginner class for adults from Canada's National Ballet School, in
 Toronto. It is a whole class, close to an hour, with barre work and then
 centre work. Watch the first ten minutes at the barre.
 
-![](https://www.youtube.com/watch?v=TjQB0qN4jaE)
+![A beginner ballet class for adults from Canada's National Ballet School](https://www.youtube.com/watch?v=TjQB0qN4jaE)
 
 - Watch the standing leg, not the moving one. What is it doing the whole time?
 - What does the teacher keep reminding you about? Name the part of the
@@ -45,7 +45,7 @@ The Charleston is one of the African American social dances of the 1920s
 that jazz dance grew out of. This is a short lesson from the Kennedy Center,
 in Washington.
 
-![](https://www.youtube.com/watch?v=yXDpR-MthLo)
+![A short Charleston lesson from the Kennedy Center](https://www.youtube.com/watch?v=yXDpR-MthLo)
 
 - Which counts carry the accent? Clap them, then check against the feet.
 - What stays loose while the legs work?
@@ -56,7 +56,7 @@ Breaking is one of the founding dances of hip hop, from the Bronx in the
 1970s. A teaching artist from Seattle works through top rock, the standing
 steps a breaker opens with, and then footwork on the floor.
 
-![](https://www.youtube.com/watch?v=hb4tT3Ie_B8)
+![A breaking lesson on top rock and footwork](https://www.youtube.com/watch?v=hb4tT3Ie_B8)
 
 - Find the groove: the bounce or rock that carries on under every step.
 - Which moves stay standing, and which go to the floor? What gets the
@@ -67,7 +67,7 @@ steps a breaker opens with, and then footwork on the floor.
 A film on *chaari*, the ways of moving the legs and feet, published by
 India's National Council of Educational Research and Training.
 
-![](https://www.youtube.com/watch?v=UGOYHsRFSTo)
+![A film on chaari, the leg and foot movements of Bharatanatyam](https://www.youtube.com/watch?v=UGOYHsRFSTo)
 
 - Draw the shape the legs make when the dancer is still.
 - Where does the sound of the rhythm come from?

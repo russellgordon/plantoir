@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 
@@ -55,31 +57,14 @@ public static class DialogButtons
     /// alert and not just automatically press Return to dismiss it, avoid
     /// making any button the default button."
     /// <c>QuestionDialogScanTests</c> holds every question to this helper.
-    /// <para>The go-ahead never holds the focus at all, even for an instant
-    /// (#979 review): until the dialog has opened, its Primary button is not a
-    /// tab stop (a style based on its own), so WinUI's first focus, which
-    /// takes the first focusable button in the row, lands on Close itself.
-    /// An Enter already queued when the dialog appears then presses Cancel.
-    /// Once it is open the go-ahead's own style comes back, and Tab reaches it
-    /// as before. The focus is then put on Close again, in case the content
-    /// took it. Event-driven, no timed wait. Call this after anything that
-    /// sets the Primary button's style (<see cref="EnablePrimary"/>).</para>
+    /// <para>This marks the question; <see cref="ShowAsync"/> shows it and
+    /// keeps the first focus off the go-ahead. Show it no other way
+    /// (<c>QuestionDialogScanTests</c>).</para>
     /// </remarks>
     public static void AskWithNoDefault(ContentDialog dialog)
     {
         dialog.DefaultButton = ContentDialogButton.None;
-        Style? goAheadStyle = dialog.PrimaryButtonStyle;
-        var untilOpen = new Style(typeof(Button))
-        {
-            BasedOn = goAheadStyle ?? (Style)Application.Current.Resources["DefaultButtonStyle"],
-        };
-        untilOpen.Setters.Add(new Setter(Control.IsTabStopProperty, false));
-        dialog.PrimaryButtonStyle = untilOpen;
-        dialog.Opened += (sender, _) =>
-        {
-            sender.PrimaryButtonStyle = goAheadStyle;
-            FocusTheCloseButton(sender);
-        };
+        AskedWithNoDefault.AddOrUpdate(dialog, true);
     }
 
     /// <summary>
@@ -92,10 +77,81 @@ public static class DialogButtons
         if (TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
     }
 
-    /// <summary>Put the focus on the dialog's Close button, the one Escape presses.</summary>
-    public static void FocusTheCloseButton(ContentDialog dialog)
+    /// <summary>The questions <see cref="AskWithNoDefault"/> has marked; an entry goes with its dialog.</summary>
+    private static readonly ConditionalWeakTable<ContentDialog, object> AskedWithNoDefault = new();
+
+    /// <summary>
+    /// Show a dialog. A question marked by <see cref="AskWithNoDefault"/>
+    /// has every focus that comes into it from outside sent to its Close
+    /// button BEFORE it lands, so WinUI's own first focus cannot reach a
+    /// go-ahead, whether it comes before Opened or after it.
+    /// </summary>
+    /// <remarks>
+    /// What ends it, for good: the focus having LANDED in this dialog, which
+    /// it does on Close (<c>FocusManager.GotFocus</c>, or a move that already
+    /// starts inside, whichever is seen first), the person's own click in it,
+    /// or the dialog's end. A focus only on its way in never ends it, so
+    /// there is no first try to use up
+    /// (<see cref="DialogFirstFocus.GoesToTheCancellingButton"/>). A move that
+    /// cannot be sent to Close is cancelled.
+    /// <para>Nothing is focused in Opened: that call could itself be taken for
+    /// the first focus, and it can come before WinUI's (measured in the
+    /// Windows VM, 2026-12-23, #1002 f). No timed wait, and no key is
+    /// caught.</para>
+    /// <para>The event is the app's, not the dialog's, so it is joined only
+    /// while this dialog is shown and left in a finally: a ShowAsync that
+    /// throws, because another dialog is up, leaves nothing behind. Only a
+    /// focus inside THIS dialog is moved. Class Dates does the same
+    /// (<c>ShowWithTheFirstFocusInTheBoxAsync</c>).</para>
+    /// </remarks>
+    public static async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
-        if (TemplatePart(dialog, "CloseButton") is Control close) close.Focus(FocusState.Programmatic);
+        if (!AskedWithNoDefault.TryGetValue(dialog, out _)) return await dialog.ShowAsync();
+
+        void SendTheFirstFocusToClose(object? sender, GettingFocusEventArgs args)
+        {
+            if (!IsInside(dialog, args.NewFocusedElement)) return;   // not this dialog's
+            if (!DialogFirstFocus.GoesToTheCancellingButton(
+                    comesFromInsideTheDialog: IsInside(dialog, args.OldFocusedElement),
+                    madeByThePersonsPointer: args.FocusState == FocusState.Pointer))
+            {
+                StopListening();
+                return;
+            }
+            var close = Named(dialog, "CloseButton");
+            if (close is not null && ReferenceEquals(args.NewFocusedElement, close)) return;
+            if (close is null || !args.TrySetNewFocusedElement(close)) args.TryCancel();
+        }
+
+        void TheFocusHasLanded(object? sender, FocusManagerGotFocusEventArgs args)
+        {
+            if (IsInside(dialog, args.NewFocusedElement)) StopListening();
+        }
+
+        void StopListening()
+        {
+            FocusManager.GettingFocus -= SendTheFirstFocusToClose;
+            FocusManager.GotFocus -= TheFocusHasLanded;
+        }
+
+        FocusManager.GettingFocus += SendTheFirstFocusToClose;
+        FocusManager.GotFocus += TheFocusHasLanded;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            StopListening();
+        }
+    }
+
+    /// <summary>Whether an element is <paramref name="dialog"/> or inside it, by its visual parents.</summary>
+    private static bool IsInside(ContentDialog dialog, DependencyObject? element)
+    {
+        for (var step = element; step is not null; step = VisualTreeHelper.GetParent(step))
+            if (ReferenceEquals(step, dialog)) return true;
+        return false;
     }
 
     /// <summary>

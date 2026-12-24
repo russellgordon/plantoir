@@ -632,10 +632,10 @@ public sealed class RollOverRecordsTests : IDisposable
     // ---- Helpers ---------------------------------------------------------------------
 
     /// <summary>Another program has the file open, sharing it only as <paramref name="share"/> says.</summary>
-    private static IDisposable HeldOpen(string path, FileShare share) => new FileStream(path, FileMode.Open, FileAccess.Read, share);
+    internal static IDisposable HeldOpen(string path, FileShare share) => new FileStream(path, FileMode.Open, FileAccess.Read, share);
 
     /// <summary>No file can leave or be removed from the folder; every one can still be read.</summary>
-    private static IDisposable NothingCanLeave(string folder) =>
+    internal static IDisposable NothingCanLeave(string folder) =>
         Denied(folder, FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles,
                InheritanceFlags.ObjectInherit | InheritanceFlags.ContainerInherit);
 

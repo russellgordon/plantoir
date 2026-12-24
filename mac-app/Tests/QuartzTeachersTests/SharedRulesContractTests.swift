@@ -432,10 +432,17 @@ final class SharedRulesContractTests: XCTestCase {
                 to: root.appendingPathComponent(launcher), atomically: true, encoding: .utf8
             )
         }
-        for entry in try XCTUnwrap(section["courses"] as? [[String: String]]) {
-            try makeCourseFolder(
-                code: try XCTUnwrap(entry["code"]), name: try XCTUnwrap(entry["name"]), in: root
-            )
+        for entry in try XCTUnwrap(section["courses"] as? [[String: Any]]) {
+            let folder: String = try XCTUnwrap(entry["code"] as? String)
+            try makeCourseFolder(code: folder, name: try XCTUnwrap(entry["name"] as? String), in: root)
+            if entry["keptForReference"] as? Bool == true {
+                let settingsURL: URL = root.appendingPathComponent("courses/\(folder)/course_config.json")
+                let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: settingsURL)
+                configuration.values["course_code"] = try XCTUnwrap(entry["courseCode"] as? String)
+                configuration.keptForReference = true
+                configuration.referenceCopyNumber = entry["copyNumber"] as? Int
+                try configuration.write(to: settingsURL)
+            }
         }
         workspace.chooseWorkspace(at: root)
 
@@ -535,6 +542,48 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(String(decoding: decoded, as: UTF8.self), "example-user:example-password")
     }
 
+    /// One very long value does not keep a secret elsewhere in the text
+    /// (#1141, `problemReportRedaction.longValueCases`). Its text is written
+    /// as a count, since it is hundreds of thousands of characters long.
+    func testALongValueKeepsNoSecretElsewhereInTheText() throws {
+        let section: [String: Any] = try SharedRulesContractTests.section("problemReportRedaction")
+        let longValues: [String: Any] = try XCTUnwrap(section["longValueCases"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(longValues["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let why: String = try XCTUnwrap(testCase["why"] as? String)
+            let template: String = try XCTUnwrap(testCase["input"] as? String)
+            let repeated: [String: Any] = try XCTUnwrap(testCase["repeated"] as? [String: Any])
+            let piece: String = try XCTUnwrap(repeated["text"] as? String)
+            let times: Int = try XCTUnwrap(repeated["times"] as? Int)
+            XCTAssertTrue(template.contains("{long}"), why)
+            var input: String = template.replacingOccurrences(of: "{long}", with: String(repeating: piece, count: times))
+            if let blanks: Int = testCase["blanks"] as? Int {
+                input = input.replacingOccurrences(of: "{blanks}", with: String(repeating: " ", count: blanks))
+            }
+            XCTAssertFalse(input.contains("{blanks}"), "blanks not filled: \(why)")
+
+            // Messages name the case only: the text is far too long to print.
+            let startedAt: Date = Date()
+            let redacted: String = LogRedactor.redacting(input)
+            let seconds: Double = Date().timeIntervalSince(startedAt)
+            if let secondsAtMost: Double = testCase["secondsAtMost"] as? Double {
+                XCTAssertLessThanOrEqual(seconds, secondsAtMost, "too slow: \(why)")
+            }
+            for secret in try XCTUnwrap(testCase["gone"] as? [String]) {
+                XCTAssertTrue(input.contains(secret), "\(secret) is not in the input: \(why)")
+                XCTAssertFalse(redacted.contains(secret), "\(secret) was left in: \(why)")
+            }
+            for kept in try XCTUnwrap(testCase["stays"] as? [String]) {
+                XCTAssertTrue(redacted.contains(kept), "\(kept.debugDescription) was lost: \(why)")
+            }
+            if try XCTUnwrap(testCase["longValueGoes"] as? Bool) {
+                XCTAssertFalse(redacted.contains(String(repeating: piece, count: 20)), "the long value was left in: \(why)")
+            }
+            XCTAssertTrue(LogRedactor.redacting(redacted) == redacted, "redacting again changed it: \(why)")
+        }
+    }
+
     /// A redaction case's `input`, with its template filled from
     /// `assembledFrom` when it has one (`problemReportRedaction.assembledInput`,
     /// #844). A case without `assembledFrom` comes back as it stands.
@@ -581,7 +630,7 @@ final class SharedRulesContractTests: XCTestCase {
         let section: [String: Any] = try SharedRulesContractTests.section("problemReportRedaction")
         let ruleOrder: [String: Any] = try XCTUnwrap(section["ruleOrder"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(ruleOrder["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        XCTAssertGreaterThanOrEqual(cases.count, 3)
         for testCase in cases {
             let template: String = try XCTUnwrap(testCase["input"] as? String)
             let input: String = try SharedRulesContractTests.assembledRedactionInput(for: testCase)
@@ -598,6 +647,38 @@ final class SharedRulesContractTests: XCTestCase {
                 "with \(moved) before \(before), input \(template.debugDescription) should come out differently"
             )
         }
+    }
+
+    /// Product code runs the rules in one order only (#944). `redacting(_:
+    /// applyingInOrder:)`, `applying(_:to:)` and `RedactionRule` are there
+    /// for `LogRedactor.redacting(_:)` and for these tests, so this reads the
+    /// product's source, as `RealHomeTripwireTests` does, and fails on a use
+    /// anywhere else. In `LogRedactor.swift` itself it counts them: one call
+    /// of the seam, and one list of rules.
+    func testProductCodeNeverPassesARuleOrderOfItsOwn() throws {
+        let needles: [String] = ["applyingInOrder", "RedactionRule", "LogRedactor.patternRules", "LogRedactor.applying"]
+        let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
+        let productFiles: [URL] = ActivityTrailWiringTests.swiftFiles(under: productFolder)
+        XCTAssertGreaterThan(productFiles.count, 50, "The scan found no product source at \(productFolder.path), so it checked nothing.")
+        var usesElsewhere: [String] = []
+        var readTheRedactor: Bool = false
+        for fileURL in productFiles {
+            if fileURL.lastPathComponent == "LogRedactor.swift" {
+                readTheRedactor = true
+                let calls: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["redacting(text, applyingInOrder: patternRules)"], in: fileURL)
+                XCTAssertEqual(calls.count, 1, "LogRedactor.redacting(_:) should pass patternRules, once.")
+                let seam: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["applyingInOrder"], in: fileURL)
+                XCTAssertEqual(seam.count, 2, "The seam should be declared once and called once.")
+                let lists: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(of: ["[RedactionRule] ="], in: fileURL)
+                XCTAssertEqual(lists.count, 1, "There should be one list of rules, patternRules.")
+                continue
+            }
+            for hit in try RealHomeTripwireTests.hits(of: needles, in: fileURL) {
+                usesElsewhere.append("\(fileURL.lastPathComponent):\(hit.lineNumber) uses `\(hit.lookup)`")
+            }
+        }
+        XCTAssertTrue(readTheRedactor, "LogRedactor.swift was not found, so its own calls were not checked.")
+        XCTAssertEqual(usesElsewhere, [], "Product code redacts with LogRedactor.redacting(_:), which runs the rules in the contract's order.")
     }
 
     /// The app's pattern rules with the one named `moving` taken out and
@@ -1160,11 +1241,6 @@ final class SharedRulesContractTests: XCTestCase {
             for each in [AssistModelTier.small, AssistModelTier.large] {
                 let question: String = try XCTUnwrap(words["question"]).replacingOccurrences(of: "{assistant}", with: each.displayName)
                 XCTAssertEqual(AssistModelLibrary.removeQuestion(for: each), question)
-                let size: String = ByteCountFormatter.string(fromByteCount: each.downloadBytes, countStyle: .file)
-                let message: String = try XCTUnwrap(words["message"])
-                    .replacingOccurrences(of: "{size}", with: size)
-                    .replacingOccurrences(of: "{machine}", with: "Mac")
-                XCTAssertEqual(AssistModelLibrary.removeMessage(for: each), message)
             }
             XCTAssertEqual(AssistModelLibrary.removeButton, words["removeButton"])
         }

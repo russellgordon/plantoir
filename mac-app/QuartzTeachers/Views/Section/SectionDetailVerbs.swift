@@ -88,7 +88,8 @@ extension SectionDetailView {
 
     /// Whether `item` may run now — asked again at the click, because the
     /// menu may have been drawn before something started (`MenuRoute`'s
-    /// rule), and the context menu does not ask the rule at all.
+    /// rule), and the context menu asks only
+    /// whether the course is being deployed (#1152).
     ///
     /// `afterTheDates` is the one call made as a sheet closes — the class
     /// dates, written down, running the function they were asked for — when
@@ -116,7 +117,7 @@ extension SectionDetailView {
             return false
         }
         if let folder = workspace.workspaceURL,
-           CourseActivity.coursePublishIsRunning(folderPath: folder.path, courseCode: course.code) {
+           CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folder.path, courseCode: course.code) {
             return false
         }
         return true
@@ -361,6 +362,8 @@ extension SectionDetailView {
             answerAtDeploy(model)
         case .planned:
             goAhead(model)
+        case .finished where model.rollOverStoppedAt != nil:
+            tryAgain(model)
         case .finished:
             verbSheet = nil
         case .working:
@@ -369,8 +372,8 @@ extension SectionDetailView {
     }
 
     /// The plan twin, run with nothing written: the three page plans show its
-    /// rows (`planTable`, #524), Re-date and Make Room its card as the sheet's
-    /// body, and Go then runs the write with the same arguments. A twin that
+    /// rows (`planTable`, #524), Re-date and Roll Over theirs (`reDateTable`,
+    /// #1118), Make Room its card as the sheet's body, and Go then runs the write with the same arguments. A twin that
     /// refuses, or finds nothing to do, ends the sheet with its sentence.
     func planTheChoice(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs() else {
@@ -457,21 +460,39 @@ extension SectionDetailView {
         default:
             return
         }
+        model.planningCall = planCall
+        model.stage = .working
+        Task { @MainActor in
+            show(await verbs.plan(planCall), in: model)
+        }
+    }
+
+    /// Try Again on a rollover a held record stopped (#958): the same
+    /// answers, planned again first. A plan the teacher has read is carried
+    /// out; one that differs is shown, since the pages changed meanwhile.
+    func tryAgain(_ model: SectionVerbSheetModel) {
+        guard let verbs = workspace.sectionVerbs(), let planCall = model.planningCall else {
+            verbSheet = nil
+            return
+        }
         model.stage = .working
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.plan(planCall)
-            if outcome.isPlan {
-                model.body = outcome.forTheCard
-                // The three page plans' rows (#524); nil for Re-date and
-                // Make Room, which keep the card's text.
-                model.planTable = outcome.planTable
-                // A new plan opens with its already-right pages folded (#622).
-                model.showsAlreadyRight = false
-                model.stage = .planned
+            if model.hasShown(outcome) {
+                goAhead(model)
                 return
             }
-            model.body = outcome.summary
-            model.stage = .finished
+            model.rollOverStoppedAt = nil
+            show(outcome, in: model)
+        }
+    }
+
+    /// The plan twin's answer: its plan, or the sentence it refused with.
+    private func show(_ outcome: AssistToolOutcome, in model: SectionVerbSheetModel) {
+        if outcome.isPlan {
+            model.show(planned: outcome)
+        } else {
+            model.show(finished: outcome)
             if let item = model.item {
                 SectionVerbs.noteRan(item, ending: "changed nothing", counts: countsLine(model),
                                      courseCode: course.code, sectionNumber: sectionNumber,
@@ -498,8 +519,7 @@ extension SectionDetailView {
             let outcome: AssistToolOutcome = await verbs.perform(
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model)
             )
-            model.body = outcome.summary
-            model.stage = .finished
+            model.show(finished: outcome)
             refreshEditedMarker()
         }
     }

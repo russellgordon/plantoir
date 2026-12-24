@@ -116,6 +116,35 @@ public sealed class CopyAPageRenameGreysTests : IDisposable
     }
 
     /// <summary>
+    /// #1152: a deploy of the destination greys Copy with the sentence the
+    /// write refuses with, after "nowhere to put it"; a deploy of the source
+    /// does not. The dialog draws again as one begins and ends.
+    /// </summary>
+    [Fact]
+    public void ADeployOfTheDestinationGreysCopyAndOneOfTheSourceDoesNot()
+    {
+        var source = Build("SRC1", withPages: true, withFolders: true);
+        var destination = Build("DST1", withPages: false, withFolders: true);
+        var nowhere = Build("DST2", withPages: false, withFolders: false);
+        using (CourseActivity.BeginPublish(_root, "SRC1", 1)) Assert.Null(Why(source, destination));
+        using (CourseActivity.BeginPublish(_root, "DST1", 1))
+        using (CourseActivity.BeginPublish(_root, "DST2", 1))
+        {
+            Assert.Equal(CopyPageWording.Say("thatCourseIsDeployingRightNow", ("course", ReferenceCourse.ShownCode(destination))), Why(source, destination));
+            Assert.Equal(CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(nowhere))), Why(source, nowhere));
+        }
+        Assert.Null(Why(source, destination));
+
+        string text = File.ReadAllText(Path.Combine(WindowsApp, DialogFile));
+        string letGo = MethodBody(text, "private void LetGo(");
+        foreach (string signal in new[] { "CourseActivity.PublishChanged", "LeaseWatcher.Changed" })
+        {
+            Assert.Contains(signal + " += DeployChanged;", text);
+            Assert.Contains(signal + " -= DeployChanged;", letGo);
+        }
+    }
+
+    /// <summary>
     /// Source reading: the note asks <see cref="CoursePageCopy.WhyCopyWaits"/>,
     /// and the press and the moment before the write each ask the SOURCE's
     /// rename and then the destination's, before the plan and before the write.

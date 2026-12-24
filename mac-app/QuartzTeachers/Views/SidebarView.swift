@@ -181,7 +181,8 @@ struct SidebarView: View {
                                 isBeingRenamed: renamingCourseCode == course.code,
                                 isBeingCopied: workspace.isBeingCopied(course.code),
                                 isRenamingAFolder: workspace.isRenamingAFolder(course.code),
-                                renamingTo: workspace.courseRenameTarget(course.code)
+                                renamingTo: workspace.courseRenameTarget(course.code),
+                                plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course)
                             )
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -426,52 +427,26 @@ struct SidebarView: View {
         } message: { offer in
             Text(offer.message)
         }
-        .alert(
-            OneSectionRestoreWording.title(course: workspace.backupRestoreRequest?.courseCode ?? ""),
-            isPresented: backupRestoreRequestIsPresented,
-            presenting: workspace.backupRestoreRequest
-        ) { item in
-            // A backup made for ONE section offers that section first
-            // (#897 C, Russell's ruling: "Restore Section N" is the
-            // default), and the whole course beside it.
-            if let sectionNumber = workspace.backupRestoreOfferedSection {
-                Button(OneSectionRestoreWording.restoreSectionButton(section: sectionNumber)) {
-                    Task { await workspace.restoreOneSection(sectionNumber, from: item) }
+        // A backup made for ONE section offers that section and the whole
+        // course (#897 C); no button is the default (R43-83).
+        .factsQuestionSheet(item: backupRestoreQuestionShown) { (asked: BackupRestoreQuestion) in
+            FactsQuestionSheet(
+                question: asked.question,
+                identifier: "restoreBackup",
+                // The restore starts BEFORE the request is cleared, so the
+                // backup is never out of use between the two (#1063).
+                otherGoAhead: {
+                    workspace.startRestoring(asked.item, section: nil)
+                    workspace.backupRestoreRequest = nil
+                },
+                goAhead: {
+                    workspace.startRestoring(asked.item, section: asked.section)
+                    workspace.backupRestoreRequest = nil
+                },
+                cancel: {
+                    workspace.backupRestoreRequest = nil
                 }
-                .keyboardShortcut(.defaultAction)
-                Button(OneSectionRestoreWording.restoreWholeCourseButton) {
-                    Task { await workspace.restoreBackup(item) }
-                }
-                Button("Cancel", role: .cancel) {
-                }
-                .keyboardShortcut(.cancelAction)
-            } else {
-                Button("Restore") {
-                    Task { await workspace.restoreBackup(item) }
-                }
-                Button("Cancel", role: .cancel) {
-                }
-                .keyboardShortcut(.cancelAction)
-            }
-        } message: { item in
-            if let sectionNumber = workspace.backupRestoreOfferedSection {
-                Text(OneSectionRestoreWording.message(
-                    section: sectionNumber, madeBy: item.maker.description(noun: workspace.classNoun(ofCourse: item.courseCode)),
-                    when: item.whenDescription
-                ))
-            } else {
-                Text("""
-                \(item.courseCode) goes back to how it was when this backup was made:
-
-                \(item.whenDescription)
-
-                Anything added since then isn’t in the backup.
-
-                \(workspace.wholeCourseRestoreConfirmation(for: item))
-
-                This backup is kept.
-                """)
-            }
+            )
         }
         // Delete Backup asks nothing: the backup goes to the Trash as one
         // Undo step (#899 U5b). Only a drive with no Trash asks, in the
@@ -910,11 +885,13 @@ struct SidebarView: View {
         )
     }
 
-    var backupRestoreRequestIsPresented: Binding<Bool> {
+    /// The question about the backup waiting to be restored; closing it
+    /// clears the request.
+    var backupRestoreQuestionShown: Binding<BackupRestoreQuestion?> {
         return Binding(
-            get: { workspace.backupRestoreRequest != nil },
-            set: { isPresented in
-                if !isPresented {
+            get: { workspace.backupRestoreQuestion },
+            set: { (shown: BackupRestoreQuestion?) in
+                if shown == nil {
                     workspace.backupRestoreRequest = nil
                 }
             }
@@ -1190,12 +1167,13 @@ struct SidebarView: View {
         }
     }
 
-    /// Whether a deploy of this course is running from this app.
+    /// Whether a deploy of this course is running, from this app or from
+    /// another program (#1152).
     func isBeingDeployed(_ course: Course) -> Bool {
         guard let folder = workspace.workspaceURL else {
             return false
         }
-        return CourseActivity.coursePublishIsRunning(folderPath: folder.path, courseCode: course.code)
+        return CourseActivity.courseIsBeingDeployed(folderPath: folder.path, courseCode: course.code)
     }
 
     /// Why the course is busy — previewing or publishing, in any window
@@ -1920,12 +1898,16 @@ struct SidebarView: View {
     func sectionVerbItem(
         _ title: String, _ item: SubjectMenuRules.Item, course: Course, sectionNumber: Int, row: SidebarSelection
     ) -> some View {
+        let changesPages: Bool = item != .openInBrowser && item != .stopShowingDeployedFolder
         return Button(title) {
             select(row)
             workspace.sectionVerbRequest = SectionVerbRequest(
                 item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
         }
+        // What changes the course's pages waits for a deploy of it, as the
+        // Section menu's items do (#1152, ruling 202).
+        .disabled(changesPages && isBeingDeployed(course))
         .accessibilityIdentifier("\(item.rawValue)-\(course.code)-section\(sectionNumber)")
     }
 
@@ -2441,6 +2423,10 @@ struct CourseRowLabel: View {
     /// or nil.
     var renamingTo: String? = nil
 
+    /// The words of the warning beside a course whose unit plans may still
+    /// be open (#1087, ruling 187), or nil for no warning.
+    var plansStillOpen: String? = nil
+
     // MARK: - Computed properties
 
     /// What the row's small spinner says the course is busy with, or nil
@@ -2497,6 +2483,14 @@ struct CourseRowLabel: View {
                         .accessibilityIdentifier(
                             isBeingCopied ? "courseBeingCopied-\(course.code)" : "courseRenamingAFolder-\(course.code)"
                         )
+                }
+                if let plansStillOpen {
+                    // At the row's trailing edge, as a section's is.
+                    Spacer()
+                    SectionRowWarningBadge()
+                        .help(plansStillOpen)
+                        .accessibilityLabel(Text(plansStillOpen))
+                        .accessibilityIdentifier("plansStillOpenBadge-\(course.code)")
                 }
             }
         }
@@ -2620,6 +2614,7 @@ struct CourseCodeField: View {
             VStack(alignment: .leading, spacing: 2) {
                 TextField("Course code", text: $text)
                     .borderedTextField()
+                    .refusedEntry(problem)
                     .foregroundStyle(Color(nsColor: .textColor))
                     .focused($isFocused)
                     // Its placeholder's words (#1012), as the Filter field
@@ -2639,7 +2634,7 @@ struct CourseCodeField: View {
                     }
 
                 if let problem {
-                    StatusColour.blocking.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.caption)
                         // Short enough to fit, and allowed to wrap rather
                         // than truncate if a longer one ever arrives: half a
@@ -2961,7 +2956,8 @@ private struct CourseRenameAlerts: ViewModifier {
 }
 
 /// The one warning triangle on a section row: a stopped scheduled deploy,
-/// or problems in the section (#994, D38). It wears `StatusColour`'s style,
+/// or problems in the section (#994, D38); and on a course row, unit plans
+/// that may still be open (#1087). It wears `StatusColour`'s style,
 /// which on a selected row gives way to the row's own text colour: the
 /// orange triangle measured 1.45:1 on the blue selection in Light, white
 /// there is 5.37:1 (HIG, Color: "Make sure all your app's colors work well

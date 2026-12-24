@@ -41,6 +41,22 @@ public static partial class CourseArchiver
         string name = ReferenceShelfStore.Read(coursesDirectory).Arrangement.GroupWithId(groupId)?.Name ?? "";
         var taken = new List<TakenFromAGroup>();
         string? refusal;
+        // Every course is held whole until the removal ends, all or none, as
+        // its Undo holds them (#1127, the mac's removeGroup): while one is
+        // zipped nothing starts on another, so what is archived is what goes.
+        // Looked at before the taking and again after, their own left out.
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        var leases = new List<UndoStepLease>();
+        foreach (Course course in courses) leases.Add(UndoStepLease.ForWork(workingFolder, course.Code, 0));
+        bool isBusy = courses.Any(course => ReferenceGroupActions.IsBusy(workingFolder, course.Code));
+        using UndoHeldLeases? held = isBusy ? null : UndoHeldLeases.Take(leases);
+        if (isBusy || UndoLeaseCheck.IsAnyHeld(leases, UndoHoldsInThisCopy.Now(excluding: leases))
+            || courses.Any(course => CourseActivity.IsPreviewingOrPublishing(workingFolder, course.Code)))
+        {
+            string another = RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveGroup(name, listIsBusy: false));
+            ReferenceShelfStore.NoteNotChanged($"remove the group \"{name}\"", another);
+            return GroupRemoval.Refused(another);
+        }
         try { refusal = TakeTheGroupOut(groupId, name, courses, coursesDirectory, taken, undo, door); }
         catch (Exception error)
         {

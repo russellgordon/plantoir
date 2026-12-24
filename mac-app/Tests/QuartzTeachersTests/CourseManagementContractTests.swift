@@ -47,7 +47,7 @@ final class CourseManagementContractTests: XCTestCase {
                         // menus are named as its menu bar titles them (#990).
                         let noun: ClassNoun = try XCTUnwrap(ClassNoun(rawValue: testCase["noun"] as? String ?? "class"), name)
                         XCTAssertEqual(backup?.maker.description(noun: noun), words, name)
-                        XCTAssertEqual(backup?.keptDescription(noun: noun), testCase["kept"] as? String, name)
+                        XCTAssertEqual(backup?.keptDescription, testCase["kept"] as? String, name)
                         let made: BackupMaker = try XCTUnwrap(backup?.maker)
                         XCTAssertEqual(
                             code + "_backup_2026-08-11_221530" + made.nameSuffix + ".zip", name,

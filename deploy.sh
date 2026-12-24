@@ -705,7 +705,7 @@ usage() {
 🧰 Usage:
   ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
   ${SELF_CMD} --token status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
-  ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
+  ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
 
 Examples:
   ${SELF_CMD} ICS3U 1
@@ -746,6 +746,8 @@ Notes:
   it is saved and nothing is shared until the next share); --include-answer-keys
   keeps answer keys in a share without a password; --stop-sharing deletes the
   year's site (--year chooses an earlier school year, by the year it began).
+  --put-back, after a share that was stopped part way, puts the address, the
+  password protection and Plantoir's record back as they were before it.
 USAGE
 }
 
@@ -1841,6 +1843,9 @@ PLAN_CRED_ASKED_NOW="false"
 PLAN_CRED_TO_SAVE=""
 PLAN_ANSWER_KEYS="false"
 PLAN_STOP="false"
+PLAN_PUT_BACK="false"
+PLAN_CANCELLED="false"
+PLAN_DO_NOT_WAIT="false"
 PLAN_YEAR=""
 PLAN_FLAG_SEEN=""
 while [[ $# -gt 0 ]]; do
@@ -1852,6 +1857,9 @@ while [[ $# -gt 0 ]]; do
     --include-answer-keys) PLAN_ANSWER_KEYS="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --send-answer-keys-openly) PLAN_KEYS_OPENLY="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --stop-sharing) PLAN_STOP="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --put-back) PLAN_PUT_BACK="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --cancelled) PLAN_CANCELLED="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --do-not-wait) PLAN_DO_NOT_WAIT="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --year)
       if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       PLAN_YEAR="$2"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:---year}"; shift ;;
@@ -1953,6 +1961,14 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   fi
   if [[ "$PLAN_STOP" == "true" && ( "$PLAN_PROTECT" == "true" || "$PLAN_REMOVE_PASSWORD" == "true" || "$PLAN_CHANGE_PASSWORD" == "true" || "$PLAN_ANSWER_KEYS" == "true" ) ]]; then
     echo "❌ --stop-sharing cannot be given with a flag that shares."
+    exit 1
+  fi
+  if [[ "$PLAN_PUT_BACK" == "true" && ( "$PLAN_STOP" == "true" || "$PLAN_PROTECT" == "true" || "$PLAN_REMOVE_PASSWORD" == "true" || "$PLAN_CHANGE_PASSWORD" == "true" || "$PLAN_ANSWER_KEYS" == "true" || "$PLAN_KEYS_OPENLY" == "true" ) ]]; then
+    echo "❌ --put-back cannot be given with a flag that shares or stops sharing."
+    exit 1
+  fi
+  if [[ "$PLAN_PUT_BACK" != "true" && ( "$PLAN_CANCELLED" == "true" || "$PLAN_DO_NOT_WAIT" == "true" ) ]]; then
+    echo "❌ --cancelled and --do-not-wait go with --put-back."
     exit 1
   fi
   if [[ "$RESET_TOKEN" == "true" || -n "$DIAGNOSE" || -n "$TEAM_SLUG" ]]; then
@@ -2426,20 +2442,17 @@ fi
 # shape contracts/file-formats.json -> workLease describes, naming its one
 # section (line 6), and gives them back on every way out.
 #
-# NOT taken when PLANTOIR_LEASES_HELD_BY names a process that is running: the
-# app sets it to its own process id on every launcher it starts
-# (HelperPrograms.environment), and the app's window, assistant, outside
-# assistant and deploy set for later already hold both leases for that
-# deploy. A lease of this run's own beside them would be a stranger's to the
-# app (another pid), so its window would read its own deploy as somebody
-# else's. The variable is read once, here, when this run starts. So a
-# leftover run of a deploy set for later (#439) takes leases only when its
-# app had ALREADY gone by the time this deploy.sh started, for example the
-# deploy leg after the app was ended during the build leg. A deploy.sh that
-# was running when its app was ended saw a live app at its start and holds
-# none for the rest of its run (measured by the #829 implementation review:
-# leases held `[]`). The rule and its cases are contracts/shared-rules.json
-# -> workLeases.launcherLeases.
+# Taken whoever starts this run (#962): a deploy typed here, an outside
+# assistant's own, and one the app started. The app holds both leases itself
+# for a deploy it runs, and it reads these beside them as its own, because the
+# process table says it started this run (ProcessLiveness.descends). When the
+# app is ended and this run carries on (#439, a deploy set for later), the
+# system hands this run to launchd, so it is nobody's child any more and its
+# leases grey Deploy at once. A run whose app is ended before this script
+# starts (while preview.sh --build-only builds) greys it from here on.
+# Until #962 it took none while the app was running, so such a run usually
+# held none for the rest of its life. The rule and its cases are
+# contracts/shared-rules.json -> workLeases.launcherLeases and .ownDescendants.
 #
 # The start is written in WHOLE seconds: a shell cannot read its own start to
 # the microsecond (`ps -o lstart` is to the second; macOS's sysctl tool does
@@ -2456,26 +2469,28 @@ fi
 # Taking the leases and giving them back each leave a line on the trail
 # (activityTrail.mustRecord, the "task started" and "task finished" events'
 # launcher lines, named at the two calls below). A deploy the app started
-# takes no lease, so it writes neither: the app's own "started deploy.sh"
-# line is that deploy's record.
+# writes neither, because the app's own "started deploy.sh" line is that
+# deploy's record: the app sets PLANTOIR_LEASES_HELD_BY to its own process id
+# on every launcher it starts (HelperPrograms.environment), and the lines are
+# left out while that process is running. When that process has ended by the
+# time the leases are given back, the second line is written after all: this
+# run was greying the section, and nothing else says it has stopped.
 WORK_LEASES_TAKEN=()
 WORK_LEASE_FOLDERS_MADE=()
 WORK_LEASE_PLACE=""
+WORK_LEASE_APP=""
 
-# this_run_takes_work_leases HELD_BY: 0 (yes) unless HELD_BY is a process id
-# that is running now.
-this_run_takes_work_leases() {
+# plantoir_started_this_run HELD_BY: 0 (yes) when HELD_BY is a process id that
+# is running now.
+plantoir_started_this_run() {
   local held_by="$1"
   case "$held_by" in
-    ''|*[!0-9]*) return 0 ;;
+    ''|*[!0-9]*) return 1 ;;
   esac
   if [[ "$held_by" -le 0 ]]; then
-    return 0
-  fi
-  if ps -p "$held_by" >/dev/null 2>&1; then
     return 1
   fi
-  return 0
+  ps -p "$held_by" >/dev/null 2>&1
 }
 
 # work_lease_start_of PID: when PID started, in whole seconds since 1970, or
@@ -2488,11 +2503,11 @@ work_lease_start_of() {
   TZ=UTC0 LC_ALL=C date -j -f "%a %b %e %T %Y" "$started" +%s 2>/dev/null || true
 }
 
-# take_the_work_leases COURSE SECTION: writes both leases atomically (a file
-# beside them that is not a lease, then a rename). A failure never stops the
+# take_the_work_leases COURSE SECTION HELD_BY: writes both leases atomically (a
+# file beside them that is not a lease, then a rename). A failure never stops the
 # deploy, as neither app's does: the guard above is what refuses an overlap.
 take_the_work_leases() {
-  local course="$1" section="$2" courses activity name moment started kind body made
+  local course="$1" section="$2" held_by="${3:-}" courses activity name moment started kind body made
   courses="$(pwd)/courses"
   # Only when courses/ is there, as the mac's own writer does.
   [[ -d "$courses" ]] || return 0
@@ -2531,6 +2546,10 @@ take_the_work_leases() {
   done
   if [[ ${#WORK_LEASES_TAKEN[@]} -gt 0 ]]; then
     WORK_LEASE_PLACE="${course}/${section}"
+    WORK_LEASE_APP="$held_by"
+  fi
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$held_by"; then
+    WORK_LEASE_APP=""
     # contracts/shared-rules.json -> activityTrail.mustRecord."task started".launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection
     note_on_the_trail "${WORK_LEASE_PLACE} · a deploy running outside Plantoir is holding this section while it works"
   fi
@@ -2556,12 +2575,13 @@ give_back_the_work_leases() {
     rmdir "$folder" 2>/dev/null || true
   done
   WORK_LEASE_FOLDERS_MADE=()
-  # Once, only for a run that took them (the place is cleared after).
-  if [[ -n "$WORK_LEASE_PLACE" ]]; then
+  # Once (the place is cleared after), for a run that wrote the first line or
+  # one whose Plantoir has ended since.
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$WORK_LEASE_APP"; then
     # contracts/shared-rules.json -> activityTrail.mustRecord."task finished".launcherLineWhenItLetsItsSectionGo
     note_on_the_trail "${WORK_LEASE_PLACE} · the deploy running outside Plantoir has ended, and this section is free again" || true
-    WORK_LEASE_PLACE=""
   fi
+  WORK_LEASE_PLACE=""
   return 0
 }
 # <<< WORK LEASE BLOCK <<<
@@ -2591,9 +2611,7 @@ if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" ]]; then
   if [[ -d "$(pwd)/courses" && ! -d "$(pwd)/courses/${COURSE_CODE}" ]]; then
     refuse_a_course_folder_not_found
   fi
-  if this_run_takes_work_leases "${PLANTOIR_LEASES_HELD_BY:-}"; then
-    take_the_work_leases "$COURSE_CODE" "$SECTION_NUM"
-  fi
+  take_the_work_leases "$COURSE_CODE" "$SECTION_NUM" "${PLANTOIR_LEASES_HELD_BY:-}"
 fi
 
 # Resolve IMAGE (same rules as setup.sh and preview.sh)
@@ -2679,6 +2697,9 @@ site_was_built_by_this_toolchain() {
 #     own times are read as well (a second find without -H), so pointing it
 #     at another folder made before the build builds (the fix review's M1).
 #     A link INSIDE the course is still not followed, by any reader.
+#   * a folder that cannot be listed is `pages` too (#870): what is in it is
+#     unknown, and building is the safe direction. find passes it over and
+#     says so only by failing. A course folder that is not there is not one.
 # BEGIN pages_or_clock_ask_for_a_build
 pages_or_clock_ask_for_a_build() {
   local course="$1" section="$2" front since now changed
@@ -2703,7 +2724,11 @@ pages_or_clock_ask_for_a_build() {
     changed="$(find "$course" -maxdepth 0 \( -newer "$since" -o -cnewer "$since" \) -print 2>/dev/null)"
   fi
   if [[ -z "$changed" ]]; then
-    changed="$(find -H "$course" -mindepth 1 -name '.*' -prune -o \( -newer "$since" -o -cnewer "$since" \) -print -quit 2>/dev/null)"
+    if ! changed="$(find -H "$course" -mindepth 1 -name '.*' -prune -o \( -newer "$since" -o -cnewer "$since" \) -print -quit 2>/dev/null)"; then
+      if [[ -d "$course" ]]; then
+        changed="a folder that cannot be listed"
+      fi
+    fi
   fi
   [[ -n "$changed" ]] || return 1
   echo pages
@@ -3694,13 +3719,11 @@ ask_for_the_plan_credential() {
     IFS= read -rsp "Please choose a password of 8 to 64 letters, digits, spaces or symbols: " password; echo
   done
   PLAN_CRED="${username}:${password}"
-  # Saved now only by Change Password's --password-only; a share saves it
-  # once the plans' address uses it (#833, review L3), so a first share that
-  # fails leaves no Keychain item behind.
+  # Never saved here. A share saves it once the plans' address uses it (#833,
+  # review L3), so a first share that fails leaves no Keychain item behind;
+  # Change Password's --password-only saves it as the last thing it does, so
+  # one that is cancelled changes nothing (#1153).
   PLAN_CRED_TO_SAVE="$PLAN_CRED"
-  if [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
-    save_the_plan_credential
-  fi
 }
 
 save_the_plan_credential() {
@@ -3713,7 +3736,8 @@ save_the_plan_credential() {
 if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ -z "$PLAN_YEAR" ]]; then PLAN_YEAR="$(the_plans_school_year)"; fi
   PLAN_MARKER_HOST="courses/${COURSE_CODE}/.cloudflare_sites/plans-${PLAN_YEAR}.json"
-  if [[ "$PLAN_STOP" != "true" ]]; then
+  # A putting back (#992) sends no password, so it asks for none.
+  if [[ "$PLAN_STOP" != "true" && "$PLAN_PUT_BACK" != "true" ]]; then
     if [[ "$PLAN_PROTECT" == "true" ]]; then
       PLAN_SHARE_PROTECTED="true"
     elif [[ "$PLAN_REMOVE_PASSWORD" != "true" ]] && the_plans_were_protected "$PLAN_MARKER_HOST"; then
@@ -5981,6 +6005,8 @@ fi
 if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_STOP" == "true" ]]; then
     echo "🚀 Stopping sharing ${COURSE_CODE}'s unit plans"
+  elif [[ "$PLAN_PUT_BACK" == "true" ]]; then
+    : # share_plan.py says what it does, on its own lines (#992).
   else
     echo "🚀 Sharing ${COURSE_CODE}'s unit plans"
   fi
@@ -6082,9 +6108,13 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ -n "$_plan_cred_file" ]]; then _plan_opts+=(--credential-file "$_plan_cred_file"); fi
   if [[ "$PLAN_STOP" == "true" ]]; then
     _plan_opts+=(--stop)
+  elif [[ "$PLAN_PUT_BACK" == "true" ]]; then
+    _plan_opts+=(--put-back)
+    if [[ "$PLAN_CANCELLED" == "true" ]]; then _plan_opts+=(--cancelled); fi
+    if [[ "$PLAN_DO_NOT_WAIT" == "true" ]]; then _plan_opts+=(--do-not-wait); fi
   elif [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
-    # The new password is saved in the Keychain already; share_plan.py only
-    # notes in the year's marker that it waits for a share (#833).
+    # share_plan.py only notes in the year's marker that the new password
+    # waits for a share (#833); the password itself is saved after that.
     _plan_opts+=(--new-password-waiting)
   elif [[ "$PLAN_SHARE_PROTECTED" == "true" ]]; then
     _plan_opts+=(--protect)
@@ -6095,6 +6125,50 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_KEYS_OPENLY" == "true" ]]; then _plan_opts+=(--send-answer-keys-openly); fi
   if [[ "$NON_INTERACTIVE" == "true" ]]; then _plan_opts+=(--non-interactive); fi
   _share_rc=0
+  _plan_before="${PLAN_MARKER_HOST%.json}.before"
+  # From here a Cancel of a Stop Sharing or a Change Password may have
+  # something to put back, and before it never has: the app goes by this line
+  # (stopPutsBack.steps.handedOver, #1153).
+  if [[ "$PLAN_STOP" == "true" || "$PLAN_PASSWORD_ONLY" == "true" ]]; then
+    echo "PLANTOIR_PLAN_STEP: ${COURSE_CODE// /+} handedOver"
+  fi
+  if [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
+    # The marker first, then the Keychain, then the record that would take the
+    # marker back. What share_plan.py says of the saved password is kept until
+    # it is true. Neither ^C nor a stop is heard between the last two.
+    _noted="$(docker exec -e PLAN_COURSE="${COURSE_CODE}" "$CONTAINER_NAME" \
+      sh -lc 'python3 /opt/scripts/share_plan.py --host-os mac --course "$PLAN_COURSE" "$@"' \
+      share_plan "${_plan_opts[@]}")" || _share_rc=$?
+    if [[ "$_share_rc" -ne 0 ]]; then
+      if [[ -n "$_noted" ]]; then printf '%s\n' "$_noted" | grep -v '^PLANTOIR_PLAN_PASSWORD_SAVED:' || true; fi
+      exit "$_share_rc"
+    fi
+    trap '' INT TERM HUP
+    if ! set_plan_credential_keychain "$PLAN_CRED_TO_SAVE"; then
+      docker exec -e PLAN_COURSE="${COURSE_CODE}" "$CONTAINER_NAME" \
+        sh -lc 'python3 /opt/scripts/share_plan.py --host-os mac --course "$PLAN_COURSE" "$@"' \
+        share_plan --year "$PLAN_YEAR" --new-password-not-saved || true
+      exit 1
+    fi
+    PLAN_CRED_TO_SAVE=""
+    if [[ -f "${_plan_before}-kept" ]]; then
+      mv -f "${_plan_before}-kept" "$_plan_before"
+    elif grep -q '"phase": "asking"' "$_plan_before" 2>/dev/null; then
+      rm -f "$_plan_before"
+    fi
+    echo "✅ Saved the username and password for these unit plans in the macOS Keychain."
+    if [[ -n "$_noted" ]]; then printf '%s\n' "$_noted"; fi
+    exit 0
+  fi
+  # A Stop Sharing the putting back finishes (#1153) leaves the Keychain as
+  # any other Stop Sharing does.
+  _stop_to_finish="false"
+  if [[ "$PLAN_PUT_BACK" == "true" ]] && grep -q '"phase": "stopping"' "$_plan_before" 2>/dev/null; then
+    _stop_to_finish="true"
+  fi
+  # The year's marker as it is before the share, to tell a share that was put
+  # back from one that got as far as the address (#992).
+  _marker_before="$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)"
   docker exec $_EXEC_TTY \
     -e HOST_TZ_OFFSET="${HOST_TZ_OFFSET}" \
     -e CF_ACCOUNT="${CF_ACCOUNT}" \
@@ -6109,7 +6183,7 @@ if [[ "$PLANS_MODE" == "true" ]]; then
     if [[ "$PLAN_REMOVE_PASSWORD" == "true" && "$PLAN_STOP" != "true" ]]; then
       delete_plan_credential_keychain
     fi
-    if [[ "$PLAN_STOP" == "true" ]]; then
+    if [[ "$PLAN_STOP" == "true" || "$_stop_to_finish" == "true" ]]; then
       _still_shared="false"
       # Exactly plans-<year>.json: a marker a reference copy moved aside
       # (plans-<year>.previous-<moment>.json) is not a year still shared.
@@ -6124,9 +6198,13 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   # A password asked for this share is kept once the plans' address may use
   # it: the share succeeded, or it got as far as giving this year an address
   # (a proof that did not finish). A share that failed before that keeps
-  # nothing, so no stray Keychain item outlives it (#833, review L3).
+  # nothing, so no stray Keychain item outlives it (#833, review L3); nor
+  # does one that was put back, or is still to be (#992): the plans' address
+  # asks for the password it asked for before.
   if [[ -n "$PLAN_CRED_TO_SAVE" ]]; then
-    if [[ "$_share_rc" -eq 0 ]] || { [[ -f "$PLAN_MARKER_HOST" ]] && grep -q '"address"' "$PLAN_MARKER_HOST" 2>/dev/null; }; then
+    if [[ "$_share_rc" -eq 0 ]] || { [[ -f "$PLAN_MARKER_HOST" ]] && grep -q '"address"' "$PLAN_MARKER_HOST" 2>/dev/null \
+        && [[ "$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)" != "$_marker_before" ]] \
+        && ! grep -q '"phase": "sending"' "${PLAN_MARKER_HOST%.json}.before" 2>/dev/null; }; then
       save_the_plan_credential
     fi
     PLAN_CRED_TO_SAVE=""

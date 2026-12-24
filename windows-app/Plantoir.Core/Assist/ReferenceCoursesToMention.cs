@@ -39,20 +39,21 @@ public static class ReferenceCoursesToMention
 
     /// <summary>
     /// <c>greetingReferenceCourses.eachCourse</c>: every course in
-    /// <paramref name="others"/> kept for reference whose shown code is
-    /// <paramref name="course"/>'s, ignoring case, as "{folder} ({year})"
+    /// <paramref name="others"/> kept for reference whose REAL code is
+    /// <paramref name="course"/>'s, ignoring case — so ICS3U 2 is listed beside
+    /// ICS3U (#1002) — as "{folder} ({year})"
     /// with the sidebar's year label or "Other", sorted ordinal. Nothing
     /// for a course that is itself kept for reference.
     /// </summary>
     public static IReadOnlyList<string> For(Course course, IEnumerable<Course> others, DateOnly today)
     {
         if (ReferenceCourse.IsKeptForReference(course)) return Array.Empty<string>();
-        string code = ReferenceCourse.ShownCode(course);
+        string code = ReferenceCourse.RealCode(course);
         var listed = new List<string>();
         foreach (var other in others)
         {
             if (ReferenceEquals(other, course) || !ReferenceCourse.IsKeptForReference(other)) continue;
-            if (!string.Equals(ReferenceCourse.ShownCode(other), code, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(ReferenceCourse.RealCode(other), code, StringComparison.OrdinalIgnoreCase)) continue;
             int? year = SchoolYear.Read(other.Configuration.StoredReferenceSchoolYear, today);
             listed.Add($"{other.Code} ({(year is int y ? SchoolYear.Label(y) : SchoolYear.OtherGroupName)})");
         }

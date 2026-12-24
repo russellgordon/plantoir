@@ -1,0 +1,189 @@
+import SwiftUI
+
+/// The plan of a re-date and the last step of Roll Over… as rows (#1118,
+/// #957), and the sheet when a rollover could not be done (#958).
+extension SectionVerbSheetModel {
+
+    // MARK: - Computed properties
+
+    var showsItsChangesAsRows: Bool {
+        return reDateTable != nil || !otherChanges.isEmpty
+    }
+
+    /// Back is there on every step of Roll Over… but the first.
+    var canGoBack: Bool {
+        guard kind == .rollOver else {
+            return false
+        }
+        switch stage {
+        case .planned:
+            return true
+        case .choosing:
+            return rollOver.domainShowing != nil
+        default:
+            return false
+        }
+    }
+
+    // MARK: - Functions
+
+    /// What the plan twin worked out.
+    func show(planned outcome: AssistToolOutcome) {
+        body = outcome.forTheCard
+        planTable = outcome.planTable
+        reDateTable = outcome.reDateTable
+        otherChanges = outcome.otherChanges
+        rollOverStoppedAt = nil
+        // A new plan opens with its already-right pages folded (#622).
+        showsAlreadyRight = false
+        stage = .planned
+    }
+
+    /// Whether `outcome` is the plan the teacher last read, so Try Again can
+    /// carry it out without showing it again.
+    func hasShown(_ outcome: AssistToolOutcome) -> Bool {
+        return outcome.isPlan
+            && outcome.forTheCard == body
+            && outcome.reDateTable == reDateTable
+            && outcome.otherChanges == otherChanges
+    }
+
+    /// Back: one step, every choice kept. From the last step it is the step
+    /// shown before it, and the plan is let go, so Continue makes a new one.
+    func goBack() {
+        guard canGoBack else {
+            return
+        }
+        if stage == .choosing {
+            rollOver.goBack()
+            return
+        }
+        pendingCall = nil
+        planningCall = nil
+        body = ""
+        reDateTable = nil
+        otherChanges = []
+        stage = .choosing
+    }
+
+    /// What the write said.
+    func show(finished outcome: AssistToolOutcome) {
+        // On the sheet that offers Try Again, the plan is kept to compare
+        // the next one with (`hasShown`).
+        rollOverStoppedAt = kind == .rollOver ? outcome.rollOverStoppedAt : nil
+        if rollOverStoppedAt == nil {
+            body = outcome.summary
+        }
+        stage = .finished
+    }
+}
+
+extension SectionVerbSheet {
+
+    // MARK: - Stored properties
+
+    /// How many rows the last step of Roll Over… shows before its table
+    /// scrolls: fewer than a re-date's own sheet, since rows for the other
+    /// changes are under it (`RollOverLastStepTests` measures the tallest
+    /// against `CopyPageChecklist.tallestSheet`).
+    static let mostRowsShownAboveOtherChanges: Int = 6
+
+    // MARK: - Computed properties
+
+    @ViewBuilder
+    var changesAsRows: some View {
+        if let table = model.reDateTable {
+            // By position: the count may be the only sentence.
+            ForEach(0..<table.sentences.count, id: \.self) { (position: Int) in
+                Text(table.sentences[position])
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("sectionVerbSheetReDateSentence")
+            }
+            reDateRowsTable(table)
+                .layoutPriority(1)
+            Text(table.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sectionVerbSheetReDateNote")
+        } else {
+            Text(model.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sectionVerbSheetBody")
+        }
+        if !model.otherChanges.isEmpty {
+            FactsQuestionFacts(rows: model.otherChanges, identifier: "sectionVerbSheetOtherChanges")
+        }
+    }
+
+    /// Page, Date now, New date and Why: read, not chosen, so no selection.
+    func reDateRowsTable(_ table: ReDateTable) -> some View {
+        Table(sorted(table.rows), sortOrder: $reDateSortOrder) {
+            TableColumn(AssistWording.menuPlanPageColumn, value: \.title) { (row: ReDateTable.Row) in
+                Text(row.title)
+                    .help(row.title)
+            }
+            .width(min: 90, ideal: 140)
+            TableColumn(AssistWording.menuDateNowColumn, value: \.dateNow) { (row: ReDateTable.Row) in
+                Text(row.dateNow)
+                    .monospacedDigit()
+            }
+            .width(min: 80, ideal: 90, max: 120)
+            TableColumn(AssistWording.menuNewDateColumn, value: \.newDate) { (row: ReDateTable.Row) in
+                Text(row.newDate)
+                    .monospacedDigit()
+            }
+            .width(min: 80, ideal: 90, max: 120)
+            TableColumn(AssistWording.menuWhyColumn, value: \.why) { (row: ReDateTable.Row) in
+                Text(row.why)
+                    .help(row.why)
+            }
+            .width(min: 120, ideal: 180)
+        }
+        .tableStyle(.bordered(alternatesRowBackgrounds: true))
+        .flexibleTableHeight(reDateTableHeight(table))
+        .accessibilityLabel(Text(AccessibilityNames.planTable))
+        .accessibilityIdentifier("sectionVerbSheetReDateTable")
+    }
+
+    /// The failure with its cause and what to do. The symbol is the stop
+    /// sign a blocking line wears everywhere (#969: keep the stop sign); the
+    /// title is in the ordinary text colour, as drawn.
+    @ViewBuilder
+    var rollOverCouldNotFinish: some View {
+        if let record = model.rollOverStoppedAt {
+            let title: String = AssistWording.rollOverStoppedTitle(
+                course: model.courseName, section: String(model.sectionNumber)
+            )
+            let symbol: Text = Text(Image(systemName: StatusColour.blocking.symbolName))
+                .foregroundStyle(StatusColour.blocking.style)
+            Text("\(symbol) \(title)")
+                .bold()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(Text(title))
+                .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
+            Text(record.sentence(noun: model.noun) + " " + record.likelyCause)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sectionVerbSheetStoppedAt")
+            Text(AssistWording.rollOverWaitAndTryAgain)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sectionVerbSheetStoppedNext")
+        }
+    }
+
+    // MARK: - Functions
+
+    /// The rows in the order a heading was clicked for; rows alike in that
+    /// column stay in the table's own order.
+    func sorted(_ rows: [ReDateTable.Row]) -> [ReDateTable.Row] {
+        var order: [KeyPathComparator<ReDateTable.Row>] = reDateSortOrder
+        order.append(KeyPathComparator(\.position))
+        return rows.sorted(using: order)
+    }
+
+    func reDateTableHeight(_ table: ReDateTable) -> CGFloat {
+        let most: Int = model.otherChanges.isEmpty
+            ? SectionVerbSheet.mostPlanRowsShown
+            : SectionVerbSheet.mostRowsShownAboveOtherChanges
+        return ListTableMetrics.height(forRowCount: min(table.rows.count, most), showsHeader: true)
+    }
+}

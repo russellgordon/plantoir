@@ -39,12 +39,16 @@ public static class SectionButtons
     /// for the greyed reason, a build elsewhere, this section's own work, and a
     /// copy of the course this app is saving (<paramref name="copying"/>, 873-9d3,
     /// the mac's <c>isBeingCopied</c>), which adds no reason: the tip stays
-    /// (Russell's ruling 7, the mac's <c>.help</c> 867).
+    /// (Russell's ruling 7, the mac's <c>.help</c> 867). Another program's
+    /// deploy (<paramref name="deployingElsewhere"/>, #1152) greys it with the
+    /// reason every other place greyed by a deploy gives, said before the
+    /// build that deploy also holds.
     /// </summary>
-    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null)
+    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployingElsewhere = false)
     {
         if (running) return new Look(true, StopPreviewHelp, "");
-        string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
+        string? greyed = GreyedReason(notReady, renamingAFolder, heldReason)
+                         ?? (deployingElsewhere ? CourseActivity.AvailableOnceDeployCompleted : null);
         return new Look(!busy && !building && !copying && greyed is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : PreviewOrdinaryHelp),
             greyed ?? "");

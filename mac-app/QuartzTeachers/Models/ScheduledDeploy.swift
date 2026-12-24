@@ -1030,13 +1030,17 @@ enum ScheduledDeploy {
         // build does; without it find stops at the link (the #768 review's M3).
         // The course folder is asked twice, through the link and as the link,
         // so pointing a linked course at another folder builds (the fix
-        // review's M1).
+        // review's M1). The walk that FAILS met a folder it cannot list: what
+        // is in it is unknown, so it builds (#870). A course folder that is
+        // not there is not one.
         lines.append("    elif [ -n \"$(/usr/bin/find -H \(shellQuoted(courseDirectoryPath)) -maxdepth 0"
             + " \\( -newer \"$FRESH_SINCE\" -o -cnewer \"$FRESH_SINCE\" \\) -print 2>/dev/null)\" ]"
             + " || [ -n \"$(/usr/bin/find \(shellQuoted(courseDirectoryPath)) -maxdepth 0"
             + " \\( -newer \"$FRESH_SINCE\" -o -cnewer \"$FRESH_SINCE\" \\) -print 2>/dev/null)\" ]"
-            + " || [ -n \"$(/usr/bin/find -H \(shellQuoted(courseDirectoryPath)) -mindepth 1 -name '.*' -prune"
-            + " -o \\( -newer \"$FRESH_SINCE\" -o -cnewer \"$FRESH_SINCE\" \\) -print -quit 2>/dev/null)\" ]; then")
+            + " || { ! COURSE_CHANGED=\"$(/usr/bin/find -H \(shellQuoted(courseDirectoryPath)) -mindepth 1 -name '.*' -prune"
+            + " -o \\( -newer \"$FRESH_SINCE\" -o -cnewer \"$FRESH_SINCE\" \\) -print -quit 2>/dev/null)\""
+            + " && [ -d \(shellQuoted(courseDirectoryPath)) ]; }"
+            + " || [ -n \"$COURSE_CHANGED\" ]; then")
         lines.append("      BUILD_WHY=\(BuildFreshness.RebuildReason.pages.rawValue)")
         lines.append("    else")
         // Nothing in the course changed after the start of the build that
@@ -2653,8 +2657,10 @@ enum ScheduledDeploy {
     /// meant: their new deploy goes out once the old one has.
     ///
     /// Its own loop rather than one more holder in `waitForTheCourse`: that
-    /// wait reads work leases, and a leftover run's leases name the app that
-    /// was ended, so they read as stale — the whole fault.
+    /// wait reads work leases, and the leases of the app that was ended read
+    /// as stale. A leftover run holds live ones of its own only while its
+    /// `deploy.sh` runs (#962), not while it builds. This wait comes first
+    /// and is the longer one, so those leases never cut it short.
     nonisolated static func waitForTheEarlierDeploy(
         script: String,
         now: () -> Date = { return Date() },

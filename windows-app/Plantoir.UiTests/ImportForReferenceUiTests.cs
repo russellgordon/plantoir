@@ -45,7 +45,7 @@ public class ImportForReferenceUiTests
         var wording = EndToEnd.ImportWording;
 
         EndToEnd.PressMenuBarItem(app, "File", "fileImportForReference");
-        EndToEnd.ChooseInFolderPicker(app, lastYear);
+        ChooseAFolder(app, lastYear);
 
         // The sheet: everything ticked (a working folder was chosen), Import offered.
         var import = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
@@ -109,17 +109,62 @@ public class ImportForReferenceUiTests
 
         // The working folder already open: route 1's job, said by name.
         EndToEnd.PressMenuBarItem(app, "File", "fileImportForReference");
-        EndToEnd.ChooseInFolderPicker(app, app.WorkspacePath);
+        ChooseAFolder(app, app.WorkspacePath);
         ExpectRefusal(app, wording["thatIsTheFolderYouHaveOpen"]!.ToString());
 
         // A folder with no course in it.
         string empty = app.Scratch("nothing here");
         File.WriteAllText(Path.Combine(empty, "September.md"), "notes\n");
         EndToEnd.PressMenuBarItem(app, "File", "fileImportForReference");
-        EndToEnd.ChooseInFolderPicker(app, empty);
+        ChooseAFolder(app, empty);
         ExpectRefusal(app, EndToEnd.Say(wording["noCoursesThere"]!, ("folder", "nothing here")));
 
         app.AssertAbsent("referenceGroup", "the Reference Courses group", TimeSpan.FromSeconds(1));   // nothing was shelved
+    }
+
+    /// <summary>The question first, in the contract's sentence, then the folder picker its first button opens.</summary>
+    private static void ChooseAFolder(DrivenApp app, string folder)
+    {
+        AutomationElement button = TheQuestionsButton(app, "PrimaryButton");
+        Assert.Equal(ReferenceImport.ChooseAFolder, button.Name);
+        Assert.Contains(EndToEnd.ImportWording["chooserMessage"]!.ToString(), DrivenApp.TextsUnder(app.OpenDialog()!));
+        Assert.Equal(ReferenceImport.ChooseABackupOrArchive, TheQuestionsButton(app, "SecondaryButton").Name);
+        button.AsButton().Invoke();
+        EndToEnd.ChooseInFolderPicker(app, folder);
+    }
+
+    private static AutomationElement TheQuestionsButton(DrivenApp app, string id) =>
+        Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId(id)),
+                        TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+        ?? throw new Xunit.Sdk.XunitException("the import never asked what to choose");
+
+    /// <summary>#823: Import for Reference… on a backup's row opens the same sheet with that backup's course, and it lands beside the live one.</summary>
+    [UiFact]
+    public void ABackupIsImportedForReferenceFromItsOwnRow()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        string code = CourseFixtures.Renamed;
+        app.PressRowMenuItem("sidebar-" + code, "Back Up Now");
+        AutomationElement group = app.Find("backupsGroup", "the Backups group");
+        AutomationElement backup = Retry.WhileNull(() =>
+            {
+                try { group.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
+                return group.FindAllDescendants().FirstOrDefault(row =>
+                    row.Properties.AutomationId.ValueOrDefault is { } id && id.StartsWith("backup-", StringComparison.Ordinal) && id.EndsWith(".zip", StringComparison.Ordinal));
+            }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result
+            ?? throw new Xunit.Sdk.XunitException("the backup never appeared");
+        app.PressRowMenuItem(backup.AutomationId, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
+
+        AutomationElement import = TheQuestionsButton(app, "PrimaryButton");
+        Assert.Equal(EndToEnd.ImportWording["importButton"]!.ToString(), import.Name);   // the sheet at once, no question first
+        Assert.Contains(EndToEnd.ImportWording["explanation"]!.ToString(), DrivenApp.TextsUnder(app.OpenDialog()!));
+        import.AsButton().Invoke();
+        string where = EndToEnd.ImportWording["whereTheyAre"]!.ToString();
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(where),
+                                     TimeSpan.FromSeconds(120), TimeSpan.FromMilliseconds(500)).Result, "the import never finished");
+        app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
+        Assert.NotNull(app.FindOrNull("referenceGroup", TimeSpan.FromSeconds(10)));
+        Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", code)), "the live course is gone");
     }
 
     private static void ExpectRefusal(DrivenApp app, string sentence)

@@ -181,8 +181,9 @@ public sealed partial class SidebarPane
     /// or ends (#1067 B, Russell 2026-12-12: "An open menu greys its items the
     /// moment a rename or deploy starts"), a preview of a course in this app
     /// starts or ends, or this app's assistant starts or stops holding a course
-    /// (#1076). Another program's assistant raises nothing (read from disk);
-    /// the item still refuses on press. Only the events: no poll, no timer.
+    /// (#1076), or another program's lease on a course of this folder can have
+    /// come or gone (<see cref="Plantoir.Core.Assist.LeaseWatcher"/>, #1152).
+    /// Only the events: no poll, no timer.
     /// Subscribed from Opened until Closed, so a menu built for a row and not
     /// open holds nothing; each event reads through this pane's dispatcher,
     /// and only while the menu is still open. The decisions are the same
@@ -199,6 +200,7 @@ public sealed partial class SidebarPane
             CourseActivity.PublishChanged -= Changed;
             CourseActivity.PreviewChanged -= Changed;
             CourseActivity.AssistChanged -= Changed;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
@@ -212,6 +214,7 @@ public sealed partial class SidebarPane
                 CourseActivity.PublishChanged += Changed;
                 CourseActivity.PreviewChanged += Changed;
                 CourseActivity.AssistChanged += Changed;
+                Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
                 _openMenusStopListening[menu] = StopListening;
@@ -384,12 +387,24 @@ public sealed partial class SidebarPane
     }
 
     /// <summary>
-    /// How many copies of courses this app is saving right now (Back Up Now, the one-section restore, the whole-course
-    /// restore's archive), for the quit question: the mac's <c>CourseActivity.activeCopies</c> (873-9d1f).
+    /// The courses this app is saving a copy of right now (Back Up Now, the one-section restore, the whole-course
+    /// restore's archive), each by the code a teacher reads, for the quit question: the mac's
+    /// <c>CourseActivity.copiesAQuitAsksAbout</c> (873-9d1f; by name since #992, ruling 207). The code comes from
+    /// <paramref name="shown"/>, the asking window's courses, never from the disk a restore is writing.
     /// </summary>
-    internal static int CopiesBeingSaved()
+    internal static IReadOnlyList<string> CopiesBeingSaved(IEnumerable<Course> shown)
     {
-        lock (_zipping) return _zipping.Count;
+        List<string> marks;
+        lock (_zipping) marks = _zipping.ToList();
+        var codes = new List<string>();
+        foreach (string mark in marks)
+        {
+            // ZipKey: the folder, a bar (which no path may hold), the course's folder name.
+            string code = mark[(mark.LastIndexOf('|') + 1)..];
+            Course? course = shown.FirstOrDefault(one => one.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+            codes.Add(course is null ? code : ReferenceCourse.ShownCode(course));
+        }
+        return codes;
     }
 
     // ---- Running a Course or Section item ----------------------------------

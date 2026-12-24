@@ -367,6 +367,57 @@ public class NewCourseWizardUiTests
     }
 
     /// <summary>
+    /// #920: the terminology switch says the contract's words and nothing
+    /// else, moves the lists a teacher sees, and never puts a curriculum
+    /// folder into a club. Grove Colours is offered once.
+    /// </summary>
+    [UiFact]
+    public void TheGroveSwitchStandsAloneAndNeverGivesAClubACurriculumFolder()
+    {
+        const string toggle = "lcsTerminologyToggle";
+        const string described = "the terminology switch";
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+
+        string label = WizardContract["terminologySwitchLabel"]!.ToString();
+        Assert.Equal(label, app.Find(toggle, described).Name.Trim());
+        List<string> said = DrivenApp.TextsUnder(app.Window);
+        Assert.Contains(label, said);
+        Assert.DoesNotContain(said, text => text.Contains("Grove Time", StringComparison.Ordinal));
+        app.Find("structureDisclosure", "Folders and files").Patterns.ExpandCollapse.Pattern.Expand();
+        ListHolds(app, "Shared folders", ["Ontario Curriculum"], ["College Board Curriculum"], "a new course");
+
+        TurnOn(app, toggle, described);
+        ListHolds(app, "Shared folders", ["Ontario Curriculum", "College Board Curriculum"], [], "the switch on");
+        ListHolds(app, "Shared files", ["Grove Time", "SIC Drop-In Sessions"], ["Extra Help"], "the switch on");
+
+        TurnOn(app, "clubToggle", "This is a club");
+        ListHolds(app, "Shared folders", ["Concepts"], ["Ontario Curriculum", "College Board Curriculum"], "a club");
+        TurnOff(app, toggle, described);
+        ListHolds(app, "Shared files", ["Extra Help"], ["Grove Time"], "a club, the switch off");
+        ListHolds(app, "Shared folders", ["Concepts"], ["Ontario Curriculum", "College Board Curriculum"], "a club, the switch off");
+        TurnOn(app, toggle, described);
+        ListHolds(app, "Shared files", ["Grove Time"], ["Extra Help"], "a club, the switch on");
+        ListHolds(app, "Shared folders", ["Concepts"], ["Ontario Curriculum", "College Board Curriculum"], "a club, the switch on");
+
+        var schemes = app.Find("newCourseColourScheme", "Colour scheme").AsComboBox();
+        Assert.Single(schemes.Items, item => item.Name == "Grove Colours");
+        schemes.Collapse();
+    }
+
+    /// <summary>What one folder or file list shows, once it has been drawn again.</summary>
+    private static void ListHolds(DrivenApp app, string title, string[] present, string[] absent, string when)
+    {
+        List<string> shown = [];
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            shown = DrivenApp.TextsUnder(app.Find("list:" + title, title));
+            return present.All(shown.Contains) && !absent.Any(shown.Contains);
+        }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200), ignoreException: true).Result,
+        $"{when}: {title} shows {string.Join(", ", shown)}");
+    }
+
+    /// <summary>
     /// Round 43 ruling 84: a code never fills in the name. The empty box shows
     /// the code's title, or a club's own code, as its placeholder, and follows
     /// the code; a suggested name goes when the code changes, a typed one stays;

@@ -14,5 +14,10 @@ namespace Plantoir.Tests;
 internal static class TestSweepsOnlyWhenWatched
 {
     [ModuleInitializer]
-    internal static void OnlyWhenWatched() => SharedMediaSweeping.OnlyWhenWatched = true;
+    internal static void OnlyWhenWatched()
+    {
+        SharedMediaSweeping.OnlyWhenWatched = true;
+        // As the sweeps: a copy saved by a test starts no space pass unless the test watches (#1063).
+        Plantoir.Core.Models.BackupSpaceKeeper.OnlyWhenWatched = true;
+    }
 }

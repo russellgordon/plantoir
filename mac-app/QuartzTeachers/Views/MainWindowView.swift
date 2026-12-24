@@ -86,6 +86,7 @@ struct MainWindowView: View {
         // sidebar: the section window's toolbar button is reachable with the
         // sidebar collapsed (#457, the HIG sweep).
         .modifier(LockedPagesNoteAlert())
+        .modifier(BackupSpaceAlert())
         // Obsidian's add-ons for diagrams and graphs (#495): asked by the
         // same route, before Obsidian opens, and on the window for the same
         // reason.
@@ -97,6 +98,26 @@ struct MainWindowView: View {
         // #1008: what follows its yes when Obsidian is slow to close, or its
         // list cannot be written.
         .modifier(ObsidianWaitingPresenter())
+        // Unit plans whose address may still be open are looked at again
+        // while this window has its folder (#1087, ruling 187), after a share
+        // stopped part way has been put back (#992, ruling 191). Never in the
+        // suite, which must ask no website anything.
+        .task(id: PlanShareWatchedFolder(folder: workspace.workspaceURL, courses: workspace.courses)) {
+            guard let folder = workspace.workspaceURL, !WorkspaceModel.isRunningTests else {
+                return
+            }
+            await PlanShareWatcher.shared.watch(
+                folder: folder,
+                courses: { return workspace.courses },
+                asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID) },
+                puttingBack: { (isTheOpening: Bool) in
+                    await PlanShareLaterTries.shared.round(
+                        folder: folder, courses: workspace.courses,
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID, isTheOpening: isTheOpening
+                    )
+                }
+            )
+        }
         .fileImporter(
             isPresented: $workspace.isChoosingWorkspace,
             allowedContentTypes: [.folder]
@@ -224,7 +245,13 @@ struct MainWindowView: View {
                 ContentUnavailableView {
                     Label(item.title, systemImage: item.symbolName)
                 } description: {
-                    Text("\(item.subtitle(noun: workspace.classNoun(ofCourse: item.courseCode))). A saved copy of \(item.courseCode) — restore it to put the course back the way it was then. \(item.keptDescription(noun: workspace.classNoun(ofCourse: item.courseCode))) You can delete any of them yourself.")
+                    FactsQuestionFacts(
+                        rows: item.paneRows(noun: workspace.classNoun(ofCourse: item.courseCode)), identifier: "backupPane"
+                    )
+                    // The empty view's own grey is for a sentence; these are
+                    // facts, in the label colour as the question sheets' are.
+                    .foregroundStyle(Color.primary)
+                    .frame(maxWidth: 420)
                 } actions: {
                     Button("Restore…") {
                         workspace.backupRestoreRequest = item

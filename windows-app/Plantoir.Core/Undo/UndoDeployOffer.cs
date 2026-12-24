@@ -163,23 +163,25 @@ public static class UndoDeployOffer
 
     /// <summary>
     /// The step about to move and its pages, read just before the move (the
-    /// mac's <c>readBefore</c>); null when the named step is not next, has no
-    /// course, or its folder cannot be told.
+    /// mac's <c>readBefore</c>); null when the named step is not next or its
+    /// folder cannot be told. A step with no course has no pages read.
     /// </summary>
     internal static Before? ReadBefore(UndoForThisProcess list, string? folder, long seq, bool backward)
     {
         UndoObsidianHold.Direction direction = backward ? UndoObsidianHold.Direction.Undo : UndoObsidianHold.Direction.Redo;
         if (UndoObsidianHold.NewestStep(list.Journal, direction) is not { } step || step.Seq != seq) return null;
-        if (string.IsNullOrEmpty(step.Course)) return null;
         // The list's own working folder; the no-folder list's step by where it was made.
         if ((folder ?? UndoRecovery.RootOf(step, list.Journal)) is not { Length: > 0 } root) return null;
-        return new Before(step, root, PageTexts(step, root));
+        // A step with no course (Remove Group, #827) is read for its bands
+        // alone: it has no one course whose website could be out of step.
+        bool hasACourse = !string.IsNullOrEmpty(step.Course);
+        return new Before(step, root, hasACourse ? PageTexts(step, root) : new Dictionary<string, string?>());
     }
 
     /// <summary>After the move: the step's course read again, each section's record, and the decision (the mac's <c>afterUndoMove</c>).</summary>
     internal static UndoDeployDecision? AfterTheMove(Before before, bool backward)
     {
-        if (ScheduledRun.ReadCourse(before.Root, before.Step.Course!) is not { } course) return null;
+        if (before.Step.Course is not { Length: > 0 } stepsCourse || ScheduledRun.ReadCourse(before.Root, stepsCourse) is not { } course) return null;
         var sections = new List<SectionRecord>();
         foreach (int number in course.SectionNumbers)
         {

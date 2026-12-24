@@ -2350,7 +2350,7 @@ does not build uploads the old site. Closed in 1.9.3 (#749):
 - **One rebuild, four reasons.** deploy.sh has two rebuild blocks (toolchain,
   then preview), and prints each failure line in both. `deploy.ps1` has ONE,
   `Invoke-BuildFirstWhenAsked`: the reason first, then that reason's two
-  lines (preview, toolchain, pages or clock), then the ONE `preview.bat
+  lines (preview, toolchain, pages or clock), then the ONE `preview.ps1
   --build-only`, the wait and the checks, since a build-only build answers
   every reason. `TheRebuildLinesAreDeploySHsWordForWord` takes deploy.sh's
   copies `Distinct().Single()` for that reason, and pins all four pairs.
@@ -2453,7 +2453,7 @@ does not build uploads the old site. Closed in 1.9.3 (#749):
 since it was built, and builds again otherwise, however it was started.**
 Russell's ruling, 2026-11-12, on #768: Deploy pressed in the app, a deploy
 set for later, and `deploy.sh`, `deploy.ps1` or `deploy.bat` typed at a
-command line, on either platform. The rule and its 29 cases are
+command line, on either platform. The rule and its 30 cases are
 `contracts/app-rules.json` → `buildFreshness.reuseTheLastBuild`; this
 section is the reasoning.
 
@@ -2857,10 +2857,19 @@ see the reason for.
   (`something_in_the_course_is_newer` gives `os.walk` an `onerror`;
   `AFolderNobodyCanListCountsAsChanged` in
   `scripts/test_build_freshness_reuse.py`), except that a folder which is
-  not THERE is passed over: its parent's time shows it went. Still passing
-  one over: `deploy.sh`'s `find` (`pages_or_clock_ask_for_a_build`) and the
-  Mac app's `newestChangeDate`. Reach is low:
-  the teacher's own course and a denied ACL. A junction whose TARGET is gone
+  not THERE is passed over: its parent's time shows it went. The Mac's three
+  readers do the same since #870: `deploy.sh`
+  (`pages_or_clock_ask_for_a_build`) and the scheduled deploy's shell
+  (`ScheduledDeploy.oneShotCommand`) build when their `find` FAILS, which is
+  the only way `find` says it passed a folder over, and
+  `BuildFreshness.newestChangeDate` gives the enumerator an error handler and
+  answers `Date.distantFuture`. A hidden folder that cannot be listed is not
+  one, and neither is a course folder that is not there
+  (`ReuseTheLastBuildTests.testAFolderThatCannotBeListedCountsAsChanged`,
+  `DeploySHAsksTheSameQuestion.test_a_folder_that_cannot_be_listed_is_a_change`).
+  The shared case is "a folder that cannot be listed" (`denyListing`); a
+  runner that is root, or over SSH an administrator on Windows, skips it and
+  says so. Reach is low: the teacher's own course and a denied ACL. A junction whose TARGET is gone
   is not such a folder: it is an entry with its own times, read like any
   other, and is not walked (`ADanglingJunctionInsideTheCourseIsNotAFolderThatCannotBeListed`;
   the fixes review measured it making every Deploy build before), as

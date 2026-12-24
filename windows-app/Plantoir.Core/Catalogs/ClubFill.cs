@@ -70,6 +70,21 @@ public static class ClubFill
             fields.Noun == leaving.Noun ? arriving.Noun : fields.Noun);
     }
 
+    /// <summary>
+    /// The shared folders after the terminology switch was turned to
+    /// <paramref name="usesLcsTerminology"/>. A club has no curriculum folder,
+    /// whichever terminology's factory list just came back (#920; the mac's
+    /// wizard, #267).
+    /// </summary>
+    public static List<string> SharedFoldersAfterTheTerminologySwitch(
+        bool isClub, IReadOnlyList<string> sharedFolders, bool usesLcsTerminology)
+    {
+        var switched = WizardDefaults.SwitchingFactoryItems(sharedFolders,
+            usesLcsTerminology ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders,
+            usesLcsTerminology ? WizardDefaults.SharedFolders : WizardDefaults.LcsSharedFolders);
+        return isClub ? switched.Where(folder => !CurriculumFolders.Contains(folder)).ToList() : switched;
+    }
+
     private static List<string> PuttingTheCurriculumFoldersBack(IReadOnlyList<string> folders, bool usesLcsTerminology)
     {
         var factory = usesLcsTerminology ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders;

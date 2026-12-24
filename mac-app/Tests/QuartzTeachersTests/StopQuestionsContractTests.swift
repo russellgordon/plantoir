@@ -99,14 +99,11 @@ final class StopQuestionsContractTests: XCTestCase {
         XCTAssertEqual(StopQuestionSettingsWording.asksBeforeStoppingADeploy, deploy["settingLabel"] as? String)
         let share: [String: Any] = try XCTUnwrap(questions["share"] as? [String: Any])
         XCTAssertEqual(ShareStopWording.title, share["title"] as? String)
-        XCTAssertEqual(ShareStopWording.message, share["message"] as? String, "the share's sentence about a share left partly shared")
+        XCTAssertEqual(ShareStopWording.message, share["message"] as? String, "the share's sentence")
         XCTAssertEqual(ShareStopWording.stopButton, share["stopButton"] as? String)
         XCTAssertEqual(ShareStopWording.cancelButton, share["cancelButton"] as? String)
         XCTAssertEqual(StopQuestionSettingsWording.asksBeforeStoppingAShare, share["settingLabel"] as? String)
-        // The sentence for after #992 is not in the app yet (ruling 1 on
-        // #988): it must differ from today's, or the change would be lost.
-        let later: String = try XCTUnwrap(share["messageOnceAllOrNothing"] as? String)
-        XCTAssertNotEqual(later, ShareStopWording.message)
+        XCTAssertNil(share["messageForOtherPlanWork"], "one sentence for every share, stop and change (#1153)")
     }
 
     /// The box and the Settings section are the contract's `wording`.

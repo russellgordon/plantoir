@@ -141,6 +141,16 @@ final class LeaseWatcher {
         )
     }
 
+    /// Whether another program is deploying the course (#1152): one of its
+    /// `publish` leases holds it. A `build` or a `preview` lease alone is no
+    /// deploy. `section` as in `holding(forCourse:section:)`: nil asks about
+    /// any section of the course.
+    func aDeployIsRunning(forCourse courseCode: String, section: Int? = nil) -> Bool {
+        return WorkLeaseFiles.aDeployIsRunning(
+            among: holdingElsewhere[courseCode.uppercased()] ?? [], section: WorkLeaseRegistry.sectionAsked(section)
+        )
+    }
+
     /// Begin watching. Calling it again does nothing.
     ///
     /// The folder watch is ARMED before the first read, so a lease written

@@ -21,6 +21,7 @@ public enum SettingsSection
     /// <summary>Obsidian's add-ons for diagrams and graphs (#581).</summary>
     Obsidian,
     Deploying,
+    Backups,
 }
 
 /// <summary>
@@ -56,10 +57,12 @@ public sealed class SettingsWindow : Window
     private readonly NavigationViewItem _previewItem;
     private readonly NavigationViewItem _obsidianItem;
     private readonly NavigationViewItem _deployingItem;
+    private readonly NavigationViewItem _backupsItem;
     private readonly AssistantSettingsPane _assistant;
     private readonly PreviewSettingsPane _preview;
     private readonly ObsidianSettingsPane _obsidian;
     private readonly DeployingSettingsPane _deploying;
+    private readonly BackupsSettingsPane _backups;
     private SettingsSection _shown;
     private bool _shownOnce;
 
@@ -85,6 +88,7 @@ public sealed class SettingsWindow : Window
     public static SettingsSection LastChosen() => App.Settings.LastSettingsSection switch
     {
         "deploying" => SettingsSection.Deploying,
+        "backups" => SettingsSection.Backups,
         "preview" => SettingsSection.Preview,
         "obsidian" => SettingsSection.Obsidian,
         _ => SettingsSection.Assistant,
@@ -123,6 +127,7 @@ public sealed class SettingsWindow : Window
         _preview = new PreviewSettingsPane(App.Settings);
         _obsidian = new ObsidianSettingsPane(App.Settings);
         _deploying = new DeployingSettingsPane(App.Settings);
+        _backups = new BackupsSettingsPane(App.Settings);
 
         _assistantItem = new NavigationViewItem
         {
@@ -152,6 +157,13 @@ public sealed class SettingsWindow : Window
             Tag = SettingsSection.Deploying,
         };
         AutomationProperties.SetAutomationId(_deployingItem, "settingsDeploying");
+        _backupsItem = new NavigationViewItem
+        {
+            Content = Plantoir.Core.Models.BackupSpaceWording.PaneTitle,
+            Icon = new FontIcon { Glyph = Glyphs.Restore },   // the sidebar's own for a backup
+            Tag = SettingsSection.Backups,
+        };
+        AutomationProperties.SetAutomationId(_backupsItem, "settingsBackups");
 
         _navigation = new NavigationView
         {
@@ -166,6 +178,7 @@ public sealed class SettingsWindow : Window
         _navigation.MenuItems.Add(_previewItem);
         _navigation.MenuItems.Add(_obsidianItem);
         _navigation.MenuItems.Add(_deployingItem);
+        _navigation.MenuItems.Add(_backupsItem);
         _navigation.SelectionChanged += (_, args) =>
         {
             if (args.SelectedItem is NavigationViewItem { Tag: SettingsSection section }) ShowSection(section);
@@ -194,6 +207,7 @@ public sealed class SettingsWindow : Window
         Activated += (activated, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated) _ = _deploying.NoteTheChange();
+            else _backups.FollowTheFrontFolderSoon();
         };
 
         // Leaving Settings waits for a change in hand, as it waited for the
@@ -214,6 +228,7 @@ public sealed class SettingsWindow : Window
         {
             _ = _deploying.NoteTheChange();
             _assistant.DetachFromStores();
+            _backups.Detach();
             if (ReferenceEquals(_open, this)) _open = null;
         };
     }
@@ -223,6 +238,7 @@ public sealed class SettingsWindow : Window
         var item = section switch
         {
             SettingsSection.Deploying => _deployingItem,
+            SettingsSection.Backups => _backupsItem,
             SettingsSection.Preview => _previewItem,
             SettingsSection.Obsidian => _obsidianItem,
             _ => _assistantItem,
@@ -243,6 +259,7 @@ public sealed class SettingsWindow : Window
         (_navigation.Header, _navigation.Content) = section switch
         {
             SettingsSection.Deploying => ((object)"Deploying", (object)_deploying.Root),
+            SettingsSection.Backups => (Plantoir.Core.Models.BackupSpaceWording.PaneTitle, _backups.Root),
             SettingsSection.Preview => (Plantoir.Core.Models.PreviewStartPage.PaneTitle, _preview.Root),
             SettingsSection.Obsidian => (Plantoir.Core.Models.ObsidianFigureAddOnsWording.PaneTitle, _obsidian.Root),
             _ => ("Assistant", _assistant.Root),
@@ -250,6 +267,7 @@ public sealed class SettingsWindow : Window
         string remembered = section switch
         {
             SettingsSection.Deploying => "deploying",
+            SettingsSection.Backups => "backups",
             SettingsSection.Preview => "preview",
             SettingsSection.Obsidian => "obsidian",
             _ => "assistant",

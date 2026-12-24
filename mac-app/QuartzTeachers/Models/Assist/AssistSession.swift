@@ -44,8 +44,10 @@ final class AssistSession {
 
     /// What the course calls one of its class pages — "meeting" in a club
     /// (#267) — and how it names them, read once when the window opens.
-    /// Only what the WINDOW says takes these (the shelf, the dates card, the
-    /// answer to declining it); nothing here reaches the model.
+    /// What the WINDOW says takes these (the shelf, the dates card, the
+    /// answer to declining it). The model is told the noun once, in its
+    /// instructions (`AssistAgent.systemPrompt`, #1041), and no tool result
+    /// says it.
     let classNoun: ClassNoun
     let classPageNaming: ClassPageNaming
 
@@ -70,6 +72,14 @@ final class AssistSession {
     /// Whether Restore Section N is running (#899 M6, the review's L3): the
     /// button is greyed meanwhile, so a second click makes no second step.
     private(set) var isRestoring: Bool = false
+
+    /// How the section is put back. `AssistSectionRestore` in the app; a test
+    /// replaces it with one that closes the window part way (#1063).
+    @ObservationIgnored var putTheSectionBack: @MainActor (
+        AssistSectionRestore.ReadyToRestore, Int
+    ) async throws -> CourseRestorer.SectionPutBack = { ready, section in
+        return try await AssistSectionRestore.restoreOffTheMainActor(ready, sectionNumber: section)
+    }
 
     /// Where the window is up to.
     private(set) var readiness: Readiness = .checkingHardware
@@ -399,7 +409,8 @@ final class AssistSession {
             sectionNumber: sectionNumber,
             client: AssistModelClient(baseURL: baseURL),
             tools: runner,
-            planMode: AssistPlanMode(tier: tier)
+            planMode: AssistPlanMode(tier: tier),
+            noun: classNoun
         )
         self.agent = agent
         // While this conversation works, the Section menu's functions on the
@@ -472,7 +483,9 @@ final class AssistSession {
             definitions.append(definition.namingTheRealCourse(courseCode))
         }
         let priming: [AssistMessage] = [
-            AssistMessage.system(AssistAgent.systemPrompt(course: courseCode, section: sectionNumber)),
+            AssistMessage.system(
+                AssistAgent.systemPrompt(course: courseCode, section: sectionNumber, noun: classNoun)
+            ),
             AssistMessage.user("Say only: ready"),
         ]
         _ = try? await client.respond(messages: priming, tools: definitions)
@@ -652,11 +665,20 @@ final class AssistSession {
     /// gone back when it had not.
     @discardableResult
     func restoreSection() -> Task<Void, Never>? {
+        return restoreSection(from: toolRunner?.conversationBackupURL)
+    }
+
+    /// `restoreSection()` from the conversation's own copy, `backupURL`.
+    ///
+    /// The copy is in use from here until the restore has ended (#1063). The
+    /// conversation holds it too, but only while its window is open, and the
+    /// restore goes on after the window is closed.
+    @discardableResult
+    func restoreSection(from backupURL: URL?) -> Task<Void, Never>? {
         if isRestoring {
             return nil
         }
         let saidSoFar: Int = agent?.entries.count ?? 0
-        let backupURL: URL? = toolRunner?.conversationBackupURL
         let ready: AssistSectionRestore.ReadyToRestore
         do {
             ready = try AssistSectionRestore.checkBeforeRestoring(
@@ -675,10 +697,14 @@ final class AssistSession {
         }
         isRestoring = true
         let section: Int = sectionNumber
+        BackupsInUse.begin(ready.item.fileURL)
         return Task { @MainActor in
+            defer {
+                BackupsInUse.end(ready.item.fileURL)
+            }
             let putBack: CourseRestorer.SectionPutBack
             do {
-                putBack = try await AssistSectionRestore.restoreOffTheMainActor(ready, sectionNumber: section)
+                putBack = try await putTheSectionBack(ready, section)
             } catch {
                 isRestoring = false
                 restoreNotes.append(RestoreNote(

@@ -66,12 +66,23 @@ struct ReferenceGroupNameSheet: View {
         return workspace.referenceGroupNameProblem(name, renaming: renaming)
     }
 
+    /// Why the name typed is refused, for the box's mark: not a press that
+    /// failed for a reason of its own.
+    var refusedName: String? {
+        guard !name.isEmpty || pressProblem != nil,
+              let refused = workspace.referenceGroupNameProblem(name, renaming: renaming) else {
+            return nil
+        }
+        return problem == refused ? refused : nil
+    }
+
     // MARK: - Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField(ReferenceGroupWording.nameLabel, text: $name)
                 .borderedTextField()
+                .refusedEntry(refusedName)
                 .accessibilityLabel(ReferenceGroupWording.nameLabel)
                 .accessibilityIdentifier("referenceGroupName")
                 .onSubmit {
@@ -82,7 +93,7 @@ struct ReferenceGroupNameSheet: View {
                 }
 
             if let problem, !name.isEmpty || pressProblem != nil {
-                StatusColour.blocking.sentence(problem)
+                (refusedName == nil ? StatusColour.blocking.sentence(problem) : RefusedEntry.sentence(problem))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("referenceGroupNameProblem")
             }

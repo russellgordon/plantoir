@@ -921,16 +921,11 @@ in reserve was not built.
   deployed cannot be deployed again (#439)"). Since #829 a deploy typed in
   Terminal takes a build and a publish lease from `deploy.sh` itself, naming
   its section, so the button greys for it like any other program's ([03](03-launcher-scripts.md) → "A
-  deploy typed in Terminal takes a work lease (#829)"). The app's own children
-  take none: `HelperPrograms.environment` hands every launcher
-  `PLANTOIR_LEASES_HELD_BY`, the app's own id.
-- A leftover run of a deploy set for later (#439) whose `deploy.sh` was
-  already running when its app was ended. That `deploy.sh` read a live app
-  in the variable at its start and holds no lease (measured by the #829
-  implementation review: leases held `[]`); only a leg that starts after the
-  app has gone takes its own. The press meets the guard, in words. A
-  follow-up would have the app count a lease whose holder descends from it as
-  its own.
+  deploy typed in Terminal takes a work lease (#829)"). Since #962 every
+  `deploy.sh` takes them, the app's own children included, and the app reads
+  the leases of a launcher it started as its own, so a run left behind by a
+  Plantoir that was ended greys the button too ([03](03-launcher-scripts.md) →
+  "Whoever starts it, and whose lease it is (#962)").
 - The help sentence does not name
   a Terminal deploy among the programs it lists (a question for Russell on
   #829).
@@ -1508,8 +1503,19 @@ carries at most one key and the cancelling button leads, the action trails:
 
 | layout | cancelling button | action | Return | Escape |
 |---|---|---|---|---|
-| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
+| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
 | going ahead is the default (`goAheadIsTheDefault` true): after Change Password | `role: .cancel`, `.keyboardShortcut(.cancelAction)` (Later) | `.defaultButton(isEnabled: true)`, Return (Share Again) | the action | the cancelling button |
+
+**Three buttons, for one question only** (R43-83, 2026-12-23): Restore from
+Backup… for a backup made for one section draws Cancel, Restore Whole Course,
+Restore Section N, all plain, none the default (`FactsQuestion.otherAction`
+with `FactsQuestionSheet.otherGoAhead`). The two that go ahead are as wide as
+their words need and Cancel takes the rest of the row, because three equal
+buttons cut "Restore Whole Course" off. The rows of the questions that moved
+in #1002 are contract data (`questionRows`, `removeQuestionRows`), compared by
+`QuestionRowsContractTests`; the colon after a label is drawn in
+`FactsQuestionFacts` alone; and `QuestionWiringTests.swift` presses each
+button on the app's own screens.
 
 Before #973 the risky layout put the action first and Cancel second, on the
 trailing side, with Cancel the default; the order now follows the Alerts page.
@@ -1780,13 +1786,28 @@ question goes and nothing is stopped.
 
 **A plan share asks first too** (Russell's rulings on the design,
 `vm-tools/reference/988-stop-questions-design.md`, 2026-11-19): "Stop this
-share?", "The unit plans may be left partly shared until you share them
-again.", **Stop Share** (plain, default) and **Cancel** (`ShareStopWording`),
+share?", "The unit plans stay as they were before this share began.", **Stop
+Share** (plain, default) and **Cancel** (`ShareStopWording`),
 and its Cancel holds the stop keys as the deploy's does. The title is not
 "Stop Sharing", which already names taking shared plans down in the
-Planning tab. The sentence becomes "The unit plans stay as they were before
-this share began." when #992's all-or-nothing share lands; a comment on #992
-says so. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
+Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
+types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
+with Cancel grey, and the sheet closes by itself or says it could not
+(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
+`.terminateLater`), without waiting out the address's minute; a log out, and a
+share past its point of no return, are left to the next opening.
+`PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
+before each look. When a try ends or a look clears a notice, the share bar has the
+open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
+nothing is left to tell. A try after a failed one is on the trail only if it succeeds
+(`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
+share bar and the quit may both notice it. A Stop Sharing and a Change Password are put
+back the same way, under the same question (#1153, ruling 205,
+`stopPutsBack.otherPlanWork`): one cancelled before the website builder was
+given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
+just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
+told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
 preview).
 
@@ -1960,9 +1981,17 @@ before today, a domain that does not look like one, a page with no room for
 a key). Each also carries a symbol, so colour is never the only sign (HIG,
 Color, "Inclusive color"): `exclamationmark.triangle` for a caution,
 `xmark.octagon` for a stop. Where one place can be either, it asks which
-applies (Add Section: a number that cannot be added is red, a remark about
-one that can is orange; Cloudflare's Account ID: "it can wait" is orange,
-an ID that stops Create or Save is red).
+applies (Add Section: a number that cannot be added marks the box, a remark
+about one that can is orange).
+
+**A box that refuses what was typed wears one mark** (#1154, rulings 206 and
+207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
+`exclamationmark.circle.fill` at its trailing end, and the sentence under it
+in red with no symbol. It is drawn in one place, `RefusedEntry`
+(`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
+`RefusedEntry.sentence` under it. What is typed in such a box starts at the
+leading edge, or the mark would cover it in a form. Trouble that no change to
+the box would put right keeps `xmark.octagon`.
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
@@ -2124,9 +2153,8 @@ presses Escape, Command-Period and Return on the real alert shown as a sheet.
 Group, Start the Groups Again, Share Without a Password) is a plain button
 now, still with no key. Alerts: "Use the destructive style to identify a
 button that performs a destructive action people didn't deliberately
-choose." **The SwiftUI alerts were left red, a known open point: the question
-sheet is redesigned (#1000), and which of these questions remain to move to it
-is settled with #1002; until then the alerts stay exactly as they are here.** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
+choose." **The SwiftUI alerts were left red until each moved to the question
+sheet or stopped asking (#1000, #1002).** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
 button beside a Cancel takes Return whatever is written on it
 (`.keyboardShortcut(nil)` does not take it away, nor a `.cancelAction` on the
 Cancel); only the destructive role leaves the go-ahead with no key. So an alert
@@ -2134,10 +2162,10 @@ cannot be both "not red" and "no default", and Q1 asks for both. The HIG itself
 points two ways: Alerts' Empty Trash sentence says the deliberately chosen
 action is not red and "the convenience of pressing Return to confirm" it
 outweighs the warning, while Buttons ▸ Role says not to make a destructive
-action primary. The alerts concerned: Remove (course or section), Delete
-(backup, backups, archive), Remove (a scheduled deploy), Remove (a token,
-an assistant, a Course Settings list entry), Stop Sharing, the assistant's
-put-back (D1) and the new Remove for a downloaded model (D22).
+action primary. Stop Sharing, Remove (an assistant Plantoir set up) and Remove
+(a downloaded model, D22) are on the question sheet since #1002, plain and with
+no default; those that still ask in an alert, such as Remove (a token), keep
+their red there.
 
 **Ruled since, by the director on 2026-11-18:** the quit question keeps no
 default button, as built; the Plan Share tables (D4) keep no default; the
@@ -4637,7 +4665,7 @@ brought to match in stage 3.
 
   **The width changes with the pane too (#1028).** As in Safari's
   Settings, choosing a pane gives the window that pane's width: Assistant
-  650, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
+  650, Obsidian 580, Other Assistants 560, Preview, Deploying and Backups 540.
   Nothing is stored and the window has no resize handle. A wider pane
   grows the window to the right from its left edge, so the rule above
   holds across the screen as well (`leftAfterResize`,
@@ -5221,14 +5249,15 @@ the file at once:
   (#986, Round 42 items 29 and 42); Deploying says what is missing beside the
   control. Nothing is held back, so `settings save held back` is gone.
 - **Two typed values put themselves right as their edit ends** (#986, Round 42
-  items 38 and 42), before anything is written and with nothing said. A course
+  items 38 and 42), before anything is written. A course
   name left empty stays empty, and so does the file (Round 43 ruling 84,
   2026-12-23; `course-management.json` → `defaultCourseName.whenEmptied`): the
   box's placeholder, and every other place that shows the name
   (`CourseConfiguration.shownCourseName`), show the name its code gives, else
   the code. New Course leaves the field empty in the same way. A custom domain
-  with a space or no dot goes back to the last good one, which writes nothing,
-  or is emptied when the one before it cannot be an address either (released
+  with a space or no dot goes back to the last good one in the settings, which
+  writes nothing, while its box (`CustomDomainField`) keeps what was typed,
+  marked (#1154); or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)
   (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
@@ -8363,7 +8392,7 @@ all. They are Section menu items now, in two groups after Open in Browser:
 | Re-date Classes… | the plan | `plan_re_date_classes`, then `re_date_classes` (never a `website` key: that makes it a rollover) |
 | Make Room for Classes… | the class a new one goes in front of, how many (1–10), then the plan | `plan_make_room_for_classes`, then `make_room_for_classes` |
 | Class Dates… | the class dates sheet (`SectionScheduleSheet`) | — |
-| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
+| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, a step for each custom domain, then every change as rows (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
 
 Help ▸ Publishing and Deploying opens Help's page about the two words, with or
 without a window (an alert until #991; the assistant's own sentence is
@@ -8386,8 +8415,9 @@ outside-change hold sit in `run(call:)` before dispatch, so the menu meets
 them exactly as the assistant does. The ellipsis items show the plan twin's
 plan before anything changes — the assistant's plan card in the menu's form:
 Publish Pages…, Hide Pages… and Publish Class for a Date… as a table of every
-page (`planTable`, next section), Re-date Classes… and Make Room for
-Classes… as the card's own text (`forTheCard`) — and a twin that refuses
+page (`planTable`, next section), Re-date Classes… and Roll Over… as a table
+of dates (`reDateTable`, #1118), Make Room for Classes… as the card's own text
+(`forTheCard`) — and a twin that refuses
 ends the sheet with its sentence and OK alone. Pages are named by their folder AND name, as a JSON array
 (`section1/All Classes/Unit 2, Day 3`): every shipped course has five to nine
 `_DUPLICATE ME` pages, which a bare name refuses as ambiguous, and a name
@@ -8588,8 +8618,8 @@ its own, and it is not on the section row's right-click menu (once a year).
 
 **The sheet** (`SectionVerbSheetModel.Kind.rollOver`, drawn by
 `SectionVerbSheetRollOver.swift` so the sheet's main file changes by a case):
-the intro, the dates on file first to last (`menuRollOverDates`), a line when
-the last of them has passed (`menuRollOverDatesAreOld`, pointing at Section ▸
+one row, Class dates, with the first and last date on file
+(`menuClassDatesLabel`; ruling 200, choice 5a), a line when the last of them has passed (`menuRollOverDatesAreOld`, pointing at Section ▸
 Class Dates…; the commonest silent failure is a rollover onto last year's
 dates), then the website by ONE rule, `RollOverFromTheMenu.website`
 (`shared-rules.json` → `subjectMenus.rollOverSheet`):
@@ -8623,6 +8653,42 @@ again. REJECTED: offering "new" with a warning beside it (an answer whose
 result is the opposite of its words is not an answer), and changing the name
 rule here (#915).
 
+**The last step shows every change as rows** (#957, #1118; ruling 200, choices
+1a, 2a and 4a; `SectionVerbSheetLastStep.swift`). First the re-date table, which
+Re-date Classes… shows too: Page, Date now, New date and Why (`ReDateTable`,
+built by `SectionReDatePlan.tabulated` from the plan, never read out of the
+card's text), one flat list that opens by new date and sorts by any column. On
+one date the class comes first, then Key Links and what it points at, then what
+the class brings; the plan's own `moves` are not reordered, since `describe()`
+and the contract's cases read them. Under it, a row for each other change
+(`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
+domain (one for each host), Scheduled deploy only when a new website turns one
+off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
+would reuse its address is said as The same address: the first step has given
+the reason. Where no page would move, the sentence that says so stands in place
+of the table. Back is on this step; it returns to the step shown before with
+every choice kept and drops the plan (`SectionVerbSheetModel.goBack`). An
+assistant's card keeps its sentences.
+
+Measured at 560 points wide (`RollOverLastStepTests`, against the 620 a 13-inch
+screen allows): a re-date of thirty pages is 570 with twelve rows showing; the
+last step with five rows of other changes is 595 with SIX, which is why it shows
+fewer (`mostRowsShownAboveOtherChanges`).
+
+**When a held file stops it** (ruling 200, choice 10a; contract
+`rollOverSheet.whenItCannotFinish`), nothing was changed and the sheet says
+which record, the likely cause, and Try Again. Locking each file in turn showed
+which ones can stop a rollover: the record of the old website, the record of
+published pages (a file or its folder), the answers to the links checklist and
+the list of classes kept published, each of which has its sentence
+(`RollOverLastStep.Record`), and also any page being re-dated, which has none
+and keeps the assistant's words with OK. The refusal carries the record as data
+(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+Again plans again with the same answers and carries the plan out only if it is
+the one the teacher read; otherwise it shows the new one. A step left part way
+and a record moved first and not put back are never this sheet, because "Nothing
+was changed" would be false.
+
 **"Not on a website at the moment"** (`menuRollOverNotDeployedYet`, reworded
 after the review's W2): the first wording said the section "has not been
 deployed yet" and that Plantoir "asks what to call it". Both were false in
@@ -8640,11 +8706,7 @@ ends by saying Plantoir will ask what to call the new website, which is true of
 Netlify and false of Cloudflare, where `deploy.py` names the website itself. It
 is the clause W2 removed from the row above. A course that now deploys only to a
 folder, with a marker an old web host left, ends on `menuRollOverDeploysToAFolder`
-instead, in the finished line and in the plan for either answer (the sweep's T7),
-because no website is made for it. Where the dates are already right the plan's
-line for "new" is `AssistToolRunner.menuRolloverStartsANewWebsite`, the line the
-other branch shows ("It would also start…"), not the window's imperative; the
-window's plan bytes are unchanged. Pinned by
+instead, in the finished line, because no website is made for it. Pinned by
 `RollOverFromTheMenuTests.testANewWebsiteFromTheMenuPromisesNoQuestionAboutItsName`.
 The window's `rolloverCouldNotTurnOffTheScheduledPublish` carries the same
 clause and is not twinned yet.
@@ -8792,6 +8854,8 @@ the only thing that changes `custom_domains`: an `editJSON` in the rollover's
 one step. It goes with the website records: an Undo after a deploy leaves the
 records and the domain apart together (`UndoOp.goesWithTheWebsiteRecords`), and
 Delete Website puts both back. An assistant is refused rather than guessing.
+The box under Change it wears the one mark (`RefusedEntry`, #1154) and keeps
+what was typed; once marked, it stays so until that can be a domain.
 The contract is `subjectMenus.rollOverSheet.customDomain`.
 
 ### The plan as a table (#524)
@@ -10937,6 +11001,8 @@ popup's pick alike. Rejected: a wait or a retry; waiting for each key to be
 drawn did not cure it. `ReferencePanelTypingTests` holds it, with a source check
 that no `onChange` of the code or the tick comes back, since the fault showed
 only some of the time.
+`NewCourseClubBoxUITests` asks the same through the real window with real keys:
+"chem", then SCH3U typed and picked, and a teacher's own tick kept.
 
 Ticking it:
 
@@ -14102,8 +14168,8 @@ does earn a line, it belongs with a `backup made` event rather than on its
 own, and both go in `contracts/shared-rules.json` → `activityTrail` together.
 
 **What a teacher is told about such a copy was left alone**, deliberately.
-`BackupItem.keptDescription` says "The assistant made this one; its five most
-recent are kept" — which is now not quite true of a zip the pruner is skipping.
+`BackupItem.keptDescription` says "Until there are five newer ones, or backups
+reach their space limit" — which is not quite true of a zip the pruner is skipping.
 Wording it separately would mean a new sentence a teacher reads, with a home
 in the contract and a test, to describe a case that only arises for a folder
 carried from a Mac whose calendar is not Gregorian; the common sentence would
@@ -14579,7 +14645,7 @@ MODEL line 4).
 **All Backups.** A first row in the Backups group, **All Backups**
 (`SidebarSelection.allBackups`, remembered with the window like every other
 selection), opens `AllBackupsView`: a table of every backup — Course, Made,
-Made By — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
+Made By, Kept — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
 button whose label carries the count ("Delete 3 Backups…"). It goes through a
 confirmation with the single delete's honesty: for good, nothing kept, the
 courses untouched. **A backup the open assistant conversation holds** (below)
@@ -14605,8 +14671,66 @@ a restore or an import, and the shared Media store's own accounting (its trail
 lines carry counts, no size, since 785b-7's lows). `backups.sizeCases` and the two `assist-wording.json` keys
 `backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
 with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
-Mac's two constants that fed them. #1063 (the cap)
-builds its own count against the store when it is built.
+Mac's two constants that fed them.
+
+**The limit on the space backups use (#1063).** Settings ▸ Backups is the one
+place it is shown, and the one alert about it. `BackupSpaceLimit` is the
+choice, `BackupSpace` the count and the rule (`backups.spaceLimit` in
+`contracts/course-management.json`), `BackupSpaceKeeper` the pass started
+after every saved copy, not awaited. What a backup uses is its zip and the
+shared pictures it lists, each picture once for the folder; removing one of
+two backups that list the same pictures frees only its zip. The passes of
+one working folder run one after another (`BackupSpaceKeeper.start` awaits the
+one before): two together each kept their own backup and took the other's, and
+left none. A pass measures off the main actor, then asks who holds a backup
+and moves files to the Trash in ONE turn of the main actor, so a hold taken
+during the measuring is seen. What is held is `heldPaths`
+(`spaceLimit.neverRemoved`); when it cannot be told (an Undo list, a lease or
+a record that does not read) nothing is removed. The strict readings are
+`UndoHeldByZip.zipsTheListMayNeed` and `WorkLeaseFiles.whatOtherProgramsMayNeed`,
+beside the lenient ones Delete Backup uses.
+A backup being read is held by the reading itself (`BackupsInUse`), never by a
+window: the assistant's Restore Section goes on after its window is closed.
+**Only the app removes.** The process an outside assistant talks to cannot see
+what the app's windows hold, so it starts no pass; the app's next one makes the
+room.
+**The keep-five rule asks the same question (#1145; `backups.pruneHolds`).**
+`CourseArchiver.pruneBackups` used to ask the Undo list only, so five newer
+copies deleted the one an open conversation, or a restore under way, still
+needed, outright. It now asks `heldPaths` about those past the five, in the
+turn it deletes in, and passes over a held one, which goes at a later pruning.
+A held one still counts among the five; one the Undo list names does not, as
+before. `backUpCourse` ends its own copy's record before it prunes, because a
+course being copied holds all of its backups and nothing would ever be pruned.
+In the process an outside assistant talks to it deletes nothing, like the
+pass, so the app does it instead (`pruneEveryCourse`): every course, when a
+window opens the folder and at the start of each pass. Without that a course
+only ever changed from Claude, Codex or GitHub Copilot kept every copy. The
+listing runs off the main actor and only the courses past five come back to
+it, so the window never waits.
+Until the teacher has answered the one alert nothing is removed (ruling
+181), judged when the backup is saved.
+A removed small backup's pictures are held as Delete Backup holds them
+(`SharedMediaStore.keepForUndo`, 61 days, `undo-space-<UUID>.json`), or it is
+not moved: without that the sweep took them a day later and a backup put back
+from the Trash had lost them.
+When the backups cannot be made to fit, nothing is removed: taking Plantoir's
+own away would cost the teacher ways back and still leave them over (R43-92).
+It is not a step on the Undo list, being no action of the teacher's; the Trash
+is the way back.
+A pass that would have moved one but could not tell which are still needed
+says so on the trail (`Outcome.couldNotTell`): an unreadable line on the Undo
+list can last 61 days, and the limit would look broken with nothing written.
+**Where a teacher reads how long a backup stays (ruling 200;
+`backups.howLongItStays`).** One backup's pane is three rows
+(`BackupItem.paneRows`, drawn by `FactsQuestionFacts`), and All Backups has a
+Kept column in place of a paragraph. Settings ▸ Backups has Show All Backups…
+(`BackupsSettingsView.showAllBackups`): it brings forward the window of the
+folder the pane counts, with All Backups selected, and leaves Settings open.
+It is grey with no folder open, or none of its backups, because All Backups is
+not in the sidebar then. Rejected: counting a picture no backup lists (the sweep takes
+it within a day or so, and backups would go to make room for it), and the
+delete door (it is an Undo step and speaks to the teacher).
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,
 as the single delete always did (the single delete is now its one-item case),
@@ -14670,11 +14794,13 @@ pruner" above for why.
 ### Restoring one section from a backup (#897 C)
 
 **Russell's ruling, 2026-11-13: Restore from Backup…, for a backup made for
-one section, offers "Restore Section N" as the default button, with "Restore
-Whole Course" beside it.** Every route to a restore (Course ▸ Restore from
+one section, offers "Restore Section N", with "Restore Whole Course" beside
+it.** Since R43-83 (2026-12-23) neither is the default: the question is on the
+question sheet, with its facts as rows and three plain buttons. Every route to a restore (Course ▸ Restore from
 Backup…, a backup's row, All Backups' Restore…) sets
-`workspace.backupRestoreRequest`, and the one alert in `SidebarView` asks
-`WorkspaceModel.oneSectionRestoreOffer(for:)` which section to offer, or none.
+`workspace.backupRestoreRequest`; setting it asks
+`WorkspaceModel.oneSectionRestoreOffer(for:)` which section to offer, or none,
+and works out `backupRestoreQuestion` once, which `SidebarView` shows.
 The rule is `OneSectionRestore.offeredSection`; the cases, the file list and
 every sentence are `contracts/course-management.json` →
 `backups.restoreOneSection`, run by `OneSectionRestoreContractTests`.
@@ -15179,12 +15305,12 @@ the final file that puts db38ed112's behaviour back (`909/round3/mustfail/`).
   out every hidden file, for Obsidian's layout file; round four keeps them
   and judges every file by the archive's listing, below.)
 - **I-b: the way out said "moves to Archived", and the kept folder could not
-  be found.** The confirmation's paragraph on the course as it is now is
-  chosen by what will truly happen, with the test the door uses before it
-  archives (`WorkspaceModel.wholeCourseRestoreConfirmation`):
-  `confirmArchived` (the paragraph it always had), `confirmKeptWithItsBackups`
-  for a folder that is not a course the sidebar lists, `confirmNoCourseFolder`
-  when there is no folder. A restore that kept files says where, once, in
+  be found.** The question's row on the course as it is now is chosen by what
+  will truly happen, with the test the door uses before it archives
+  (`WorkspaceModel.courseBeforeARestore`, since #1002): "Moves to Archived, at
+  the bottom of the sidebar" for a course the sidebar lists, "Kept in a folder
+  of its own with its backups" for a folder that is not one, and no row when
+  there is no folder. A restore that kept files says where, once, in
   the backup alert titled `restoredTitle` (`keptWhatWasInTheFolder`,
   `keptWhatTheArchiveMayNotHold`), and writes `course restore kept files`.
   The kept folder's name differs from a stop's. It follows the rule the
@@ -15310,7 +15436,7 @@ file that puts 66f645649's behaviour back (`909/round4/mustfail/`).
 - **A settle that keeps files now says where**, once
   (`RestoreSettleRule.Saying.keptWhatWasInTheFolder`,
   `.keptWhatTheArchiveMayNotHold`), and writes `course restore kept files`:
-  `confirmKeptWithItsBackups` promises the teacher is told where, and after
+  the teacher is to be told where, and after
   a crash between `done` and the keep nobody was. Behind M11's rule,
   `tellsTheTeacherOnceAfterPuttingRight` (held question M15).
 - **Russell's ruling of 2026-11-14 supersedes this piece's `.git` rules:**
@@ -17064,7 +17190,11 @@ beside it, so read the orders of magnitude rather than the digits):
 | `https://a:b ` then `c ` repeated, no `@` | `urlUserinfo` | 0.001 s | 0.007 s | 0.011 s |
 
 Every rule, on 26 such lines at 10,000 and at 100,000 characters (the best
-of three), now grows by at most 10.7 times, which is linear.
+of three), now grows by at most 10.7 times, which is linear. One shape is not,
+and is older than this work: `Authorization:` followed by spaces and nothing
+else, in `basicAuthHeader` (2,000 spaces 0.08 s, 8,000 1.6 to 2.0 s, measured
+by the review of #942's batch). No product line has it, so it was
+left then; #1141 closed it, below.
 
 The email rule could start a match at every character of a long run of
 address characters and read the rest of the run again from each; it now
@@ -17090,7 +17220,7 @@ seconds, which a slower machine or a busy one would fail.
 printed by the product today): `curl -U` and `--proxy-user`; an
 `Authorization: Token …` or `Digest …` header; `Cookie:` and `Set-Cookie:`
 lines; a JSON `"password": "…"` or `"token": "…"`, where the quote between
-the label and the colon defeats `labelledSecret`; a JSON-escaped address
+the label and the colon defeats `labelledSecret` (closed by #942, below); a JSON-escaped address
 (`https:\/\/name:…@`), whose username stays; a password with a double
 space or a tab in it; a Basic value on the line after its header when lines
 are redacted one at a time (a whole report redacted at once catches it); a
@@ -17211,7 +17341,7 @@ copy and for the next reader to check.
 
 Measured again after the change: all 50 cases, 15 redacted-again cases and
 both order cases pass, and in Windows' current order they all pass too
-(only the name check tells that order from the pinned one). The 30,009
+(only the name check told that order from the pinned one, until #943). The 30,009
 corpus lines come out exactly as round 3 wrote them (1,436 leaking, all
 nested; 12 changing on a second pass). The pair harness: 3,149 lines, none
 leaking through the whole redactor, and the same 51 lines in 14 pair-orders
@@ -17221,6 +17351,115 @@ of #696's branch: none rewritten that `dev` leaves alone. The linear-time
 harness, 20 runs on one core: the largest growth 10.6, against 50.
 `password: ` followed by `Basic ` repeated, and `password: Basic token: `
 repeated, grew 8.7 and 9.3 times from 10,000 to 100,000 characters.
+
+**A quote round a label or before its value (#942), a third order case
+(#943), and one caller for the rule order (#944).** `labelledSecret` now reads
+a quote after the label (`"password": "…"`, as JSON and a Python dict write
+it) and one before the value (`password: "Basic …"`), so each of those shapes
+loses its value. The opening quote goes with the value, inside the same
+atomic group as `Basic`, so a second pass over `"token": "[removed: token]"`
+cannot give the quote up and take it as the value. With a quoted label read,
+`"secret": {"token": "…"}` would have lost `{"token":` and kept the secret, so
+the refusals of all three label rules look past opening brackets and quotes
+(`[{\[("']*`) for another rule's label.
+
+Measured with the old and the new file compiled alone side by side, every
+value invented: six of the seven new cases that remove something and one of
+the four new redacted-again cases are red on the old patterns; every other
+case comes out as before. Two corpora, 25 shapes put two at a time into frames
+with and without quotes and brackets. Of 8,750 lines with spaces between the
+fields, 3,848 kept a piece of a secret before and 446 do now; of 5,000 compact
+JSON lines, 2,508 before and 2,062 now. No line changes on a second pass.
+Lines of quotes, commas and labels repeated grew at most 9.1 times from 10,000
+to 100,000 characters.
+
+Some lines come out worse than before (186 and 437 of those), of two kinds,
+and no product line was found with either:
+- A command line's `-u name:password` or `--user` as a quoted label's own
+  value: the label takes the flag and leaves the pair, as a bare
+  `password: -u …` always has.
+- **A known miss:** compact JSON with a quoted label first and a secret in a
+  later field, `{"token":null,"note":"password: …"}`. The value runs to the
+  next space, so the first label takes `null` and the second label with it, and
+  what follows is kept. An unquoted `token:` always did this.
+
+Rejected: ending the value at the next JSON field (`,"note":`), which closes
+that miss. It was built in this batch, and the follow-up review found it kept
+the secret in `token={"id":"1","value":"…"}`, which the old patterns removed
+and which is a likelier line. The seventh new case pins that one.
+
+Still missed, named: a value in quotes with a space in it keeps its later
+words (`password: "two words"`), as before; a label whose quotes are escaped
+(`\"password\": \"…\"`); a JSON `"account_id"`, which `accountIdentifier` does
+not read (an identifier, not a credential); and a compact JSON line whose
+`Bearer …` value is followed by a labelled one, because the two header rules
+still read to the next space, as before.
+
+**One very long value no longer switches a rule off (#1141).** The system's
+matcher has a fixed amount of room to remember where it has been. A value that
+runs unbroken for about 200,000 to 290,000 characters fills it, and it then
+stops for the whole text. `stringByReplacingMatches` returns what it had done
+so far and says nothing, so a secret ABOVE the long value went and every one
+below it was written out. Nine of the rules did it at 400,000 characters (both
+home folders, the three label rules, the three account rules and `userFlag`),
+`labelledSecret` also on a long run with no label at all.
+
+`LogRedactor.applying` now asks the matcher to report (`.reportCompletion`,
+whose `.internalError` flag is the only sign), and returns `nil` when it gave
+up. Then `removingLinesNoRuleCouldFinish` tries each line of the original text
+against every rule, replaces each line that some rule cannot finish with
+`[removed: token]`, and all the rules start again on what is left. Two details
+keep it certain:
+- The whole LINE goes, not only its long run, because rules read across spaces
+  (`-u 'a name:pass …'`, a two-word account name): what stands beside the run
+  cannot be judged without it. So the line's label and its time are lost too.
+- A line that ends with a label (`… token:`) takes the value on the line below
+  with it (`textLeft`); without its label nothing would say what that value is.
+  The line's last 1,000 characters are read for the label with each run of
+  blanks counted as one (the review's L1: `Authorization:`, 1,200 spaces and
+  `Basic` hid the label), and only the first 100 lines with writing on them
+  below it, since a value ends where its line ends.
+
+If the rules still cannot finish, no one line is to blame (a label, then
+hundreds of thousands of blank lines). The whole text is then replaced by
+`[removed: token]`. No pattern changed for this.
+
+Measured with the old and the new file compiled alone: all 80 short contract
+cases right in both; 60,000 generated texts of 3 to 14 pieces, line breaks
+among them, byte for byte the same; the first nine `longValueCases` all red
+before and green now, and the one for L1 red on the first version of this fix. Time, best of seven: a report of 6.9 million characters with
+secrets on each line 3.76 s before and 3.65 s now; 4.8 million with nothing to
+remove 3.01 and 2.97 s; one line of 100,000 characters 0.049 and 0.048 s. Only
+a text with such a line costs more: every line is tried again, about twice the
+time. Ten such lines at the top of 9.5 million characters took 41 s when all
+the text below was read for each (the review's L2), and take 7.9 s now.
+
+Rejected: a limit on a value's length in the pattern (`\S{1,n}`), which leaves
+the rest of the value in the text, and which nine patterns would need; writing
+the patterns so that they use no room, which cannot be done for the home-folder
+rules' groups and would have to be proved again for every later rule; and
+applying every rule line by line always, which loses a value written on the
+line below its label.
+
+**Two rules that read a run of blanks again from every place in it (#1141).**
+`basicAuthHeader` on `Authorization:` and `accountIdentifier` on `account id`
+grew with the square of the number of blanks after the label: 2,000 took 0.08
+s, 8,000 1.3 s, 16,000 5.5 s. The cause is `\s*[:=]?\s*`, where one run can be
+split anywhere. Written `\s*(?:[:=]\s*)?` it reads the same lines and has one
+way to do it; the account part of the three label rules' refusals had the same
+fault. 16,000 blanks now take 0.007 s. All 80 short cases, the 60,000 texts
+above and 60,000 more made of blanks, quotes and these labels come out byte for
+byte as before. Two `longValueCases` with a time limit, and two shapes in
+`testNoRuleTakesLongerThanLinearTime`, hold it.
+
+`ruleOrder.cases` has a third line, `password: teacher@school.example`: the
+pinned order says a password was removed, and an order with `emailAddress`
+moved before `labelledSecret` says an address was. Such an order passes every
+other case (measured again with these patterns), so it was caught by name
+only. And `SharedRulesContractTests
+.testProductCodeNeverPassesARuleOrderOfItsOwn` reads the product's source and
+fails when anything but `LogRedactor.redacting(_:)` passes an order, applies
+a rule or builds a list of rules.
 
 Beside the task records sits **one breadcrumb trail**, `activity.txt`: a line
 for each thing a teacher would recognise as something they did — the app
@@ -17823,9 +18062,10 @@ instructions (XcodeGen + Xcode), and the test suite are documented in
 
 A section's context menu carries **"Get Ready for the Start of the Year…"**
 (`StartOfYearWording.menuItem`), after Schedule/Cancel Deploy. It is not drawn
-on a course kept for reference, and it is left out while this app is
-deploying the course (#1014: a right-click menu hides what cannot be used and
-gives no reason; the menu bar dims it in its usual place). A running PREVIEW does not disable it: Go stops the
+on a course kept for reference, and it is left out while the course is being
+deployed, by this app or by another program (#1152), as anything a right-click
+menu cannot do now is (#1014: it hides what cannot be used and gives no reason;
+the menu bar dims it in its usual place). A running PREVIEW does not leave it out: Go stops the
 preview and starts it again. The rule itself, the plan code and the
 measurements are `documentation/10-local-ai-assistant.md` → "Getting a section
 ready for the start of the year"; the contract is `shared-rules.json` →
@@ -20706,6 +20946,18 @@ this is the app's half.
   Again, for this school year only, because it sends what is in the plans now;
   an earlier year's banner names Stop Sharing instead). The older copy's line
   and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
+- **Looking again (#1087, ruling 187)**: `PlanShareWatcher`, started by the
+  window for as long as it has its folder, looks at every address of the plans
+  with such a banner as the folder opens and three minutes after each round
+  (`PlanAddressLook`, `unitPlanning.share.lookAgain`). It asks and does nothing
+  else; once every address is seen closed for the main address's minute it takes
+  the banner away. It is native, not a run of `share_plan.py`, because that
+  would start the website builder every three minutes. The token is read only
+  when a name no longer exists, since that counts only while Cloudflare's own
+  service answers. `provedProtected`, written by `share_plan.py`, is what lets
+  it say the plans are protected. The course's sidebar row wears the section
+  row's warning symbol meanwhile (`courseRowMark`), and the share's sheet says
+  the banner's words instead of "Something went wrong" (`stillOpenSheet`).
 - **A password that cannot be used (#922)** is marked in the credential sheet
   as it is typed, with the reason, and Continue is greyed
   (`PlanPasswordCheck`, `credential.passwordCheck`). SwiftUI's secure field
@@ -20760,7 +21012,7 @@ this is the app's half.
   answer-key row only when a key sits in Shared): Cancel answers Return and
   Escape and goes back to the tables. The one-
   paragraph `crawlerWarning` and `answerKeysClause` are retired. Cancel at
-  the Stop Sharing alert writes nothing and runs nothing.
+  the Stop Sharing question writes nothing and runs nothing.
 - **Change Password** (#833, `changePasswordCases`) runs `--change-password
   --password-only`: the console asks for the new password, nothing is
   shared, and when the run printed `PLANTOIR_PLAN_PASSWORD_SAVED: … waiting`

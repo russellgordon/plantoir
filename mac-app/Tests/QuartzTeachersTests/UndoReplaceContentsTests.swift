@@ -593,7 +593,7 @@ final class UndoReplaceContentsTests: XCTestCase {
     func testTheZipsAreNamedWhileOnTheListAndLeftOutGoesAfter() throws {
         try makeTheStep(withLeftOut: true)
         let op: UndoOp = try XCTUnwrap(stepOp())
-        let named: Set<String> = UndoHeldByZip.zipsNamedOnTheList(journal(), root: root)
+        let named: Set<String> = try XCTUnwrap(UndoHeldByZip.zipsTheListMayNeed(root: root, journal: journal()))
         let leftOutZip: URL = root.appendingPathComponent(try XCTUnwrap(op.leftOut).zip)
         for zipURL in [root.appendingPathComponent(safetyArchiveRelative), root.appendingPathComponent(backupRelative), leftOutZip] {
             XCTAssertTrue(named.contains(zipURL.standardizedFileURL.path), zipURL.lastPathComponent)

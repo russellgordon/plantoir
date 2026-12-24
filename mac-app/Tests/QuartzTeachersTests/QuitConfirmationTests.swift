@@ -155,6 +155,9 @@ final class QuitConfirmationTests: XCTestCase {
             "stopClause": QuitConfirmation.stopClause,
             "deployMessage": QuitConfirmation.explanation(publishing: true),
             "question": QuitConfirmation.question(about: "{underWay}"),
+            "shareMessage": QuitConfirmation.shareMessage,
+            "severalThingsTitle": QuitConfirmation.severalThingsTitle,
+            "severalThingsMessage": QuitConfirmation.severalThingsMessage,
             "listSeparator": QuitConfirmation.listSeparator,
             "lastSeparator": QuitConfirmation.lastSeparator,
         ]
@@ -166,6 +169,14 @@ final class QuitConfirmationTests: XCTestCase {
             QuitConfirmation.trailLine(workUnderWay: "{underWay}", choice: .keepWorking)
                 .replacingOccurrences(of: "chose to keep working", with: "{answer}")
         )
+        let rows: [String: [String: String]] = try XCTUnwrap(words["rows"] as? [String: [String: String]])
+        XCTAssertEqual(rows.count, QuitConfirmation.Kind.allCases.count)
+        for kind in QuitConfirmation.Kind.allCases {
+            let row: [String: String] = try XCTUnwrap(rows["\(kind)"], "\(kind)")
+            XCTAssertEqual(row, [
+                "one": kind.rowLabels.one, "several": kind.rowLabels.several, "ifYouQuit": kind.rowValue,
+            ], "\(kind)")
+        }
         XCTAssertEqual(QuitConfirmation.joined(["A", "B", "C"]), "A, B and C")
         XCTAssertEqual(QuitConfirmation.joined(["A", "B"]), "A and B")
         for key in ["shareClause", "passwordClause", "stopClause"] {
@@ -186,7 +197,7 @@ final class QuitConfirmationTests: XCTestCase {
         let block: [String: Any] = try XCTUnwrap(section["whileUnitPlansAreShared"] as? [String: Any])
         XCTAssertNil(block["notSettledHere"], "Settled by Russell on 2026-11-13 (#863)")
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 14)
+        XCTAssertGreaterThanOrEqual(cases.count, 18)
 
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -234,6 +245,16 @@ final class QuitConfirmationTests: XCTestCase {
                 CourseActivity.beginCopy(folderPath: "/pretend", courseCode: "SCH3U")
             }
 
+            let settingUp: [String] = given["assistantsBeingSetUp"] as? [String] ?? []
+            for tool in settingUp {
+                SetUpsUnderWay.begin(tool)
+            }
+            defer {
+                for tool in settingUp {
+                    SetUpsUnderWay.end(tool)
+                }
+            }
+
             let underWay: String? = QuitConfirmation.workUnderWay()
             XCTAssertEqual(
                 QuitConfirmation.shouldAsk(reason: reason, workUnderWay: underWay),
@@ -244,8 +265,23 @@ final class QuitConfirmationTests: XCTestCase {
                 continue
             }
             let asked: String = try XCTUnwrap(underWay, name)
-            XCTAssertEqual(QuitConfirmation.question(about: asked), testCase["expectQuestion"] as? String, name)
-            XCTAssertEqual(QuitConfirmation.explanation(), testCase["expectMessage"] as? String, name)
+            var kinds: QuitConfirmation.Kinds = QuitConfirmation.Kinds.now()
+            XCTAssertEqual(kinds.phrase(), asked, name)
+            if given["sharesPastTakingBack"] == nil {
+                // What the alert itself is built from.
+                XCTAssertEqual(QuitConfirmation.title(about: asked), testCase["expectQuestion"] as? String, name)
+                XCTAssertEqual(QuitConfirmation.explanation(), testCase["expectMessage"] as? String, name)
+                XCTAssertEqual(QuitConfirmation.rows(), kinds.rows(), name)
+            } else {
+                kinds.aShareIsPastTakingBack = true
+                XCTAssertEqual(QuitConfirmation.question(about: asked), testCase["expectQuestion"] as? String, name)
+            }
+            XCTAssertEqual(kinds.message(), testCase["expectMessage"] as? String, name)
+            var rows: [[String]] = []
+            for row in kinds.rows() ?? [] {
+                rows.append([row.label, row.value])
+            }
+            XCTAssertEqual(rows, testCase["expectRows"] as? [[String]] ?? [], name)
             XCTAssertEqual(
                 QuitConfirmation.trailLine(workUnderWay: asked, choice: .keepWorking),
                 testCase["expectTrailKept"] as? String,
@@ -256,7 +292,7 @@ final class QuitConfirmationTests: XCTestCase {
                 testCase["expectTrailQuit"] as? String,
                 name
             )
-            if publishCount == 0 {
+            if publishCount == 0 && settingUp.isEmpty {
                 XCTAssertFalse(asked.contains("deploy"), "\(name): a plans run is never called a deploy")
             }
         }
@@ -315,7 +351,7 @@ final class QuitConfirmationTests: XCTestCase {
         ))
         XCTAssertEqual(buildingSeveral, "building 2 previews")
 
-        // A publish wins: it is the one whose loss reaches the class website.
+        // Both are named, the publish first (ruling 207).
         let both: String = try XCTUnwrap(QuitConfirmation.workUnderWay(
             publishes: [
                 CourseActivity.PublishRecord(folderPath: "/p", courseCode: "ADA1O", sectionNumber: 2)
@@ -325,7 +361,7 @@ final class QuitConfirmationTests: XCTestCase {
                 CourseActivity.PreviewBuildRecord(folderPath: "/p", courseCode: "ICS3U", sectionNumber: 1)
             ]
         ))
-        XCTAssertEqual(both, one)
+        XCTAssertEqual(both, "deploying Section 2 of ADA1O and building the preview of Section 1 of ICS3U")
 
         // A preview build never touches the class website, so it cannot
         // borrow the publish's sentence, which says the website is part way
@@ -360,7 +396,31 @@ final class QuitConfirmationTests: XCTestCase {
         XCTAssertEqual(QuitConfirmation.explanation(), QuitConfirmation.explanation(publishing: false))
 
         CourseActivity.beginPublish(folderPath: "/pretend", courseCode: "ADA1O", sectionNumber: 1)
+        XCTAssertEqual(QuitConfirmation.explanation(), QuitConfirmation.severalThingsMessage)
+
+        CourseActivity.reset()
+        CourseActivity.beginPublish(folderPath: "/pretend", courseCode: "ADA1O", sectionNumber: 1)
         XCTAssertEqual(QuitConfirmation.explanation(), QuitConfirmation.explanation(publishing: true))
+    }
+
+    /// Two things: the alert holds a row for each, all of it in view, and one
+    /// thing alone keeps the plain alert (ruling 207).
+    func testTheAlertHoldsARowForEachThing() throws {
+        CourseActivity.reset()
+        defer { CourseActivity.reset() }
+        CourseActivity.beginPublish(folderPath: "/pretend", courseCode: "ADA1O", sectionNumber: 1)
+        let one: NSAlert = AppDelegate.quitAlert(about: try XCTUnwrap(QuitConfirmation.workUnderWay()))
+        XCTAssertEqual(one.messageText, "Plantoir is still deploying Section 1 of ADA1O.")
+        XCTAssertNil(one.accessoryView)
+
+        CourseActivity.beginPreviewBuild(folderPath: "/pretend", courseCode: "ICS3U", sectionNumber: 1)
+        let two: NSAlert = AppDelegate.quitAlert(about: try XCTUnwrap(QuitConfirmation.workUnderWay()))
+        XCTAssertEqual(two.messageText, "Plantoir is still working.")
+        XCTAssertEqual(two.informativeText, "If you quit now:")
+        let rows: NSView = try XCTUnwrap(two.accessoryView)
+        XCTAssertEqual(rows.frame.width, 420, accuracy: 1)
+        XCTAssertGreaterThan(rows.frame.height, 50, "two rows and their margins")
+        XCTAssertEqual(rows.frame.size, rows.fittingSize)
     }
 
     /// Both answers reach the trail, and the line says which was chosen.

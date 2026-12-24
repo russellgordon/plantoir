@@ -10,7 +10,7 @@ namespace Plantoir.Tests;
 /// a refused click archives nothing (the <c>Archived</c> listing before and
 /// after); the whole course is archived first; the busy refusal is asked again
 /// after the archive; <c>section restored</c> is written only once the section
-/// is back; and the dialog that offers it has Restore Section N as its
+/// is back; and the dialog that offers it has Restore Section N first, no
 /// default, Restore Whole Course beside it and Cancel as its close button.
 /// </summary>
 [Collection(SharedActivityState.Name)]
@@ -156,25 +156,21 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
     // ---- the dialog, as the source builds it ---------------------------------
 
     /// <summary>
-    /// The offered dialog in <c>SidebarPane.xaml.cs</c>: the contract's title
-    /// and message, Restore Section N as the primary and DEFAULT button,
-    /// Restore Whole Course as the secondary, Cancel as the close button
-    /// (Escape), the folder guard after it, and the primary answer going to
-    /// the one-section restore. The UI test reads the same buttons rendered.
+    /// The offered dialog in <c>SidebarPane.xaml.cs</c>: made by the one
+    /// dialog with facts, which has no default button (R43-83); Primary is
+    /// Restore Section N, Secondary Restore Whole Course, anything else
+    /// nothing; the folder guard after it. <c>RestoreSectionDialogUiTests</c>
+    /// presses the same buttons in the real window.
     /// </summary>
     [Fact]
-    public void TheOfferedDialogDefaultsToRestoreSectionN()
+    public void TheOfferedDialogRestoresOnlyWhatItsButtonsSay()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         var block = Regex.Match(source, @"if \(offered is int section\)\s*\{(?<body>.*?)\r?\n        \}\r?\n", RegexOptions.Singleline);
         Assert.True(block.Success, "the offered dialog is not where the scan looks");
         string body = block.Groups["body"].Value;
-        Assert.Contains("Title = OneSectionRestoreWording.Title(item.CourseCode)", body);
-        Assert.Contains("Content = OneSectionRestoreWording.Message(section", body);
-        Assert.Contains("PrimaryButtonText = OneSectionRestoreWording.RestoreSectionButton(section)", body);
-        Assert.Contains("SecondaryButtonText = OneSectionRestoreWording.RestoreWholeCourseButton", body);
-        Assert.Contains("CloseButtonText = \"Cancel\"", body);
-        Assert.Contains("DefaultButton = ContentDialogButton.Primary", body);
+        Assert.Matches(@"FactsQuestionDialog\.Make\(\s*OneSectionRestoreWording\.Question\(item\.CourseCode, section,", body);
+        Assert.DoesNotContain("DefaultButton", body);
         // Only the two explicit buttons choose (review 2's MEDIUM): a question
         // that could not be shown answers null, which must restore nothing.
         Assert.Contains("RestoreChoice chosen = RestoreChoice.Nothing;", body);
@@ -205,7 +201,9 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         Assert.Equal(1, Regex.Matches(body, @"RestoreWholeCourse\(").Count);
         // The question is asked with every Restore… greyed, and ungreyed
         // whatever happens (a finally), before anything is restored.
-        Assert.Matches(@"if \(RestoreWaits\(item\.CourseCode\)\) return;\s*SetAskingWhichRestore\(true\);", body);
+        // Between the two, the backup is held against Plantoir's own
+        // removals until the restore has ended (#1063, #1145).
+        Assert.Matches(@"if \(RestoreWaits\(item\.CourseCode\)\) return;\s*(//[^\n]*\n\s*)*using IDisposable inUse = BackupHolds\.Hold\(item\.FilePath\);\s*SetAskingWhichRestore\(true\);", body);
         Assert.Matches(@"try\s*\{\s*\(choice, section, facts\) = await AskWhichRestore\(item\);\s*\}\s*finally\s*\{\s*SetAskingWhichRestore\(false\);\s*\}\s*//[^\n]*\n(\s*//[^\n]*\n)*\s*switch \(choice\)", body);
     }
 

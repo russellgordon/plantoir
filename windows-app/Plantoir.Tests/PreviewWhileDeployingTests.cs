@@ -129,6 +129,67 @@ public class PreviewWhileDeployingTests : IDisposable
         Assert.Equal("Cannot Preview Yet", Rule["sentences"]!["windowTitle"]!.ToString());
     }
 
+    /// <summary>
+    /// Another program's deploy greys Preview, with the help the contract gives
+    /// (<c>layers.button</c>, ruling 202, #1152); a preview already running
+    /// keeps its Stop, and a build alone keeps its own reason.
+    /// </summary>
+    [Fact]
+    public void AnotherProgramsDeployGreysPreviewAndSaysWhy()
+    {
+        Assert.Contains("\"" + CourseActivity.AvailableOnceDeployCompleted + "\"", Rule["layers"]!["button"]!.ToString());
+        SectionButtons.Look Preview(bool running, bool building, string? notReady, bool deploying) => SectionButtons.Preview(
+            running: running, busy: running, building: building, notReady: notReady, renamingAFolder: false, copying: false,
+            courseCode: "ICS4U", deployingElsewhere: deploying);
+
+        // A deploy holds a build too: the deploy is what is said.
+        foreach (bool building in new[] { true, false })
+            Assert.Equal(new SectionButtons.Look(false, CourseActivity.AvailableOnceDeployCompleted, CourseActivity.AvailableOnceDeployCompleted),
+                         Preview(running: false, building, notReady: null, deploying: true));
+        Assert.Equal(new SectionButtons.Look(false, SectionButtons.BuildingElsewhere("ICS4U"), ""), Preview(running: false, building: true, notReady: null, deploying: false));
+        Assert.Equal("not ready", Preview(running: false, building: true, notReady: "not ready", deploying: true).Tip);
+        Assert.Equal(new SectionButtons.Look(true, SectionButtons.StopPreviewHelp, ""), Preview(running: true, building: true, notReady: null, deploying: true));
+        Assert.Equal(new SectionButtons.Look(true, SectionButtons.PreviewOrdinaryHelp, ""), Preview(running: false, building: false, notReady: null, deploying: false));
+    }
+
+    /// <summary>This app's own deploy of ANOTHER section is not another program's, and leaves Preview live.</summary>
+    [Fact]
+    public void ThisAppsDeployOfAnotherSectionLeavesPreviewLive()
+    {
+        using var deploying = CourseActivity.BeginPublish(Folder, "ICS4U", 1);
+        Assert.True(CourseActivity.IsBeingDeployed(Folder, "ICS4U"));
+        Assert.False(CourseActivity.IsBeingDeployedElsewhere(Folder, "ICS4U"));
+    }
+
+    /// <summary>The page asks about another program's deploy as it draws, and draws again when one can have begun or ended.</summary>
+    [Fact]
+    public void ThePageFollowsAnotherProgramsDeploy()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        string view = File.ReadAllText(Path.Combine(app, "Views", "SectionDetailView.xaml.cs")).Replace("\r\n", "\n");
+        string MethodIn(string text, string signature)
+        {
+            int start = text.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, signature + " is gone");
+            return text[start..text.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        }
+        Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);", MethodIn(view, "    private void RefreshChrome("));
+        Assert.Contains("LeaseWatcher.Changed += OnLeasesChanged;", MethodIn(view, "    private void OnLoaded("));
+        Assert.Contains("LeaseWatcher.Changed -= OnLeasesChanged;", MethodIn(view, "    private void OnUnloaded("));
+        Assert.Contains("private void OnLeasesChanged() => _leasesRedraw.Ask();", view);
+        Assert.Contains("DrawWhatTheLeasesHold);", MethodIn(view, "    public SectionDetailView("));
+        string heard = MethodIn(view, "    private void DrawWhatTheLeasesHold(");
+        int drawn = heard.IndexOf("RefreshChrome();", StringComparison.Ordinal);
+        Assert.True(drawn >= 0 && heard.IndexOf("_window.ApplyMenuEnablement();", StringComparison.Ordinal) > drawn, "the menu is not set after the buttons it reads: " + heard);
+
+        string window = File.ReadAllText(Path.Combine(app, "MainWindow.xaml.cs"));
+        Assert.Contains("LeaseWatcher.Changed += ActivityChanged;", window);
+        Assert.Contains("LeaseWatcher.Changed -= ActivityChanged;", window);
+        Assert.Contains("if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)) WatchTheLeases();", window);
+        Assert.Contains("_leaseWatch?.Dispose();", window);
+        Assert.Contains("LeaseWatcher.LookAgain();", window);
+    }
+
     [Fact]
     public void ThePanelLiftsTheLaunchersFirstLine()
     {

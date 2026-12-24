@@ -1449,6 +1449,16 @@ nonisolated enum AssistWording {
         return "\(unitWord) \(unit) is already hidden."
     }
 
+    // MARK: - The club's word, in the model's instructions
+
+    /// The last line of the in-app assistant's instructions in a club, and
+    /// only there (#1041). Read by the model, never by a teacher. The tools
+    /// and what they answer keep saying "class" (#267), so it speaks only of
+    /// what the model writes.
+    static let instructionsSayMeeting: String =
+        "In this course a class is called a meeting. When you write to the teacher, say \"meeting\" "
+        + "and \"meetings\", never \"class\" or \"classes\"."
+
     // MARK: - What publishing means here
 
     /// The two acts, in a teacher's words, said once.
@@ -2705,16 +2715,6 @@ nonisolated enum AssistWording {
         return "Roll over \(course) Section \(section)"
     }
 
-    static func menuRollOverIntro(noun: ClassNoun = .class) -> String {
-        return "Rolling over puts this section's \(noun.plural) onto the \(noun.singular) dates on file, "
-             + "and sets aside the old record of which pages students could reach."
-    }
-
-    /// The dates the rollover will use, first to last.
-    static func menuRollOverDates(first: String, last: String, noun: ClassNoun = .class) -> String {
-        return "The dates on file for this section's \(noun.plural): \(first) to \(last)."
-    }
-
     /// The last date on file is before today: probably last year's. It
     /// names the item as the menu bar has it, Meetings ▸ Meeting Dates… in
     /// a club (#1027), as `menuNeedsClassDatesFirst` does.
@@ -2781,11 +2781,6 @@ nonisolated enum AssistWording {
         return "Links to the new website use another domain, which you set up in \(service)."
     }
 
-    /// One domain's line in the list of what will change: the step's own words.
-    static func rollOverDomainPlan(domain: String, choice: String, line: String) -> String {
-        return "\(domain): \(choice). \(line)"
-    }
-
     /// An assistant never guesses what happens to a custom domain: how it
     /// would ask is not ruled, so it names the menu.
     static func rollOverDomainNeedsTheMenu(noun: ClassNoun = .class) -> String {
@@ -2822,16 +2817,6 @@ nonisolated enum AssistWording {
         "This section deploys to a folder, so there is no website address to keep or replace."
 
     static let menuRollOverButton: String = "Roll Over"
-
-    /// The plan, for "same" (the plan review's amendment 14): the card the
-    /// window shows says nothing about the website on that answer.
-    static let menuRollOverPlanKeepsTheWebsite: String =
-        "It would keep deploying this section to the old website."
-
-    /// The plan, for either answer: what `PublishedPagesRecord.release` sets aside.
-    static let menuRollOverPlanSetsTheRecordAside: String =
-        "It would also set aside the old record of which pages students could reach, and the "
-        + "answers given about them, so the section starts afresh."
 
     /// `rolloverCouldNotTell` in the menu's voice, for Classes ▸ Roll
     /// Over… (Russell's ruling of 2026-12-12, round 2, "Without the

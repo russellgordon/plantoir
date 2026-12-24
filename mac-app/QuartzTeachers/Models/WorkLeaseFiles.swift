@@ -398,21 +398,133 @@ nonisolated enum WorkLeaseFiles {
         return held
     }
 
+    /// What other programs may still need of this folder's backups (#1063).
+    struct NeededByOthers: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// The backups their held-backup records name.
+        var backupPaths: Set<String> = []
+
+        /// The courses they hold a `build` lease on, lower case: one may be
+        /// being put back from a backup.
+        var courses: Set<String> = []
+
+        /// When the first of their open assistant sessions began, to the
+        /// second: a backup stamped since may be that session's, recorded
+        /// yet or not.
+        var earliestSession: Date?
+    }
+
+    /// What other programs may still need, or nil when it cannot be told:
+    /// something of theirs is there and does not read. Stricter than
+    /// `backupsHeldByOtherSessions`, which lets go of what does not read,
+    /// because this one is asked before Plantoir removes a backup by itself.
+    static func whatOtherProgramsMayNeed(
+        coursesDirectory: URL,
+        ownPID: Int32 = getpid(),
+        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive
+    ) -> NeededByOthers? {
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectory)
+        let names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        } catch {
+            return FileManager.default.fileExists(atPath: directory.path) ? nil : NeededByOthers()
+        }
+        var needed: NeededByOthers = NeededByOthers()
+        for name in names {
+            let recordPID: Int32? = WorkLeaseFiles.pidOfHeldBackupRecord(named: name)
+            let lease: (course: String, kind: String, pid: Int32)? = WorkLeaseFiles.parse(fileName: name)
+            let kind: String = lease?.kind.lowercased() ?? ""
+            guard let pid = recordPID ?? lease?.pid, pid != ownPID else {
+                continue
+            }
+            if recordPID == nil && kind != assistKind && kind != buildKind {
+                continue
+            }
+            if !aProcessHasTheNumber(pid) {
+                continue
+            }
+            let url: URL = directory.appendingPathComponent(name)
+            guard let data = try? Data(contentsOf: url) else {
+                if FileManager.default.fileExists(atPath: url.path) {
+                    return nil
+                }
+                continue
+            }
+            let text: String = String(decoding: data, as: UTF8.self)
+            if recordPID != nil {
+                let path: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if path.isEmpty {
+                    return nil
+                }
+                needed.backupPaths.insert(path)
+                continue
+            }
+            let facts: (name: String?, start: String?) = ProcessLiveness.recordedFacts(inLeaseText: text)
+            guard let lease, let judgedName = ProcessLiveness.nameToCompare(recorded: facts.name, kind: lease.kind) else {
+                return nil
+            }
+            if !ownerIsAlive(pid, judgedName, facts.start) {
+                continue
+            }
+            if kind == buildKind {
+                needed.courses.insert(lease.course.lowercased())
+                continue
+            }
+            guard let began = WorkLeaseFiles.momentToTheSecond(WorkLeaseFiles.momentLine(in: text)) else {
+                return nil
+            }
+            needed.earliestSession = min(needed.earliestSession ?? began, began)
+        }
+        return needed
+    }
+
+    /// Whether any process has this number now. A number handed on to
+    /// another program only keeps a backup longer.
+    private static func aProcessHasTheNumber(_ pid: Int32) -> Bool {
+        return kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    /// A lease's moment, in UTC, without its fraction of a second, or nil.
+    static func momentToTheSecond(_ text: String?) -> Date? {
+        guard let text, text.hasSuffix("Z") else {
+            return nil
+        }
+        let formatter: DateFormatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return formatter.date(from: String(text.prefix(19)))
+    }
+
+    /// Whether a lease's holder was started by this process, directly or
+    /// through another process it started (`ProcessLiveness.descends`).
+    static func isStarted(_ holder: Int32, by owner: Int32) -> Bool {
+        return ProcessLiveness.descends(holder, from: owner)
+    }
+
     /// The leases OTHER live processes hold on a course.
     ///
     /// This process's own are left out — a process is never in its own way;
     /// the in-process rules (`CourseActivity`, `PreviewLeases`) decide that —
-    /// and so is any lease whose owner `ProcessLiveness` says is gone.
+    /// and so are those of the launchers it started (#962), and any lease
+    /// whose owner `ProcessLiveness` says is gone. A launcher left running by
+    /// a Plantoir that was ended is nobody's child, so its leases count.
     /// Unreadable files and names that are not leases are ignored.
     static func heldElsewhere(
         courseCode: String,
         coursesDirectory: URL,
         ownPID: Int32 = getpid(),
-        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive
+        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive,
+        isStartedBy: (Int32, Int32) -> Bool = WorkLeaseFiles.isStarted(_:by:)
     ) -> [Holding] {
         var holdings: [Holding] = []
         let held: [(course: String, holding: Holding)] = WorkLeaseFiles.everyLeaseHeldElsewhere(
-            coursesDirectory: coursesDirectory, ownPID: ownPID, ownerIsAlive: ownerIsAlive
+            coursesDirectory: coursesDirectory, ownPID: ownPID, ownerIsAlive: ownerIsAlive,
+            isStartedBy: isStartedBy
         )
         for entry in held where entry.course.lowercased() == courseCode.lowercased() {
             holdings.append(entry.holding)
@@ -426,7 +538,8 @@ nonisolated enum WorkLeaseFiles {
     static func everyLeaseHeldElsewhere(
         coursesDirectory: URL,
         ownPID: Int32 = getpid(),
-        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive
+        ownerIsAlive: (Int32, String?, String?) -> Bool = ProcessLiveness.ownerIsAlive,
+        isStartedBy: (Int32, Int32) -> Bool = WorkLeaseFiles.isStarted(_:by:)
     ) -> [(course: String, holding: Holding)] {
         var held: [(course: String, holding: Holding)] = []
         let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectory)
@@ -459,6 +572,12 @@ nonisolated enum WorkLeaseFiles {
                 continue
             }
             if !ownerIsAlive(parsed.pid, judgedName, facts.start) {
+                continue
+            }
+            // The launcher this process started (#962): deploy.sh takes a
+            // build and a publish lease of its own whoever starts it, and
+            // this process already holds both for the same deploy.
+            if isStartedBy(parsed.pid, ownPID) {
                 continue
             }
             held.append((
@@ -553,6 +672,19 @@ nonisolated enum WorkLeaseFiles {
                 continue
             }
             if holding.entry(forSection: section) != nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether one of these leases is a deploy that holds the section, or
+    /// any section when `section` is nil (#1152). Unlike `aDeployHolds`,
+    /// which chooses a sentence, a lease that names no sections counts for
+    /// every section, because it refuses work on every one.
+    static func aDeployIsRunning(among holdings: [Holding], section: Int?) -> Bool {
+        for holding in holdings {
+            if holding.kind.lowercased() == WorkLeaseFiles.publishKind && holding.holds(section: section) {
                 return true
             }
         }

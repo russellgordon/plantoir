@@ -697,7 +697,7 @@ Report 'savedDestinations.sentences' 'unknownKind' ($sampleKind -ceq ([string]$d
 # and that a saved token is kept when its check hears nothing (#705). A COPY
 # of deploy.ps1 (it runs from its own folder), the real runtime only for its
 # Python (PLANTOIR_RUNTIME, read only), LOCALAPPDATA pointed into the scratch
-# folder so the builds root is the scratch folder's, a stand-in preview.bat
+# folder so the builds root is the scratch folder's, a stand-in preview.ps1
 # that says it was asked (and whether a deploy token reached it) and exits
 # with PREVIEW_STUB_EXIT, and a stand-in scripts\toolchain_paths.py whose
 # answer is STAMP_STUB (STAMP_STUB_COUNTER: the first ask answers it, every
@@ -756,7 +756,12 @@ function Get-SavedTokenAnswer([string]$Service, [string]$Token) { if ($env:TOKEN
         $env:TOKEN_CHECK_STUB_URL = 'http://127.0.0.1:9/'
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $work 'scripts'), (Join-Path $work 'courses\ICS3U')
         # It says whether a deploy token reached the build (#799, M3): never.
-        [IO.File]::WriteAllText((Join-Path $work 'preview.bat'), "@echo off`r`necho PREVIEW-WAS-ASKED %*`r`necho TOKEN-IN-BUILD=[%NETLIFY_AUTH_TOKEN%%CLOUDFLARE_API_TOKEN%]`r`nif not `"%PREVIEW_STUB_WRITES%`"==`"`" (echo ^<html^>rebuilt^</html^>> `"%PREVIEW_STUB_WRITES%`")`r`nexit /b %PREVIEW_STUB_EXIT%`r`n")
+        [IO.File]::WriteAllText((Join-Path $work 'preview.ps1'), @'
+Write-Host ('PREVIEW-WAS-ASKED ' + ($args -join ' '))
+Write-Host ('TOKEN-IN-BUILD=[' + $env:NETLIFY_AUTH_TOKEN + $env:CLOUDFLARE_API_TOKEN + ']')
+if ($env:PREVIEW_STUB_WRITES) { [IO.File]::WriteAllText($env:PREVIEW_STUB_WRITES, '<html>rebuilt</html>') }
+exit [int]$env:PREVIEW_STUB_EXIT
+'@)
         [IO.File]::WriteAllText((Join-Path $work 'scripts\toolchain_paths.py'), @'
 import os
 what = os.environ.get('STAMP_STUB', '')

@@ -75,6 +75,16 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// card are exactly what they were.
     let planTable: AssistPlanTable?
 
+    /// A re-date's plan as rows, for the menu's sheet (#1118).
+    let reDateTable: ReDateTable?
+
+    /// What a rollover from the menu changes besides the dates, one row each
+    /// (#957).
+    let otherChanges: [FactsQuestionRow]
+
+    /// The record that stopped a rollover, with nothing changed (#958).
+    let rollOverStoppedAt: RollOverLastStep.Record?
+
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
     /// (#1033). The assistant's window says the summary either way.
@@ -89,6 +99,9 @@ struct AssistToolOutcome: Sendable, Equatable {
          teacherDetail: String? = nil,
          isPlan: Bool = false,
          planTable: AssistPlanTable? = nil,
+         reDateTable: ReDateTable? = nil,
+         otherChanges: [FactsQuestionRow] = [],
+         rollOverStoppedAt: RollOverLastStep.Record? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail
@@ -97,6 +110,9 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.teacherDetail = teacherDetail
         self.isPlan = isPlan
         self.planTable = planTable
+        self.reDateTable = reDateTable
+        self.otherChanges = otherChanges
+        self.rollOverStoppedAt = rollOverStoppedAt
         self.isShownInTheWindow = isShownInTheWindow
     }
 
@@ -132,14 +148,18 @@ struct AssistToolOutcome: Sendable, Equatable {
     static func planned(_ summary: String,
                         plan: String,
                         card: String? = nil,
-                        table: AssistPlanTable? = nil) -> AssistToolOutcome {
+                        table: AssistPlanTable? = nil,
+                        reDateTable: ReDateTable? = nil,
+                        otherChanges: [FactsQuestionRow] = []) -> AssistToolOutcome {
         return AssistToolOutcome(
             summary: summary,
             detail: plan + "\n\n" + AssistToolOutcome.askBeforeGoingAhead,
             shouldContinue: true,
             forTheCard: card ?? plan,
             isPlan: true,
-            planTable: table
+            planTable: table,
+            reDateTable: reDateTable,
+            otherChanges: otherChanges
         )
     }
 

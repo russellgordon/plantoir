@@ -106,11 +106,12 @@ public static class FormBuilders
         var text = new TextBlock { Text = label, FontSize = 13 };
         panel.Children.Add(text);
         panel.Children.Add(control);
-        if (control is Control)
+        // A box that can be refused is named itself, not what it is drawn in (#1154).
+        if (((control as RefusedEntry)?.Box ?? control as Control) is { } named)
         {
-            AutomationProperties.SetLabeledBy(control, text);
-            if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))
-                AutomationProperties.SetName(control, label);
+            AutomationProperties.SetLabeledBy(named, text);
+            if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(named)))
+                AutomationProperties.SetName(named, label);
         }
         return panel;
     }

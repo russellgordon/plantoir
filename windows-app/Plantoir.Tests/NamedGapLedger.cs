@@ -184,6 +184,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.codeUniqueWithinAGroup.cases</c>, by case <c>name</c> (<c>ReferenceCourseTests.ACodeIsUniqueWithinOneSchoolYearGroup</c>).</summary>
     internal const string ShelfCodeCases = "shared-rules.json → referenceCourses.codeUniqueWithinAGroup.cases";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.copyNumber.givenCases</c>, by case <c>name</c> (<c>ReferenceCopyNumberTests.EveryGivenCaseHolds</c>).</summary>
+    internal const string CopyNumberGivenCases = "shared-rules.json → referenceCourses.copyNumber.givenCases";
+
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.groups.arrivals.cases</c>, by door: a door that lands a course and is not here yet, or does not write its placement (<c>ReferenceShelfTests.EveryDoorALandingCourseComesThroughWritesItsPlacement</c>).</summary>
     internal const string ShelfArrivalDoors = "shared-rules.json → referenceCourses.groups.arrivals.cases";
 
@@ -213,6 +216,9 @@ internal static class NamedGapLedger
 
     /// <summary><c>shared-rules.json</c> → <c>specialNames.platformWording.machine.usedIn</c>, by entry (<c>MachineWordContractTests.EverySentenceTheContractWritesWithTheMachineIsSaidFilled</c>).</summary>
     internal const string MachineWordUsedIn = "shared-rules.json → specialNames.platformWording.machine.usedIn";
+
+    /// <summary>Every list of a question's facts in <c>contracts/</c> (a key ending in <c>uestionRows</c>), by file and path (<c>QuestionRowsContractTests.EveryListOfFactsIsAskedHereOrHeldByName</c>).</summary>
+    internal const string QuestionRowLists = "contracts/*.json → every questionRows";
 
     /// <summary><c>app-rules.json</c> → <c>outsideAgents.planAUnit.buttons</c>, by <c>assistant</c> (<c>PlanAUnitTests.TheWordsAreTheContracts</c>).</summary>
     internal const string PlanAUnitButtons = "app-rules.json → outsideAgents.planAUnit.buttons";
@@ -263,17 +269,23 @@ internal static class NamedGapLedger
     /// </summary>
     internal const string LauncherRunnerRows = "windows-app/test_launcher_rules.ps1 → Report rows";
 
-    // Wired in by #868's held-by-name piece (2026-11-13, after the mac's
-    // #835 part 3, #855, #839 and #902 merged).
+    /// <summary>
+    /// <c>shared-rules.json</c> → <c>quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows</c>,
+    /// by kind: a kind of work the quit question can name and this app never
+    /// records, because it cannot do it yet. "Recorded here" is read off the
+    /// source, where <c>QuitConfirmation.UnderWay</c> is filled
+    /// (<c>QuitConfirmationTests.EveryKindThisAppCanDoIsHandedToTheQuestion</c>).
+    /// </summary>
+    internal const string QuitKindsNotRecordedHere = "shared-rules.json → quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows (kinds of work this app does not record yet)";
 
     /// <summary>
-    /// <c>shared-rules.json</c> → <c>quittingWhileWorkIsUnderWay.cases</c>, by case
-    /// <c>name</c>: a case naming <c>assistantsBeingSetUp</c>, which this app
-    /// cannot have yet (<c>QuitConfirmationTests.EveryQuitCaseIsDecidedAsTheContractSays</c>).
-    /// A held case must name a set-up and must still be decided DIFFERENTLY
-    /// here; every other case is asserted exactly.
+    /// The rules of a share that is stopped, watched or still open (#992,
+    /// #1087), by block: <c>unitPlanning.share.…</c> in shared-rules.json, and
+    /// <c>deployArguments.planPutBackCases</c> in app-rules.json. "Built here"
+    /// is a test of this suite reading the block
+    /// (<c>StoppedSharesOwedTests.EveryRuleOfAStoppedShareIsReadHereOrOwed</c>).
     /// </summary>
-    internal const string QuitCases = "shared-rules.json → quittingWhileWorkIsUnderWay.cases";
+    internal const string StoppedShareRules = "shared-rules.json → unitPlanning.share and app-rules.json → deployArguments (a share stopped, watched or still open)";
 
     // Wired in by the fourth hold of the night (2026-11-14, branch
     // issue/hold4-after-the-macs-fourteen, after the mac's fourteen pieces
@@ -350,6 +362,7 @@ internal static class NamedGapLedger
     /// A held case must still be decided opposite to <c>expect</c>, and the
     /// number met must equal the entries; every other case is decided exactly.
     /// </summary>
+    internal const string DeployHeldElsewhereCases = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases";
     internal const string LeaseLivenessCases = "shared-rules.json → workLeases.liveness.cases";
 
     /// <summary>
@@ -519,6 +532,14 @@ internal static class NamedGapLedger
             // hook, for the next item the contract renames.
         };
 
+    /// <summary>
+    /// <c>shared-rules.json</c> → <c>savingSettings.refusedEntry.boxes</c>, by
+    /// box: one on a screen this app does not have yet, or that another line of
+    /// work brings (<c>RefusedEntryTests.EveryBoxTheContractNamesWearsTheOneMark</c>).
+    /// The screen's own arrival is watched there: a held box must still be missing.
+    /// </summary>
+    internal const string BoxesThatRefuse = "shared-rules.json → savingSettings.refusedEntry.boxes";
+
     // The milestones, spelled EXACTLY as their GitHub titles. NamedGapLedgerTests
     // parses each entry's milestone as a version and requires it to be LATER
     // than the last Windows release (and, at a signed cut, than
@@ -576,11 +597,8 @@ internal static class NamedGapLedger
     private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
-    private const string Reason823 = "importing a backup or archive zip for reference is #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
-    private const string Reason827 = "what a teacher sees of the groups on the reference shelf (#827) is not built here yet; the file, its rules and its Undo steps are (ReferenceShelf, ReferenceShelfStore)";
-    private const string Reason827Doors = "this door does not write a course's place on the reference shelf here yet (#827): the wizard's joins when #823's landing goes through ReferenceShelfStore.LandAsOneStep, and a backup restored where its course is gone keeps a placement left behind";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -593,11 +611,8 @@ internal static class NamedGapLedger
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
-    private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
     private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
     private const string Reason936 = "PhET simulations and the kept-downloads folder (the mac's #674) are #936's piece of v2.0.0; until it lands Windows reads no PLANTOIR_DOWNLOADED: line, explains no stop for a simulation (the raw output is shown) and has no Science simulation row on the Problems tab";
-    // The same hold, after the mac's stack 13 (956defd43, #800, #829, #897 piece B, #904).
-    private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
@@ -636,11 +651,11 @@ internal static class NamedGapLedger
 
     private static readonly Entry[] Entries = new IEnumerable<Entry>[]
     {
+        Owed(BoxesThatRefuse, 921, V200, "Tokens are not checked before they are saved yet, so no box refuses one; the box comes with that check.",
+             "Pasting a token, and the other answers that sheet asks for"),
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        Owed(ActivityTrailEvents, 823, V200, Reason823,
-             "zip could not be read for reference"),
         Owed(ActivityTrailEvents, 826, V200, Reason826,
              "reference course replaced", "reference course could not be replaced", "unfinished replace of a reference course put right"),
         Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
@@ -667,7 +682,12 @@ internal static class NamedGapLedger
         Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
         Owed(DeployLauncherExtras, 824, V200, Reason824,
              "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
-             "--password-only", "--include-answer-keys", "--stop-sharing", "--year"),
+             "--password-only", "--include-answer-keys", "--stop-sharing", "--year", "--put-back"),
+        // #992 and #1087 (2026-12-23): what windows-app/notes/992-1087-share-puts-back.md owes.
+        Owed(StoppedShareRules, 824, V200, Reason824,
+             "stopPutsBack", "interruptionCases", "barCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet",
+             "planPutBackCases"),
+        Owed(QuitKindsNotRecordedHere, 824, V200, Reason824, "shares", "passwordChanges", "stops"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen
@@ -676,18 +696,12 @@ internal static class NamedGapLedger
         // "later" trail line all landed with 828a (2026-11-13).
 
         // ---- step 0: the reference shelf (#823, #827)
-        Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
-        Owed(ShelfArrivalDoors, 827, V200, Reason827Doors,
-             "the New Course wizard, a made group chosen", "the New Course wizard, Its school year", "Restore from Backup, its course gone"),
         Owed(ShelfArrivalDoors, 826, V200, Reason826,
              "the New Course wizard replacing a course", "Import Courses for Reference... replacing a course",
              "Keep a Copy for Reference... replacing a course"),
         // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
         // sentence; Windows has no Replace It… yet.
         Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
-        Owed(ImportWording, 823, V200, Reason823,
-             "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
-             "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),
 
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,
@@ -696,7 +710,11 @@ internal static class NamedGapLedger
         // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
         // and is said filled when that piece adds it.
         Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation"),
+             "app-rules.json:credentialRequests.requests[7].explanation",
+             "shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"),
+        // #1002 f: the facts of two questions this app has no screen for yet.
+        Owed(QuestionRowLists, 824, V200, Reason824, "shared-rules.json:unitPlanning.share.stopSharing.questionRows"),
+        Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
         // Copilot, and the busy sentences naming the assistant) and #850
@@ -723,13 +741,13 @@ internal static class NamedGapLedger
              "outside assistant set-up opened", "outside assistant set-up record set aside", "outside assistant set-up started",
              "outside assistant set up", "outside assistant could not be set up", "outside assistant set-up settled",
              "outside assistant sign-in opened", "outside assistant sign-in checked", "outside assistant removed"),
-        Owed(QuitCases, 903, V200, Reason903, "an outside assistant is being set up"),
+        Owed(QuitKindsNotRecordedHere, 903, V200, Reason903, "setUps"),
         // #990's Windows half (2026-11-19): the dimmed button's help text.
         Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
-        // brought at cadd8eb11. #891's two wizard tests were made to read the
-        // contract without the switch (test code only, #920 item 3); the
+        // brought at cadd8eb11 (#920's three sample-name sheets are said here
+        // since its Windows half: none is held); the
         // redactor's 24 cases are NOT held: a credential shape that leaks is
         // a defect (#941), never a gap.
         Owed(ActivityTrailEvents, 921, V200, Reason921,
@@ -858,7 +876,6 @@ internal static class NamedGapLedger
              "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
         Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
-        Owed(CredentialRequestsSaidDifferently, 920, V200, Reason920, "teacherSurname", "siteName", "siteNameConflict"),
         Owed(FailureExplanationCases, 936, V200, Reason936,
              "#674 keptDownloads.stop, notReady (phetFences.stop.passFails)",
              "#674 keptDownloads.stop, one simulation, offline",
@@ -870,8 +887,8 @@ internal static class NamedGapLedger
              "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         Owed(SectionProblemKinds, 936, V200, Reason936, "phetSimulationsNotReady"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
-        Owed(LeaseLivenessCases, 956, V200, Reason829,
-             "#829: a deploy typed in Terminal - bash, its start in whole seconds - is alive while that bash runs"),
+        Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,
+             "another program deploys a SIBLING section, and its leases say so", "another program previews a sibling section"),
         // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.
         Owed(ActivityTrailEvents, 901, V200, Reason901, "site leaves off files no published page uses"),
         Owed(FailureExplanationCases, 901, V200, Reason901,

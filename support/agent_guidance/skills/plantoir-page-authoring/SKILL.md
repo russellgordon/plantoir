@@ -568,7 +568,8 @@ gets every file in it; the sidebar never lists it. Then:
 
 - `![[name.png]]` shows the picture; `|300` sets its width in pixels.
 - **Describe what a picture shows** for students who cannot see it: the
-  `![description](Media/name.png)` form carries a description.
+  `![description](Media/name.png)` form carries a description, and
+  `![description|300](Media/name.png)` a description and a width.
 - `![[name.pdf]]` shows the PDF in a frame on the page; `[[name.pdf|words]]`
   is a link to it. A worksheet to print is the printing skill's.
 - File names: letters, digits, spaces and hyphens. Never point at a picture

@@ -374,10 +374,27 @@ final class TypedValuesResolveTests: XCTestCase {
         XCTAssertNil(textField(holding: "Intro to Comp Sci", in: window), "Plantoir typed a name in")
     }
 
-    /// The real domain field: what cannot be an address stays while it is
-    /// typed, with nothing said, and the last good one is back on Return and
-    /// on leaving the field. Nothing is written.
-    func testTheRealDomainFieldGoesBackWithNothingSaid() async throws {
+    func testWhenTheDomainBoxIsMarked() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try domainRule()["markedCases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for one in cases {
+            let typed: String = try XCTUnwrap(one["typed"] as? String)
+            XCTAssertEqual(
+                CourseConfiguration.customDomainIsMarked(
+                    typed: typed, editHasEnded: try XCTUnwrap(one["editHasEnded"] as? Bool)
+                ),
+                try XCTUnwrap(one["marked"] as? Bool), typed
+            )
+        }
+        let wording: [String: Any] = try XCTUnwrap(try contract("shared-rules.json")["courseSettingsWording"] as? [String: Any])
+        XCTAssertEqual(CourseSettingsWording.customDomainNotPossible, wording["customDomainNotPossible"] as? String)
+    }
+
+    /// The real domain field: what cannot be an address stays in the box,
+    /// marked on Return and on leaving it, while the setting has the last
+    /// good one and nothing is written. Corrected, the mark goes and it is
+    /// one step.
+    func testTheRealDomainFieldKeepsWhatWasTypedMarked() async throws {
         let course: Course = try makeCourse(with: [
             "deploy_target": "netlify",
             "custom_domains": ["sections": ["section1": ["netlify": "ics3u.school.ca"]]],
@@ -388,35 +405,45 @@ final class TypedValuesResolveTests: XCTestCase {
             window.close()
         }
         let autosave: SettingsAutosave = session.autosave(for: course)
+        var inTheBox: String = "ics3u.school.ca"
         for pressesReturn in [true, false] {
+            let typed: String = pressesReturn ? "ics3u" : "ics3v"
             let editor: NSTextView = try await type(
-                "ics3u", over: "ics3u.school.ca", key: "custom_domains", in: window, autosave: autosave
+                typed, over: inTheBox, key: "custom_domains", in: window, autosave: autosave
             )
+            inTheBox = typed
             try await wait("the form has it", until: {
-                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u"
+                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == typed
             })
-            let said: String = AccessibilityTree(ofWindowTitled: window.accessibilityTitle() ?? "").described()
-            XCTAssertTrue(said.contains("customDomainField-section1-netlify"), "the premise: the field is in what is read")
-            XCTAssertFalse(said.contains("look like a domain"), "nothing is said while typing")
             if pressesReturn {
+                XCTAssertFalse(isMarked(in: window), "marked while typing")
                 editor.insertNewline(nil)
-            } else {
-                window.makeFirstResponder(nil)
             }
-            try await wait("the last good one is back", until: {
-                return textField(holding: "ics3u.school.ca", in: window) != nil
-                    && course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u.school.ca"
-            })
             window.makeFirstResponder(nil)
+            try await wait("the setting has the last good one", until: {
+                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u.school.ca"
+            })
+            try await wait("the box is marked", until: { return isMarked(in: window) })
+            XCTAssertNotNil(textField(holding: typed, in: window), "what was typed is gone")
             await autosave.untilEverythingIsWritten()
             XCTAssertEqual(try stepCount(), 0)
         }
+        _ = try await type("cs.school.ca", over: inTheBox, key: "custom_domains", in: window, autosave: autosave)
+        try await wait("the mark goes", until: { return !isMarked(in: window) })
+        window.makeFirstResponder(nil)
+        try await wait("the file has it", until: { return try stepCount() == 1 })
+        XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "cs.school.ca")
+    }
+
+    /// Whether the domain box says what is wrong.
+    func isMarked(in window: NSWindow) -> Bool {
+        return AccessibilityTree(ofWindowTitled: window.accessibilityTitle() ?? "").described().contains(CourseSettingsWording.customDomainNotPossible)
     }
 
     /// A domain that cannot be an address, saved by a released version: the
     /// real field shows it and opening the page, or going through the field,
-    /// writes nothing. Something impossible typed over it leaves the field
-    /// empty, never with the stored one back.
+    /// writes nothing. Something impossible typed over it leaves the
+    /// setting empty, never with the stored one back.
     func testAStoredImpossibleDomainIsNeverTheLastGoodOne() async throws {
         let course: Course = try makeCourse(with: [
             "deploy_target": "netlify",
@@ -447,9 +474,7 @@ final class TypedValuesResolveTests: XCTestCase {
         try await wait("the field was left", until: { return autosave.keysBeingTyped.isEmpty })
         await autosave.untilEverythingIsWritten()
         XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "")
-        try await wait("the field is empty", until: {
-            return textField(holding: "my site", in: window) == nil && textField(holding: "ics3u", in: window) == nil
-        })
+        XCTAssertNotNil(textField(holding: "my site", in: window), "what was typed is gone")
         XCTAssertEqual(try stepCount(), 1)
     }
 }

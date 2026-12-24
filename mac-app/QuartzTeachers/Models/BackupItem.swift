@@ -145,6 +145,18 @@ nonisolated enum BackupOccasion: Hashable, Sendable {
         }
     }
 
+    /// Whether Plantoir saved the copy on its own, rather than the teacher
+    /// pressing Back Up. Only such a copy makes room for itself under the
+    /// limit on what backups use (#1063).
+    var isPlantoirsOwn: Bool {
+        switch self {
+        case .teacherPressedBackUp:
+            return false
+        case .beforeAnAction, .assistant, .menu:
+            return true
+        }
+    }
+
     /// Whether the copy keeps each Media file once, in the working folder's
     /// shared store (#785, Russell's ruling 2026-11-13): every copy Plantoir
     /// saves on its own does; a Back Up the teacher pressed is a whole zip
@@ -230,28 +242,34 @@ struct BackupItem: Identifiable, Hashable {
         return "Backed up \(whenDescription) · \(maker.description(noun: noun))"
     }
 
-    /// A different mark for the assistant's own, so the two kinds can be
-    /// told apart down a list without reading a word.
-    /// What happens to this copy over time, which differs by who made it.
-    ///
-    /// Said per item rather than once for the list, because the two answers
-    /// are genuinely different and a teacher deciding whether to keep their
-    /// own copy needs THEIR answer, not the assistant's.
-    ///
-    /// `noun` is what the course calls its class pages: in a club the menus
-    /// are Section and Meetings (#990).
-    func keptDescription(noun: ClassNoun) -> String {
+    /// The label of the pane's row, and the heading of All Backups' column.
+    nonisolated static let keptLabel: String = "Kept"
+
+    /// How long this copy stays, in full, for its own pane
+    /// (`backups.howLongItStays.inThePane`). It differs by who made it: a
+    /// teacher deciding whether to delete a copy needs THAT copy's answer.
+    var keptDescription: String {
         switch maker {
         case .teacher:
-            return "You made this one, so it is kept until you delete it."
-        case .assistant:
-            return "The assistant made this one; its five most recent are kept."
-        case .menu(_, let inMenu):
-            return "The \(SubjectMenuLayout.title(of: inMenu, noun: noun)) menu made this one before a change; "
-                + "the five most recent the \(SubjectMenuLayout.bothMenus(noun: noun)) menus made are kept."
+            return "Until you delete it"
+        case .assistant, .menu:
+            return "Until there are five newer ones, or backups reach their space limit"
         }
     }
 
+    /// The same, short enough for All Backups' column
+    /// (`backups.howLongItStays.inAllBackups`).
+    var keptInBrief: String {
+        switch maker {
+        case .teacher:
+            return "Until you delete it"
+        case .assistant, .menu:
+            return "Until newer ones replace it"
+        }
+    }
+
+    /// A different mark for each kind of maker, so they can be told apart
+    /// down a list without reading a word.
     var symbolName: String {
         switch maker {
         case .teacher:
@@ -264,6 +282,21 @@ struct BackupItem: Identifiable, Hashable {
     }
 
     // MARK: - Functions
+
+    /// What its pane says, as rows (ruling 200): when it was made, who or
+    /// what made it, and how long it stays. `noun` is what the course calls
+    /// its class pages: a club's menus are Section and Meetings (#990).
+    func paneRows(noun: ClassNoun) -> [FactsQuestionRow] {
+        var rows: [FactsQuestionRow] = [FactsQuestionRow(label: "Backed up", value: whenDescription)]
+        if maker == .teacher {
+            rows.append(FactsQuestionRow(label: "Made by", value: "You"))
+        } else {
+            let madeWhen: String = maker.description(noun: noun)
+            rows.append(FactsQuestionRow(label: "Made", value: madeWhen.prefix(1).uppercased() + madeWhen.dropFirst()))
+        }
+        rows.append(FactsQuestionRow(label: BackupItem.keptLabel, value: keptDescription))
+        return rows
+    }
 
     /// A backup's file name as every sentence that names it shows it: a
     /// small backup's name without `SharedMediaStore.smallBackupEnding`,
@@ -337,5 +370,18 @@ struct BackupItem: Identifiable, Hashable {
             fileURL: fileURL,
             maker: maker
         )
+    }
+}
+
+/// What `BackupSpaceKeeper.heldPaths` asks about.
+nonisolated extension BackupItem: StampedBackup {
+
+    // MARK: - Computed properties
+
+    var isTheAssistants: Bool {
+        if case .assistant = maker {
+            return true
+        }
+        return false
     }
 }

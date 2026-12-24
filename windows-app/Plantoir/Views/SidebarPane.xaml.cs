@@ -120,6 +120,11 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public SidebarSelection? Selection { get; init; }
     public ArchivedItem? Archived { get; init; }
 
+    /// <summary>A heading whose menu has a button of its own beside its title (#827): the button's name and id; null for every other row.</summary>
+    public string? ActionsName { get; init; }
+    public string ActionsId { get; init; } = "";
+    public Visibility ActionsVisibility => ActionsName is null ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>The key a group row's fold is remembered under, for rows that are not a course (#241's reference groups).</summary>
     public string? FoldKey { get; init; }
 
@@ -600,11 +605,11 @@ public sealed partial class SidebarPane : UserControl
         if (askedIn is null) return;
         var items = Workspace.BackupItems.ToList();
 
-        // Three columns (80 + 200 + 150 and two 12-point gaps, with the rows'
-        // padding) fit in 520, so the width the dialog had is kept.
-        var panel = new StackPanel { Spacing = 8, MinWidth = 520 };
+        // Four columns (80 + 200 + 150 + 180 and three 12-point gaps, with the
+        // rows' padding) need 680, more than a dialog's own widest.
+        var panel = new StackPanel { Spacing = 8, MinWidth = 680 };
 
-        int[] widths = { 80, 200, 150 };
+        int[] widths = { 80, 200, 150, 180 };
         Grid Columns()
         {
             var grid = new Grid { ColumnSpacing = 12 };
@@ -626,7 +631,7 @@ public sealed partial class SidebarPane : UserControl
                 BackupMaker.Menu m => $"{SubjectMenuLayout.Title(m.InMenu, Workspace.ClassNounOf(item.CourseCode))} menu, Section {m.SectionNumber}",
                 _ => "You",
             };
-            string[] cells = { item.CourseCode, item.WhenDescription, who };
+            string[] cells = { item.CourseCode, item.WhenDescription, who, item.KeptInAllBackups };
             for (int i = 0; i < cells.Length; i++)
             {
                 var cell = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis };
@@ -654,7 +659,7 @@ public sealed partial class SidebarPane : UserControl
             }
         }
 
-        // The header: Course and Made sort; Made By is a label. The
+        // The header: Course and Made sort; Made By and Kept are labels. The
         // ids are allBackupsSort…, never allBackups-…, which names a row.
         var header = Columns();
         header.Margin = new Thickness(16, 0, 12, 0);   // over the rows' own padding
@@ -693,6 +698,10 @@ public sealed partial class SidebarPane : UserControl
         var madeBy = new TextBlock { Text = "Made By", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(madeBy, 2);
         header.Children.Add(madeBy);
+        var kept = new TextBlock { Text = BackupItem.KeptLabel, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(kept, "allBackupsKeptHeader");
+        Grid.SetColumn(kept, 3);
+        header.Children.Add(kept);
         TitleTheHeaders();
         Fill();
         panel.Children.Add(header);
@@ -706,6 +715,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
+        dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
@@ -896,6 +906,45 @@ public sealed partial class SidebarPane : UserControl
             other.Workspace.ReloadBackupsOnly();
             other.SidebarPane.Refresh();
         }
+    }
+
+    /// <summary>
+    /// The one alert about the space backups use (#1063, <c>spaceLimit.alert</c>),
+    /// over this window, once no other dialog is up in it: most backups are
+    /// saved while one is. Answers whether the teacher answered it: one already
+    /// answered elsewhere, or whose folder this window no longer shows once its
+    /// turn comes, is not shown.
+    /// </summary>
+    /// <param name="newest">The figures it says, read when it is shown.</param>
+    internal async Task<bool> ShowTheBackupSpaceAlert(Func<BackupSpaceKeeper.News> newest)
+    {
+        // What follows the dialog that closed, a result or a second question,
+        // goes first: shown while this alert was up, it would be dropped.
+        do
+        {
+            await TheSlotIsFree();
+            await WhatIsQueuedHasRun();
+        }
+        while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is not null);
+
+        BackupSpaceKeeper.News news = newest();
+        if (App.Settings.BackupSpaceLimitTold || _window.IsClosed || Workspace.WorkspacePath is not { } folder
+            || !WorkingFolder.IsTheSame(Plantoir.Core.Models.Workspace.CoursesDirectory(folder), news.CoursesDirectory)) return false;
+        var dialog = new ContentDialog
+        {
+            Title = BackupSpaceWording.AlertTitle,
+            Content = new TextBlock { Text = BackupSpaceWording.AlertMessage(news.InUse, news.Limit), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = BackupSpaceWording.OpenSettingsButton,
+            CloseButtonText = BackupSpaceWording.NotNowButton,
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        AutomationProperties.SetAutomationId(dialog, "backupSpaceAlert");
+        DialogButtons.EnablePrimary(dialog, true);
+        // folder-check: not needed — the answer opens Settings, and acts on no folder read before the dialog.
+        ContentDialogResult? answer = await ShowWhenTheSlotIsFree(dialog);
+        if (answer == ContentDialogResult.Primary) SettingsWindow.Show(SettingsSection.Backups);
+        // A window closed under it is no answer.
+        return answer is not null && !_window.IsClosed;
     }
 
     /// <summary>
@@ -1236,6 +1285,7 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
+        menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
@@ -1315,21 +1365,25 @@ public sealed partial class SidebarPane : UserControl
 
         // Four of the assistant's functions (#489, the mac's #457 batch B),
         // selecting the row first and then meeting the menu bar's own check at
-        // the click (MainWindow.RunSectionVerbFromARow) — this menu does not
-        // consult the rule when it is drawn.
-        menu.Items.Add(MenuItem("Publish Pages…", "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.PublishPages))));
-        menu.Items.Add(MenuItem("Hide Pages…", "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.HidePages))));
+        // the click (MainWindow.RunSectionVerbFromARow). Greyed by that same
+        // rule for THIS row, read as the menu opens (#1152): while the course
+        // is being deployed, by any program, among its other reasons.
+        var functions = new List<(SubjectMenuRules.Item Item, MenuFlyoutItem Shown)>();
+        void AddFunction(SubjectMenuRules.Item item, string title, string glyph)
+        {
+            var shown = MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)));
+            menu.Items.Add(shown);
+            functions.Add((item, shown));
+        }
+        AddFunction(SubjectMenuRules.Item.PublishPages, "Publish Pages…", "\uE8A7");
+        AddFunction(SubjectMenuRules.Item.HidePages, "Hide Pages…", "\uED1A");
         // Titled as the menu bar titles them: Publish Meeting for a Date… and
         // Add Meeting… in a club (#1027).
         var noun = course.Configuration.ClassNoun;
-        menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.PublishClassForADate, noun)!, "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.PublishClassForADate))));
+        AddFunction(SubjectMenuRules.Item.PublishClassForADate, SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.PublishClassForADate, noun)!, "\uE787");
         // #927: Add Class… in the place Add Next Class had (ruled 2026-11-13
         // on #897), opening the menu bar's dialog; its ways are not items here.
-        menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.AddClass, noun)!, "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.AddClass))));
+        AddFunction(SubjectMenuRules.Item.AddClass, SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.AddClass, noun)!, "");
         menu.Items.Add(new MenuFlyoutSeparator());
 
         // The vault is the COURSE folder even for a section — the section is
@@ -1351,6 +1405,12 @@ public sealed partial class SidebarPane : UserControl
             foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;
             startOfYearNote.Text = waits ?? "";
             startOfYearNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
+            try
+            {
+                var live = SubjectMenuRules.Enabled(_window.SituationFor(row));
+                foreach (var (item, shown) in functions) shown.IsEnabled = live.Contains(item);
+            }
+            catch (Exception ex) { App.LogDiagnostic($"The section menu's functions could not read their rule: {ex.Message}"); }
         });
         return menu;
     }
@@ -1595,6 +1655,9 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens: greyed while a Rename folder of the course
         // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
+        // A section's archive holds no course.
+        if (item.SectionNumber is null)
+            menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));
@@ -1866,7 +1929,7 @@ public sealed partial class SidebarPane : UserControl
                     await BackUpCourse(course);
                 return;
             }
-            await ShowError(alert.Title, alert.Message);
+            await ShowError(alert.Title, alert.Message, waitForTheSlot: true);
             return;
         }
         // The zip ran off this thread: a window that shows another folder by
@@ -1885,8 +1948,11 @@ public sealed partial class SidebarPane : UserControl
                       "Anything you add from now on won't be in this backup.",
             CloseButtonText = "OK",
         };
+        // Never dropped because another is up, the alert about backup space included (#1063).
+        await TheSlotIsFree();
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         // folder-check: not needed — nothing follows this dialog but a discard.
-        await ShowDialogSafelyAsync(dialog);
+        await ShowWhenTheSlotIsFree(dialog);
         _ = when;
     }
 
@@ -1947,6 +2013,10 @@ public sealed partial class SidebarPane : UserControl
         // Greyed while a question is being asked or the course is zipped
         // (above); this only backs that up, as the mac's isBeingCopied does.
         if (RestoreWaits(item.CourseCode)) return;
+        // The backup the question is about, and then the one being put back:
+        // held from here until the restore has ended on every way out, so
+        // nothing Plantoir removes by itself takes it (#1063, #1145).
+        using IDisposable inUse = BackupHolds.Hold(item.FilePath);
         SetAskingWhichRestore(true);
         RestoreChoice choice;
         int section = 0;
@@ -2018,8 +2088,8 @@ public sealed partial class SidebarPane : UserControl
         }
 
         // A backup made for ONE section offers that section first (#911, the
-        // mac's #897 C; Russell's ruling: Restore Section N is the default),
-        // the whole course beside it. The zip is read once per backup, now,
+        // mac's #897 C), the whole course beside it, and none of the three
+        // buttons the default (R43-83). The zip is read once per backup, now,
         // as the dialog is about to open, never while it draws.
         Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
         OneSectionRestore.BackupFacts? facts = null;
@@ -2031,16 +2101,10 @@ public sealed partial class SidebarPane : UserControl
         }
         if (offered is int section)
         {
-            var question = new ContentDialog
-            {
-                Title = OneSectionRestoreWording.Title(item.CourseCode),
-                Content = OneSectionRestoreWording.Message(section,
+            var question = FactsQuestionDialog.Make(
+                OneSectionRestoreWording.Question(item.CourseCode, section,
                     item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription),
-                PrimaryButtonText = OneSectionRestoreWording.RestoreSectionButton(section),
-                SecondaryButtonText = OneSectionRestoreWording.RestoreWholeCourseButton,
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-            };
+                RestoreQuestionIdentifier);
             var answer = await ShowDialogSafelyAsync(question);
             RestoreChoice chosen = RestoreChoice.Nothing;
             if (answer == ContentDialogResult.Primary) chosen = RestoreChoice.OneSection;
@@ -2050,25 +2114,19 @@ public sealed partial class SidebarPane : UserControl
             return (chosen, section, facts);
         }
 
-        // The mac's whole-course question (SidebarView.swift 423 to 466; 873-9b): its title, and its four paragraphs,
-        // the last said by what the restore does with the course as it is, decided by the restore's own test.
+        // The whole-course question; what it says of the course as it is now is decided by the restore's own test.
         var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(course, Workspace.CoursesDirectory(), item.CourseCode);
-        var dialog = new ContentDialog
-        {
-            Title = OneSectionRestoreWording.Title(item.CourseCode),
-            Content = $"{item.CourseCode} goes back to how it was when this backup was made:\n\n" +
-                      $"{item.WhenDescription}\n\n" +
-                      "Anything added since then isn\u2019t in the backup.\n\n" +
-                      $"{RestoreWholeCourseWording.Confirmation(whatHappens, item.CourseCode)}\n\n" +
-                      "This backup is kept.",
-            PrimaryButtonText = "Restore",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
+        var dialog = FactsQuestionDialog.Make(
+            RestoreWholeCourseWording.Question(item.CourseCode, item.Maker, Workspace.ClassNounOf(item.CourseCode),
+                item.WhenDescription, whatHappens),
+            RestoreQuestionIdentifier);
         if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return nothing;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return nothing;
         return (RestoreChoice.WholeCourse, 0, null);
     }
+
+    /// <summary>Both forms of the restore question are found by it, as on the mac.</summary>
+    private const string RestoreQuestionIdentifier = "restoreBackup";
 
     /// <summary>What each backup zip holds that the one-section offer needs, read once per backup (a zip does not change; an unreadable one holds nothing).</summary>
     private readonly Dictionary<string, OneSectionRestore.BackupFacts> _backupFacts = new(StringComparer.OrdinalIgnoreCase);
@@ -2521,7 +2579,7 @@ public sealed partial class SidebarPane : UserControl
             dialog.XamlRoot = root;
             try
             {
-                return await dialog.ShowAsync();   // folder-check: not needed — this IS the helper every confirmation is shown through; its callers hold the check.
+                return await DialogButtons.ShowAsync(dialog);   // folder-check: not needed — this IS the helper every confirmation is shown through; its callers hold the check.
             }
             catch (Exception ex)
             {
@@ -2563,6 +2621,14 @@ public sealed partial class SidebarPane : UserControl
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
         }
+    }
+
+    /// <summary>Returns once everything already queued on the window's thread has run: its turn comes after theirs, never on a clock.</summary>
+    private Task WhatIsQueuedHasRun()
+    {
+        var hasRun = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => hasRun.TrySetResult())) hasRun.TrySetResult();
+        return hasRun.Task;
     }
 
     private static Microsoft.UI.Xaml.Controls.Primitives.Popup? PopupHoldingADialog(XamlRoot root)
@@ -2923,13 +2989,7 @@ public sealed partial class SidebarPane : UserControl
         AutomationProperties.SetAutomationId(codeBox, "renameField");
         codeBox.SelectAll();
 
-        var warning = new TextBlock
-        {
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 12,
-            Visibility = Visibility.Collapsed,
-        };
+        var entry = new RefusedEntry(codeBox, "renameCourseProblem");
 
         var content = new StackPanel
         {
@@ -2941,8 +3001,7 @@ public sealed partial class SidebarPane : UserControl
                     Text = $"Choose a new course code for {course.Code}. Letters, numbers, spaces and dashes up to 12 characters are allowed.",
                     TextWrapping = TextWrapping.Wrap,
                 },
-                codeBox,
-                warning,
+                entry,
             },
         };
 
@@ -2959,8 +3018,7 @@ public sealed partial class SidebarPane : UserControl
         {
             string typed = codeBox.Text;
             var (problem, _) = CourseCodeValidator.Validate(typed, Workspace.Courses.Select(c => c.Code), course.Code);
-            warning.Text = problem ?? "";
-            warning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+            entry.Show(problem);
             DialogButtons.EnablePrimary(dialog, problem is null && CourseCodeValidator.Normalize(typed).Length > 0);
         }
 

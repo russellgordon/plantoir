@@ -856,6 +856,10 @@ public static partial class AssistWording
     public static string HowITeachCutShort(string course, string path) =>
         $"The How I Teach page for {course} is longer than one answer can carry, so it stops here. The rest is in {path} — read it with your own tools.";
 
+    /// <summary>Read by the model alone, in a club: the last line of its instructions (#1041).</summary>
+    public const string InstructionsSayMeeting =
+        "In this course a class is called a meeting. When you write to the teacher, say \"meeting\" and \"meetings\", never \"class\" or \"classes\".";
+
     public const string HowITeachDraftingBrief =
         "If you offer to draft it: offer first, and draft only if the teacher says yes. Before drafting, read the course's own pages with the plantoir tools — the section's landing page, class pages from at least two different units, and a few of its warm-ups, tasks and discussions where there are any; if a course kept for reference has the same code, read that too. Write in the teacher's own first person. Say what the pages SHOW — how a class is shaped, whether ideas are explored before they are named, how practice and feedback work, the kinds of page that keep coming back and what each is for, and how the pages speak to students — and never invent what they do not show. Aim for 200 to 500 words. Show the teacher the whole draft and change it until they agree. Then save it with plan_write_how_i_teach and write_how_i_teach, never with your own file tools, so it is kept off the website, backed up first and can be undone.";
 

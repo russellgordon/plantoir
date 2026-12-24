@@ -94,7 +94,7 @@ public sealed class SmallBackupListingTests : IDisposable
             foreach (ClassNoun noun in new[] { ClassNoun.Class, ClassNoun.Meeting })
             {
                 Assert.Equal(twin.SubtitleFor(noun), listed.SubtitleFor(noun));
-                Assert.Equal(twin.KeptDescriptionFor(noun), listed.KeptDescriptionFor(noun));
+                Assert.Equal(twin.KeptDescription, listed.KeptDescription);
             }
             Assert.True(listed.IsSmall == small, name);
             Assert.Equal(@"C:\x\" + name, listed.FilePath);

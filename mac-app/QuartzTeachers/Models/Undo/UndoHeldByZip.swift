@@ -357,21 +357,36 @@ nonisolated enum UndoHeldByZip {
         return true
     }
 
-    /// Every zip a step on the list names, as absolute paths in this
-    /// working folder (`root`): Plantoir's own pruning never deletes one.
-    /// The working folder is told by its own identifier, never by how its
-    /// path is spelled.
-    static func zipsNamedOnTheList(_ journal: UndoJournal, root: URL) -> Set<String> {
-        guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root),
-              let fold = try? journal.read() else {
-            return []
+    /// Every zip a step on the list names, as absolute paths in this working
+    /// folder (`root`): nothing Plantoir removes by itself is one of them.
+    /// Nil when the list, its identifier, a step or a line on it is there and
+    /// cannot be read, so what it holds is not known (#1063). Empty for a
+    /// working folder that never had a step. The working folder is told by
+    /// its own identifier, never by how its path is spelled. `journal` is a
+    /// test's own list; the folder's by default.
+    static func zipsTheListMayNeed(root: URL, journal: UndoJournal? = nil) -> Set<String>? {
+        let identifierURL: URL = FolderIdentityFile.fileURL(forWorkingFolder: root)
+        do {
+            guard let folderID = try UndoIdentifierFile.readStrictly(at: identifierURL) else {
+                return FileManager.default.fileExists(atPath: identifierURL.path) ? nil : []
+            }
+            let list: UndoJournal = journal ?? UndoJournalLocation.journal(forWorkingFolderID: folderID)
+            let fold: UndoFold = try list.read()
+            if !fold.barriers.isEmpty {
+                return nil
+            }
+            for record in fold.stepsOnTheList where !record.isReadable {
+                return nil
+            }
+            return zipsNamed(onTheListOf: fold, inWorkingFolder: folderID, root: root)
+        } catch {
+            return nil
         }
-        return zipsNamed(onTheListOf: fold, inWorkingFolder: folderID, root: root)
     }
 
     /// Every zip a step on the list of `fold` names in the working folder
     /// told by `folderID`, as absolute paths in it (`root`): read inside
-    /// the lock by the list's own prune (#1114), as `zipsNamedOnTheList`
+    /// the lock by the list's own prune (#1114), as `zipsTheListMayNeed`
     /// reads it outside.
     static func zipsNamed(onTheListOf fold: UndoFold, inWorkingFolder folderID: String, root: URL) -> Set<String> {
         var named: Set<String> = []

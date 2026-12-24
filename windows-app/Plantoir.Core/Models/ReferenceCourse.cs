@@ -52,16 +52,103 @@ public static class ReferenceCourse
     public sealed class Refused(string shownCode) : InvalidOperationException(RefusalSentence(shownCode));
 
     /// <summary>
-    /// The code a TEACHER reads. For a reference course that is
+    /// The NAME a TEACHER reads. For a reference course that is
     /// <c>course_code</c> (ICS3U) while its folder is ICS3U-2025 — the folder is
-    /// identity, the code is what is shown (<c>referenceCourses.identity</c>).
-    /// Every other course shows its folder name, exactly as before.
+    /// identity, the code is what is shown (<c>referenceCourses.identity</c>) —
+    /// and a second copy in one group carries its number, "ICS3U 2" (#1002).
+    /// Every other course shows its folder name, exactly as before. Never a
+    /// code to look something up by: a rule about codes reads <see cref="RealCode"/>.
     /// </summary>
     public static string ShownCode(Course course)
     {
-        if (!course.Configuration.KeptForReference) return course.Code;
-        string code = CourseCodeValidator.Normalize(course.Configuration.CourseCode);
-        return code.Length > 0 ? code : course.Code;
+        string recorded = RecordedCode(course);
+        return recorded.Length > 0 ? ShownName(recorded, course.Configuration.ReferenceCopyNumber) : course.Code;
+    }
+
+    /// <summary>
+    /// The real course code: what a rule about codes compares, and what an
+    /// assistant is told the code is. For a reference course its
+    /// <c>course_code</c> WITHOUT the copy number, so "ICS3U 2" is ICS3U here,
+    /// or its folder when none is recorded; for any other course its folder.
+    /// </summary>
+    public static string RealCode(Course course)
+    {
+        string recorded = RecordedCode(course);
+        return recorded.Length > 0 ? recorded : course.Code;
+    }
+
+    /// <summary>A reference course's <c>course_code</c>, normalised; "" when none is recorded, and for a course being taught.</summary>
+    private static string RecordedCode(Course course) =>
+        course.Configuration.KeptForReference ? CourseCodeValidator.Normalize(course.Configuration.CourseCode) : "";
+
+    /// <summary>"ICS3U", or "ICS3U 2" for a second copy (<c>referenceCourses.copyNumber</c>).</summary>
+    public static string ShownName(string code, int? copyNumber) =>
+        copyNumber is int number ? $"{code} {number}" : code;
+
+    /// <summary>
+    /// Every course kept for reference that <paramref name="asked"/> could
+    /// mean: its real code OR the name a teacher reads
+    /// (<c>referenceCourses.interface.theMCPSurface</c>), so "ICS3U" finds
+    /// both copies and "ICS3U 2" only its own.
+    /// </summary>
+    public static List<Course> Showing(string asked, IEnumerable<Course> courses)
+    {
+        string wanted = asked.Trim();
+        var showing = new List<Course>();
+        foreach (Course course in courses)
+        {
+            if (!IsKeptForReference(course)) continue;
+            if (string.Equals(RealCode(course), wanted, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ShownCode(course), wanted, StringComparison.OrdinalIgnoreCase))
+                showing.Add(course);
+        }
+        return showing;
+    }
+
+    /// <summary>
+    /// The name a teacher reads for the reference course <paramref name="asked"/>
+    /// names — by its folder, its real code or that name — or null when it names
+    /// none, or a course being taught. One read exactly as asked comes first, so
+    /// "ICS3U" is not answered as ICS3U 2 while the first copy is there.
+    /// </summary>
+    public static string? NamedForReference(string asked, IReadOnlyList<Course> courses)
+    {
+        string wanted = asked.Trim();
+        string? named = null;
+        foreach (Course course in courses)
+        {
+            bool isItsFolder = string.Equals(course.Code, wanted, StringComparison.OrdinalIgnoreCase);
+            if (!IsKeptForReference(course))
+            {
+                if (isItsFolder) return null;
+                continue;
+            }
+            if (isItsFolder) named = ShownCode(course);
+        }
+        if (named is not null) return named;
+        foreach (Course course in Showing(wanted, courses))
+        {
+            string shown = ShownCode(course);
+            if (string.Equals(shown, wanted, StringComparison.OrdinalIgnoreCase)) return shown;
+            named ??= shown;
+        }
+        return named;
+    }
+
+    /// <summary>
+    /// The courses of one group in the order they are drawn (<c>groups.order</c>):
+    /// by the name a teacher reads, as File Explorer sorts names, so ICS3U 2
+    /// follows ICS3U and ICS3U 10 follows ICS3U 9; the folder breaks a tie.
+    /// </summary>
+    public static List<Course> InOrder(IEnumerable<Course> courses)
+    {
+        var sorted = new List<Course>(courses);
+        sorted.Sort((first, second) =>
+        {
+            int order = ReferenceShelf.CompareNames(ShownCode(first), ShownCode(second));
+            return order != 0 ? order : string.CompareOrdinal(first.Code, second.Code);
+        });
+        return sorted;
     }
 
     /// <summary>
@@ -100,8 +187,10 @@ public static class ReferenceCourse
 
     /// <summary>
     /// The sentence refusing <paramref name="code"/> in <paramref name="schoolYear"/>
-    /// when the shelf already holds that code in that group — "Other"
-    /// included — or null. Courses being TAUGHT are never consulted.
+    /// when the shelf already holds that name in that group — "Other"
+    /// included — or null. <paramref name="code"/> is the whole name a teacher
+    /// reads ("ICS3U 2" for a second copy, #1002), compared whole and never as
+    /// code and number apart: a real code may hold a space. Courses being TAUGHT are never consulted.
     /// <paramref name="ignoringFolder"/> is the course being re-filed, so it
     /// does not find itself where it is moving from.
     /// </summary>
@@ -124,6 +213,26 @@ public static class ReferenceCourse
             ReferenceShelf.Place.Made => CodeAlreadyInThatGroup(wanted, groupTitle),
             _ => CodeAlreadyWithNoYear(wanted),
         };
+    }
+
+    /// <summary>
+    /// The number a course of <paramref name="code"/> is given when it arrives
+    /// in <paramref name="schoolYear"/> (<c>referenceCourses.copyNumber.rule</c>):
+    /// none while the code by itself is free there, and otherwise the smallest
+    /// from 2 whose name no course there has. Asked once, at the arrival; a
+    /// course keeps its number afterwards.
+    /// </summary>
+    public static int? CopyNumberForAnArrival(string code, int? schoolYear, IReadOnlyCollection<Shelved> shelf) =>
+        CopyNumberForAnArrival(code, ReferenceShelf.Place.ForYear(schoolYear), shelf);
+
+    /// <summary>The same, for any group, a made one (#827) included.</summary>
+    public static int? CopyNumberForAnArrival(string code, ReferenceShelf.Place place, IReadOnlyCollection<Shelved> shelf)
+    {
+        string realCode = CourseCodeValidator.Normalize(code);
+        if (ShelfTrouble(realCode, place, "", shelf) is null) return null;
+        int number = 2;
+        while (ShelfTrouble(ShownName(realCode, number), place, "", shelf) is not null) number++;
+        return number;
     }
 
     // ---- The folder name: importing.folderNameProduced --------------------

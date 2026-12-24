@@ -75,7 +75,7 @@ final class SharedMediaContractTests: XCTestCase {
             let nouns: [ClassNoun] = [.class, .meeting]
             for noun in nouns {
                 XCTAssertEqual(listed.subtitle(noun: noun), twin.subtitle(noun: noun), name)
-                XCTAssertEqual(listed.keptDescription(noun: noun), twin.keptDescription(noun: noun), name)
+                XCTAssertEqual(listed.paneRows(noun: noun), twin.paneRows(noun: noun), name)
             }
             XCTAssertEqual(listed.symbolName, twin.symbolName, name)
             XCTAssertEqual(listed.isSmall, small, "\(name): small, read by code only")

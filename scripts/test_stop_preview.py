@@ -18,11 +18,15 @@ Run with:
 """
 import json
 import launcher_test_trail  # noqa: E402,F401  every launcher run here keeps its trail in a temp folder (#738)
+import contextlib
+import io
 import os
 import subprocess
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 scripts_dir = Path(__file__).resolve().parent
 if str(scripts_dir) not in sys.path:
@@ -396,6 +400,9 @@ class TheNativeWindowsSnapshot(unittest.TestCase):
             self.assertIsInstance(process["ppid"], int)
             self.assertIsInstance(process["commandLine"], str)
             self.assertEqual(process["cwd"], "", "Win32_Process has no cwd to give")
+            self.assertIsInstance(process["started"], int)
+            if process["pid"] == os.getpid():
+                self.assertGreater(process["started"], 0, "this interpreter's own start is known")
 
     @unittest.skipUnless(os.name == "nt", "native Windows only")
     def test_the_dispatcher_uses_it(self):
@@ -418,6 +425,38 @@ class TheNativeWindowsSnapshot(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "POSIX only")
     def test_it_is_inert_off_windows(self):
         self.assertEqual(stop_preview.read_windows_snapshot(), [])
+
+
+class AListWindowsDoesNotGive(unittest.TestCase):
+    """Unreadable is told from empty, for the caller that must know."""
+
+    def give(self, returncode=0, output=b"[]", error=None):
+        def run(*arguments, **options):
+            if error is not None:
+                raise error
+            return subprocess.CompletedProcess([], returncode, output, b"")
+        return mock.patch.multiple(
+            stop_preview, os=types.SimpleNamespace(name="nt", environ={}),
+            subprocess=types.SimpleNamespace(run=run, DEVNULL=subprocess.DEVNULL,
+                                             TimeoutExpired=subprocess.TimeoutExpired))
+
+    def test_each_way_it_can_fail_is_unreadable_and_not_empty(self):
+        for case in ({"error": subprocess.TimeoutExpired("powershell", 15)},
+                     {"error": OSError("no such file")}, {"returncode": 1}, {"output": b""},
+                     {"output": b"not a list"}, {"output": b"null"}, {"output": b"[]"}):
+            with self.subTest(case), self.give(**case):
+                with self.assertRaises(stop_preview.ProcessListUnreadable):
+                    stop_preview.read_windows_processes()
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(stop_preview.read_windows_snapshot(), [])
+                self.assertIn("nothing was stopped", said.getvalue())
+
+    def test_a_list_it_gives_is_read(self):
+        one = b'[{"ProcessId":7,"ParentProcessId":1,"Name":"a","CommandLine":null,"Started":5}]'
+        with self.give(output=one):
+            self.assertEqual(stop_preview.read_windows_processes(),
+                             [{"pid": 7, "ppid": 1, "name": "a", "commandLine": "", "cwd": "", "started": 5}])
 
 
 class TheSignalAPublishBuildSendsIsNotNegotiable(unittest.TestCase):
@@ -458,6 +497,41 @@ class EndingOneProcess(unittest.TestCase):
         # down with a traceback when a preview exited between the snapshot
         # and the kill.
         self.assertFalse(stop_preview.stop_one(0x7FFFFFF0))
+
+    def test_a_listed_process_is_ended_only_while_the_number_is_still_its_own(self):
+        a_second = 10_000_000
+        for listed, now, ended in ((a_second, a_second, True), (a_second, a_second + 9, True),
+                                   (a_second, 2 * a_second, False), (2 * a_second, a_second, False),
+                                   (a_second, 0, False), (9, 0, False), (0, 0, False), (0, a_second, False)):
+            process = mock.Mock()
+            process.started.return_value = now
+            with self.subTest((listed, now)), mock.patch.object(stop_preview, "open_windows_process",
+                                                                return_value=process):
+                asked = stop_preview.stop_the_one_listed(7, listed)
+                self.assertEqual(process.end.called, ended)
+                self.assertEqual(bool(asked), ended)
+
+    def test_a_process_that_cannot_be_opened_is_not_ended(self):
+        with mock.patch.object(stop_preview, "open_windows_process", return_value=None):
+            self.assertFalse(stop_preview.stop_the_one_listed(7, 10_000_000))
+
+    @unittest.skipUnless(os.name == "nt", "native Windows only")
+    def test_the_list_and_the_kill_agree_on_when_a_process_began(self):
+        import subprocess as sp
+        victim = sp.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=sp.DEVNULL)
+        try:
+            started = 0
+            for process in stop_preview.read_windows_processes():
+                if process["pid"] == victim.pid:
+                    started = process["started"]
+            self.assertGreater(started, 0)
+            self.assertFalse(stop_preview.stop_the_one_listed(victim.pid, started - 10_000_000))
+            self.assertIsNone(victim.poll())
+            self.assertTrue(stop_preview.stop_the_one_listed(victim.pid, started))
+            self.assertIsNotNone(victim.wait(timeout=10))
+        finally:
+            if victim.poll() is None:
+                victim.kill()
 
     def test_stopping_nothing_asks_nothing(self):
         self.assertEqual(stop_preview.stop_pids([]), 0)

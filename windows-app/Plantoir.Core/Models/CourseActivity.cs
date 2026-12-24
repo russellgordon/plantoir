@@ -54,7 +54,8 @@ public static partial class CourseActivity
     /// Raised when this app's assistant window starts holding its course
     /// (its server has taken its lease and answers) and when it stops (the
     /// server has exited) (<see cref="Assist.WindowServers"/>, #1076).
-    /// Another program's assistant is read from disk and raises nothing.
+    /// Another program's assistant is read from disk, and
+    /// <see cref="Assist.LeaseWatcher.Changed"/> says when to.
     /// Static: a subscriber lets go on close.
     /// </summary>
     public static event Action? AssistChanged;
@@ -125,8 +126,14 @@ public static partial class CourseActivity
             // however it is spelled, through SectionKey (#769). Copies being
             // saved are the window's mark, not Core's: the quit question adds
             // them (SidebarPane.CopiesBeingSaved, 873-9d1f).
-            return new QuitConfirmation.UnderWay(_publishes.Count, PreviewLeases.Active.Count(), _previewBuilds.Select(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber)).Distinct().Count(), 0,
-                                                 DeployedFolderShows.Shared.Count);
+            return new QuitConfirmation.UnderWay
+            {
+                Deploys = _publishes.Select(p => new QuitConfirmation.SectionAtWork(p.CourseCode, p.SectionNumber)).ToList(),
+                PreviewBuilds = _previewBuilds.DistinctBy(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber))
+                    .Select(b => new QuitConfirmation.SectionAtWork(b.CourseCode, b.SectionNumber)).ToList(),
+                PreviewsOpen = PreviewLeases.Active.Count(),
+                DeployedFoldersShown = DeployedFolderShows.Shared.Count,
+            };
     }
 
     public static bool IsPreviewing(string folderPath, string courseCode) =>
@@ -141,12 +148,22 @@ public static partial class CourseActivity
     /// Whether any section of the course is being deployed: by this app's
     /// windows, or, from the course's publish lease on disk, by the assistant
     /// (which deploys in a process of its own) or a deploy set for later
-    /// (#991, <c>linksChecklist.offeredWhen.onDemand</c>). A lease raises no
-    /// event, so whoever draws from this asks again when it can have changed.
+    /// (#991, <c>linksChecklist.offeredWhen.onDemand</c>). Whoever draws from
+    /// this asks again at <see cref="PublishChanged"/>, for this app's, and at
+    /// <see cref="Assist.LeaseWatcher.Changed"/>, for another program's.
     /// </summary>
     public static bool IsBeingDeployed(string folderPath, string courseCode) =>
         IsPublishing(folderPath, courseCode)
-        || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+        || IsBeingDeployedElsewhere(folderPath, courseCode);
+
+    /// <summary>
+    /// Whether ANOTHER program is deploying the course: its live publish
+    /// lease (#1152). It counts for every section, since a lease names none on
+    /// Windows and a preview of any of them would be refused (#868;
+    /// <c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// </summary>
+    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
 
     /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the
@@ -795,7 +812,11 @@ public static partial class CourseActivity
     public static IDisposable BeginRestore(string folderPath, string courseCode)
     {
         var record = new PublishRecord(folderPath, courseCode, 0);
-        lock (_gate) _restores.Add(record);
+        // Inside the one lock of every removal of a backup (#1063, BackupHolds).
+        lock (BackupHolds.Gate)
+        {
+            lock (_gate) _restores.Add(record);
+        }
         // #899 Win-37: each window re-applies what a long change greys, when
         // the restore begins and when it ends, however it ends (the token is
         // disposed on every exit; a second dispose raises nothing).

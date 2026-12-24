@@ -60,6 +60,9 @@ public sealed partial class MainWindow
     private readonly Dictionary<Item, MenuFlyoutItemBase> _ruled = new();
 
     private MenuFlyoutSubItem _openRecentMenu = null!;
+    private MenuFlyoutSubItem _moveToGroupMenu = null!;
+    private Course? _moveToGroupCourse;
+    private List<ReferenceGroupActions.MoveTarget> _moveToGroupTargets = [];
     private MenuFlyoutItem _checkForUpdatesItem = null!;
     private KeyboardAccelerator _courseObsidianKey = null!;
     private KeyboardAccelerator _sectionObsidianKey = null!;
@@ -110,6 +113,11 @@ public sealed partial class MainWindow
         // rename back (#458/#468); the row's context menu still says it.
         Add(course, "Rename", "courseRename", Item.Rename, Key(VirtualKey.F2, VirtualKeyModifiers.None, "F2"));
         Add(course, ReferenceCourse.SetSchoolYearMenuItem, "courseSetSchoolYear", Item.SetSchoolYear);
+        // Its items are the selected course's, filled as the menus are ruled (RefreshMoveToGroup).
+        _moveToGroupMenu = new MenuFlyoutSubItem { Text = ReferenceGroupWording.Wording["moveToGroupMenuItem"] };
+        AutomationProperties.SetAutomationId(_moveToGroupMenu, "courseMoveToGroup");
+        course.Add(_moveToGroupMenu);
+        _ruled[Item.MoveToGroup] = _moveToGroupMenu;
         Add(course, ReferenceCourse.KeepACopyMenuItem, "courseKeepACopy", Item.KeepACopyForReference);
         course.Add(new MenuFlyoutSeparator());
         Add(course, "Back Up Now", "courseBackUpNow", Item.BackUpNow);
@@ -593,6 +601,7 @@ public sealed partial class MainWindow
         }
         var enabled = SubjectMenuRules.Enabled(situation);
         foreach (var (item, view) in _ruled) view.IsEnabled = SubjectMenuRules.EnabledInTheMenuBar(item, enabled, IsInstalledHere);
+        RefreshMoveToGroup(enabled.Contains(Item.MoveToGroup));
         // The sidebar's − follows the same rule (#491 item 5).
         Sidebar.RefreshMinusButton(situation);
 
@@ -657,6 +666,24 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         DispatcherQueue.TryEnqueue(() => { if (!IsClosed) RebuildOpenRecent(); });
+    }
+
+    /// <summary>
+    /// Course ▸ Move to Group (#827): the row's own items for the selected
+    /// reference course, greyed too while the groups cannot be changed. Filled
+    /// again only when what it says would differ, so an open submenu stands.
+    /// </summary>
+    private void RefreshMoveToGroup(bool applies)
+    {
+        Course? course = applies ? Workspace.SelectedCourse : null;
+        ReferenceShelf.Reading shelf = course is null ? ReferenceShelf.Read(null) : Sidebar.ShelfNow();
+        _moveToGroupMenu.IsEnabled = course is not null && shelf.Refusal is null;
+        var targets = course is null ? [] : ReferenceGroupActions.MoveTargets(course, shelf.Arrangement, DateOnly.FromDateTime(DateTime.Now));
+        if (ReferenceEquals(course, _moveToGroupCourse) && targets.SequenceEqual(_moveToGroupTargets)) return;
+        _moveToGroupCourse = course;
+        _moveToGroupTargets = targets;
+        if (course is null) _moveToGroupMenu.Items.Clear();
+        else Sidebar.FillMoveToGroup(_moveToGroupMenu.Items, course, act => Invoke(Item.MoveToGroup, act, null));
     }
 
     /// <summary>The submenu from the one list: the folders, newest first, then Clear Menu.</summary>

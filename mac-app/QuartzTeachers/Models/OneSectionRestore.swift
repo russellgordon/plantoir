@@ -378,18 +378,29 @@ nonisolated enum OneSectionRestoreWording {
         return "Restore \(course) from this backup?"
     }
 
-    /// What the alert says. `madeBy` is the backup's own
-    /// `BackupMaker.description` ("before a change from the Section menu to
-    /// Section 2"), `when` its `BackupItem.whenDescription`.
-    static func message(section: Int, madeBy: String, when: String) -> String {
-        return "This backup was made \(madeBy), on \(when).\n\n"
-             + "Restore Section \(section) puts back that section alone: its pages, its settings on the pages "
-             + "every section shares, its class dates and its record of what was published. Your other sections "
-             + "are not touched. Anything changed in Section \(section) since then goes back too, including work "
-             + "done in Obsidian.\n\n"
-             + "Restore Whole Course puts every section back to how it was then.\n\n"
-             + "Either way, nothing is lost: the course as it is now moves to Archived, at the bottom of the "
-             + "sidebar, where you can get it back. This backup is kept."
+    /// The question's one sentence (R43-86); its facts are `rows`.
+    static func message(section: Int) -> String {
+        return "Section \(section) can go back on its own, or the whole course can."
+    }
+
+    /// The question's facts, in the contract's order (`questionRows`).
+    /// `madeBy` is the backup's own `BackupMaker.description`, `when` its
+    /// `BackupItem.whenDescription`.
+    static func rows(course: String, section: Int, madeBy: String, when: String) -> [FactsQuestionRow] {
+        return [
+            FactsQuestionRow(label: "Backed up", value: when),
+            FactsQuestionRow(label: "Made", value: RestoreWholeCourseWording.startingWithACapital(madeBy)),
+            FactsQuestionRow(
+                label: "Section \(section)",
+                value: "Its pages, settings, class dates and record of what was published go back, and changes since then "
+                     + "are undone, including work done in Obsidian"
+            ),
+            FactsQuestionRow(label: "Other sections", value: "Change only with Restore Whole Course"),
+            FactsQuestionRow(
+                label: RestoreWholeCourseWording.asItIsNowLabel(course: course), value: RestoreWholeCourseWording.movesToArchived
+            ),
+            FactsQuestionRow(label: "This backup", value: "Kept"),
+        ]
     }
 
     static func restoreSectionButton(section: Int) -> String {

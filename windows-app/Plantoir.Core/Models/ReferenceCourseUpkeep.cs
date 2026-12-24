@@ -180,14 +180,17 @@ public static class ReferenceCourseUpkeep
     /// </summary>
     public static SettingWriteResult SetSchoolYearJudged(Course course, int? startingYear, IReadOnlyList<Course> allCourses, DateOnly today)
     {
-        string shown = ReferenceCourse.ShownCode(course);
         if (!ReferenceCourse.IsKeptForReference(course)) return new SettingWriteResult.Saved();
         int? before = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, today);
         if (before == startingYear) return new SettingWriteResult.Saved();
-        if (ReferenceCourse.ShelfTrouble(shown, startingYear, ReferenceCourse.Shelf(allCourses, today), ignoringFolder: course.Code) is { } trouble)
+        if (ReferenceGroupActions.YearTrouble(course, startingYear, allCourses, ShelfAround(course), today) is { } trouble)
             return new SettingWriteResult.Refused(trouble);
         return WriteSchoolYearJudged(course, startingYear, today);
     }
+
+    /// <summary>The groups on the shelf the course sits on, read now.</summary>
+    private static ReferenceShelf.Arrangement ShelfAround(Course course) =>
+        ReferenceShelfStore.Read(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(course.DirectoryPath)) ?? "").Arrangement;
 
     /// <summary>A result as one sentence: null when saved; the alert's title when it could not finish (the mac's <c>write</c>).</summary>
     private static string? Said(SettingWriteResult result) => result switch
@@ -248,7 +251,7 @@ public static class ReferenceCourseUpkeep
             try { course.Configuration.DiscardChanges(); } catch { }
             ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved, SettingPutBack.OfferedLine("school year", course.Code));
             return new SettingWriteResult.CouldNotFinish(
-                new SettingPutBackOffer(couldNotFinish.Seq, "school year", SchoolYear.PickerLabel(before)));
+                new SettingPutBackOffer(couldNotFinish.Seq, "school year", SchoolYear.PickerLabel(before, ShelfAround(course).NoYearTitle)));
         }
         catch
         {

@@ -4,9 +4,9 @@ namespace Plantoir.Core.Assist;
 
 /// <summary>
 /// Classes ▸ Roll Over…'s sentences (#954, the mac's #897 piece
-/// B): the dialog's title, intro and dates lines, the website question's two
-/// answers and the lines said in place of it, the plan's lines and the
-/// finished lines. The mac's <c>AssistWording.menuRollOver…</c> and
+/// B): the dialog's title and class dates, the website question's two
+/// answers and the lines said in place of it, the last step's table and rows
+/// (#957), the finished lines and what is said when it cannot finish. The mac's <c>AssistWording.menuRollOver…</c> and
 /// <c>rollover…FromTheMenu</c>, word for word; each key of
 /// <c>contracts/assist-wording.json</c> has a member of its own name here
 /// (<c>ContractTests.AssistWording_MatchesContract</c>).
@@ -18,16 +18,13 @@ public static partial class AssistWording
     public static string MenuRollOverTitle(string course, string section) =>
         $"Roll over {course} Section {section}";
 
-    public const string MenuRollOverIntro =
-        "Rolling over puts this section's classes onto the class dates on file, and sets aside the old record of which pages students could reach.";
+    /// <summary>The first step's row for the dates the rollover will use.</summary>
+    public const string MenuClassDatesLabel = "Class dates";
 
-    public const string MenuRollOverIntroForAMeeting =
-        "Rolling over puts this section's meetings onto the meeting dates on file, and sets aside the old record of which pages students could reach.";
+    public const string MenuClassDatesLabelForAMeeting = "Meeting dates";
 
-    /// <summary>The dates the rollover will use, first to last, each as "2026-09-08 (Tuesday)".</summary>
-    public static string MenuRollOverDates(string first, string last) => RollOverWords.Dates(first, last, ClassNoun.Class);
-
-    public static string MenuRollOverDatesForAMeeting(string first, string last) => RollOverWords.Dates(first, last, ClassNoun.Meeting);
+    /// <summary>The first and the last, each as "2026-09-08 (Tuesday)".</summary>
+    public static string MenuClassDatesValue(string first, string last) => $"{first} to {last}";
 
     /// <summary>
     /// The last date on file is before today. It names Class Dates… where the
@@ -67,15 +64,88 @@ public static partial class AssistWording
 
     public const string MenuRollOverButton = "Roll Over";
 
-    // ---- The plan ---------------------------------------------------------------
+    // ---- The last step (#957) ----------------------------------------------------
 
-    /// <summary>The plan, for "same".</summary>
-    public const string MenuRollOverPlanKeepsTheWebsite =
-        "It would keep deploying this section to the old website.";
+    /// <summary>The re-date table's columns after <see cref="MenuPlanPageColumn"/>; Re-date Classes… has the same table.</summary>
+    public const string MenuDateNowColumn = "Date now";
 
-    /// <summary>The plan, for either answer: what the rollover sets aside.</summary>
-    public const string MenuRollOverPlanSetsTheRecordAside =
-        "It would also set aside the old record of which pages students could reach, and the answers given about them, so the section starts afresh.";
+    public const string MenuNewDateColumn = "New date";
+
+    public const string MenuWhyColumn = "Why";
+
+    /// <summary>In Date now, for a page that has none.</summary>
+    public const string MenuNoDateNow = "no date";
+
+    /// <summary>The line above the table: how many rows it has.</summary>
+    public static string MenuPagesWouldMove(int count) => count == 1 ? MenuPagesWouldMoveOnePage : $"{count} pages would move.";
+
+    public const string MenuPagesWouldMoveOnePage = "1 page would move.";
+
+    public const string MenuWhyItBecomesADraft = "becomes a draft because it has no class date";
+
+    public const string MenuWhyItBecomesADraftForAMeeting = "becomes a draft because it has no meeting date";
+
+    public const string MenuWhyKeyLinksPointsAtIt = "Key Links points at it";
+
+    public const string MenuWhyTheFirstDay = "the first day of class";
+
+    public const string MenuWhyTheFirstDayForAMeeting = "the first meeting day";
+
+    public static string MenuWhyWithItsClass(string page) => $"with “{page}”";
+
+    public const string MenuRollOverWebsiteLabel = "Website";
+
+    public const string MenuRollOverNewAddressValue = "A new address. The old website stays as it is";
+
+    public const string MenuRollOverSameAddressValue = "The same address. The new class's pages replace the old ones there";
+
+    public const string MenuRollOverSameAddressValueForAMeeting = "The same address. The new club's pages replace the old ones there";
+
+    public const string MenuRollOverNoWebsiteYetValue = "A new one, made the next time this section is deployed";
+
+    public const string MenuRollOverFolderValue = "None. This section deploys to a folder";
+
+    public static string MenuRollOverDomainRemovedValue(string address) => $"Removed. Links to the new website use its {address} address";
+
+    public static string MenuRollOverDomainKeptValue(string domain, string service) =>
+        $"{domain}. After you deploy, point it at the new website in {service}";
+
+    public static string MenuRollOverDomainChangedValue(string domain, string service) => $"{domain}, which you set up in {service}";
+
+    public const string MenuRollOverScheduledDeployLabel = "Scheduled deploy";
+
+    public const string MenuRollOverTurnedOff = "Turned off";
+
+    public const string MenuRollOverPublishedPagesLabel = "Published pages";
+
+    public const string MenuRollOverRecordSetAside = "The old record is set aside";
+
+    // ---- When it cannot finish (#958) ----------------------------------------------
+
+    /// <summary>In bold: only ever shown when it is true.</summary>
+    public static string RollOverStoppedTitle(string course, string section) =>
+        $"{course} Section {section} was not rolled over. Nothing was changed.";
+
+    public const string RollOverStoppedAtTheOldWebsite = "Plantoir could not update its record of the old website.";
+
+    public const string RollOverStoppedAtPublishedPages = "Plantoir could not update the old website's record of published pages.";
+
+    public const string RollOverStoppedAtTheAnswers = "Plantoir could not update your earlier answers about publishing.";
+
+    public const string RollOverStoppedAtClassesKept = "Plantoir could not update its list of classes kept published.";
+
+    public const string RollOverStoppedAtClassesKeptForAMeeting = "Plantoir could not update its list of meetings kept published.";
+
+    /// <summary>The likely cause, after the record's sentence.</summary>
+    public const string RollOverMayBeUsingIt = "Another program, such as one that syncs your files, may be using it.";
+
+    public const string RollOverMayBeUsingThem = "Another program, such as one that syncs your files, may be using them.";
+
+    public const string RollOverWaitAndTryAgain = "Wait a moment, then choose Try Again.";
+
+    public const string RollOverTryAgainButton = "Try Again";
+
+    public const string RollOverDoneButton = "Done";
 
     // ---- The finished lines -------------------------------------------------------
 
@@ -151,9 +221,6 @@ public static partial class AssistWording
 
     public const string RollOverDomainBack = "Back";
 
-    /// <summary>One domain's line in the list of what will change.</summary>
-    public static string RollOverDomainPlan(string domain, string choice, string line) => $"{domain}: {choice}. {line}";
-
     /// <summary>A rollover whose custom domain nobody was asked about: nothing changed, and where to say it.</summary>
     public static string RollOverDomainNeedsTheMenu => RollOverWords.DomainNeedsTheMenu(ClassNoun.Class);
 
@@ -167,9 +234,9 @@ public static partial class AssistWording
 /// </summary>
 public static class RollOverWords
 {
-    /// <summary>The intro in the course's noun.</summary>
-    public static string Intro(ClassNoun noun) =>
-        noun == ClassNoun.Meeting ? AssistWording.MenuRollOverIntroForAMeeting : AssistWording.MenuRollOverIntro;
+    /// <summary>The label of the first step's dates in the course's noun (#957).</summary>
+    public static string ClassDatesLabel(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.MenuClassDatesLabelForAMeeting : AssistWording.MenuClassDatesLabel;
 
     /// <summary>
     /// The website question in the course's noun: a club's is about the new
@@ -183,9 +250,13 @@ public static class RollOverWords
     public static string KeepWebsiteLine(ClassNoun noun) =>
         noun == ClassNoun.Meeting ? AssistWording.MenuRollOverKeepWebsiteLineForAMeeting : AssistWording.MenuRollOverKeepWebsiteLine;
 
-    /// <summary>The dates line in the course's noun.</summary>
-    public static string Dates(string first, string last, ClassNoun noun) =>
-        $"The dates on file for this section's {(noun == ClassNoun.Meeting ? "meetings" : "classes")}: {first} to {last}.";
+    /// <summary>The last step's Website row, for the same address, in the course's noun.</summary>
+    public static string SameAddressValue(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.MenuRollOverSameAddressValueForAMeeting : AssistWording.MenuRollOverSameAddressValue;
+
+    /// <summary>The record of classes kept published, in the course's noun.</summary>
+    public static string StoppedAtClassesKept(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.RollOverStoppedAtClassesKeptForAMeeting : AssistWording.RollOverStoppedAtClassesKept;
 
     /// <summary>The dates-are-old line in the course's noun.</summary>
     public static string DatesAreOld(ClassNoun noun)

@@ -1962,20 +1962,22 @@ final class AssistToolRunner {
             return false
         }
         let saving: Task<URL?, Never> = Task { @MainActor in
-            return try? await self.savingACopy(
+            guard let backupURL = try? await self.savingACopy(
                 of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
-            )
+            ) else {
+                return nil
+            }
+            // Here, in the same turn as the copy's last step, so nothing that
+            // removes backups can run before the conversation holds it (#1063).
+            // Another door (start of the year) may have saved one while this
+            // was zipping; the first copy stays the conversation's way back.
+            self.rememberConversationBackup(backupURL, forCourse: code)
+            return backupURL
         }
         backupsInFlight[code] = saving
         let savedURL: URL? = await saving.value
         backupsInFlight[code] = nil
-        guard let backupURL = savedURL else {
-            return false
-        }
-        // Another door (start of the year) may have saved one while this was
-        // zipping; the first copy stays the conversation's way back.
-        rememberConversationBackup(backupURL, forCourse: code)
-        return true
+        return savedURL != nil
     }
 
     /// Makes a backup this conversation's way back for a course, if it has
@@ -5170,56 +5172,47 @@ final class AssistToolRunner {
                    let noWebsite = noWebsiteToKeep(asked.located.course, sectionNumber: asked.located.sectionNumber) {
                     websitePlan = noWebsite.planned
                 }
-                // Classes ▸ Roll Over… (#897 piece B): the card
-                // also says the dates need nothing and what is set aside. What
-                // the model reads (`plan`) is the window's, byte for byte.
-                // On "new" the card says it as the other branch does ("It
-                // would also start…"), not in the window's imperative (the
-                // Fable sweep's T7).
+                // Classes ▸ Roll Over… (#957): the sheet says the dates need
+                // nothing, then a row for each other change. What the model
+                // reads (`plan`) is the window's, byte for byte.
                 if surface == .menu {
                     return AssistToolOutcome.planned(
-                        already,
-                        plan: websitePlan,
-                        card: already + "\n\n"
-                            + menuRolloverPlanLines(
-                                websiteAnswer, asked.located, arguments, newWebsite: AssistToolRunner.menuRolloverStartsANewWebsite
-                            )
+                        already, plan: websitePlan, card: already,
+                        otherChanges: otherChangesOfTheRollover(websiteAnswer, asked.located, arguments)
                     )
                 }
                 return AssistToolOutcome.planned(already, plan: websitePlan)
             }
-            if isRollover, websiteAnswer == "new" {
-                let newWebsite: String = "\n\n" + AssistToolRunner.menuRolloverStartsANewWebsite
-                var card: String = asked.plan.describe(noun: asked.located.course.configuration.classNoun)
-                    + newWebsite
-                if surface == .menu {
-                    card = asked.plan.describe(noun: asked.located.course.configuration.classNoun) + "\n\n"
-                        + menuRolloverPlanLines(
-                            websiteAnswer, asked.located, arguments,
-                            newWebsite: newWebsite.trimmingCharacters(in: .whitespacesAndNewlines)
-                        )
+            let noun: ClassNoun = asked.located.course.configuration.classNoun
+            // The menu's sheet reads rows (#1118, #957); an assistant's card
+            // keeps its sentences.
+            let table: ReDateTable? = surface == .menu ? asked.plan.tabulated(noun: noun) : nil
+            if isRollover, surface == .menu {
+                var plan: String = asked.plan.describe()
+                if websiteAnswer == "new" {
+                    plan += "\n\n" + AssistToolRunner.menuRolloverStartsANewWebsite
                 }
                 return AssistToolOutcome.planned(
                     "Worked out what rolling that section over would do.",
-                    plan: asked.plan.describe() + newWebsite,
-                    card: card
+                    plan: plan,
+                    card: asked.plan.describe(noun: noun),
+                    reDateTable: table,
+                    otherChanges: otherChangesOfTheRollover(websiteAnswer, asked.located, arguments)
                 )
             }
-            // "same" from the menu: the card says what it does to the website
-            // and the record (the plan review's amendment 14). The window's
-            // card for this answer is the plain re-date's, unchanged.
-            if isRollover, websiteAnswer == "same", surface == .menu {
+            if isRollover, websiteAnswer == "new" {
+                let newWebsite: String = "\n\n" + AssistToolRunner.menuRolloverStartsANewWebsite
                 return AssistToolOutcome.planned(
                     "Worked out what rolling that section over would do.",
-                    plan: asked.plan.describe(),
-                    card: asked.plan.describe(noun: asked.located.course.configuration.classNoun) + "\n\n"
-                        + menuRolloverPlanLines(websiteAnswer, asked.located, arguments, newWebsite: "")
+                    plan: asked.plan.describe() + newWebsite,
+                    card: asked.plan.describe(noun: noun) + newWebsite
                 )
             }
             return AssistToolOutcome.planned(
                 "Worked out what re-dating that section would do.",
                 plan: asked.plan.describe(),
-                card: asked.plan.describe(noun: asked.located.course.configuration.classNoun)
+                card: asked.plan.describe(noun: noun),
+                reDateTable: table
             )
         }
     }
@@ -5325,43 +5318,32 @@ final class AssistToolRunner {
         }
     }
 
-    /// The menu's plan lines for a rollover (#897 piece B): what happens to
-    /// the website, then what is set aside. For "new", `newWebsite` is the
-    /// window's own line; for "same", the menu's, or the folder's line for a
-    /// section that deploys only to a folder (`RollOverFromTheMenu.website`).
-    private func menuRolloverPlanLines(
-        _ answer: String, _ located: Located, _ arguments: [String: Any], newWebsite: String
-    ) -> String {
-        var website: String = newWebsite
-        if answer == "same" {
-            website = AssistWording.menuRollOverPlanKeepsTheWebsite
-        }
-        // A course that deploys only to a folder keeps deploying to its
-        // folder, whatever marker an old web host left, on either answer:
-        // no website is kept or started for it (the implementation review's
-        // M2, and the Fable sweep's T7 for "new").
-        if RollOverFromTheMenu.deploysOnlyToAFolder(located.course) {
-            website = AssistWording.menuRollOverDeploysToAFolder
-        }
-        // A section with no website yet, or deploying only to a folder, or
-        // whose new website would take this one's address, is told so rather
-        // than about a website it does not have or cannot start.
-        switch RollOverFromTheMenu.website(forSection: located.sectionNumber, in: located.course, today: today) {
-        case .asked:
-            break
-        case .notDeployedYet:
-            website = AssistWording.menuRollOverNotDeployedYet
-        case .deploysToAFolder:
-            website = AssistWording.menuRollOverDeploysToAFolder
-        case .aNewWebsiteWouldReuseItsAddress:
-            website = AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress
-        }
+    /// What a rollover from the menu changes besides the dates, one row each,
+    /// read from the disk as it is now (#957; `RollOverLastStep`).
+    private func otherChangesOfTheRollover(
+        _ answer: String, _ located: Located, _ arguments: [String: Any]
+    ) -> [FactsQuestionRow] {
+        var facts: RollOverLastStep.Facts = RollOverLastStep.Facts()
+        facts.website = RollOverFromTheMenu.website(forSection: located.sectionNumber, in: located.course, today: today)
+        facts.startsANewWebsite = answer == RollOverFromTheMenu.Answer.startANewWebsite.rawValue
         if case .settled(let domains) = domainsOfTheRollover(arguments, located) {
-            for domain in domains {
-                website += "\n\n" + domain.planLine
-            }
+            facts.domains = domains
         }
-        return website + "\n\n" + AssistWording.menuRollOverPlanSetsTheRecordAside
+        facts.aDeployIsScheduled = !scheduledDeploys(of: located.course, sectionNumber: located.sectionNumber).isEmpty
+            && DeployCommand.aRolloverWouldLeaveAWebsite(forSection: located.sectionNumber, in: located.course)
+        facts.hasARecordOfPublishedPages = PublishedPagesRecord.isThere(
+            courseDirectory: located.course.directoryURL, section: located.sectionNumber
+        )
+        return RollOverLastStep.rows(facts, noun: located.course.configuration.classNoun)
+    }
+
+    /// The deploys set for later for one section of this working folder.
+    private func scheduledDeploys(of course: Course, sectionNumber: Int) -> [ScheduledDeploy.Agent] {
+        return ScheduledDeployCleanup.agentsOwnedBy(
+            courseCode: course.code,
+            sectionNumber: sectionNumber,
+            inWorkingFolder: workspace.workspaceURL ?? course.directoryURL
+        )
     }
 
     /// A rollover from the menu whose copy of the course could not be saved
@@ -5416,8 +5398,8 @@ final class AssistToolRunner {
         do {
             schedule = try await makeTheRolloverStep(step, planned)
         } catch {
-            return AssistToolOutcome.refused(
-                saidWhenTheRolloverStopped(error, what: "the section's record and website", sectionNumber: located.sectionNumber)
+            return refusedWhenTheRolloverStopped(
+                error, what: "the section's record and website", sectionNumber: located.sectionNumber
             )
         }
         let settled: (said: String, files: [AssistSavedFile]) = finishTheWebsite(
@@ -5621,8 +5603,13 @@ final class AssistToolRunner {
                         ))
                     )
                 }
-                return AssistToolOutcome.refused(
-                    saidWhenTheRolloverStopped(error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber)
+                if !rolling {
+                    return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
+                        error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                    ))
+                }
+                return refusedWhenTheRolloverStopped(
+                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber
                 )
             }
             if rolling {
@@ -5991,6 +5978,17 @@ final class AssistToolRunner {
             return AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord
         }
         return saidWhenTheStepStopped(error, what: what, sectionNumber: sectionNumber)
+    }
+
+    /// The refusal of a rollover whose step did not go in: the sentence as
+    /// any surface says it, and, for the menu's sheet, which record stopped
+    /// it (`RollOverLastStep.Record`).
+    private func refusedWhenTheRolloverStopped(_ error: Error, what: String, sectionNumber: Int) -> AssistToolOutcome {
+        let said: String = saidWhenTheRolloverStopped(error, what: what, sectionNumber: sectionNumber)
+        return AssistToolOutcome(
+            summary: said, detail: said, shouldContinue: false,
+            rollOverStoppedAt: RollOverLastStep.record(thatStopped: error, section: sectionNumber)
+        )
     }
 
     /// Makes a rollover's step. A deploy set for later that cannot be
@@ -6411,12 +6409,7 @@ final class AssistToolRunner {
     private func planScheduledPublishesOff(
         course: Course, sectionNumber: Int, into step: JournaledStep, planned: inout PlannedWebsite
     ) {
-        let ours: [ScheduledDeploy.Agent] = ScheduledDeployCleanup.agentsOwnedBy(
-            courseCode: course.code,
-            sectionNumber: sectionNumber,
-            inWorkingFolder: workspace.workspaceURL ?? course.directoryURL
-        )
-        for agent in ours {
+        for agent in scheduledDeploys(of: course, sectionNumber: sectionNumber) {
             let target: String = UndoScheduledDeploys.target(label: agent.label)
             switch step.places.read(target) {
             case .value(let value):
@@ -6818,12 +6811,18 @@ final class AssistToolRunner {
                 : sections.joined(separator: ", ")
             if course.isKeptForReference {
                 // Everything a session needs to say "last year's ICS3U" and
-                // then ADDRESS it: the name `locate` accepts, the code a
-                // teacher reads, what kind of course it is, and which year.
-                // Not a teacher surface, so all three can be shown at once.
+                // then ADDRESS it: the name `locate` accepts, the real course
+                // code, what the teacher reads when that differs (#1002), what
+                // kind of course it is, and which year. Not a teacher surface,
+                // so all of them can be shown at once.
+                var shownName: String = ""
+                if course.displayCode != course.realCode {
+                    shownName = "  shown to the teacher as: \(course.displayCode)\n"
+                }
                 lines.append(
                     "\(course.code) — \(course.configuration.shownCourseName)\n"
-                    + "  course code: \(course.displayCode)\n"
+                    + "  course code: \(course.realCode)\n"
+                    + shownName
                     + "  kept for reference — never deployed"
                     + "\n  school year: \(AssistToolRunner.schoolYearText(of: course, today: readToday()))"
                     + "\n  sections: \(sectionList)"
@@ -6895,17 +6894,20 @@ final class AssistToolRunner {
     }
 
     /// One line per reference course, for the MCP session briefing: the name
-    /// it is addressed by, the code a teacher reads, and the school year.
+    /// it is addressed by, its real course code, and the school year; and what
+    /// the teacher reads, for a second copy (#1002).
     ///
     /// Public because the server builds the briefing and the runner is what
     /// knows the courses. Empty when there are none, which is most folders.
     func referenceCourseBriefingLines() -> [String] {
         var lines: [String] = []
         for course in coursesAsSavedNow where course.isKeptForReference {
-            lines.append(
-                "  \(course.code) — \(course.displayCode), "
+            var line: String = "  \(course.code) — \(course.realCode), "
                 + AssistToolRunner.schoolYearText(of: course, today: readToday())
-            )
+            if course.displayCode != course.realCode {
+                line += ", shown to the teacher as \(course.displayCode)"
+            }
+            lines.append(line)
         }
         return lines
     }
@@ -7590,9 +7592,12 @@ final class AssistToolRunner {
             return []
         }
         var result: [String] = []
-        for candidate in coursesAsSavedNow
-        where candidate.isKeptForReference && candidate.displayCode.lowercased() == wanted {
-            result.append(candidate.code)
+        for candidate in coursesAsSavedNow where candidate.isKeptForReference {
+            // The real code finds every copy of it, "ICS3U 2" too (#1002).
+            let hasThatCode: Bool = candidate.realCode.lowercased() == wanted
+            if hasThatCode || candidate.displayCode.lowercased() == wanted {
+                result.append(candidate.code)
+            }
         }
         result.sort()
         return result

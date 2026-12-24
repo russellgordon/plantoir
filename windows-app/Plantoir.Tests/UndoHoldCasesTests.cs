@@ -279,8 +279,7 @@ public sealed class UndoHoldCasesTests : IDisposable
     /// <summary>A live child process's lease file of <paramref name="kind"/> on <paramref name="course"/>.</summary>
     private IDisposable AnotherProgramsLease(string folder, string course, string kind)
     {
-        var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        var child = StrangerProcess.Start();
         _children.Add(child);
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);

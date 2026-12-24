@@ -17,7 +17,7 @@ final class PreviewClosedForADeployTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    var other: Process?
+    var other: StrangerProcess?
 
     let killedOutput: String = "Traceback (most recent call last):\n"
         + "subprocess.CalledProcessError: Command '['node', 'bootstrap-cli.mjs']' died with <Signals.SIGKILL: 9>.\n"
@@ -32,6 +32,9 @@ final class PreviewClosedForADeployTests: XCTestCase {
         CourseActivity.reset()
         PreviewLeases.reset()
         WorkLeaseRegistry.reset()
+        // A class run before this one may have left the app "closing", which
+        // starts nothing (DoorCourseHoldTests does).
+        ScriptRunner.refusesNewRuns = false
     }
 
     override func tearDown() async throws {
@@ -52,11 +55,7 @@ final class PreviewClosedForADeployTests: XCTestCase {
     /// A lease another live program (a real `/bin/sleep`) holds on ICS3U.
     func writeOthersLease(kind: String) throws {
         if other == nil {
-            let process: Process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-            process.arguments = ["60"]
-            try process.run()
-            other = process
+            other = try StrangerProcess(seconds: 60)
         }
         let pid: Int32 = try XCTUnwrap(other).processIdentifier
         let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: folder.appendingPathComponent("courses"))

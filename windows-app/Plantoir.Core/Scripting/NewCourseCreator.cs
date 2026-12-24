@@ -165,7 +165,7 @@ public sealed class NewCourseCreator
     /// a live course of the same code would read as that course.
     /// </summary>
     public async Task CreateReferenceCourse(JObject configuration, int? schoolYear, string workspacePath,
-        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved)
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null)
     {
         PreparationProblem = null;
         MadeReferenceFolderName = null;
@@ -178,7 +178,7 @@ public sealed class NewCourseCreator
         try
         {
             prepared = ReferenceCreation.Prepare(configuration, schoolYear, Workspace.CoursesDirectory(workspacePath),
-                existingFolderNames, shelved);
+                existingFolderNames, shelved, madeGroupId);
         }
         catch (ReferenceCreation.NotMade notMade)
         {

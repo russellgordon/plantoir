@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
@@ -9,7 +10,8 @@ namespace Plantoir.Views;
 
 /// <summary>
 /// "Add a Section to CODE": a native NumberBox with an inline +/− spinner,
-/// live orange validation in a reserved slot (the sheet never jumps), and
+/// live validation in a reserved slot (the sheet never jumps; a number that
+/// cannot be added wears the one mark, #1154), and
 /// an Add button enabled only when the entry names an addable section.
 /// A failed add keeps the dialog open — the whole point is a chance to
 /// correct and try again.
@@ -21,18 +23,23 @@ public sealed class AddSectionDialog : ContentDialog
     private readonly Course _course;
     private readonly NumberBox _numberBox = new()
     {
-        Width = 140,
+        // The − and +, the ✕ and the mark take about 135 of it between them;
+        // what is left holds the number typed.
+        Width = 200,
         Minimum = 1,
         SmallChange = 1,
         SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
         ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
     };
+    private readonly RefusedEntry _numberEntry;
+    /// <summary>What no other number would put right: a change of the course under way, or an Add that failed.</summary>
     private readonly TextBlock _warningSlot = new()
     {
         FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
         MinHeight = 26,
     };
+    private readonly TextBlock _refusal = RefusedEntry.NewSentence("addSectionRefused");
 
     public AddSectionDialog(Course course)
     {
@@ -51,18 +58,23 @@ public sealed class AddSectionDialog : ContentDialog
             _ => $"{course.Code} already has sections {JoinWithAnd(existing)}.",
         };
 
+        AutomationProperties.SetAutomationId(_numberBox, "addSectionNumber");
         _numberBox.Value = SectionAdder.SuggestedNumber(existing);
         _numberBox.ValueChanged += (_, _) => RefreshValidation();
 
         var numberRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         numberRow.Children.Add(new TextBlock { Text = "Section number:", VerticalAlignment = VerticalAlignment.Center });
-        numberRow.Children.Add(_numberBox);
+        // The sentence goes under the row, the width of the dialog.
+        _numberEntry = new RefusedEntry(_numberBox, sentenceId: null);
+        numberRow.Children.Add(_numberEntry);
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 300 };
         panel.Children.Add(FormBuilders.DialogExplanation(existingSentence));
         panel.Children.Add(numberRow);
+        panel.Children.Add(_refusal);
         panel.Children.Add(_warningSlot);
         Content = panel;
+        _refusal.MinHeight = _warningSlot.MinHeight;
         RefreshValidation();
 
         // #949 E7 review, MEDIUM 2 (the mac's u7-19d item 1): Add Section
@@ -91,8 +103,12 @@ public sealed class AddSectionDialog : ContentDialog
         // Greyed, with the long change's reason line in the slot, before the
         // entry is judged (grey out before refusing).
         string? waits = SectionAdder.AddWaits(_course);
-        string? problem = waits ?? SectionAdder.EntryProblem(entry, existing, _course.Code);
-        _warningSlot.Text = problem ?? " ";
+        string? refused = waits is null ? SectionAdder.EntryProblem(entry, existing, _course.Code) : null;
+        _numberEntry.Show(refused);
+        RefusedEntry.Say(_refusal, refused);
+        _warningSlot.Text = waits ?? " ";
+        // One slot in height, whichever of the two speaks: the sheet never jumps.
+        _warningSlot.Visibility = refused is null ? Visibility.Visible : Visibility.Collapsed;
         _warningSlot.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
         DialogButtons.EnablePrimary(this, waits is null && SectionAdder.EntryIsAddable(entry, existing));
     }
@@ -109,6 +125,7 @@ public sealed class AddSectionDialog : ContentDialog
         catch (SectionAdder.SectionAddException error)
         {
             _warningSlot.Text = error.Message;
+            _warningSlot.Visibility = Visibility.Visible;
             args.Cancel = true;   // stay open: a chance to correct
         }
     }

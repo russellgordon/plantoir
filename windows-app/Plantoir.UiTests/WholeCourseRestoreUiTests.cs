@@ -66,12 +66,18 @@ public class WholeCourseRestoreUiTests
         return question!;
     }
 
-    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore (the default, Enter).</summary>
-    private static void RestoreTheWholeCourse(DrivenApp app, string backupName)
+    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore, pressed (no button is the default, #1002).</summary>
+    private static void RestoreTheWholeCourse(DrivenApp app, string backupName) =>
+        OpenTheWholeCourseQuestion(app, backupName)
+            .FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+
+    /// <summary>The question's facts as Narrator reads them, by <c>FactsQuestionDialog</c>'s own ids, in order.</summary>
+    internal static List<string> FactsOf(AutomationElement question, string identifier)
     {
-        OpenTheWholeCourseQuestion(app, backupName);
-        CopyAPageEscapeUiTests.Front(app);
-        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+        var facts = new List<string>();
+        while (question.FindFirstDescendant(cf => cf.ByAutomationId($"{identifier}Row{facts.Count}")) is { } row)
+            facts.Add(row.Name);
+        return facts;
     }
 
     /// <summary>The question's title as the mac's (<c>restoreOneSection.wording.title</c>), read from the contract.</summary>
@@ -98,24 +104,37 @@ public class WholeCourseRestoreUiTests
     }
 
     /// <summary>
-    /// (c) 873-9b, the mac's <c>SidebarView.swift</c> 457 to 466: the question for a listed course's backup is
-    /// titled as the mac's and its message ends with <c>confirmArchived</c>, then "This backup is kept.".
+    /// (c) #1002 f: the question for a listed course's backup says its one sentence and its facts, the course
+    /// moving to Archived among them; the focus starts on Cancel, so Enter restores nothing, and neither does Escape.
     /// </summary>
     [UiFact]
-    public void TheQuestionForAListedCourseSaysItIsArchivedFirst()
+    public void TheQuestionForAListedCourseSaysItIsArchivedFirst_EnterAndEscapeRestoreNothing()
     {
         using var app = Launch(_ => { }, out var backupName);
 
         var question = OpenTheWholeCourseQuestion(app, backupName());
 
         Assert.Equal(QuestionTitle, question.Name);
-        string message = MessageOf(question);
-        Assert.True(message.EndsWith(Wording["confirmArchived"]!.GetValue<string>() + "\n\nThis backup is kept.", StringComparison.Ordinal),
-            "the question said: " + message);
+        Assert.Equal(Template("confirmMessage"), question.FindFirstDescendant(cf => cf.ByAutomationId("restoreBackupMessage"))?.Name);
+        var facts = FactsOf(question, "restoreBackup");
+        Assert.Equal(5, facts.Count);
+        Assert.StartsWith("Backed up, ", facts[0]);
+        Assert.Equal("Made by, You", facts[1]);
+        Assert.Equal($"{Code} as it is now, Moves to Archived, at the bottom of the sidebar", facts[3]);
+        var secondary = question.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
+        Assert.True(secondary is null || secondary.IsOffscreen || secondary.Name.Length == 0, "the whole-course question has a third button");
+        QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question, "the whole-course question");
+        WindowPicture.IfAsked(app.Window, "restore-whole-course");
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Enter left the question up");
+        Assert.Equal(0, ArchivedCount(app));
+
+        OpenTheWholeCourseQuestion(app, backupName());
         CancelTheQuestion(app);
     }
 
-    /// <summary>(d) A course folder that is there without <c>course_config.json</c>: the question says <c>confirmKeptWithItsBackups</c>.</summary>
+    /// <summary>(d) A course folder that is there without <c>course_config.json</c>: the fact says it is kept with its backups.</summary>
     [UiFact]
     public void TheQuestionForAFolderThatIsNotAListedCourseSaysItIsKeptWithItsBackups()
     {
@@ -124,9 +143,7 @@ public class WholeCourseRestoreUiTests
         var question = OpenTheWholeCourseQuestion(app, backupName());
 
         Assert.Equal(QuestionTitle, question.Name);
-        string message = MessageOf(question);
-        Assert.True(message.EndsWith(Template("confirmKeptWithItsBackups") + "\n\nThis backup is kept.", StringComparison.Ordinal),
-            "the question said: " + message);
+        Assert.Contains($"{Code} as it is now, Kept in a folder of its own with its backups", FactsOf(question, "restoreBackup"));
         CancelTheQuestion(app);
     }
 

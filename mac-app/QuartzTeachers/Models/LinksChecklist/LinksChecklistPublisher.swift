@@ -484,7 +484,7 @@ enum LinksChecklistPublisher {
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
             return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
         }
-        if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
+        if CourseActivity.courseIsBeingDeployedAtThePress(folderPath: workspaceURL.path, courseCode: course.code) {
             return .refused(LinksChecklistWording.deployUnderWay(course: course.displayCode))
         }
         let graph: AssistSectionGraph = AssistSectionGraph.read(

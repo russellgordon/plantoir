@@ -2112,6 +2112,27 @@
    },
    "windows": null
   },
+  "allBackupsColumnKept": {
+   "label": "Kept",
+   "mac": {
+    "say": "course-management#backups.howLongItStays.label"
+   },
+   "windows": null
+  },
+  "allBackupsKeptUntilYouDeleteIt": {
+   "label": "Until you delete it",
+   "mac": {
+    "say": "course-management#backups.howLongItStays.inAllBackups.teacher"
+   },
+   "windows": null
+  },
+  "allBackupsKeptUntilReplaced": {
+   "label": "Until newer ones replace it",
+   "mac": {
+    "say": "course-management#backups.howLongItStays.inAllBackups.menu"
+   },
+   "windows": null
+  },
   "allBackupsDeleteBackupButton": {
    "label": "Delete Backup",
    "mac": {

@@ -1,12 +1,15 @@
+using Newtonsoft.Json.Linq;
 using Plantoir.Core.Catalogs;
+using Plantoir.Core.Models;
 using Xunit;
 
 namespace Plantoir.Tests;
 
 /// <summary>
-/// The LCS-terminology switch: school-neutral factory defaults, with one
-/// toggle bringing back LCS's own words and folders. Mirrors the mac app's
-/// TerminologyTests so the two wizards can never drift apart.
+/// The "Use Grove-specific terminology" switch (#891): school-neutral factory
+/// defaults, with one toggle offering one school's own folder and file names.
+/// Mirrors the mac app's TerminologyTests so the two wizards can never drift
+/// apart. The setting keeps its older name, <c>use_lcs_terminology</c>.
 /// </summary>
 public class TerminologyTests
 {
@@ -44,6 +47,76 @@ public class TerminologyTests
         var switchedBack = WizardDefaults.SwitchingFactoryItems(
             switched, WizardDefaults.SharedFiles, WizardDefaults.LcsSharedFiles);
         Assert.Equal(new[] { "Extra Help.md", "Learning Goals.md", "My Own Page.md" }, switchedBack);
+    }
+
+    private static string DialogSource => File.ReadAllText(Path.Combine(
+        ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+
+    /// <summary>The label is the contract's, the dialog reads it, and nothing is said beside it.</summary>
+    [Fact]
+    public void TheSwitchIsShownUnderItsRuledLabelAlone()
+    {
+        Assert.Equal(ContractLoader.LoadJson("shared-rules.json")["wizard"]!["terminologySwitchLabel"]!.ToString(),
+            WizardWording.TerminologySwitchLabel);
+
+        string source = DialogSource;
+        Assert.Contains("_structureEditorArea.Children.Add(FormBuilders.LabeledRow(WizardWording.TerminologySwitchLabel, lcsToggle));", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("LCS-specific", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("e.g. “Grove Time”", source, StringComparison.Ordinal);
+        Assert.Contains("[\"use_lcs_terminology\"] = _useLcs,", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>#920: turning the switch, either way, never gives a club a curriculum folder; a course gets its list's own.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TurningTheSwitchNeverGivesAClubACurriculumFolder(bool turnedOn)
+    {
+        var lists = ContractLoader.LoadJson("shared-rules.json")["wizard"]!["skeletonToggle"]!["lists"]!;
+        List<string> Folders(string list) => lists[list]!["sharedFolders"]!.AsArray().Select(folder => folder!.ToString()).ToList();
+        List<string> before = Folders(turnedOn ? "factory" : "lcs");
+        List<string> after = Folders(turnedOn ? "lcs" : "factory");
+        List<string> WithoutCurriculum(List<string> folders) =>
+            folders.Where(folder => !ClubFill.CurriculumFolders.Contains(folder)).ToList();
+
+        Assert.Equal(after.Append("Field Trips"),
+            ClubFill.SharedFoldersAfterTheTerminologySwitch(isClub: false, before.Append("Field Trips").ToList(), turnedOn));
+        Assert.Equal(WithoutCurriculum(after).Append("Field Trips"),
+            ClubFill.SharedFoldersAfterTheTerminologySwitch(isClub: true, WithoutCurriculum(before).Append("Field Trips").ToList(), turnedOn));
+        Assert.Contains("_sharedFolders = ClubFill.SharedFoldersAfterTheTerminologySwitch(IsClub, _sharedFolders, _useLcs);",
+            DialogSource, StringComparison.Ordinal);
+    }
+
+    /// <summary>A course made with the switch keeps its key and its names when another setting is changed and saved.</summary>
+    [Fact]
+    public void AnEarlierCoursesKeySurvivesASave()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "terminology-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string file = Path.Combine(folder, "course_config.json");
+            string[] names = ["SIC Drop-In Sessions.md", "Grove Time.md", "Learning Goals.md"];
+            File.WriteAllText(file, new JObject
+            {
+                ["course_code"] = "ICS3U",
+                ["course_name"] = "Computer Science",
+                ["num_sections"] = 1,
+                ["section_numbers"] = new JArray(1),
+                ["shared_files"] = new JArray(names),
+                ["use_lcs_terminology"] = true,
+            }.ToString());
+
+            var config = CourseConfiguration.Load(file);
+            config.SetColourSchemeId(1, "coastal-breeze");
+            config.Write(file);
+
+            var saved = JObject.Parse(File.ReadAllText(file));
+            Assert.Equal("coastal-breeze", (string?)saved["color_schemes"]!["section1"]);
+            Assert.True((bool)saved["use_lcs_terminology"]!);
+            Assert.Equal(names, saved["shared_files"]!.Select(name => (string)name!));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
     }
 
     [Fact]

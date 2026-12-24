@@ -94,14 +94,12 @@ final class OneSectionRestoreContractTests: XCTestCase {
         let block: [String: Any] = try OneSectionRestoreContractTests.block()
         let wording: [String: Any] = try XCTUnwrap(block["wording"] as? [String: Any])
         let when: String = "November 13, 2026 at 8:15 PM"
-        let madeBy: String = BackupMaker.menu(sectionNumber: 2, inMenu: .section).description(noun: .class)
         let keptAt: String = "courses/_backups/ICS3U/Section 2 before a restore 2026-11-13_201500"
         func filled(_ key: String, count: Int = 0, reason: String = "") throws -> String {
             let template: String = try XCTUnwrap(wording[key] as? String, key)
             return template
                 .replacingOccurrences(of: "{CODE}", with: "ICS3U")
                 .replacingOccurrences(of: "{N}", with: "2")
-                .replacingOccurrences(of: "{MADE_BY}", with: madeBy)
                 .replacingOccurrences(of: "{WHEN}", with: when)
                 .replacingOccurrences(of: "{COUNT}", with: String(count))
                 .replacingOccurrences(of: "{REASON}", with: reason)
@@ -109,7 +107,7 @@ final class OneSectionRestoreContractTests: XCTestCase {
         }
 
         XCTAssertEqual(OneSectionRestoreWording.title(course: "ICS3U"), try filled("title"))
-        XCTAssertEqual(OneSectionRestoreWording.message(section: 2, madeBy: madeBy, when: when), try filled("message"))
+        XCTAssertEqual(OneSectionRestoreWording.message(section: 2), try filled("message"))
         XCTAssertEqual(OneSectionRestoreWording.restoreSectionButton(section: 2), try filled("restoreSectionButton"))
         XCTAssertEqual(OneSectionRestoreWording.restoreWholeCourseButton, try filled("restoreWholeCourseButton"))
         XCTAssertEqual(OneSectionRestoreWording.doneTitle(section: 2, course: "ICS3U"), try filled("doneTitle"))
