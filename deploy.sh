@@ -4040,6 +4040,24 @@ give_back_the_ready_turn() {
   fi
   READY_TURN_IS_OURS=""
 }
+# The website builder named here is on this Mac: write its name down where the
+# app reads which builder is ready (contracts/app-rules.json ->
+# builderWarmUp.record, #836). Every launcher does it, whoever started it, so
+# the app's line about a longer scheduled deploy goes after any preview or
+# deploy. Moved into place whole, and only when the name changed, so the app's
+# watch on the folder hears of a change once. Never stops the run.
+note_the_builder_is_ready() {
+  local record="${HOME%/}/Library/Application Support/Plantoir/getting-ready/ready-for.txt"
+  [[ "$1" == teaching-quartz:src-* ]] || return 0
+  if [[ "$(cat "$record" 2>/dev/null || true)" == "$1" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$record")" 2>/dev/null || return 0
+  if printf '%s\n' "$1" 2>/dev/null > "$record.$$"; then
+    mv -f "$record.$$" "$record" 2>/dev/null || rm -f "$record.$$"
+  fi
+  return 0
+}
 # <<< GETTING-READY TURN BLOCK <<<
 take_the_ready_turn
 
@@ -4782,6 +4800,7 @@ prune_superseded_images() {
 
 ensure_image_present() {
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    note_the_builder_is_ready "$IMAGE"
     return 0
   fi
   # Building is the one slow step this can take, so it takes the turn for it
@@ -4789,6 +4808,7 @@ ensure_image_present() {
   # held the turn may have just built this very image.
   take_the_ready_turn
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    note_the_builder_is_ready "$IMAGE"
     give_back_the_ready_turn
     return 0
   fi
@@ -4809,8 +4829,13 @@ ensure_image_present() {
   if ! docker buildx version >/dev/null 2>&1; then
     build_cmd=(env DOCKER_BUILDKIT=1 docker build)
   fi
+  local build_started="$SECONDS"
   if "${build_cmd[@]}" --progress=plain -t "$IMAGE" "$BUILD_CONTEXT"; then
     echo "✅ Website builder built."
+    # Read by a scheduled run from its own log, never shown to a teacher
+    # (contracts/shared-rules.json -> firstScheduledDeployAfterAnUpdate.theTime).
+    echo "PLANTOIR_BUILDER_BUILT: $((SECONDS - build_started))"
+    note_the_builder_is_ready "$IMAGE"
     give_back_the_ready_turn
     prune_superseded_images "$IMAGE"
   else
@@ -6133,6 +6158,12 @@ if docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}$"; then
 else
   echo "🆕 Setting up a website builder for this folder…"
   run_container_with_mount
+fi
+# A workspace that was already here asked nothing about the builder, and may
+# have been made from an earlier one, so the builder is asked for by name
+# before it is written down as ready (#836).
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  note_the_builder_is_ready "$IMAGE"
 fi
 
 if [[ "$PLANS_MODE" == "true" ]]; then

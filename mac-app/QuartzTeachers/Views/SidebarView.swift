@@ -383,7 +383,9 @@ struct SidebarView: View {
             // window, no progress bar, nothing to press. It goes when the
             // builder is ready, or when getting it ready did not work out —
             // then the first preview does it the old way, saying nothing here.
-            if BuilderWarmUp.shared.isGettingReady {
+            // Not for Get Ready Now, which has its own line where it was
+            // pressed (#836).
+            if BuilderWarmUp.shared.readiness == .gettingReadyByItself {
                 gettingReadyLine
             }
 

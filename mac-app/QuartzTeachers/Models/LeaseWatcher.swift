@@ -164,6 +164,18 @@ final class LeaseWatcher {
         )
     }
 
+    /// Whether the section's own scheduled deploy is running (#836): another
+    /// program's publish lease on it that says so. Held from before the run
+    /// touches anything until after its script ends.
+    func aScheduledDeployIsRunning(forCourse courseCode: String, section: Int) -> Bool {
+        for holding in holdingElsewhere[courseCode.uppercased()] ?? [] {
+            if holding.isAScheduledDeploy && holding.holds(section: WorkLeaseRegistry.sectionAsked(section)) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Begin watching. Calling it again does nothing.
     ///
     /// The folder watch is ARMED before the first read, so a lease written

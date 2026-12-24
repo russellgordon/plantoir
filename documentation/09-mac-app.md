@@ -15743,10 +15743,30 @@ launcher and a mirror of the recipe made by `WorkspaceModel.copyToolchainFiles`
 tag (a hash of the recipe) is the one every working folder's launchers look
 for. A plain `Process` with `HelperPrograms.environment()`, so it installs
 from the app's own helpers; its output goes to `getting-ready/last-run.log`.
-A run that prints `BUILDER_READY=<name>` writes that name to
-`getting-ready/ready-for.txt`; nothing else does, so a failed or interrupted
-run is tried again at the next launch, and a launch whose recipe's name
-matches it starts nothing.
+Every launcher writes the builder's name to `getting-ready/ready-for.txt`
+once it has found or built it (`note_the_builder_is_ready`, #836), so a
+preview, a deploy or a scheduled run counts as this one does. A failed or
+interrupted run writes nothing and is tried again at the next launch, and a
+launch whose recipe's name matches it starts nothing.
+
+**When it did not finish, and a deploy is scheduled (#836).** The next
+scheduled deploy will build the builder first, so a line above the section's
+website says so, with Get Ready Now, which is this same run
+(`BuilderWarmUp.getReadyForTheTeacher`). `LongerScheduledDeploy.line` is the
+rule (`contracts/shared-rules.json` → `firstScheduledDeployAfterAnUpdate`):
+worked out from `BuilderWarmUp.readiness`, the section's jobs and the other
+programs' leases, each followed by its own event (`FolderChanges` on
+`getting-ready/` and on the LaunchAgents folder, `LeaseWatcher`), with no
+clock. The folder's own `.toolchain/` is not asked about, because the run
+brings it up to date before it starts. While the run itself gets ready, the
+same place says that. The run is known by its publish lease, whose seventh
+line says `scheduled` (`file-formats.json` → `workLease.lines`), and never by
+its job's plist: the run's script removes that file in its second line, before
+it builds anything. The lease lasts as long as the run, and an outside
+assistant's deploy holds one without that line. Afterwards the run adds
+the seconds it measured to its own record (`longer <seconds>`, the record's
+moment kept): the tools copy when it changed something, plus each
+`PLANTOIR_BUILDER_BUILT:` line in its log.
 
 **When it runs** (`contracts/app-rules.json` → `builderWarmUp.startsWhen`,
 `BuilderWarmUp.decide`): from `applicationDidFinishLaunching`, never in the

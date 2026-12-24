@@ -106,6 +106,11 @@ final class WorkLeaseLivenessTests: XCTestCase {
             if expect.keys.contains("assistant") {
                 XCTAssertEqual(WorkLeaseFiles.assistantLine(in: body), expect["assistant"] as? String, name)
             }
+            // #836: the seventh line, for a lease of the case's kind.
+            if let scheduled = expect["scheduled"] as? Bool {
+                let kind: String = try XCTUnwrap(item["kind"] as? String, name)
+                XCTAssertEqual(WorkLeaseFiles.isAScheduledDeploy(ofALeaseOfKind: kind, text: body), scheduled, name)
+            }
             // #835: the sixth line, for a lease of the case's kind.
             if expect.keys.contains("sections") {
                 let kind: String = item["kind"] as? String ?? "build"
