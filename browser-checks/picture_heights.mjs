@@ -12,7 +12,7 @@
 // pictures.scss turns that off). Chromium hides the second with scroll
 // anchoring and Safari cannot; the layout is the same in both engines - only
 // whether the shift can be SEEN differs - so this is asked of Chrome, in
-// three phases, on verify.sh's Picture Fixture:
+// three phases, on verify.sh's Picture Fixture (D is on a page of its own):
 //
 //  A. (#612) A first visit on a slow network: the two PNGs' downloads are
 //     HELD (Fetch.enable, never answered). Each must already be drawn at its
@@ -31,6 +31,10 @@
 //     sidebar's scrollIntoView moved it as it opened).
 //  C. (#612) A 390 px window: each sized picture keeps its own shape (the
 //     `height: auto` that lets its width shrink without squashing it).
+//  D. (#1140, #1128) Media Widths Fixture: a picture and a video, each at
+//     `|400` in both forms a teacher can type, are 400 points wide at device
+//     pixel ratios 1 and 2, the pictures at their own shape, and the
+//     description of the second picture is its words alone.
 //
 //   node browser-checks/picture_heights.mjs <chrome> <site folder>
 
@@ -47,6 +51,7 @@ if (!chromePath || !siteFolder) {
 }
 const PAGE = "/Picture-Fixture"
 const PICTURES = 3
+const WIDTHS_PAGE = "/Media-Widths-Fixture"
 // The two PNGs' shapes, height over width, as verify.sh draws them. The
 // third picture (the viewBox-only SVG) has no entry: the build leaves it
 // unsized, and only phase B asks about it.
@@ -309,9 +314,46 @@ async function run(chunk) {
           problems.push(`in a 390 px window ${picture.src} was ${picture.width} x ${picture.height} px; its own shape makes that ${picture.width} x ${expected}`)
         }
       }
+      // D. (#1140, #1128) The width typed, in both forms, at both ratios.
+      const wantedWidths = [
+        { tag: "IMG", width: 400, height: 133, alt: "" },
+        { tag: "IMG", width: 400, height: 133, alt: "a wide picture" },
+        { tag: "VIDEO", width: 400 },
+        { tag: "VIDEO", width: 400 },
+      ]
+      for (const ratio of [1, 2]) {
+        await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: ratio, mobile: false })
+        await send("Page.navigate", { url: "about:blank" })
+        await send("Page.navigate", { url: base + WIDTHS_PAGE })
+        let shown = null
+        for (let tries = 0; tries < 80; tries += 1) {
+          await pause(250)
+          shown = await evaluate(`(() => {
+            if (document.readyState !== "complete" || !location.pathname.includes("Media-Widths")) return null
+            const drawn = []
+            for (const media of document.querySelectorAll("article img, article video")) {
+              const box = media.getBoundingClientRect()
+              drawn.push({ tag: media.tagName, width: Math.round(box.width), height: Math.round(box.height), alt: media.getAttribute("alt") })
+            }
+            return { ratio: devicePixelRatio, drawn }
+          })()`).catch(() => null)
+          if (shown !== null) break
+        }
+        if (shown === null || shown.ratio !== ratio || shown.drawn.length !== wantedWidths.length) {
+          problems.push(`Media Widths Fixture at pixel ratio ${ratio} did not show its two pictures and two videos: ${JSON.stringify(shown)}`)
+          continue
+        }
+        for (let index = 0; index < wantedWidths.length; index += 1) {
+          for (const [name, value] of Object.entries(wantedWidths[index])) {
+            if (shown.drawn[index][name] !== value) {
+              problems.push(`Media Widths Fixture, item ${index + 1} at pixel ratio ${ratio}: ${name} is ${JSON.stringify(shown.drawn[index][name])}, expected ${JSON.stringify(value)}`)
+            }
+          }
+        }
+      }
       if (problems.length > 0) return finish(1, "FAIL: " + [...new Set(problems)].join("\nFAIL: "))
       const described = before.pictures.map((picture) => `${picture.height} px tall at ${picture.top} px down`).join(", ")
-      finish(0, `OK: with their bytes held, ${heldSizes.join(" and ")} px from the page alone and unchanged when they arrived (page ${heldState.page} px both ways); ${before.pictures.length} pictures laid out before any scroll (${described}, window ${before.window} px), the page staying ${before.page} px tall scrolling to each (${visited.join(", ")}); ${narrowSizes.join(" and ")} px in a 390 px window`)
+      finish(0, `OK: with their bytes held, ${heldSizes.join(" and ")} px from the page alone and unchanged when they arrived (page ${heldState.page} px both ways); ${before.pictures.length} pictures laid out before any scroll (${described}, window ${before.window} px), the page staying ${before.page} px tall scrolling to each (${visited.join(", ")}); ${narrowSizes.join(" and ")} px in a 390 px window; a picture and a video 400 points wide in both forms at pixel ratios 1 and 2`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }
