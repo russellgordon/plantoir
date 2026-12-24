@@ -25,3 +25,7 @@ Branch `fix/start-of-year-says-hidden`. The words are page four's, section L, ac
 A clerk builds the app and runs, in `Plantoir.Tests`: `ContractTests`, `StartOfYearTests`, `ClubNounTests`, `AssistPlanParityTests`, `AssistTests`, `PlanTableTests`, `PublishPlanNamingContractTests`, `PublishFollowsLinksTests`, `UndoMenuAnswerCasesTests`, `AssistPromptShelfTests`, `AssistAgentTests`, `AssistSurfaceContractTests`, `RollOverLastStepTests`, `UndoStartOfYearStepTests`, `ToolAnswerTests`.
 
 Must-fail rows: `vm-tools/guest/draftwords-mustfail.json`, 1 to 3 and 7 to 11 Mac, 4 to 6 and 12 to 16 Windows.
+
+## Run
+
+2026-12-24, through `xlock.sh`: seventeen classes red first (42 failures in 398 tests), then green on the merged branch: `StartOfYearTests`, `AssistContractTests`, `RollOverLastStepTests`, `ClubWordsTests`, `ClubNounTests`, `StartOfYearRestoreOfferTests`, `AssistPromptShelfTests`, `PublishPlanNamingContractTests`, `PublishPlanTableTests`, `PageTablesSheetTests`, `AssistToolRunnerTests`, `UndoMenuAnswerTests`, `AssistToolDescriptionContractTests`, `ContractTextShapeTests`, `HideIsUnpublishCardTests`, `SharedRulesContractTests`, `AssistScenarioTests`. Help 0 failures, its 210 tests pass. The must-fail rows were not run.
