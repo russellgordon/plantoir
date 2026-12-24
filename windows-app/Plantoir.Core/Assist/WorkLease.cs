@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Assist;
@@ -77,12 +78,41 @@ public static class WorkLease
     /// <see cref="HoldersLock"/> (873-9d2, the mac's <c>WorkLeaseRegistry</c>: "One
     /// file per folder, course and kind ... ending one keeps it, ending both removes
     /// it"). A restore's build lease and a Preview's share one file name, so the
-    /// file is written by the first holder and removed only by the last; its body
-    /// as first written stays, so another program reads the earliest claim.
+    /// file is written by the first holder and removed only by the last; its first
+    /// moment stays, so another program reads the earliest claim, and only the
+    /// sections it names change as holders come and go (#1089).
     /// </summary>
-    private static readonly Dictionary<string, int> HoldersOfEachFile = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, HeldFile> HoldersOfEachFile = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly object HoldersLock = new();
+
+    /// <summary>One lease file of this process: the moment it was first taken, and who holds it now. Under <see cref="HoldersLock"/>.</summary>
+    private sealed class HeldFile(string firstMoment)
+    {
+        public List<Held> Holders { get; } = new();
+
+        /// <summary>
+        /// The file's text (<c>file-formats.json</c> → <c>workLease.lines</c>).
+        /// While every holder names its section, the sixth line names them; a
+        /// holder that names none holds the whole course, and then the file
+        /// ends after its fourth line.
+        /// </summary>
+        public string Body()
+        {
+            string body = FirstFourLines(firstMoment);
+            var entries = new List<string>();
+            var named = new HashSet<int>();
+            foreach (Held holder in Holders)
+            {
+                if (holder.Section is not int section) return body;
+                if (!named.Add(section)) continue;
+                entries.Add($"{section}={holder.Claim.Moment}" + (holder.Port is int port ? $"@{port}" : ""));
+            }
+            if (entries.Count == 0) return body;
+            // The fifth line is an assistant's, so here it is empty.
+            return body + $"\nsections {string.Join(" ", entries)}\n";
+        }
+    }
 
     /// <summary>A lease this process holds. Disposing releases it; the file goes when the last holder of it does.</summary>
     public sealed class Held : IDisposable
@@ -90,11 +120,19 @@ public static class WorkLease
         private readonly string _path;
         private bool _done;
 
-        internal Held(string path, Claim claim)
+        internal Held(string path, Claim claim, int? section, int? port)
         {
             _path = path;
             Claim = claim;
+            Section = section;
+            Port = port;
         }
+
+        /// <summary>The section this is for; null holds the whole course.</summary>
+        internal int? Section { get; }
+
+        /// <summary>A preview's address inside the website builder.</summary>
+        internal int? Port { get; }
 
         /// <summary>This holder's own moment and owner — the claim this process's build compares against.</summary>
         public Claim Claim { get; }
@@ -106,11 +144,16 @@ public static class WorkLease
                 // A second dispose of one holder changes nothing.
                 if (_done) return;
                 _done = true;
-                int holders = HoldersOfEachFile.TryGetValue(_path, out int count) ? count - 1 : 0;
-                if (holders > 0)
+                if (HoldersOfEachFile.TryGetValue(_path, out HeldFile? file))
                 {
-                    HoldersOfEachFile[_path] = holders;
-                    return;
+                    string before = file.Body();
+                    file.Holders.Remove(this);
+                    if (file.Holders.Count > 0)
+                    {
+                        // The section that ended is no longer named.
+                        if (file.Body() != before) WriteAgain(_path);
+                        return;
+                    }
                 }
                 HoldersOfEachFile.Remove(_path);
                 LeaseFiles.Remove(_path);
@@ -122,30 +165,58 @@ public static class WorkLease
     /// Claim a course for this process. Disposing releases it; so does the
     /// process ending, since a lease whose owner is gone is ignored.
     /// </summary>
-    public static Held Take(string workspacePath, string courseCode, string kind)
+    /// <param name="section">The section the work is on, named in the file for whoever asks what is happening to it (#1089); null for work on the whole course.</param>
+    /// <param name="port">A preview's address inside the website builder, written beside its section.</param>
+    public static Held Take(string workspacePath, string courseCode, string kind, int? section = null, int? port = null)
     {
         // Resolved, as SidebarPane.ZipKey and the mac's WorkLeaseRegistry.Wanted (#189) are (873-9d3f): two
         // spellings of one folder share one count, so one holder never removes the file under the other.
         string path = WorkingFolder.Resolved(Path.Combine(Directory(workspacePath),
             $"{courseCode.ToUpperInvariant()}.{kind}.{Environment.ProcessId}.lease"));
         string moment = DateTime.UtcNow.ToString("O");
+        var held = new Held(path, new Claim(moment, Environment.ProcessId), section, port);
         lock (HoldersLock)
         {
-            int holders = HoldersOfEachFile.TryGetValue(path, out int count) ? count : 0;
-            HoldersOfEachFile[path] = holders + 1;
-            // Written only by the first holder in this process: a later one keeps the body, and its moment, as first written.
-            if (holders == 0)
+            if (!HoldersOfEachFile.TryGetValue(path, out HeldFile? file))
             {
+                file = new HeldFile(moment);
+                file.Holders.Add(held);
+                HoldersOfEachFile[path] = file;
                 try
                 {
                     System.IO.Directory.CreateDirectory(Directory(workspacePath));
-                    string body = FirstFourLines(moment);
+                    string body = file.Body();
                     LeaseFiles.Write(path, () => File.WriteAllText(path, body));
                 }
                 catch { /* an unwritable folder must not stop the work itself */ }
             }
+            else
+            {
+                // A later holder keeps the file's first moment; only the sections it names can change.
+                string before = file.Body();
+                file.Holders.Add(held);
+                if (file.Body() != before) WriteAgain(path);
+            }
         }
-        return new Held(path, new Claim(moment, Environment.ProcessId));
+        return held;
+    }
+
+    /// <summary>
+    /// Writes a held lease's text again, whole: a reader meets the old text or
+    /// the new, never no lease. Refused, it is tried again off this thread, with
+    /// the text as it is by then. Under <see cref="HoldersLock"/>.
+    /// </summary>
+    private static void WriteAgain(string path)
+    {
+        if (LeaseFiles.Replace(path, HoldersOfEachFile[path].Body())) return;
+        LeaseFiles.TryLater(() =>
+        {
+            lock (HoldersLock)
+            {
+                // Given back meanwhile: there is nothing to write.
+                return !HoldersOfEachFile.TryGetValue(path, out HeldFile? file) || LeaseFiles.Replace(path, file.Body());
+            }
+        });
     }
 
     /// <summary>
@@ -284,7 +355,13 @@ public static class WorkLease
     /// <param name="Alive">What the liveness rule answered for its owner.</param>
     /// <param name="HasName">Whether line 2 names the owner. A build, preview
     /// or publish lease without one is treated as gone.</param>
-    public sealed record Other(string Course, string Kind, int Pid, string? Moment, bool Alive, bool HasName = true);
+    /// <param name="Sections">
+    /// The sections line 6 names, or null for none. For the sidebar's marks
+    /// (#1089): what a lease DECLINES is still the whole course here
+    /// (<see cref="FirstInTheWay"/>), until #868.
+    /// </param>
+    public sealed record Other(string Course, string Kind, int Pid, string? Moment, bool Alive, bool HasName = true,
+                               IReadOnlyList<int>? Sections = null);
 
     /// <summary>
     /// The first other program's lease that stands in the way of this
@@ -371,7 +448,8 @@ public static class WorkLease
             bool alive = name is not null && IsAliveOnThisMachine(pid, name, start);
             // This program's own launcher, which holds what this program is doing.
             if (alive && pid != Environment.ProcessId && HolderIsOwn(Environment.ProcessId, pid, table.Facts)) continue;
-            found.Add(new Other(course, kind, pid, moment, alive, name is not null));
+            found.Add(new Other(course, kind, pid, moment, alive, name is not null,
+                                kind is Building or Previewing or Publishing ? ReadSections(body) : null));
         }
         return found;
     }
@@ -432,6 +510,30 @@ public static class WorkLease
         string? Line(int index) =>
             lines.Length > index && lines[index].Trim() is { Length: > 0 } text ? text : null;
         return (Line(1), Line(3));
+    }
+
+    /// <summary>
+    /// The sections a build, preview or publish lease's sixth line names, or
+    /// null when it names none: anything in the line that does not read makes
+    /// the whole line not read. PURE: <c>workLease.bodyCases</c>.
+    /// </summary>
+    public static IReadOnlyList<int>? ReadSections(string body)
+    {
+        string[] lines = body.Replace("\r", "").Split('\n');
+        if (lines.Length < 6) return null;
+        string[] words = lines[5].Trim().Split(' ');
+        if (words.Length < 2 || words[0] != "sections") return null;
+        var sections = new List<int>();
+        for (int at = 1; at < words.Length; at++)
+        {
+            Match entry = Regex.Match(words[at], @"^([0-9]+)=([^@]+)(?:@([0-9]+))?$");
+            if (!entry.Success || !IsMomentShape(entry.Groups[2].Value)) return null;
+            if (!int.TryParse(entry.Groups[1].Value, out int section) || section < 1 || sections.Contains(section)) return null;
+            if (entry.Groups[3].Success
+                && (!int.TryParse(entry.Groups[3].Value, out int port) || port is < 1 or > 65535)) return null;
+            sections.Add(section);
+        }
+        return sections;
     }
 
     // ---- Who counts as alive: shared-rules.json → workLeases.liveness -----

@@ -3338,6 +3338,18 @@ struct SectionDetailView: View {
             waitedSeconds += 1
         }
         previewBuildWait.end()
+        // Given up on, but the run may still be going, and only a run that
+        // served hands its lease back at its end (#929). So this one's goes
+        // when it ends, or the section's row would wear glasses for a
+        // preview that is over (#1089). Only its own lease: a Stop, or a
+        // later start, has seen to that already.
+        let leaseGivenUpOn: PreviewLeases.Lease? = previewLease
+        Task { @MainActor in
+            await previewRunner.waitUntilFinished()
+            if previewLease == leaseGivenUpOn {
+                releasePreviewLease()
+            }
+        }
     }
 
     /// Ends a preview whose website started without any address for it ever

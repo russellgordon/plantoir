@@ -103,6 +103,7 @@ public sealed partial class SidebarPane
                     };
                 row.Menu = ReferenceCourseMenu(course);
                 ReconcileSections(row, course);
+                row.WorkUnderWay = SectionsWork(row);
                 desiredCourses.Add(row);
             }
             ApplyDesiredOrder(groupRow.Children, desiredCourses);

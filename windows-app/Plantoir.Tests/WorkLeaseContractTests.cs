@@ -60,9 +60,9 @@ public class WorkLeaseContractTests
     }
 
     /// <summary>
-    /// #868 (the mac's #835 part 3): a lease may name the SECTIONS it holds,
-    /// and this app does not read that sixth line yet, so every lease holds
-    /// the whole course here. That is safe only while it holds MORE, never
+    /// #868 (the mac's #835 part 3): a lease may name the SECTIONS it holds.
+    /// This app reads them for the sidebar's marks (#1089) and not for what a
+    /// lease declines, so every lease holds the whole course here. That is safe only while it holds MORE, never
     /// less: every <c>workLeases.declining.sections</c> case the contract
     /// declines must be declined here, and each case it allows is still
     /// declined here (the course-wide hold). The day this app narrows a hold
@@ -70,7 +70,7 @@ public class WorkLeaseContractTests
     /// exactly then, with each case's <c>me.section</c> and <c>sections</c>.
     /// </summary>
     [Fact]
-    public void UntilTheSixthLineIsReadHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays()
+    public void UntilAHoldIsNarrowedHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["workLeases"]!["declining"]!["sections"]!["cases"]!.AsArray();
         Assert.True(cases.Count >= 14, $"only {cases.Count} section cases were read");
@@ -91,15 +91,16 @@ public class WorkLeaseContractTests
             var claim = c["me"]!["claim"] is JsonObject claimed
                 ? new WorkLease.Claim(claimed["moment"]!.ToString(), claimed["pid"]!.GetValue<int>())
                 : null;
-            // Each other's sections (and sectionsLine) are left unread, as
-            // Others() leaves a real lease's sixth line unread.
+            // Each other's sections are given as Others() gives a real lease's,
+            // so the day FirstInTheWay goes by them this test says so.
             var others = c["others"]!.AsArray().Select(o => new WorkLease.Other(
                 o!["course"]!.ToString(),
                 o["kind"]!.ToString(),
                 o["pid"]!.GetValue<int>(),
                 o["moment"]?.ToString(),
                 o["alive"]!.GetValue<bool>(),
-                o["nameLine"]?.GetValue<bool>() ?? true)).ToList();
+                o["nameLine"]?.GetValue<bool>() ?? true,
+                SectionsOf(o))).ToList();
 
             bool declinedHere = WorkLease.FirstInTheWay(asker, "ICS3U", myPid, claim, others) is not null;
             bool contractDeclines = c["expect"]!.ToString() == "declined";
@@ -115,6 +116,16 @@ public class WorkLeaseContractTests
             "workLeases.declining.sections.cases exactly, and replace this test: " + string.Join(", ", narrowedHere));
         Assert.True(declinedByBoth >= 1 && widerHere >= 1,
             $"declined by both {declinedByBoth}, held wider here {widerHere}: the section cases no longer test both directions");
+    }
+
+    /// <summary>The sections a case's lease names: listed, or its literal sixth line read by the real reader.</summary>
+    private static IReadOnlyList<int>? SectionsOf(JsonNode other)
+    {
+        if (other["sectionsLine"] is { } line) return WorkLease.ReadSections($"1\nPlantoir\n\n\n\n{line}\n");
+        if (other["sections"] is not JsonArray listed) return null;
+        var sections = new List<int>();
+        foreach (JsonNode? one in listed) sections.Add(one!["section"]!.GetValue<int>());
+        return sections;
     }
 
     [Fact]

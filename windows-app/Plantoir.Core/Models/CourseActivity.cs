@@ -110,6 +110,19 @@ public static partial class CourseActivity
         });
     }
 
+    /// <summary>
+    /// Whether this copy of the app is building a preview of this section, from
+    /// any window (#1089). Whoever draws from this asks again at
+    /// <see cref="UndoHoldsChanged"/>, raised as a build begins and ends.
+    /// </summary>
+    public static bool IsBuildingAPreviewOf(string folderPath, string courseCode, int sectionNumber)
+    {
+        lock (_gate)
+            return _previewBuilds.Any(b => WorkingFolder.IsTheSame(b.FolderPath, folderPath) &&
+                                           string.Equals(b.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
+                                           b.SectionNumber == sectionNumber);
+    }
+
     private sealed class Token(Action end) : IDisposable
     {
         private Action? _end = end;
@@ -170,9 +183,9 @@ public static partial class CourseActivity
 
     /// <summary>
     /// Whether ANOTHER program is deploying the course: its live publish
-    /// lease (#1152). It counts for every section, since a lease names none on
-    /// Windows and a preview of any of them would be refused (#868;
-    /// <c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// lease (#1152). It counts for every section, whichever its lease names:
+    /// a preview of any of them would be refused, until #868
+    /// (<c>previewWhileItsSectionDeploys.layers.button</c>).
     /// </summary>
     public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
         Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);

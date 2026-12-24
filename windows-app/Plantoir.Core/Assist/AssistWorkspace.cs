@@ -1749,7 +1749,7 @@ public sealed partial class AssistWorkspace
         // page and a deploy set for later hold it (file-formats.json ->
         // workLease.kinds.publish): how Plantoir's windows know this build is a
         // deploy, and grey what waits for one (#991).
-        using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing);
+        using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing, section);
 
         // Built first only when something asks for it (#799, Russell's ruling
         // on #768: every way of deploying reuses the last build when nothing
@@ -2813,7 +2813,7 @@ public sealed partial class AssistWorkspace
     private (WorkLease.Held? Held, string? DeclinedBy) ClaimTheBuild(Course course, int section, string asked,
                                                                      WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
-        var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building);
+        var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building, section);
         if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim) is not { } other)
             return (claim, null);
         claim.Dispose();
