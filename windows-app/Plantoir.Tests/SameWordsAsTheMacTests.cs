@@ -22,6 +22,7 @@ public class SameWordsAsTheMacTests
     [InlineData("folderListRenameMenuItem", "Views/FormBuilders.cs", @"var rename = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("folderListRemove", "Views/FormBuilders.cs", @"var remove = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("newCourseSheetAdvanced", "Views/NewCourseDialog.cs", @"Header = ""WORDS"",")]
+    [InlineData("courseSettingsClassPagesPart", "Views/CourseSettingsView.xaml.cs", @"if \(clubRows\.Count > 0\)\s+\{\s+Form\.Children\.Add\(FormBuilders\.SectionHeaderWithCaption\(""WORDS"", null\)\);")]
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
     [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
     [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
@@ -41,6 +42,21 @@ public class SameWordsAsTheMacTests
         Assert.Equal(macs, (string?)control["windows"]!["label"]);
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", Path.Combine(file.Split('/'))));
         Assert.True(Regex.IsMatch(source, drawnBy.Replace("WORDS", Regex.Escape(macs))), $"{file} does not draw {id} as \"{macs}\"");
+    }
+
+    /// <summary>A club's Class Pages part stands between the overall settings and Deploying, as on the Mac.</summary>
+    [Fact]
+    public void TheClassPagesPartStandsWhereTheMacsDoes()
+    {
+        string view = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "CourseSettingsView.xaml.cs"));
+        int At(string words)
+        {
+            int at = view.IndexOf(words, StringComparison.Ordinal);
+            Assert.True(at >= 0, words + " is gone");
+            return at;
+        }
+        Assert.True(At("LabeledRow(\"Explain the map on the page\", notesToggle)") < At("SectionHeaderWithCaption(\"Class Pages\", null)"), "Class Pages is inside the overall settings");
+        Assert.True(At("SectionHeaderWithCaption(\"Class Pages\", null)") < At("SectionHeaderWithCaption(\"Deploying\", null)"), "Class Pages is after Deploying");
     }
 
     /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>

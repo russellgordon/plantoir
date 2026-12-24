@@ -35,6 +35,7 @@ public class ClubSettingsUiTests
         // panel has no automation peer, so its id "clubLockedRows" never
         // reaches the tree (measured on the first unlocked run, bundle 11).
         Assert.Contains(SettingsRows()["lockedCaption"]!.ToString(), DrivenApp.TextsUnder(app.Window));
+        Assert.Contains("Class Pages", DrivenApp.TextsUnder(app.Window));
         Assert.False(app.Find("renameUnitWordButton", "Rename…").IsEnabled,
                      "Rename… is enabled for a numbered course; a club's word is chosen once, in the wizard.");
     }
@@ -49,6 +50,7 @@ public class ClubSettingsUiTests
         // vacuously): the rows themselves, and the caption.
         app.AssertAbsent("clubLockedRow_noun", "a club's noun row");
         Assert.DoesNotContain(SettingsRows()["lockedCaption"]!.ToString(), DrivenApp.TextsUnder(app.Window));
+        Assert.DoesNotContain("Class Pages", DrivenApp.TextsUnder(app.Window));
         Assert.True(app.Find("renameUnitWordButton", "Rename…").IsEnabled);
     }
 

@@ -1350,26 +1350,6 @@ public sealed partial class CourseSettingsView : UserControl
             RefreshUnitWordButton();
         }
 
-        // The club's three settings, LOCKED — a label and the value, no
-        // control — and only those the course RECORDED (#274, #387; mac #376).
-        var clubRows = ClubSettingsRows.Shown(Config);
-        if (clubRows.Count > 0)
-        {
-            var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
-            AutomationProperties.SetAutomationId(group, "clubLockedRows");
-            foreach (var row in clubRows)
-            {
-                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                line.Children.Add(new TextBlock { Text = row.Label, FontSize = 13 });
-                var value = new TextBlock { Text = row.Value, FontSize = 13, Opacity = 0.8 };
-                AutomationProperties.SetAutomationId(value, "clubLockedRow_" + row.Key);
-                line.Children.Add(value);
-                group.Children.Add(line);
-            }
-            group.Children.Add(FormBuilders.ExampleCaption(ClubSettingsRows.LockedCaption));
-            Form.Children.Add(group);
-        }
-
         if (Config.IsClub(CourseNameCatalogs.Shared))
         {
             TextBox shortBox = FormBuilders.ClubShortLabelBox(Config.CustomShortName, setting: () => Config.CustomShortName);
@@ -1453,6 +1433,29 @@ public sealed partial class CourseSettingsView : UserControl
         notesRow.Children.Add(FormBuilders.ExampleCaption(
             "Shows “What counts” and “Reading it honestly” sections on the page"));
         Form.Children.Add(notesRow);
+
+        // -------- Class Pages --------
+        // A part of its own between Overall and Deploying, the mac's.
+        // The club's three settings, LOCKED — a label and the value, no
+        // control — and only those the course RECORDED (#274, #387; mac #376).
+        var clubRows = ClubSettingsRows.Shown(Config);
+        if (clubRows.Count > 0)
+        {
+            Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Class Pages", null));
+            var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
+            AutomationProperties.SetAutomationId(group, "clubLockedRows");
+            foreach (var row in clubRows)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(new TextBlock { Text = row.Label, FontSize = 13 });
+                var value = new TextBlock { Text = row.Value, FontSize = 13, Opacity = 0.8 };
+                AutomationProperties.SetAutomationId(value, "clubLockedRow_" + row.Key);
+                line.Children.Add(value);
+                group.Children.Add(line);
+            }
+            group.Children.Add(FormBuilders.ExampleCaption(ClubSettingsRows.LockedCaption));
+            Form.Children.Add(group);
+        }
 
         // -------- Publishing (course-level: every section goes the same way) --------
         Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Deploying", null));
