@@ -12,12 +12,13 @@ namespace Plantoir.Views;
 /// <c>PageTickTree</c>, and whose press runs that tree's rule.
 /// </summary>
 /// <remarks>
-/// <c>OnToggle</c> is what a press by the pointer, by the keyboard and by a
-/// screen reader all come to, so replacing it leaves WinUI's own off, on, mixed
-/// cycle no way in. Rejected: a <c>Click</c> handler that puts the state right
-/// afterwards, since UI Automation's Toggle raises no <c>Click</c>. Microsoft's
-/// guidance for a check box over a group agrees: a person never sets the
-/// indeterminate state directly.
+/// Every press, by the pointer, by the keyboard or by a screen reader, comes to
+/// <c>OnToggle</c> once, before <c>Click</c> is raised. Replacing it means
+/// WinUI's own off, on, mixed cycle never runs. Rejected: a <c>Click</c> handler
+/// that puts the state right afterwards, since the cycle has by then changed the
+/// box, and a screen reader has been told of a state the tree never gave it.
+/// Microsoft's guidance for a check box over a group agrees: a person never sets
+/// the indeterminate state directly.
 /// </remarks>
 internal sealed partial class GroupTickBox : CheckBox
 {

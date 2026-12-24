@@ -12539,9 +12539,11 @@ multiple selection decides for itself what a press on a mixed box changes. A
 group's box is a `CheckBox` whose `OnToggle` is replaced (`GroupTickBox`), so a
 pointer, Space and a screen reader's Toggle all come to the tree's rule and
 WinUI's off, on, mixed cycle never runs; a `Click` handler was rejected, because
-UI Automation's Toggle raises no `Click`. Right opens a closed group, else goes
-to its first row; Left closes an open one, else goes to the group a row is in,
-as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
+every press, a screen reader's too, comes to `OnToggle` before `Click`, so the
+cycle would already have changed the box. A row tells a screen reader the state
+its box had and the state it has now, mixed among them (`TickRow`). Right opens
+a closed group, else goes to its first row; Left closes an open one, else goes
+to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
 its count as `ItemStatus`. The line that says ticks are hidden by the search
 takes one row's room from the table, so the dialog keeps its height. Ids:
 `sectionVerbGroup-<key>`, `sectionVerbGroupRow-<key>`,

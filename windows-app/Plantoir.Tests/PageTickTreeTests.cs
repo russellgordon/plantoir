@@ -134,6 +134,23 @@ public class PageTickTreeTests
         }
     }
 
+    /// <summary>The mac's testTheGroupNamesAreTheWordingTheContractNames: each noun's two names, each in its own place.</summary>
+    [Theory]
+    [InlineData(ClassNoun.Class, "menuPageGroupOtherClasses", "menuPageGroupAllClasses")]
+    [InlineData(ClassNoun.Meeting, "menuPageGroupOtherClassesForAMeeting", "menuPageGroupAllClassesForAMeeting")]
+    public void TheGroupNamesAreTheWordingTheContractNames(ClassNoun noun, string otherClasses, string allClasses)
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        var names = PageTickChoice.NamesIn(noun);
+        Assert.Equal(wording[otherClasses]!.ToString(), names.OtherClasses);
+        Assert.Equal(wording[allClasses]!.ToString(), names.AllClasses);
+        foreach (string name in new[] { names.OtherClasses, names.AllClasses })
+        {
+            Assert.Equal(noun == ClassNoun.Meeting, name.Contains("meeting"));
+            Assert.Equal(noun == ClassNoun.Class, name.Contains("class"));
+        }
+    }
+
     // ---- What one dialog holds ---------------------------------------------
 
     private static Page Class(string title, DateOnly? date = null) =>
@@ -283,6 +300,41 @@ public class PageTickTreeTests
         finally { try { Directory.Delete(folder, recursive: true); } catch { } }
     }
 
+    /// <summary>
+    /// Opening a dialog reads each page once and plans none (the plan comes
+    /// after Continue), and a page neither offered nor a class gets no row. What
+    /// a row says is still the page's own title, folder and day.
+    /// </summary>
+    [Fact]
+    public void OpeningADialogPlansNoPage()
+    {
+        string folder = ACourse(false, ("Unit 1, Day 1", "2026-09-08", false), ("Unit 1, Day 2", "2026-09-09", true));
+        try
+        {
+            string concepts = Path.Combine(folder, "courses", "ICS3U", "Concepts");
+            Directory.CreateDirectory(concepts);
+            File.WriteAllText(Path.Combine(concepts, "Loops.md"), "---\ntitle: Going round\npublishForSection1: false\n---\n\nLoops.\n");
+            File.WriteAllText(Path.Combine(concepts, "Lists.md"), "---\ntitle: Lists\npublishForSection1: true\n---\n\nLists.\n");
+            var found = new AssistWorkspace(folder, new FakeLauncher()) { Surface = AssistSurface.Menu }.PagesToTick("ICS3U", 1, publishing: true);
+            Assert.Contains(new Page("section1/All Classes/Unit 1, Day 2", "Unit 1, Day 2", "section1/All Classes", true, new DateOnly(2026, 9, 9)), found.Offered);
+            var loops = Assert.Single(found.Offered, page => page.Name == "Concepts/Loops");
+            Assert.Equal(("Going round", "Concepts", false), (loops.Title, loops.Folder, loops.IsClass));
+            Assert.DoesNotContain(found.Offered, page => page.Name is "Concepts/Lists" or "section1/All Classes/Unit 1, Day 1");
+            Assert.Equal(new[] { "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2" },
+                         found.Classes.Select(page => page.Name).OrderBy(name => name, StringComparer.Ordinal));
+        }
+        finally { try { Directory.Delete(folder, recursive: true); } catch { } }
+
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Assist", "AssistWorkspace.Menu.cs"));
+        int start = source.IndexOf("public MenuPages PagesToTick(", StringComparison.Ordinal);
+        int end = source.IndexOf("public sealed record MenuClass(", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "PagesToTick is not where this test reads it");
+        string body = source[start..end];
+        Assert.DoesNotContain("Plan(", body);
+        Assert.Equal(2, body.Split("File.ReadAllText(").Length);
+        Assert.Contains("if (!offered && !isClass) continue;", body);
+    }
+
     private static List<string> Files(string folder) =>
         Directory.GetFiles(Path.Combine(folder, "courses", "ICS3U"), "*.md", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(folder, file) + "\n" + File.ReadAllText(file)).OrderBy(text => text, StringComparer.Ordinal).ToList();
@@ -340,6 +392,22 @@ public class PageTickTreeTests
     }
 
     // ---- The box itself ----------------------------------------------------
+
+    /// <summary>
+    /// A row tells a screen reader the state its box really had, mixed among
+    /// them, and the state it has now: neither is guessed from which event came.
+    /// </summary>
+    [Fact]
+    public void ARowTellsTheStateItsBoxHadAndTheStateItHas()
+    {
+        string row = View("TickRow.cs");
+        Assert.Contains("_told = StateSaid(box.IsChecked);\n        box.Checked", row);
+        foreach (string change in new[] { "Checked", "Unchecked", "Indeterminate" })
+            Assert.Contains($"box.{change} += (_, _) => TellOfTheChange();", row);
+        Assert.Contains("var before = _told;\n        var now = StateSaid(_box.IsChecked);\n        _told = now;", row);
+        Assert.Contains("RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, before, now);", row);
+        Assert.Contains("public ToggleState ToggleState => StateSaid(_row._box.IsChecked);", row);
+    }
 
     private static string View(string file) =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");

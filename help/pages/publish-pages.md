@@ -85,6 +85,36 @@ A copy of the course is also saved before each change, in Plantoir's list of bac
 - {{menu:publishClassForDate}} publishes one day's class by its date. See [Publish the class for a date](page:publish-class-for-date).
 - {{menu:publishPagesThatLinksLeadTo}} lists hidden pages that published pages link to. See [Publish the pages a class page links to](page:links-checklist).
 
+## If Plantoir says nothing was changed
+
+When one page cannot be saved, Plantoir publishes or hides none of the pages you ticked. It says that nothing was changed, then gives the reason and what to do.
+
+{{mac}}
+- A page is locked:
+  {{say:assist-wording#wording.rollOverPageLocked ; page = Unit 3, Day 2}}
+- The section's front page is locked. Plantoir names its file as the Finder shows it:
+  {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.locked.mac}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
+{{/mac}}
+
+{{windows}}
+- A page is read-only:
+  {{say:assist-wording#wording.rollOverPageReadOnlyOnWindows ; page = Unit 3, Day 2}}
+- The section's front page is read-only. Plantoir names its file as File Explorer shows it:
+  {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.readOnly.windows}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}
+{{/windows}}
+
+When another change to the course is still being made, Plantoir says that instead, and ends:
+
+{{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
+
+{{assistant}}
+An assistant that was asked to publish or hide pages gives the same reason and the same steps. Its last sentence tells you to ask again.
+{{/assistant}}
+
 ## If it does not work
 
 - **The sheet says every page is already published**, or that no page is published. There is nothing to tick.

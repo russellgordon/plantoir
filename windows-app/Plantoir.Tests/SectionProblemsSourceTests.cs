@@ -167,8 +167,8 @@ public sealed class SectionProblemsSourceTests
             Assert.DoesNotContain("RaiseNotificationEvent", table);
         }
         string row = Source("Views", "TickRow.cs");
-        Assert.Contains("box.Checked += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.On);", row);
-        Assert.Contains("box.Unchecked += (_, _) => TellOfTheChange(ToggleState.On, ToggleState.Off);", row);
+        Assert.Contains("box.Checked += (_, _) => TellOfTheChange();", row);
+        Assert.Contains("box.Unchecked += (_, _) => TellOfTheChange();", row);
         Assert.Equal(1, Times(row, "RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, before, now)"));
         Assert.Contains("patternInterface == PatternInterface.Toggle ? this : base.GetPatternCore(patternInterface)", row);
         Assert.Contains("protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);", row);

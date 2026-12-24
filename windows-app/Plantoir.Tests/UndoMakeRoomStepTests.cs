@@ -147,6 +147,8 @@ public sealed class UndoMakeRoomStepTests : IDisposable
 
         Assert.Equal(teachers, File.ReadAllText(Page("Unit 1, Day 4")));
         Assert.StartsWith("Renamed 0,", result.Message);
+        // No page was made, so the answer speaks of none (ruling 221.8).
+        Assert.DoesNotContain("hidden", result.Message, StringComparison.Ordinal);
         Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3", "Unit 1, Day 2" }), result.Message);
         // The re-dates still planned are made together, as one step.
         JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
