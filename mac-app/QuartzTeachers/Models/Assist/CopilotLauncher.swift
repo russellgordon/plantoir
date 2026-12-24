@@ -52,7 +52,7 @@ nonisolated enum CopilotLauncher {
     /// Microsoft 365 Copilot, which many schools have (Russell, 2026-11-13).
     static let menuItemTitle: String = "GitHub Copilot…"
 
-    static let didNotOpenTitle: String = "GitHub Copilot didn’t open"
+    static let didNotOpenTitle: String = "GitHub Copilot didn’t open."
 
     /// The name the trail and the sentences use for this assistant.
     static let displayName: String = "GitHub Copilot"

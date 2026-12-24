@@ -82,8 +82,8 @@ public static partial class ClassChangeWording
     /// <para>Round 37 number 5: "“Undo that” will not take this back." is
     /// dropped, so with no backup named this is the contract's
     /// <c>otherClassesMoved</c> letter for letter. Naming the
-    /// FILE is a Windows extra, because a teacher looking at a list of five is
-    /// better off with the name.</para>
+    /// backup is a Windows extra, because a teacher looking at a list of five is
+    /// better off with the one to look for.</para>
     /// </summary>
     public static string OtherClassesMoved(string? backupPath)
     {
@@ -161,6 +161,7 @@ public static partial class ClassChangeWording
         ? "The copy of the course made before any of this is in Plantoir's Backups list."
         : $"The copy of the course made before any of this is {NamedBackup(backupPath)}, in Plantoir's Backups list.";
 
-    /// <summary>The backup's file name as a sentence shows it: a small backup as its whole twin (#912 W11b).</summary>
-    private static string NamedBackup(string backupPath) => BackupItem.NameAsShown(Path.GetFileName(backupPath));
+    /// <summary>The backup by its course and when it was made, as the Backups list shows it (ruling 211.23).</summary>
+    private static string NamedBackup(string backupPath) =>
+        Plantoir.Core.SharedMedia.SharedMediaWording.TheBackup(Path.GetFileName(backupPath));
 }

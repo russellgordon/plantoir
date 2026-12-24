@@ -114,7 +114,7 @@ public static class PreviewReachability
             : Verdict.PlantoirCouldNotTell;
 
     /// <summary><c>whenThePreviewNeverAppears.alertTitle</c>.</summary>
-    public const string AlertTitle = "Your Preview Did Not Appear";
+    public const string AlertTitle = "Your preview did not appear.";
 
     /// <summary>
     /// <c>cases[1].sentence</c> as the contract writes it, <c>{machine}</c> and

@@ -466,7 +466,7 @@ nonisolated enum PlanSharing {
             .replacingOccurrences(of: "{heldBack}", with: String(heldBack))
         rows.append(FactsQuestionRow(label: PlanSharingWording.documentsRowLabel, value: documents))
         if keysInShared > 0 {
-            let keys: String = PlanSharingWording.answerKeysRowValue.replacingOccurrences(of: "{n}", with: String(keysInShared))
+            let keys: String = PlanSharingWording.answerKeysRow(count: keysInShared)
             rows.append(FactsQuestionRow(label: PlanSharingWording.answerKeysRowLabel, value: keys))
         }
         rows.append(FactsQuestionRow(label: PlanSharingWording.passwordRowLabel, value: PlanSharingWording.passwordRowValue))
@@ -815,7 +815,8 @@ nonisolated enum PlanSharingWording {
     static let withPassword: String = "Shared with a username and password."
     static let openToAnyone: String = "Open to anyone with the address."
     static let lastShared: String = "Last shared {when}."
-    static let answerKeysLeftOut: String = "{n} answer key(s) left out. Protect the plans with a password, or tick Include Answer Keys, to share them."
+    static let answerKeysLeftOut: String = "{n} answer keys left out. Protect the plans with a password, or tick Include Answer Keys, to share them."
+    static let answerKeysLeftOutOne: String = "1 answer key left out. Protect the plans with a password, or tick Include Answer Keys, to share it."
     static let crawlerWarningTitle: String = "Share without a password?"
     static let crawlerWarningMessage: String = "Anyone with the address can open these plans."
     static let crawlerRowLabel: String = "Search engines and AI crawlers"
@@ -823,7 +824,8 @@ nonisolated enum PlanSharingWording {
     static let documentsRowLabel: String = "Documents"
     static let documentsRowValue: String = "{shared} shared, {heldBack} held back"
     static let answerKeysRowLabel: String = "Answer keys"
-    static let answerKeysRowValue: String = "Includes {n} answer key(s)"
+    static let answerKeysRowValue: String = "Includes {n} answer keys"
+    static let answerKeysRowValueOne: String = "Includes 1 answer key"
     static let passwordRowLabel: String = "To require a password"
     static let passwordRowValue: String = "Choose Protect with a Username and Password"
     static let shareAnyway: String = "Share Without a Password"
@@ -912,6 +914,7 @@ nonisolated enum PlanSharingWording {
             "openToAnyone": openToAnyone,
             "lastShared": lastShared,
             "answerKeysLeftOut": answerKeysLeftOut,
+            "answerKeysLeftOutOne": answerKeysLeftOutOne,
             "crawlerWarningTitle": crawlerWarningTitle,
             "crawlerWarningMessage": crawlerWarningMessage,
             "crawlerRowLabel": crawlerRowLabel,
@@ -920,6 +923,7 @@ nonisolated enum PlanSharingWording {
             "documentsRowValue": documentsRowValue,
             "answerKeysRowLabel": answerKeysRowLabel,
             "answerKeysRowValue": answerKeysRowValue,
+            "answerKeysRowValueOne": answerKeysRowValueOne,
             "passwordRowLabel": passwordRowLabel,
             "passwordRowValue": passwordRowValue,
             "shareAnyway": shareAnyway,
@@ -972,5 +976,24 @@ nonisolated enum PlanSharingWording {
             "later": later,
             "newPasswordNotInUse": newPasswordNotInUse,
         ]
+    }
+
+    // MARK: - Functions
+
+    /// The line under the plans while a share with no password keeps answer
+    /// keys back, for one key and for several (ruling 211.F6).
+    static func answerKeysLeftOutLine(count: Int) -> String {
+        if count == 1 {
+            return answerKeysLeftOutOne
+        }
+        return answerKeysLeftOut.replacingOccurrences(of: "{n}", with: String(count))
+    }
+
+    /// The question's row, for one answer key and for several.
+    static func answerKeysRow(count: Int) -> String {
+        if count == 1 {
+            return answerKeysRowValueOne
+        }
+        return answerKeysRowValue.replacingOccurrences(of: "{n}", with: String(count))
     }
 }

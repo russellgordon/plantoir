@@ -460,7 +460,7 @@ public sealed class CopyAPageDialog
         if (inside.Children.Count > 0) outer.Children.Add(Scroll(inside, ResultMaxHeight));
 
         if (outcome.BackupName is { } named)
-            outer.Children.Add(new TextBlock { Text = Say("theBackupTaken", ("course", course), ("named", named)), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+            outer.Children.Add(new TextBlock { Text = Say("theBackupTaken", ("course", course), ("when", named)), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
         _dialog.Content = outer;
         _dialog.PrimaryButtonText = Say("copyAnother");
         DialogButtons.EnablePrimary(_dialog, true);

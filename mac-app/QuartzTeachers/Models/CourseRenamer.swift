@@ -174,6 +174,10 @@ enum CourseRenamer {
     /// (ruling 220.16; `shared-rules.json` → `problemMessages`).
     nonisolated static let couldNotRenameTitle: String = "Could not rename course"
 
+    /// The titles of `noticeAfterRenaming` (`problemMessages.afterRenamingACourse`).
+    nonisolated static let scheduledDeploysTurnedOffTitle: String = "Deploying on a schedule was turned off."
+    nonisolated static let scheduledDeployMayStillRunTitle: String = "A scheduled deploy may still run."
+
     /// A test's seam: run once the rename's step is planned and before it
     /// is made (nil in the app).
     nonisolated static let stepIsPlannedSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
@@ -462,8 +466,8 @@ enum CourseRenamer {
         }
 
         let title: String = outcome.unstoppedScheduledSections.isEmpty
-            ? "Deploying on a schedule was turned off"
-            : "A scheduled deploy may still run"
+            ? scheduledDeploysTurnedOffTitle
+            : scheduledDeployMayStillRunTitle
         return Notice(title: title, message: sentences.joined(separator: "\n\n"))
     }
 

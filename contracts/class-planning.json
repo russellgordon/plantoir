@@ -4445,7 +4445,7 @@
       "couldNotSaveCause": "Another program, such as Obsidian or one that syncs your files, was using the page",
       "done": "Done",
       "tryAgain": "Try Again",
-      "anotherChangeTitle": "Another change reached the front page as today’s {noun} was added",
+      "anotherChangeTitle": "Another change reached the front page as today’s {noun} was added.",
       "anotherChange": "The front page now shows {class}. Open it in Obsidian to check it.",
       "pageLabel": "Page",
       "pageValue": "Front page, {course} Section {section}",
@@ -6847,6 +6847,174 @@
         "expectNothingWritten": true,
         "expectUndoEntries": 0,
         "why": "This section's classes only (Russell's ruling). The sheet never offers such a page; the runner refuses it anyway, before anything is written."
+      }
+    ]
+  },
+  "publishingAClassByItsDate": {
+    "note": "Ruling 222.4 (2026-12-24): Publish Class for a Date, and an assistant asked for a day's class, when more than one class has that date. The plan lists every one of them before anything changes. To publish only one, a teacher uses Publish Pages.",
+    "rule": "Every class page of the section dated `day` is NAMED by the plan, in the order the section lists its classes, and what they link to follows once. A day no class has is refused, and nothing is changed. A class published this way is kept at its date (file-formats.json -> laterClassesKept), and so is each of the others the same day named.",
+    "rejected": "Refusing with “Say which one you mean.”, as Windows did until ruling 222.4: the dialog asks only for a day, so there was nowhere to say which.",
+    "howTheCasesRun": "Each case is a course on disk. Each of `classes` is written to `section1/All Classes/<title>.md` with `publish: <visible>` and `created: <date>`; each of `pages` to `Concepts/<title>.md` with `publishForSection1` and `createdSection1`. `links` are written as [[wikilinks]]. `unitWord`, `classPageScheme` and `noun` are the course's, as in todaysClassOnTheFrontPage. `day` is asked for through the platform's REAL reader of a day's class. `expectNamed` is the classes the plan names, in order; `expectWillBePublished` the pages it changes, in order; `expectDates` the date each page takes. `expectNoClassThatDay` means the refusal.",
+    "cases": [
+      {
+        "name": "two classes on one day, and a page both link to",
+        "classes": [
+          {
+            "title": "Unit 1, Day 2",
+            "date": "2026-09-11",
+            "visible": true,
+            "links": []
+          },
+          {
+            "title": "Unit 1, Day 3",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": [
+              "Lab safety"
+            ]
+          },
+          {
+            "title": "Unit 1, Day 4",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": [
+              "Lab safety"
+            ]
+          },
+          {
+            "title": "Unit 1, Day 5",
+            "date": "2026-09-16",
+            "visible": false,
+            "links": []
+          }
+        ],
+        "pages": [
+          {
+            "title": "Lab safety",
+            "date": "2026-08-01",
+            "visible": false
+          }
+        ],
+        "day": "2026-09-14",
+        "expectNamed": [
+          "Unit 1, Day 3",
+          "Unit 1, Day 4"
+        ],
+        "expectWillBePublished": [
+          "Unit 1, Day 3",
+          "Unit 1, Day 4",
+          "Lab safety"
+        ],
+        "expectDates": {
+          "Lab safety": "2026-09-14"
+        },
+        "why": "The drawing of ruling 222.4. The page both link to is listed once."
+      },
+      {
+        "name": "two classes on one day, one of them already published",
+        "classes": [
+          {
+            "title": "Unit 1, Day 3",
+            "date": "2026-09-14",
+            "visible": true,
+            "links": []
+          },
+          {
+            "title": "Unit 1, Day 4",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          }
+        ],
+        "pages": [],
+        "day": "2026-09-14",
+        "expectNamed": [
+          "Unit 1, Day 3",
+          "Unit 1, Day 4"
+        ],
+        "expectWillBePublished": [
+          "Unit 1, Day 4"
+        ],
+        "expectDates": {},
+        "why": "Both are named, so both are kept at their date; only one changes."
+      },
+      {
+        "name": "a club with two meetings on one day",
+        "unitWord": "Week",
+        "classPageScheme": "numbered",
+        "noun": "meeting",
+        "classes": [
+          {
+            "title": "Week 1",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          },
+          {
+            "title": "Week 2",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          }
+        ],
+        "pages": [],
+        "day": "2026-09-14",
+        "expectNamed": [
+          "Week 1",
+          "Week 2"
+        ],
+        "expectWillBePublished": [
+          "Week 1",
+          "Week 2"
+        ],
+        "expectDates": {}
+      },
+      {
+        "name": "a day with one class",
+        "classes": [
+          {
+            "title": "Unit 1, Day 3",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          },
+          {
+            "title": "Unit 1, Day 4",
+            "date": "2026-09-16",
+            "visible": false,
+            "links": []
+          }
+        ],
+        "pages": [],
+        "day": "2026-09-14",
+        "expectNamed": [
+          "Unit 1, Day 3"
+        ],
+        "expectWillBePublished": [
+          "Unit 1, Day 3"
+        ],
+        "expectDates": {}
+      },
+      {
+        "name": "a day with no class",
+        "classes": [
+          {
+            "title": "Unit 1, Day 3",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          },
+          {
+            "title": "Unit 1, Day 4",
+            "date": "2026-09-14",
+            "visible": false,
+            "links": []
+          }
+        ],
+        "pages": [],
+        "day": "2026-09-15",
+        "expectNoClassThatDay": true,
+        "why": "The refusal stays. Neither of the classes the day before is offered in its place."
       }
     ]
   },

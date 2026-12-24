@@ -211,10 +211,9 @@ nonisolated enum ScheduledDeployLateness {
     /// says what Plantoir does past the window in terms of the harm rather
     /// than of the rule.
     static let settingCaption: String =
-        "A deploy set to happen on its own runs at the time you chose. If this Mac was off or "
-        + "asleep then, it runs the deploy the next time this computer wakes instead. This setting "
-        + "identifies how long after your chosen time the deploy is still worth doing. If your "
-        + "computer wakes after this time, Plantoir will cancel the scheduled deploy."
+        "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, "
+        + "the deploy runs when it next wakes, unless more time than this has passed. After "
+        + "that, Plantoir cancels the scheduled deploy."
 
     /// "1 day", "3 days", "1 week", "2 weeks" — what a choice is called in the
     /// settings form.

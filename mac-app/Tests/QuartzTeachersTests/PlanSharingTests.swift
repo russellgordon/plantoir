@@ -62,6 +62,15 @@ final class PlanSharingTests: XCTestCase {
 
     // MARK: - Tests: the contract's words and cases
 
+    /// One answer key is said as one, several with their number (ruling
+    /// 211.F6).
+    func testOneAnswerKeyIsSaidAsOne() {
+        XCTAssertEqual(PlanSharingWording.answerKeysLeftOutLine(count: 1), PlanSharingWording.answerKeysLeftOutOne)
+        XCTAssertTrue(PlanSharingWording.answerKeysLeftOutLine(count: 2).hasPrefix("2 answer keys left out."))
+        XCTAssertEqual(PlanSharingWording.answerKeysRow(count: 1), PlanSharingWording.answerKeysRowValueOne)
+        XCTAssertEqual(PlanSharingWording.answerKeysRow(count: 3), "Includes 3 answer keys")
+    }
+
     func testEveryWordIsTheContractsOwn() throws {
         let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
         XCTAssertEqual(Set(words.keys), Set(PlanSharingWording.byKey.keys))

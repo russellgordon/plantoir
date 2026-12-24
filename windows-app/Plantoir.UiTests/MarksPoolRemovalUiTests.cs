@@ -230,9 +230,6 @@ public class MarksPoolRemovalUiTests
         app.Find(rename("Concepts"), "Rename… from the Menu key");
         DrivenApp.PressMenuItem(app.Find(remove("Concepts"), "Remove from the Menu key"));
         MenuCloses(remove("Concepts"));
-        // The keyboard stays in the table, on a row that is still there.
-        Assert.True(Retry.WhileFalse(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault is { } at && at.StartsWith("row:" + list + ":", StringComparison.Ordinal),
-                                     TimeSpan.FromSeconds(10)).Result, "after Remove the keyboard is on no row of the table");
         string configPath = Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
         string Listed()
         {
@@ -240,6 +237,10 @@ public class MarksPoolRemovalUiTests
             catch (Exception error) when (error is IOException or System.Text.Json.JsonException) { return "not readable now"; }
         }
         Assert.True(Retry.WhileFalse(() => Listed() == """["Tasks","Thinking Tasks"]""", TimeSpan.FromSeconds(15)).Result, "after Remove the file lists " + Listed());
+        // The keyboard stays in the table, on a row that is still there,
+        // looked at once the change is written: the form has been drawn again by then.
+        Assert.True(Retry.WhileFalse(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault is { } at && at.StartsWith("row:" + list + ":", StringComparison.Ordinal),
+                                     TimeSpan.FromSeconds(10)).Result, "after Remove the keyboard is on no row of the table");
     }
 
     /// <summary>The same settings, however Undo spells the lines it puts back; false while a write holds the file.</summary>

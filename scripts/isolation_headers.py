@@ -376,7 +376,9 @@ def note_lines(public_dir, outcome: dict) -> list:
         what = words[_REASON_WORD[item["verdict"]]]
         lines.append(f"plantoir: note: {name}: " + words["notLiveBecause"].replace("{what}", what))
     if outcome["capped"]:
-        lines.append("plantoir: note: " + words["notLiveCapped"].replace("{count}", str(len(outcome["capped"]))))
+        count = len(outcome["capped"])
+        word = "notLiveCappedOne" if count == 1 else "notLiveCapped"
+        lines.append("plantoir: note: " + words[word].replace("{count}", str(count)))
     return lines
 
 

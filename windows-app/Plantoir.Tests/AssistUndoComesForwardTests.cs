@@ -62,7 +62,7 @@ public sealed class AssistUndoComesForwardTests
     [Fact]
     public void AHeadingIsNotPutBeforeItsSentence()
     {
-        var said = new EditUndoSaid("Obsidian didn’t close", "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.");
+        var said = new EditUndoSaid("Obsidian didn’t close.", "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.");
         var choice = new EditMenuChoice(false, false, "C:/folder", "TST1O", 1) { Said = said };
 
         Assert.Equal("Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",

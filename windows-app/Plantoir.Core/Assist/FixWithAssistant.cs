@@ -83,15 +83,12 @@ public static class FixWithAssistant
     /// <summary>
     /// What a button dimmed because its assistant is not on this PC says to
     /// assistive technology, in place of <see cref="NotEnabledHelp"/>
-    /// (<c>fixWith.notInstalledHelp</c>, #990): the contract's first sentence,
-    /// with Windows' word for the computer (<c>specialNames.platformWording.machine</c>:
-    /// "PC" where the mac says "Mac"). Its second sentence, which points at
-    /// Settings ▸ Other Assistants (where the mac's Revise With ▸ Set Up an
-    /// Assistant… goes), is held open by name in <c>NamedGapLedger</c> against
-    /// #903: this app has no set-up and no such Settings page yet, and saying
-    /// it would send a teacher looking for something that is not there.
+    /// (<c>fixWith.notInstalledHelp</c>, #990, ruling 211.19C): the contract's
+    /// words, with Windows' word for the computer
+    /// (<c>specialNames.platformWording.machine</c>: "PC" where the mac says
+    /// "Mac"). Settings ▸ Other Assistants is #903's page.
     /// </summary>
-    public const string NotInstalledHelp = "Not set up on this PC.";
+    public const string NotInstalledHelp = "Not set up on this PC. To set it up, see Settings ▸ Other Assistants.";
 
     /// <summary>The help text a button carries: why it cannot be pressed, or nothing when it can.</summary>
     public static string HelpFor(Assistant assistant, bool installed, ButtonState state)

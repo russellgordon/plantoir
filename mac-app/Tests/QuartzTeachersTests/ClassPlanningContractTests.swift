@@ -610,7 +610,7 @@ final class ClassPlanningContractTests: XCTestCase {
             said,
             AssistWording.theCopyCouldNotBeMadeHidden(
                 page: "Unit 1, Day 1", as: "Unit 1, Day 2",
-                backupNamed: ClassPlanningContractTests.backupName(in: said)
+                backupNamed: ClassPlanningContractTests.backupName(of: made.course)
             ),
             "The refusal is the contract's sentence, not one of its own: \(said)"
         )
@@ -697,7 +697,7 @@ final class ClassPlanningContractTests: XCTestCase {
             said,
             AssistWording.thePlaceForTheCopyIsStillTaken(
                 page: "Unit 1, Day 3",
-                backupNamed: ClassPlanningContractTests.backupName(in: said)
+                backupNamed: ClassPlanningContractTests.backupName(of: made.course)
             ),
             "The refusal is the contract's sentence, not one of its own: \(said)"
         )
@@ -795,12 +795,12 @@ final class ClassPlanningContractTests: XCTestCase {
         return found
     }
 
-    private static func backupName(in sentence: String) -> String? {
-        for word in sentence.components(separatedBy: " ") {
-            let bare: String = word.trimmingCharacters(in: CharacterSet(charactersIn: ",."))
-            if bare.hasSuffix(".zip") {
-                return bare
-            }
+    private static func backupName(of course: Course) -> String? {
+        let backups: URL = course.directoryURL.deletingLastPathComponent()
+            .appendingPathComponent("_backups").appendingPathComponent(course.code)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
+        for name in names where name.hasSuffix(".zip") {
+            return name
         }
         return nil
     }
@@ -1091,6 +1091,98 @@ final class ClassPlanningContractTests: XCTestCase {
             saysTheWalkStops,
             "doesNotMoveWhen does not name the page a different class brings"
         )
+    }
+
+    // MARK: - Publishing a class by its date
+
+    /// `publishingAClassByItsDate` (ruling 222.4): every class of the day is
+    /// planned, a page two of them link to once, and a day with none is
+    /// refused. Each case is a real course on disk, read by the real readers.
+    /// MUST FAIL with only the first class of the day planned.
+    func testEveryClassOfTheDayIsPlannedAsTheContractSays() throws {
+        let cases: [[String: Any]] = try ClassPlanningContractTests.cases(in: "publishingAClassByItsDate")
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let (root, _, course) = try makeWorkspace(
+                meetingDates: [],
+                word: testCase["unitWord"] as? String,
+                scheme: testCase["classPageScheme"] as? String
+            )
+            defer { try? FileManager.default.removeItem(at: root) }
+            for page in try XCTUnwrap(testCase["classes"] as? [[String: Any]], name) {
+                try writePage(
+                    page, in: ClassPages.folderURL(forSection: 1, in: course),
+                    visibleKey: "publish", dateKey: "created"
+                )
+            }
+            for page in try XCTUnwrap(testCase["pages"] as? [[String: Any]], name) {
+                try writePage(
+                    page, in: course.directoryURL.appendingPathComponent("Concepts"),
+                    visibleKey: "publishForSection1", dateKey: "createdSection1"
+                )
+            }
+
+            let dayText: String = try XCTUnwrap(testCase["day"] as? String, name)
+            let day: CalendarDay = try XCTUnwrap(CalendarDay(text: dayText), name)
+            let planned: Result<AssistPublishPlan, AssistToolRefusal> = AssistPublishPlanner.planPublishingClass(
+                on: day,
+                graph: AssistSectionGraph.read(forSection: 1, in: course, workspaceURL: root),
+                classPages: ClassPages.list(forSection: 1, in: course),
+                forSection: 1,
+                in: course
+            )
+
+            if testCase["expectNoClassThatDay"] as? Bool == true {
+                guard case .failure(let refusal) = planned else {
+                    XCTFail("\(name): a day with no class was planned")
+                    continue
+                }
+                XCTAssertEqual(refusal, .noClassOn(day, course.code, 1), name)
+                continue
+            }
+
+            let plan: AssistPublishPlan = try planned.get()
+            var named: [String] = []
+            for page in plan.namedPages {
+                named.append(page.title)
+            }
+            XCTAssertEqual(named, testCase["expectNamed"] as? [String], name)
+            var willBePublished: [String] = []
+            for change in plan.changes where change.willBeVisible {
+                willBePublished.append(change.page.title)
+            }
+            XCTAssertEqual(willBePublished, testCase["expectWillBePublished"] as? [String], name)
+            var dates: [String: String] = [:]
+            for move in plan.dateMoves {
+                dates[move.page.title] = move.to.text
+            }
+            XCTAssertEqual(dates, testCase["expectDates"] as? [String: String], name)
+        }
+    }
+
+    /// One page of a `publishingAClassByItsDate` case, written into `folder`.
+    private func writePage(
+        _ page: [String: Any], in folder: URL, visibleKey: String, dateKey: String
+    ) throws {
+        let title: String = try XCTUnwrap(page["title"] as? String)
+        let date: String = try XCTUnwrap(page["date"] as? String, title)
+        let visible: Bool = try XCTUnwrap(page["visible"] as? Bool, title)
+        var body: String = ""
+        for link in (page["links"] as? [String]) ?? [] {
+            body += "[[\(link)]]\n"
+        }
+        let text: String = """
+        ---
+        title: \(title)
+        \(visibleKey): \(visible)
+        \(dateKey): \(date)T07:00:00.000-0400
+        ---
+
+        \(body)
+        """
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try text.write(to: folder.appendingPathComponent(title + ".md"), atomically: true, encoding: .utf8)
     }
 
     // MARK: - Dating non-class pages

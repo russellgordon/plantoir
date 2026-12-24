@@ -647,33 +647,6 @@
     "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
    }
   },
-  "removeScheduledDeployQuestion": {
-   "label": "Remove the scheduled deploy?",
-   "mac": {
-    "say": "shared-rules#scheduledDeployCancellation.removingOne.words.question"
-   },
-   "windows": {
-    "none": "A scheduled deploy is removed without a question; Undo puts it back."
-   }
-  },
-  "removeScheduledDeployButton": {
-   "label": "Remove",
-   "mac": {
-    "say": "shared-rules#scheduledDeployCancellation.removingOne.words.removeButton"
-   },
-   "windows": {
-    "none": "A scheduled deploy is removed without a question; Undo puts it back."
-   }
-  },
-  "removeScheduledDeployCancel": {
-   "label": "Cancel",
-   "mac": {
-    "say": "shared-rules#scheduledDeployCancellation.removingOne.words.cancelButton"
-   },
-   "windows": {
-    "none": "A scheduled deploy is removed without a question; Undo puts it back."
-   }
-  },
   "howLateSetting": {
    "label": "How late a scheduled deploy may still run",
    "mac": {
@@ -3658,13 +3631,13 @@
    }
   },
   "problemReportCouldNotBeSavedTitle": {
-   "label": "The report could not be saved",
+   "label": "The report could not be saved.",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
    "windows": {
-    "label": "The report could not be saved",
-    "file": "windows-app/Plantoir/MainWindow.xaml.cs"
+    "label": "The report could not be saved.",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
   },
   "problemReportSaveReportButton": {
@@ -3689,12 +3662,12 @@
    }
   },
   "problemReportSavedTitle": {
-   "label": "Your report is saved",
+   "label": "Your report is saved.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.savedTitle"
    },
    "windows": {
-    "label": "Your report is saved",
+    "label": "Your report is saved.",
     "say": "shared-rules#problemReportDialog.wording.savedTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
@@ -3722,23 +3695,23 @@
    }
   },
   "problemReportQuitUnexpectedlyTitle": {
-   "label": "Plantoir quit unexpectedly",
+   "label": "Plantoir quit unexpectedly.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle"
    },
    "windows": {
-    "label": "Plantoir quit unexpectedly",
+    "label": "Plantoir quit unexpectedly.",
     "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
   },
   "problemReportForcedToQuitTitle": {
-   "label": "Plantoir was forced to quit",
+   "label": "Plantoir was forced to quit.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle"
    },
    "windows": {
-    "label": "Plantoir was forced to quit",
+    "label": "Plantoir was forced to quit.",
     "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
@@ -4441,34 +4414,34 @@
    }
   },
   "outsideAssistantClaudeDidNotOpenTitle": {
-   "label": "Claude didn\u2019t open",
+   "label": "Claude didn\u2019t open.",
    "mac": {
     "say": "app-rules#outsideAgents.agents[0].didNotOpenTitle"
    },
    "windows": {
-    "label": "Claude didn\u2019t open",
+    "label": "Claude didn\u2019t open.",
     "say": "app-rules#outsideAgents.agents[0].didNotOpenTitle",
     "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
    }
   },
   "outsideAssistantCodexDidNotOpenTitle": {
-   "label": "Codex didn\u2019t open",
+   "label": "Codex didn\u2019t open.",
    "mac": {
     "say": "app-rules#outsideAgents.agents[1].didNotOpenTitle"
    },
    "windows": {
-    "label": "Codex didn\u2019t open",
+    "label": "Codex didn\u2019t open.",
     "say": "app-rules#outsideAgents.agents[1].didNotOpenTitle",
     "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
    }
   },
   "outsideAssistantGitHubCopilotDidNotOpenTitle": {
-   "label": "GitHub Copilot didn\u2019t open",
+   "label": "GitHub Copilot didn\u2019t open.",
    "mac": {
     "say": "app-rules#outsideAgents.agents[2].didNotOpenTitle"
    },
    "windows": {
-    "label": "GitHub Copilot didn\u2019t open",
+    "label": "GitHub Copilot didn\u2019t open.",
     "say": "app-rules#outsideAgents.agents[2].didNotOpenTitle",
     "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
    }

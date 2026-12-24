@@ -997,8 +997,7 @@ final class AssistToolRunner {
                           + "\(located.course.code) Section \(located.sectionNumber).")
 
         if dangling.isEmpty {
-            paragraphs.append("None of the visible pages link to unpublished pages, ensuring "
-                              + "that all links are functional and point to published content.")
+            paragraphs.append(AssistWording.everyLinkWorks)
         } else {
             var lines: [String] = []
             let word: String = dangling.count == 1 ? "link" : "links"
@@ -1341,7 +1340,7 @@ final class AssistToolRunner {
                 forSection: planned.located.sectionNumber,
                 in: planned.located.course,
                 summary: { written in
-                    return "Unpublished \(written) \(written == 1 ? "page" : "pages")."
+                    return AssistWording.pagesAreNowHidden(written)
                 }
             )
         }
@@ -2337,8 +2336,9 @@ final class AssistToolRunner {
         if !everyNamedPageDeclined {
             said = summary(written)
         } else if written > 0 {
-            said = (plan.publishes ? "Published" : "Unpublished")
-                + " \(written) \(written == 1 ? "page" : "pages")."
+            said = plan.publishes
+                ? "Published \(written) \(written == 1 ? "page" : "pages")."
+                : AssistWording.pagesAreNowHidden(written)
         }
         if !declined.isEmpty {
             let sentence: String = AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: declined, fromTheMenu: fromTheMenu)
@@ -4312,6 +4312,12 @@ final class AssistToolRunner {
             }
             do {
                 try SectionTimetableStore.applyRememberTimetable(asked.plan, by: undoMaker("rememberTimetable"))
+            } catch let problem as SectionTimetableStore.Problem {
+                // Said whole, with what to do (ruling 211.25A).
+                return AssistToolOutcome.refused(
+                    problem.sentence(noun: .class),
+                    showingTheTeacher: problem.sentence(noun: asked.located.course.configuration.classNoun)
+                )
             } catch {
                 let dates: AssistWording.PartWayWhat = .theClassDates
                 let said: String = saidWhenTheStepStopped(

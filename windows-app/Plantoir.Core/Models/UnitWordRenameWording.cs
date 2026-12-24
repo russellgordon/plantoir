@@ -28,8 +28,7 @@ public static class UnitWordRenameWording
 
     public const string Explanation =
         "This renames every class page on this PC, in every section, and points your pages’ links at the new names. " +
-        "It happens straight away. To change it back, rename it again; " +
-        "a backup of the whole course is saved first, as a last resort.";
+        "It happens straight away.";
 
     public const string ProseIsLeftAlone =
         "Pages and sentences that mention a unit by number, other than the class pages themselves, are left as they are.";
@@ -48,10 +47,10 @@ public static class UnitWordRenameWording
         $"{code} Section {section} already has a page called “{name}”, so the pages cannot be renamed. Move or rename that page first.";
 
     public static string ProblemPageUnreadable(string code, int section, string name) =>
-        $"“{name}” in {code} Section {section} could not be read, so nothing was renamed. If the course is kept in iCloud Drive, wait for it to finish downloading and try again.";
+        $"“{name}” in {code} Section {section} could not be read, so nothing was renamed. Wait for the working folder to finish syncing, then try again.";
 
-    public static string ProblemRecordNotWritten(string reason) =>
-        $"Plantoir could not write its note of the rename under way ({reason}), so nothing was renamed. Check that the working folder can be written to, then try again.";
+    public const string ProblemRecordNotWritten =
+        "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again.";
 
     public static string ProblemBusy(string code) =>
         $"{code} is previewing or deploying right now. Stop that first, then rename.";

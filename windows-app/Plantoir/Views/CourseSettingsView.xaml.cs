@@ -472,7 +472,11 @@ public sealed partial class CourseSettingsView : UserControl
         field.Box.SelectionStart = kept.Length;
     }
 
-    /// <summary>Draws the form again and gives the keyboard back to the typed field that had it, its edit going on; one no longer there was left.</summary>
+    /// <summary>
+    /// Draws the form again and gives the keyboard back to the typed field that
+    /// had it, its edit going on; one no longer there was left. A folder or
+    /// file list that had it has it again: a removal draws the whole form.
+    /// </summary>
     private void BuildFormKeepingTheField()
     {
         TakeWhatTheEditedFieldHolds();
@@ -486,9 +490,11 @@ public sealed partial class CourseSettingsView : UserControl
             caret = field.Box.SelectionStart;
             break;
         }
+        string? list = FormBuilders.ListWithTheKeyboard(Form);
         BuildForm();
-        if (edited is null && heading is null) return;
+        if (edited is null && heading is null && list is null) return;
         FormScroll.UpdateLayout();
+        if (list is not null) FormBuilders.GiveTheKeyboardToTheList(Form, list);
         if (heading is { } row) _myProgress?.GiveTheKeyboardBack(row);
         if (edited is null) return;
         if (_typedFields.TryGetValue(edited, out TypedField? drawn) && drawn.Box.Focus(FocusState.Programmatic))

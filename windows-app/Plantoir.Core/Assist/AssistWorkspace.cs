@@ -1645,26 +1645,22 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// The one class taught on a given day, or a refusal that says what is
-    /// there instead.
+    /// EVERY class taught on a given day, in the section's order, or a refusal
+    /// that says what is there instead.
     ///
     /// "Publish tomorrow's class" is the commonest thing a teacher will ask
-    /// for, and it turns on finding exactly one page — so an empty day and a
-    /// double-booked day both have to be said plainly rather than guessed
-    /// through.
+    /// for. A day with two classes publishes both, as the mac does, and the
+    /// plan lists them before anything changes (ruling 222.4,
+    /// <c>class-planning.json</c> → <c>publishingAClassByItsDate</c>); an empty
+    /// day is said plainly rather than guessed through.
     /// </summary>
-    public string ClassOn(Course course, int sectionNumber, DateOnly date)
+    public IReadOnlyList<string> ClassesOn(Course course, int sectionNumber, DateOnly date)
     {
         var matches = ClassPages(course, sectionNumber)
             .Where(p => DateOf(course, sectionNumber, p) == date)
             .ToList();
 
-        if (matches.Count == 1) return matches[0];
-        if (matches.Count > 1)
-            throw new AssistRefusal(
-                $"{course.Code} Section {sectionNumber} has {matches.Count} classes on {DateText.Iso(date)} — " +
-                Humanize(matches.Select(m => "“" + Path.GetFileNameWithoutExtension(m) + "”")) +
-                ". Say which one you mean.");
+        if (matches.Count > 0) return matches;
 
         var dated = ClassPages(course, sectionNumber)
             .Select(p => DateOf(course, sectionNumber, p))
@@ -2720,13 +2716,16 @@ public sealed partial class AssistWorkspace
             ? SettingsCannotBeAddedTo(declined)
             : null;
         if (changed.Count == 0) return declinedSentence ?? "Nothing needed changing.";
-        string verb = hiding ? "Unpublished" : "Published";
-        string what = changed.Count == 1
-            ? $"{verb} “{changed[0]}”."
-            : $"{verb} {changed.Count} pages ({string.Join(", ", changed)}).";
-        string said = previewed
-            ? $"{what.TrimEnd('.')} and rebuilt the preview of {code} Section {section}."
-            : what;
+        string what = (hiding, changed.Count) switch
+        {
+            (true, 1) => $"“{changed[0]}” is now hidden.",
+            (true, _) => $"{changed.Count} pages are now hidden ({string.Join(", ", changed)}).",
+            (false, 1) => $"Published “{changed[0]}”.",
+            (false, _) => $"Published {changed.Count} pages ({string.Join(", ", changed)}).",
+        };
+        string said = !previewed ? what
+            : hiding ? $"{what} Rebuilt the preview of {code} Section {section}."
+            : $"{what.TrimEnd('.')} and rebuilt the preview of {code} Section {section}.";
         return declinedSentence is null ? said : said + " " + declinedSentence;
     }
 

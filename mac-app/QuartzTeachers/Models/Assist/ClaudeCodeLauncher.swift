@@ -69,7 +69,7 @@ nonisolated enum ClaudeCodeLauncher {
     /// is still the command's name in a sentence (`WorkspaceWait`).
     static let menuItemTitle: String = "Claude…"
 
-    static let didNotOpenTitle: String = "Claude didn’t open"
+    static let didNotOpenTitle: String = "Claude didn’t open."
 
     // MARK: - Computed properties
 

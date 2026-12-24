@@ -52,7 +52,7 @@ public static class OneSectionRestoreWording
     public const string RestoreWholeCourseButton = "Restore Whole Course";
 
     /// <summary><c>wording.doneTitle</c>.</summary>
-    public static string DoneTitle(int section, string course) => $"Section {section} of {course} is back";
+    public static string DoneTitle(int section, string course) => $"Section {section} of {course} is back.";
 
     /// <summary>
     /// The finished sentence (<c>wording.done</c>, then each of the

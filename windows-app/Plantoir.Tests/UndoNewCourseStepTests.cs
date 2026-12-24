@@ -177,7 +177,7 @@ public sealed class UndoNewCourseStepTests : IDisposable
         await creator.CreateCourse(Configuration(), Workspace);
 
         Assert.Equal(
-            "A course named ICS3U already exists. If that's last year's, keep a copy of it for reference and then remove it.",
+            "A course with the code ICS3U already exists. If that’s last year’s, keep a copy of it for reference and then remove it.",
             creator.PreparationProblem);
         Assert.Equal(new[] { Path.Combine(place, "mine.md") }, Directory.GetFiles(place, "*", SearchOption.AllDirectories));
         Assert.False(Directory.Exists(Staged));
@@ -415,7 +415,7 @@ public sealed class UndoNewCourseStepTests : IDisposable
 
         string place = Path.Combine(Courses, "EXC2O");
         Assert.Equal(
-            "A course named EXC2O already exists. If that's last year's, keep a copy of it for reference and then remove it.",
+            "A course with the code EXC2O already exists. If that’s last year’s, keep a copy of it for reference and then remove it.",
             creator.PreparationProblem);
         Assert.Null(creator.InstalledExampleCode);
         Assert.Equal(new[] { Path.Combine(place, "mine.md") }, Directory.GetFiles(place, "*", SearchOption.AllDirectories));

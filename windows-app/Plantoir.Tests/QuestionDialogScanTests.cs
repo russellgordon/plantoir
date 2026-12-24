@@ -344,6 +344,7 @@ public class QuestionDialogScanTests
         ["changeNotSaved"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
+        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, in words alone",
     };
 
     /// <summary>
@@ -446,7 +447,7 @@ public class QuestionDialogScanTests
     {
         ["Views/AboutDialog.cs"] = 1,           // Plantoir's icon, over its name
         ["Views/FactsQuestionDialog.cs"] = 1,   // the picture beside a question
-        ["Views/PlanShareDialog.cs"] = 2,       // the outcome line's tick or cross (MakeEnded); the planning bar's banner
+        ["Views/PlanShareDialog.cs"] = 3,       // the outcome line's tick, and its red mark (MakeEnded); the planning bar's banner
     };
 
     [Fact]

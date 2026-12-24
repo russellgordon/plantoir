@@ -74,7 +74,8 @@ public class ReferenceMarkerAgreementTests : IDisposable
             bool refused = c["expect"]!.ToString() == "refused";
             bool wentPast = output.Contains(PastTheCheck, StringComparison.Ordinal);
             bool saidIt = output.Contains("is kept for reference, so it is never deployed", StringComparison.Ordinal)
-                          || output.Contains("cannot tell whether", StringComparison.Ordinal);
+                          || output.Contains("cannot tell whether", StringComparison.Ordinal)
+                          || output.Contains("could not tell whether", StringComparison.Ordinal);
             if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target, "*", SearchOption.AllDirectories).Any())
                 failures.Add($"{name}: something was published");
             if (refused && (exit != 1 || wentPast || !saidIt))

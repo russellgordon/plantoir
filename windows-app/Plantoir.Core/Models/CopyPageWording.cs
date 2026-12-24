@@ -48,7 +48,7 @@ public static class CopyPageWording
         ["aPageInsideOneSectionsFolderIsNotCopied"] = "\u201C{page}\u201D belongs to one section's classes, so it was not copied.",
         ["aPageInsideOneSectionsFolderIsNotCopiedForAMeeting"] = "\u201C{page}\u201D belongs to one section's meetings, so it was not copied.",
         ["savingACopyFirst"] = "Saving a copy of {course} first\u2026",
-        ["theBackupTaken"] = "A copy of {course} from before this is saved as {named}.",
+        ["theBackupTaken"] = "A copy of {course} from before this is saved as the backup of {course} made {when}.",
         ["copiedInto"] = "Copied {pages} pages into {course}, in {folder}.",
         ["willBringPicturesAndFiles"] = "Brings {count} pictures and files, {size}.",
         ["picturesAlreadyThere"] = "{count} are already in this course and will be used as they are.",
@@ -82,13 +82,13 @@ public static class CopyPageWording
     /// <remarks>
     /// A placeholder named twice (<c>theseLinksWillNotLeadAnywhereYet</c>'s
     /// two <c>{name}</c>s) is filled by <see cref="Names"/>, never here.
-    /// <para><c>{named}</c> (<c>theBackupTaken</c>'s, a backup's file name) is
-    /// filled as <see cref="BackupItem.NameAsShown"/> gives it, here, so a small
-    /// backup is named as its whole twin (#912 W11b).</para>
+    /// <para><c>{when}</c> (<c>theBackupTaken</c>'s) is given a backup's file name
+    /// and filled with when that backup was made, as the Backups list shows it
+    /// (ruling 211.23).</para>
     /// </remarks>
     public static string Say(string key, params (string Name, string Value)[] fills) =>
         fills.Aggregate(Templates[key], (text, fill) => text.Replace("{" + fill.Name + "}",
-            fill.Name == "named" ? BackupItem.NameAsShown(fill.Value) : fill.Value));
+            fill.Name == "when" ? Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(fill.Value).When : fill.Value));
 
     /// <summary>
     /// <c>theseLinksWillNotLeadAnywhereYet</c> for any number of names: the
