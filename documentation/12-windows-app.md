@@ -221,6 +221,9 @@ Sentences: launch problems name no file and carry no system text (`ScriptRunner.
 tools' own runs) and `WaitUntilFinishedOrKill` looked at `IsRunning` every
 100 ms; they now end on `FinishRun`, which completes a task made at the start
 of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
+A run is over for a wait only once everybody has been told, the window of a
+served preview included (`WhenAServedRunEndsByItself`): `IsRunning` goes false
+before that, so a wait asked for in between is handed the same task (#1142).
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
