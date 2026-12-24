@@ -4430,7 +4430,7 @@
     "rule": "ASKED when all of these hold. (1) TODAY'S CLASS: among the section's class pages (`classFolder`), those CERTAINLY visible for this section (a `publish:` the app cannot read is not offered — the build hides it, #246) whose date for this section — `created`, or `createdSection<N>` where that is the page's key — is today on the teacher's clock. The date is the first ten characters as WRITTEN, never converted (`sectionIndexPointer.dateCases.why`). Several: the pointer's tie-break, the higher of the course's own numbering. None: not asked. (2) THE LINE: the front page's class line, found exactly as `sectionIndexPointer.found` says. None: not asked. (3) NOT ALREADY RIGHT: the found line names a class that is certainly visible and dated today or LATER → not asked (the teacher chose between today's classes, or put a later one up early on purpose); a line naming an older, undated or hidden class → asked. (4) NOT DECLINED: `frontPageNotToday` on disk does not hold today's day AND this class.",
     "askedFrom": "The section window's Preview button, or Section ▸ Preview in the menu bar (since #457, on the mac) — the menu item IS the teacher pressing Preview and runs the button's own action — and nothing else.",
     "neverAskedFrom": "The assistant (in the app or outside it), the MCP server, Section ▸ Rebuild Preview and the preview any other of the Section menu's functions of the assistant starts (#457 batch B: they run the assistant's own tools, whose rebuild starts the preview without the button), Start of the Year, Course Settings, a repair's rebuild, Deploy, a scheduled deploy, a launcher (interactive or `--non-interactive`); a course kept for reference; a section being deployed, or whose course another program is building; a front page that is a symbolic link, a Finder alias, or locked. The question never blocks anything nobody is at the window to answer, and a preview that is going to be refused is refused as it is today, with no question first.",
-    "yes": "The front page is READ AGAIN and the rule decided again for the day the question was asked — never a fresh “today” — with the section's busy checks again. When it still offers the SAME class, the pointer writes it (`sectionIndexPointer.writtenAs`: one line, and the page's `created` follows the class, #275), and the preview starts. When the page now shows today's class: nothing is written. When it would offer another class, or none, or the section is now busy: nothing is written and the teacher is told (`wording.noLongerOffered`). A save that fails is said (`wording.couldNotSave`). The preview starts in every case, AFTER the question has gone.",
+    "yes": "The front page is READ AGAIN and the rule decided again for the day the question was asked — never a fresh “today” — with the section's busy checks again. When it still offers the SAME class, the pointer writes it (`sectionIndexPointer.writtenAs`: one line, and the page's `created` follows the class, #275), and the preview starts. When the page now shows today's class: nothing is written. When it would offer another class, or none, or the section is now busy: nothing is written and the teacher is told (`wording.noLongerOffered`). A save that fails is said, with Try Again (`whenItCouldNotBeSaved`). The preview starts in every case, AFTER the question has gone, and after a save that failed only once the teacher has pressed Done or another try has ended.",
     "notToday": "Recorded in `file-formats.json` → `frontPageNotToday` for that section, the day the question was asked, and the class offered; then the preview starts. Escape is Not Today, whose button is titled Not Now since #987 (Russell's ruling Q2 on #975: \"Not Now\" on offers Plantoir raised by itself; the key keeps its name).",
     "whenNoClassIsTransclusion": "Not asked, on either platform — the question does not follow Windows' inserting pointer. There is no line to change, and where a class belongs on a page the teacher made without one is theirs to decide.",
     "howTheCasesRun": "`today` fixes the teacher's clock. `classes` are section `section` (default 1) class pages in `section<N>/<folder>/` (`folder` default `All Classes`), each written `---\\ntitle: <title>\\npublish: <publish>\\ncreated: <created>\\n---\\n` — `publish: \"unreadable\"` writes the unclosed quote `publish: \"true`, and `created: null` writes no created line. `unitWord`, `classPageScheme`, `frontPageHeading` and `noun` are the course's, as in `sectionIndexPointer`. `indexText` is the whole front page. `declined` is the `frontPageNotToday` record on disk. `expectAsk` is `{show, shows}` — the class offered and the class the line names, as file names — or null for no question. `expectAfterYes` is what Yes leaves: `body` is the page below its frontmatter, byte for byte, and `createdDay` the day its `created` begins with. Each case runs through the platform's REAL readers on real files.",
@@ -4439,9 +4439,12 @@
       "because": "Today’s {noun} is published, but the front page still shows {shown}.",
       "show": "Show on Front Page",
       "notToday": "Not Now",
-      "notChangedTitle": "The Front Page Was Not Changed",
+      "notChangedTitle": "The front page was not changed.",
       "noLongerOffered": "The front page or today’s {noun} changed while you were deciding, so it was left as it is.",
-      "couldNotSave": "The front page could not be saved, so it still shows {shown}.",
+      "stillShowsLabel": "Still shows",
+      "couldNotSaveCause": "Another program, such as Obsidian or one that syncs your files, was using the page",
+      "done": "Done",
+      "tryAgain": "Try Again",
       "anotherChangeTitle": "Another change reached the front page as today’s {noun} was added",
       "anotherChange": "The front page now shows {class}. Open it in Obsidian to check it.",
       "pageLabel": "Page",
@@ -4456,10 +4459,43 @@
     "keptOnWindows": {
       "showKept": "Open Folder",
       "keptGone": "“{kept}” is no longer there, so the folder was not opened.",
-      "why": "#1068, page four drawing f2 (ruling 127): the kept page has a name the teacher can see, so nothing is said about hidden items. showKept opens the FOLDER that holds it (the path bar's open action, shared-rules.json workingFolderPathBar), never the file."
+      "likelyCauseValue": "Obsidian, or a sync service such as OneDrive, saved the page at the same moment",
+      "why": "#1068, page four drawing f2 (ruling 127): the kept page has a name the teacher can see, so nothing is said about hidden items. showKept opens the FOLDER that holds it (the path bar's open action, shared-rules.json workingFolderPathBar), never the file. likelyCauseValue takes the place of wording.likelyCauseValue: the usual sync service there is OneDrive (ruling 213.5)."
     },
     "fill": "`{class}` and `{shown}` are class pages' file names; `{noun}` is the course's word for a class, singular (“class”, or “meeting” for a club). `{course}` is the course code and `{section}` the section number. `{kept}` is the visible name the other program's version is kept under, without its extension (“index (kept by Undo)”).",
     "whenAnotherChangeArrives": "#1068, page four (ruling 127, choice f2). Another program saved the front page in the instant Plantoir did, and the page now holds the teacher's choice (undo.rule.aRaceOnOneFile in shared-rules.json, keepVisibly). One alert after the question has gone: anotherChangeTitle; then anotherChange, a blank line, and the facts each on a line of its own as Label: value, in this order: pageLabel with pageValue, likelyCauseLabel with likelyCauseValue, and alsoKeptLabel with alsoKeptValue. The last line, and the showKept button beside OK (the default), are there ONLY when a version that differs was kept. When both versions are the same the other is removed and the alert has OK alone. No hidden name is ever shown. The change is one step on Edit > Undo.",
+    "whenItCouldNotBeSaved": "#1068, ruling 213.6. Show on Front Page could not write the page, so nothing was changed. One alert after the question has gone and BEFORE the preview starts (a second try after that would change the page behind a preview already being built): notChangedTitle, then the facts each on a line of its own as Label: value, in this order: pageLabel with pageValue, stillShowsLabel with {shown}, likelyCauseLabel with couldNotSaveCause; the same on both platforms. Two buttons: tryAgain, the default, and done, which is also Escape. tryAgain asks for the SAME offer and the same day once more, exactly as `yes` says, the busy checks included, and writes a trail line each time, as every answer does. Still not saved: the same alert again, with no limit. No longer the same offer: wording.noLongerOffered under notChangedTitle, with OK. Written, or already right: no alert. done changes nothing and the preview starts. `tryAgainCases` run it.",
+    "howTheTryAgainCasesRun": "The page is the ordinary morning's (the first of `cases`): Unit 2, Day 5 is offered and the front page shows Unit 2, Day 4. Each of `tries` is one press, Show on Front Page first and then Try Again: `refused` is a write the disk refuses before anything changes, `saved` a write that goes in, and `changedMeanwhile` a press before which today's class was hidden from students (`publish: false`). `expectAlerts` names the alert after each press by its contract key (`whenItCouldNotBeSaved`, `noLongerOffered`), null for none; `expectTrail` the trail line each press writes, by the words that tell it from the others; `expectShows` the class the front page's line names at the end.",
+    "tryAgainCases": [
+      {
+        "name": "saved the second time",
+        "tries": ["refused", "saved"],
+        "expectAlerts": ["whenItCouldNotBeSaved", null],
+        "expectTrail": ["left the front page as it was — could not be saved", "put today's class on the front page"],
+        "expectShows": "Unit 2, Day 5"
+      },
+      {
+        "name": "still not saved, so the alert comes again, and then saved",
+        "tries": ["refused", "refused", "saved"],
+        "expectAlerts": ["whenItCouldNotBeSaved", "whenItCouldNotBeSaved", null],
+        "expectTrail": ["left the front page as it was — could not be saved", "left the front page as it was — could not be saved", "put today's class on the front page"],
+        "expectShows": "Unit 2, Day 5"
+      },
+      {
+        "name": "still not saved, and the teacher presses Done",
+        "tries": ["refused", "refused"],
+        "expectAlerts": ["whenItCouldNotBeSaved", "whenItCouldNotBeSaved"],
+        "expectTrail": ["left the front page as it was — could not be saved", "left the front page as it was — could not be saved"],
+        "expectShows": "Unit 2, Day 4"
+      },
+      {
+        "name": "today's class was hidden before the second try",
+        "tries": ["refused", "changedMeanwhile"],
+        "expectAlerts": ["whenItCouldNotBeSaved", "noLongerOffered"],
+        "expectTrail": ["left the front page as it was — could not be saved", "left the front page as it was — it changed while the teacher was asked"],
+        "expectShows": "Unit 2, Day 4"
+      }
+    ],
     "plainWordsCheck": "No sentence says “transclude”, “transclusion”, “embed” (R14, Russell 2026-09-30), “index”, “file”, “frontmatter” or “link” — the page every student lands on is “the front page”. The fill of `{kept}` is a page's own name and is not checked.",
     "rejected": [
       "The build detects it and reports a marker (the #379 shape): the answer would come after the preview was built, so Yes needs a second build; the container's clock is not the teacher's; and every scheduled and assistant build would have to be taught to ignore it.",

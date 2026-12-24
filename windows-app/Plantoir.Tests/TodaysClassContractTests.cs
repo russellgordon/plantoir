@@ -153,7 +153,12 @@ public sealed class TodaysClassContractTests : IDisposable
         Assert.Equal(w["notToday"]!.ToString(), TodaysClassOnTheFrontPage.NotToday);
         Assert.Equal(w["notChangedTitle"]!.ToString(), TodaysClassOnTheFrontPage.NotChangedTitle);
         Assert.Equal(w["noLongerOffered"]!.ToString().Replace("{noun}", "class"), TodaysClassOnTheFrontPage.NoLongerOffered(ClassNoun.Class));
-        Assert.Equal(w["couldNotSave"]!.ToString().Replace("{shown}", "Y"), TodaysClassOnTheFrontPage.CouldNotSave("Y"));
+
+        // The alert when the page could not be saved (#1068, ruling 213.6).
+        Assert.Equal(w["stillShowsLabel"]!.ToString(), TodaysClassOnTheFrontPage.StillShowsLabel);
+        Assert.Equal(w["couldNotSaveCause"]!.ToString(), TodaysClassOnTheFrontPage.CouldNotSaveCause);
+        Assert.Equal(w["done"]!.ToString(), TodaysClassOnTheFrontPage.Done);
+        Assert.Equal(w["tryAgain"]!.ToString(), TodaysClassOnTheFrontPage.TryAgain);
 
         // The alert when another change reached the page at the same moment (#1068).
         Assert.Equal(w["anotherChangeTitle"]!.ToString().Replace("{noun}", "meeting"), TodaysClassOnTheFrontPage.AnotherChangeTitle(ClassNoun.Meeting));
@@ -161,27 +166,30 @@ public sealed class TodaysClassContractTests : IDisposable
         Assert.Equal(w["pageLabel"]!.ToString(), TodaysClassOnTheFrontPage.PageLabel);
         Assert.Equal(w["pageValue"]!.ToString().Replace("{course}", "C").Replace("{section}", "2"), TodaysClassOnTheFrontPage.PageValue("C", "2"));
         Assert.Equal(w["likelyCauseLabel"]!.ToString(), TodaysClassOnTheFrontPage.LikelyCauseLabel);
-        Assert.Equal(w["likelyCauseValue"]!.ToString(), TodaysClassOnTheFrontPage.LikelyCauseValue);
         Assert.Equal(w["alsoKeptLabel"]!.ToString(), TodaysClassOnTheFrontPage.AlsoKeptLabel);
         Assert.Equal(w["alsoKeptValue"]!.ToString().Replace("{kept}", "K"), TodaysClassOnTheFrontPage.AlsoKeptValue("K"));
-        // showKept and keptGone are the keys Windows says in its own words:
+        // showKept, keptGone and likelyCauseValue (OneDrive, ruling 213.5) are
+        // the keys Windows says in its own words:
         // the button opens the folder, never the file (keptOnWindows.showKept),
         // the path bar's open action, and when the file is gone it says the
         // folder was not opened (keptOnWindows.keptGone, Russell's ruling 9
         // of 2026-11-26) in place of the mac's wording.keptGone.
         var onWindows = Rule["keptOnWindows"]!;
-        Assert.Equal(["showKept", "keptGone", "why"], onWindows.AsObject().Select(pair => pair.Key).ToList());
+        Assert.Equal(["showKept", "keptGone", "likelyCauseValue", "why"], onWindows.AsObject().Select(pair => pair.Key).ToList());
         Assert.Equal(onWindows["showKept"]!.ToString(), TodaysClassOnTheFrontPage.OpenKeptFolder);
+        Assert.Equal(onWindows["likelyCauseValue"]!.ToString(), TodaysClassOnTheFrontPage.LikelyCauseValue);
+        Assert.Contains("OneDrive", TodaysClassOnTheFrontPage.LikelyCauseValue);
         Assert.Equal(onWindows["keptGone"]!.ToString().Replace("{kept}", "K"), TodaysClassOnTheFrontPage.KeptGoneSentence("K"));
         var pathBarOpen = ContractLoader.LoadJson("shared-rules.json")["workingFolderPathBar"]!["actions"]!.AsArray()
             .First(action => action!["action"]!.ToString() == "open")!;
         Assert.Equal(pathBarOpen["windowsLabel"]!.ToString(), TodaysClassOnTheFrontPage.OpenKeptFolder);
 
         // Every key the contract has is compared above, replaced above by its
-        // keptOnWindows key (showKept, keptGone), or held by name in
+        // keptOnWindows key (showKept, keptGone, likelyCauseValue), or held by name in
         // NamedGapLedger: a key added on the mac turns this red rather than
         // passing unseen. A held key fails the day it is said here.
-        var saidHere = new[] { "question", "because", "show", "notToday", "notChangedTitle", "noLongerOffered", "couldNotSave",
+        var saidHere = new[] { "question", "because", "show", "notToday", "notChangedTitle", "noLongerOffered",
+                               "stillShowsLabel", "couldNotSaveCause", "done", "tryAgain",
                                "anotherChangeTitle", "anotherChange", "pageLabel", "pageValue", "likelyCauseLabel",
                                "likelyCauseValue", "alsoKeptLabel", "alsoKeptValue", "showKept", "keptGone" };
         var keys = w.AsObject().Select(pair => pair.Key).ToList();
@@ -189,6 +197,34 @@ public sealed class TodaysClassContractTests : IDisposable
         foreach (string key in keys)
             Assert.True(saidHere.Contains(key) || held.Contains(key), $"todaysClassOnTheFrontPage.wording.{key} is neither said here nor held");
     }
+
+    /// <summary>
+    /// The alert when the page could not be saved is put together as
+    /// <c>whenItCouldNotBeSaved</c> says (#1068, ruling 213.6): the facts, a
+    /// line each; Try Again as the action and the default; Done as the closing
+    /// button, so Escape is Done.
+    /// </summary>
+    [Fact]
+    public void TheCouldNotSaveAlertIsTheContractsLines()
+    {
+        var w = Rule["wording"]!;
+        string message = w["pageLabel"] + ": " + w["pageValue"]!.ToString().Replace("{course}", "ICS3U").Replace("{section}", "1") + "\n"
+            + w["stillShowsLabel"] + ": Unit 2, Day 4\n"
+            + w["likelyCauseLabel"] + ": " + w["couldNotSaveCause"];
+        Assert.Equal(new TodaysClassOnTheFrontPage.AlertDescription(w["notChangedTitle"]!.ToString(), message,
+                                                                    w["tryAgain"]!.ToString(), w["done"]!.ToString(),
+                                                                    TodaysClassOnTheFrontPage.AlertButton.Action),
+                     TodaysClassOnTheFrontPage.CouldNotSaveAlert(
+                         new TodaysClassOnTheFrontPage.Offering("Unit 2, Day 5", "Unit 2, Day 4", Path.Combine(_folder, "Unit 2, Day 5.md")), "ICS3U", 1));
+    }
+
+    /// <summary>The question no longer fits: the sentence under the same title, with OK alone.</summary>
+    [Fact]
+    public void TheNoLongerOfferedAlertSaysItsSentenceWithOkAlone() =>
+        Assert.Equal(new TodaysClassOnTheFrontPage.AlertDescription(Rule["wording"]!["notChangedTitle"]!.ToString(),
+                                                                    Rule["wording"]!["noLongerOffered"]!.ToString().Replace("{noun}", "meeting"),
+                                                                    null, "OK", TodaysClassOnTheFrontPage.AlertButton.Close),
+                     TodaysClassOnTheFrontPage.NoLongerOfferedAlert(ClassNoun.Meeting));
 
     /// <summary>
     /// The alert is put together as <c>whenAnotherChangeArrives</c> says
@@ -237,7 +273,7 @@ public sealed class TodaysClassContractTests : IDisposable
         var w = Rule["wording"]!;
         return w["anotherChange"]!.ToString().Replace("{class}", "Unit 2, Day 5") + "\n\n"
             + w["pageLabel"] + ": " + w["pageValue"]!.ToString().Replace("{course}", "ICS3U").Replace("{section}", "1") + "\n"
-            + w["likelyCauseLabel"] + ": " + w["likelyCauseValue"];
+            + w["likelyCauseLabel"] + ": " + Rule["keptOnWindows"]!["likelyCauseValue"];
     }
 
     /// <summary>The <c>keptGone</c> alert: its sentences alone, with OK as the closing button and the default, and no action.</summary>
@@ -251,8 +287,8 @@ public sealed class TodaysClassContractTests : IDisposable
 
     /// <summary>
     /// The section window only renders the description (read from source:
-    /// the WinUI app cannot be loaded here). The two lines that wire the
-    /// press are pinned whole, and each appears once; <c>ShowAlertAsync</c>
+    /// the WinUI app cannot be loaded here). The lines that wire Try Again and
+    /// the press are pinned whole, and each appears once; <c>ShowAlertAsync</c>
     /// is cut out of the file and pinned WHOLE, so a line added to it (a
     /// second default, another button, an alert not shown answered as Open
     /// Folder) goes red (W7b2-9 review 2, LOW 1: a line matched anywhere in
@@ -265,6 +301,8 @@ public sealed class TodaysClassContractTests : IDisposable
                           .Replace("\r\n", "\n");   // a Windows checkout has CRLF
         string[] lines =
         [
+            "                asked, noun, ReferenceCourse.ShownCode(_course), _sectionNumber, TryOnce, ShowAlertAsync);\n",
+            "                if (!busy) return workspace.ShowTodaysClass(_course.Code, _sectionNumber, askedOn, asked);\n",
             "                var alert = TodaysClassOnTheFrontPage.AnotherChangeAlertFor(offer, landed, noun, ReferenceCourse.ShownCode(_course), _sectionNumber);\n",
             "                await alert.PressedAsync(await ShowAlertAsync(alert.Shows), ShowAlertAsync, FolderActions.OpenFolder);\n",
         ];
@@ -318,6 +356,8 @@ public sealed class TodaysClassContractTests : IDisposable
 
         string[] sentences =
         [
+            TodaysClassOnTheFrontPage.NotChangedTitle,
+            TodaysClassOnTheFrontPage.CouldNotSaveMessage("Unit 2, Day 4", "ICS3U", 1),
             TodaysClassOnTheFrontPage.AnotherChangeTitle(ClassNoun.Class),
             TodaysClassOnTheFrontPage.AnotherChangeMessage("Unit 2, Day 5", "ICS3U", 1, ["KEPT"]),
             TodaysClassOnTheFrontPage.OpenKeptFolder,

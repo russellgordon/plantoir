@@ -10274,7 +10274,10 @@ cannot tell), and "Add Them" otherwise. When the course was closed as the
 offer was shown and is open by the time Add Them is pressed, the reopen
 question asks rather than closing straight away (it used to close at once).
 
-**The rename** already asked, with "Close Obsidian and Rename"; unchanged.
+**The rename** already asked, with "Close Obsidian and Rename", and only when
+the course is open there; since #1166 (ruling 211.16) its words and cases are in
+`contracts/course-management.json` → `renamingWhileOpenInObsidian`, and Windows
+does the same (`RenameCourseAsksAboutObsidianTests` on both).
 
 **Words and cases:** `contracts/shared-rules.json` → `obsidianNeverClosedUnasked`
 (`closeCases`, `wording`, `knownLimits`, `rejected`). Tests:
@@ -18534,8 +18537,13 @@ follows the class (#275), every other byte as it was. Then it reads the file
 back. The outcomes: `.shown` ("put today's class on the front page"),
 `.alreadyRight` (the page now shows today's class; nothing written),
 `.noLongerOffered` (anything else changed; nothing written, and the teacher is
-told `noLongerOffered` under "The Front Page Was Not Changed"), `.couldNotSave`
-(said with `couldNotSave`). Not Today is recorded in
+told `noLongerOffered` under "The front page was not changed."), `.couldNotSave`
+(the same title, the page, what it still shows and the likely cause, with Try
+Again, the default, and Done; `whenItCouldNotBeSaved`, #1068, ruling 213.6).
+Try Again is `answerTodaysClass` with the same offer, so the guards, the rule
+and the trail line all run again. That one alert is shown BEFORE the preview
+starts (`afterThePreviewAlert`, `frontPageToTryAgain`): a try made after it
+would change the page behind a preview already being built. Not Today is recorded in
 `.publish_state/section<N>.front-page-not-today.json` (`file-formats.json` →
 `frontPageNotToday`) — per section, calendar day and class, so a class
 published later the same day is a new question and the record expires by

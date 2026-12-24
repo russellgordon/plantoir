@@ -219,6 +219,11 @@ public class NewCourseWizardUiTests
         Assert.True(Retry.WhileNull(() => app.FindOrNull("sidebar-" + FreshCode, TimeSpan.FromSeconds(1)),
                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result is not null,
                     $"{FreshCode} was made on disk but never appeared in the course list");
+        // Opened, with its Section 1 selected (#1165, ruling 211.13).
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + FreshCode + "-section1", TimeSpan.FromSeconds(1)) is { } row
+                                           && !row.IsOffscreen && row.Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
+                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+                    $"Section 1 of {FreshCode} is not selected in the course list");
     }
 
     // ---- 4. Declining the ready-made pages (GitHub issues #250, #349) -------

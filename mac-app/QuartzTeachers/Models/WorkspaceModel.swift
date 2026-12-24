@@ -1051,6 +1051,32 @@ class WorkspaceModel {
         }
     }
 
+    /// Reads the courses again and takes the sidebar to one New Course has
+    /// just made (#1165, ruling 211.13; `contracts/course-management.json` →
+    /// `afterCreateCourse`): the course opened and its first section selected,
+    /// which is Section 1 when it has one. A course kept for reference opens
+    /// the groups it sits in and is itself selected (#572).
+    func showNewCourse(code: String) {
+        reloadCourses()
+        for course in courses where course.code == code {
+            if course.isKeptForReference {
+                revealReferenceCourse(folderName: code)
+                selection = SidebarSelection.course(code)
+                return
+            }
+            // Sorted, so the first is the lowest number.
+            guard let firstSection = course.sectionNumbers.first else {
+                selection = SidebarSelection.course(code)
+                return
+            }
+            // Opened first: a selected row inside a shut course is a row
+            // nobody can see.
+            expandedCourseCodes.insert(code)
+            selection = SidebarSelection.section(code, firstSection)
+            return
+        }
+    }
+
     /// Folds one group open.
     func openReferenceGroup(_ place: ReferenceShelf.Place) {
         switch place {
