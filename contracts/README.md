@@ -2107,6 +2107,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Re-taken 2026-12-24 for #1152** with the walker below: **693**. `dev` at 662fbdc12 reads **692** (the 687 above was already behind), and #1152 adds one, `linksChecklist.offeredWhen.deployCases` (4), AUTHORED, run on the mac by `OutsideDeployGreysTests` and on Windows by `ReviewWaitsAsItsMenuItemTests`.
 
+**Re-taken 2026-12-24 for #595's full disk** (ruling 217.4) with the walker below, on `int/74-fifteenth-window`: **770**, one more than that tree: `referenceCourses.importing.whenTheDiskFills.cases` (10), AUTHORED, run on the mac by `ReferenceImportDiskFullTests` and on Windows by `ReferenceImportDiskFullTests`.
+
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
 objects only*: an array inside a case is a FIELD of that case (each
