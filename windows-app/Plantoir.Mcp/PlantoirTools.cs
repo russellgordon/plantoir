@@ -2396,7 +2396,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     }
 
     /// <summary>
-    /// The class taught on a day, planned.
+    /// Every class taught on a day, planned together (ruling 222.4).
     /// </summary>
     /// <remarks>
     /// <para><b>A relative day is understood here too.</b> Plantoir's own
@@ -2421,10 +2421,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         var found = workspace.Course(course);
         int number = workspace.Section(found, section);
-        string page = workspace.ClassOn(found, number, when);
+        // By FILE, so a title one of them shares with another page is not asked about.
+        var classes = new List<string>();
+        foreach (string page in workspace.ClassesOn(found, number, when))
+            classes.Add(workspace.Relative(Path.GetFullPath(page)));
 
-        return workspace.PlanPublish(course, number,
-            new[] { workspace.Relative(Path.GetFullPath(page)) },
+        return workspace.PlanPublish(course, number, classes,
             draft: false, publishes: publishes);
     }
 

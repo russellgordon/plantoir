@@ -674,7 +674,7 @@ public class AssistWorkspaceTests : IDisposable
         DatedClass("ICS3U", "Unit 1, Day 2", "2026-09-09", draft: true);
         var workspace = Open();
 
-        string found = workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 9));
+        string found = Assert.Single(workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 9)));
 
         Assert.EndsWith("Unit 1, Day 2.md", found, StringComparison.Ordinal);
     }
@@ -686,24 +686,23 @@ public class AssistWorkspaceTests : IDisposable
         var workspace = Open();
 
         var refusal = Assert.Throws<AssistRefusal>(
-            () => workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 12, 25)));
+            () => workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 12, 25)));
 
         Assert.Equal("ICS3U Section 1 has no class on 2026-12-25. " +
                      "Its classes run 2026-09-08 to 2026-09-08.", refusal.Message);
     }
 
     [Fact]
-    public void TwoClassesOnOneDayAreRefusedRatherThanPicked()
+    public void TwoClassesOnOneDayAreBothFound()
     {
         DatedClass("ICS3U", "Unit 1, Day 1", "2026-09-08", draft: false);
         DatedClass("ICS3U", "Unit 1, Day 2", "2026-09-08", draft: true);
         var workspace = Open();
 
-        var refusal = Assert.Throws<AssistRefusal>(
-            () => workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 8)));
+        var found = workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 8));
 
-        Assert.Contains("has 2 classes on 2026-09-08", refusal.Message);
-        Assert.Contains("Say which one you mean.", refusal.Message);
+        // Ruling 222.4: both, the published one included, in the section's order.
+        Assert.Equal(new[] { "Unit 1, Day 1", "Unit 1, Day 2" }, found.Select(path => Path.GetFileNameWithoutExtension(path)));
     }
 
     // ---- The first publish, and cutting loose from last year --------------
