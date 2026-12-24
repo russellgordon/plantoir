@@ -66,7 +66,10 @@ public sealed class LinkGraph
     public static LinkGraph Build(string courseDirectory, int sectionNumber, IReadOnlyList<string> declaredCurriculum)
     {
         var byName = WikiLinks.IndexPages(courseDirectory, sectionNumber);
+        // Without what Undo kept (#1068): never on the website, so no page needs
+        // it, it needs no page, and the section check never counts it.
         var pages = PagePaths.MarkdownPages(courseDirectory, sectionNumber)
+            .Where(page => !PagePaths.IsKeptByUndo(courseDirectory, page))
             .Select(Path.GetFullPath).ToList();
 
         var targets = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);

@@ -499,7 +499,7 @@ final class SectionVerbSheetModel: Identifiable {
 
     /// The pages a teacher may tick: classes first, by date, then the rest by
     /// folder and title — the order `ClassPages.pagesTheAssistantLists`
-    /// gives, which leaves out the How I Teach page (#209). A page whose
+    /// gives, which leaves out the How I Teach page (#209) and what Undo kept (#1068). A page whose
     /// flag the app cannot read is offered to BOTH lists: publishing or hiding
     /// it writes the flag out in full, which is how such a page is mended.
     static func rows(publishing: Bool, course: Course, sectionNumber: Int, workspaceURL: URL?) -> [PageRow] {

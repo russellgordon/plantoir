@@ -182,12 +182,16 @@ public static class WikiLinks
     /// Built separately from <see cref="Resolve"/> because resolving a whole
     /// course one page at a time would rebuild this for every page — fine for
     /// one class's agenda, quadratic across two hundred pages.
+    ///
+    /// Without what Undo kept (#1068): a page of the same name in a kept folder
+    /// must not make a link to the real one fit two pages.
     /// </summary>
     public static Dictionary<string, List<string>> IndexPages(string courseDirectory, int sectionNumber)
     {
         var byName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (string candidate in PagePaths.MarkdownPages(courseDirectory, sectionNumber))
         {
+            if (PagePaths.IsKeptByUndo(courseDirectory, candidate)) continue;
             string name = Path.GetFileNameWithoutExtension(candidate);
             if (!byName.TryGetValue(name, out var list)) byName[name] = list = new List<string>();
             list.Add(candidate);
@@ -263,7 +267,7 @@ public static class WikiLinks
         string full;
         try { full = PagePaths.ResolveInside(courseDirectory, relative); }
         catch (OutsideWorkspaceException) { return null; }
-        return File.Exists(full) ? full : null;
+        return File.Exists(full) && !PagePaths.IsKeptByUndo(courseDirectory, full) ? full : null;
     }
 }
 

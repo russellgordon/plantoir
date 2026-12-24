@@ -342,7 +342,7 @@ public sealed partial class AssistWorkspace
     /// <summary>Every page of a section, as paths relative to the working folder.</summary>
     public List<string> Pages(Course course, int sectionNumber) =>
         PagePaths.MarkdownPages(course.DirectoryPath, sectionNumber)
-            .Where(page => ListsAsAPage(course, page))   // never the How I Teach page (#340)
+            .Where(page => ListsAsAPage(course, page))   // never the How I Teach page (#340), nor what Undo kept (#1068)
             .Select(Relative).ToList();
 
     /// <summary>
@@ -382,6 +382,7 @@ public sealed partial class AssistWorkspace
             {
                 if (string.Equals(Path.GetFileName(page), "index.md", StringComparison.OrdinalIgnoreCase))
                     continue;
+                if (!ListsAsAPage(course, page)) continue;   // kept by Undo (#1068): never a class
                 pages.Add((DateOf(course, sectionNumber, page), page));
             }
         }
@@ -547,7 +548,7 @@ public sealed partial class AssistWorkspace
         if (wanted.Contains('/') || wanted.Contains('\\'))
         {
             string direct = PagePaths.ResolveInside(_folder, wanted);
-            if (File.Exists(direct)) return direct;
+            if (File.Exists(direct) && !PagePaths.IsKeptByUndo(course.DirectoryPath, direct)) return direct;
             if (InTheCourse(course, sectionNumber, wanted) is { } inCourse) return inCourse;
         }
 
@@ -594,6 +595,8 @@ public sealed partial class AssistWorkspace
         try { full = Path.GetFullPath(PagePaths.ResolveInside(course.DirectoryPath, withExtension)); }
         catch (OutsideWorkspaceException) { return null; }
         if (!File.Exists(full)) return null;
+        // Kept by Undo (#1068): the ordinary "no page called", never the How I Teach sentence.
+        if (PagePaths.IsKeptByUndo(course.DirectoryPath, full)) return null;
         if (HowITeachPage.IsItsTitle(Path.GetFileNameWithoutExtension(full)) || !ListsAsAPage(course, full))
             throw new AssistRefusal(AssistWording.HowITeachIsNeverPublished(course.Code));
         return PagePaths.MarkdownPages(course.DirectoryPath, sectionNumber)
@@ -617,7 +620,7 @@ public sealed partial class AssistWorkspace
 
     private static bool SectionHasAPageCalled(Course course, int section, string name) =>
         PagePaths.MarkdownPages(course.DirectoryPath, section)
-                 .Any(path => string.Equals(Path.GetFileNameWithoutExtension(path), name.Trim(),
+                 .Any(path => !PagePaths.IsKeptByUndo(course.DirectoryPath, path) && string.Equals(Path.GetFileNameWithoutExtension(path), name.Trim(),
                                             StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -630,6 +633,7 @@ public sealed partial class AssistWorkspace
         string verb = hiding ? "Hide" : "Publish";
         string unitWord = course.Configuration.UnitWord;
         var titles = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(path => ListsAsAPage(course, path))
             .Select(path => Path.GetFileNameWithoutExtension(path))
             .ToList();
         // A numbered course has no units (#274): its FIRST class page instead,
@@ -742,7 +746,7 @@ public sealed partial class AssistWorkspace
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Read all markdown pages in the section — never the How I Teach
-        // page, which no publish can put on the site (#340).
+        // page, which no publish can put on the site (#340), nor what Undo kept (#1068).
         var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
             .Where(page => ListsAsAPage(course, page)).ToList();
         // Every page is keyed by its PATH (#420 review R5). Two pages can share
@@ -2306,7 +2310,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
 
-        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section);
+        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(page => ListsAsAPage(course, page)).ToList();
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
@@ -2421,7 +2426,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
 
-        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section);
+        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(page => ListsAsAPage(course, page)).ToList();
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
@@ -5162,10 +5168,11 @@ public sealed partial class AssistWorkspace
         if (names.Count == 0) return 0;
 
         int total = 0;
-        foreach (string path in Pages(course, section))
+        // Every page, as RewriteLinks walks them.
+        foreach (string path in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
             string text;
-            try { text = File.ReadAllText(PagePaths.ResolveInside(_folder, path)); }
+            try { text = File.ReadAllText(path); }
             catch { continue; }
 
             // The shared rewriter's own count (#339, #318): a link inside code
@@ -5418,11 +5425,10 @@ public sealed partial class AssistWorkspace
         // passed over by step.Exists below.
         var pages = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string relative in Pages(course, section))
+        // The un-narrowed walk, never Pages: a link on the How I Teach page or in
+        // a page kept by Undo must follow the class too (both rules' notNarrowed).
+        foreach (string full in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
-            string full;
-            try { full = PagePaths.ResolveInside(_folder, relative); }
-            catch { continue; }
             if (seen.Add(Path.GetFullPath(full))) pages.Add(full);
         }
         foreach (string planned in step.PlannedWithContent)
