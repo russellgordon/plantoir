@@ -6520,6 +6520,27 @@ computer to finish with the course and for Plantoir to finish getting the
 working folder ready (process P), and went ahead" — and `working folder tools copied`, "got the working folder ready for
 a scheduled deploy — …").
 
+**When an update made it longer, the section says so afterwards (#836, ruling
+218.5, 2026-12-24).** The wrapper's success record gets a fifth line from the
+run, `longer <seconds>`, with the record's own date kept, and the section's
+green notice ends "It took 14 seconds longer because Plantoir had been
+updated." (`shared-rules.json` → `firstScheduledDeployAfterAnUpdate`). Under
+ten seconds nothing is said; the notification never says it; there is no line
+beforehand and no Get Ready Now on Windows. Two things decide the number, both
+in `ToolchainMirror.MirrorPass`:
+
+- **An update is told file by file, from the manifest against the folder's
+  index**, never from the count of changed files. On a VM every ordinary run
+  changed 27 files: what a build's Python leaves compiled in
+  `.toolchain\scripts`, removed by the next copy (read from the code and the
+  counts, not listed on disk). With no manifest or no index nothing is claimed.
+- **Only the work past the comparing is timed.** The copy took about 9 seconds
+  there with nothing to do, so its whole time would have said "23 seconds" of
+  an update that added 13.
+
+The line joins the record a moment after the wrapper wrote it, so a teacher
+looking at the section just then sees the sentence arrive.
+
 **Copies take turns.** Two copies into one folder at once were measured
 (i5-8365U, 16 GB, Windows 11 Pro 26200, 2026-10-15; 2,004 files, 26.9 MB
 including 1, 2, 3 and 5 MB files; two .NET 9 processes started on the same
