@@ -257,7 +257,7 @@ struct SidebarView: View {
                                 .accessibilityIdentifier("archived-\(item.id)")
                                 .contextMenu {
                                     // Left out, not dimmed, while it must wait (#1014).
-                                    if !workspace.restoreFromArchivedWaits(item.courseCode) {
+                                    if !workspace.restoreFromArchivedWaits(item) {
                                         Button("Restore", systemImage: "arrow.uturn.backward") {
                                             select(SidebarSelection.archived(item.id))
                                             workspace.restore(item)
@@ -2121,7 +2121,7 @@ struct SidebarView: View {
         case .archived:
             situation.row = .archived
             if let item = workspace.selectedArchivedItem {
-                situation.structuralHold = workspace.restoreFromArchivedWaits(item.courseCode)
+                situation.structuralHold = workspace.restoreFromArchivedWaits(item)
             }
         case .allBackups:
             situation.row = .allBackups

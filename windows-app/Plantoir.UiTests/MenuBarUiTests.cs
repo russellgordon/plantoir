@@ -13,16 +13,30 @@ internal static class MenuBar
     public static Dictionary<string, AutomationElement> Open(DrivenApp app, string menu, string anyItemId)
     {
         var top = Menu(app, menu);
-        if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
-        else app.ClickMiddleOf(top);
-        var first = Retry.WhileNull(() => DrivenApp.Once(anyItemId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId))),
-                                    TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result
+        Expand();
+        // A menu asked to open while the one before it is still closing stays shut, and says so:
+        // it is then asked again. One that says it is open is only waited for.
+        var first = Retry.WhileNull(() => DrivenApp.Once(anyItemId, () =>
+                                    {
+                                        var item = app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId));
+                                        if (item is null && IsShut()) Expand();
+                                        return item;
+                                    }),
+                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the {menu} menu never showed {anyItemId}");
         Thread.Sleep(300);   // the enablement the flyout's opening re-reads
         // An item whose id could not be read in time (a busy machine) is not
         // an item that is missing: read again until every one has answered.
         return Retry.WhileNull(() => ItemsBeside(first), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                ?? throw new Xunit.Sdk.XunitException($"the {menu} menu's items could not all be read");
+
+        bool IsShut() => top.Patterns.ExpandCollapse.PatternOrDefault?.ExpandCollapseState.ValueOrDefault == ExpandCollapseState.Collapsed;
+
+        void Expand()
+        {
+            if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
+            else app.ClickMiddleOf(top);
+        }
     }
 
     /// <summary>One of the menu bar's menus, by its name: a query that was not answered in time is asked again.</summary>

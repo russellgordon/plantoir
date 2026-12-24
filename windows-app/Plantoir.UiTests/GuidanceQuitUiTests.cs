@@ -67,7 +67,7 @@ public class GuidanceQuestionAndTheQuitQuestionUiTests
         Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, TimeSpan.FromSeconds(5)).Result,
                     "the quit question did not go after Keep Working");
         Assert.True(app.Window.IsAvailable, "Keep Working closed the window");
-        // Taken down unanswered, so it comes back — on the timer, after the quit question has gone.
+        // Taken down unanswered, so it comes back as Keep Working closes the quit question.
         Assert.NotNull(Retry.WhileNull(() => app.FindOrNull("guidanceAskDialog"), TimeSpan.FromSeconds(15)).Result);
         Assert.Contains("the teacher " + QuitConfirmation.ChoseToKeepWorking, MenuBar.Trail(app));
     }

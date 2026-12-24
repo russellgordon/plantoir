@@ -58,6 +58,17 @@ public static class ToolchainMirror
         /// <summary>Of <see cref="Compared"/>, the files read in full to compare them.</summary>
         public int ReadInFull { get; init; }
 
+        /// <summary>
+        /// The seconds an UPDATE of Plantoir added to this pass (#836), or 0
+        /// when no update changed the tools (<see cref="MirrorPass.AnUpdateChangedATool"/>).
+        /// Never read off <see cref="Changed"/>: an ordinary pass changes
+        /// files too (27 of them as measured, 2026-12-24; most likely compiled
+        /// Python a build left, a deduction and not listed on disk). And
+        /// never the whole pass: it took about 9 s there with nothing to do,
+        /// update or not (<see cref="MirrorPass.Working"/> says what is counted).
+        /// </summary>
+        public double SecondsForAnUpdate { get; init; }
+
         public static CopyResult operator +(CopyResult a, CopyResult b) =>
             new(a.Changed + b.Changed, a.Failed + b.Failed,
                 a.FirstFailedPath ?? b.FirstFailedPath,
@@ -66,6 +77,7 @@ public static class ToolchainMirror
             {
                 Compared = a.Compared + b.Compared,
                 ReadInFull = a.ReadInFull + b.ReadInFull,
+                SecondsForAnUpdate = a.SecondsForAnUpdate + b.SecondsForAnUpdate,
             };
 
         /// <summary>One file that could not be copied or removed, and why.
@@ -413,6 +425,55 @@ public static class ToolchainMirror
             catch { }
         }
 
+        /// <summary>
+        /// The time spent on work a pass with nothing to do never does (#836).
+        /// How the two are told apart: EVERY pass lists both folders, looks once
+        /// at each file and its copy (<see cref="SyncDirectory"/>, and
+        /// <see cref="SyncFile"/> for the root files, that finds them
+        /// identical), and removes what a build left behind; none of that is
+        /// here. A file NOT identical in that look is here from its second
+        /// look on, whether it is then hashed, read, stamped or copied: an
+        /// update gives nearly every tool a new time, so thousands come this
+        /// way. So are the removal of a file an earlier pass put there, and
+        /// writing the index.
+        /// </summary>
+        public TimeSpan Working { get; private set; }
+
+        /// <summary>Counts the time since <paramref name="started"/> (a <c>Stopwatch</c> timestamp) as <see cref="Working"/>.</summary>
+        public void WorkedSince(long started) => Working += System.Diagnostics.Stopwatch.GetElapsedTime(started);
+
+        /// <summary>
+        /// Whether this pass changed a tool because Plantoir was updated
+        /// (#836): the tools this Plantoir carries against those the folder
+        /// had, file by file, from the manifest and the index.
+        /// </summary>
+        public bool AnUpdateChangedATool { get; private set; }
+
+        /// <summary>
+        /// A tool was copied. An update's when the last pass put other content
+        /// there, or when the folder never had the file. NOT when the index
+        /// holds the very content now copied (the copy was edited or deleted
+        /// by hand), and not when either side is unknown: then nothing is claimed.
+        /// </summary>
+        public void Copied(string relative, string? bundledHash, bool thereWasACopy)
+        {
+            if (_applied is null || bundledHash is null) return;
+            if (_applied.TryGetValue(relative, out var had) ? had.Sha256 != bundledHash : !thereWasACopy)
+                AnUpdateChangedATool = true;
+        }
+
+        /// <summary>
+        /// A file the bundle does not carry was removed. An update's only when
+        /// an earlier pass had put it there; a build's own leftovers never were.
+        /// </summary>
+        /// <param name="started">When the removal began: an update's is timed.</param>
+        public void Removed(string relative, long started)
+        {
+            if (_applied is null || !_applied.ContainsKey(relative)) return;
+            AnUpdateChangedATool = true;
+            WorkedSince(started);
+        }
+
         /// <summary>Whether <see cref="Next"/> says anything the index on disk does not.</summary>
         public bool IndexChanged()
         {
@@ -455,8 +516,12 @@ public static class ToolchainMirror
         if (result.Failed == 0 && indexPath is not null && pass.IndexChanged())
         {
             // Best effort: a missing index costs the next pass reads, never correctness.
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             try { WriteFingerprints(indexPath, pass.Next); } catch { }
+            pass.WorkedSince(started);
         }
+        if (pass.AnUpdateChangedATool)
+            result = result with { SecondsForAnUpdate = pass.Working.TotalSeconds };
         // Named from the working folder down (".toolchain\scripts\x.py"): the
         // part worth reading, and no user name to redact.
         if (result.FirstFailedPath is { } failed)
@@ -488,10 +553,14 @@ public static class ToolchainMirror
     internal static CopyResult SyncFile(string source, string destination, HashSet<string>? createdDirs = null,
                                         MirrorPass? pass = null, string? relative = null)
     {
+        // From the top, the second look included: SyncDirectory sends only
+        // files that are not identical (#836, MirrorPass.Working).
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool nothingToDo = false;
         try
         {
             var srcInfo = new FileInfo(source);
-            if (!srcInfo.Exists) return default;
+            if (!srcInfo.Exists) { nothingToDo = true; return default; }
             string? bundledHash = pass is not null && relative is not null ? pass.BundledHash(relative, srcInfo) : null;
             var dstInfo = new FileInfo(destination);
             bool compared = dstInfo.Exists;
@@ -500,6 +569,7 @@ public static class ToolchainMirror
             {
                 if (FilesLookIdentical(srcInfo, dstInfo))
                 {
+                    nothingToDo = true;   // a root file, as on every pass
                     if (bundledHash is not null) pass!.Remember(relative!, dstInfo, bundledHash);
                     return new CopyResult(0, 0) { Compared = 1 };
                 }
@@ -539,9 +609,11 @@ public static class ToolchainMirror
             File.Copy(source, destination, overwrite: true);
             CopyModificationDate(srcInfo, new FileInfo(destination));
             if (bundledHash is not null) pass!.Remember(relative!, new FileInfo(destination), bundledHash);
+            if (relative is not null) pass?.Copied(relative, bundledHash, thereWasACopy: compared);
             return new CopyResult(1, 0) { Compared = compared ? 1 : 0, ReadInFull = read ? 1 : 0 };
         }
         catch (Exception error) { return CopyResult.OneFailure(destination, error); }
+        finally { if (!nothingToDo) pass?.WorkedSince(started); }
     }
 
     private static string Sha256Of(string path)
@@ -594,7 +666,13 @@ public static class ToolchainMirror
             {
                 string relative = Path.GetRelativePath(destinationRoot, fileInfo.FullName);
                 if (sourceRelatives.Contains(relative)) continue;
-                try { fileInfo.Delete(); result += new CopyResult(1, 0); }
+                try
+                {
+                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                    fileInfo.Delete();
+                    if (relativeRoot is not null) pass?.Removed(Path.Combine(relativeRoot, relative), started);
+                    result += new CopyResult(1, 0);
+                }
                 catch (Exception error) { result += CopyResult.OneFailure(fileInfo.FullName, error); }
             }
         }

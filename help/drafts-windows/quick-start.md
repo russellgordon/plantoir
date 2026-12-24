@@ -10,4 +10,4 @@ Elsewhere on the page the Mac words to replace are Finder (File Explorer) in pic
 
 The line at the foot of the sidebar is on the Mac only (`contracts/app-rules.json`, `builderWarmUp.appliesOn`), so the page holds it in a Mac run and Windows needs no text in its place. Picture 2's scene still names that line in `shows` and its label: on Windows the picture is the sheet alone.
 
-After Close: ruling 211.13 has the new course open with its Section 1 selected, on the Mac and on Windows, and the page now says so. Windows does not do this yet (it selects the course; the work file's packet F), so Windows needs no text of its own here once that lands.
+After Close (#1165, ruling 211.13): the new course is open with its Section 1 selected, on the Mac and on Windows (`AfterCreateCourse.Selects`, written, not built), and the page says so. Windows needs no text of its own here.

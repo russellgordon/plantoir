@@ -164,6 +164,25 @@ nonisolated enum UndoReplaceContents {
         return .neither
     }
 
+    /// Where a side's zip is now (#1162, `undo.replaceContentsZipPlaceCases`).
+    /// A step that moves the zip itself (a restore from Archived takes its
+    /// archive into the held place) names it where the step LEAVES it; until
+    /// the step is made again it is at that move's `from`.
+    static func zipPlaceNow(_ zip: String, root: URL, in step: UndoStep?) -> String {
+        guard let step else {
+            return zip
+        }
+        if FileManager.default.fileExists(atPath: UndoPlacePath.join(root: root.path, relative: zip)) {
+            return zip
+        }
+        for other in step.ops where other.knownKind == .move && other.to == zip {
+            if let from = other.from, FileManager.default.fileExists(atPath: UndoPlacePath.join(root: root.path, relative: from)) {
+                return from
+            }
+        }
+        return zip
+    }
+
     /// What a zip is now, by identity alone (never opened).
     static func zipAnswer(_ zip: String, identity: UndoFileIdentity, root: URL) -> UndoHeldByAnswer {
         let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip)
@@ -180,7 +199,7 @@ nonisolated enum UndoReplaceContents {
     }
 
     /// The judgement read from the disk for one op.
-    static func isAvailable(_ op: UndoOp, direction: UndoDirection, root: URL) -> Bool {
+    static func isAvailable(_ op: UndoOp, direction: UndoDirection, root: URL, in step: UndoStep? = nil) -> Bool {
         guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
             return false
         }
@@ -195,8 +214,8 @@ nonisolated enum UndoReplaceContents {
         return isAvailable(
             direction: direction,
             listing: state(of: op, root: root),
-            beforeZip: zipAnswer(before.zip, identity: before.identity, root: root),
-            afterZip: zipAnswer(after.zip, identity: after.identity, root: root),
+            beforeZip: zipAnswer(zipPlaceNow(before.zip, root: root, in: step), identity: before.identity, root: root),
+            afterZip: zipAnswer(zipPlaceNow(after.zip, root: root, in: step), identity: after.identity, root: root),
             leftOutZip: leftOutZip,
             unsettled: unsettled
         )
@@ -206,7 +225,7 @@ nonisolated enum UndoReplaceContents {
     /// True for a step that holds none.
     static func isAvailable(_ step: UndoStep, direction: UndoDirection, root: URL) -> Bool {
         for op in step.ops where op.knownKind == .replaceContents {
-            if !isAvailable(op, direction: direction, root: root) {
+            if !isAvailable(op, direction: direction, root: root, in: step) {
                 return false
             }
         }
@@ -229,6 +248,7 @@ nonisolated enum UndoReplaceContents {
         direction: UndoDirection,
         root: URL,
         journalStep: String,
+        in step: UndoStep? = nil,
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real,
         sectionHooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks.real
     ) throws {
@@ -236,7 +256,7 @@ nonisolated enum UndoReplaceContents {
             throw RestoreSwap.Failure.unreadable("the step cannot be read")
         }
         if sectionNumber(ofPlace: path) != nil {
-            try performASection(op, direction: direction, root: root, journalStep: journalStep, hooks: sectionHooks)
+            try performASection(op, direction: direction, root: root, journalStep: journalStep, in: step, hooks: sectionHooks)
             return
         }
         let side: UndoContentsSide = direction == .backward ? before : after
@@ -244,10 +264,11 @@ nonisolated enum UndoReplaceContents {
         let courseCode: String = UndoPlacePath.lastPart(of: path)
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
-        let zipURL: URL = UndoPlacePath.url(root: root, relative: side.zip)
+        let zipURL: URL = UndoPlacePath.url(root: root, relative: zipPlaceNow(side.zip, root: root, in: step))
         var archiveURL: URL? = nil
-        if zipAnswer(other.zip, identity: other.identity, root: root) == .available {
-            archiveURL = UndoPlacePath.url(root: root, relative: other.zip)
+        let otherZip: String = zipPlaceNow(other.zip, root: root, in: step)
+        if zipAnswer(otherZip, identity: other.identity, root: root) == .available {
+            archiveURL = UndoPlacePath.url(root: root, relative: otherZip)
         }
         var leftOutURL: URL? = nil
         var addOns: [String] = []
@@ -361,6 +382,7 @@ nonisolated enum UndoReplaceContents {
         direction: UndoDirection,
         root: URL,
         journalStep: String,
+        in step: UndoStep? = nil,
         hooks: CourseRestorer.SectionSwapHooks
     ) throws {
         guard let path = op.path, let section = sectionNumber(ofPlace: path),
@@ -371,7 +393,7 @@ nonisolated enum UndoReplaceContents {
         let courseCode: String = courseCode(ofPlace: path)
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode, isDirectory: true)
-        let zipURL: URL = UndoPlacePath.url(root: root, relative: side.zip)
+        let zipURL: URL = UndoPlacePath.url(root: root, relative: zipPlaceNow(side.zip, root: root, in: step))
         let staging: URL = CourseRestorer.stagingFolderBesideTheCourses(coursesDirectoryURL)
         let unpacked: URL = staging.appendingPathComponent(RestoreSwap.unpackName)
         let fileManager: FileManager = FileManager.default
@@ -590,12 +612,14 @@ nonisolated enum UndoReplaceContents {
     /// `RestoreSettle` and nothing else. False when any could not be put
     /// back now: the step must then stay in flight, never closed (the
     /// review of u7-5a, HIGH).
-    static func putBack(_ moved: [UndoOp], movedGoing direction: UndoDirection, root: URL, journalStep: String) -> Bool {
+    static func putBack(
+        _ moved: [UndoOp], movedGoing direction: UndoDirection, root: URL, journalStep: String, in step: UndoStep? = nil
+    ) -> Bool {
         let back: UndoDirection = direction == .backward ? .forward : .backward
         var index: Int = moved.count - 1
         while index >= 0 {
             do {
-                try perform(moved[index], direction: back, root: root, journalStep: journalStep)
+                try perform(moved[index], direction: back, root: root, journalStep: journalStep, in: step)
             } catch {
                 return false
             }

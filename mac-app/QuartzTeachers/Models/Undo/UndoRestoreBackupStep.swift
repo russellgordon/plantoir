@@ -50,6 +50,11 @@ nonisolated final class UndoRestoreBackupStep {
     /// The step's number once its begin is written; nil until then.
     private(set) var seq: Int?
 
+    /// A whole course put back from Archived over the one that is there
+    /// (#1162, ruling 211.14): the archive it comes from goes to the held
+    /// place with the step. Nil for a restore from Backups.
+    let archiveMove: UndoArchiveMove?
+
     /// `<computer id>-<seq>`, the name the restore's record carries.
     private(set) var stepID: String?
 
@@ -80,14 +85,27 @@ nonisolated final class UndoRestoreBackupStep {
         return archiveURL == nil
     }
 
+    /// Restore from Archive's own key for a course from Archived.
+    var stepActionKey: String {
+        return archiveMove == nil ? UndoRestoreBackupStep.actionKey : CourseRestorer.restoreArchivedAction
+    }
+
     // MARK: - Initializer
 
     init(
         courseCode: String,
         coursesDirectoryURL: URL,
         backupURL: URL,
-        archiveURL: URL?
+        archiveURL: URL?,
+        fromArchived: Bool = false
     ) {
+        if fromArchived {
+            self.archiveMove = UndoArchiveMove(
+                archiveURL: backupURL, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent()
+            )
+        } else {
+            self.archiveMove = nil
+        }
         self.courseCode = courseCode
         self.coursesDirectoryURL = coursesDirectoryURL
         self.workingFolderURL = coursesDirectoryURL.deletingLastPathComponent()
@@ -123,8 +141,11 @@ nonisolated final class UndoRestoreBackupStep {
                 (op, blobs) = try planTheOp(root: root, payload: payload, unpacked: unpacked)
                 ops.append(op)
             }
+            if let archiveMove {
+                ops.append(try archiveMove.plan())
+            }
             var draft: UndoOpsDraft = UndoOpsDraft(
-                action: UndoAction(key: UndoRestoreBackupStep.actionKey, arguments: [:]),
+                action: UndoAction(key: stepActionKey, arguments: [:]),
                 madeBy: "menu",
                 workingFolderURL: root,
                 workingFolderPath: FolderIdentity.canonicalPath(root.path),
@@ -143,6 +164,7 @@ nonisolated final class UndoRestoreBackupStep {
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
             try writeTheShelf()
+            try archiveMove?.make()
         } catch {
             letGoOfLeftOut()
             if seq != nil {
@@ -162,7 +184,7 @@ nonisolated final class UndoRestoreBackupStep {
             if let stepError = refusal as? JournaledStepError, stepError == .couldNotRecordTheStep {
                 // As the other doors' trail says it (JournaledWrite.perform).
                 UndoTrailHook.couldNotRecordLine?(
-                    UndoRestoreBackupStep.actionKey, courseCode, nil, .nothingWasChanged, UndoTrailHook.word(for: error)
+                    stepActionKey, courseCode, nil, .nothingWasChanged, UndoTrailHook.word(for: error)
                 )
             }
             throw refusal
@@ -292,7 +314,7 @@ nonisolated final class UndoRestoreBackupStep {
             zip: archiveRelative, identity: archiveIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha
         )
         let after: UndoContentsSide = UndoContentsSide(
-            zip: backupRelative, identity: backupIdentity, inZip: inZip, listingSha: listingAfter.sha
+            zip: archiveMove?.heldPath ?? backupRelative, identity: backupIdentity, inZip: inZip, listingSha: listingAfter.sha
         )
         var addOns: [String]? = nil
         if !leftOut.addOns.isEmpty {
@@ -350,6 +372,7 @@ nonisolated final class UndoRestoreBackupStep {
             }
             return
         }
+        archiveMove?.putBack()
         if stoppedPartWay {
             let wait: Double = UndoSwitch.finishWaitSeconds
             let line: UndoEventLine = UndoEventLine(

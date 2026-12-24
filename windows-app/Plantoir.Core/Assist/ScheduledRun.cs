@@ -390,6 +390,10 @@ public static class ScheduledRun
             }
             if (decision.NotesTheChange) NoteTheSettings(job, course, decision, wentAhead: true);
 
+            // What an update of Plantoir adds to this run (#836): the first
+            // run after one, in a folder nobody has opened since.
+            double secondsLonger = 0;
+
             // 5a. Bring the folder's tools up to date (#477), holding both
             // leases, BEFORE the wrapper: its fingerprint step and the build it
             // runs read .toolchain\, and must read the tools this program
@@ -419,6 +423,7 @@ public static class ScheduledRun
                 // A cold copy takes minutes (94–120 s measured): a cancellation
                 // or a re-set made meanwhile must not be deployed over.
                 if (!StillStands(job, jobPath)) return Ending.NoLongerStands;
+                secondsLonger = ToolchainReadiness.LastCopyOf(job.WorkingFolder)?.SecondsForAnUpdate ?? 0;
             }
 
             // 5b. Write the wrapper from those settings, under the job's OWN
@@ -467,6 +472,10 @@ public static class ScheduledRun
                                                  world.Lists ?? UndoLists.Current);
             }
             NoteTheClassesThatWentOut(job, world, later, ranAt);
+            // Told in the section's own notice (LongerScheduledDeploy). The
+            // record is the wrapper's, so its time joins it once it is there.
+            ScheduledPublishOutcome.AddSecondsLonger(world.OutcomeDirectory, job.CourseCode, job.Section,
+                                                     secondsLonger, writtenSince: ranAt, job.WorkingFolder);
         }
         finally
         {

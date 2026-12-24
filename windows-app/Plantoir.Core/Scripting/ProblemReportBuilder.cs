@@ -49,7 +49,10 @@ public class ProblemReportBuilder
         return including ? AssistantPrompts.Included : AssistantPrompts.Excluded;
     }
 
-    public static string About(int recordCount, AssistantPrompts assistantPrompts, DateTime now)
+    /// <summary>Ruling 148 (2026-12-23), letter for letter: the installer's log, listed only when it is in the report (#781).</summary>
+    public const string InstallerLogLine = "What the installer did the last time Plantoir was updated";
+
+    public static string About(int recordCount, AssistantPrompts assistantPrompts, DateTime now, bool hasInstallerLog = false)
     {
         var lines = new List<string>
         {
@@ -74,6 +77,8 @@ public class ProblemReportBuilder
             // Round 35 number 2 of 2026-12-12-RULINGS-pm (2026-12-17), letter for letter.
             "  · The computer's own record of the crash, if there was one, with your account name taken out.",
         };
+
+        if (hasInstallerLog) lines.Add("  · " + InstallerLogLine);
 
         if (assistantPrompts == AssistantPrompts.Included)
         {
@@ -110,7 +115,9 @@ public class ProblemReportBuilder
 
         string rootFolderName = StampedFolderName(now);
         var promptState = PromptState(Store.HasAssistantPrompts, includingAssistantPrompts);
-        string aboutContent = About(runPaths.Count, promptState, now);
+        FileInfo? installerLog = InstallerLogForReport.Newest(Store.LogsDirectory, now.ToUniversalTime());
+        string? installerText = installerLog is null ? null : InstallerLogForReport.Read(installerLog);
+        string aboutContent = About(runPaths.Count, promptState, now, hasInstallerLog: installerText is not null);
 
         string? dir = Path.GetDirectoryName(destinationZipPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -154,6 +161,14 @@ public class ProblemReportBuilder
                 using var stream = recordEntry.Open();
                 using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 writer.Write(LogRedactor.Redacting(recordText));
+            }
+
+            if (installerLog is not null && installerText is not null)
+            {
+                var installerEntry = zip.CreateEntry($"{rootFolderName}/{installerLog.Name}");
+                using var stream = installerEntry.Open();
+                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                writer.Write(installerText);
             }
         }
 

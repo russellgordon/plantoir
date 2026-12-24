@@ -74,9 +74,11 @@ public static class ToolchainReadiness
     /// <param name="WaitedForPid">The program whose copy this one waited for, if it waited.</param>
     /// <param name="FilesCompared">Files that already had a copy and were compared with it (#559).</param>
     /// <param name="FilesReadInFull">Of those, the files that had to be read to compare them (#559).</param>
+    /// <param name="SecondsForAnUpdate">What an update of Plantoir added to the copy, or 0 when there was none
+    /// (#836, <see cref="ToolchainMirror.CopyResult.SecondsForAnUpdate"/>). Waiting for another copy is not in it.</param>
     public sealed record Status(State State, int FilesChanged, int FilesFailed, double Seconds, string? Problem,
                                 string? FirstFailedPath = null, bool GaveUpWaiting = false, int? WaitedForPid = null,
-                                int FilesCompared = 0, int FilesReadInFull = 0);
+                                int FilesCompared = 0, int FilesReadInFull = 0, double SecondsForAnUpdate = 0);
 
     /// <summary>
     /// How a copy that finds an earlier live copy of the folder waits for it:
@@ -533,7 +535,8 @@ public static class ToolchainReadiness
         var status = new Status(ready ? State.Ready : State.Failed, result.Changed, result.Failed,
                                 clock.Elapsed.TotalSeconds, problem ?? result.FirstProblem,
                                 problem is null ? result.FirstFailedPath : null, WaitedForPid: waitedFor,
-                                FilesCompared: result.Compared, FilesReadInFull: result.ReadInFull);
+                                FilesCompared: result.Compared, FilesReadInFull: result.ReadInFull,
+                                SecondsForAnUpdate: result.SecondsForAnUpdate);
         bool waitedBeforeClosing = false;
         (string Course, int Section)? forADeploy = null;
         lock (Gate)

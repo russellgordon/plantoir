@@ -336,8 +336,13 @@ enum ReferenceStaging {
     /// counts. Nothing is refused for a clash, so nothing is said. The
     /// loop ends: every name it passes is a claim or a folder, and there are
     /// only so many of either.
+    ///
+    /// `passingOverAFolderThere` steps past `folderName` itself when a folder
+    /// has it: a reference course from Archived is never put in the place of
+    /// the one that is there (#1162, ruling 213.2). The import leaves it
+    /// false, since its Replace takes the folder's own name.
     static func claimTheNextFreeName(
-        _ folderName: String, inCoursesDirectory coursesDirectoryURL: URL
+        _ folderName: String, inCoursesDirectory coursesDirectoryURL: URL, passingOverAFolderThere: Bool = false
     ) -> NextFreeClaim {
         var folderNamesInLowerCase: Set<String> = []
         let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)) ?? []
@@ -345,6 +350,9 @@ enum ReferenceStaging {
             folderNamesInLowerCase.insert(name.lowercased())
         }
         var number: Int = 1
+        if passingOverAFolderThere && folderNamesInLowerCase.contains(folderName.lowercased()) {
+            number = 2
+        }
         while true {
             var candidate: String = folderName
             if number > 1 {

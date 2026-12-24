@@ -185,6 +185,23 @@ public static class ClassesDatedLater
         $"asked about classes dated after the next class at {route} — {flagged} flagged, cancelled";
 
     /// <summary>
+    /// The line of a Deploy whose hide failed, known only once the hide is
+    /// over: <see cref="CancelledLine"/> when it gave no answer or left a class
+    /// it was asked to hide visible (nothing is deployed then), so the trail
+    /// never counts a class as hidden that students can still see (#533).
+    /// Null when the hide worked, and the deploy goes ahead.
+    /// </summary>
+    /// <param name="asked">The unticked classes the hide was asked for.</param>
+    /// <param name="answered">Whether the hide gave an answer at all.</param>
+    /// <param name="pagesNow">The section's class pages, read again after the hide.</param>
+    public static string? LineWhenTheHideFailed(string route, int flagged, IReadOnlyList<Page> asked, bool answered,
+                                                IReadOnlyList<Page> pagesNow)
+    {
+        bool stillVisible = pagesNow.Any(page => page.Visible && asked.Any(one => one.Place == page.Place));
+        return answered && !stillVisible ? null : CancelledLine(route, flagged);
+    }
+
+    /// <summary>
     /// <c>laterClassesHeldADeployBack</c>: an assistant's deploy refused while
     /// classes dated later wait on an answer. The contract's line, "{N} with
     /// no answer" — who asked is not part of it.

@@ -28,11 +28,3 @@ setting is ruled but not built. When #1070 lands, add an id for each to
 | Curriculum connections (the setting's name) | `coverage`, `course-settings` |
 | Listed in full | `coverage`, `course-settings` |
 | Folded into a box | `coverage`, `course-settings` |
-
-## The restore issue (#1163, ruling 211.22)
-
-A label the page describes in its own words until it lands:
-
-| Label | Pages | Waits on |
-|---|---|---|
-| Try Again (the sheet after tidying up fails; its other button is Done) | `backups` | #1163 |

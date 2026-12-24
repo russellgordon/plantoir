@@ -188,7 +188,7 @@ nonisolated enum RestoreWholeCourseWording {
     /// The title of the alert a restore that worked shows when it kept
     /// files (`keptWhatWasInTheFolder`, `keptWhatTheArchiveMayNotHold`).
     static func restoredTitle(course: String) -> String {
-        return "\(course) is restored"
+        return "\(course) is restored."
     }
 
     /// After a restore over a course folder no archive was made of (the fix
@@ -196,8 +196,9 @@ nonisolated enum RestoreWholeCourseWording {
     /// restore's set-aside folders are, in the course's backups folder until
     /// the teacher deletes it.
     static func keptWhatWasInTheFolder(course: String, keptAt: String) -> String {
-        return "What was in the \(course) folder before the restore is kept in the folder \"\(keptAt)\" inside your "
-             + "working folder. Plantoir never deletes it: delete it yourself once you no longer need it."
+        return "What was in the \(course) folder before the restore is kept in the folder \u{201C}\(keptAt)\u{201D} inside your "
+             + "working folder.\n\n"
+             + "You do not need that folder unless something is missing from \(course). Delete it whenever you like."
     }
 
     /// After a restore that worked, when files of the course as it was may
@@ -206,6 +207,17 @@ nonisolated enum RestoreWholeCourseWording {
         return "Some files that were in \(course) may not be in the copy that moved to Archived, because they were added "
              + "or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder "
              + "\"\(keptAt)\" inside your working folder."
+    }
+
+    /// The question's sentence for what stands where the course goes: none
+    /// with no folder there, since nothing goes back to how it was (#1163).
+    static func confirmMessage(course: String, courseNow: CourseBeforeARestore) -> String {
+        switch courseNow {
+        case .listed, .folderNotListed:
+            return confirmMessage(course: course)
+        case .noFolder:
+            return ""
+        }
     }
 
     /// The question's one sentence (R43-86); its facts are `confirmRows`.
@@ -224,8 +236,8 @@ nonisolated enum RestoreWholeCourseWording {
 
     /// The question's facts, in the contract's order (`questionRows`).
     /// A folder that is not a course the sidebar lists is not archived (the
-    /// fix review's I-b); with no folder there is nothing to say about the
-    /// course as it is now, so there is no row.
+    /// fix review's I-b); with no folder nothing is replaced, so the row
+    /// says what the course comes back as instead (#1163).
     @MainActor
     static func confirmRows(
         course: String, maker: BackupMaker, noun: ClassNoun, when: String, courseNow: CourseBeforeARestore
@@ -245,7 +257,9 @@ nonisolated enum RestoreWholeCourseWording {
                 label: asItIsNowLabel(course: course), value: "Kept in a folder of its own with its backups"
             ))
         case .noFolder:
-            break
+            rows.append(FactsQuestionRow(
+                label: "Comes back as", value: "A course named \(course), beside the courses you have now"
+            ))
         }
         rows.append(FactsQuestionRow(label: "This backup", value: "Kept"))
         return rows
@@ -294,12 +308,25 @@ nonisolated enum RestoreWholeCourseWording {
              + "computer that uses this folder. Wait for that to finish, then restore."
     }
 
-    /// The refusal for a record this computer wrote that nothing is
-    /// restoring (the implementation review's M-d): a stop whose set-aside
-    /// copy could not be moved, which the next opening tries again.
-    static func anEarlierRestoreDidNotFinish(course: String) -> String {
-        return "An earlier restore of \(course) did not finish, and the files it set aside could not be tidied away yet. "
-             + "Quit Plantoir and open it again, then restore."
+    /// The title of the sheet for what an earlier restore left that could not
+    /// be tidied up at the press (#1163).
+    static func earlierRestoreNotTidiedTitle(course: String) -> String {
+        return "\(course) was not restored. Nothing was changed."
+    }
+
+    /// That sheet's two paragraphs.
+    static func earlierRestoreNotTidied(course: String) -> String {
+        return "Plantoir could not finish tidying up after an earlier restore of \(course).\n\n"
+             + "Another program, such as one that syncs your files, may be using those files."
+    }
+
+    /// Closes that sheet; `tryAgainButton`, the default, presses Restore again.
+    static let doneButton: String = "Done"
+
+    /// What the Archived page says of a section whose course is not in the
+    /// sidebar, its Restore grey (#1162, ruling 213.1).
+    static func sectionNeedsItsCourse(course: String) -> String {
+        return "\(course) is not in Courses & Clubs. Restore the course first, then restore this section into it."
     }
 
     /// Said once per opening when another computer's restore of a course

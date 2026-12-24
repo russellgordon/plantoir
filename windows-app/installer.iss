@@ -51,9 +51,11 @@ UninstallDisplayIcon={app}\Plantoir.exe
 ; first, before the folder, and lets Next work only while "I accept the
 ; agreement" is chosen. It is never shown under /SILENT or /VERYSILENT (Inno
 ; skips the page unless the install is a normal, visible one), so Plantoir's
-; own update passes it by: a teacher already on 1.x is updated silently and
-; never asked (Russell, 2026-11-19, ruling 5). A newer installer run by hand
-; is a visible install, so it shows the page again and asks again.
+; own update passes it by: a teacher already on 1.x is updated silently, and
+; Plantoir's own Licence Agreement step asks them when they next open it
+; (#1018; Russell, 2026-12-23, ruling 116, in place of ruling 5 of
+; 2026-11-19). A newer installer run by hand is a visible install, so it
+; shows the page again and asks again.
 ; The page's words are in [Messages]; InitializeWizard clears its default
 ; choice and gives the pair its Tab stop. documentation/12-windows-app.md,
 ; "The Licence Agreement page".
@@ -103,8 +105,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; reads python314._pth only, and a cp311 extension is not a cp314 one), but a
 ; tree holding two Pythons is what the next reader and the next audit find.
 ; A process running from one of these folders holds its files, so nothing may
-; be deleted here while one runs: PrepareToInstall waits for that work, or ends
-; a preview's server, BEFORE this section runs (#700, installer-running-work.iss).
+; be deleted here while one runs: that work is waited for, and a preview's
+; server ended, BEFORE this section runs (#700, installer-running-work.iss).
 ; Toolchain\scripts\__pycache__ (#700): bytecode some run of the bundled
 ; scripts wrote beside them, which no version ships; measured over 1.9.0, 12
 ; .pyc files for three Pythons (cpython-311, -312 and -314) were the only
@@ -218,7 +220,7 @@ end;
 // with exit code 7, nothing deleted and nothing copied.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch);
+  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, False);
 end;
 
 // The `app updated` trail line (#428 item 1): Plantoir writes "by its own
@@ -232,7 +234,19 @@ end;
 // "by hand" and the next launch would discard the marker with no line at all.
 function UpdatedByItselfMarker: String;
 begin
-  Result := ExpandConstant('{localappdata}\Plantoir\installed-by-its-own-updater.txt');
+  Result := AddBackslash(RunningWorkStateFolder) + 'installed-by-its-own-updater.txt';
+end;
+
+// contracts/toolchain.json, windowsNodeVcRuntime.agreeing (#1018): the record
+// that this Windows account agreed, and which words it agreed to. The step in
+// the app writes the same (LicenceAgreement.cs); LicenceAgreementTests holds
+// the two equal.
+const
+  LicenceTermsVersion = '2026-11-19';
+
+function LicenceAgreedRecord: String;
+begin
+  Result := ExpandConstant('{localappdata}\Plantoir\licence-agreed.txt');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -245,7 +259,7 @@ begin
     // page for minutes after PrepareToInstall, and a scheduled deploy can
     // start meanwhile. Still before [InstallDelete]; Abort here ends setup
     // with nothing changed.
-    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch) <> '' then
+    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, True) <> '' then
       Abort;
     // A scheduled run that starts during the copy waits while this is there.
     RunningWorkInstallingBegins;
@@ -261,9 +275,18 @@ begin
     RunningWorkInstallingEnds;
     RunningWorkInstalledCleanly;
   end;
-  if (CurStep = ssPostInstall) and IsUpdate then
+  // The teacher agreed on the Licence Agreement page (#1018), so Plantoir's
+  // own step never asks them: the record LicenceAgreement.HasAgreed looks for,
+  // written before [Run] opens Plantoir. Only an install whose page was SHOWN
+  // counts; a silent one (Plantoir's own update included) asked nobody.
+  if (CurStep = ssPostInstall) and (not WizardSilent) and WizardForm.LicenseAcceptedRadio.Checked then
   begin
     ForceDirectories(ExpandConstant('{localappdata}\Plantoir'));
+    SaveStringToFile(LicenceAgreedRecord, LicenceTermsVersion, False);
+  end;
+  if (CurStep = ssPostInstall) and IsUpdate then
+  begin
+    ForceDirectories(RunningWorkStateFolder);
     SaveStringToFile(UpdatedByItselfMarker, '{#AppVersion}', False);
   end;
 end;

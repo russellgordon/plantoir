@@ -790,7 +790,7 @@ internal sealed partial class UndoDoor
             if (op.Kind != UndoOp.ReplaceContents) continue;
             try
             {
-                UndoReplaceContents.Perform(op, backward, root, stepId);
+                UndoReplaceContents.Perform(op, backward, root, stepId, step: record.Step);
                 contentsMoved.Add(op);
             }
             catch (Plantoir.Core.Models.RestoreSwap.Failure.StoppedPartWay)
@@ -800,7 +800,7 @@ internal sealed partial class UndoDoor
             }
             catch (Exception)
             {
-                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId))
+                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId, record.Step))
                 {
                     Abandon(seq, backward ? UndoStepState.Undoing : UndoStepState.Redoing);
                     return new UndoOutcome(UndoOutcomeKind.Refused, seq, new UndoRefusal(UndoRefusalKind.CannotTellNow, op.Path));
@@ -830,7 +830,7 @@ internal sealed partial class UndoDoor
                 // Caught at the swap rather than the check: the same hand edit,
                 // so the same answer (rulings 13 and 20). A course's contents
                 // already moved are put back first; not put back: left in flight.
-                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId))
+                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId, record.Step))
                 {
                     Abandon(seq, backward ? UndoStepState.Undoing : UndoStepState.Redoing);
                     return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);

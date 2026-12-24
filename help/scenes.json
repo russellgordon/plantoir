@@ -2038,6 +2038,43 @@
    "windows": null,
    "raw": false
   },
+  "subject-technological-education-1": {
+   "page": "subject-technological-education",
+   "shows": "TEJ3M's page Reading Schematics on the class website, with its diagram of the stages from block diagram to layout",
+   "labels": [
+    "Diagram drawn from text"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "TEJ3M made from its ready-made course; the preview of Concepts, Reading Schematics",
+   "windows": null,
+   "raw": false
+  },
+  "subject-technological-education-2": {
+   "page": "subject-technological-education",
+   "shows": "TEJ3M's page Ohm's Law on the class website, with its formulas typeset and its table",
+   "labels": [
+    "Formulas",
+    "The table"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "TEJ3M's preview of Concepts, Ohm's Law",
+   "windows": null,
+   "raw": false
+  },
+  "subject-technological-education-3": {
+   "page": "subject-technological-education",
+   "shows": "TEJ2O's page Breadboard a Circuit on the class website, with its box of safety notes above the steps",
+   "labels": [
+    "Safety notes"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "TEJ2O made from its ready-made course; the preview of Labs, Breadboard a Circuit",
+   "windows": null,
+   "raw": false
+  },
   "quick-start-1": {
    "page": "quick-start",
    "shows": "The working folder chooser on an empty folder",

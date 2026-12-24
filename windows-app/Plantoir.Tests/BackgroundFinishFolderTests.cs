@@ -54,6 +54,14 @@ public class BackgroundFinishFolderTests
     }
 
     [Fact]
+    public void RestoreFromArchiveAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects()
+    {
+        string body = MethodBody("private async Task RestoreFromTheArchive(");
+        AssertEveryWriteIsGuarded(body, "RestoreFromTheArchive",
+            new[] { "Workspace.Selection = null;", "Workspace.Reload();", "Workspace.Selection = item", "_window.ApplyState();" });
+    }
+
+    [Fact]
     public void TheBackupDeletesFinishHoldsItsThreeWritesInsideTheGuardsBlock()
     {
         string body = MethodBody("private async Task FinishBackupDeletion(");

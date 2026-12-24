@@ -26,7 +26,6 @@ public sealed class PlanAUnitTests
         Assert.Equal(block["trailLine"]!.ToString(), "{course}" + UnitPlans.TrailSeparator + PlanAUnit.TrailLine);
         var buttons = block["buttons"]!.AsArray();
         var doorsHere = Enum.GetValues<FixWithAssistant.Assistant>().Select(a => a.ToString().ToLowerInvariant()).ToList();
-        // GitHub Copilot's button (#783 on the mac) waits for Windows' Copilot door, #884.
         var held = NamedGapLedger.GapsIn(NamedGapLedger.PlanAUnitButtons,
                                          buttons.Select(b => b!["assistant"]!.ToString()), doorsHere);
         var built = buttons.Where(b => !held.Contains(b!["assistant"]!.ToString())).ToList();
@@ -61,18 +60,19 @@ public sealed class PlanAUnitTests
     }
 
     /// <summary>
-    /// Both doors carry the message in place of the greeting, so no
+    /// Every door carries the message in place of the greeting, so no
     /// unit-planning reminder rides along, and the door's own line is plain
     /// (<c>planAUnit.atTheClick</c>).
     /// </summary>
     [Fact]
-    public void BothDoorsCarryTheMessageAndNoReminder()
+    public void EveryDoorCarriesTheMessageAndNoReminder()
     {
         string message = PlanAUnit.OpeningMessage("SNC2D", "Grade 10 Science");
         var reading = new UnitPlans.Reading(Array.Empty<UnitPlans.Plan>(), 0);
         var claude = ClaudeCodeLauncher.Prepare(@"C:\x\mcp-SNC2D.json", "SNC2D", "Grade 10 Science", reading, message);
         var codex = CodexLauncher.Prepare(@"C:\x\plantoir-mcp.exe", @"C:\work", "SNC2D", "Grade 10 Science", reading, message);
-        foreach (var session in new[] { claude, codex })
+        var copilot = CopilotLauncher.Prepare(@"C:\x\mcp-SNC2D-copilot.json", "SNC2D", "Grade 10 Science", reading, message);
+        foreach (var session in new[] { claude, codex, copilot })
         {
             Assert.Equal(message, session.Arguments[^1]);
             Assert.DoesNotContain(UnitPlans.NoneSentence, session.Arguments[^1]);

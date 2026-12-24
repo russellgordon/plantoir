@@ -189,6 +189,29 @@ Contract: `shared-rules.json` → `folderNotOpened`. Tests:
 
 <a name="how-i-teach"></a>
 
+### A copy kept by Undo never reaches a site (#1068, ruling 211.11)
+
+When another program holds a page's place, Undo keeps the other version beside
+it as `index (kept by Undo).md`, then `(kept by Undo) 2` and on. No build puts
+such a file on a site (`shared-rules.json` → `keptByUndoOffTheWebsite`), and it
+stays in the teacher's folder untouched. Preview, deploy, a deploy set for later
+and an assistant's rebuild all run `build_section_site`, so the rule is there
+once: `how_i_teach.is_a_copy_kept_by_undo` is asked by discovery, by the
+settings' lists (a listed one is dropped and written back), by the walk that
+copies the shared folders and by `copy_the_per_section_folders`, at any depth.
+It is asked **before** the copy rather than swept afterwards, because `Media`
+in the merged content is a link to the teacher's own folder and a recursive
+sweep could follow it on Windows; and so no list, link, coverage map or date
+pass ever sees the file. Any extension counts: a kept `course_config.json`
+would otherwise ship as a file of the course. The build says one sentence, with
+no page named, and `PLANTOIR_KEPT_BY_UNDO: {course, section, count}`, which both
+apps write on the trail (`pages kept by Undo left off the website`). A FOLDER
+kept so is still built: a consequence of the ruling of 2026-11-19, which gave
+the folder its name and did not speak of the website. What a restore keeps ("ICS3U
+before a restore") lies in `courses/_backups/`, outside every course, and is
+never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
+far as the end of its copying) and `verify.sh`'s 6h.
+
 ### The teacher's How I Teach page never reaches a site (#209)
 
 `How I Teach.md` at the top of a course folder is the teacher's own account of

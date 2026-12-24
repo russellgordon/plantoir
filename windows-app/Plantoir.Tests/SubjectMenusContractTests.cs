@@ -141,7 +141,7 @@ public class SubjectMenusContractTests
     internal static SubjectMenuRules.Situation Situation(JsonObject overrides)
     {
         Assert.True(CanBeIn(overrides), "a case naming a situation held open in NamedGapLedger cannot be put to this app");
-        // A door this app does not have yet (GitHub Copilot, #884) greys
+        // A door this app does not have yet (none since #884) greys
         // nothing here: its items are held open too.
         var heldDoors = NamedGapLedger.OutsideDoorsHeld(
             ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["agents"]!.AsArray().Select(a => a!["key"]!.ToString()));

@@ -25,12 +25,15 @@ public sealed class DeployedFolderShowsTests : IDisposable
     private readonly List<DeployedFolderHappening> _happened = [];
     private readonly DeployedFolderShows _shows;
     private readonly List<Uri> _browser = [];
+    /// <summary>The ports a test makes the walk start from, or null for the app's own.</summary>
+    private volatile Func<string, IReadOnlyList<int>>? _candidates;
 
     public DeployedFolderShowsTests()
     {
         _workingFolder = Path.Combine(_base, "wf");
         Directory.CreateDirectory(_workingFolder);
-        _shows = new DeployedFolderShows(new InMemoryDeployedFolderPorts());
+        _shows = new DeployedFolderShows(new InMemoryDeployedFolderPorts(), candidates: (folder, remembered) =>
+            _candidates?.Invoke(folder) ?? DeployedFolderAddress.Candidates(folder, remembered));
         _shows.Happened += h => { lock (_happened) _happened.Add(h); };
     }
 
@@ -81,7 +84,7 @@ public sealed class DeployedFolderShowsTests : IDisposable
         var entered = new ManualResetEventSlim();
         var release = new ManualResetEventSlim();
         int port = FreePort();
-        _shows.CandidatesForTests = canonical =>
+        _candidates = canonical =>
         {
             entered.Set();
             release.Wait(TimeSpan.FromSeconds(20));
@@ -426,7 +429,7 @@ public sealed class DeployedFolderShowsTests : IDisposable
         {
             int held = ((IPEndPoint)other.LocalEndpoint).Port;
             int free = FreePort();
-            _shows.CandidatesForTests = _ => [held, free];
+            _candidates = _ => [held, free];
             var outcome = await Open(Deployed());
             Assert.Equal(free, outcome.Address!.Port);
             var opened = Assert.IsType<DeployedFolderHappening.Opened>(Happened().Last());
@@ -472,10 +475,10 @@ public sealed class DeployedFolderShowsTests : IDisposable
         other.Start();
         try
         {
-            _shows.CandidatesForTests = _ => [((IPEndPoint)other.LocalEndpoint).Port];
+            _candidates = _ => [((IPEndPoint)other.LocalEndpoint).Port];
             Assert.Equal(DeployedFolderCouldNotOpen.NoFreeAddress, (await Open(Deployed("Full"))).Why);
         }
-        finally { other.Stop(); _shows.CandidatesForTests = null; }
+        finally { other.Stop(); _candidates = null; }
 
         var refusedByTheBrowser = await _shows.OpenAsync(Deployed("Browser"), "ICS3U", 1, _workingFolder, DeployedFolderFrom.Toolbar, _ => false);
         Assert.Equal(DeployedFolderCouldNotOpen.BrowserDidNotOpen, refusedByTheBrowser.Why);

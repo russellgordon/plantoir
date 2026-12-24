@@ -22,7 +22,7 @@ public class SectionVerbsUiTests
         Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", title + ".md");
 
     private static AutomationElement WaitFor(DrivenApp app, string automationId, string what, TimeSpan? within = null) =>
-        Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+        Retry.WhileNull(() => DrivenApp.Once(what, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(automationId))),
                         within ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result
         ?? throw new Xunit.Sdk.XunitException($"{what} never appeared ({automationId}).");
 
@@ -34,7 +34,10 @@ public class SectionVerbsUiTests
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
         Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");
-        button.AsButton().Invoke();
+        // A press the app takes a while to come back from is a press all the same: UI Automation
+        // gives up waiting, not the app. It is never made twice; what the caller waits for next tells.
+        try { button.AsButton().Invoke(); }
+        catch (TimeoutException slow) { Console.WriteLine($"{what}: the press of {buttonId} was not answered in time: {slow.Message}"); }
     }
 
     private static string[] MenuCopies(DrivenApp app)
@@ -459,8 +462,10 @@ public class SectionVerbsUiTests
         Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10), ignoreException: true).Result, "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
         box.AsTextBox().Text = "Fall 2!";
         Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10), ignoreException: true).Result, "the box kept more than letters and digits");
-        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),
-                     WaitFor(app, "rollOverAddress", "the address it makes").Name);
+        // The line follows the box a moment later.
+        string willOpen = Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev");
+        string Address() => WaitFor(app, "rollOverAddress", "the address it makes").Name;
+        Assert.True(Retry.WhileFalse(() => Address() == willOpen, TimeSpan.FromSeconds(10), ignoreException: true).Result, $"the address reads \"{Address()}\", not \"{willOpen}\"");
         CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         WaitFor(app, "sectionVerbPlan", "the rollover's plan");

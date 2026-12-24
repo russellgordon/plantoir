@@ -315,7 +315,7 @@
         "why": "Duplicating a class makes the room for the copy FIRST — every later class renamed and re-dated — and only then discovers that the page the copy was meant to become is still somebody's real lesson. The copy is refused rather than written over it, so the teacher sees their classes move and no new page appear. \"I duplicated a class, my classes moved, and nothing was copied\" is then a report nothing else on the trail can answer: the tool that ran is recorded and its conclusion is not. The OTHER refusals on that path deliberately record nothing — a page that is not there, a page with no numbers in its name, a timetable with no class dates left — because they answer before anything has been touched, so there is nothing to explain afterwards. Named for the outcome rather than for today's single cause, the way \"folder problem not repaired\" is: a second reason a copy is not made joins this line instead of earning a rename on both platforms. The second reason arrived with #897: Section > Add Class..., as a copy of a class, builds the copy and reads it back BEFORE writing anything, and when it cannot be made certainly hidden it writes nothing and this line says so ('from the Classes menu ... so nothing was written'; 'the Section menu' until #990 moved Add Class... to Classes and Russell ruled the line names the real menu), at the plan, where it is nearly always caught, and again at the write if the source changed in between, since the menu's sheet shows only its sentence. (Section > Duplicate as Next Class... became Add Class...'s way asACopyOfAClass the same night.)"
       },
       {
-        "carries": "which course and section, and the file name of the copy it was put back from — never a page; from Restore from Backup… (since #897 C), also the file name of the archive made of the whole course first, how many shared pages made since the backup were hidden from the section, and how many shared pages could not be saved, counts and never which",
+        "carries": "which course and section, and the file name of the copy it was put back from — never a page; from Restore from Backup… (since #897 C), also the file name of the archive made of the whole course first, how many shared pages made since the backup were hidden from the section, and how many shared pages could not be saved, counts and never which; from Restore in Archived over a section that was there (#1162), the archive's file name, that it is used up, and the file name of the copy made of that section first",
         "event": "section restored",
         "why": "A teacher put a section back to how it was when an assistant conversation started (\"Restore Section N…\"), or, since #897 C, from Restore from Backup…'s \"Restore Section N\" for a backup made for one section (ActivityTrail.restoredOneSectionFromTheMenuLine; course-management.json → backups.restoreOneSection). The one line that explains a section whose pages are older than the conversation that changed them: without it the trail shows the changes and then nothing, which reads as a teacher who never pressed the button. Windows recorded it first and proposed it on 2026-09-07 as appliesOn: [\"windows\"], because the mac had the same button and wrote nothing; the mac adopted it the same day and the appliesOn is gone, so it is pinned on both sides now. One gap was deliberate rather than forgotten, and was the same on both platforms until #897 C: a restore that fails PART WAY (a permissions problem, a full disk) has already emptied the section folder, so the section is damaged, the teacher is told \"Nothing was put back\" — which is not true — and no line is written. Recording a restore there would be worse, since the restore did not happen; what is missing is a THIRD outcome both apps lack, and until one exists the trail is silent about the one case where its silence misleads. Since #897 C (Russell's ruling, 2026-11-13) the mac's two ONE-SECTION restores (Restore from Backup…'s Restore Section N and the assistant window's) stage the backup and swap it in with a way back: a failure part way leaves the section as it was and says so (backups.restoreOneSection.wording.leftAsItWas), and no line is written because nothing was restored. When the way back fails too, the section may be a mix and section restore stopped part way is written. Since #909 the mac's whole-course restore is staged too, on an engine of its own with a record and a settle at the next reading (backups.restoreWholeCourse); Windows' section restore is staged since #911 and its whole-course restore since #873."
       },
@@ -347,7 +347,7 @@
       {
         "carries": "which course and section, how many folders backups leave out were kept from inside the section, and where, as a path inside the working folder (courses/_backups/<CODE>/<CODE> not in the archive <stamp>) - never a page, and never which folders",
         "event": "section restore kept files",
-        "why": "#909, Russell's ruling of 2026-11-25 on #909 and #911 (\"kept beside the backups under #909's name, and the teacher is told\"). A one-section restore that worked, from Restore from Backup…'s Restore Section N or the assistant window's Restore Section N…, kept the folders backups leave out (.git, node_modules, build, out, dist) that were inside the section beside the backups rather than removing them with the copy it set aside (course-management.json -> backups.restoreOneSection.leftOutFolders). Written after section restored, on both routes, only when one was kept. Its own event beside course restore kept files, which a reader of a section report would take for the whole course. The teacher is told where once (wording.leftOutKeptOne and leftOutKeptMany); this line is how a folder in Backups that nobody remembers making, and a .git missing from a section, are explained next week. Windows writes it since #873."
+        "why": "#909, Russell's ruling of 2026-11-25 on #909 and #911 (\"kept beside the backups under #909's name, and the teacher is told\"). A one-section restore that worked, from Restore from Backup…'s Restore Section N or the assistant window's Restore Section N…, kept the folders backups leave out (.git, node_modules, build, out, dist) that were inside the section beside the backups rather than removing them with the copy it set aside (course-management.json -> backups.restoreOneSection.leftOutFolders). Written after section restored, on both routes, only when one was kept. Restore in Archived over a section that was there writes it too (#1162), after its own section restored; there the teacher is shown nothing, because wording.leftOutKeptOne and leftOutKeptMany name a backup as the cause. Its own event beside course restore kept files, which a reader of a section report would take for the whole course. The teacher is told where once (wording.leftOutKeptOne and leftOutKeptMany); this line is how a folder in Backups that nobody remembers making, and a .git missing from a section, are explained next week. Windows writes it since #873."
       },
       {
         "carries": "which course and section, WHAT was being done (putting a section back from an assistant conversation's backup, since #182; publishing or hiding pages, re-dating classes, making room for a class, since #186; publishing pages that links lead to, from the links checklist's Publish, since #421 - getting a section ready for the start of the year carries its declined count in its own line instead), and HOW MANY pages kept their settings as they were - never which pages, which are the teacher's own names",
@@ -691,7 +691,7 @@
         "why": "Added for #572 (plan review M1). A quit or a crash part way through a replace leaves the old course in a hidden folder nothing can see. The next reading of the working folder puts it back, and this is the line that says so: without it, a course that vanished and reappeared would have no explanation."
       },
       {
-        "carries": "the code a course shows and its folder, the backup's FILE NAME, the archive made of the course as it was first (or that there was none), and whether the course that came back is kept for reference; for a whole course put back from Archived, the archive's FILE NAME, which that restore uses up (implementation review L5)",
+        "carries": "the code a course shows and its folder, the backup's FILE NAME, the archive made of the course as it was first (or that there was none), and whether the course that came back is kept for reference; for a whole course put back from Archived, the archive's FILE NAME, which that restore uses up (implementation review L5), and, when the course was in the sidebar, the archive made of it first (#1162)",
         "event": "course restored from a backup",
         "why": "Added for #572: a whole-course restore from Backups wrote no line at all (only a section's restore did), and it is now how a replaced reference course comes back. Written for EVERY whole-course restore, live or reference, once the restore has happened; a refused restore writes course restore left as it was instead (#909). Since #909 the restore is staged, and the line is written only once it has committed: a restore left as it was writes course restore left as it was (since the implementation review's I4; a refused restore writes it too, naming the refusal), one that stopped part way writes course restore stopped part way, and one a crash interrupted is settled at the next reading (unfinished restore settled)."
       },
@@ -783,6 +783,16 @@
           "windows"
         ],
         "appliesOnWhy": "PERMANENT: macOS allows every one of these names, so a restore on the Mac renames nothing."
+      },
+      {
+        "event": "licence agreement answered",
+        "carries": "which of the two it was: agreed to, so Plantoir opened, or Plantoir closed before anything was opened. Nothing else",
+        "line": "agreed to the Licence Agreement | closed at the Licence Agreement without agreeing",
+        "why": "#1018. A teacher whose Plantoir 1.x updated itself meets this step before any window; 'Plantoir opens and there are no courses' and 'it closed itself' are both answered by it. An agreement given in the installer leaves no line: Plantoir is not running then.",
+        "appliesOn": [
+          "windows"
+        ],
+        "appliesOnWhy": "PERMANENT: the terms are for a Microsoft file only the Windows app carries (toolchain.json → windowsNodeVcRuntime.agreeing)."
       },
       {
         "event": "preview closed for a deploy",
@@ -1080,6 +1090,12 @@
         "event": "How I Teach page kept off the website",
         "why": "#209's build rule can take a page OFF a site that used to publish it: a teacher who already had a page called How I Teach, meant for students, finds it gone after an update, and the build's console, which said why, is gone by the time they ask. Read from the build's own PLANTOIR_KEPT_OFF: line (howITeachPage.keptOffMarker) - by the app from the console of a run it started and from a scheduled publish's own log, as PLANTOIR_DATED: is (on Windows also from a run plantoir-mcp started, #660). Printed only when the build dropped a listed page, so a course whose page was never on the site leaves no line on every build.",
         "line": "howITeachPage.keptOffTrailLine"
+      },
+      {
+        "carries": "the course and section built, and how many files kept by Undo the build left off its site. Never a name.",
+        "event": "pages kept by Undo left off the website",
+        "why": "#1068, ruling 211.11. A teacher who finds a page in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
+        "line": "keptByUndoOffTheWebsite.trailLine"
       },
       {
         "carries": "the course, and that Course Settings made an EMPTY page (so no counts); or that it could not, and why.",
@@ -1486,7 +1502,7 @@
         "appliesOn": [
           "mac"
         ],
-        "appliesOnWhy": "firstScheduledDeployAfterAnUpdate.appliesOnWhy: Windows is measured first."
+        "appliesOnWhy": "firstScheduledDeployAfterAnUpdate.onlyOnTheMac: Windows has no Get Ready Now, for good (ruling 218.5)."
       },
       {
         "event": "scheduled deploy got its folder ready",
@@ -1562,7 +1578,7 @@
         "why": "#899 u7-25, #1083 (Round 30). The teacher saw Edit > Undo say it did not go ahead; a report that says 'Undo didn't work' needs the refusal and its reason after the action's own line. Never page text."
       },
       {
-        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder, and for Roll Over, putting the old website's record back, with where each record is now: subjectMenus.rollOverSheet.activityRecord.aRecordStillMoved), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
+        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder, and for the archive of a restore that was never wholly made, #1162, putting an archive back in Archived, and for Roll Over, putting the old website's record back, with where each record is now: subjectMenus.rollOverSheet.activityRecord.aRecordStillMoved), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was. / The archive is left where it is.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
         "event": "action met an error",
         "line": "ICS3U/1 · launch recovery met an error finding the working folder (publishPages). The change is left as it was. (or, with no course: launch recovery met an error locking the undo list: UndoJournalError lockBusy. It tries again at the next opening.)",
         "why": "#1083 (Round 30: 'make sure there's enough logging in Plantoir so we can track down, by what users actually do and report, when edge cases come up that we haven't handled yet in code'). An error caught on the Undo, Redo, launch recovery or small-backup paths used to be dropped with nothing written, so a report of 'Undo put nothing back after Plantoir quit' showed nothing; one general line for every such catch, not one event each. The error's kind is its domain and code alone: its sentence can carry the home folder."
@@ -5043,7 +5059,7 @@
         "provedBy": "sourceHasNoCancel",
         "source": "CourseRestorer.swift",
         "symbol": "enum CourseRestorer",
-        "why": "It ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
+        "why": "It cancels nothing. A course, or a section, that is in the sidebar moves to Archived and the copy takes its place under the same name (#1162, ruling 211 question 14 and ruling 213 number 1 of 2026-12-24), so a deploy set for it stays set, as when a backup is restored. Otherwise it ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
       },
       {
         "act": "delete an archive, or delete a backup",
@@ -26387,6 +26403,43 @@
     ]
   }
 ,
+  "keptByUndoOffTheWebsite": {
+    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not.",
+    "appliesOn": [
+      "mac",
+      "windows"
+    ],
+    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees it. The file in the course folder is never changed or removed. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
+    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course.",
+    "nameCases": [
+      {"name": "index (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 2.md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 12.md", "keptOffTheWebsite": true},
+      {"name": "UNIT 1, DAY 3 (KEPT BY UNDO).MD", "keptOffTheWebsite": true},
+      {"name": "Résumé (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "How I Teach (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "course_config (kept by Undo).json", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 1.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 (kept by Undo) 02.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 (kept by Undo) and more.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 kept by Undo.md", "keptOffTheWebsite": false},
+      {"name": "(kept by Undo).md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false}
+    ],
+    "line": "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
+    "lineWhen": "Once per build that left at least one such file out, in the build's own output, without the page's name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
+    "marker": {
+      "prefix": "PLANTOIR_KEPT_BY_UNDO:",
+      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files were left out). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
+      "examples": [
+        "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 1, \"count\": 1}",
+        "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 2, \"count\": 3}"
+      ]
+    },
+    "trailLine": "the build left {count} page(s) kept by Undo off the website",
+    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, so its pages are published. No ruling says so: Russell's ruling of 2026-11-19 (#899) gave the folder its name, and publishing its pages is a consequence of that, told to him on 2026-11-20. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
+  },
   "howITeachPage": {
     "note": "GitHub #209, decided by Russell 2026-09-26: each course may have ONE page, in plain Markdown in the course folder, that says how the course is taught - written by the teacher, or drafted by an outside assistant from the course's own pages and saved only once the teacher agrees. Both outside doors (Claude, Codex; outsideAgents in app-rules.json) ask the session to read it and keep to it. It is NEVER on the website. Rejected by Russell: a Course Settings field in course_config.json. The build's half of this is shared Python (scripts/how_i_teach.py), so Windows inherits it; the rest is each app's.",
     "fileName": "How I Teach.md",
@@ -26396,7 +26449,7 @@
       "why": "Case-insensitive because APFS and NTFS are, and a teacher typing 'How I teach' in Obsidian must get the same guarantee. ASCII-only folding rather than each language's own case folding, because Python's casefold and Swift's lowercased disagree on a handful of letters (the Kelvin sign, a dotted capital I): with only A-Z folded, the two implementations cannot disagree about any name, and the name itself is ASCII. Exact rather than 'starts with', because a rule nobody can state is one nobody can rely on; the build SAYS so when a name looks like the page and is not (lookAlikeLine)."
     },
     "keptByUndo": {
-      "rule": "#1068. When another program saves the page in the instant an assistant's write does, its version is kept beside the page as `How I Teach (kept by Undo).md`, then `How I Teach (kept by Undo) 2.md` and on (undo.rule.aRaceOnOneFile). It is the same private page, so the BUILD keeps it off the website wherever it keeps How I Teach.md off, says keptOffTheWebsiteLine, and never lookAlikeLine. It is not THE page: no door reads it. Compared as `matching` says; the number is ASCII digits, 2 or more, with no leading zero.",
+      "rule": "#1068. When another program saves the page in the instant an assistant's write does, its version is kept beside the page as `How I Teach (kept by Undo).md`, then `How I Teach (kept by Undo) 2.md` and on (undo.rule.aRaceOnOneFile). It is the same private page, so the BUILD keeps it off the website wherever it keeps How I Teach.md off, says keptOffTheWebsiteLine, and never lookAlikeLine. A kept copy of any OTHER page is kept off too, by keptByUndoOffTheWebsite, which speaks for itself. It is not THE page: no door reads it. Compared as `matching` says; the number is ASCII digits, 2 or more, with no leading zero.",
       "cases": [
         {"name": "How I Teach (kept by Undo).md", "keptOffTheWebsite": true},
         {"name": "how i teach (KEPT BY UNDO).md", "keptOffTheWebsite": true},
@@ -26405,7 +26458,7 @@
         {"name": "How I Teach (kept by Undo) 1.md", "keptOffTheWebsite": false},
         {"name": "How I Teach (kept by Undo) two.md", "keptOffTheWebsite": false},
         {"name": "How I Teach (my copy).md", "keptOffTheWebsite": false},
-        {"name": "index (kept by Undo).md", "keptOffTheWebsite": false}
+        {"name": "index (kept by Undo).md", "keptOffTheWebsite": true}
       ]
     },
     "nameCases": [
@@ -30194,7 +30247,7 @@
         "expect": "closeTheAssistantFirst"
       },
       {
-        "name": "the in-app assistant is open on this course: the GitHub Copilot door names that window (#783)", "appliesOn": ["mac"], "onWindows": "As the Codex case above: on Windows the window's own lease greys the GitHub Copilot door, saying WindowHoldWording.AvailableOnceTheAssistantCloses.",
+        "name": "the in-app assistant is open on this course: the GitHub Copilot door names that window (#783)", "appliesOn": ["mac"], "onWindows": "As the Codex case above: on Windows the window's own lease greys the GitHub Copilot door, saying WindowHoldWording.AvailableOnceTheAssistantCloses ('Available once you close the assistant for {course} Section {section}').",
         "item": "copilot",
         "revisedElsewhere": false,
         "active": {
@@ -30828,7 +30881,7 @@
         ]
       },
       {
-        "why": "An archived row: restored from File ▸ Restore from Archive, deleted from Course ▸ Delete Archive.",
+        "why": "An archived row: restored from File ▸ Restore from Archive, deleted from Course ▸ Delete Archive. Restore is enabled whether or not the course is in the sidebar too (#1162); it is grey only while the restore waits (course-management.json → backups.restoreWholeCourse.fromArchivedWaitsCases).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -30843,6 +30896,24 @@
           "openWorkingFolder",
           "reloadCourses",
           "restoreFromArchive"
+        ]
+      },
+      {
+        "why": "An archived row whose restore waits, or an archived SECTION whose course is not in the sidebar (#1162, ruling 213 number 1): there is nothing to put the section into, so Restore from Archive is greyed, and a right-click leaves it out; Delete Archive stays live.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archived",
+          "structuralHold": true
+        },
+        "enabled": [
+          "courseShowInFinder",
+          "deleteArchive",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
         ]
       },
       {
@@ -43068,7 +43139,8 @@
       "PLANTOIR_DOWNLOADED:",
       "PLANTOIR_PREFLIGHT_CHANGES:",
       "PLANTOIR_SITE_LANDED:",
-      "PLANTOIR_FOLDER_NOT_OPENED:"
+      "PLANTOIR_FOLDER_NOT_OPENED:",
+      "PLANTOIR_KEPT_BY_UNDO:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",
@@ -48592,12 +48664,27 @@
     ]
   },
   "firstScheduledDeployAfterAnUpdate": {
-    "note": "GitHub #836. The first scheduled deploy after an update builds the website builder again, so the website is up a minute or two later than set. The teacher is told in three places: above the section's website beforehand, in the same place while the run gets ready, and in the finished run's own notice. Words and places: Russell's rulings of 2026-11-13 (three places, Get Ready Now) and 154 (prototype page five, section F).",
+    "note": "GitHub #836. The first scheduled deploy after an update builds the website builder again, so the website is up a minute or two later than set. On the Mac the teacher is told in three places: above the section's website beforehand, in the same place while the run gets ready, and in the finished run's own notice. On Windows, where what an update adds is the copy of its tools, only in the finished run's own notice (ruling 218.5). Words and places: Russell's rulings of 2026-11-13 (three places, Get Ready Now) and 154 (prototype page five, section F).",
     "rule": "The line is there exactly when the next scheduled deploy will have to get the website builder ready first, and goes the moment that is no longer true. It is worked out from the builder's name for the recipe this Plantoir carries against the name in getting-ready/ready-for.txt (app-rules.json -> builderWarmUp.record), never from a date or a timer. The folder's own tools are not asked about: the run brings them up to this Plantoir's before it starts (scheduledRunGetsItsFolderReady), so this Plantoir's recipe is the one it will use.",
     "appliesOn": [
-      "mac"
+      "mac",
+      "windows"
     ],
-    "appliesOnWhy": "UNTIL MEASURED: Windows builds natively and has no website builder to get ready, so its first deploy after an update should be only seconds longer. A clerk measures it on a VM first (#836, B1w). Ten seconds or less: Windows says nothing, for good. More: Windows says the same words by the same rule, with 'the tools are copied' in the builder's place, and this becomes both platforms.",
+    "onlyOnTheMac": [
+      "rule",
+      "facts",
+      "cases",
+      "getReadyNow",
+      "wording.before",
+      "wording.getReadyNowButton",
+      "wording.gettingReady",
+      "wording.couldNotFinish",
+      "wording.couldNotFinishWhatToDo",
+      "wording.tryAgainButton",
+      "wording.whileItRuns",
+      "theTime.marker"
+    ],
+    "appliesOnWhy": "Both platforms say wording.afterwards, by theTime. Everything in onlyOnTheMac is the Mac's for good (Russell's ruling 218.5, 2026-12-24): Windows says nothing beforehand or while the deploy runs, and has no Get Ready Now. Windows builds natively and has no website builder to get ready; what an update adds there is the copy of its tools into the working folder, and opening the folder makes the same copy at once. Measured on 2026-12-24 on a busy virtual machine, three times: the first scheduled deploy after an update took 12.8, 14.4 and 37.2 seconds more than the next one.",
     "facts": {
       "deployIsSet": "later: this section has a deploy set in this working folder whose moment has not come. no: it has none.",
       "itsScheduledDeployIsRunning": "Another program holds a live publish lease on the section that says it is a scheduled deploy (file-formats.json -> workLease.lines, line 7). Read from the lease, which lasts as long as the run, and never from the job's own file, which the run's script removes before it builds anything. A deploy an outside assistant or Terminal makes holds the lease without that word.",
@@ -48732,16 +48819,17 @@
       "whileItRuns": "Getting the website builder ready for this version of Plantoir. The scheduled deploy will continue when it is done.",
       "afterwards": "It took {time} longer because Plantoir had been updated."
     },
-    "where": "Above the section's website, where a stopped scheduled deploy is told. before: grey, with a clock and Get Ready Now. gettingReady: a spinner and no button; Preview and Deploy still work. couldNotFinish: the warning symbol and Try Again. whileItRuns: a spinner; Deploy is grey, as during any scheduled deploy. afterwards: one sentence added to the finished run's notice (scheduledPublishStopped.sentences.succeeded), in the section only: the system notification keeps today's words.",
+    "where": "Above the section's website, where a stopped scheduled deploy is told. On the Mac alone, before: grey, with a clock and Get Ready Now. gettingReady: a spinner and no button; Preview and Deploy still work. couldNotFinish: the warning symbol and Try Again. whileItRuns: a spinner; Deploy is grey, as during any scheduled deploy. On both platforms, afterwards: one sentence added to the finished run's notice (scheduledPublishStopped.sentences.succeeded), in the section only: the system notification keeps today's words.",
     "getReadyNow": "The background warm-up's own route (app-rules.json -> builderWarmUp.launcher), never a second one. It does not ask about the network first: the teacher asked, and the run itself says whether it could.",
     "theTime": {
-      "note": "What the run measured: the seconds its copy of the tools took, when it changed anything, plus the seconds each launcher in the run said the website builder took to build (marker). Rounded DOWN, so it never says more than was measured. Under ten seconds nothing is said. Waiting for other work and starting the builder are not counted: they happen without an update too.",
+      "note": "What the run measured. On the Mac: the seconds its copy of the tools took, when it changed anything, plus the seconds each launcher in the run said the website builder took to build (marker). On Windows: onWindows. On both: rounded DOWN, so it never says more than was measured. Under ten seconds nothing is said. Waiting for other work and starting the builder are not counted: they happen without an update too.",
       "marker": {
         "prefix": "PLANTOIR_BUILDER_BUILT:",
         "shape": "PLANTOIR_BUILDER_BUILT: <seconds>",
         "why": "Printed by every launcher after it built the website builder, read by the run from its own log, and kept out of the console a teacher reads."
       },
-      "record": "The succeeded record's third line, 'longer <seconds>', added by the run itself with the record's own moment kept.",
+      "onWindows": "What the update added to the copy of the tools, and only when it was an update: a tool this Plantoir carries differs from the one the last copy put in the folder, or is new, or is no longer carried. A changed-file count is not that: an ordinary run changes files too (27 of them as measured, most likely what a build leaves among the tools and the next copy removes). Looking once at every file is not counted, because every run does it, about nine seconds of it as measured; what is done for a file that look does not find identical is. When Plantoir cannot tell, nothing is said.",
+      "record": "The succeeded record's last line, 'longer <seconds>', added by the run itself with the record's own moment kept: the third line on the Mac, the fifth on Windows, whose record names the course and the section on its third and fourth.",
       "cases": [
         {
           "seconds": 0,
@@ -49036,9 +49124,10 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
+      "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -49554,9 +49643,198 @@
             "label": "The \"big\" reveal & more"
           }
         }
+      },
+      {
+        "name": "a sound file is named by the words typed (#1168)",
+        "page": "![[Media/market-dialogue.mp3|Dialogue at the market]]",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market"
+          }
+        }
+      },
+      {
+        "name": "a sound file with no words typed is named by the file's name",
+        "page": "![[Media/market-dialogue.mp3]]",
+        "expect": {
+          "sound": {
+            "label": "market-dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a PDF is named by the words typed (#1168)",
+        "page": "![[Unit 1 Handout.pdf|The handout for Unit 1]]",
+        "expect": {
+          "pdf": {
+            "label": "The handout for Unit 1"
+          }
+        }
+      },
+      {
+        "name": "a PDF with no words typed is named by the file's name, without its folder",
+        "page": "![[Media/Unit 1 Handout.pdf]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1 Handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a file's ending in capitals makes no difference",
+        "page": "![[Media/Unit 1 Handout.PDF]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1 Handout.PDF"
+          }
+        }
+      },
+      {
+        "name": "the same for a sound file",
+        "page": "![[Media/DIALOGUE.MP3]]",
+        "expect": {
+          "sound": {
+            "label": "DIALOGUE.MP3"
+          }
+        }
+      },
+      {
+        "name": "marks HTML keeps for itself are heard as typed for a sound file",
+        "page": "![[dialogue.mp3|The \"big\" sale: 3 < 5 & more]]",
+        "expect": {
+          "sound": {
+            "label": "The \"big\" sale: 3 < 5 & more"
+          }
+        }
+      },
+      {
+        "name": "the same marks for a PDF",
+        "page": "![[handout.pdf|The \"big\" sale: 3 < 5 & more]]",
+        "expect": {
+          "pdf": {
+            "label": "The \"big\" sale: 3 < 5 & more"
+          }
+        }
+      },
+      {
+        "name": "an \"&\" in a sound file's own name is heard as it is",
+        "page": "![[Media/Questions & Answers.mp3]]",
+        "expect": {
+          "sound": {
+            "label": "Questions & Answers.mp3"
+          }
+        }
+      },
+      {
+        "name": "words in another alphabet are heard as typed",
+        "page": "![[dialogue.mp3|市場での会話]]",
+        "expect": {
+          "sound": {
+            "label": "市場での会話"
+          }
+        }
+      },
+      {
+        "name": "a PDF's own name in another alphabet is heard as it is",
+        "page": "![[Media/Упражнение 1.pdf]]",
+        "expect": {
+          "pdf": {
+            "label": "Упражнение 1.pdf"
+          }
+        }
+      },
+      {
+        "name": "a number that ends a PDF's words is one of the words",
+        "page": "![[handout.pdf|Unit 1, Day 4]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1, Day 4"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a PDF is not part of its name, so the file's name is heard",
+        "page": "![[handout.pdf|300]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a PDF's words is not part of its name",
+        "page": "![[handout.pdf|The handout|400x300]]",
+        "expect": {
+          "pdf": {
+            "label": "The handout"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a sound file is not part of its name",
+        "page": "![[dialogue.mp3|300]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a sound file's words is not part of its name",
+        "page": "![[dialogue.mp3|At the market|300]]",
+        "expect": {
+          "sound": {
+            "label": "At the market"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page, with no words typed, is named by the file's name",
+        "page": "![[Media/handout.pdf#page=3]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page is named by the words typed",
+        "page": "![[handout.pdf#page=3|The third page]]",
+        "expect": {
+          "pdf": {
+            "label": "The third page"
+          }
+        }
+      },
+      {
+        "name": "the same in a table, with no words typed",
+        "page": "| Cell |\n|---|\n| ![[handout.pdf#page=3]] |\n",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a sound file started part way, with no words typed, is named by the file's name",
+        "page": "![[Media/dialogue.mp3#t=30]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a video started part way, with no words typed, is named by the file's name",
+        "page": "![[clip.mp4#t=30]]",
+        "expect": {
+          "video": {
+            "label": "clip.mp4"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
@@ -52531,6 +52809,12 @@
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
     "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither; cannotTell: a section's op whose outside names files other than the restore's own list, so its listing cannot be told, u7-6b-2); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups. replaceContentsSectionShapeCases (u7-6b-1): each row gives an op as it is written in the list, and readable, whether the list reads it as a replaceContents (true) or as an op it cannot read (false): a section's own folder with outside, or a course's own folder without it.",
+    "replaceContentsZipPlaceHow": "#1162: a side of a replaceContents names its zip where the step LEAVES it, and the same step may move that zip there (Restore from Archive over a course in the sidebar: after is the archive, moved from Archived to the held place), as heldBy's zip is. Each row gives where that very zip is now: at the move's to, at its from, or at neither, and place, where it is read, whichever way the step is going: a contents move is made before the step's own moves, and may have to be put back before they are. None: greyed. A side whose zip no move of the step names is read at its own place.",
+    "replaceContentsZipPlaceCases": [
+      {"name": "the step's move is made: read where it leaves it", "zipIsAt": ["to"], "place": "to"},
+      {"name": "the move is undone, or not made yet: read where it came from", "zipIsAt": ["from"], "place": "from"},
+      {"name": "gone from both: greyed", "zipIsAt": [], "place": null}
+    ],
     "replaceContentsSectionShapeCases": [
       {
         "name": "a section's own folder with its outside files",
