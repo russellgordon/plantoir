@@ -207,6 +207,40 @@ public sealed class ClubNounTests : IDisposable
         Assert.Contains(AssistWording.MadeRoomForAMeeting(1, "Week 2"), TeacherCopy(meeting));
     }
 
+    /// <summary>
+    /// Rolling a club over asks about the new club's address (ruling 201):
+    /// never a class or a year. The model's copy is the ordinary question. The
+    /// mac's <c>testARolloverAsksAboutTheNewClub</c>: asked by the change, by
+    /// the change again with the dates already right, and by its plan. MUST
+    /// FAIL with any of the three asked in the ordinary noun.
+    /// </summary>
+    [Fact]
+    public async Task ARolloverAsksAboutTheNewClub()
+    {
+        var tools = ClubWhoseDatesMoved();
+        // A website to keep or leave, so the question is asked.
+        string sites = Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites");
+        Directory.CreateDirectory(sites);
+        File.WriteAllText(Path.Combine(sites, "section1.json"), """{"site_id": "abc", "site_name": "robotics-club"}""");
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject();
+        string aboutTheClub = wording["rolloverWebsiteQuestionForAMeeting"]!.ToString();
+        string aboutAClass = wording["rolloverWebsiteQuestion"]!.ToString();
+
+        var answers = new[]
+        {
+            await tools.ReDateClasses("ICS3U", 1, rollover: "yes"),
+            await tools.ReDateClasses("ICS3U", 1, rollover: "yes"),
+            await tools.PlanReDateClasses("ICS3U", 1, rollover: "yes"),
+        };
+        foreach (var answer in answers)
+        {
+            Assert.Contains(aboutTheClub, TeacherCopy(answer));
+            Assert.DoesNotMatch(SaysClass, TeacherCopy(answer));
+            Assert.Contains(aboutAClass, ModelCopy(answer));
+            Assert.DoesNotContain(aboutTheClub, ModelCopy(answer));
+        }
+    }
+
     /// <summary>A refusal is one string for both audiences, in the ordinary wording.</summary>
     [Fact]
     public void ARefusalKeepsTheOrdinaryWording()

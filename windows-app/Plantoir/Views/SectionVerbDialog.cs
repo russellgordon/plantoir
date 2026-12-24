@@ -540,7 +540,7 @@ internal sealed class SectionVerbDialog
 
         if (website == RollOverFromTheMenu.Website.Asked)
         {
-            panel.Children.Add(Words(AssistWording.RolloverWebsiteQuestion));
+            panel.Children.Add(Words(RollOverWords.WebsiteQuestion(noun)));
             // In the question's own order: a new website, or the same one.
             // Two RadioButtons of one group, neither checked: a RadioButtons
             // control would be the same, and these give each answer its own id.
@@ -550,7 +550,7 @@ internal sealed class SectionVerbDialog
             foreach (var (answer, label, under) in new[]
                      {
                          (RollOverFromTheMenu.StartANewWebsite, AssistWording.MenuRollOverNewWebsite, AssistWording.MenuRollOverNewWebsiteLine),
-                         (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite, AssistWording.MenuRollOverKeepWebsiteLine),
+                         (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite, RollOverWords.KeepWebsiteLine(noun)),
                      })
             {
                 RadioButton radio = ChoiceWithALine(label, under, "rollOverWebsite");

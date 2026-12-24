@@ -18,12 +18,16 @@ Started 18:59 on 2026-12-23; hard stop 20:29. VM B. Base: `issue/957-roll-over-c
 
 ## Waiting for Russell, so unchanged
 
-"Undo Roll Over to a New Year", the trail's "last year" lines, `rolloverIsOnANewWebsite` and the sentences that name an internal file, as on the Mac.
+The trail's "last year" lines, as on the Mac.
 
-## The contract still owes
+## The old and new wording, night of 2026-12-23 (WRITTEN, NOT BUILT)
 
-`ClubNounTests.EveryClassSentenceInTheContractHasAClubFormOrAReason` is red: `rolloverWebsiteQuestion` and `menuRollOverKeepWebsiteLine` say class, with no club form and no reason in `staysClass`. The Mac has the same test. Two club sentences (or two reasons) settle it; then `RollOverWords` takes them by the noun.
+- `batch/1c2-roll-over-960-958-win` 810f60876 and the Mac's `batch/roll-over-old-wording` are merged in.
+- The two club forms of ruling 201 are in the dialog (`RollOverWords.WebsiteQuestion`, `KeepWebsiteLine`), and the question is in what an assistant shows a club's teacher. The model still reads the class form.
+- #958's sentence says "the old record of published pages" (ruling 196).
+- The one Undo entry is "rolled the section over", and the tool's title "Roll a section over" (rulings 164, 189). The phrase a teacher says, and the descriptions a model reads, are unchanged.
+- Must-fail rows: `vm-tools/guest/roll-over-old-wording-win-mustfail.json` (6), beside 957's 6 and 1c2's 17, whose texts still match.
 
 ## Window tests
 
-`SectionVerbsUiTests.RollOverOntoANewAddress…` is new. The older `RollOverAsksAboutTheWebsite…` had gone stale before this: its record named no site (a record needs one since #949 S7b3a), and the copy's file name now ends `_shared-media`. `AddClass…` in the same class looks for the copy by the same old name and was not run.
+`SectionVerbsUiTests.RollOverOntoANewAddress…` is new. The older `RollOverAsksAboutTheWebsite…` had gone stale before this: its record named no site (a record needs one since #949 S7b3a), and the copy's file name now ends `_shared-media`. `AddClass…` and `PublishPages…` in the same class, `PlanTableUiTests` and `LaterClassesAtDeployUiTests` looked for the copy by the same old name: corrected on the night of 2026-12-23, not run.

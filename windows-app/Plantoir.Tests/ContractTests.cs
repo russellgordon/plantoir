@@ -445,6 +445,9 @@ public class ContractTests
         Assert.Equal(wording["rollOverDomainChangeLine"]!.ToString(), AssistWording.RollOverDomainChangeLine("{service}"));
         Assert.Equal(wording["rollOverDomainPlan"]!.ToString(), AssistWording.RollOverDomainPlan("{domain}", "{choice}", "{line}"));
         Pair("rollOverDomainNeedsTheMenu", AssistWording.RollOverDomainNeedsTheMenu, AssistWording.RollOverDomainNeedsTheMenuForAMeeting);
+        // Ruling 201: a club's question and line are about the new club.
+        Pair("rolloverWebsiteQuestion", RollOverWords.WebsiteQuestion(ClassNoun.Class), RollOverWords.WebsiteQuestion(ClassNoun.Meeting));
+        Pair("menuRollOverKeepWebsiteLine", RollOverWords.KeepWebsiteLine(ClassNoun.Class), RollOverWords.KeepWebsiteLine(ClassNoun.Meeting));
         Pair("menuRollOverDatesAreOld", AssistWording.MenuRollOverDatesAreOld, AssistWording.MenuRollOverDatesAreOldForAMeeting);
         Assert.Equal(wording["rolloverCouldNotStartANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"));

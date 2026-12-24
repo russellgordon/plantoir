@@ -603,6 +603,10 @@ public static partial class AssistWording
     public const string RolloverWebsiteQuestion =
         "Which address should the new class use?";
 
+    /// <summary>The same question in a club (ruling 201): <see cref="RollOverWords.WebsiteQuestion"/> chooses.</summary>
+    public const string RolloverWebsiteQuestionForAMeeting =
+        "Which address should the new club use?";
+
     /// <summary>
     /// The sentence that means "roll over, and start a new website".
     /// </summary>

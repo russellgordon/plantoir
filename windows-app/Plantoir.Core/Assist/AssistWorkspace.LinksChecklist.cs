@@ -582,7 +582,7 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>
-    internal const string MenuRolloverChange = "rolled the section over to a new year";
+    internal const string MenuRolloverChange = "rolled the section over";
 
     /// <summary>
     /// Ends a rollover from the menu as the mac's ONE entry, whatever the

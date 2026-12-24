@@ -48,6 +48,9 @@ public static partial class AssistWording
     /// <summary>The grey line under <see cref="MenuRollOverKeepWebsite"/> (#957).</summary>
     public const string MenuRollOverKeepWebsiteLine = "The new class's pages replace the old ones there.";
 
+    /// <summary>The same line in a club (ruling 201).</summary>
+    public const string MenuRollOverKeepWebsiteLineForAMeeting = "The new club's pages replace the old ones there.";
+
     /// <summary>No question: no record ties the section to a website at the moment.</summary>
     public const string MenuRollOverNotDeployedYet =
         "This section is not on a website at the moment, so there is no website to keep. A new website is made the next time it is deployed.";
@@ -93,7 +96,7 @@ public static partial class AssistWording
     /// 2026-12-23), from the menu and from the assistant.
     /// </summary>
     public const string RolloverCouldNotUpdateThePublishedPagesRecord =
-        "Nothing was changed, because Plantoir could not update the old website's record of published pages. " +
+        "Nothing was changed, because Plantoir could not update the old record of published pages. " +
         "Try again in a moment.";
 
     /// <summary>The finished line for a section that deploys only to a folder; the assistant says it too (#960).</summary>
@@ -167,6 +170,18 @@ public static class RollOverWords
     /// <summary>The intro in the course's noun.</summary>
     public static string Intro(ClassNoun noun) =>
         noun == ClassNoun.Meeting ? AssistWording.MenuRollOverIntroForAMeeting : AssistWording.MenuRollOverIntro;
+
+    /// <summary>
+    /// The website question in the course's noun: a club's is about the new
+    /// club, never a class or a year (ruling 201). Only what the teacher reads
+    /// says it this way; the model's copy is the ordinary one (#1027).
+    /// </summary>
+    public static string WebsiteQuestion(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.RolloverWebsiteQuestionForAMeeting : AssistWording.RolloverWebsiteQuestion;
+
+    /// <summary>The grey line under "The same address" in the course's noun (ruling 201).</summary>
+    public static string KeepWebsiteLine(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.MenuRollOverKeepWebsiteLineForAMeeting : AssistWording.MenuRollOverKeepWebsiteLine;
 
     /// <summary>The dates line in the course's noun.</summary>
     public static string Dates(string first, string last, ClassNoun noun) =>

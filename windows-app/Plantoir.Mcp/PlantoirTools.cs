@@ -1281,7 +1281,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         => ReDate(course, section, timetable, block, pages, meetings, startYear, apply: false, firstDay,
                   cancellation, website, rollover);
 
-    [McpServerTool(Name = "roll_over_section", Title = "Roll a section over to a new year",
+    [McpServerTool(Name = "roll_over_section", Title = "Roll a section over",
                    Destructive = false, Idempotent = false)]
     [Description("Start a section again for a new year, after the teacher has copied the course from a prior one. " +
                  "Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the " +
@@ -1471,7 +1471,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     // by pressing Go. The mac had this hole too and closed it
                     // on 2026-09-09 (issue #120); its shape matches this one.
                     if (!AnAnswerWasGiven(website))
-                        return Answering(already + "\n\n" + AskingWhichWebsite(),
+                        // The teacher's copy first, in the course's noun; the model's is the class form.
+                        return Answering(already + "\n\n" + AskingWhichWebsite(found.Configuration.ClassNoun),
                                          already + "\n\n" + AskingWhichWebsite());
                     // Classes ▸ Roll Over… (#954): the card says
                     // the dates need nothing, then the menu's website and
@@ -1522,8 +1523,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     found, number, website, rollover, releasedWithTheDates: false,
                     TheWebsiteReleased(found, number, website, rollover));
                 if (aboutTheWebsiteOnly.Length == 0) return Answering(already);
-                string bothHalves = already + "\n\n" + aboutTheWebsiteOnly;
-                return Answering(bothHalves, bothHalves);
+                return Answering(already + "\n\n" + ForTheTeacher(aboutTheWebsiteOnly, found),
+                                 already + "\n\n" + aboutTheWebsiteOnly);
             }
 
             var newWebsite = TheWebsiteReleased(found, number, website, rollover);
@@ -1545,7 +1546,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                                                     releasedWithTheDates: !plan.ChangesNothing, newWebsite);
             if (aboutTheWebsite.Length > 0)
             {
-                summary += "\n\n" + aboutTheWebsite;
+                summary += "\n\n" + ForTheTeacher(aboutTheWebsite, found);
                 detail += "\n\n" + aboutTheWebsite;
             }
 
@@ -1688,11 +1689,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// write itself. A second copy is the one that keeps saying the old words
     /// after the product changes them.
     /// </remarks>
-    private static string AskingWhichWebsite() =>
-        AssistWording.RolloverWebsiteQuestion + "\n\n"
+    private static string AskingWhichWebsite(ClassNoun noun = ClassNoun.Class) =>
+        RollOverWords.WebsiteQuestion(noun) + "\n\n"
         + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}\u201d or "
         + $"\u201c{AssistWording.RolloverSayToKeepTheSameWebsite}\u201d.\n\n"
         + AssistWording.RolloverWebsiteNotDecided;
+
+    /// <summary>
+    /// What a rollover says about the website, as the teacher reads it. Only
+    /// the question takes the course's noun (ruling 201); every other sentence
+    /// is the model's too.
+    /// </summary>
+    private static string ForTheTeacher(string aboutTheWebsite, Course course) =>
+        aboutTheWebsite == AskingWhichWebsite() ? AskingWhichWebsite(course.Configuration.ClassNoun) : aboutTheWebsite;
 
     /// <summary>
     /// What this rollover does with the section's website records, decided

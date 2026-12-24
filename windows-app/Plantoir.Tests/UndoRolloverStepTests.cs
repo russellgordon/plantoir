@@ -776,7 +776,7 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// <summary>
     /// From the menu the mac keeps ONE entry for the same rollover, the
     /// website's files in it (5488-5510, recordsItsOwnChange false): not split,
-    /// named "rolled the section over to a new year" (5240), and of the
+    /// named "rolled the section over" (5240), and of the
     /// website's files only the halves moved away, never the kept copies'
     /// (<c>onlyTheHalvesMovedAway</c>, 6060). MUST FAIL with the re-date's
     /// name, or a kept copy in the entry.
@@ -790,7 +790,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         RollOver(Workspace(AssistSurface.Menu, history: history), website: "new");
 
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Netlify, only.Files.Keys);
         Assert.Contains(Day2, only.Files.Keys);
         Assert.DoesNotContain(KeptNetlify, only.Files.Keys);
@@ -810,7 +810,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         RollOver(Workspace(AssistSurface.Menu, history: history));
 
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Day2, only.Files.Keys);
         Assert.Contains(Answered, only.Files.Keys);
     }
@@ -837,7 +837,7 @@ public sealed class UndoRolloverStepTests : IDisposable
 
         Assert.Single(Steps());
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Answered, only.Files.Keys);
         Assert.Contains(Fragment, only.Files.Keys);
         Assert.Contains(Path.Combine(Kept, Path.GetFileName(Fragment)), only.Files.Keys);
