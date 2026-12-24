@@ -347,4 +347,60 @@ public class ReferenceNameTakenUiTests
         Assert.Equal("# This year\n", TheOldOnesPage(app));
         Assert.True(HasABackup(app), "the old course has no backup");
     }
+
+    /// <summary>
+    /// Ruling 223.18: the disk fills during a Replace, and after OK the import,
+    /// here from a zip, is there again as it was left; once there is room,
+    /// Import replaces the course. The disk is really filled, with one file of
+    /// the test's own, which is removed again. For a virtual machine: whatever
+    /// else runs finds the disk full too.
+    /// </summary>
+    [UiFact]
+    public void AfterAFullDiskTheImportIsThereAgain()
+    {
+        const int Large = 64 * 1024 * 1024;
+        using var app = new DrivenApp(courses =>
+        {
+            WriteCourses(courses);
+            // More than the room left below, so the copy cannot be finished.
+            var bytes = new byte[Large];
+            new Random(595).NextBytes(bytes);
+            File.WriteAllBytes(Path.Combine(courses, "ICS3U", "section1", "Handout.bin"), bytes);
+        });
+        string filler = Path.Combine(Path.GetDirectoryName(app.WorkspacePath)!, "filler.bin");
+        try
+        {
+            app.PressRowMenuItem("sidebar-ICS3U", "Back Up Now");
+            OpenTheImport(app);
+            Assert.True(Becomes(() => app.FindOrNull("importYear-ICS3U", TimeSpan.FromMilliseconds(400)) is not null, seconds: 60), "the import never opened");
+            string year = TheYear(app);
+            PressImport(app);
+            // The zip is open by now; the course is copied after the answer.
+            Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "the question was never asked");
+            using (var file = File.Create(filler))
+            {
+                file.SetLength(new DriveInfo(Path.GetPathRoot(filler)!).AvailableFreeSpace - Large / 2);
+            }
+            Answer(app, "PrimaryButton", "ICS3U 2");
+
+            string title = ReferenceImport.DiskIsFullTitle("ICS3U");
+            Assert.True(Becomes(() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title), seconds: 120),
+                "the message of a full disk never came");
+            Assert.Equal(OldPage, TheOldOnesPage(app));
+            File.Delete(filler);
+            app.Find("CloseButton", "OK").AsButton().Invoke();
+
+            Assert.True(Becomes(() => app.FindOrNull("importYear-ICS3U", TimeSpan.FromMilliseconds(400)) is not null), "the import is not there again");
+            Assert.Equal(year, TheYear(app));
+            PressImport(app);   // live, so the course is still ticked
+            Answer(app, "PrimaryButton", "ICS3U 2");
+            Assert.Contains(ReferenceReplaceWording.ReplacedNote("ICS3U", SchoolYear.Label(Year), Old), TheSummary(app));
+            Assert.Equal("# This year\n", TheOldOnesPage(app));
+        }
+        finally { File.Delete(filler); }   // nothing when it is gone already
+    }
+
+    /// <summary>The school year chosen beside the course.</summary>
+    private static string TheYear(DrivenApp app) =>
+        app.Find("importYear-ICS3U", "the school year").AsComboBox().SelectedItem?.Text ?? "";
 }
