@@ -1011,6 +1011,31 @@ public static partial class CourseArchiver
         return false;
     }
 
+    /// <summary>
+    /// One file into the zip. One another program holds is asked again for a
+    /// moment (#1043, <see cref="HeldFiles.Pauses"/>), so a short hold is never
+    /// said. The source is opened before its entry is made, so a hold met at
+    /// opening has left nothing in the zip; one met part-way is not asked again.
+    /// </summary>
+    private static void AddFile(ZipArchive archive, string file, string entryName)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
+                return;
+            }
+            catch (IOException error) when (HeldFiles.IsSharingViolation(error))
+            {
+                if (HeldFiles.IsMetAtOpening(error) && HeldFiles.WaitBeforeTryingAgain(attempt)) continue;
+                // The file the zip was reading when another program's hold refused it (#873 R5w): known here,
+                // never parsed from the system's message. The same words and code as before for every caller.
+                throw new FileHeldOpenException(file, error);
+            }
+        }
+    }
+
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {
         // Every folder's own entry, as the mac's `zip -r` writes it, so an
@@ -1020,17 +1045,7 @@ public static partial class CourseArchiver
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
             if (IsLeftOutOfArchives(file, isFolder: false)) continue;   // .DS_Store
-            try
-            {
-                archive.CreateEntryFromFile(file, entryPrefix + "/" + Path.GetFileName(file),
-                                            CompressionLevel.Optimal);
-            }
-            catch (IOException error) when (HeldFiles.IsSharingViolation(error))
-            {
-                // The file the zip was reading when another program's hold refused it (#873 R5w): known here,
-                // never parsed from the system's message. The same words and code as before for every caller.
-                throw new FileHeldOpenException(file, error);
-            }
+            AddFile(archive, file, entryPrefix + "/" + Path.GetFileName(file));
         }
         foreach (string sub in Directory.EnumerateDirectories(folderPath))
         {

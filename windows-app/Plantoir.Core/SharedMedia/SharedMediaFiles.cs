@@ -72,6 +72,20 @@ public static class SharedMediaFiles
     }
 
     /// <summary>
+    /// <see cref="Checksum"/>, asked again for a moment while another program
+    /// holds the file (#1043, <see cref="Plantoir.Core.Models.HeldFiles.Pauses"/>).
+    /// </summary>
+    public static string? ChecksumWaitingForAHold(string path)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            string? checksum = Checksum(path);
+            if (checksum is not null || !Plantoir.Core.Models.HeldFiles.IsHeld(path)
+                || !Plantoir.Core.Models.HeldFiles.WaitBeforeTryingAgain(attempt)) return checksum;
+        }
+    }
+
+    /// <summary>
     /// Copies <paramref name="sourcePath"/> into <paramref name="folder"/> as
     /// <paramref name="finalName"/>: under a new <c>.incoming-&lt;uuid&gt;</c> name first
     /// (<paramref name="copied"/> is told its path, a test's and the writer's hook),

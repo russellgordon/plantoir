@@ -213,8 +213,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // The teacher's copy in the course's noun when it differs: a club's
         // "dated later" refusal says meeting (#1027 review 3, low 5); the
         // model's is the message, as before.
-        catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
-        catch (AssistRefusal refusal) { return Answering(refusal.Message); }
+        catch (AssistRefusal refusal) { return Refusing(refusal); }
         catch (OperationCanceledException) { return Answering("The deploy was stopped before it finished."); }
     }
 
@@ -1559,7 +1558,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         catch (AssistRefusal refusal)
         {
             // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
-            var answer = refusal.ForTheTeacher != refusal.Message ? Answering(refusal.ForTheTeacher, refusal.Message) : Answering(refusal.Message);
+            var answer = Refusing(refusal);
             if (workspace.SpeaksFromTheMenu && refusal.RollOverStoppedAt is { } record)
                 (answer.Meta ??= new JsonObject())[AssistToolAnswer.RollOverStoppedAtKey] = RollOverLastStep.Spelled(record);
             return answer;
@@ -2250,8 +2249,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 : Answering(text.ToString());
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
-        catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
-        catch (AssistRefusal refusal) { return Answering(refusal.Message); }
+        catch (AssistRefusal refusal) { return Refusing(refusal); }
         catch (OperationCanceledException) { return Answering("The publish was stopped before it finished."); }
         // A page Obsidian moved between the plan and the write, a file
         // another program holds, a permission changed (#165): every other
@@ -2473,8 +2471,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 : Answering(result.Message);
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
-        catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
-        catch (AssistRefusal refusal) { return Answering(refusal.Message); }
+        catch (AssistRefusal refusal) { return Refusing(refusal); }
         catch (OperationCanceledException) { return Answering("The publish was stopped before it finished."); }
         // A page Obsidian moved between the plan and the write, a file
         // another program holds, a permission changed (#165): every other
@@ -2599,6 +2596,20 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     });
 
     /// <summary>
+    /// A refusal as an answer: the teacher's copy in the course's noun when it
+    /// differs (#1027), the model's the message; and, from the menu's server,
+    /// the facts of a copy that could not be saved first (#1043).
+    /// </summary>
+    private CallToolResult Refusing(AssistRefusal refusal)
+    {
+        CallToolResult answer = refusal.ForTheTeacher != refusal.Message
+            ? Answering(refusal.ForTheTeacher, refusal.Message) : Answering(refusal.Message);
+        if (workspace.SpeaksFromTheMenu && refusal.BackupStopped is { } stopped)
+            (answer.Meta ??= new JsonObject())[AssistToolAnswer.BackupStoppedKey] = stopped.ToJson();
+        return answer;
+    }
+
+    /// <summary>
     /// Every answer after this conversation's first change names the copy
     /// saved before it, under <see cref="AssistToolAnswer.ConversationBackupKey"/>.
     /// Stamped by the two <c>Answering</c> builders and both <c>Proposing</c>
@@ -2631,8 +2642,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         try { return work(); }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
-        catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
-        catch (AssistRefusal refusal) { return Answering(refusal.Message); }
+        catch (AssistRefusal refusal) { return Refusing(refusal); }
         catch (Plantoir.Core.Models.OutsideWorkspaceException refusal) { return Answering(refusal.Message); }
         // A copy the store refused (#912 W13b): its own sentence, which names no file and no system words.
         catch (Plantoir.Core.SharedMedia.SharedMediaProblem refused) { return Answering(refused.Message); }
