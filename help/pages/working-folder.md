@@ -39,7 +39,14 @@ alt: Plantoir's window with no working folder open, showing the words Choose You
 ## Change to another folder
 
 1. Choose {{menu:openWorkingFolder}} ({{key:openWorkingFolder}}).
+
+{{mac}}
 2. Choose the folder and press {{control:openWorkingFolderPanelOpenButton}}.
+{{/mac}}
+
+{{windows}}
+2. Choose the folder in the window that opens.
+{{/windows}}
 
 The window switches to that folder and shows its courses. Whatever course was selected is no longer selected.
 
@@ -64,16 +71,27 @@ A working folder must be inside your home folder. A folder anywhere else is refu
 {{say:shared-rules#workingFolderReach.wording.whatToDo}}
 {{/mac}}
 
+{{windows}}
+A working folder can be any folder that you may read and change, on any drive that is connected to this {{machine}}.
+{{/windows}}
+
 A folder kept in step by iCloud Drive, Dropbox, OneDrive, Google Drive or Box can be used. Plantoir shows one explanation first. See [A working folder in iCloud Drive or Dropbox](page:synced-folder).
 
 ## Move your courses
 
+{{mac}}
 To move a working folder, move the whole folder in Finder. Then use {{menu:openWorkingFolder}} to choose it again from its new place. Until you do, Plantoir says that the folder cannot be found.
+{{/mac}}
+
+{{windows}}
+To move a working folder, move the whole folder in File Explorer. Then use {{menu:openWorkingFolder}} to choose it again from its new place. Until you do, Plantoir says that the folder cannot be found.
+{{/windows}}
 
 ## If it does not work
 
 When a folder from {{menu:openRecent}} cannot be opened, an alert names the folder and gives one of these reasons. The same reasons show in the window when the folder you used last cannot be opened as Plantoir starts.
 
+{{mac}}
 - **It was moved or deleted.**
   {{say:shared-rules#openRecent.wording.gone}}
 - **It is in the Trash.**
@@ -84,6 +102,16 @@ When a folder from {{menu:openRecent}} cannot be opened, an alert names the fold
   {{say:shared-rules#openRecent.wording.unreadable}}
 - **Plantoir is not allowed to open it.**
   {{say:shared-rules#openRecent.wording.privacyDenied}}
+{{/mac}}
+
+{{windows}}
+- **It was moved or deleted.**
+  {{say:shared-rules#openRecent.wording.gone}}
+- **Its drive is not connected.**
+  {{say:shared-rules#openRecent.wording.driveNotConnected}}
+- **You may not read it.**
+  {{say:shared-rules#openRecent.wording.unreadable}}
+{{/windows}}
 
 Two more things can puzzle:
 
