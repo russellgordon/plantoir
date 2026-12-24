@@ -10296,6 +10296,334 @@
         }
       ]
     },
+    "rowSays": {
+      "rule": "What a row that is not a class, and that no ticked class brings, says under its title: one part about its date, then where it is linked from. The date part follows the offer's `why`: dated -> wording.datedLike, datedByTheBuild -> wording.alreadyDatedLike (both name the class at `claimedBy`), datedAsTheFirstClass -> wording.datedAsTheFirstClass (it names the offer's `firstClass`; a club has its own form), keepsItsDate -> wording.keepsItsDate, and structuralNeverDated, noClassToDateFrom and classNeverDated -> wording.keepsTheDateItHas. A row with `firstUsedIn` whose own tick is off says wording.firstUsedIn INSTEAD of the date part; ticked, it says the date. The line is worked out again at every tick.",
+      "howTheCaseRuns": "`pages` are laid out as naming.howTheCaseRuns lays them out, once for every case. The offer holds the case's one `row` (its `title` is the file name) and `firstClass`; the course's class noun is `noun`; the sheet opens on the offer, and the row's OWN tick is set to `ticked`. The row's second line is then EXACTLY the parts of `expectSecondLine`, in that order, joined with ' · ': each is wording's key with {name} = startOfYear.wording.pageName of `name`.",
+      "pages": [
+        {
+          "title": "Unit 1, Day 1",
+          "kind": "class",
+          "visible": true,
+          "links": [
+            "How Marks Work"
+          ]
+        },
+        {
+          "title": "Unit 2, Day 5",
+          "kind": "class",
+          "visible": false,
+          "links": [
+            "Worksheet"
+          ]
+        },
+        {
+          "title": "How Marks Work",
+          "kind": "page",
+          "visible": true,
+          "links": [
+            "Worksheet"
+          ]
+        },
+        {
+          "title": "Worksheet",
+          "kind": "page",
+          "visible": false
+        }
+      ],
+      "firstClass": {
+        "place": "section1/All Classes/Unit 1, Day 1",
+        "date": "2026-09-08"
+      },
+      "cases": [
+        {
+          "name": "a page that takes the date of the class it is used in",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "fromAClass",
+            "ticked": true,
+            "step": 1,
+            "claimedBy": "section1/All Classes/Unit 1, Day 1",
+            "date": "2026-09-08",
+            "why": "dated",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "datedLike",
+              "name": "Unit 1, Day 1"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "a page the build has already given that date",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "fromAClass",
+            "ticked": true,
+            "step": 1,
+            "claimedBy": "section1/All Classes/Unit 1, Day 1",
+            "date": null,
+            "why": "datedByTheBuild",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "alreadyDatedLike",
+              "name": "Unit 1, Day 1"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "a page no class uses takes the first class's date",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": "2026-09-08",
+            "why": "datedAsTheFirstClass",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "datedAsTheFirstClass",
+              "name": "Unit 1, Day 1"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "the same in a club: the first meeting's (ruling 221.14)",
+          "noun": "meeting",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": "2026-09-08",
+            "why": "datedAsTheFirstClass",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "datedAsTheFirstClassForAMeeting",
+              "name": "Unit 1, Day 1"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "a page that was published before",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "fromAClass",
+            "ticked": true,
+            "step": 1,
+            "claimedBy": "section1/All Classes/Unit 1, Day 1",
+            "date": null,
+            "why": "keepsItsDate",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "keepsItsDate"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "a page that is never dated",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": null,
+            "why": "structuralNeverDated",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "keepsTheDateItHas"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "no class to take a date from",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": null,
+            "why": "noClassToDateFrom",
+            "firstUsedIn": null,
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "keepsTheDateItHas"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "first used in a class not yet published, and not ticked: that class, and no date",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": "2026-09-08",
+            "why": "datedAsTheFirstClass",
+            "firstUsedIn": "section1/All Classes/Unit 2, Day 5",
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": false,
+          "expectSecondLine": [
+            {
+              "wording": "firstUsedIn",
+              "name": "Unit 2, Day 5"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "the same in a club",
+          "noun": "meeting",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": "2026-09-08",
+            "why": "datedAsTheFirstClass",
+            "firstUsedIn": "section1/All Classes/Unit 2, Day 5",
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": false,
+          "expectSecondLine": [
+            {
+              "wording": "firstUsedInForAMeeting",
+              "name": "Unit 2, Day 5"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        },
+        {
+          "name": "the same page ticked anyway: the date it will take",
+          "noun": "class",
+          "row": {
+            "place": "Concepts/Worksheet",
+            "group": "notReachedByAClass",
+            "ticked": true,
+            "step": null,
+            "claimedBy": null,
+            "date": "2026-09-08",
+            "why": "datedAsTheFirstClass",
+            "firstUsedIn": "section1/All Classes/Unit 2, Day 5",
+            "linkedFrom": [
+              "Concepts/How Marks Work"
+            ],
+            "dependsOn": []
+          },
+          "ticked": true,
+          "expectSecondLine": [
+            {
+              "wording": "datedAsTheFirstClass",
+              "name": "Unit 1, Day 1"
+            },
+            {
+              "wording": "linkedFrom",
+              "name": "How Marks Work"
+            }
+          ]
+        }
+      ]
+    },
     "offeredWhen": {
       "band": "A line in the band at the top of the section's page, below Plantoir's other notices and above the tabs, under the new-problems line when both show (#991, HIG D13): wording.band, or wording.bandOne for one page, with wording.review and sectionProblems.words.dismiss. The LIST never opens by itself: only a press of Review… or of the menu item opens it. The count is the offer's rows, which are only pages that a page students can see links (class-planning.json -> datingPagesAClassBrings.fromTheLinksChecklist, part 6), so band and list agree. Closing the list with Not Now leaves the line; Publish ends it, and so does a build that writes no offer. Dismiss is one step on the Undo list, action key dismissHiddenPagesLine (Edit reads Undo Dismiss and Redo Dismiss, ruling 152); its Undo and its Redo show the section's page, never the course's settings, and the line comes back or goes at once. An assistive technology is told the sentence once, when the line appears or its words change, and not again when the section is opened again or shown in a second window.",
       "whenItIsRead": "When the section is shown, when any run in this app prints the build's marker line (marker) - mid-build, the file is complete then, because the build writes it BEFORE printing the marker - when a run of this section ends, when the app or the window comes to the front (a scheduled deploy, the MCP server, a terminal: those publish AS IS, Russell's decision 3), when the list closes, and after an Undo or a Redo chosen in any window on the working folder (every window showing the section says the same at once). Never from the drawing of a view. What was read is kept for as long as the app is open, not by the page alone, so a page shown again starts from the line it had.",

@@ -520,6 +520,55 @@ final class LinksChecklistFollowingTests: XCTestCase {
         }
     }
 
+    /// What a row says of its page's date, whole and in order: the contract's
+    /// `linksChecklist.rowSays.cases` (#1178).
+    /// MUST FAIL with the date part left out of `secondLine(for:)`.
+    func testARowSaysTheDateItsPageWillHave() throws {
+        let contract: [String: Any] = try LinksChecklistTests.contract()
+        let wording: [String: String] = try XCTUnwrap(contract["wording"] as? [String: String])
+        let rowSays: [String: Any] = try XCTUnwrap(contract["rowSays"] as? [String: Any])
+        let firstClass: [String: Any] = try XCTUnwrap(rowSays["firstClass"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rowSays["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        for testCase in cases {
+            let caseName: String = try XCTUnwrap(testCase["name"] as? String)
+            let made: AssistFixture.Made = try AssistFixture.makeRunner()
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            try LinksChecklistFollowingTests.layOutForNaming(rowSays, made: made)
+            let nounText: String = try XCTUnwrap(testCase["noun"] as? String)
+            made.course.configuration.classNoun = try XCTUnwrap(ClassNoun(rawValue: nounText))
+
+            var row: [String: Any] = try XCTUnwrap(testCase["row"] as? [String: Any])
+            let place: String = try XCTUnwrap(row["place"] as? String)
+            row["title"] = LinksChecklistOffer.name(ofPlace: place)
+            let object: [String: Any] = [
+                "version": 1, "course": made.course.code, "section": 1, "buildId": "b1",
+                "firstClass": firstClass, "pages": [row]
+            ]
+            let data: Data = try JSONSerialization.data(withJSONObject: object)
+            let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+                course: made.course, sectionNumber: 1, workspaceURL: made.root,
+                offer: try XCTUnwrap(LinksChecklistOffer.decode(data)), answered: nil, occasion: .fromTheBand
+            )
+            let shown: LinksChecklistOffer.Row = try XCTUnwrap(model.rows.first, caseName)
+            let isTicked: Bool = try XCTUnwrap(testCase["ticked"] as? Bool)
+            if isTicked {
+                model.ticked.insert(place)
+            } else {
+                model.ticked.remove(place)
+            }
+
+            var expectedParts: [String] = []
+            for part in try XCTUnwrap(testCase["expectSecondLine"] as? [[String: String]]) {
+                let key: String = try XCTUnwrap(part["wording"])
+                let template: String = try XCTUnwrap(wording[key], key)
+                let pageName: String = StartOfYearWording.pageName(page: part["name"] ?? "")
+                expectedParts.append(template.replacingOccurrences(of: "{name}", with: pageName))
+            }
+            XCTAssertEqual(model.secondLine(for: shown), expectedParts.joined(separator: " · "), caseName)
+        }
+    }
+
     /// A page gone since the sheet showed it is named by the build's title,
     /// not its file name (plan-review note 6).
     func testAPageGoneSinceIsNamedByItsTitle() throws {

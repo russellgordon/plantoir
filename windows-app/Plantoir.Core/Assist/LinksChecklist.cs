@@ -25,11 +25,17 @@ public sealed record LinksChecklistRow(
     IReadOnlyList<string>? LinkedFrom = null)
 {
     public bool IsClass => Group == LinksChecklist.ClassGroup;
+
+    /// <summary>The place of the class whose date the page takes, or null (#1178).</summary>
+    public string? ClaimedBy { get; init; }
 }
 
 /// <summary>The offer a build wrote for one section, read as the sheet reads it.</summary>
 public sealed record LinksChecklistOffer(string Course, int Section, string? BuildId, IReadOnlyList<LinksChecklistRow> Rows)
 {
+    /// <summary>The place of the first class of the year, or null when the section has no dated class (#1178).</summary>
+    public string? FirstClassPlace { get; init; }
+
     /// <summary>
     /// <c>courses/&lt;CODE&gt;/.publish_state/section&lt;N&gt;.links-checklist.json</c>.
     /// </summary>
@@ -60,10 +66,16 @@ public sealed record LinksChecklistOffer(string Course, int Section, string? Bui
                 row["date"]?.ToString(),
                 row["why"]?.ToString(),
                 row["firstUsedIn"]?.ToString(),
-                Strings(row["linkedFrom"])));
+                Strings(row["linkedFrom"]))
+            {
+                ClaimedBy = row["claimedBy"]?.ToString(),
+            });
         }
         int section = offer["section"] is JsonValue s && s.TryGetValue(out int n) ? n : 0;
-        return new LinksChecklistOffer(offer["course"]?.ToString() ?? "", section, offer["buildId"]?.ToString(), rows);
+        return new LinksChecklistOffer(offer["course"]?.ToString() ?? "", section, offer["buildId"]?.ToString(), rows)
+        {
+            FirstClassPlace = (offer["firstClass"] as JsonObject)?["place"]?.ToString(),
+        };
     }
 
     private static IReadOnlyList<string> Strings(JsonNode? node) =>
