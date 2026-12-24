@@ -10,7 +10,7 @@ final class OutsideDeployGreysTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    private var holders: [Process] = []
+    private var holders: [StrangerProcess] = []
 
     // MARK: - Functions
 
@@ -116,12 +116,10 @@ final class OutsideDeployGreysTests: XCTestCase {
         return workspace
     }
 
-    /// A lease of a live process that is not this one.
+    /// A lease of a live process that this app did not start: a child's is
+    /// this app's own (#962).
     private func writeALease(kind: String, sections: [Int]?, in root: URL) throws -> URL {
-        let holder: Process = Process()
-        holder.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        holder.arguments = ["120"]
-        try holder.run()
+        let holder: StrangerProcess = try StrangerProcess()
         holders.append(holder)
         let pid: Int32 = holder.processIdentifier
         guard case .found(let name, _, let started) = ProcessLiveness.askTheProcessTable(pid: pid) else {

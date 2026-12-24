@@ -18,8 +18,7 @@ public sealed class LeaseWatcherTests : IDisposable
 
     private readonly string _above = RunOwnedTempFolders.Create("plantoir-lease-watcher-");
     private readonly string _folder;
-    private readonly Process _other = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+    private readonly Process _other = StrangerProcess.Start();
 
     // ---- Computed properties -------------------------------------------------------
 

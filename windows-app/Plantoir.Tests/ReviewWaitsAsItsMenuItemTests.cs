@@ -66,8 +66,7 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
     [Fact]
     public void ReviewWaitsForADeployByAnotherProcess()
     {
-        using var other = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        using var other = AnotherProgram();
         try
         {
             string activity = Path.Combine(_folder, "courses", ".internal", "activity");
@@ -146,9 +145,8 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         finally { try { other.Kill(entireProcessTree: true); } catch { } }
     }
 
-    /// <summary>A live program that is not this one.</summary>
-    private static Process AnotherProgram() => Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+    /// <summary>A live program that this one did not start: a child's lease is this program's own (#962).</summary>
+    private static Process AnotherProgram() => StrangerProcess.Start();
 
     /// <summary>Get Ready's Go, and its Restore Course, wait for a deploy by any program (#1152).</summary>
     [Fact]
