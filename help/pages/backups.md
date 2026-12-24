@@ -174,9 +174,21 @@ On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTra
 {{/mac}}
 
 {{windows}}
-3. Nothing is asked: each backup moves to the Recycle Bin. To bring them back, choose {{menu:editUndo}} while they are still in the Recycle Bin. Several deleted together come back together.
+3. Nothing is asked, except in the two cases below: each backup moves to the Recycle Bin. To bring them back, choose {{menu:editUndo}} while they are still in the Recycle Bin. Several deleted together come back together.
 
 On a drive with no Recycle Bin, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good. With several backups selected, a backup on such a drive is not deleted. An alert names it and says what to do.
+
+A backup that OneDrive keeps online only, with no copy on this {{machine}}, is asked about first too:
+
+{{say:course-management#deleteBackup.oneDriveOnlineOnlyQuestion.message}}
+
+For a backup that another service, such as Dropbox, keeps online only, the question says:
+
+{{say:course-management#deleteBackup.anotherServiceOnlineOnlyQuestion.message}}
+
+If you go ahead, the backup is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
+
+With several backups selected, Plantoir asks once, before anything is deleted, and says how many of them are kept online only. If you go ahead, every selected backup is deleted. {{menu:editUndo}} then brings back the ones that went to the Recycle Bin, and not the ones kept online only. If you cancel, none is deleted.
 {{/windows}}
 
 ## The limit on backups

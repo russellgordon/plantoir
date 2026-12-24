@@ -72,7 +72,9 @@ A working folder must be inside your home folder. A folder anywhere else is refu
 {{/mac}}
 
 {{windows}}
-A working folder can be any folder that you may read and change, on any drive that is connected to this {{machine}}.
+A working folder can be anywhere on this {{machine}}, or on any drive connected to it, that you may read and change.
+
+Plantoir opens a folder that it has already set up as a working folder, and it offers to set up an empty folder. A folder that holds other things, and was never set up as a working folder, is not opened. The window stays on {{control:workingFolderPickerTitle}} and shows no message. Choose your working folder, or an empty folder, instead.
 {{/windows}}
 
 A folder kept in step by iCloud Drive, Dropbox, OneDrive, Google Drive or Box can be used. Plantoir shows one explanation first. See [A working folder in iCloud Drive or Dropbox](page:synced-folder).
