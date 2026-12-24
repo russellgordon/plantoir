@@ -283,6 +283,7 @@ public static class CourseArchiver
                 leaving.AddRange(PastTheFive(courseCode, coursesDirectory, onTheUndoList, now));
             if (leaving.Count == 0) return 0;
             if (BackupHolds.HeldPaths(leaving, coursesDirectory, undoJournal) is not { } held) return 0;
+            BackupSpaceKeeper.Watching.Value?.OnceAskedByTheFives?.Invoke();
             foreach (BackupItem backup in leaving)
             {
                 if (held.Contains(BackupHolds.Comparable(backup.FilePath))) continue;

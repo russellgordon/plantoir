@@ -31,6 +31,9 @@ public static class BackupHolds
     /// <summary>How many hold each backup, by <see cref="Comparable"/> path. Under <see cref="Gate"/>.</summary>
     private static readonly Dictionary<string, int> s_held = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The calls to the app's own servers under way: each one's courses folder, and when it began, to the second, in UTC. Under <see cref="Gate"/>.</summary>
+    private static readonly List<(string Courses, DateTime BeganUtc)> s_callsUnderWay = [];
+
     // ---- Functions: holding --------------------------------------------------------
 
     /// <summary>One spelling of a backup's path, for comparing.</summary>
@@ -67,6 +70,34 @@ public static class BackupHolds
         }
     }
 
+    /// <summary>
+    /// Holds every copy Plantoir made in this courses folder since
+    /// <paramref name="began"/> (this computer's own time) until the result is
+    /// disposed: a menu's server saves one during a call, and the app takes
+    /// hold of it only when the call ends.
+    /// </summary>
+    internal static IDisposable HoldWhatACallSaves(string coursesDirectory, DateTime began)
+    {
+        var call = (Comparable(coursesDirectory), StampInUtc(began));
+        lock (Gate) s_callsUnderWay.Add(call);
+        return new CallUnderWay(call);
+    }
+
+    private sealed class CallUnderWay((string Courses, DateTime BeganUtc) call) : IDisposable
+    {
+        private bool _hasEnded;
+
+        public void Dispose()
+        {
+            lock (Gate)
+            {
+                if (_hasEnded) return;
+                _hasEnded = true;
+                s_callsUnderWay.Remove(call);
+            }
+        }
+    }
+
     // ---- Functions: the question ---------------------------------------------------
 
     /// <summary>
@@ -90,9 +121,17 @@ public static class BackupHolds
         // The courses being copied or put back, here or in another program.
         var busyCourses = new HashSet<string>(others.Courses, StringComparer.OrdinalIgnoreCase);
         busyCourses.UnionWith(CourseActivity.CoursesBeingCopiedOrRestored(root));
+        DateTime? firstCallBegan = null;
+        string courses = Comparable(coursesDirectory);
+        foreach ((string callsCourses, DateTime callBegan) in s_callsUnderWay)
+        {
+            if (!callsCourses.Equals(courses, StringComparison.OrdinalIgnoreCase)) continue;
+            if (firstCallBegan is not { } first || callBegan < first) firstCallBegan = callBegan;
+        }
         foreach (BackupItem backup in backups)
         {
-            bool isHeld = busyCourses.Contains(backup.CourseCode);
+            bool isHeld = busyCourses.Contains(backup.CourseCode)
+                || (firstCallBegan is { } callWas && StampInUtc(backup.BackedUpAt) >= callWas);
             // Only a session's own copy can be one it has made and not yet
             // recorded: no session makes a menu's.
             if (backup.Maker is BackupMaker.Assistant && others.EarliestSessionUtc is { } began
@@ -114,7 +153,7 @@ public static class BackupHolds
     /// that comes twice in the autumn .NET answers the later one, which only
     /// keeps a backup longer.
     /// </summary>
-    private static DateTime StampInUtc(DateTime backedUpAt) =>
+    internal static DateTime StampInUtc(DateTime backedUpAt) =>
         DateTime.SpecifyKind(backedUpAt, DateTimeKind.Local).ToUniversalTime();
 
     // ---- Functions: other programs -------------------------------------------------

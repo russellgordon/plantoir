@@ -905,15 +905,30 @@ public sealed partial class SidebarPane : UserControl
 
     /// <summary>
     /// The one alert about the space backups use (#1063, <c>spaceLimit.alert</c>),
-    /// over this window. Answers whether the teacher answered it: one that
-    /// could not be shown, because another question holds the window, stays owed.
+    /// over this window, once no other dialog is up in it: most backups are
+    /// saved while one is. Answers whether the teacher answered it: one already
+    /// answered elsewhere, or whose folder this window no longer shows once its
+    /// turn comes, is not shown.
     /// </summary>
-    internal async Task<bool> ShowTheBackupSpaceAlert(long inUse, BackupSpaceLimit limit)
+    /// <param name="newest">The figures it says, read when it is shown.</param>
+    internal async Task<bool> ShowTheBackupSpaceAlert(Func<BackupSpaceKeeper.News> newest)
     {
+        // What follows the dialog that closed, a result or a second question,
+        // goes first: shown while this alert was up, it would be dropped.
+        do
+        {
+            await TheSlotIsFree();
+            await WhatIsQueuedHasRun();
+        }
+        while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is not null);
+
+        BackupSpaceKeeper.News news = newest();
+        if (App.Settings.BackupSpaceLimitTold || _window.IsClosed || Workspace.WorkspacePath is not { } folder
+            || !WorkingFolder.IsTheSame(Plantoir.Core.Models.Workspace.CoursesDirectory(folder), news.CoursesDirectory)) return false;
         var dialog = new ContentDialog
         {
             Title = BackupSpaceWording.AlertTitle,
-            Content = new TextBlock { Text = BackupSpaceWording.AlertMessage(inUse, limit), TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = BackupSpaceWording.AlertMessage(news.InUse, news.Limit), TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = BackupSpaceWording.OpenSettingsButton,
             CloseButtonText = BackupSpaceWording.NotNowButton,
             DefaultButton = ContentDialogButton.Primary,
@@ -921,9 +936,10 @@ public sealed partial class SidebarPane : UserControl
         AutomationProperties.SetAutomationId(dialog, "backupSpaceAlert");
         DialogButtons.EnablePrimary(dialog, true);
         // folder-check: not needed — the answer opens Settings, and acts on no folder read before the dialog.
-        ContentDialogResult? answer = await ShowDialogSafelyAsync(dialog);
+        ContentDialogResult? answer = await ShowWhenTheSlotIsFree(dialog);
         if (answer == ContentDialogResult.Primary) SettingsWindow.Show(SettingsSection.Backups);
-        return answer is not null;
+        // A window closed under it is no answer.
+        return answer is not null && !_window.IsClosed;
     }
 
     /// <summary>
@@ -1895,7 +1911,7 @@ public sealed partial class SidebarPane : UserControl
                     await BackUpCourse(course);
                 return;
             }
-            await ShowError(alert.Title, alert.Message);
+            await ShowError(alert.Title, alert.Message, waitForTheSlot: true);
             return;
         }
         // The zip ran off this thread: a window that shows another folder by
@@ -1914,8 +1930,11 @@ public sealed partial class SidebarPane : UserControl
                       "Anything you add from now on won't be in this backup.",
             CloseButtonText = "OK",
         };
+        // Never dropped because another is up, the alert about backup space included (#1063).
+        await TheSlotIsFree();
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         // folder-check: not needed — nothing follows this dialog but a discard.
-        await ShowDialogSafelyAsync(dialog);
+        await ShowWhenTheSlotIsFree(dialog);
         _ = when;
     }
 
@@ -2595,6 +2614,14 @@ public sealed partial class SidebarPane : UserControl
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
         }
+    }
+
+    /// <summary>Returns once everything already queued on the window's thread has run: its turn comes after theirs, never on a clock.</summary>
+    private Task WhatIsQueuedHasRun()
+    {
+        var hasRun = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => hasRun.TrySetResult())) hasRun.TrySetResult();
+        return hasRun.Task;
     }
 
     private static Microsoft.UI.Xaml.Controls.Primitives.Popup? PopupHoldingADialog(XamlRoot root)

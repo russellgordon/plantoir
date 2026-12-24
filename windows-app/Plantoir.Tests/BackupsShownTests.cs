@@ -46,6 +46,30 @@ public sealed class BackupsShownTests
                       "BackupHolds.Hold(copy)", "AssistSectionRestore.CheckBeforeRestoring(", "await Task.Run(");
     }
 
+    /// <summary>
+    /// The one alert waits for the dialog that is up, looks again at whether it
+    /// is still wanted here, and is then shown; Back Up Now's own dialogs wait
+    /// too. MUST FAIL with either shown by the helper that drops a dialog when
+    /// another is up.
+    /// </summary>
+    [Fact]
+    public void TheAlertAndBackUpNowsDialogsWaitForTheDialogThatIsUp()
+    {
+        string alert = MethodIn(Source("SidebarPane.xaml.cs"), "internal async Task<bool> ShowTheBackupSpaceAlert(");
+        AssertInOrder(alert, "await TheSlotIsFree();", "await WhatIsQueuedHasRun();", "PopupHoldingADialog(root) is not null);",
+                      "App.Settings.BackupSpaceLimitTold", "WorkingFolder.IsTheSame(", "await ShowWhenTheSlotIsFree(dialog)");
+        Assert.DoesNotContain("ShowDialogSafelyAsync(", alert);
+
+        string backUpNow = MethodIn(Source("SidebarPane.xaml.cs"), "private async Task BackUpCourse(Course course)");
+        AssertInOrder(backUpNow, "await ShowError(alert.Title, alert.Message, waitForTheSlot: true);",
+                      "is backed up", "await ShowWhenTheSlotIsFree(dialog);");
+        Assert.DoesNotContain("ShowDialogSafelyAsync(", backUpNow);
+
+        // Told only once it was answered.
+        AssertInOrder(Source("BackupSpaceNews.cs", "Services"), "ShowTheBackupSpaceAlert(", "if (isAnswered)",
+                      "App.Settings.BackupSpaceLimitTold = true;", "App.Settings.Save();");
+    }
+
     /// <summary>All Backups has the column and no paragraph; the button is always there and greyed, never hidden.</summary>
     [Fact]
     public void TheScreensUseTheSharedWords()
@@ -69,12 +93,22 @@ public sealed class BackupsShownTests
         }
     }
 
-    /// <summary>A file of the app's Views folder, found above the test assembly.</summary>
-    private static string Source(string file)
+    /// <summary>A method, from its signature to its closing brace.</summary>
+    private static string MethodIn(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, "not found: " + signature);
+        int end = source.IndexOf("\n    }", start, StringComparison.Ordinal);
+        Assert.True(end > start, "no end: " + signature);
+        return source[start..end];
+    }
+
+    /// <summary>A file of the app's Views folder, or of another of its folders, found above the test assembly.</summary>
+    private static string Source(string file, string inFolder = "Views")
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            string path = Path.Combine(folder.FullName, "Plantoir", "Views", file);
+            string path = Path.Combine(folder.FullName, "Plantoir", inFolder, file);
             if (File.Exists(path)) return File.ReadAllText(path);
         }
         throw new FileNotFoundException(file);

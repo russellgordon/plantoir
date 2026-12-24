@@ -68,6 +68,9 @@ public static class BackupSpaceKeeper
         /// <summary>Run once a pass has measured, before it takes the lock and asks who holds a backup.</summary>
         public Action? OnceMeasured;
 
+        /// <summary>Run by the five newest rule once it has asked who holds a backup, before it deletes any.</summary>
+        public Action? OnceAskedByTheFives;
+
         /// <summary>The pass, or the pruning at an opening, started last.</summary>
         public Task<Outcome>? LastStarted;
 
@@ -313,34 +316,42 @@ public static class BackupSpaceKeeper
 
     /// <summary>
     /// Around ONE call to a server the app started (its assistant's or its
-    /// menus'): any backup of Plantoir's own that is there after the call and
-    /// was not before starts its pass here, in the app, as one the app saved
-    /// itself does. Another program's copy made meanwhile starts one too,
-    /// which only makes the pass come sooner.
+    /// menus'): any backup stamped since the call began starts its pass here,
+    /// in the app, as one the app saved itself does, and is held from the
+    /// moment it is saved. Another program's copy made meanwhile starts one
+    /// too, which only makes the pass come sooner. The backups are listed once,
+    /// after the call, so the call waits for no listing.
     /// </summary>
     public sealed class CopiesSavedByAServer
     {
         private readonly string _coursesDirectory;
-        private readonly HashSet<string> _before;
+        private readonly DateTime _beganUtc;
         private readonly bool _toldBefore;
+        private readonly IDisposable _whatItSaves;
 
         private CopiesSavedByAServer(string coursesDirectory)
         {
             _coursesDirectory = coursesDirectory;
             _toldBefore = ReadStored()?.Told ?? false;
-            _before = Backups(coursesDirectory).Select(backup => backup.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // A stamp has no fraction of a second.
+            DateTime now = Watching.Value?.Now ?? DateTime.Now;
+            DateTime began = new(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Local);
+            _beganUtc = BackupHolds.StampInUtc(began);
+            _whatItSaves = BackupHolds.HoldWhatACallSaves(coursesDirectory, began);
         }
 
-        /// <summary>Before the call. Lists folders: not on a window's thread.</summary>
+        /// <summary>Before the call. Reads the settings and may wait for a removal: not on a window's thread.</summary>
         public static CopiesSavedByAServer Before(string coursesDirectory) => new(coursesDirectory);
 
         /// <summary>After the call, however it ended. Answers how many passes were started.</summary>
         public int StartTheirPasses()
         {
+            // Let go of last: by then each one's own pass holds it.
+            using IDisposable whatItSaves = _whatItSaves;
             int started = 0;
             foreach (BackupItem backup in Backups(_coursesDirectory))
             {
-                if (_before.Contains(backup.FilePath)) continue;
+                if (BackupHolds.StampInUtc(backup.BackedUpAt) < _beganUtc) continue;
                 BackupOccasion occasion = backup.Maker switch
                 {
                     BackupMaker.Assistant assistant => new BackupOccasion.Assistant(assistant.SectionNumber),

@@ -51,9 +51,10 @@ public sealed class BackupSpaceLimitTests : IDisposable
 
             Assert.True(Strings(row["expectRemoved"]).SequenceEqual(decision.ToRemove.Select(each => Path.GetFileName(each.Item.FilePath))), name);
             Assert.True((bool)row["fits"]! == decision.Fits, name + ": fits");
-            var staying = entries.Where(each => !decision.ToRemove.Contains(each)).ToList();
-            Assert.True((long)row["expectInUse"]! == BackupSpace.InUse(staying), $"{name}: in use {BackupSpace.InUse(staying)}");
+            // What ALL the case's backups use, before any goes, as the mac's test reads it.
+            Assert.True((long)row["expectInUse"]! == BackupSpace.InUse(entries), $"{name}: in use {BackupSpace.InUse(entries)}");
             if (row["expectTeachersOwn"] is { } own) Assert.Equal((long)own, BackupSpace.InUseByTheTeachersOwn(entries));
+            Assert.True((row["expectTeachersOwn"] is not null) == BackupSpace.TheTeachersOwnPassTheLimit(entries, limit), name + ": the pane's line");
         }
     }
 
@@ -190,6 +191,27 @@ public sealed class BackupSpaceLimitTests : IDisposable
         ThreeOfFourHundred();
         _fixture.Pass(First);
         Assert.Equal(new[] { Second }, _fixture.Bin.Took);
+    }
+
+    /// <summary>A copy a menu's server saved is held before its call has ended, though the app has not been told of it yet. MUST FAIL with a call under way holding nothing.</summary>
+    [Fact]
+    public async Task ACopySavedByACallStillUnderWayStays()
+    {
+        const string menus = "ICS3U_backup_2026-09-04_120000_menu-section1.zip";
+        string newer = BackupSpaceFixture.Assistants(5).Replace("ICS3U", "MPM2D");
+        _fixture.Watch.Now = new DateTime(2026, 9, 4, 11, 59, 59);
+        var call = BackupSpaceKeeper.CopiesSavedByAServer.Before(_fixture.Courses);
+        _fixture.Watch.Now = BackupSpaceFixture.Now;
+        _fixture.Make(menus, 900);
+        _fixture.Make(newer, 600);
+
+        _fixture.Pass(newer);
+        Assert.Empty(_fixture.Bin.Took);
+
+        call.StartTheirPasses();
+        await _fixture.Watch.LastStarted!;
+        _fixture.Pass(newer);
+        Assert.Equal(new[] { menus }, _fixture.Bin.Took);
     }
 
     /// <summary>Two passes started together never leave the folder without its newest backup.</summary>

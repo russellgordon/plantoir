@@ -87,8 +87,9 @@ public sealed class KeepFiveHoldsTests : IDisposable
         Course course = Workspace.DiscoverCourses(_fixture.Folder).Single();
 
         string made = CourseArchiver.BackUpCourse(course, _fixture.Courses, new BackupOccasion.Assistant(1));
-        _fixture.Watch.LastStarted!.GetAwaiter().GetResult();
+        BackupSpaceKeeper.Outcome outcome = _fixture.Watch.LastStarted!.GetAwaiter().GetResult();
 
+        Assert.Equal(0, outcome.PrunedByTheFives);   // the copy's own pruning did it, not the pass after it
         Assert.True(File.Exists(made));
         Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
         Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(2)));
@@ -96,12 +97,38 @@ public sealed class KeepFiveHoldsTests : IDisposable
         Assert.False(BackupHolds.IsHeldHere(made), "the pass ended and still holds the backup");
     }
 
+    /// <summary>From the asking to the deleting nothing else can take hold of a backup. MUST FAIL with the five newest rule run outside the one lock.</summary>
+    [Fact]
+    public void NothingTakesHoldBetweenTheAskingAndTheDeleting()
+    {
+        for (int day = 1; day <= 6; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        bool? anotherCould = null;
+        _fixture.Watch.OnceAskedByTheFives = () =>
+        {
+            var another = new Thread(() =>
+            {
+                bool took = Monitor.TryEnter(BackupHolds.Gate);
+                if (took) Monitor.Exit(BackupHolds.Gate);
+                anotherCould = took;
+            });
+            another.Start();
+            another.Join();
+        };
+
+        CourseArchiver.PruneBackups(BackupSpaceFixture.Code, _fixture.Courses, BackupSpaceFixture.Now);
+
+        Assert.True(anotherCould is false, "another thread could take hold of a backup about to be deleted");
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
+    }
+
     /// <summary>The process an assistant talks to starts no pass either; the app starts it once the call has ended. MUST FAIL with the after-the-call pass gone.</summary>
     [Fact]
     public async Task ACopyAServerSavedGetsItsPassFromTheApp()
     {
         for (int day = 1; day <= 5; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        _fixture.Watch.Now = new DateTime(2026, 9, 6);
         var copies = BackupSpaceKeeper.CopiesSavedByAServer.Before(_fixture.Courses);
+        _fixture.Watch.Now = BackupSpaceFixture.Now;
         _fixture.Make(BackupSpaceFixture.Assistants(6));
 
         Assert.Equal(1, copies.StartTheirPasses());
