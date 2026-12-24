@@ -1624,8 +1624,8 @@ public class ContractTests
                             Assert.Contains("needs attention first", problem);
                             break;
                         case "cloudflareAccountMissing":
-                            Assert.Contains("Cloudflare Pages, which needs your Account ID", problem);
-                            Assert.EndsWith("Add it in File ▸ Settings ▸ Deploying, then schedule this again.", problem);   // #491
+                            // The one text every way to deploy says (#1129).
+                            Assert.Equal(DeployAccountNeed.First(config.AllDeployDestinations, cloudflareAccountID, SavedDeployTokens.Unknown)!.AsText, problem);
                             break;
                         case "neverDeployed":
                         case "additionalDestinationNeverDeployed":
@@ -1643,8 +1643,8 @@ public class ContractTests
                             Assert.Contains("needs attention first", problem);
                             break;
                         case "additionalCloudflareAccountMissing":
-                            Assert.Contains("also deploys to Cloudflare Pages, which needs your Account ID", problem);
-                            Assert.EndsWith("Add it in File ▸ Settings ▸ Deploying, then schedule this again.", problem);   // #491
+                            // The one text every way to deploy says (#1129).
+                            Assert.Equal(DeployAccountNeed.First(config.AllDeployDestinations, cloudflareAccountID, SavedDeployTokens.Unknown)!.AsText, problem);
                             break;
                         default:
                             Assert.Fail($"Unknown refusal case: {expectRefusal}");

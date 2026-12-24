@@ -1305,9 +1305,9 @@ since #775: until then each app typed its own copy, which no test compared.
 **Windows matched it in 1.9.3** (#739 items 1 to 6): the same default, order,
 sentences, the warning in place of the refusal, Open Settings… on the
 refusal, and the trail event. Its rules are `PublishingDestinations` in
-`Plantoir.Core` (the Swift's twin, with the notice's one block as
-`CloudflareNotice`), run against all three case lists by
-`PublishingDestinationsContractTests`; that the new-course dialog WRITES
+`Plantoir.Core` (the Swift's twin), run by
+`PublishingDestinationsContractTests`, and since #1129 the account's half is
+`DeployAccountNeed`, as on the mac; that the new-course dialog WRITES
 `newCourseDefault` is proven through the real window
 (`NewCourseWizardUiTests.TheCreateButtonReallyMakesACourse` reads the written
 file), since its goldens hold the setup answers rather than the file. Where
@@ -1517,7 +1517,9 @@ old Netlify marker of a section that has none in `.netlify_sites` is read
 where `deploy.py` reads it on Windows, the builds folder
 (`%LOCALAPPDATA%\Plantoir\builds\<id>\<COURSE>\section<N>\.netlify_site.json`).
 `windows-app/test_deploy_tokens.ps1` runs the contract's cases through it, and
-`DeployTokenLauncherContractTests` runs that. The app keeps the end date a
+`DeployTokenLauncherContractTests` runs that. `--token saved` and
+`--accounts-from-settings` came with 3d-5; the app's side is in
+[12](12-windows-app.md) → "Deploy accounts: Settings only". The app keeps the end date a
 deploy printed in `AppSettings.CloudflareTokenEndsOn`.
 
 **The rule is data since 1.9.3:**

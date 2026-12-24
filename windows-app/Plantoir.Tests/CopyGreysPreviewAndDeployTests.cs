@@ -71,7 +71,7 @@ public sealed class CopyGreysPreviewAndDeployTests
     {
         string body = MethodBody(ViewText, "private void RefreshChrome(");
         Assert.Contains("bool copying = CourseIsBeingCopied;", body);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,", body);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, building, notReady, renaming, copying || undoing, _course.Code, held,", body);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere)", body);
         // The one fact: this program's own mark (9d1), the mac's isBeingCopied.
         Assert.Contains("private bool CourseIsBeingCopied =>", ViewText);

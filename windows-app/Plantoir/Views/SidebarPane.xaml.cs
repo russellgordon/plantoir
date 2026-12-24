@@ -1538,8 +1538,17 @@ public sealed partial class SidebarPane : UserControl
         day.DateChanged += (_, _) => Recheck();
         time.TimeChanged += (_, _) => Recheck();
         Recheck();
+        // The token store, asked as the sheet opens and not waited for (#1129):
+        // Schedule greys when it answers that a token is missing.
+        void RecheckWhenATokenChanges() => DispatcherQueue.TryEnqueue(Recheck);
+        DeployTokenStates.Shared.Changed += RecheckWhenATokenChanges;
+        if (askedIn is not null && course.Configuration.AllDeployDestinations.Any(destination => destination.Type != "local_folder"))
+            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(askedIn));
 
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+        ContentDialogResult? answer;
+        try { answer = await ShowDialogSafelyAsync(dialog); }
+        finally { DeployTokenStates.Shared.Changed -= RecheckWhenATokenChanges; }
+        if (answer != ContentDialogResult.Primary) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (Chosen() is not { } when) return;
 

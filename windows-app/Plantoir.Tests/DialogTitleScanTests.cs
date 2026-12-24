@@ -37,6 +37,7 @@ public class DialogTitleScanTests
         ["MainWindow.xaml.cs"] = 7,
         ["Services/DeployedFolderOpening.cs"] = 1,   // #889: couldNotOpen, its title the contract's couldNotOpenTitle
         ["Services/UpdatePrompts.cs"] = 1,
+        ["Views/DeployTokenRows.cs"] = 1,   // #1129: Add or Change a token, a plain title from the contract
         ["Views/AboutDialog.cs"] = 1,
         ["Views/AddSectionDialog.cs"] = 1,
         ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays

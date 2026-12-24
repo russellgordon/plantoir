@@ -1717,6 +1717,9 @@ harness's `cmd.exe /c "<runner>.cmd"`.
 
 ### A new course starts on Cloudflare Pages (#739)
 
+*Since #1129 what this says about a missing Account ID in the new-course window
+and in the deploy's dialog is history: "Deploy accounts: Settings only" below.*
+
 The Windows half of the mac's #668, items 1 to 6 of #739; the why, the dated
 figures and what was rejected are in [07](07-deployment.md) → "Choosing a
 destination (#668)", and the rules are `contracts/app-rules.json` →
@@ -9908,7 +9911,46 @@ REJECTED, with the reason:
 - **Comparing the success record with `World.Now`**: tests pin it to a morning
   that is not the file's clock, and a real run's two clocks agree anyway.
 
+## Deploy accounts: Settings only, a greyed Deploy and a banner (#1129, #921; 3d-4 and 3d-5)
+
+Written 2026-12-24 to the contract (`shared-rules.json` → `deployTokens`) and
+the mac's 3d-1 to 3d-3; not yet built when this was written. It replaces what
+the next section and "A new course starts on Cloudflare Pages (#739)" say
+about the Account ID in a course's settings, in the new-course window and in
+the deploy's own dialog.
+
+- **Settings ▸ Deploying** holds the Account ID and both tokens
+  (`DeployingSettingsPane`, `DeployTokenRows`, the rules in
+  `DeployTokenPanel`). The app never reads or writes Credential Manager: it
+  runs the working folder's `deploy.ps1 --token` (`DeployTokenLauncher`) and
+  reads one line of JSON. A pasted token goes to the launcher's standard input
+  and nowhere else. One dialog at a time: a question about the class websites
+  takes the paste window's place, and the window comes back with what was
+  pasted.
+- **One rule**, `DeployAccountNeed.First`, for the Deploy button, a deploy set
+  for later and an assistant's deploy; `EveryWayToDeployRefusesWithTheOneText`
+  holds them together. It reads `DeployTokenStates`, the last answers kept in
+  memory: read with `--token saved` (the store alone, no network) as a folder
+  opens, before and after a deploy and as Schedule Deploy opens. A state that
+  is not known greys nothing.
+- **Deploy reads the store before its first "is the course free?"**, so nothing
+  waits between that answer and its claim. `plantoir-mcp` is a program of its
+  own and reads the store itself.
+- **Nothing pops up for an account.** Deploy is greyed and an `InfoBar` says
+  what is needed, with Open Settings…. A folder's refusal keeps its dialog.
+- **`--accounts-from-settings`** goes with a deploy the window runs, so a token
+  refused part-way stops the deploy with the contract's two lines and is not
+  asked for; a deploy that runs by itself keeps `--non-interactive`.
+- **The Account row** in Course Settings says whether the account is set up,
+  never the ID, with nothing said while a token's state is not known.
+- **Rejected:** checking the token with its service before every deploy (a
+  network wait, and the launcher checks anyway); keeping the states on disk (a
+  token removed in Credential Manager would still read as saved).
+
 ## The Settings window, Plantoir Help and the Account ID's refusals (#491 part A, #490)
+
+*Since #1129 the read-only displays, the wizard's refusal and the refusals'
+wording described here are gone: see the section above.*
 
 Batch 3A of the catch-up to mac 1.7.1 (2026-10-15). What landed, and why.
 

@@ -1,0 +1,40 @@
+# 3d-5: accounts and tokens in Settings, the greyed Deploy and its banners (#1129, #921 part 4), Windows
+
+Written 2026-12-24 from 03:55; hard stop 07:55. Branch `batch/win-3d-5` from `batch/win-3d-4` with `batch/mac-3d-1-2` 69c3bb65c merged in. **WRITTEN, NOT BUILT**: nothing here has been parsed, compiled or run. No host was asked. How it works and why: documentation 12, "Deploy accounts: Settings only, a greyed Deploy and a banner".
+
+## Where each part is
+
+| Contract | File | Test |
+|---|---|---|
+| `--token saved`, `--accounts-from-settings`, `partWay` | `deploy.ps1`; `DeployCommand.cs`, `MultiDestinationDeployRunner.cs`, `FailureExplainer.cs` | `test_deploy_tokens.ps1`; `DeployAccountWordingContractTests` |
+| states kept | `DeployTokenStates.cs` | `DeployTokenPanelTests` |
+| the pane | `DeployTokenPanel.cs`, `DeployTokenRows.cs`, `DeployingSettingsPane.cs` | `DeployTokenPanelTests`; the window by the clerk |
+| one rule, every way in | `DeployAccountNeed.cs`, `ScheduledDeploy.cs`, `AssistWorkspace.cs`, `SectionButtons.cs`, `SectionDetailView.xaml(.cs)`, `SidebarPane.xaml.cs` | `EveryWayToDeployRefusesWithTheOneText`, `HeadlessCloudflareDeployTests` |
+| `accountRow`, `accountIDBox`, `customAddressNotValid` | `DeployAccountWording.cs`, `PublishingChoiceView.cs`, `DeployingSettings.cs` | `DeployAccountWordingContractTests` |
+
+`deployTokens.words.sitesNotCheckedMessage` is used as it is, in one place (`DeployTokenWording`); it is parked for Russell.
+
+Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; errors inline), InfoBar (stays until the condition is put right; closed and opened again for new words), Flyout, PasswordBox.
+
+## The clerk's list, 3d-4 and 3d-5 together
+
+1. Build x64, then `test_deploy_tokens.ps1` through `DeployTokenLauncherContractTests` (about 75 launches; the 300 s limit is a guess).
+2. New classes: `DeployTokenPanelTests`, `DeployAccountWordingContractTests`, `DeployTokenWordingContractTests`, `DeployAccountNeedContractTests`.
+3. Changed or touched: `PublishingDestinationsContractTests`, `HeadlessCloudflareDeployTests`, `MultiDestinationDeployRunnerTests`, `CloudflareAccountInSettingsTests`, `DeployFolderTests`, `ClassesDatedLaterAtDeployTests`, `ContractTests`, `RefusedEntryTests`, `AssistantReadsSettingsAtTheCallTests`, `QuestionDialogScanTests`, `DialogTitleScanTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `UndoSettingsStepTests`, `ActivityTrailWiringTests`, `NamedGapLedger`'s own; and 3d-4's list in its note.
+4. Must-fail: `vm-tools/guest/3d-4-win-mustfail.json`, rows 1 to 28.
+5. The window, on a machine with **no saved token** (`--state-dir` does not move Credential Manager): `PublishingDestinationsUiTests`, `SettingsUiTests`. With no token saved, Settings makes no web request.
+6. By eye, light and dark: the token rows, the paste window with a refused token, the Remove question, the three banners, the ⓘ flyout, Narrator on the status line.
+7. How long Deploy is grey while the store is asked (two launches of PowerShell). Not measured.
+8. `verify-deploy.ps1` before the merge.
+
+## Set aside (not built)
+
+- A refusal learned in Settings is forgotten at a quit, so the Account row reads "connected" until Settings is opened or a deploy fails.
+- A custom address that cannot be one, written by hand, is still built into the pages.
+- A token in the old tokens file that Settings refuses still reads as saved to the store question.
+- Course Settings has no Account row for a course that deploys only to Netlify, as on the Mac.
+- An outside assistant's deploy does not teach the app the token's end date.
+
+## Words Help still has to change (#839)
+
+As in `mac-app/notes/3d-deploy-accounts.md`; nothing more for Windows.

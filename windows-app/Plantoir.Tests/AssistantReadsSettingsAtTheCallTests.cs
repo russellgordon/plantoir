@@ -214,6 +214,8 @@ public class AssistantReadsSettingsAtTheCallTests : IDisposable
             ScheduledDeploy.CausingDestination(new ScheduledDeploy.Refusal("deployFolderNeedsAttention")));
         Assert.Equal("Netlify",
             ScheduledDeploy.CausingDestination(new ScheduledDeploy.Refusal("neverDeployed", "Netlify")));
+        Assert.Equal("Netlify",
+            ScheduledDeploy.CausingDestination(new ScheduledDeploy.Refusal("tokenMissing", "Netlify")));
         Assert.Null(ScheduledDeploy.CausingDestination(new ScheduledDeploy.Refusal("keptForReference")));
     }
 

@@ -54,7 +54,8 @@ public class SettingsUiTests
     /// <summary>
     /// Typed in Settings ▸ Deploying: saved to this run's settings at once, one
     /// trail line when the teacher moves on — the mac's line, never the ID — and
-    /// a course that deploys to Cloudflare shows the ID it now has.
+    /// a course that deploys to Cloudflare shows whether its account is set up,
+    /// never the ID. Run where no Cloudflare token is saved.
     /// </summary>
     [UiFact]
     public void TheAccountIdIsEditedInSettingsAndShownInTheCourse()
@@ -87,22 +88,16 @@ public class SettingsUiTests
         }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result, "the Settings window would not close");
 
         app.SelectCourse(Code);
-        var shown = app.Find("cloudflareAccountValue", "the course's read-only Account ID");
-        Assert.Equal(AnId, shown.Name);
+        Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
         app.AssertAbsent("cloudflareAccountField", "a field for the Account ID in the course's settings");
     }
 
     /// <summary>
-    /// The wizard with no Account ID (#739, the mac's #668): Cloudflare Pages
-    /// is ALREADY chosen, and the missing ID is a warning, not a refusal — the
-    /// contract's sentence, then accountIDCanWait, then the 25 MB note, as ONE
-    /// block beside Open Settings…, with Create available. Open Settings… raises
-    /// Settings on Deploying WHILE the wizard stays open; an ID that cannot be
-    /// one, typed there, refuses Create and loses "it can wait"; a valid one
-    /// leaves only the 25 MB note, and Create available again.
+    /// The new-course window says nothing about an account and holds Create
+    /// back for none (#1129): Cloudflare Pages is chosen, no ID is saved.
     /// </summary>
     [UiFact]
-    public void TheWizardLetsAMissingIdWaitAndFollowsTheIdTypedInSettings()
+    public void TheWizardShowsNoAccountAndLetsCreateGoOn()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         NewCourseWizardUiTests.OpenWizard(app);
@@ -110,54 +105,21 @@ public class SettingsUiTests
         DeployPicker.AssertChosen(app, PublishingDestinations.NewCourseDefault);
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        string noId = CourseConfiguration.CloudflareAccountProblem("")!;
-        string waiting = noId + " " + PublishingDestinations.AccountIdCanWait + " " + PublishingDestinations.CloudflareSizeNote;
-        string lastSeen = "";
-        Assert.True(Retry.WhileFalse(() => (lastSeen = app.FindOrNull("cloudflareAccountProblem", TimeSpan.FromSeconds(1))?.Name ?? "") == waiting,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    $"the wizard never said \"{waiting}\" as one block; it said \"{lastSeen}\"");
         Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "Create was refused over a MISSING Account ID, which may wait until the first deploy");
-        Assert.Equal(DeployingSettings.ShownWhenEmpty, app.Find("cloudflareAccountValue", "the wizard's Account ID").Name);
-        Assert.Equal(PublishingDestinations.CloudflareCaption, app.Find("cloudflareCaption", "the Cloudflare caption").Name);
-
-        app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
-        var settings = app.FindTopLevel("settingsWindow", "the Settings window");
-        var deploying = settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsDeploying"))!;
-        Assert.True(Retry.WhileFalse(() => deploying.Patterns.SelectionItem.Pattern.IsSelected.Value,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "Open Settings… did not open on Deploying");
-        Assert.NotNull(app.FindOrNull("newCourseDialog"));
-
-        // Something saved, and wrong: Create is refused, and nothing says it can wait.
-        Field(settings).Patterns.Value.Pattern.SetValue("abc");
-        string wrong = CourseConfiguration.CloudflareAccountProblem("abc")!;
-        Assert.True(Retry.WhileFalse(() => !create.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "an ID that cannot be one left Create available");
-        Assert.True(Retry.WhileFalse(() => (lastSeen = app.FindOrNull("cloudflareAccountProblem", TimeSpan.FromSeconds(1))?.Name ?? "")
-                                               == wrong + " " + PublishingDestinations.CloudflareSizeNote,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    $"the wizard did not say \"{wrong}\" before the 25 MB note, without \"it can wait\"; it said \"{lastSeen}\"");
-
-        Field(settings).Patterns.Value.Pattern.SetValue(AnId);
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "a valid ID typed in Settings never enabled Create");
-        Assert.Equal(AnId, app.Find("cloudflareAccountValue", "the wizard's Account ID").Name);
-        Assert.Equal(PublishingDestinations.CloudflareSizeNote, app.Find("cloudflareSizeNote", "the 25 MB note, alone").Name);
-        Assert.NotNull(app.FindOrNull("newCourseDialog"));
-
-        settings.AsWindow().Close();
-        MenuBar.CloseDialog(app);   // the wizard's Cancel: nothing is created
+                    "Create was held back for an Account ID");
+        Assert.Equal(PublishingDestinations.CloudflareSizeNote, app.Find("cloudflareSizeNote", "the 25 MB note").Name);
+        app.AssertAbsent("cloudflareAccountValue", "an account in the new-course window");
+        MenuBar.CloseDialog(app);   // Cancel: nothing is created
         Thread.Sleep(1000);
     }
 
     /// <summary>
-    /// Course Settings shows an ID typed in Settings with the course's page
-    /// still open, and the ID is NOT a change to the course: nothing is
+    /// Course Settings' Account row opens Settings with the course's page
+    /// still open, and an ID typed there is NOT a change to the course: nothing is
     /// written for it (3A's implementation review, L3).
     /// </summary>
     [UiFact]
-    public void CourseSettingsShowsTheIdTypedInSettingsAndWritesNothingForIt()
+    public void AnIdTypedInSettingsWritesNothingToTheCourse()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
@@ -170,8 +132,8 @@ public class SettingsUiTests
         app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
-        Assert.True(Retry.WhileFalse(() => app.Find("cloudflareAccountValue", "the course's Account ID").Name == AnId, TimeSpan.FromSeconds(10)).Result,
-                    "the course's page never showed the ID");
+        Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), TimeSpan.FromSeconds(10)).Result, "the ID was never saved");
+        Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
         settings.AsWindow().Close();
         Assert.Equal(written, File.ReadAllText(path));
     }

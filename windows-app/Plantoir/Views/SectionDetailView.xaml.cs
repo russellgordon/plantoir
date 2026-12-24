@@ -3100,6 +3100,7 @@ public sealed partial class SectionDetailView : UserControl
             // "is the course free?" and this deploy's claim on it. Deploy is
             // greyed meanwhile, so a second press cannot begin another.
             if (_isReadingTheTokens) return outcomeMessage;
+            string? askedIn = _window.Workspace.WorkspacePath;
             _isReadingTheTokens = true;
             RefreshChrome();
             try { await ReadTheTokenStoreAsync(); }
@@ -3108,6 +3109,8 @@ public sealed partial class SectionDetailView : UserControl
                 _isReadingTheTokens = false;
                 if (!_isTornDown) RefreshChrome();
             }
+            // The window moved to another working folder while the store answered.
+            if (_window.Workspace.WorkspacePath != askedIn) return outcomeMessage;
             // A deploy on its way in ANY view or window of this app: preparing
             // (press → RunAsync, row 318a — a second click there would race
             // the first's stop-preview-then-deploy sequence), running, the

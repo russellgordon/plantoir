@@ -224,7 +224,7 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
         Assert.Contains("CourseActivity.UndoHoldsChanged += OnUndoHoldsChanged;", view);
         Assert.Contains("CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;", view);
         Assert.Contains("bool undoing = ThisSectionIsBeingUndone;", view);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing,", view);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, building, notReady, renaming, copying || undoing,", view);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing,", view);
         Assert.Contains("CourseActivity.SectionIsBeingUndone(", view);
     }

@@ -138,6 +138,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 1,                // the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/DeployTokenRows.cs"] = 2,          // #1129: a new token and the class websites; Remove Token
         ["Views/SidebarPane.xaml.cs"] = 2,         // Restore from Backup, one section and the whole course
     };
 
