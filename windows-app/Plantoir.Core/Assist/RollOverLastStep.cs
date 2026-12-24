@@ -231,9 +231,8 @@ public static class RollOverLastStep
     /// </summary>
     private static PageProblem ProblemOf(Exception error, string page)
     {
-        if (error is not UndoStepRefusedException { Refusal: { Kind: UndoRefusalKind.CouldNotWrite, DiskIsFull: false } }) return PageProblem.NotTold;
-        try { return File.GetAttributes(page).HasFlag(FileAttributes.ReadOnly) ? PageProblem.ReadOnly : PageProblem.NotTold; }
-        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException) { return PageProblem.NotTold; }
+        if (error is UndoStepRefusedException refused && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, page)) return PageProblem.ReadOnly;
+        return PageProblem.NotTold;
     }
 
     /// <summary>The file nothing could be done with, from the working folder or whole; null for a failure that is never this sheet.</summary>
