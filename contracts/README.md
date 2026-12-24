@@ -2110,7 +2110,7 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Re-taken 2026-12-24 for #1152** with the walker below: **693**. `dev` at 662fbdc12 reads **692** (the 687 above was already behind), and #1152 adds one, `linksChecklist.offeredWhen.deployCases` (4), AUTHORED, run on the mac by `OutsideDeployGreysTests` and on Windows by `ReviewWaitsAsItsMenuItemTests`.
 
-**Re-taken 2026-12-24 for #900** on `issue/900-publish-a-unit`, off `int/73-fourteenth-window` a3d8ac20e, with the walker: **763**, against that tree's **761**. Two lists added, both AUTHORED: `class-planning.json` → `pagesToTick.cases` (15) and `pagesToTick.whenTheSheetOpens.cases` (11), run on the mac by `PageTickTreeTests`. Windows owes a reader for both (#900).
+**Re-taken 2026-12-24 for #900** on `issue/900-publish-a-unit`, off `int/73-fourteenth-window` a3d8ac20e, with the walker: **763**, against that tree's **761**. With `int/74-fifteenth-window` merged in: **771**, against its **769**. Two lists added, both AUTHORED: `class-planning.json` → `pagesToTick.cases` (15) and `pagesToTick.whenTheSheetOpens.cases` (11), run on the mac by `PageTickTreeTests`. Windows owes a reader for both (#900).
 
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
