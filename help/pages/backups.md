@@ -105,7 +105,9 @@ No button in the question is the default, so pressing Return does nothing. Press
 
 Nothing is lost. The version you had moves to {{control:sidebarArchived}} in the sidebar, and the backup is kept.
 
-To take the restore back, choose {{menu:editUndo}}. Later, the version in {{control:sidebarArchived}} cannot be restored while the course is in the sidebar. Remove the course first, then restore that version. [Bring back a removed course](page:archive) has the steps.
+To take the restore back, choose {{menu:editUndo}}. Later, you can restore the version in {{control:sidebarArchived}} instead. It comes back, and the course in the sidebar moves to {{control:sidebarArchived}} in its place. [Bring back a removed course](page:archive) has the steps.
+
+A backup made before you renamed the course comes back as a second course, under the code it had then. The question says so in a row of its own, and the renamed course stays as it is. To take the second course away again, choose {{menu:editUndo}}.
 
 ## Restore one section
 
@@ -181,6 +183,7 @@ The alert says what your backups use and what the limit is. Press {{control:back
 - **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected.** Wait until the copy or rename under way in that course has finished.
 - **An alert says the course was left as it was.** The restore could not start or finish, and nothing in the course changed. The alert gives the reason, such as a locked file or too little free space. Put that right, then restore again.
 - **An alert says the course was restored, but some pictures are missing.** It lists them. Wait until the working folder has finished syncing, then restore the same backup again. Or copy those pictures into Media yourself.
+- **An alert says Plantoir could not finish tidying up after an earlier restore.** The course was not restored, and nothing was changed. Another program, such as one that syncs your files, may be using those files. Wait a moment, then press the button that tries again.
 - **An alert says a restore did not finish.** The course was left as it was. The backup is still under {{control:sidebarBackupsGroup}}, and you can restore it again.
 - **The question has no button for one section.** The backup is of the whole course, or the course has changed in one of the ways listed under Restore one section. Restore the whole course, or leave things as they are.
 - **You pressed the button for one section and an alert says it cannot be put back on its own.** The course changed after the question opened. Nothing was changed and nothing was moved to {{control:sidebarArchived}}. The whole course can still be restored.

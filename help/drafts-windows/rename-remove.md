@@ -8,4 +8,4 @@ Choosing Rename opens a dialog titled Rename and the course's code. No row becom
 
 Type the new code and press the Rename button. The button cannot be pressed while the code cannot be used. To leave the code as it was, press Cancel.
 
-Reviewer's finding, not checked here by the writer: Windows asks to close Obsidian whenever Obsidian is running, whatever is open in it.
+Ruling 211.16: Windows asks to close Obsidian only when that course is open in Obsidian, in the Mac's words, so the page's sentence holds for both and Windows needs no text of its own. Windows does not do this yet: today it asks whenever Obsidian is running, whatever is open in it (the work file's packet F).

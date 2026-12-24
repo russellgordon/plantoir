@@ -71,6 +71,6 @@ Taking the rename back does not change a website already deployed. If you deploy
 - **{{control:unitWordRename}} is greyed.** The course numbers its pages one after another, as a club does. Its word was chosen when it was made and cannot be renamed.
 - **The course is being previewed or deployed.** Stop that first, then rename.
 - **A page is in the way.** A section already has a page with one of the new names, and nothing is renamed. Move or rename that page first.
-- **A page could not be read.** Nothing is renamed. If the course is kept in iCloud Drive, wait for it to finish downloading and try again.
+- **A page could not be read.** Nothing is renamed. Wait until the working folder has finished syncing, and try again.
 - **The rename stopped part way.** Plantoir recognises this. Open the sheet again, type the same new word, and press {{control:unitWordRenameSheetRenameButton}} to finish.
 - **The word is refused.** A word with a digit or a comma in it cannot be used. Neither can an empty field, or the word the course already uses.

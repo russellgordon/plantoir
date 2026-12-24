@@ -91,8 +91,10 @@ alt: A course's How I Teach page open in Obsidian, at the top of the course.
 
 Plantoir holds the course while a session opened from Plantoir is open on it. Meanwhile:
 
-- **Every item under Revise With is greyed for that course.** A line under the items says they are available once you finish revising, and names the assistant at work.
-- **{{menu:courseRename}} and {{menu:addSection}} are greyed.** A line under the first says it is available once you finish revising, and names the assistant.
+- **In the menu bar, every item under Revise With is greyed for that course.** A line under the items says they are available once you finish revising, and names the assistant at work.
+- **In the menu bar, {{menu:courseRename}} and {{menu:addSection}} are greyed.** A line under the first says it is available once you finish revising, and names the assistant.
+- **The menu on a row leaves these items out.** A row's own menu holds only what can be used now, and gives no reason. See [The menus on a sidebar row](page:right-click-menus).
+- **While the assistant deploys a section, {{menu:rebuildPreview}} is greyed too.** So are {{menu:courseRename}} and {{menu:addSection}}, until the deploy has finished.
 - **{{menu:courseRestoreFromBackup}} is not greyed, but waits.** When you choose it, Plantoir says that a session of the named assistant is working on the course. It asks you to finish that session first.
 - **A backup the session made is kept.** It cannot be deleted until the session ends.
 
@@ -121,7 +123,7 @@ If you already have a file of your own by one of those names, Plantoir asks befo
 ## If it does not work
 
 - **The assistant you want is greyed, or missing from the right-click menu.** That program was not found on this {{machine}}. Install it yourself, or see [Set up an assistant's command-line tool](page:set-up-assistant). Plantoir looks again each time you come back to it from another app. A program installed a moment ago can be chosen without quitting Plantoir.
-- **The items are greyed.** A session is already open on the course, or the course is kept for reference, which no assistant is opened on. They are also greyed while the assistant that runs on this {{machine}} has its window open on the course. A line under them says to close that window first. In the Course menu the items are also greyed while a section's row is selected: use the Section menu.
+- **The items are greyed.** A session is already open on the course, or the course is kept for reference, which no assistant is opened on. They are also greyed while the assistant that runs on this {{machine}} has its window open on the course. In the menu bar, a line under them says to close that window first. In the Course menu the items are also greyed while a section's row is selected: use the Section menu.
 - **The item for the Local AI Assistant is greyed in the Course menu.** It always is. See [The local assistant](page:local-assistant).
 - **Plantoir says the course is already being revised.** A session is open on it. Finish that session, then start again.
 - **An alert titled {{control:outsideAssistantClaudeDidNotOpenTitle}} appears.** Plantoir could not start the session. If the assistant was updated or moved recently, quitting Plantoir and opening it again may be enough. The alerts for the other two are titled {{control:outsideAssistantCodexDidNotOpenTitle}} and {{control:outsideAssistantGitHubCopilotDidNotOpenTitle}}.

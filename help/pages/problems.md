@@ -111,7 +111,7 @@ Three kinds have more to say:
 
 ## If it does not work
 
-- **The row says the problem is fixed in the source.** It reads:
+- **The row says the problem is fixed on the page.** It reads:
   {{say:shared-rules#sectionProblems.words.fixedInTheSource}}
   The problem was put right, and another section's preview or deploy found that. Preview or deploy this section too. Until then the row and the warning symbol stay.
 - **You changed the page and the row is still there.** Preview or deploy the section again. A row is checked only then.

@@ -48,13 +48,11 @@ On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTra
 
 Restoring a backup also puts something here. The version of the course you had before the restore moves to {{control:sidebarArchived}}. See [Back up a course and restore it](page:backups).
 
-To go back to that version straight away, choose {{menu:editUndo}}. Later, remove the course first, which moves it to {{control:sidebarArchived}} too. Then restore the version you want.
-
-[Rename or remove a course](page:rename-remove) has the steps for removing.
+To go back to that version straight away, choose {{menu:editUndo}}. Later, restore that version with the steps above. It comes back, and the course that is in the sidebar moves to {{control:sidebarArchived}} in its place.
 
 ## If it does not work
 
 - **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename in that course has finished.
-- **An alert says the course or section is already there.** Plantoir never writes over it. Remove the one in the sidebar first, which moves it to {{control:sidebarArchived}}. Then restore the archived one.
+- **A course with the same code is in the sidebar.** Restore still works. The archived copy comes back, and the course that was in the sidebar moves to {{control:sidebarArchived}}. Nothing is written over.
 - **An alert says the section's course is not there.** Restore the course first, then the section.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.

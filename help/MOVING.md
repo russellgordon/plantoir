@@ -56,6 +56,13 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 |---|---|---|---|---|
 | `handouts-with-assistant` | opening | An outside assistant can make |  | 4 |
 
+## #870
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `deploy-failed` | A folder Plantoir could not open | A sheet says the section | rulings 209.23 and 211.3; on `issue/209-p9-870`; the Windows steps (File Explorer, Properties, Security) belong in a Windows run | 211 |
+| `preview` | If it does not work | A sheet says the section | ruling 211.4: a preview stops too; not built yet | 211 |
+
 ## #884
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -139,6 +146,7 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `share-plan` | Stop a share that is still running | If you stop a share, |  | 4 |
+| `quitting` | Two or more kinds of work | (list item) Unit plans being shared: | ruling 211.2: near the end of a share its row says Plantoir finishes it the next time it opens; today the list is refused then | 211 |
 
 ## #1001
 
@@ -147,6 +155,10 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `page-settings` | What to know before you type | Hiding a page sets its |  | 5 |
 | `start-of-year` | Steps | (steps 3 and 4) Read the lists. The first |  | 8 |
 | `start-of-year` | opening | Get Ready for the Start |  | 8 |
+| `unit-word` | Steps | The sheet explains what the | ruling 211.20: the quoted sentence loses its last sentence; the token follows the contract | 211 |
+| `unit-word` | If it does not work | A page could not be | ruling 211.19B: no sync service named | 211 |
+| `problems` | If it does not work | The row says the problem | ruling 211.26B: fixed on the page; the token follows the contract | 211 |
+| `start-of-year` | Steps | (step 5) Press {{control:putTheseIntoDraft}}. Plantoir makes | 211.F2: the button becomes Hide These Pages; the id's label changes with H2 | 211 |
 
 ## #1014
 
@@ -155,6 +167,15 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
 | `right-click-menus` | An item that is missing | A row's menu works the |  | 2 |
 | `right-click-menus` | If it does not work | An item is not in |  | 2 |
+| `reference-groups` | Select a group | A group has a row | rulings 210 and 211.1; on `issue/209-p7-menus`, which edits this page too: keep this text, and swap the Course menu wording for `{{menu:courseRenameGroup}}` and `{{menu:courseRemoveGroup}}` (PENDING-IDS) | 211 |
+| `reference-groups` | Rename a group | (steps) In the sidebar, select the |  | 211 |
+| `reference-groups` | Remove a group | In the sidebar, select the |  | 211 |
+| `reference-groups` | If it does not work | Remove Group is greyed in | and the two items beside it: Move to Group, Rename Group | 211 |
+| `right-click-menus` | A course kept for reference | A group in Reference Courses | rulings 210 and 211.1; a group's row menu now leaves out what cannot be used | 211 |
+| `school-year` | If it does not work | Set School Year… is greyed. | ruling 211.1: greyed with a group selected | 211 |
+| `right-click-menus` | An item that is missing | A row's menu works the | `issue/209-p7-menus-win`: no longer in a Mac run, since Windows row menus leave items out too and carry no reason lines; `drafts-windows/right-click-menus.md` | 211 |
+| `revise-with` | While the session is open | (list) In the menu bar, every | `issue/209-p7-menus-win` and `issue/209-p7-menus`, rulings 209.17 to 209.19: greyed with a reason line in the menu bar only, left out of a row's menu, and three commands grey while the assistant deploys | 211 |
+| `revise-with` | If it does not work | The items are greyed. | `issue/209-p7-menus-win`: the reason line is in the menu bar only | 211 |
 
 ## #1060
 
@@ -240,6 +261,24 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 |---|---|---|---|---|
 | `course-settings` | If it does not work | A heading in the Success | the one mark wherever a box refuses an entry | 6 |
 
+## Ruling 211, issues not yet opened
+
+The work file (`vm-tools/briefs/2026-12-24-ruling-211-WORK.md`, "New issues to
+create") lists four issues that had no number when these lines were written.
+Move each line under its number once the issue is opened.
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `new-course` | Create the course | (step 2) Press Close. The course | new issue 1, ruling 211.13: the course opens and its first section is selected | 211 |
+| `quick-start` | Make a course | (step 7) When it has finished, | new issue 1, ruling 211.13 | 211 |
+| `quick-start` | Preview the website | (step 1) Check that Section 1 | new issue 1, ruling 211.13 | 211 |
+| `archive` | What else is under Archived | To go back to that | new issue 2, ruling 211.14 b: Restore works while the course is in the sidebar | 211 |
+| `archive` | If it does not work | A course with the same | new issue 2, ruling 211.14 b; an archived SECTION whose section is there, and a reference course (ruling 186), are back with the owner and not written | 211 |
+| `backups` | Restore a backup | To take the restore back, | new issue 2, ruling 211.14 b | 211 |
+| `backups` | Restore a backup | A backup made before you | new issue 3, ruling 211.15: the row "Comes back as" | 211 |
+| `backups` | If it does not work | An alert says Plantoir could | new issue 3, ruling 211.22 | 211 |
+| `rename-remove` | Change a course's code | If the course is open | new issue 4, ruling 211.16, Windows only: the page holds for both once it lands; see `drafts-windows/rename-remove.md` | 211 |
+
 ## Named by the reviews, with no paragraph flagged
 
 The two reviews of 2026-12-24 named these open issues as able to change a
@@ -251,5 +290,4 @@ issue merges.
 | #763 | `later-classes`, `publish-pages`, `publish-and-deploy` |
 | #884 | `copilot` (the whole page, on Windows) |
 | #903 | `quitting` |
-| #1001, #900 | the title of `publish-pages` in `outline.json`, and every link to it |
 | #1014 | `right-click-menus` (the whole page, on Windows) |

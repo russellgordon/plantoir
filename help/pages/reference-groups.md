@@ -52,20 +52,32 @@ A group's name can be at most 40 characters. It cannot be a school year, because
 {{picture:reference-groups-2}}
 alt: Reference Courses in the sidebar, with a group the teacher made, and a course inside it.
 
+## Select a group
+
+A group has a row of its own in the sidebar. Click the row to select it, as you select a course. Clicking the triangle beside it only opens or closes the group.
+
+With a group selected, the window shows what it shows when nothing is selected. The Course menu's two commands for groups act on the selected group. They are greyed while a course is selected, even a course inside the group.
+
 ## Rename a group
 
-1. Right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
-2. Type the new name and press {{control:referenceGroupSheetRenameButton}}.
+1. In the sidebar, select the group.
+2. Open the Course menu and choose {{control:referenceShelfRenameGroupMenuItem}}. Or right-click the group and choose the same item there. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
+3. Type the new name and press {{control:referenceGroupSheetRenameButton}}.
+
+A group for a school year keeps the year as its name, so it cannot be renamed.
 
 ## Remove a group
 
-Right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
+In the sidebar, select the group. Open the Course menu and choose {{control:referenceShelfRemoveGroupMenuItem}}. Or right-click the group and choose the same item there. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
 
 To keep a course, move it to another group first.
 
+Only a group you made can be removed.
+
 ## If it does not work
 
-- **{{menu:courseMoveToGroup}} is greyed.** The selected course is not kept for reference. Groups are for reference courses only.
+- **{{menu:courseMoveToGroup}} is greyed.** No course kept for reference is selected. Groups are for reference courses only, and a group's own row is not a course.
 - **Plantoir says you already have that course kept for reference in that group.** Two reference courses with the same code cannot share a group. Choose a different group. To put a newer copy in place of an older one, see [Replace a reference course](page:replace-reference-course).
-- **{{control:referenceShelfRemoveGroupMenuItem}} is greyed.** One of the group's courses is previewing, deploying, being copied, or open in Obsidian. Let that finish, or close the course in Obsidian.
+- **{{control:referenceShelfRemoveGroupMenuItem}} is greyed in the Course menu, or is not in the group's own menu.** No group you made is selected, or one of the group's courses is previewing, deploying, being copied, or open in Obsidian. Select the group's own row, let that work finish, or close the course in Obsidian.
+- **{{control:referenceShelfRenameGroupMenuItem}} is greyed in the Course menu.** No group is selected, or the selected group is for a school year.
 - **The heading's menu shows {{control:referenceShelfStartTheGroupsAgainMenuItem}}.** This item appears only when Plantoir cannot read how the groups are arranged. Choose it, and every reference course goes back to the group its school year puts it in. The groups you made are taken away. Nothing inside the courses changes. To take this back, choose {{menu:editUndo}}.

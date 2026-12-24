@@ -41,7 +41,7 @@ A school year is one way to arrange your reference courses. You can also make gr
 
 ## If it does not work
 
-- **{{menu:courseSetSchoolYear}} is greyed.** The selected course is not kept for reference. Select a course in {{control:referenceCourses}}.
+- **{{menu:courseSetSchoolYear}} is greyed.** No course kept for reference is selected. A group's own row is not a course. Select a course in {{control:referenceCourses}}.
 - **A sentence appears under the pop-up.** Another reference course with the same code is already filed in that year. Pick another year for this one.
 - **The sheet says the school year could not be saved.** Wait a moment and try again.
 - **An alert says the school year could not be changed.** The change stopped part way and Plantoir could not finish it. Choose Put It Back to return to the year shown in the alert. Not Now leaves it, and Plantoir settles it the next time it opens.

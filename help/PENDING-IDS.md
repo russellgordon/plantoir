@@ -77,3 +77,17 @@ setting is ruled but not built. When #1070 lands, add an id for each to
 | Curriculum connections (the setting's name) | `coverage`, `course-settings` |
 | Listed in full | `coverage`, `course-settings` |
 | Folded into a box | `coverage`, `course-settings` |
+
+## `issue/209-p7-menus` (#1014)
+
+New ids for `menu-paths.json`, which that branch adds itself with the golden's two new lines:
+
+| Id | Path |
+|---|---|
+| `courseRenameGroup` | Course ▸ Rename Group… |
+| `courseRemoveGroup` | Course ▸ Remove Group |
+
+`reference-groups` names the two commands as "Open the Course menu and choose"
+with the row menu's control ids, which carry the same labels. That branch edits
+the same paragraphs of `reference-groups.md`: keep this branch's text and swap
+in the two ids.

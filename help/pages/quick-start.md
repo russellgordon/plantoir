@@ -87,14 +87,13 @@ alt: The Deploying part of the New Course or Club sheet, set to a folder on this
 The first time, this step can take a while. It waits until the work named at the foot of the sidebar has finished.
 {{/mac}}
 
-7. When it has finished, press {{control:wizardClose}}. Your new course is in the sidebar.
+7. When it has finished, press {{control:wizardClose}}. Your new course is in the sidebar. It is open, and its Section 1 is selected.
 
 ## Preview the website
 
-1. In the sidebar, look under your new course for a row named Section 1. If none shows, click the arrow beside the course to open it.
-2. Select Section 1.
-3. Press {{control:previewButton}} in the toolbar. Plantoir says what it is doing while it makes the website.
-4. Read the website when it appears in the window. Nothing has been sent anywhere yet.
+1. Check that Section 1 is selected in the sidebar, under your new course. If another row is selected, select Section 1.
+2. Press {{control:previewButton}} in the toolbar. Plantoir says what it is doing while it makes the website.
+3. Read the website when it appears in the window. Nothing has been sent anywhere yet.
 
 {{picture:quick-start-5}}
 alt: Section 1 selected in the sidebar and its website showing in the window, with the Preview and Deploy buttons in the toolbar.

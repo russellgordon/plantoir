@@ -1,9 +1,5 @@
 # Windows draft: right-click-menus
 
-Text for a Windows run of `right-click-menus`, until the Windows half of #1014 lands. Facts are from `windows-app/Plantoir/Views/SidebarPane.xaml.cs`; the app was not run, and the items of each row were not compared one by one with the page's lists.
+Rulings 209.17 and 210, written on `issue/209-p7-menus-win` (#1014): on Windows a row's menu now leaves out an item that cannot be used, and carries no line giving a reason, as on the Mac. So the page's paragraph under "An item that is missing" is no longer in a Mac run, and Windows needs no text of its own there. The earlier draft, which said Windows greys such items and adds reason lines, is withdrawn.
 
-## An item that is greyed
-
-On Windows today, an item in a row's menu that cannot be used now is greyed, not left out. Some menus add a grey line that gives the reason. Open in Obsidian is greyed when Obsidian is not installed.
-
-A course's menu starts with Open in Obsidian. Revise With is not first.
+Still to check on Windows when that branch merges, from `windows-app/Plantoir/Views/SidebarPane.xaml.cs` (the app was not run): the items of each row against the page's lists, one by one, and the order of a course's menu (it started with Open in Obsidian, with Revise With not first).

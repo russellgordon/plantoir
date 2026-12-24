@@ -77,6 +77,14 @@ These pages say where a token comes from:
 
 The section's {{control:problemsTab}} tab can put a front page back for you. See [The Problems tab](page:problems).
 
+## A folder Plantoir could not open
+
+A sheet says the section was not deployed, and names a folder of the course that Plantoir could not open. The website was left as it was.
+
+{{mac}}
+Give yourself permission to read and change that folder. The sheet has a button that shows the folder in the Finder. Select the folder there and choose File ▸ Get Info, then look under Sharing & Permissions. Then deploy again.
+{{/mac}}
+
 ## A file too large for Cloudflare Pages
 
 Cloudflare Pages refuses any single file bigger than 25 MB, and the section is not deployed there. The section's {{control:problemsTab}} tab names the file, in a row of the kind {{control:problemsTabKindFileTooLarge}}. Shorten or compress the file. Or deploy the section to Netlify, which allows larger files.

@@ -36,9 +36,7 @@ Holding the Control key as you click does the same as a right-click.
 
 A row's menu is about that one row, at that moment. The menu bar's menus always hold every item, and grey the ones that cannot be used now.
 
-{{mac}}
-A row's menu works the other way. An item that cannot be used now is left out. It is not greyed. So when an item you expect is not in a row's menu, it is waiting for something.
-{{/mac}}
+A row's menu works the other way. An item that cannot be used now is left out. It is not greyed, and the menu gives no reason. So when an item you expect is not in a row's menu, it is waiting for something.
 
 Common reasons an item cannot be used:
 
@@ -117,7 +115,7 @@ A reference course cannot be changed, so its menu is shorter:
 
 A section of a reference course offers {{menu:sectionOpenInObsidian}} and no command that changes it.
 
-A group on the {{control:referenceCourses}} shelf has a menu too, for renaming and removing the group. Removing a group is the one item that is greyed when it cannot be used. See [Organise Reference Courses](page:reference-groups).
+A group in {{control:referenceCourses}} has a menu too, for renaming and removing the group. A right-click on a group's row acts on that group. The Course menu holds the same two commands, and there they act on the group that is selected. See [Organise Reference Courses](page:reference-groups).
 
 ## A backup or an archive
 

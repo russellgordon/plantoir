@@ -120,7 +120,7 @@ The question has three buttons:
 ## Create the course
 
 1. Press {{control:newCourseSheetCreateCourse}}. The sheet shows its progress while the course is made.
-2. Press {{control:wizardClose}}. The course is now in the sidebar, with its sections under it.
+2. Press {{control:wizardClose}}. The course is now in the sidebar. It is open, with its sections under it, and its first section is selected.
 
 To take the new course away again, choose {{menu:editUndo}}.
 

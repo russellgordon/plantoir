@@ -77,7 +77,7 @@ Under the words {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAre
 - A copy of a course being saved: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.copies.ifYouQuit}}
 
 {{assistant}}
-- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}}
+- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}} Near the end of a share, the row says that Plantoir finishes the share the next time it opens.
 - A password for the plans being changed: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.passwordChanges.ifYouQuit}}
 - The sharing being stopped: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.stops.ifYouQuit}}
 - An assistant's tool being set up: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.setUps.ifYouQuit}}
