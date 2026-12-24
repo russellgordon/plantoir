@@ -244,6 +244,33 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
+    /// The refusal of a change of several pages whose ONE step did not go in
+    /// (#1068; the mac's <c>refusedWhenTheSaveStopped</c>): what was not done,
+    /// that nothing was changed, and the page in the way, which the menu's
+    /// sheet shows with Try Again. The model reads the class form, the teacher
+    /// the course's own word. Anything else keeps <see cref="RefusalForAStepThatStopped"/>'s.
+    /// </summary>
+    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section)
+    {
+        if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, _folder, ProgramsOfATest) is not { } stopped)
+            return RefusalForAStepThatStopped(error, what, section);
+        string forTheModel = (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
+        return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
+    }
+
+    /// <summary>What the pages named by <paramref name="plan"/> are called in the title of a publish or hide that stopped.</summary>
+    private SaveThatStopped.Change ThePagesOf(PublishPlan plan, Course course, int section)
+    {
+        var named = new List<string>();
+        foreach (PlannedPage page in plan.NamedPages) named.Add(Path.GetFullPath(PagePaths.ResolveInside(_folder, page.RelativePath)));
+        var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        foreach (string page in ClassPages(course, section))
+            classes[Path.GetFullPath(page)] = SaveThatStopped.UnitOf(course.Configuration.Naming, Path.GetFileNameWithoutExtension(page));
+        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu);
+        return plan.Hiding ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
+    }
+
+    /// <summary>
     /// <c>wording.publishStoppedPartWay</c> with its way back, said by every
     /// change that stopped part way (#165, #436; the re-date since #550):
     /// the menu, which has no Restore banner, points at the course's Backups

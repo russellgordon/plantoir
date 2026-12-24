@@ -45,6 +45,12 @@ public sealed record StartOfYearOutcome(
     /// is still what the assistants say today.
     /// </summary>
     public StartOfYearStoppedPartWay? StoppedPartWay { get; init; }
+
+    /// <summary>Set only when a page could not be saved and every page was put back (#1068): the sheet says so and offers Try Again.</summary>
+    public SaveThatStopped? SaveStopped { get; init; }
+
+    /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over.</summary>
+    public string? CopyForTryAgain { get; init; }
 }
 
 /// <summary>
@@ -152,7 +158,8 @@ public sealed partial class AssistWorkspace
     /// section's front page is repointed AFTER, at its newest visible class.
     /// </summary>
     public StartOfYearOutcome PrepareForStartOfYear(string courseCode, int sectionNumber, string? planCode,
-                                                     StartOfYearAskedFrom from, BackupOccasion? backupOccasion = null)
+                                                     StartOfYearAskedFrom from, BackupOccasion? backupOccasion = null,
+                                                     string? copyAlreadySaved = null)
     {
         var proposal = PlanStartOfYear(courseCode, sectionNumber);
         var course = Course(proposal.CourseCode);
@@ -183,7 +190,9 @@ public sealed partial class AssistWorkspace
         {
             // The teacher's own copy from the app's Go; the assistant's goes
             // through the one door that leaves its trail line (#360).
-            backup = backupOccasion is not null
+            // Try Again uses the copy the stopped Go saved, while it is there (#1068).
+            backup = copyAlreadySaved is not null && File.Exists(copyAlreadySaved) ? copyAlreadySaved
+                : backupOccasion is not null
                 ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupOccasion)
                 : AssistantBackup(course, section);
         }
@@ -246,8 +255,8 @@ public sealed partial class AssistWorkspace
             // The front page catches up AFTER the hides, by its rule, or it
             // keeps embedding the class just put into draft.
             step.KeepsTheFrontPageTrue(section, index);
-            try { if (File.Exists(index)) frontBefore = File.ReadAllText(index); } catch { }
-            MakeTheUndoStep(step);
+            frontBefore = TextIn(HeldFiles.ReadBytes(index));
+            MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -258,7 +267,16 @@ public sealed partial class AssistWorkspace
             // W8c-2a): part way is its own outcome, every other write error
             // changed nothing.
             if (error is not UndoStepLeftPartWayException partWay)
-                return NotDone("writeFailed", NothingWasChanged(error));
+            {
+                // Every page put back: said as such, with the page in the way
+                // and Try Again (#1068, drawing 26).
+                var notMade = SaveThatStopped.For(error, new SaveThatStopped.Change.MadeReady(ReferenceCourse.ShownCode(course), section),
+                                                  course.Configuration.ClassNoun, _folder, ProgramsOfATest);
+                return NotDone("writeFailed", notMade?.AsSentences ?? NothingWasChanged(error)) with
+                {
+                    SaveStopped = notMade, CopyForTryAgain = backup,
+                };
+            }
             string backupName = Path.GetFileName(backup);
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 ActivityTrail.StartOfYearStoppedPartWayLine(where, partWay.KeptOriginals.Count, backupName),
@@ -279,8 +297,7 @@ public sealed partial class AssistWorkspace
             };
         }
         // The front page as the rule left it, among what was written.
-        string? frontAfter = null;
-        try { if (File.Exists(index)) frontAfter = File.ReadAllText(index); } catch { }
+        string? frontAfter = TextIn(HeldFiles.ReadBytes(index));
         if (frontBefore is not null && frontAfter is not null && frontAfter != frontBefore)
             written[index] = (frontBefore, frontAfter);
         recording.Done();

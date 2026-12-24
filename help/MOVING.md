@@ -149,8 +149,8 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
-| `reference-groups` | Rename a group | (not written yet) | ruling 213.8: Return on a selected group opens Rename Group (F2 on Windows); owed: not in the code of `int/73-fourteenth-window` (read 2026-12-24); write it when the code merges | 211 |
-| `reference-groups` | Remove a group | (not written yet) | ruling 213.9: the − button removes the selected group, as the menu does; owed: on `int/73-fourteenth-window` the button's help still reads "Remove the selected course or section" (read 2026-12-24); write it when the code merges, and say with it that the Delete key removes a selected group | 211 |
+| `reference-groups` | Rename a group | Pressing Return with the group selected | ruling 213.8, F2 on Windows; written on `issue/213-ab-group-keys` (2026-12-24): read it when the branch merges | 211 |
+| `reference-groups` | Remove a group | In the sidebar, select the group. | ruling 213.9, the − button and the Delete key; written on `issue/213-ab-group-keys` (2026-12-24): read it when the branch merges | 211 |
 
 ## #1060
 
@@ -244,7 +244,6 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
-| `make-room` | Steps | the table's words for a new page, "new, and unpublished until you write it": writing a page does not publish it (the review of 2026-12-24, "Point for Russell"); Help does not quote them |
 
 ## Named by the reviews, with no paragraph flagged
 

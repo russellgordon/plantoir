@@ -77,6 +77,9 @@ public interface IHearsTheMenu
     /// that course's menu bar titles them.
     /// </summary>
     string? CourseOfTheNextCalls { get; set; }
+
+    /// <summary>Whether the next calls are a Try Again of the change just put back (#1068), which uses that attempt's copy of the course.</summary>
+    bool TheNextCallsTryAgain { get; set; }
 }
 
 public interface IToolServer

@@ -77,7 +77,7 @@ nonisolated extension AssistWording {
     // MARK: - Make Room for Classes… (#1151)
 
     /// The cells under "What changes", and the line under the table.
-    static let menuMakeRoomNewPage: String = "new, and unpublished until you write it"
+    static let menuMakeRoomNewPage: String = "new, and hidden until you publish it"
 
     static func menuMakeRoomBecomes(_ page: String) -> String {
         return "becomes \(page)"
@@ -107,6 +107,21 @@ nonisolated extension AssistWording {
     }
     static func rollOverStoppedAtClassesKept(noun: ClassNoun = .class) -> String {
         return "Plantoir could not update its list of \(noun.plural) kept published."
+    }
+    /// A page locked in the Finder, or read-only, and how to put it right
+    /// (ruling 216): the whole of what the sheet says under its title.
+    static func rollOverPageLocked(_ page: String) -> String {
+        return "“\(page)” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, "
+            + "and clear the Locked checkbox. Then choose Try Again."
+    }
+    static func rollOverPageReadOnly(_ page: String) -> String {
+        return "“\(page)” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, "
+            + "and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
+    }
+    /// Said only by the Windows app; here for the contract, which this app writes.
+    static func rollOverPageReadOnlyOnWindows(_ page: String) -> String {
+        return "“\(page)” is read-only. To change that, right-click it in File Explorer, choose Properties, "
+            + "and clear the Read-only checkbox. Then choose Try Again."
     }
     static let rollOverMayBeUsingIt: String =
         "Another program, such as one that syncs your files, may be using it."

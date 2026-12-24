@@ -51,19 +51,23 @@ public static class SectionPublishState
     // counted file; rule 2 is rule 1 less the teacher's How I Teach page at a
     // reserved place (the top of the course, or the top of section<N>/),
     // which the build keeps off the site - so editing it must not mark a
-    // section "— Edited". VERSIONED rather than changed in place, because the
+    // section "— Edited". Rule 3 is rule 2 less everything kept by Undo
+    // (#1068, ruling 218.4; KeptByUndoName): a page or a folder whose name
+    // ends in "(kept by Undo)" is never on a website either, so changing or
+    // deleting one leaves the website as it was. VERSIONED rather than changed in place, because the
     // fingerprint is a wire format three implementations hold byte for byte:
     // the stamp names its rule, and a reader computes under THAT rule. This
-    // app, the scheduled wrapper (section_fingerprint.py --rule 2) and the
-    // stamp move to rule 2 together; any one alone is a false "— Edited".
+    // app, the scheduled wrapper (section_fingerprint.py --rule, which names
+    // CurrentRule) and the stamp move together; any one alone is a false
+    // "— Edited".
 
     /// <summary>The rule every new fingerprint is recorded under.</summary>
-    public const int CurrentRule = 2;
+    public const int CurrentRule = 3;
 
     /// <summary>What a stamp without <c>fingerprintRule</c> means.</summary>
     public const int RuleWhenAbsent = 1;
 
-    public static readonly IReadOnlyCollection<int> KnownRules = new[] { 1, 2 };
+    public static readonly IReadOnlyCollection<int> KnownRules = new[] { 1, 2, 3 };
 
     /// <summary>
     /// <c>shared-rules.json → howITeachPage.matching</c>: the whole file name,
@@ -72,7 +76,10 @@ public static class SectionPublishState
     /// (a dotted capital I is a look-alike and counts).
     /// </summary>
     public static bool IsTheHowITeachPage(string fileName) =>
-        string.Equals(AsciiFolded(fileName.Normalize(NormalizationForm.FormC)), "how i teach.md", StringComparison.Ordinal);
+        string.Equals(FoldedName(fileName), "how i teach.md", StringComparison.Ordinal);
+
+    /// <summary>A name as the shared rules compare it: NFC, then ONLY A-Z folded. <see cref="KeptByUndoName"/> asks it too.</summary>
+    internal static string FoldedName(string name) => AsciiFolded(name.Normalize(NormalizationForm.FormC));
 
     private static string AsciiFolded(string name) =>
         new string(name.Select(c => c is >= 'A' and <= 'Z' ? (char)(c + 32) : c).ToArray());
@@ -119,6 +126,7 @@ public static class SectionPublishState
     public static bool CountsTowardFingerprint(string relativePath, int sectionNumber, int rule = RuleWhenAbsent)
     {
         if (rule >= 2 && IsReservedHowITeachPlace(relativePath)) return false;
+        if (rule >= 3 && KeptByUndoName.IsInWhatUndoKeeps(relativePath)) return false;
         var parts = relativePath.Split('/');
         if (parts.Any(part => part.StartsWith('.'))) return false;
         string fileName = parts[^1];
@@ -368,14 +376,18 @@ public static class SectionPublishState
         string path = StampPath(courseDirectory, sectionNumber);
         try
         {
-            string json = File.ReadAllText(path);
-            return JsonSerializer.Deserialize<Stamp>(json);
+            // Asked again for a moment (#1037): the stamp is replaced by a
+            // deploy, and one read just then must not look like "never published".
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+            if (read.Outcome != HeldFiles.ReadOutcome.Read) return null;
+            return JsonSerializer.Deserialize<Stamp>(HeldFiles.TextOf(read.Data!));
         }
         catch { return null; } // missing or unreadable == never published, never "edited"
     }
 
     /// <summary>
-    /// Writes the stamp atomically (temp file + move). Returns false, and
+    /// Writes the stamp atomically (a temporary file of its own, then a rename
+    /// asked again while the stamp is held, #1037). Returns false, and
     /// never throws, on failure — a write that fails must not crash a
     /// publish that otherwise succeeded; the window simply keeps saying
     /// " — Edited" and that failure is logged to the activity trail instead.
@@ -406,10 +418,7 @@ public static class SectionPublishState
             string dir = Path.Combine(courseDirectory, ".publish_state");
             Directory.CreateDirectory(dir);
             string json = System.Text.Encoding.UTF8.GetString(StampBytes(fingerprint, destinations, at, rule));
-            string finalPath = StampPath(courseDirectory, sectionNumber);
-            string tempPath = finalPath + ".tmp";
-            File.WriteAllText(tempPath, json);
-            File.Move(tempPath, finalPath, overwrite: true);
+            AgentGuidance.WriteAtomically(StampPath(courseDirectory, sectionNumber), json);
             return true;
         }
         catch { return false; }

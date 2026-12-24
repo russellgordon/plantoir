@@ -224,12 +224,23 @@ final class PlanShareRunner {
         if stopping != .notPutBack {
             return nil
         }
-        // When the website builder could not be used, its own words follow the
-        // notice and give the cause (`TaskProgressView`).
         return PlanSharing.notPutBackNotice(
             askedForProtection: stoppedShareAskedForProtection, inTheSheet: true,
-            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil && !runner.planShareIsStillInUse
+            cause: whyItIsNotPutBack
         )
+    }
+
+    /// Why the last run could not put the share back. The website builder's
+    /// own trouble comes first: its words follow the notice and give the cause
+    /// (`TaskProgressView`).
+    private var whyItIsNotPutBack: PlanSharing.NotPutBackCause {
+        if TaskProgressView.builderTrouble(of: runner) != nil {
+            return .websiteBuilder
+        }
+        if runner.planShareIsStillInUse {
+            return .stillInUse
+        }
+        return .cloudflare
     }
 
     // MARK: - Functions

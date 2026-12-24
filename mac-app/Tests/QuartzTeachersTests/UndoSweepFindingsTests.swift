@@ -339,6 +339,7 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoPageInUseByAProgram", "editRedoPageInUseByAProgram",
             "editUndoPageInUseByAnotherProgram", "editRedoPageInUseByAnotherProgram",
             "editUndoFileReadOnlyOnWindows", "editRedoFileReadOnlyOnWindows",
+            "editUndoFileReadOnlyWithStepsOnWindows", "editRedoFileReadOnlyWithStepsOnWindows",
             // Round 40 number 2: a website file in use stops Undo Deploy or
             // Redo Deploy to a folder. Windows' sentences; the Mac has no
             // in-use case.
@@ -361,7 +362,9 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0", with: "Section {number}"),
             "classDatesKeptLead": SectionTimetableStore.Problem.keptLead,
             "classDatesKeptBesideIt": SectionTimetableStore.Problem.keptSentence(place: "{place}", kept: "{kept}"),
-            "rolloverNothingElseWasChanged": AssistToolRunner.RolloverStoppedAfterARecordMoved.nothingElseWasChanged("{said}"),
+            "rolloverDidNotHappen": AssistToolRunner.RolloverStoppedAfterARecordMoved.didNotHappen(
+                course: "{course}", section: "{section}", said: "{said}"
+            ),
             "renameFolderNothingWasChanged": SpecialFolderRenamer.nothingWasChanged(renaming: "{old}", said: "{said}"),
             "renameFolderStoppedPartWay": SpecialFolderRenamer.stoppedPartWay(renaming: "{old}", said: "{said}"),
             "renameFolderRenamedOnlyInPart": SpecialFolderRenamer.renamedOnlyInPart(renaming: "{old}", to: "{new}", places: ["{places}"], said: "{said}")
@@ -421,6 +424,10 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editRedoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.forward, action: "{action}"),
             "editUndoFileLocked": EditUndoWording.fileLocked(.backward, action: "{action}"),
             "editRedoFileLocked": EditUndoWording.fileLocked(.forward, action: "{action}"),
+            "editUndoFileLockedWithSteps": EditUndoWording.fileLockedWithStepsParts(.backward, action: "{action}").sentence,
+            "editRedoFileLockedWithSteps": EditUndoWording.fileLockedWithStepsParts(.forward, action: "{action}").sentence,
+            "editUndoFileReadOnlyWithSteps": EditUndoWording.fileReadOnlyWithStepsParts(.backward, action: "{action}").sentence,
+            "editRedoFileReadOnlyWithSteps": EditUndoWording.fileReadOnlyWithStepsParts(.forward, action: "{action}").sentence,
             "editUndoFileReadOnly": EditUndoWording.fileReadOnly(.backward, action: "{action}"),
             "editRedoFileReadOnly": EditUndoWording.fileReadOnly(.forward, action: "{action}"),
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")

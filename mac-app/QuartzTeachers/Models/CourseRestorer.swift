@@ -46,6 +46,10 @@ enum CourseRestorer {
         /// A whole-course restore (#909): a move failed and every file went
         /// back where it was. The reason carries no staging path.
         case courseLeftAsItWas(String, String, newcomersKeptAt: String?)
+        /// Restore in Archived: a folder with the course's name is there and
+        /// is not a listed course (#1162, ruling 217.3), so nothing changed.
+        /// `folder` is what the alert's Show in Finder shows.
+        case folderInTheWay(String, folder: URL)
         /// A whole-course restore: a top-level item is locked or read-only,
         /// so nothing changed, and it is named.
         case courseLeftAsItWasLocked(String, String)
@@ -118,6 +122,8 @@ enum CourseRestorer {
                     return said + " " + RestoreWholeCourseWording.newcomersKept(course: code, keptAt: newcomersKeptAt)
                 }
                 return said
+            case .folderInTheWay(let code, _):
+                return RestoreWholeCourseWording.folderInTheWay(course: code)
             case .courseLeftAsItWasLocked(let code, let name):
                 return RestoreWholeCourseWording.leftAsItWasLocked(course: code, name: name)
                     + " " + RestoreWholeCourseWording.unlockIt
@@ -376,10 +382,17 @@ enum CourseRestorer {
             return
         }
 
-        if fileManager.fileExists(atPath: courseURL.path) {
-            // A folder of that name which is not a course in the sidebar (a
-            // listed one moves to Archived first, #1162): the system's own
-            // reason, for there is no course to remove.
+        var isAFolder: ObjCBool = false
+        if fileManager.fileExists(atPath: courseURL.path, isDirectory: &isAFolder) {
+            if isAFolder.boolValue {
+                // A folder of that name which is not a course in the sidebar
+                // (a listed one moves to Archived first, #1162): said by name,
+                // with what to do (ruling 217.3).
+                WholeCourseRestore.noteDidNotGoAhead(
+                    .folderInTheWay, courseCode: item.courseCode, backupFileName: item.fileURL.lastPathComponent
+                )
+                throw Problem.folderInTheWay(item.courseCode, folder: courseURL)
+            }
             let thereAlready: CocoaError = CocoaError(.fileWriteFileExists)
             throw Problem.courseLeftAsItWas(
                 item.courseCode, thereAlready.localizedDescription, newcomersKeptAt: nil
@@ -582,7 +595,8 @@ enum CourseRestorer {
     /// one-section restore's one staged swap, as ONE Undo step. The course's
     /// settings already list the section, so nothing else changes. Returns the
     /// folders archives leave out that were in the section it replaced, and
-    /// where they are kept, for the activity record.
+    /// where they are kept, for the alert (ruling 217.2) and the activity
+    /// record.
     @discardableResult
     static func restoreOverTheSectionThere(
         _ sectionNumber: Int,

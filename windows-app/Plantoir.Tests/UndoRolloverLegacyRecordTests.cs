@@ -394,7 +394,7 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
 
     /// <summary>
     /// What the teacher reads, and what only the activity record keeps, letter
-    /// for letter (<c>undo.wording.rolloverNothingElseWasChanged</c>;
+    /// for letter (<c>undo.wording.rolloverDidNotHappen</c>, ruling 217.6;
     /// <c>rollOverSheet.activityRecord.aRecordStillMoved</c>, ruling 211.26I).
     /// </summary>
     [Fact]
@@ -404,7 +404,7 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         JsonNode wording = rules["undo"]!["wording"]!;
         JsonNode kept = rules["subjectMenus"]!["rollOverSheet"]!["activityRecord"]!["aRecordStillMoved"]!;
         Assert.Equal((string)kept["line"]!, RolloverStillMovedWording.LineTemplate);
-        Assert.Equal((string)wording["rolloverNothingElseWasChanged"]!, RolloverStillMovedWording.NothingElseWasChangedTemplate);
+        Assert.Equal((string)wording["rolloverDidNotHappen"]!, RolloverStillMovedWording.DidNotHappenTemplate);
         Assert.Equal((string)kept["record"]!, RolloverStillMovedWording.RecordStillMovedTemplate);
         Assert.Equal((string)kept["leftover"]!, RolloverStillMovedWording.LeftoverStillMovedTemplate);
         Assert.Equal((string)kept["unreadable"]!, RolloverStillMovedWording.UnreadableStillMovedTemplate);
@@ -433,7 +433,7 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         string said = RollOverRefused();
 
         Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
-        Assert.DoesNotContain("Nothing else was changed", said);
+        Assert.DoesNotContain(RolloverStillMovedWording.DidNotHappen("ICS3U", 1, ""), said);
         Assert.Equal(before, Contents(home));
     }
 
@@ -454,8 +454,8 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
 
     /// <summary>
     /// The mac's 794: a refused step whose brought-in record cannot go back
-    /// never says "Nothing was changed", and names none of Plantoir's own
-    /// files (ruling 211.26I): the activity record alone says what moved, each
+    /// never says "Nothing was changed": it says which section was not rolled
+    /// over (ruling 217.6), and names none of Plantoir's own files (211.26I): the activity record alone says what moved, each
     /// sentence by its contract key, and a deploy still reads the same
     /// website. MUST FAIL with the plain "Nothing was changed", with a file's
     /// name in the reply, or with nothing written.
@@ -484,7 +484,7 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
 
         Assert.DoesNotContain("Nothing was changed", said);
-        Assert.Contains(RolloverStillMovedWording.NothingElseWasChanged(""), said);
+        Assert.Contains("ICS3U Section 1 was not rolled over, and your pages are as they were. ", said);
         foreach (string ownFile in new[] { LegacyName(home), "website record", "a deploy", "no deploy" })
             Assert.DoesNotContain(ownFile, said);
         Assert.Contains(RolloverStillMovedWording.Line([]), written);

@@ -144,7 +144,7 @@ public static class SharedMediaFiles
     {
         try
         {
-            File.Move(source, destination, overwrite: false);
+            Plantoir.Core.Models.HeldFiles.WhileHeld(() => File.Move(source, destination, overwrite: false), source);
         }
         catch (IOException error) when ((error.HResult & 0xFFFF) is ErrorFileExists or ErrorAlreadyExists)
         {
@@ -155,11 +155,12 @@ public static class SharedMediaFiles
     /// <summary>
     /// Renames <paramref name="source"/> to <paramref name="destination"/>, replacing a
     /// file that is there (<c>MoveFileEx</c> with <c>MOVEFILE_REPLACE_EXISTING</c>), as the
-    /// mac's <c>SharedMediaFiles.rename</c> (<c>renameat</c>) does for a kept file.
+    /// mac's <c>SharedMediaFiles.rename</c> (<c>renameat</c>) does for a kept file. Asked
+    /// again while another program holds either (#1037); then the system's own error.
     /// </summary>
     public static void MoveReplacingAnExistingName(string source, string destination)
     {
-        File.Move(source, destination, overwrite: true);
+        Plantoir.Core.Models.HeldFiles.WhileHeld(() => File.Move(source, destination, overwrite: true), source, destination);
     }
 
     /// <summary>Asks the system to write a file's bytes to the disk (<c>FlushFileBuffers</c>).</summary>

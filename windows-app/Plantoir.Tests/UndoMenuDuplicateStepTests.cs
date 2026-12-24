@@ -116,8 +116,8 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
 
     /// <summary>
     /// A page that cannot be written (its staged content refused by the
-    /// disk) changes nothing: said "Nothing was created: …", as the copy has
-    /// said since #927, every file as before, no step applied.
+    /// disk) changes nothing: said "The page was not duplicated." with the page in
+    /// the way (#1068), every file as before, no step applied.
     /// </summary>
     [Fact]
     public void APageThatCannotBeWrittenChangesNothing()
@@ -129,8 +129,7 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
 
         var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyMenuDuplicate(request));
 
-        Assert.StartsWith("Nothing was created: ", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("“Unit 2, Day 2.md”", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("The page was not duplicated. Nothing was changed. Could not be saved: Unit 2, Day 2.", refused.Message);
         Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(Section, ListFolder));
         Assert.False(File.Exists(Page("Unit 2, Day 2")));
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));

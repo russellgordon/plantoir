@@ -1570,8 +1570,8 @@ nonisolated enum ActivityTrail {
         /// (`machineLineLength`, #666, #704) names only its first pages,
         /// possibly none, and the number is its `count`.
         case howITeachPageKeptOff = "How I Teach page kept off the website"
-        /// A build left files kept by Undo off the website (#1068, ruling
-        /// 211.11): how many, never a name. Read from the build's
+        /// A build left files or folders kept by Undo off the website (#1068,
+        /// rulings 211.11 and 218.1): how many, never a name. Read from the build's
         /// `PLANTOIR_KEPT_BY_UNDO:` line.
         case pagesKeptByUndoLeftOff = "pages kept by Undo left off the website"
         /// Course Settings made an EMPTY How I Teach page (#329) — or could

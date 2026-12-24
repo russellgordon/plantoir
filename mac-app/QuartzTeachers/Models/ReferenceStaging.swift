@@ -50,8 +50,9 @@ enum ReferenceStaging {
         /// this app, or another copy of Plantoir. Nothing was removed.
         case someoneElseIsMakingIt
         /// It could not be started, for the reason given — said to the
-        /// teacher as it stands.
-        case couldNotStart(String)
+        /// teacher as it stands, but for a full disk, which an import says
+        /// in its own words (`whenTheDiskFills`).
+        case couldNotStart(String, diskIsFull: Bool = false)
     }
 
     /// How the step that makes the folder went. Separate from the thrown
@@ -60,7 +61,7 @@ enum ReferenceStaging {
     enum CreateAnswer: Equatable {
         case made
         case alreadyThere
-        case failed(String)
+        case failed(String, diskIsFull: Bool = false)
     }
 
     /// What a leftover staged folder was going to be (#899 U4d-8). Since
@@ -314,9 +315,9 @@ enum ReferenceStaging {
         case .alreadyThere:
             ReferenceStaging.releaseLease(for: folderName, inCoursesDirectory: coursesDirectoryURL)
             return .someoneElseIsMakingIt
-        case .failed(let reason):
+        case .failed(let reason, let diskIsFull):
             ReferenceStaging.releaseLease(for: folderName, inCoursesDirectory: coursesDirectoryURL)
-            return .couldNotStart(reason)
+            return .couldNotStart(reason, diskIsFull: diskIsFull)
         }
     }
 
@@ -367,7 +368,7 @@ enum ReferenceStaging {
                 return .claimed(candidate)
             case .someoneElseIsMakingIt:
                 number += 1
-            case .couldNotStart(let reason):
+            case .couldNotStart(let reason, _):
                 return .couldNotStart(reason)
             }
         }
@@ -403,7 +404,7 @@ enum ReferenceStaging {
             if ReferenceStaging.saysAlreadyThere(error) {
                 return .alreadyThere
             }
-            return .failed(error.localizedDescription)
+            return .failed(error.localizedDescription, diskIsFull: FullDisk.isTheReason(for: error))
         }
     }
 

@@ -30,7 +30,7 @@ public static class SectionRowFactsReader
         foreach (WorkLease.Other lease in elsewhere)
         {
             if (string.Equals(lease.Course, courseCode, StringComparison.OrdinalIgnoreCase)
-                && lease.Sections is { } named && named.Contains(section)) kinds.Add(lease.Kind);
+                && lease.Names(section)) kinds.Add(lease.Kind);
         }
         return new SectionRowFacts
         {

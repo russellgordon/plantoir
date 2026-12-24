@@ -451,6 +451,16 @@ enum CurriculumFolderRule {
     /// See `foldersWithPages(for:)`.
     private static var recentlyRead: [String: (when: Date, holding: [String])] = [:]
 
+    /// The folders the build draws a course's coverage maps from: none while
+    /// every curriculum folder is still empty.
+    static func mappedFolders(for course: Course) -> [String] {
+        let configuration: CourseConfiguration = course.configuration
+        return mappedFolders(declared: declaredFolders(of: configuration),
+                             in: configuration.sharedFolders,
+                             withPages: foldersWithPages(for: course),
+                             withLetterFirstPages: foldersWithLetterFirstPages(for: course))
+    }
+
     /// The curriculum folders of a course, for protection and the help sheet.
     static func resolvedFolders(for course: Course) -> [String] {
         let configuration: CourseConfiguration = course.configuration

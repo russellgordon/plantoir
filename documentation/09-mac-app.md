@@ -1090,8 +1090,7 @@ the two-sections test; the address avoidance removed fails the address test;
 a reader that ignores line 6 fails 5 body cases.
 
 **What was not measured.** Two copies of Plantoir side by side (no app is
-launched on this run); Windows (it reads and writes no sixth line yet: GitHub
-#868).
+launched on this run). Windows holds one section too since GitHub #868.
 
 ## A section's Problems tab, its marker and its alert (#717)
 
@@ -1811,7 +1810,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
@@ -2284,7 +2284,9 @@ run (`CoverageTabTests` here); this section says why they are what they are.
 **When the tab is there.** `SectionTabs.shown`: Website, then Coverage, then
 Problems, and no bar when Website would be alone. Coverage is in the bar when
 the course has a curriculum folder holding an expectation page
-(`CurriculumFolderRule.resolvedFolders`, the build's own rule), or when the
+(`CurriculumFolderRule.mappedFolders`, the build's own rule; never
+`resolvedFolders`, which falls back to an EMPTY curriculum folder so that Course
+Settings can protect it, and would bring a tab with nothing to map), or when the
 section's last map names at least one map (a curriculum folder inside a
 section folder, which the course root does not show). It is there whatever the
 section's WEBSITE says about its coverage map (Russell, 2026-11-12: that
@@ -2520,7 +2522,9 @@ review's LOW).
 **Nothing pops up over the tab** (Russell, 2026-11-12). While Coverage shows,
 `SectionTabs.alertsWait` holds what could be raised: what a build found is a
 line in the band above the tabs (#991), which interrupts nothing, and a late "the preview did not appear" (`showALateRefusal`, which arrives long
-after any press) is held until the teacher leaves the tab. The refusal of the
+after any press) is held until the teacher leaves the tab, and so is the sheet
+about a folder a preview or a deploy could not open (#870,
+`showAVerbResultIfWaiting`). The refusal of the
 tab's own START is said in the tab instead, and only that: it is taken only
 while the start's own synchronous call runs (`SectionTabs.refusalIsTheTabs`,
 `ownStartRunning`), so a refusal of anybody else's press, in this window or
@@ -8747,7 +8751,13 @@ being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
 refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 `AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
-is never named; the sheet never reads the sentence. A full disk keeps the
+is never named; the sheet never reads the sentence. A page that is itself locked
+or read-only says so, and how to put it right (ruling 216,
+`aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
+system's reason (EPERM, or EACCES) and the page as it is on the disk (the
+Finder's Locked flag, or no write permission in a folder that can be written).
+A page whose permissions alone say Read only stops nothing: a Mac replaces it
+through its folder. A full disk keeps the
 assistant's words with OK, since no other program caused it, and so does any
 other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
@@ -9562,13 +9572,22 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   preview shows ("Open in Obsidian opens the page the preview shows (#518)").
 - **Delete removes the selected sidebar row.** The key runs the menu item
   `contracts/shared-rules.json` → `sidebarDeleteKey` names (Remove Course,
-  Remove Section, Delete Backup, Delete Archive) through `performMenuItem`, so
+  Remove Section, Remove Group, Delete Backup, Delete Archive) through `performMenuItem`, so
   its enablement is the menu's and it does what the menu does: since #1002 a
   course or a section goes to Archived with no question ("Removing and
   restoring ask nothing (#1002 a)"); where the item is greyed (a section of a course kept for reference,
   anything under a sheet) it beeps. REJECTED: ⌘⌫ or ⌫ as
   the menu items' key equivalent — matched before the field editor, it would
   take delete-a-word away from every text field in the window.
+- **The sidebar's keys and its − button act only on a row that is in the list**
+  (ruling 213.10, #1164): one the Filter box shows, under headings that are all
+  open (`WorkspaceModel.selectedRowIsInTheList`). A selected course outside it
+  stays open and the menus still act on it, but − is grey and Delete does
+  nothing, with Edit ▸ Delete dimmed. Course ▸ Rename there clears the Filter
+  box, since the field is in the course's row (`beginRenamingSelectedCourse`). The − button removes a selected group as
+  the menu does (213.9), and Return on one opens Rename Group… (213.8,
+  `SubjectMenuRules.returnKeyItem`). The contract is `sidebarDeleteKey`
+  (`minusButton`, `renameKey`, `rowInTheList`).
 - **Every removal is the last item of its context menu, behind a divider.**
   Course and section rows gained Remove Course / Remove Section (a reference
   course's row keeps Remove Course, which the contract allows; a reference
@@ -12353,6 +12372,26 @@ with nothing behind it on the trail. Each early `continue` in
 #245's claim refusals already wrote, so one event does not carry two formats.
 Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
 `testAFolderAlreadyThereLeavesALineOnTheTrail`.
+
+**When the disk fills, the reason says so and what to do** (#595, ruling
+217.4; `referenceCourses.importing.whenTheDiskFills`, `ReferenceImportDiskFullTests`
+on both apps): "ICS3U was not imported. The disk is full. Make some room and
+import the course again." The error is asked, never its words (`FullDisk` here,
+`ReferenceImport.TheDiskIsFull` on Windows), and three places used to lose the
+system's number before the importer could ask: the copier's own error, the claim
+of the hidden folder, and the Undo list, which answered only "could not record
+the step". The last matters most where a disk cannot share a file's space (NTFS,
+Mac OS Extended): the list keeps every file of a course it takes in, so an
+import needs room for the course TWICE, and the disk is as likely to fill then
+as during the copy. A step made of ops (`JournaledWrite.beginOps`, the import's
+own way in) whose begin fails, at its content or at its own line, now deletes
+what it stored in the same hold (`deleteUnneededContent`); the plain
+`JournaledWrite.begin`, for steps given as files, does not, and leaves it to the
+next prune. Windows has one `Begin` for both, which deletes. Before, the content
+stayed until the next step was made, holding the room the teacher had just been
+told to make.
+Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
+would have changed what every other action says.
 
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be
@@ -23632,8 +23671,10 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says "Nothing else was changed:" and what stopped it, and names none of
-  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  says the section was not rolled over, that the pages are as they were, and
+  what stopped it (`undo.wording.rolloverDidNotHappen`, ruling 217.6). It does
+  not say that a record moved, or where: a teacher can do nothing with that
+  (ruling 211.26I).
   Where each record is now goes to the activity record alone, in the words
   of `rollOverSheet.activityRecord.aRecordStillMoved`
   (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
@@ -25751,7 +25792,7 @@ Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
 - **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
-- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only (`editUndoFileLocked`, `editUndoFileReadOnly`). When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
+- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only, (`editUndoFileLocked`, `editUndoFileReadOnly`). It gives the steps too (`…WithSteps`, ruling 216) only when the file itself is, by the check Roll Over makes: a locked or read-only folder keeps the words without them. When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
 - **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.
@@ -25783,10 +25824,17 @@ which was work Plantoir could do.
   says which course to restore first (`isASectionWithoutItsCourse`). The trail
   names the copy made of the section first
   (`ActivityTrail.restoredASectionFromArchivedLine`), then says where a folder
-  archives leave out, such as `.git`, was kept. Nothing is shown for that: the
-  words for it name a backup as the cause.
-- **A folder of that name that is not a listed course** is still refused, as
-  `leftAsItWas` with the system's own reason for a name already taken.
+  archives leave out, such as `.git`, was kept, and an alert tells the teacher
+  the same (ruling 217 number 2: `sayWhatArchivedLeftOut`), with Show in Finder
+  beside OK. With no such folder nothing is shown. The words are not a
+  backup's, `leftOutKeptOne`, which name a backup as the cause. It is said
+  before the folder is read again, as for a course: that reading adds to an
+  alert that is showing, and one set after it would replace what it said.
+- **A folder of that name that is not a listed course** is refused by name
+  (ruling 217 number 3: `CourseRestorer.Problem.folderInTheWay`), with Show in
+  Finder beside OK, and leaves a `course restore left as it was` line; before,
+  the teacher read the system's own reason and no line was written. A FILE of
+  that name is another cause and keeps the system's reason.
 - **The list's prune never deletes the archive of a restore that was never
   wholly made.** When it cannot be moved back to Archived it stays in the held
   place, and the trail says so (`action met an error`, once per launch).

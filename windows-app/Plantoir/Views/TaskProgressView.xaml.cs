@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -687,7 +686,7 @@ public sealed partial class TaskProgressView : UserControl
                     {
                         Title = req.Title,
                         Content = panel,
-                        PrimaryButtonText = "Save and Continue",
+                        PrimaryButtonText = "Continue",
                         CloseButtonText = "Cancel",
                         DefaultButton = ContentDialogButton.Primary,
                         XamlRoot = XamlRoot,

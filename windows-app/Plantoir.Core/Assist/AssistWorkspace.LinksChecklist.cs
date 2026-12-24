@@ -286,7 +286,7 @@ public sealed partial class AssistWorkspace
         // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
         // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
         // Publish, named and recorded as the Section menu's, never an assistant chat's.
-        try { MenuBackup(course, section, SubjectMenuLayout.Menu.Section); }
+        try { MenuCopy(course, section, SubjectMenuLayout.Menu.Section); }
         catch (AssistRefusal) { throw; }
         catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
@@ -299,7 +299,7 @@ public sealed partial class AssistWorkspace
             // (the mac's catch around planning, AssistToolRefusal.unreadablePage).
             throw RefusalForAPressThatStopped(error, sheet, planning: true);
         }
-        try { MakeTheUndoStep(step); }
+        try { MakeTheUndoStep(step, tryingAgain: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw RefusalForAPressThatStopped(error, sheet, planning: false);
@@ -343,7 +343,9 @@ public sealed partial class AssistWorkspace
             if (refusal.Kind == UndoRefusalKind.CannotTellNow && UndoCurrent.Read(full) is UndoCurrent.CannotReadNow)
                 return new AssistRefusal(UnreadablePage(course.Code));
         }
-        return new AssistRefusal(NothingWasChanged(error));
+        // Every page put back: the page in the way, with Try Again (#1068).
+        var ticked = new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked(SaveThatStopped.PagesYouTicked, true));
+        return RefusalForASaveThatStopped(error, ticked, LinksChecklistWording.PagesYouTicked, course, sheet.Section);
     }
 
     /// <summary>The page at <paramref name="fullPath"/> as the sheet names it, or null when it is not one of the course's pages (the answered record, the kept record).</summary>
@@ -753,13 +755,19 @@ public sealed partial class AssistWorkspace
     /// key <c>dismissHiddenPagesLine</c>, made by the sheet (ruling 152). The
     /// mac's <c>LinksChecklistPublisher.dismiss</c>.
     /// </summary>
-    /// <returns>False when there was nothing to answer or the record could not be written: the line stays.</returns>
+    /// <returns>False when there was nothing to answer or the record could not be read or written: the line stays.</returns>
     public bool DismissTheHiddenPagesLine(string courseCode, int sectionNumber)
     {
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
         if (LinksChecklistShowing.Offer(course, section) is not { } offer) return false;
-        var (_, leftUnticked) = LinksChecklist.ReadAnswered(course.DirectoryPath, section);
+        // The one read of the answer that may wait on the interface thread: the
+        // teacher pressed Dismiss, and what is written next depends on what is
+        // read here. It waits only while another program holds the file, and
+        // for HeldFiles' bound at most, about 0.75 s.
+        var (_, leftUnticked) = LinksChecklist.ReadAnswered(course.DirectoryPath, section, waits: true, out bool couldNotBeRead);
+        // Written back below: the pages left unticked before must not be lost (#1037).
+        if (couldNotBeRead) return false;
         var unticked = offer.Rows.Where(r => !r.Ticked || leftUnticked.Contains(LinksChecklist.Key(r.Place))).Select(r => r.Place).ToList();
         bool remembered = LinksChecklist.RecordTheAnswer(NewUndoStep(LinksChecklist.DismissedActionKey, course.Code, section, madeBy: "sheet"),
                                                          course.DirectoryPath, section, offer.Rows.Select(r => r.Place), unticked, DateTime.UtcNow);

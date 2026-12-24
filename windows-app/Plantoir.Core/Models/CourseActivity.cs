@@ -184,12 +184,12 @@ public static partial class CourseActivity
 
     /// <summary>
     /// Whether ANOTHER program is deploying the course: its live publish
-    /// lease (#1152). It counts for every section, whichever its lease names:
-    /// a preview of any of them would be refused, until #868
-    /// (<c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// lease (#1152), or a section of it: a lease that names no section holds
+    /// every one (<c>previewWhileItsSectionDeploys.layers.button</c>).
     /// </summary>
-    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
-        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+    /// <param name="sectionNumber">Only a deploy that holds this section (#868); null for one of any section.</param>
+    public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode, int? sectionNumber = null) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing, sectionNumber);
 
     /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the
@@ -197,7 +197,7 @@ public static partial class CourseActivity
     /// <c>shared-rules.json → previewWhileItsSectionDeploys</c>, layer
     /// <c>window</c>). The SECTION, not the course: section 1 may still be
     /// previewed while section 2 deploys from the same app. Another program's
-    /// deploy is the work leases' to refuse, course-wide.
+    /// deploy is the work leases' to refuse.
     /// </summary>
     public static bool IsPublishingSection(string folderPath, string courseCode, int sectionNumber)
     {
@@ -210,13 +210,12 @@ public static partial class CourseActivity
     /// Whether a deploy stands in the way of THIS section's preview, so that
     /// Rebuild Preview waits (<c>subjectMenus.situationKeys.sectionDeploying</c>,
     /// ruling 209.19): this app deploying the section itself, or another
-    /// program deploying the course, whichever section, because a build here
-    /// would be declined for the whole course until #868. The question the
+    /// program whose lease holds this section (#868). The question the
     /// section's Preview button is greyed by.
     /// </summary>
     public static bool SectionIsBeingDeployed(string folderPath, string courseCode, int sectionNumber) =>
         IsPublishingSection(folderPath, courseCode, sectionNumber)
-        || IsBeingDeployedElsewhere(folderPath, courseCode);
+        || IsBeingDeployedElsewhere(folderPath, courseCode, sectionNumber);
 
     /// <summary>
     /// True when an assistant is working on this course in another process.
@@ -234,8 +233,9 @@ public static partial class CourseActivity
     /// while asking the assistant to change it is the intended way to use both,
     /// and only the few seconds of an actual build are exclusive.
     /// </summary>
-    public static bool IsBuildingElsewhere(string folderPath, string courseCode) =>
-        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Building);
+    /// <param name="sectionNumber">Only a build that holds this section (#868); null for one of any section.</param>
+    public static bool IsBuildingElsewhere(string folderPath, string courseCode, int? sectionNumber = null) =>
+        Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Building, sectionNumber);
 
     /// <summary>
     /// The reason under an item greyed while this course deploys (the mac's

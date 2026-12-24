@@ -790,7 +790,7 @@ final class SectionVerbsEndingTests: XCTestCase {
         let (made, verbs) = try makeVerbs()
         try layOutAPublishThatStopsAfterAWrite(in: made)
         let outcome: AssistToolOutcome = await publish(["section1/All Classes/Unit 1, Day 1"], with: verbs)
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertEqual(outcome.detail, "Unit 1, Day 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day 1.")
         let notes: String = try String(
             contentsOf: made.course.directoryURL.appendingPathComponent("Concepts/Notes.md"), encoding: .utf8
         )
@@ -816,7 +816,7 @@ final class SectionVerbsEndingTests: XCTestCase {
             SectionVerbs.call("publish_pages", ["course": "ICS3U", "section": 1, "pages": "Unit 1"]),
             item: .publishPages, courseCode: "ICS3U", sectionNumber: 1
         )
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Unit 1 was not published. Nothing was changed. Could not be saved: "), outcome.detail)
         XCTAssertFalse(
             outcome.detail.hasPrefix(AssistWording.publishStoppedPartWay(what: "Unit 1", problem: "")), outcome.detail
         )
@@ -860,8 +860,9 @@ final class SectionVerbsEndingTests: XCTestCase {
             contentsOf: AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course), encoding: .utf8
         )
         XCTAssertTrue(classText.contains("2020-01-15"), "the class was re-dated part way: \(classText)")
-        XCTAssertTrue(outcome.summary.hasPrefix("Nothing was changed: "), outcome.summary)
-        XCTAssertTrue(outcome.summary.contains("Notes.md"), "the page in the way is not named: \(outcome.summary)")
+        XCTAssertEqual(
+            outcome.summary, "The classes were not re-dated. Nothing was changed. Could not be saved: Notes."
+        )
         XCTAssertTrue(
             lastMenuLine().hasSuffix(SectionVerbs.ranLine(.reDateClasses, ending: "changed nothing", counts: "", noun: .class)),
             lastMenuLine()
@@ -877,7 +878,7 @@ final class SectionVerbsEndingTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         lockedFolder = folder
         let outcome: AssistToolOutcome = await publish(["section1/All Classes/Unit 1, Day 1"], with: verbs)
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertEqual(outcome.detail, "Unit 1, Day 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day 1.")
         XCTAssertTrue(
             lastMenuLine().hasSuffix(SectionVerbs.ranLine(.publishPages, ending: "changed nothing", counts: "", noun: .class)),
             lastMenuLine()

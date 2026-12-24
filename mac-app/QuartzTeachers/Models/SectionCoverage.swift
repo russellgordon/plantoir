@@ -172,6 +172,9 @@ final class SectionCoverage {
         let token: UUID = UUID()
         updated.refresh = .starting
         updated.refreshToken = token
+        // Set at the press, so a press abandoned before its start knows the
+        // map it left behind: that map read again is not a later build's.
+        updated.refreshFrom = updated.reading?.record?.buildId
         updated.refreshOwner = owner
         updated.refreshCourse = course.code
         updated.refreshSection = sectionNumber
@@ -325,7 +328,9 @@ final class SectionCoverage {
         )
         var updated: Entry = entry(sectionKey)
         updated.reading = reading
-        updated.hasCurriculum = !CurriculumFolderRule.resolvedFolders(for: course).isEmpty
+        // The folders the build maps, never `resolvedFolders`: that one falls
+        // back to an empty curriculum folder, which has nothing to map.
+        updated.hasCurriculum = !CurriculumFolderRule.mappedFolders(for: course).isEmpty
         // This section's map only: a sibling built elsewhere writes its own
         // (#835).
         updated.elsewhere = WorkLeaseRegistry.anotherProgramIsBuilding(

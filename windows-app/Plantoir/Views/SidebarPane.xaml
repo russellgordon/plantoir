@@ -154,8 +154,8 @@
             </Button>
             <Button x:Name="RemoveButton" Grid.Column="1" MinWidth="30" MinHeight="28" Padding="0"
                     Background="Transparent" BorderThickness="0" Click="Remove_Click" IsEnabled="False"
-                    ToolTipService.ToolTip="Remove the selected course or section"
-                    AutomationProperties.Name="Remove the selected course or section"
+                    ToolTipService.ToolTip="Remove the selected course, section, or group"
+                    AutomationProperties.Name="Remove the selected course, section, or group"
                     AutomationProperties.AutomationId="removeSelectedButton">
                 <FontIcon Glyph="&#xE738;" FontSize="14" />
             </Button>

@@ -148,6 +148,12 @@ internal sealed class UndoSeams
     /// <summary>Called by <c>Perform(UndoOpsDraft)</c> once its ops are vetted and before its begin hold (a test prunes a blob there: W2b's review, LOW 5).</summary>
     internal Action? BeforeTheBegin { get; init; }
 
+    /// <summary>Called inside the begin's hold once the step's content is kept and before its line is written: a test throws there what a full disk would (#595).</summary>
+    internal Action? OnceTheContentIsKept { get; init; }
+
+    /// <summary>Called as a step's begin line is about to be written, its number taken: a test throws there what a disk full at that line would (#595).</summary>
+    internal Action? AsTheBeginIsWritten { get; init; }
+
     /// <summary>Called with each folder a move's last look left out, just before the tidy after every swap removes it if empty (U4b2-10; #899 W8-4): a test sees that a refused swap tidies none.</summary>
     internal Action<string>? RemovingAFolderLeftOut { get; init; }
 
@@ -1092,9 +1098,9 @@ internal static class UndoSwap
     /// 2026-11-26; the mac's <c>visibleName(for:number:isAPage:)</c>). The one
     /// naming function for both. It is a REAL item beside its place: nothing
     /// of the teacher's stays hidden (Russell's ruling of 2026-11-19, the
-    /// first review of W6's LOW 4). A FOLDER kept so is part of the course, so
-    /// a build includes it; a FILE kept so is never put on a website (#1068,
-    /// ruling 211.11, <c>keptByUndoOffTheWebsite</c>).
+    /// first review of W6's LOW 4). Neither a file nor a folder kept so is ever
+    /// put on a website (#1068, rulings 211.11 and 218.1,
+    /// <c>keptByUndoOffTheWebsite</c>).
     /// </summary>
     internal static string VisibleName(string place, int number, bool isAPage = false)
     {
@@ -1376,6 +1382,15 @@ internal static class UndoSwap
         }
         return UndoRefusalKind.FileIsInUse;
     }
+
+    /// <summary>
+    /// Whether a write was refused because the file itself, at
+    /// <paramref name="fullPath"/>, has the Read-only attribute (ruling 216):
+    /// never a file in use, a full disk, a folder that takes no new file or
+    /// access denied by permissions, which clearing the checkbox cannot cure.
+    /// </summary>
+    internal static bool IsRefusedForBeingReadOnly(UndoRefusal refusal, string fullPath) =>
+        refusal is { Kind: UndoRefusalKind.CouldNotWrite, DiskIsFull: false, EveryKeptNameTaken: false } && IsReadOnly(fullPath);
 
     private static bool IsReadOnly(string path)
     {

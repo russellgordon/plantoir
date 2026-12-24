@@ -62,6 +62,7 @@ public static class ReferenceImport
         ["stopped"] = "Stopped. The courses already imported are in the sidebar; the one in progress was not kept.",
         ["alreadyBeingImported"] = "It is already being imported in another window, or in another copy of Plantoir.",
         ["leftoverInTheWay"] = "Something left behind by an earlier attempt that did not finish could not be cleared away.",
+        ["diskIsFull"] = "The disk is full. Make some room and import the course again.",
         ["alsoTickedForThatYear"] = "{folder} is also ticked for that school year, and one {course} is kept for each year. Choose Other or a different school year for one of them.",
         ["addOnsAreLeftBehind"] = "Obsidian add-ons and their settings are not brought across, so nothing in them can put these pages online.",
     };
@@ -124,6 +125,7 @@ public static class ReferenceImport
     public static string Stopped => Wording["stopped"];
     public static string AlreadyBeingImported => Wording["alreadyBeingImported"];
     public static string LeftoverInTheWay => Wording["leftoverInTheWay"];
+    public static string DiskIsFull => Wording["diskIsFull"];
     public static string AlsoTickedForThatYear(string folder, string course) => Say("alsoTickedForThatYear", ("folder", folder), ("course", course));
     public static string AddOnsAreLeftBehind => Wording["addOnsAreLeftBehind"];
 
@@ -371,7 +373,7 @@ public static class ReferenceImport
                 continue;
             }
             var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, AlreadyBeingImported);
-            if (claim.Outcome != ReferenceStaging.Outcome.Claimed) { outcomes.Add(NotImported(claim.Reason ?? "")); continue; }
+            if (claim.Outcome != ReferenceStaging.Outcome.Claimed) { outcomes.Add(NotImported(claim.DiskIsFull ? DiskIsFull : claim.Reason ?? "")); continue; }
 
             string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
             try
@@ -397,8 +399,7 @@ public static class ReferenceImport
             catch (Exception failure)
             {
                 ReferenceStaging.Remove(staging);
-                outcomes.Add(NotImported(failure is ReferenceCopier.NotMade or ReferenceReplacer.NotReplaced ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message),
-                    (failure as ReferenceReplacer.NotReplaced)?.ForTheTrail));
+                outcomes.Add(NotImported(WhyNotImported(failure), (failure as ReferenceReplacer.NotReplaced)?.ForTheTrail));
             }
             finally
             {
@@ -407,6 +408,39 @@ public static class ReferenceImport
         }
         return outcomes;
     }
+
+    // ---- When the disk fills: importing.whenTheDiskFills (ruling 217.4, #595) ------
+
+    /// <summary>
+    /// Why a course whose import failed part of the way was not imported, as
+    /// the summary says it: a full disk in the ruled words, which say what to
+    /// do and stand on their own, and every other failure in its own. What the
+    /// replacer refused, once the new course was made, has its own sentence.
+    /// </summary>
+    internal static string WhyNotImported(Exception failure)
+    {
+        if (failure is ReferenceReplacer.NotReplaced) return failure.Message;
+        if (TheDiskIsFull(failure)) return DiskIsFull;
+        return failure is ReferenceCopier.NotMade ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message);
+    }
+
+    /// <summary>
+    /// Whether a full disk is why, asked of the error and every inner one by
+    /// its code, never its words, and of the step that takes the course in: a
+    /// refusal for want of room, or a list with no room for the files it keeps.
+    /// </summary>
+    internal static bool TheDiskIsFull(Exception failure)
+    {
+        for (Exception? each = failure; each is not null; each = each.InnerException)
+        {
+            if (each is UndoStepRefusedException refused && (refused.TheListHadNoRoom || refused.Refusal.DiskIsFull)) return true;
+            if ((each.HResult & 0xFFFF0000) == 0x80070000 && IsAFullDisk(each.HResult & 0xFFFF)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Win32's three codes for it: <c>ERROR_DISK_FULL</c>, <c>ERROR_HANDLE_DISK_FULL</c>, and <c>ERROR_DISK_QUOTA_EXCEEDED</c>, this account's share of the disk being full.</summary>
+    internal static bool IsAFullDisk(int win32) => win32 is 112 or 39 or 1295;
 
     /// <summary>
     /// The order, per course: copy into staging (by stream, never writing the

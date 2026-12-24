@@ -786,7 +786,11 @@ final class EditUndoCommandsModel {
             if let reason = EditUndoWording.reason(of: outcome) {
                 EditUndoCommandsModel.noteTheRefusal(judged, reason: reason, clearedTheList: EditUndoWording.clearedTheList(outcome))
             }
-            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged)
+            var workingFolder: URL? = nil
+            if let folderPath = judgedFolderPath ?? judged.workingFolderPath {
+                workingFolder = URL(fileURLWithPath: folderPath, isDirectory: true)
+            }
+            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged, workingFolder: workingFolder)
         }
         if moved && movedSeq != judged.seq {
             // The course shown is the moved step's (u7-14c): a step other
@@ -1303,6 +1307,17 @@ nonisolated enum EditUndoWording {
         )
     }
 
+    /// `editUndoFileLockedWithSteps` or its Redo: the file itself is locked,
+    /// so its own Get Info unlocks it (ruling 216).
+    static func fileLockedWithStepsParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: fileLockedParts(direction, action: action).title,
+            message: "To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. "
+                + "Then choose Edit > \(item) again."
+        )
+    }
+
     /// The same as one sentence.
     static func fileLocked(_ direction: UndoDirection, action: String) -> String {
         return fileLockedParts(direction, action: action).sentence
@@ -1315,6 +1330,18 @@ nonisolated enum EditUndoWording {
         return EditUndoMessage(
             title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is read-only.",
             message: "Change its permissions in the Finder, then choose Edit > \(item) again."
+        )
+    }
+
+    /// `editUndoFileReadOnlyWithSteps` or its Redo: the file itself is
+    /// read-only, in a folder that is not (ruling 216).
+    static func fileReadOnlyWithStepsParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: fileReadOnlyParts(direction, action: action).title,
+            message: "To change that, select it in the Finder, choose File ▸ Get Info, "
+                + "and under Sharing & Permissions set your own name to Read & Write. "
+                + "Then choose Edit > \(item) again."
         )
     }
 
@@ -1335,8 +1362,11 @@ nonisolated enum EditUndoWording {
     /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
     /// write not told why or a read not possible now still says nothing
     /// there, as `testASettingsChangeSaysNothing` holds.
+    /// The steps are given only when the file itself, in `workingFolder`,
+    /// is what is locked or read-only (ruling 216); a folder or a disk that
+    /// is keeps the words without them.
     static func wordsForAFileNotTheTeachers(
-        _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false
+        _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false, workingFolder: URL?
     ) -> EditUndoMessage? {
         switch refusal {
         case .fileIsInUse:
@@ -1348,9 +1378,19 @@ nonisolated enum EditUndoWording {
                 return nil
             }
             return couldNotTellWhyParts(direction, action: action)
-        case .couldNotWrite(_, let diskIsFull, let problem):
+        case .couldNotWrite(let path, let diskIsFull, let problem):
             if diskIsFull {
                 return nil
+            }
+            if let workingFolder {
+                switch refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)) {
+                case .locked:
+                    return fileLockedWithStepsParts(direction, action: action)
+                case .readOnly:
+                    return fileReadOnlyWithStepsParts(direction, action: action)
+                case .notTold:
+                    break
+                }
             }
             switch problem {
             case .locked:
@@ -1437,7 +1477,8 @@ nonisolated enum EditUndoWording {
     static func couldNotGoAhead(
         _ refusal: UndoRefusal,
         _ direction: UndoDirection,
-        action: String
+        action: String,
+        workingFolder: URL?
     ) -> EditUndoMessage? {
         var path: String = ""
         switch refusal {
@@ -1462,7 +1503,7 @@ nonisolated enum EditUndoWording {
             return settingsCouldNotBeChangedParts(direction, action: action)
         }
         if !isTheTeachersOwn(path) {
-            return wordsForAFileNotTheTeachers(refusal, direction, action: action)
+            return wordsForAFileNotTheTeachers(refusal, direction, action: action, workingFolder: workingFolder)
         }
         return couldNotBeChangedParts(direction, action: action, page: pageName(path))
     }
@@ -1528,8 +1569,9 @@ nonisolated enum EditUndoWording {
     /// The sentence said for an outcome that did not move, or nil where
     /// none is ruled: not available and nothing to undo (ruling 10), the
     /// other refusals, a plain item, a busy course not known (parked).
+    /// `workingFolder` is where a file refused is looked at; nil looks at none.
     static func whatToSay(
-        _ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer
+        _ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer, workingFolder: URL? = nil
     ) -> EditUndoMessage? {
         switch websiteWords(outcome, direction) {
         case .notAWebsite:
@@ -1547,12 +1589,12 @@ nonisolated enum EditUndoWording {
             guard case .refused(let refusal, _) = outcome else {
                 return nil
             }
-            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true)
+            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true, workingFolder: workingFolder)
         }
         switch outcome {
         case .refused(let refusal, let clearedTheList):
             guard case .changedSince(let firstPath, _) = refusal else {
-                return couldNotGoAhead(refusal, direction, action: action)
+                return couldNotGoAhead(refusal, direction, action: action, workingFolder: workingFolder)
             }
             let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {

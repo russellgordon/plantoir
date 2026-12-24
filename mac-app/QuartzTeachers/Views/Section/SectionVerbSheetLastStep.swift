@@ -34,6 +34,7 @@ extension SectionVerbSheetModel {
         reDateTable = outcome.reDateTable
         otherChanges = outcome.otherChanges
         rollOverStoppedAt = nil
+        saveStopped = nil
         // A new plan opens with its already-right pages folded (#622).
         showsAlreadyRight = false
         stage = .planned
@@ -44,6 +45,7 @@ extension SectionVerbSheetModel {
     func hasShown(_ outcome: AssistToolOutcome) -> Bool {
         return outcome.isPlan
             && outcome.forTheCard == body
+            && outcome.planTable == planTable
             && outcome.reDateTable == reDateTable
             && outcome.otherChanges == otherChanges
     }
@@ -71,7 +73,8 @@ extension SectionVerbSheetModel {
         // On the sheet that offers Try Again, the plan is kept to compare
         // the next one with (`hasShown`).
         rollOverStoppedAt = kind == .rollOver ? outcome.rollOverStoppedAt : nil
-        if rollOverStoppedAt == nil {
+        saveStopped = rollOverStoppedAt == nil ? outcome.saveStopped : nil
+        if rollOverStoppedAt == nil && saveStopped == nil {
             body = outcome.summary
         }
         stage = .finished
@@ -164,12 +167,12 @@ extension SectionVerbSheet {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
-            Text(stop.sentence(noun: model.noun) + " " + stop.likelyCause)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetStoppedAt")
-            Text(AssistWording.rollOverWaitAndTryAgain)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetStoppedNext")
+            let paragraphs: [String] = stop.paragraphs(noun: model.noun)
+            ForEach(0..<paragraphs.count, id: \.self) { (position: Int) in
+                Text(paragraphs[position])
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(position == 0 ? "sectionVerbSheetStoppedAt" : "sectionVerbSheetStoppedNext")
+            }
         }
     }
 
@@ -208,8 +211,8 @@ extension ReDateTable.LastColumn {
 
     // MARK: - Computed properties
 
-    /// What changes is never narrower than "new, and unpublished until you
-    /// write it", which every Make Room plan has (231 points; #1151).
+    /// What changes is never narrower than "new, and hidden until you
+    /// publish it", which every Make Room plan has (#1151).
     var widths: Widths {
         switch self {
         case .why:

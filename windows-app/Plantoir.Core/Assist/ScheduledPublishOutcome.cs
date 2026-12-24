@@ -334,10 +334,10 @@ public static class ScheduledPublishOutcome
         File.WriteAllText(assembling, text);
         // Before the move, so the record is never seen with another date.
         if (moment is { } kept) File.SetLastWriteTimeUtc(assembling, kept);
-        try { File.Move(assembling, path, overwrite: true); }
+        try { HeldFiles.Replace(assembling, path, () => File.Move(assembling, path, overwrite: true)); }
         catch
         {
-            // A move refused: write it in place rather than lose it.
+            // Still refused past the bound: write it in place rather than lose it.
             File.Copy(assembling, path, overwrite: true);
             try { File.Delete(assembling); } catch { }
         }

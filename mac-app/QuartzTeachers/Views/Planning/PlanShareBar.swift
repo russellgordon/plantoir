@@ -197,8 +197,10 @@ struct PlanShareBar: View {
                 addressRow(marker)
             }
             PlanShareNoticeView(
+                // The tab says the same for every cause.
                 notice: PlanSharing.notPutBackNotice(
-                    askedForProtection: befores[year]?.askedForProtection ?? false, inTheSheet: false
+                    askedForProtection: befores[year]?.askedForProtection ?? false, inTheSheet: false,
+                    cause: .cloudflare
                 ),
                 isBusy: isBusy,
                 tryAgain: {

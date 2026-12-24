@@ -242,6 +242,32 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         Assert.Equal(0, LinksChecklistShowing.BandCount(new Plantoir.Core.Models.Course(Course, CourseDirectory, CourseConfiguration.Load(Path.Combine(CourseDirectory, "course_config.json"))), 1));
     }
 
+    /// <summary>
+    /// #1037: Dismiss writes back the pages left unticked before, so an answer
+    /// another program holds is waited for, and past the bound the line stays
+    /// and the answer is as it was, never written over as if there were none.
+    /// </summary>
+    [Fact]
+    public void DismissWaitsForAHeldAnswerAndNeverWritesOverOneItCouldNotRead()
+    {
+        AssistWorkspace workspace = Open();
+        WriteTheOffer();
+        string ticked = LinksChecklist.Key(_case["offer"]!.AsArray().First(r => r!["ticked"]!.GetValue<bool>())!["place"]!.ToString());
+        Directory.CreateDirectory(Path.GetDirectoryName(Answered)!);
+        File.WriteAllText(Answered, new JsonObject { ["version"] = 1, ["offered"] = new JsonArray(ticked), ["leftUnticked"] = new JsonArray(ticked) }.ToJsonString());
+        byte[] before = File.ReadAllBytes(Answered);
+
+        using (new FileStream(Answered, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            Assert.False(workspace.DismissTheHiddenPagesLine(Course, 1));
+        Assert.Equal(before, File.ReadAllBytes(Answered));
+
+        using (var holder = new FileStream(Answered, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => holder.Dispose()))
+            Assert.True(workspace.DismissTheHiddenPagesLine(Course, 1));
+        Assert.True(LinksChecklist.ReadAnswered(CourseDirectory, 1).LeftUnticked.Contains(ticked), "a page left unticked before came back ticked");
+    }
+
     /// <summary>The offer as the build leaves it, from the contract's case.</summary>
     private void WriteTheOffer()
     {
@@ -259,7 +285,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         var refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        Assert.StartsWith("Nothing was changed: ", refusal.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", refusal.Message, StringComparison.Ordinal);
         AssertNoPageChanged();
         Assert.False(File.Exists(Answered));
         Assert.False(File.Exists(Kept));
@@ -370,7 +396,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         var cannotTell = new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CannotTellNow, worksheet), "could not be read just now");
 
         Assert.Equal(unreadable, workspace.RefusalForAPressThatStopped(new IOException("held"), sheet, planning: true).Message);
-        Assert.StartsWith("Nothing was changed: ", workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message, StringComparison.Ordinal);
+        Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message, StringComparison.Ordinal);
         using (new FileStream(_pages["Worksheet"], FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Equal(unreadable, workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message);
     }
@@ -429,6 +455,6 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         Assert.DoesNotMatch(@"[^\w.]Save\(", press);
         Assert.DoesNotContain("LaterClassesKept.Keep(", press, StringComparison.Ordinal);
-        Assert.Contains("catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }", dialog, StringComparison.Ordinal);
+        Assert.Contains("catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }", dialog, StringComparison.Ordinal);
     }
 }

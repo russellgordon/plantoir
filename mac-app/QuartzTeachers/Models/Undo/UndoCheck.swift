@@ -1908,7 +1908,8 @@ nonisolated enum UndoSwap {
         }
         if !wentIn {
             if let originalURL = originals[index] {
-                try? FileManager.default.removeItem(at: originalURL)
+                // A locked page's original is a copy that is locked too.
+                _ = UndoSwap.removeStaged(originalURL)
                 originals[index] = nil
             }
             return UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: failure)

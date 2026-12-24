@@ -49,6 +49,8 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     [InlineData("editRedoPageInUseByAnotherProgram", EditUndoWording.RedoPageInUseByAnotherProgram)]
     [InlineData("editUndoFileReadOnlyOnWindows", EditUndoWording.UndoFileReadOnly)]
     [InlineData("editRedoFileReadOnlyOnWindows", EditUndoWording.RedoFileReadOnly)]
+    [InlineData("editUndoFileReadOnlyWithStepsOnWindows", EditUndoWording.UndoFileReadOnlyWithSteps)]
+    [InlineData("editRedoFileReadOnlyWithStepsOnWindows", EditUndoWording.RedoFileReadOnlyWithSteps)]
     [InlineData("editUndoCouldNotTellWhy", EditUndoWording.UndoCouldNotTellWhy)]
     [InlineData("editRedoCouldNotTellWhy", EditUndoWording.RedoCouldNotTellWhy)]
     public void TheSentencesAreTheContracts(string key, string here)
@@ -127,6 +129,39 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         UndoOutcome everyName = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CouldNotWrite, "courses/TST1O/course_config.json") { EveryKeptNameTaken = true });
         Assert.Equal(UndoFallback, Whole(EditUndoWording.WhatToSay(everyName, true, Judged(true))));
         Assert.Equal("courses/TST1O/course_config.json is in use by another program", EditUndoWording.Reason(denied));
+    }
+
+    /// <summary>
+    /// Ruling 216: the steps are given only when the file itself, a real one,
+    /// has the Read-only attribute and that is what refused the write. MUST
+    /// FAIL with the refusal alone deciding, or with the steps never given.
+    /// </summary>
+    [Fact]
+    public void TheStepsAreOnlyForAFileThatIsItselfReadOnly()
+    {
+        const string path = "courses/TST1O/course_config.json";
+        string root = Directory.CreateTempSubdirectory("plantoir-steps").FullName;
+        string file = Path.Combine(root, "courses", "TST1O", "course_config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{}");
+        UndoOutcome notWritten = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CouldNotWrite, path));
+        UndoOutcome denied = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { AccessDenied = true });
+        string Said(UndoOutcome outcome, bool backward) =>
+            Whole(EditUndoWording.WhatToSay(outcome, backward, Judged(backward), FileHolders.NoneOrCannotTell, root));
+        string Words(string key) => UndoWording[key]!.GetValue<string>().Replace("{action}", "Publish Pages");
+        try
+        {
+            Assert.Equal(Words("editUndoFileReadOnlyOnWindows"), Said(notWritten, true));
+            Assert.Equal(Words("editUndoFileReadOnlyOnWindows"), Said(denied, true));
+            File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+            Assert.Equal(Words("editUndoFileReadOnlyWithStepsOnWindows"), Said(notWritten, true));
+            Assert.Equal(Words("editRedoFileReadOnlyWithStepsOnWindows"), Said(notWritten, false));
+        }
+        finally
+        {
+            File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>Round 39 number 1: a failure not shown in use and not access denied (a path gone, a device not ready) says the plain fallback.</summary>

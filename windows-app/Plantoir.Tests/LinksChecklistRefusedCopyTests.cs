@@ -130,6 +130,31 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.Empty(ZipsOfTheCourse());
     }
 
+    /// <summary>Try Again after a page that could not be saved uses the copy the stopped press saved (#1068).</summary>
+    [Fact]
+    public void TryAgainSavesNoSecondCopy()
+    {
+        AssistWorkspace workspace = Open(new UndoHistory());
+        LinksChecklistSheet sheet = Sheet(workspace);
+        var held = new List<FileStream>();
+        try
+        {
+            foreach (string page in _pages.Values) held.Add(new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.Read));
+            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+            Assert.NotNull(refusal.SaveStopped);
+        }
+        finally
+        {
+            foreach (FileStream page in held) page.Dispose();
+        }
+        Assert.Single(ZipsOfTheCourse());
+
+        workspace.IsTryingAgain = true;
+        workspace.PublishAndRemember(sheet);
+
+        Assert.Single(ZipsOfTheCourse());
+    }
+
     /// <summary>
     /// Test 3 (red on the base): a failure that is not the store's own says the store's plain
     /// sentence, and its words appear nowhere. The store turns every error inside its copy into
@@ -220,7 +245,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(tryAt >= 0, "no try before the checklist's Publish");
         string between = code.Substring(tryAt, publish - tryAt);
         Assert.DoesNotContain("}", between, StringComparison.Ordinal);
-        string catchLine = "catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }";
+        string catchLine = "catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }";
         int caught = code.IndexOf(catchLine, publish, StringComparison.Ordinal);
         Assert.True(caught > publish, "no catch of the refusal after the checklist's Publish");
         string afterPublish = code.Substring(publish, caught - publish);

@@ -402,10 +402,13 @@ extension SectionDetailView {
             refusalHeldOnCoverage = nil
             if case .refusal(let title, let sentence) = held {
                 showPreviewRefusal(title: title, sentence: sentence)
+                // The folder sheet follows when that alert goes
+                // (`afterThePreviewAlert`).
                 return
             }
         }
         showAnythingWaiting()
+        showAVerbResultIfWaiting()
     }
 
     /// "The preview did not appear", which arrives long after any press:

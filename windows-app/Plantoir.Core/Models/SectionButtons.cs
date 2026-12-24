@@ -57,10 +57,15 @@ public static class SectionButtons
     /// <summary>
     /// Why Deploy is greyed while another program holds the course (#828):
     /// <c>shared-rules.json</c> → <c>returningToASectionMidDeploy.heldElsewhere.help</c>.
-    /// The whole course: what a lease declines on Windows is the whole course until #868.
     /// </summary>
     public static string DeployIsHeldElsewhere(string courseCode) =>
         $"{courseCode} is being previewed or deployed somewhere else on this computer, "
+        + "by an assistant working from another app, another copy of Plantoir, or a scheduled deploy that is running now. "
+        + "Deploy will be available again once that preview is stopped or that deploy has finished.";
+
+    /// <summary>The same when the other program holds this section and no other work is in the way: <c>heldElsewhere.helpForASection</c> (#868).</summary>
+    public static string DeployIsHeldElsewhere(string courseCode, int section) =>
+        $"{courseCode} Section {section} is being previewed or deployed somewhere else on this computer, "
         + "by an assistant working from another app, another copy of Plantoir, or a scheduled deploy that is running now. "
         + "Deploy will be available again once that preview is stopped or that deploy has finished.";
 
@@ -79,11 +84,13 @@ public static class SectionButtons
     /// assistant is none of the programs the contract's sentence names, so its
     /// work keeps the sentence Preview gives.
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true, DeployAccountNeed? accountNeed = null)
+    /// <param name="section">The section whose Deploy it is, said when only it is held.</param>
+    public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true, DeployAccountNeed? accountNeed = null, int? section = null)
     {
         string? held = heldElsewhere switch
         {
-            DeployHold.AnotherProgram => DeployIsHeldElsewhere(courseCode),
+            DeployHold.AnotherProgramOnThisSection when section is int number => DeployIsHeldElsewhere(courseCode, number),
+            DeployHold.AnotherProgram or DeployHold.AnotherProgramOnThisSection => DeployIsHeldElsewhere(courseCode),
             DeployHold.ThisAppsAssistant => BuildingElsewhere(courseCode),
             _ => null,
         };

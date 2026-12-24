@@ -161,13 +161,13 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// Whether a preview's end is "Closed for a deploy" rather than a failure.
     /// ALL of: it ended non-zero and not by the teacher; it had been SERVING;
     /// its output shows the server ended the way the stop ends it; and another
-    /// program holds a build lease on the course. PURE.
+    /// program holds a build lease on the section. PURE.
     /// </summary>
     /// <remarks>
-    /// The residual, as the mac records it: a lease names the course, not the
-    /// section, so a coinciding deploy of ANOTHER section could mask this
-    /// section's own serving failure of exactly that shape. Accepted; the
-    /// output stays one click away.
+    /// The residual: a lease that names no section holds every one, so
+    /// coinciding work on the whole course could mask this section's own
+    /// serving failure of exactly that shape. Accepted; the output stays one
+    /// click away.
     /// </remarks>
     public static bool EndIsAClosingForADeploy(int exitCode, bool wasStoppedByUser, bool wasCancelled,
                                                bool hasBeenServing, string output, bool anotherProgramIsBuilding) =>

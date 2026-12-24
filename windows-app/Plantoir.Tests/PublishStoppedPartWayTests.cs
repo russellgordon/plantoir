@@ -138,10 +138,10 @@ public class PublishStoppedPartWayTests : IDisposable
                                                     new[] { "Unit 1" }, preview: false)).Summary();
             string byDate = (await tools.PublishClassOn("ICS3U", 1, "2026-09-08", progress, default, preview: false)).Summary();
 
-            foreach (string said in new[] { named, unit, byDate })
-            {
-                Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", said);
-            }
+            const string because = " Nothing was changed. Could not be saved: Unit 1, Day 1.";
+            Assert.Equal("Unit 1, Day 1 was not published." + because, named);
+            Assert.Equal("Unit 1 was not published." + because, unit);
+            Assert.Equal("Unit 1, Day 1 was not published." + because, byDate);
             Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 2")));
         }
         finally { File.SetAttributes(Page("Unit 1, Day 1"), FileAttributes.Normal); }
