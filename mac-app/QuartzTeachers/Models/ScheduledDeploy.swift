@@ -668,7 +668,8 @@ enum ScheduledDeploy {
                 courseCode: course.code, sectionNumber: sectionNumber, by: when,
                 inWorkingFolder: workingFolderURL, now: now
             ),
-            locale: locale
+            locale: locale,
+            noun: course.configuration.classNoun
         )
     }
 
@@ -1916,7 +1917,7 @@ enum ScheduledDeploy {
             let flagged: [ClassesDatedLater.Flagged] = ClassesDatedLater.flagged(
                 forSection: section.sectionNumber, in: course, today: CalendarDay.today()
             )
-            return ClassesDatedLater.wentOutLine(flagged)
+            return ClassesDatedLater.wentOutLine(flagged, noun: configuration.classNoun)
         }
     }
 
@@ -3912,6 +3913,9 @@ struct ScheduledDeployPlan {
 
     let locale: Locale
 
+    /// The course's own word for a class, for what the teacher reads (#1031).
+    let noun: ClassNoun
+
     // MARK: - Computed properties
 
     /// True when scheduling this would work.
@@ -3927,7 +3931,20 @@ struct ScheduledDeployPlan {
     }
 
     /// The whole plan, in words meant to be read aloud.
+    /// The class form, which the assistant's model reads (#267); the teacher
+    /// reads `describe(noun:)` in the course's own.
     var description: String {
+        return describe(noun: .class)
+    }
+
+    /// The same plan as the teacher reads it, in the course's own noun.
+    var forTheTeacher: String {
+        return describe(noun: noun)
+    }
+
+    // MARK: - Functions
+
+    func describe(noun: ClassNoun) -> String {
         if let problem {
             return problem
         }
@@ -3958,7 +3975,7 @@ struct ScheduledDeployPlan {
         lines.append("")
         lines.append("On battery, a Mac goes to sleep sooner, so be sure to keep it awake until then.")
         lines.append("")
-        lines.append("Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the class it was meant for.")
+        lines.append("Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — \(AssistWording.couldBeWellAfterTheClass(noun: noun))")
         lines.append("")
         // The agent rebuilds only when something has changed and then
         // deploys, which is what the Deploy button does. So a page written
@@ -3980,8 +3997,10 @@ struct ScheduledDeployPlan {
         problem: String?,
         refusedOver: String?,
         replacing: Date? = nil,
-        locale: Locale = Locale.current
+        locale: Locale = Locale.current,
+        noun: ClassNoun
     ) {
+        self.noun = noun
         self.courseCode = courseCode
         self.sectionNumber = sectionNumber
         self.when = when

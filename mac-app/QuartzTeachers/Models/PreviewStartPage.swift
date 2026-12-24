@@ -89,6 +89,10 @@ nonisolated enum PreviewStartPage {
         /// says (504 plan review, finding 6).
         var frontPageWasJustChanged: Bool = false
 
+        /// The course's own word for a class, for the activity line (#1031).
+        /// Only a press can change the front page, and a press gives it.
+        var noun: ClassNoun = .class
+
         /// Every way in that is not the teacher's press — the assistant,
         /// Rebuild Preview, Course Settings, Start of the Year, a repair.
         static let frontPage: Request = Request(opensAt: .frontPage)
@@ -293,7 +297,7 @@ nonisolated enum PreviewStartPage {
         if request.frontPageWasJustChanged {
             return Decision(
                 opensRememberedPage: false,
-                trailWords: "started preview at the front page because today's class was just put on it"
+                trailWords: "started preview at the front page because today's \(request.noun.singular) was just put on it"
             )
         }
         guard let remembered else {

@@ -26,6 +26,9 @@ struct SectionPreviewLook: Equatable {
     let startLine: String
     let startLink: String
 
+    /// What the course calls a class: "today's meeting" in a club (#1031).
+    let noun: ClassNoun
+
     // MARK: - Initializer
 
     init(configuration: CourseConfiguration, sectionNumber: Int) {
@@ -38,6 +41,7 @@ struct SectionPreviewLook: Equatable {
             title += " S\(sectionNumber)"
         }
         siteTitle = title
+        noun = configuration.classNoun
         pageTitle = CourseConfiguration.landingTitle(
             courseName: configuration.shownCourseName,
             courseCode: configuration.courseCode,

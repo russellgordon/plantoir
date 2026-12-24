@@ -357,6 +357,7 @@ struct CopyPageSheet: View {
             plan: plan,
             courseName: destinationFacts?.displayName ?? "",
             folderName: destinationFolderName,
+            sourceNoun: source.configuration.classNoun,
             kept: Binding(
                 get: { return keptLinkedPages },
                 set: { updated in
@@ -375,6 +376,7 @@ struct CopyPageSheet: View {
     func result(_ outcome: CoursePageCopyOutcome) -> some View {
         CopyPageResultView(
             outcome: outcome,
+            sourceNoun: source.configuration.classNoun,
             courseCode: destinationCourse?.displayCode ?? "",
             folderName: destinationFolderName,
             backupFileName: backupFileName,
@@ -463,7 +465,7 @@ struct CopyPageSheet: View {
 
     /// What a skip reads as. The sentence is chosen here rather than carried
     /// on the skip, so the rule and the wording stay in separate places.
-    static func sentence(for skip: CopySkip, couldNotBeRemoved: [String] = []) -> String {
+    static func sentence(for skip: CopySkip, couldNotBeRemoved: [String] = [], noun: ClassNoun) -> String {
         if skip.reason == .theCopyIsStillThereAndMustBeRemoved {
             var path: String = ""
             for candidate in couldNotBeRemoved
@@ -505,13 +507,13 @@ struct CopyPageSheet: View {
         case .aPictureCouldNotBeCopied:
             return CopyPageWording.aPictureCouldNotBeCopied(name: skip.name)
         case .aClassPageWasLeftAlone:
-            return CopyPageWording.aClassPageWasLeftAlone(page: skip.name)
+            return CopyPageWording.aClassPageWasLeftAlone(page: skip.name, noun: noun)
         case .anIndexPageIsNotCopied:
             return CopyPageWording.anIndexPageIsNotCopied(page: skip.name)
         case .aPageAtTheCourseRootIsNotCopied:
             return CopyPageWording.aPageAtTheCourseRootIsNotCopied(page: skip.name)
         case .aPageInsideOneSectionsFolderIsNotCopied:
-            return CopyPageWording.aPageInsideOneSectionsFolderIsNotCopied(page: skip.name)
+            return CopyPageWording.aPageInsideOneSectionsFolderIsNotCopied(page: skip.name, noun: noun)
         }
     }
 

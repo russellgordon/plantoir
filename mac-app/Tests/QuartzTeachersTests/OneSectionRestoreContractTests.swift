@@ -111,7 +111,7 @@ final class OneSectionRestoreContractTests: XCTestCase {
         XCTAssertEqual(OneSectionRestoreWording.restoreSectionButton(section: 2), try filled("restoreSectionButton"))
         XCTAssertEqual(OneSectionRestoreWording.restoreWholeCourseButton, try filled("restoreWholeCourseButton"))
         XCTAssertEqual(OneSectionRestoreWording.doneTitle(section: 2, course: "ICS3U"), try filled("doneTitle"))
-        XCTAssertEqual(OneSectionRestoreWording.namingChanged(section: 2, course: "ICS3U"), try filled("namingChanged"))
+        XCTAssertEqual(OneSectionRestoreWording.namingChanged(section: 2, course: "ICS3U", noun: .class), try filled("namingChanged"))
         XCTAssertEqual(OneSectionRestoreWording.sectionNotInCourse(section: 2, course: "ICS3U"), try filled("sectionNotInCourse"))
         XCTAssertEqual(OneSectionRestoreWording.busy(section: 2, course: "ICS3U"), try filled("busy"))
         XCTAssertEqual(OneSectionRestoreWording.leftAsItWas(section: 2, reason: "disk full"), try filled("leftAsItWas", reason: "disk full"))

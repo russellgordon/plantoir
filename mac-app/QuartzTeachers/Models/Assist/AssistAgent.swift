@@ -65,6 +65,9 @@ final class AssistAgent {
     let courseCode: String
     let sectionNumber: Int
 
+    /// What the course calls a class, for the activity lines (#1031).
+    private let noun: ClassNoun
+
     /// Where requests go.
     private let client: AssistModelClient
 
@@ -192,6 +195,7 @@ final class AssistAgent {
          tools: AssistToolRunner,
          planMode: AssistPlanMode,
          noun: ClassNoun = .class) {
+        self.noun = noun
         self.courseCode = courseCode
         self.sectionNumber = sectionNumber
         self.client = client
@@ -1076,7 +1080,7 @@ final class AssistAgent {
         windTheTurnBack()
         ActivityTrail.note(
             .assistantChoseATool,
-            AssistAgent.nextClassPointedLine(kind),
+            AssistAgent.nextClassPointedLine(kind, noun: noun),
             course: courseCode,
             section: sectionNumber
         )
@@ -1514,7 +1518,7 @@ final class AssistAgent {
     /// chose-a-tool line: which of the three things the sentence asked for,
     /// and that nothing was added. Never the sentence — "assistant asked"
     /// carries it — and never a page title.
-    static func nextClassPointedLine(_ kind: AssistNextClassUnits.Kind) -> String {
+    static func nextClassPointedLine(_ kind: AssistNextClassUnits.Kind, noun: ClassNoun = .class) -> String {
         var asked: String = ""
         switch kind {
         case .newUnit:
@@ -1524,8 +1528,7 @@ final class AssistAgent {
         case .several:
             asked = "asked for more than one page"
         }
-        return "chose to add the next class for a request that " + asked
-            + " — nothing was added, and the teacher was shown the sentences that do it"
+        return AssistWording.trailChoseToAddTheNextClass(asked: asked, noun: noun)
     }
 
     /// The trail line for a sentence answered in code, naming the tool — and

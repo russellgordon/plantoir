@@ -13,6 +13,9 @@ struct CopyPageResultView: View {
     // MARK: - Stored properties
 
     let outcome: CoursePageCopyOutcome
+
+    /// What the course the page was copied from calls a class (#1031).
+    let sourceNoun: ClassNoun
     let courseCode: String
     let folderName: String
     let backupFileName: String?
@@ -109,7 +112,7 @@ struct CopyPageResultView: View {
                     page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
                 ))
             } else {
-                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
+                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved, noun: sourceNoun))
             }
         }
         var lines: [String] = refusedLines

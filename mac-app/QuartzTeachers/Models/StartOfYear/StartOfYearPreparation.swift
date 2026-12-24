@@ -291,7 +291,8 @@ enum StartOfYearPreparation {
                 otherPagesByReason: plan.otherChangesByReason,
                 leftAsTheyWere: plan.publishPlan.noRoomForAKey.count + applied.leftAlone.count,
                 backupFileName: backupURL.lastPathComponent,
-                previewRebuilt: wasRunning
+                previewRebuilt: wasRunning,
+                noun: course.configuration.classNoun
             ),
             course: course.code, section: sectionNumber
         )

@@ -40,6 +40,9 @@ struct CopyPageChecklist: View {
     let courseName: String
     let folderName: String
 
+    /// What the course the page is in calls a class (#1031).
+    let sourceNoun: ClassNoun
+
     /// The linked pages still ticked, by lowercased page name.
     @Binding var kept: Set<String>
 
@@ -130,7 +133,7 @@ struct CopyPageChecklist: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(plan.skipped.indices, id: \.self) { index in
-                Text(CopyPageChecklist.sentence(for: plan.skipped[index]))
+                Text(CopyPageChecklist.sentence(for: plan.skipped[index], noun: sourceNoun))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -222,18 +225,18 @@ struct CopyPageChecklist: View {
 
     /// What a skip reads as on THIS screen — in the future, because nothing
     /// has happened yet.
-    static func sentence(for skip: CopySkip) -> String {
+    static func sentence(for skip: CopySkip, noun: ClassNoun) -> String {
         switch skip.reason {
         case .aPageOfThatNameIsAlreadyHere:
             return CopyPageWording.willBeLeftAsItIs(page: skip.name)
         case .aClassPageWasLeftAlone:
-            return CopyPageWording.aClassPageWillBeLeftAlone(page: skip.name)
+            return CopyPageWording.aClassPageWillBeLeftAlone(page: skip.name, noun: noun)
         case .anIndexPageIsNotCopied:
             return CopyPageWording.anIndexPageWillNotBeCopied(page: skip.name)
         case .aPageAtTheCourseRootIsNotCopied:
             return CopyPageWording.aPageAtTheCourseRootWillNotBeCopied(page: skip.name)
         case .aPageInsideOneSectionsFolderIsNotCopied:
-            return CopyPageWording.aPageInsideOneSectionsFolderWillNotBeCopied(page: skip.name)
+            return CopyPageWording.aPageInsideOneSectionsFolderWillNotBeCopied(page: skip.name, noun: noun)
         case .thePageCouldNotBeRead:
             return CopyPageWording.thePageCouldNotBeRead(page: skip.name)
         case .thePicturesCouldNotBePointedAtTheirNewNames:

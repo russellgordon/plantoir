@@ -257,8 +257,8 @@ final class SectionPreviewTests: XCTestCase {
     func testTheSampleWordsAreTheContracts() throws {
         let block: [String: Any] = try SharedRulesContractTests.section("courseSettingsWording")
         let pairs: [(String, String)] = [
-            ("sectionPreviewWelcome", CourseSettingsWording.sectionPreviewWelcome),
-            ("sectionPreviewWelcomeLink", CourseSettingsWording.sectionPreviewWelcomeLink),
+            ("sectionPreviewWelcome", CourseSettingsWording.sectionPreviewWelcome(noun: .class)),
+            ("sectionPreviewWelcomeLink", CourseSettingsWording.sectionPreviewWelcomeLink(noun: .class)),
             ("sectionPreviewStart", CourseSettingsWording.sectionPreviewStart(unitWord: "{unitWord}")),
             ("sectionPreviewStartLink", CourseSettingsWording.sectionPreviewStartLink(unitWord: "{unitWord}")),
             ("sectionPreviewSearch", CourseSettingsWording.sectionPreviewSearch),
@@ -266,8 +266,8 @@ final class SectionPreviewTests: XCTestCase {
         for (key, said) in pairs {
             XCTAssertEqual(said, block[key] as? String, key)
         }
-        XCTAssertEqual(CourseSettingsWording.sectionPreviewSidebar, block["sectionPreviewSidebar"] as? [String])
-        XCTAssertTrue(CourseSettingsWording.sectionPreviewWelcome.contains(CourseSettingsWording.sectionPreviewWelcomeLink))
+        XCTAssertEqual(CourseSettingsWording.sectionPreviewSidebar(noun: .class), block["sectionPreviewSidebar"] as? [String])
+        XCTAssertTrue(CourseSettingsWording.sectionPreviewWelcome(noun: .class).contains(CourseSettingsWording.sectionPreviewWelcomeLink(noun: .class)))
     }
 
     /// The sample line uses the course's own word for a unit (Round 43 ruling 76).

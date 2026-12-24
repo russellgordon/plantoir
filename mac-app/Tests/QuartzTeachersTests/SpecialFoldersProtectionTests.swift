@@ -163,7 +163,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         let view: CourseSettingsView = CourseSettingsView(course: course)
 
         let protection: ItemProtection = view.perSectionFolderProtection(for: "All Classes")
-        XCTAssertEqual(protection, .blocked(reason: SpecialNames.lastPerSectionFolderBlocked))
+        XCTAssertEqual(protection, .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: .class)))
     }
 
     func testCourseSettingsAllClassesIsBlockedEvenWhenOtherPerSectionFoldersExist() throws {
@@ -262,7 +262,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         )
 
         let classesProt: ItemProtection = wizard.wizardPerSectionFolderProtection(for: "All Classes")
-        XCTAssertEqual(classesProt, .blocked(reason: SpecialNames.lastPerSectionFolderBlocked))
+        XCTAssertEqual(classesProt, .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: .class)))
 
         let indexProt: ItemProtection = wizard.wizardPerSectionFileProtection(for: "index.md")
         XCTAssertEqual(indexProt, .blocked(reason: SpecialNames.sectionIndexFileBlocked))
