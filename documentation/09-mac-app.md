@@ -2002,8 +2002,9 @@ before today, a domain that does not look like one, a page with no room for
 a key). A caution always carries its symbol, `exclamationmark.triangle`. A
 problem that stops carries the filled red circle with an exclamation mark,
 `exclamationmark.circle.fill`, **beside a row of a list and on a status line**
-(ruling 221.16: a place a deploy could not reach, "Something went wrong", a
-course that cannot come across), and **no sign in a sheet still being filled
+(ruling 221.16: "Something went wrong", a course that cannot come across; a
+place a deploy could not reach wears a plain cross instead, `xmark` in the
+primary label colour, as on Windows, ruling 223.14), and **no sign in a sheet still being filled
 in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
 task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
@@ -2039,7 +2040,7 @@ each place had still apply; VoiceOver hears the words alone. Where the
 words can be selected and copied (Schedule a Deploy's plan, a section
 schedule's failure) it is `RefusedEntry.sentence`, which has no symbol to copy.
 One symbol per meaning, app-wide: the console's "Failed" and "Something went
-wrong" and a failed deploy leg use the same red mark. `filledSymbolName` adds
+wrong" use the same red mark (a failed deploy leg does not, ruling 223.14). `filledSymbolName` adds
 ".fill" for the other two only, since the red mark is already the filled one.
 `OneRedMarkTests` holds where each may be used.
 
@@ -4636,7 +4637,9 @@ brought to match in stage 3.
   whichever is less, and the grouped form inside, given that height,
   scrolls the rest. The cap is the visible height of the Settings
   window's OWN screen (without the menu bar and the Dock) less the window's title bar and pane buttons
-  (`windowChrome`, 88 pt, measured on the running window: 648 pt around
+  (`SettingsWindowPlacement.titleArea`: read off the window itself once it is
+  shown, #1025, so no version of macOS needs its own number; until then
+  `windowChrome`, 88 pt, measured on macOS 26: 648 pt around
   a pane held at 560) and 20 pt above and below, and never under 240 pt. Measured in the unit host on 2026-11-20, each pane's own height:
   Assistant 674 pt, Deploying 532 pt (with its Stopping section, #988),
   Other Assistants 428 pt, Obsidian 167 pt, Preview 159 pt. The cap is
@@ -4725,8 +4728,9 @@ brought to match in stage 3.
   NOT proven: a real second display (this Mac has one screen), and so the
   cap changing while a person drags Settings across to a display of
   another height (the pane would resize mid-drag; left as it is, since it
-  cannot be checked here); and `windowChrome` on macOS 15 (88 pt
-  measured on 26 only; owed). MEASURED, 2026-11-20, on the real Settings
+  cannot be checked here). (`windowChrome` was measured on macOS 26 only;
+  since #1025 the shown window's own title area is used, so macOS 15 needs
+  no number of its own.) MEASURED, 2026-11-20, on the real Settings
   window opened in the unit host through `openSettings` (macOS 26): a
   pane change resizes the window in ONE step, one `didResizeNotification`
   per change (Preview 247 pt to Assistant 762 pt, Assistant to Obsidian
@@ -23843,9 +23847,13 @@ through the action's own `LaunchControlRunning`, never the real
 `launchctl` under the suite). That runner is the main actor's, so a write
 made off the main thread answers false (a change that could not be made,
 left apart, as above): **U7 should make an Undo of such a step on the main actor**,
-or give the runner a nonisolated form, and must pass `UndoAppPlaces` (not
-the core's default `UndoAppPreferences`) as `places` to every Undo, Redo
-and recovery.
+or give the runner a nonisolated form. Every Undo, Redo and recovery reads
+and sets through `UndoAppPlaces()`, their default `places` (#1180): with
+`UndoAppPreferences`, their default before, the Edit menu's Undo left the
+deploy for later off, and a finished step that lacked only its closing line
+was judged changed by hand, put back, and the list cleared.
+Recovery that puts a step back leaves off a deploy whose moment has gone by
+and puts the rest back.
 
 Cases: `checkCases` (4 `moveApart` rows, 3 `setAside` rows), `stackCases`
 (13 U3b rows: the calls `rollOverOntoANewWebsite`,
@@ -25428,7 +25436,7 @@ A reading of a course's own folder (`UndoTreeListing.Rule.courseFolder`, a tree 
 
 ### U4d-6: rename-course-is-one-step
 
-`CourseRenamer.rename` plans Rename Course as ONE step (`renameCourse`, made by the menu, holds course, named under the NEW code, no section) instead of writing the settings and then moving the folder: the course's folder a folder move from `courses/<OLD>` to `courses/<NEW>` judged by its listing, then `course_code` an `editJSON` of `course_config.json` named at its new place, planned with `planRecordOnDisk` from the bytes read at plan time (`opKinds.wholeOps`), then each scheduled publish of the course in this working folder an `external` op `scheduledDeploy:<label>` to nil, standing apart, read by its own label as the rollover reads them; one whose files cannot be read is left out and named as not turned off, and one launchd will not let go is taken out of the step (`forgetExternal`) and named the same way. Every refusal is decided before planning, as before; a refused step is today's `folderCouldNotBeMoved` with the door's sentence. The step is made on the main actor (launchd's runner). The built site outside the working folder is moved after the step, only if it landed, and is not a step. Two findings were parked for the director (notes `899-u4d-6`): the link `.merged_output` that `BuildOutputLocation.moveBuild` re-points after the step was listed by the folder move's every-item listing, which refused an Undo of the rename as changed since, settled by U4d-6x below (a move between two course folders is listed by the course-folder rule, so the Undo goes ahead); and the plan's listing and the door's two reads of a 1 GB course hold the main actor for about 1.3 s, held with Russell.
+`CourseRenamer.rename` plans Rename Course as ONE step (`renameCourse`, made by the menu, holds course, named under the NEW code, no section) instead of writing the settings and then moving the folder: the course's folder a folder move from `courses/<OLD>` to `courses/<NEW>` judged by its listing, then `course_code` an `editJSON` of `course_config.json` named at its new place, planned with `planRecordOnDisk` from the bytes read at plan time (`opKinds.wholeOps`), then each scheduled publish of the course in this working folder an `external` op `scheduledDeploy:<label>` to nil, standing apart, read by its own label as the rollover reads them; one whose files cannot be read is left out and named as not turned off, and one launchd will not let go is taken out of the step (`forgetExternal`) and named the same way. Every refusal is decided before planning, as before; a refused step is today's `folderCouldNotBeMoved` with the door's sentence. The step is made on the main actor (launchd's runner). The built site outside the working folder is no op of the step, but goes with the folder before the step is closed (#1158). Two findings were parked for the director (notes `899-u4d-6`): the link `.merged_output` that `BuildOutputLocation.moveBuild` re-points after the step was listed by the folder move's every-item listing, which refused an Undo of the rename as changed since, settled by U4d-6x below (a move between two course folders is listed by the course-folder rule, so the Undo goes ahead); and the plan's listing and the door's two reads of a 1 GB course hold the main actor for about 1.3 s, held with Russell.
 
 ### U4d-6x: a-course-folder-move-is-read-as-a-course-folder
 
@@ -25488,7 +25496,7 @@ Rename Course never holds the main actor (#899 pm-5). `CourseRenamer.rename` is 
 
 ### n9a: built-site-follows-undo-rename (#1074)
 
-After Undo Rename Course the course's built website moves back to the old code's place, and Redo moves it forward again, exactly as the rename carries it (Russell, 2026-12-12, pm round 4). The site lives outside the working folder and is no op of the step: `UndoJournal`'s Undo and Redo, once the swap has landed, call `BuildOutputLocation.followRenamedCourse(_:direction:workingFolder:)`, which reads the step record (its folder move `courses/<OLD>` to `courses/<NEW>` beside its `course_code` `editJSON`) and calls `moveBuild` with the codes swapped for Undo. A site that is not there is not an error, and nothing is made. The Obsidian alert's title, on the rename's own alert and on the Undo and Redo alerts, is `CourseRenamer.obsidianHoldTitle`, "HIST2O is open in Obsidian.", full stop included (`undo.wording.undoObsidianHoldTitle`).
+After Undo Rename Course the course's built website moves back to the old code's place, and Redo moves it forward again, exactly as the rename carries it (Russell, 2026-12-12, pm round 4). The site lives outside the working folder and is no op of the step: the rename (`JournaledWrite.perform(ops:)`), its Undo and its Redo (`UndoCheck.swift`) each call `BuildOutputLocation.followRenamedCourse(_:direction:workingFolder:)` once the swap has landed and BEFORE the closing line, and recovery calls it when it closes a cut-off step as finished (#1158, as on Windows since #1156), so a stop at any moment leaves the course and its site under the same code, or a step recovery still finishes. It reads the step's own folder move, `courses/<OLD>` to `courses/<NEW>` (not its `course_code` `editJSON`: settings written whole have none), and calls `moveBuild` with the codes swapped for Undo. `moveBuild` points the course's link at the new place first and moves the site second: stopped between the two, the site is still where recovery looks for it. Recovery that closes the step any other way calls `bringTheSiteToItsCourse(_:workingFolder:)`: the link and the site go to the code the course's folder is under now, the link saying how far the site had got. A site that is not there is not an error, and nothing is made. The Obsidian alert's title, on the rename's own alert and on the Undo and Redo alerts, is `CourseRenamer.obsidianHoldTitle`, "HIST2O is open in Obsidian.", full stop included (`undo.wording.undoObsidianHoldTitle`).
 ### eve-a: account-id-is-never-lost
 
 A Cloudflare Account ID typed or pasted into Settings is stored when the teacher quits Plantoir or closes the Settings window, exactly as at Return or on leaving the box (#899 eve-a; the int-7 sweep found that U4d-7b, by storing only at a commit, had let a quit with Settings open lose the ID, and a scheduled deploy's own run reads the store). A quit going ahead counts as leaving the box: `applicationShouldTerminate`, after the work-under-way question and before any wait, calls `AppDelegate.storeWhatSettingsStillHolds`, which goes through the pane's own `DeployingSettingsView.commitTheTypedAccountID(in:)`, so it is one step ("Undo" plain, as every Settings step) and the same trail line; a quit called off stores nothing. The Deploying pane also follows its own window's `NSWindow.willCloseNotification` (the window read by `WindowAccessor`), not only its own `onDisappear`; a commit with nothing new typed changes nothing, so the two never make two steps. No timer and nothing invisible: the events are the quit and the window's close. The Account ID is the only box in Settings; every other choice there is stored the moment it changes.

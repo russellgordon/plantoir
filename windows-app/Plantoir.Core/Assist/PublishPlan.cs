@@ -216,8 +216,10 @@ public sealed class PublishPlan
     public string Describe(ClassNoun noun, int mostListed = 15)
     {
         var lines = new List<string>();
-        string verb = Publishes ? "publishing" : "unpublishing";
-        lines.Add($"{CourseCode} Section {SectionNumber}: {verb}.");
+        string number = SectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        lines.Add(Publishes
+            ? AssistWording.PlanPublishingPages(CourseCode, number)
+            : AssistWording.PlanHidingPages(CourseCode, number));
         lines.Add("");
 
         if (Changes.Count == 0 && CannotBeAddedTo.Count > 0)

@@ -396,7 +396,7 @@ enum CourseArchiver {
         _ course: Course,
         coursesDirectoryURL: URL,
         deploysToTurnOff: [DeployToTurnOff] = [],
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         moment: Date = Date(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> URL {
@@ -500,7 +500,7 @@ enum CourseArchiver {
         courses: [Course],
         coursesDirectoryURL: URL,
         deploysToTurnOff: [DeployToTurnOff] = [],
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         moment: Date = Date(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> [URL] {
@@ -580,7 +580,7 @@ enum CourseArchiver {
         from course: Course,
         coursesDirectoryURL: URL,
         deploysToTurnOff: [DeployToTurnOff] = [],
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> URL {
         let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)

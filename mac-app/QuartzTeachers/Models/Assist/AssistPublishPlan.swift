@@ -325,7 +325,9 @@ struct AssistPublishPlan {
     /// Never set for what the model reads.
     func describe(mostListed: Int = 15, noun: ClassNoun = .class, fromTheMenu: Bool = false) -> String {
         var lines: [String] = []
-        lines.append("\(courseCode) Section \(sectionNumber): \(verb)ing.")
+        lines.append(AssistWording.planForPages(
+            course: courseCode, section: String(sectionNumber), publishing: publishes
+        ))
         lines.append("")
 
         if changes.isEmpty {

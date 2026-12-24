@@ -1139,6 +1139,16 @@ nonisolated enum AssistWording {
         return "Published the \(noun.singular) on \(date)."
     }
 
+    /// The same line when a day has more than one class (ruling 223.13).
+    /// `count` is how many of them this answer published; for one, or none
+    /// (only a page they link to needed it), today's sentence stays.
+    static func publishedTheClassesOn(_ date: String, count: Int, noun: ClassNoun = .class) -> String {
+        if count < 2 {
+            return publishedTheClassOn(date, noun: noun)
+        }
+        return "Published the \(count) \(noun.plural) on \(date)."
+    }
+
     /// The first line of a plan to add class pages.
     ///
     /// - Parameter place: where they go — "Unit 4 of ICS3U Section 1", or in a
@@ -1321,8 +1331,32 @@ nonisolated enum AssistWording {
         return "stays published, because \(reason)"
     }
 
-    /// A plan in which no page would change.
-    static let planNothingWouldChange: String = "No page's visibility would change."
+    /// A plan in which no page would change (ruling 223.12).
+    static let planNothingWouldChange: String = "No page would change."
+
+    /// The first line of a plan to publish or hide pages (ruling 223.12).
+    static func planForPages(course: String, section: String, publishing: Bool) -> String {
+        return "\(course) Section \(section): \(publishing ? "publishing" : "hiding")."
+    }
+
+    /// The first line of a plan to publish or hide a whole unit. `unit` is
+    /// the course's own name for it: "Unit 4", "Module 4".
+    static func planForAUnit(course: String, section: String, unit: String, publishing: Bool) -> String {
+        return "\(course) Section \(section): \(publishing ? "publishing" : "hiding") \(unit)."
+    }
+
+    /// How many of a unit's classes a plan would publish or hide, and the
+    /// one it starts with.
+    static func planClassesInAUnit(count: Int, startingWith title: String, publishing: Bool) -> String {
+        let word: String = count == 1 ? "class" : "classes"
+        if publishing {
+            return "\(count) \(word) would be published, starting at “\(title)”."
+        }
+        return "\(count) \(word) would be hidden, starting from “\(title)”."
+    }
+
+    /// The line after it, when a unit is published.
+    static let planLinkedPagesArePublishedToo: String = "Everything they link to is published with them."
 
     // The Section menu's plan table (#524): its summary, its columns, and
     // the cells only the table has. The card says the same facts in its own
@@ -1538,6 +1572,18 @@ nonisolated enum AssistWording {
         let madeWhen: String = SharedMediaWording.shownInBackups(fileName).when
         return "Backed up \(course). The backup made \(madeWhen) is in Backups, and restoring "
              + "from it puts the whole course back as it is right now."
+    }
+
+    /// A section could not be put back, because the backup could not be read.
+    /// The backup is named by when it was made (ruling 223.3).
+    static func backupCouldNotBeRead(_ fileName: String) -> String {
+        return SharedMediaWording.withBackup("The backup of {CODE} made {WHEN} could not be read.", fileName)
+    }
+
+    /// What an assistant is told last, once a section is ready for the start
+    /// of the year (ruling 223.3).
+    static func backedUpFirstThenTheWayBack(_ fileName: String) -> String {
+        return "The course was backed up first. After that, \(SharedMediaWording.theBackup(fileName)) is the way back."
     }
 
     // MARK: - Listing what is here

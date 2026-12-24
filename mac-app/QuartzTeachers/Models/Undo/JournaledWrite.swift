@@ -544,7 +544,7 @@ nonisolated enum JournaledWrite {
     static func perform(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         whenItCannotBegin: (Error) -> Void = { _ in }
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
@@ -627,6 +627,14 @@ nonisolated enum JournaledWrite {
         }
         if UndoKillPoints.stopsHere(.beforeApplied) {
             return .stoppedByATest
+        }
+        // A renamed course's built site goes with its folder before the step
+        // is closed, so a stop here is one recovery still finishes (#1158).
+        if let workingFolder = draft.workingFolderURL {
+            if !BuildOutputLocation.followRenamedCourse(draft.ops, direction: .forward, workingFolder: workingFolder)
+                || UndoKillPoints.stopsHere(.afterTheBuiltSiteMoved) {
+                return .stoppedByATest
+            }
         }
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
@@ -735,7 +743,7 @@ nonisolated enum JournaledWrite {
     static func performAndRederive(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> JournaledWriteOutcome {
         // A step that died part way and keeps a file true by a rule is
         // settled AND re-derived first: the recovery inside the begin below
@@ -757,7 +765,7 @@ nonisolated enum JournaledWrite {
     static func beginOps(
         _ draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) throws -> Int {
         if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.allOps, paths: []) {
             throw UndoJournalError.namesTwoWorkingFolders
@@ -1245,6 +1253,13 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     case beforeUndone
     case afterRedoing
     case beforeRedone
+    /// A renamed course's built site is on its way with its folder: the
+    /// course's link names the site's new place and the site is not there
+    /// yet (#1158).
+    case whileTheBuiltSiteMoves
+    /// A renamed course's built site has gone with its folder, and the step
+    /// is not closed yet (#1158).
+    case afterTheBuiltSiteMoved
     /// A swap that took a folder out has renamed it to its `-gone` name
     /// and has not finished deleting it.
     case whileDeletingAFolder

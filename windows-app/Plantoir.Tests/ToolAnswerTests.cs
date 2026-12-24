@@ -283,9 +283,35 @@ public class ToolAnswerTests : IDisposable
         var result = tools.PlanUnpublishPages("ICS3U", 1, pages: new[] { "Unit 1" });
         string plan = result.Summary();
 
-        Assert.Contains("ICS3U Section 1: unpublishing Unit 1.", plan);
-        Assert.Contains("classes would become hidden, starting from “Unit 1, Day 3”.", plan);
+        Assert.Contains("ICS3U Section 1: hiding Unit 1.", plan);
+        Assert.Contains("3 classes would be hidden, starting from “Unit 1, Day 3”.", plan);
         Assert.Contains("Pages only they use come down too; anything still needed stays.", plan);
+    }
+
+    /// <summary>
+    /// Publishing a unit is said in the teacher's words (ruling 223.12): only
+    /// the classes that move are counted, and one is a class. MUST FAIL with
+    /// any of the old sentences back.
+    /// </summary>
+    [Fact]
+    public void PlanPublishingAWholeUnitSaysPublished()
+    {
+        PublishedClass("Unit 1, Day 1", "2026-09-08");
+        foreach (var (title, date) in new[] { ("Unit 1, Day 2", "2026-09-10"), ("Unit 1, Day 3", "2026-09-14"), ("Unit 2, Day 1", "2026-09-16") })
+        {
+            PublishedClass(title, date);
+            string page = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes", title + ".md");
+            File.WriteAllText(page, File.ReadAllText(page).Replace("draft: false", "draft: true"));
+        }
+
+        var tools = new Plantoir.Mcp.PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: new UndoHistory()));
+        string two = tools.PlanPublishPages("ICS3U", 1, pages: new[] { "Unit 1" }).Summary();
+        string one = tools.PlanPublishPages("ICS3U", 1, pages: new[] { "Unit 2" }).Summary();
+
+        Assert.Contains("ICS3U Section 1: publishing Unit 1.\n\n2 classes would be published, starting at “Unit 1, Day 2”.\n" +
+                        "Everything they link to is published with them.", two);
+        Assert.Contains("1 class would be published, starting at “Unit 2, Day 1”.", one);
+        Assert.DoesNotContain("visible", two);
     }
 
     [Fact]

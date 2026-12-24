@@ -25712,7 +25712,7 @@
         "Pasting a token, and the other answers that sheet asks for",
         "Settings, Deploying: Cloudflare Account ID"
       ],
-      "notMarked": "Trouble that no change to the box would put right marks no box, and in a sheet still being filled in its sentence stays where it is, in the same red, with NO sign before it (ruling 221.2): a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one anywhere. On Windows a status line has the same circle (ruling 222.8). This rule does not say what Windows draws beside a row of its list of the places a deploy goes to."
+      "notMarked": "Trouble that no change to the box would put right marks no box, and in a sheet still being filled in its sentence stays where it is, in the same red, with NO sign before it (ruling 221.2): a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."
     },
     "customDomainAtTheEndOfAnEdit": {
       "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field keeps what was typed and is marked (savingSettings.refusedEntry), with courseSettingsWording.customDomainNotPossible under it, and the SETTING goes back to its last good value: what it held when the last edit of it ended, or empty when that cannot be an address either (released versions saved one with only a warning). Until it is corrected everything else uses that value. A stored value that cannot be an address is shown as it is and is marked from the start, with the same sentence, before anything is typed; left as it was found it stays marked, and nothing is written until the teacher changes that field (ruling 209.4; advancedOpens). A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme (in capitals or not), anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. While typing, only a space marks the box, at once (markedCases); once marked, the mark stays until the value can be an address and goes at that keystroke. What was typed is dropped, with nothing said, when the field goes away: Course Settings closes or shows another section or course, or Advanced, which holds the field, is closed (ruling 209.24D). Opened again, the field shows the setting. Going back to a good value writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
@@ -49996,11 +49996,13 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174); what follows the # (#page=3) stays in the address and is never part of the name. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
+      "Russell, 2026-12-24 (ruling 222.6), of a video whose name ends in capitals, ![Our experiment](Media/IMG_1234.MOV): \"Make it work.\"",
+      "Russell, 2026-12-24 (ruling 222.7): \"Open the PDF at the page you typed, and add the line to Help.\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -50549,7 +50551,8 @@
         "page": "![[Media/Unit 1 Handout.pdf]]",
         "expect": {
           "pdf": {
-            "label": "Unit 1 Handout.pdf"
+            "label": "Unit 1 Handout.pdf",
+            "src": "Media/Unit-1-Handout.pdf"
           }
         }
       },
@@ -50662,20 +50665,22 @@
         }
       },
       {
-        "name": "a PDF shown at a page, with no words typed, is named by the file's name",
+        "name": "a PDF shown at a page, with no words typed, is named by the file's name and opens at the page (ruling 222.7)",
         "page": "![[Media/handout.pdf#page=3]]",
         "expect": {
           "pdf": {
-            "label": "handout.pdf"
+            "label": "handout.pdf",
+            "src": "Media/handout.pdf#page=3"
           }
         }
       },
       {
-        "name": "a PDF shown at a page is named by the words typed",
+        "name": "a PDF shown at a page is named by the words typed and opens at the page",
         "page": "![[handout.pdf#page=3|The third page]]",
         "expect": {
           "pdf": {
-            "label": "The third page"
+            "label": "The third page",
+            "src": "handout.pdf#page=3"
           }
         }
       },
@@ -50684,7 +50689,8 @@
         "page": "| Cell |\n|---|\n| ![[handout.pdf#page=3]] |\n",
         "expect": {
           "pdf": {
-            "label": "handout.pdf"
+            "label": "handout.pdf",
+            "src": "handout.pdf#page=3"
           }
         }
       },
@@ -50905,9 +50911,69 @@
             "src": "Media/handout.pdf"
           }
         }
+      },
+      {
+        "name": "a video whose name ends in capitals, written the way a picture is, is shown in its player (ruling 222.6)",
+        "page": "![Our experiment](Media/IMG_1234.MOV)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/IMG_1234.MOV"
+          }
+        }
+      },
+      {
+        "name": "the same for an .MP4, with no words typed",
+        "page": "![](Media/IMG_1234.MP4)",
+        "expect": {
+          "video": {
+            "label": "IMG_1234.MP4",
+            "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in capitals, in Obsidian's own form",
+        "page": "![[IMG_1234.MOV|Our experiment]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "IMG_1234.MOV"
+          }
+        }
+      },
+      {
+        "name": "the same for an .MP4, with no words typed, in Obsidian's own form",
+        "page": "![[Media/IMG_1234.MP4]]",
+        "expect": {
+          "video": {
+            "label": "IMG_1234.MP4",
+            "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a PDF whose name ends in capitals opens at the page typed",
+        "page": "![[HANDOUT.PDF#page=3]]",
+        "expect": {
+          "pdf": {
+            "label": "HANDOUT.PDF",
+            "src": "HANDOUT.PDF#page=3"
+          }
+        }
+      },
+      {
+        "name": "the same, written the way a picture is",
+        "page": "![The third page](Media/HANDOUT.PDF#page=3)",
+        "expect": {
+          "pdf": {
+            "label": "The third page",
+            "src": "Media/HANDOUT.PDF#page=3"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title), with `src`, where a case gives it, the address in the tag before Quartz makes it the site's own; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title), with `src`, where a case gives it (a video's too), the address in the tag before Quartz makes it the site's own, after which a PDF's must still end in the same # part; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",

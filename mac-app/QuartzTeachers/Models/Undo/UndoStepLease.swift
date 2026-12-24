@@ -237,7 +237,7 @@ enum UndoLeaseTaking {
         named: UndoJudgedStep = .notJudged,
         ownPID: Int32 = getpid(),
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> UndoOutcome {
         // 0. Recovery first, holding what it moves (#899 u7-10c, LOW 1):
         // a dead process's newest step is settled before the judging, so

@@ -459,7 +459,7 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
 
     // MARK: - Initializer
 
-    init(base: UndoExternalPlaces = UndoAppPreferences(), website: UndoWebsiteHost) {
+    init(base: UndoExternalPlaces = UndoAppPlaces(), website: UndoWebsiteHost) {
         self.base = base
         self.website = website
     }

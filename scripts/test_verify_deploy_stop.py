@@ -9,7 +9,9 @@ year's marker and is finished by Try Again. The leg used to call every such
 stop a failure and, two lines on, to pass "said stopped only once the address
 had stopped answering" though stopped was never said (2026-12-24).
 
-The same leg's header checks (#1173) are held here too, against a stand-in curl.
+The same leg's header checks (#1173) are held here too, against a stand-in curl,
+and so are the facts that are not in a header and may come a moment late
+(LateFactTests), cut by their own markers.
 
     python3 scripts/test_verify_deploy_stop.py
 """
@@ -230,12 +232,276 @@ class HeaderChecksTests(unittest.TestCase):
             with self.subTest(answer=answer):
                 self.assertIn("NO open: no X-Robots-Tag", self.look("open: X-Robots-Tag", [answer]))
 
+    def test_a_header_late_twice_is_waited_for_and_one_that_never_comes_ends_at_the_bound(self):
+        good, robots, share = "200 abc " + ROBOTS, "open: X-Robots-Tag", "open: every answer"
+        for label, main, missing in (
+            (robots, ["200 abc -", "200 abc -", good], [good]),
+            (share, [good], ["404 old " + ROBOTS, "404 - -", "404 abc " + ROBOTS]),
+            ("protected: the 401 comes from", ["401 0ld1d -", "401 - -", "401 abc -"], [good]),
+        ):
+            with self.subTest(label=label):
+                text = self.look(label, main, missing)
+                self.assertIn("OK " + label, text)
+                self.assertIn("look 2 (#1173)", text)
+                self.assertNotIn("look 3 (#1173)", text)
+        text = self.look(robots, ["200 abc noindex"])
+        self.assertIn("NO " + "open: no X-Robots-Tag", text)
+        self.assertIn("look 15 (#1173)", text)
+        self.assertNotIn("look 16 (#1173)", text)
+
     def test_the_protected_answer_must_come_from_the_new_share(self):
         label = "protected: the 401 comes from"
         self.assertIn("OK " + label, self.look(label, ["401 0ld1d " + ROBOTS, "401 abc " + ROBOTS]))
         for answer in ("401 0ld1d " + ROBOTS, "401 - " + ROBOTS):
             with self.subTest(answer=answer):
                 self.assertIn("NO protected: the 401 does not carry", self.look(label, [answer]))
+
+
+FACTS = r'''
+set -u
+WORK="$1"; PLANS_URL="https://plans.example/"; PLANS_NAME=plans
+MEASURED=()
+sleep() { echo x >>"$WORK/slept"; }
+# Each ask reads the next line of its own file; the last line stays.
+next() {
+  local line; line=$(head -n 1 "$WORK/$1")
+  if [ "$(wc -l <"$WORK/$1")" -gt 1 ]; then tail -n +2 "$WORK/$1" >"$WORK/rest"; mv "$WORK/rest" "$WORK/$1"; fi
+  printf '%b' "$line"
+}
+curl() { next robots-txt; }
+plans_api() { case "$1" in */deployments) next deployments ;; *) next project ;; esac; }
+'''
+
+
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
+class LateFactTests(unittest.TestCase):
+    """A fact about a just-published site is asked for until it is so, and one
+    that never is still fails: single fetches failed good shares twice."""
+
+    CLOSED = '{"result": {"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": false}}}}'
+    OPEN = CLOSED.replace("false}, \"preview", "true}, \"preview")
+
+    def ask(self, command, **answers):
+        source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        found = re.search(r"^# BEGIN plans_facts$.*?^# END plans_facts$", source, re.S | re.M)
+        self.assertIsNotNone(found, "the facts' markers moved")
+        with tempfile.TemporaryDirectory() as folder:
+            for name, lines in answers.items():
+                (Path(folder) / name.replace("_", "-")).write_text("\n".join(lines) + "\n")
+            script = (FACTS + found.group(0) + f'\nplans_fact "it" {command}; echo "EXIT $?"\n'
+                      'printf "MEASURED %s\\n" ${MEASURED[@]+"${MEASURED[@]}"}\n')
+            done = subprocess.run(["bash", "-c", script, "facts", folder], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.stderr, "")
+            slept = Path(folder) / "slept"
+            return done.stdout, len(slept.read_text().split()) if slept.exists() else 0
+
+    def test_each_fact_late_at_first_passes_and_is_counted(self):
+        two_lines = "User-agent: *\\r\\nDisallow: /\\r\\n"
+        for command, answers in (
+            ("plans_robots_two_lines", {"robots_txt": ["", "<html>", two_lines]}),
+            ("plans_fail_closed", {"project": ["", self.OPEN, self.CLOSED]}),
+            ("plans_one_deployment", {"deployments": ["", '{"result": [1, 2]}', '{"result": [1]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 0", text)
+                self.assertIn("MEASURED unit plans, it: so at ask 3, not the first", text)
+                self.assertEqual(slept, 2)
+
+    def test_a_fact_true_at_once_is_asked_once(self):
+        text, slept = self.ask("plans_one_deployment", deployments=['{"result": [1]}'])
+        self.assertIn("EXIT 0", text)
+        self.assertNotIn("so at ask", text)
+        self.assertEqual(slept, 0)
+
+    def test_a_fact_that_never_comes_fails_at_the_bound(self):
+        for command, answers in (
+            ("plans_robots_two_lines", {"robots_txt": ["User-agent: *"]}),
+            ("plans_fail_closed", {"project": [self.OPEN]}),
+            ("plans_one_deployment", {"deployments": ['{"result": [1, 2]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 1", text)
+                self.assertEqual(slept, 14)
+
+
+class WindowsLegTests(unittest.TestCase):
+    """verify-deploy.ps1's leg, read and not run: its own -SelfTest runs it."""
+
+    def text(self, name):
+        return (REPOSITORY / name).read_text(encoding="utf-8-sig").replace("\r", "")
+
+    def test_what_it_cuts_from_the_launcher_is_there(self):
+        # deploy.ps1's class moved into a function (#1129), and the leg could
+        # no longer find it: it would have shared nothing and said so.
+        patterns = re.findall(r'\[regex\]::Match\(\$launcher, "(.*)"\)', self.text("verify-deploy.ps1"))
+        self.assertEqual(len(patterns), 2, "the cuts moved")
+        for pattern in patterns:
+            with self.subTest(pattern=pattern[:60]):
+                self.assertEqual(len(re.findall(pattern.replace("`", ""), self.text("deploy.ps1"))), 1)
+
+    def leg(self, name, start, end):
+        text = self.text(name)
+        return text[text.index(start):text.index(end, text.index(start))]
+
+    def filled_in(self, value, known):
+        """One argument as both platforms would say it: the site's address as
+        <url>, the passwords as <first> and <second>, the user as <user>."""
+        for _ in range(4):  # a name may stand for text that holds another
+            for name, meaning in known:
+                value = value.replace(name, meaning)
+        value = value.replace('"', "").replace("'", "")
+        self.assertNotIn("$", value.replace("$path", ""), f"a name this test does not know: {value}")
+        return value
+
+    def test_it_asks_what_the_mac_asks_in_the_macs_order(self):
+        """Every check: its words, the answer wanted, the address AND the
+        password it is asked with, and every share's flags between them."""
+        mac_known = [("$PLANS_USER:$PLANS_PASS2", "<second>"), ("$PLANS_USER:$PLANS_PASS", "<first>"), ("$PLANS_USER", "<user>"),
+                     ("${PLANS_URL}", "<url>"), ("$PLANS_URL", "<url>"), ("$PLANS_SHARE_OPEN", "<share>")]
+        mac = []
+        for line in self.leg("verify-deploy.sh", "# BEGIN plans_leg\n", "# END plans_leg\n").splitlines():
+            line = line.strip()
+            words = [self.filled_in(word, mac_known) for word in re.findall(r'"[^"]*"|[^\s"]+', line)] \
+                if re.match(r"plans_(expect|expect_header) ", line) else []
+            if line.startswith("plans_expect "):
+                mac.append(("asks", words[1], words[2], words[3], words[4] if len(words) > 4 else ""))
+            elif line.startswith("plans_expect_header "):
+                mac.append(("header", *words[1:5], tuple(words[5:])))
+            elif found := re.match(r'plans_fact "([^"]*)" (\w+)', line):
+                mac.append(("fact", found[1], found[2].replace("_", "")))
+            elif found := re.match(r'plans_share "\$WORK/([^"]*)"( --[a-z-]+)?', line):
+                mac.append(("share", found[1], (found[2] or "").strip()))
+            elif found := re.match(r"for path in (.*); do", line):
+                mac.append(("paths", tuple(re.findall(r'"([^"]*)"', found[1]))))
+
+        text = self.leg("verify-deploy.ps1", 'Hdr "Sharing unit plans - ', "\n# ---")
+        windows_known = [("$($script:PlansShareOpen)", "<share>")]
+        for name in ("quiz", "key", "first", "second"):
+            windows_known.append((f"${name}", re.search(rf"^ *\${name} = ['\"](.*)['\"]$", text, re.M)[1]))
+        windows_known += [("$($script:PlansUser):$($script:PlansPass2)", "<second>"), ("$($script:PlansUser):$($script:PlansPass)", "<first>"),
+                          ("$($script:PlansUser)", "<user>"), ("${url}", "<url>"), ("$url", "<url>")]
+        windows = []
+        for line in text.splitlines():
+            line = line.strip()
+            words = [self.filled_in(word, windows_known) for word in re.findall(r""""(?:[^"])*"|'[^']*'|[^\s"',@()]+""", line)] \
+                if re.match(r"Expect-Plans(Header)? ", line) else []
+            if line.startswith("Expect-Plans "):
+                windows.append(("asks", words[1], words[2], words[3], words[4] if len(words) > 4 else ""))
+            elif line.startswith("Expect-PlansHeader "):
+                windows.append(("header", *words[1:5], tuple(words[5:])))
+            elif found := re.match(r'if \(Test-PlansFact "([^"]*)" \{ Test-(\w+) \}\)', line):
+                windows.append(("fact", found[1], found[2].lower()))
+            elif found := re.match(r"\$share = Invoke-PlansShare \(Join-Path \$work '([^']*)'\)(?: @\('([^']*)'\))?$", line):
+                windows.append(("share", found[1], found[2] or ""))
+            elif found := re.match(r"foreach \(\$path in (.*)\) \{", line):
+                windows.append(("paths", tuple(self.filled_in(path, windows_known) for path in found[1].split(", "))))
+
+        self.assertEqual([check[0] for check in mac].count("asks"), 16)
+        self.assertEqual([check[0] for check in mac].count("share"), 5)
+        self.assertEqual(windows, mac)
+
+    def test_the_last_line_is_the_macs_and_a_run_without_the_leg_fails(self):
+        text = self.text("verify-deploy.ps1")
+        said = r"SHARING LEG: |so this run is not a pass|DID NOT RUN \((?:the run never|no Cloud)[^)]*\)|DID NOT RUN to its end[^'\"]*"
+        self.assertEqual(sorted(set(re.findall(said, text))), sorted(set(re.findall(said, self.text("verify-deploy.sh")))))
+        # Nothing is printed after it, and it decides the exit code too.
+        self.assertRegex(text, r"\n\}\n\$shared = Write-PlansLeg\nif \(\$script:Fail -gt 0 -or -not \$shared\) \{ exit 1 \}\nexit 0\n")
+        # RAN is said in one place: straight after Stop Sharing.
+        self.assertEqual(text.count("$script:PlansLeg = 'RAN'"), 1)
+        self.assertRegex(text, r"if \(\(Invoke-PlansStopLeg\)[^\n]*\n *\$script:PlansLeg = 'RAN'\n")
+        # Every way past the leg says why it did not run.
+        leg = self.leg("verify-deploy.ps1", "if (-not $haveCloudflare) {\n    $script:PlansLeg", "    $hidden = $true")
+        for branch in re.split(r"^(?:\} else|if )[^\n]*\{\n", leg, flags=re.M)[1:]:
+            self.assertRegex(branch, r"^    \$script:PlansLeg = 'DID NOT RUN ")
+
+    def test_a_credential_manager_that_fails_is_not_nothing_kept(self):
+        text = self.text("verify-deploy.ps1")
+        self.assertIn("[CredApi]::HasSecret($script:PlansTarget)", text)
+        self.assertNotIn("[CredApi]::CredRead", text)
+        self.assertIn("public static int HasSecret(string target)", self.text("deploy.ps1"))
+
+
+LEG_HARNESS = r"""
+set -u
+PASS=0; FAIL=0; SKIP=0; MEASURED=(); SITES_MADE=()
+ok() { echo "OK $1"; }
+no() { echo "NO $1"; FAIL=$((FAIL+1)); }
+skip() { echo "SKIP $1"; SKIP=$((SKIP+1)); }
+hdr() { :; }
+sleep() { :; }
+WORK="$1"; REPO="$2"; HAVE_CLOUDFLARE="$3"; KEYCHAIN="$4"; SHARES="$5"
+COURSE=ICS3U; CF_ACCOUNT=none; PLANS_YEAR=2099; PLANS_ACCOUNT=test; PLANS_USER=u; PLANS_PASS=p; PLANS_PASS2=q
+PLANS_DIR="$WORK/course/.internal/planning"; PLANS_MARKER="$WORK/course/.cloudflare_sites/plans-2099.json"
+PLANS_STORED=false; PLANS_SEEN=id
+# The stand-in Keychain: a file of the codes it answers with, one a look.
+printf '%s\n' $KEYCHAIN >"$WORK/keychain"
+security() { local code; code=$(head -n 1 "$WORK/keychain"); tail -n +2 "$WORK/keychain" >"$WORK/rest"; mv "$WORK/rest" "$WORK/keychain"; return "$code"; }
+keychain_save_secret() { echo "SAVED"; }
+plans_share() { echo "SHARED"; [ "$SHARES" = yes ] || return 1; mkdir -p "$(dirname "$PLANS_MARKER")"; echo '{"name": "x-plans-2099", "address": "https://plans.example/"}' >"$PLANS_MARKER"; echo "https://0123abcd.x.pages.dev" >"$1"; }
+plans_expect() { :; }
+plans_expect_header() { :; }
+plans_fact() { :; }
+plan_status() { echo 200; }
+plans_stop_leg() { echo "STOPPED"; _stopped=true; }
+restore_the_plans_leg() { :; }
+"""
+
+
+class SharingLegLineTests(unittest.TestCase):
+    """The REAL leg and the REAL end of verify-deploy.sh, with nothing sent: a
+    run that did not share says so on its last line and is not a pass."""
+
+    def run_leg(self, cloudflare="true", keychain="44 44", shares="yes", failures=0):
+        text = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        line = re.search(r"^# BEGIN plans_leg_line\n.*?^# END plans_leg_line\n", text, re.M | re.S)[0]
+        leg = re.search(r"^# BEGIN plans_leg\n.*?^# END plans_leg\n", text, re.M | re.S)[0]
+        end = text[text.index("# BEGIN the last line\n"):]
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work, True)
+        # What the leg itself judged is not what is asked here: only the line.
+        script = LEG_HARNESS + line + leg + f"FAIL={failures}\n" + end
+        ran = subprocess.run(["bash", "-c", script, "leg", work, str(REPOSITORY), cloudflare, keychain, shares],
+                             capture_output=True, text=True, timeout=60)
+        return ran.returncode, ran.stdout.rstrip("\n").split("\n"), ran.stderr
+
+    def assert_did_not_run(self, result, why):
+        code, lines, _ = result
+        self.assertEqual(code, 1)
+        self.assertTrue(lines[-1].startswith("  SHARING LEG: DID NOT RUN"), lines[-1])
+        self.assertIn(why, lines[-1])
+        self.assertNotIn("STOPPED", lines)
+
+    def test_a_leg_that_ran_says_so_last_and_passes(self):
+        code, lines, errors = self.run_leg()
+        self.assertEqual((code, lines[-1]), (0, "  SHARING LEG: RAN"), errors)
+        self.assertEqual(lines.count("SHARED"), 5)
+
+    def test_a_failure_elsewhere_still_fails_the_run_and_keeps_the_line(self):
+        code, lines, _ = self.run_leg(failures=1)
+        self.assertEqual((code, lines[-1]), (1, "  SHARING LEG: RAN"))
+
+    def test_no_cloudflare_is_not_a_pass(self):
+        self.assert_did_not_run(self.run_leg(cloudflare="false"), "no Cloudflare credentials")
+
+    def test_a_password_kept_already_is_not_a_pass_and_is_left_alone(self):
+        result = self.run_leg(keychain="0")
+        self.assert_did_not_run(result, "already keeps a username and password")
+        self.assertNotIn("SAVED", result[1])
+
+    def test_a_keychain_that_does_not_answer_is_not_nothing_kept(self):
+        result = self.run_leg(keychain="36")
+        self.assert_did_not_run(result, "the Keychain did not say")
+        self.assertNotIn("SHARED", result[1])
+        self.assertNotIn("SAVED", result[1])
+
+    def test_a_share_that_gave_no_address_did_not_run_to_its_end(self):
+        self.assert_did_not_run(self.run_leg(shares="no"), "to its end")
+
+    def test_a_keychain_that_does_not_answer_after_remove_password_is_a_failure(self):
+        lines = self.run_leg(keychain="44 36")[1]
+        self.assertIn("NO the Keychain did not say whether Remove Password removed its item", lines)
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
         Assert.Empty(plan.Changes);
         Assert.Null(plan.NothingToDoSentence);              // never "already hidden" about it
         Assert.Contains(sentence, plan.Describe());
-        Assert.DoesNotContain("No page's visibility would change", plan.Describe());
+        Assert.DoesNotContain(AssistWording.PlanNothingWouldChange, plan.Describe());
 
         var result = await workspace.Apply(plan, preview: false);
         Assert.Equal(sentence, result.Message);

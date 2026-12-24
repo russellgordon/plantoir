@@ -1119,7 +1119,7 @@ separately from the reader:
   bundle 9; the four `pagesWhose…` / `pageWhose…` keys left the ledger the
   same day): `PlanPublish` asks the real `SetDraft` at plan time and moves a
   declined page out of `Changes` into `PublishPlan.CannotBeAddedTo`, so the
-  card names it and never says "no page's visibility would change" or
+  card names it and never says "No page would change." or
   "already hidden" about it; the publish/hide reply, a whole unit (plan and
   apply), a re-date (`PagesWhoseNewDatesCouldNotBeSet`, and the hide an
   overflowing class could not take) and a make-room (by the class's NEW name)
