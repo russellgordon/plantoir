@@ -80,4 +80,40 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         Assert.DoesNotContain(said, text => text.Contains("class", StringComparison.OrdinalIgnoreCase));
         MenuBar.CloseDialog(app);
     }
+
+    /// <summary>With dates remembered already and a full box of new ones, the plan is whole: its last line says what is replaced.</summary>
+    [UiFact]
+    public void ClassDatesShowsTheWholePlanWithWhatItReplaces()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var before = Enumerable.Range(1, 3).Select(week => today.AddDays(7 * week)).ToList();
+        Assert.True(TimetableMemory.Write(app.WorkspacePath, CourseFixtures.Renamed, 1, before, "timetable.xlsx, block H", today));
+        app.SelectSection(CourseFixtures.Renamed, 1);
+        AtItsSmallest(app);
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesClassDates");
+        var dialog = MenuBar.Dialog(app, "Classes > Class Dates…");
+        Part(dialog, "sectionScheduleTypedField").Patterns.Value.Pattern
+            .SetValue(string.Join("\r\n", Enumerable.Range(1, 12).Select(week => DateText.Iso(today.AddDays(7 * week + 1)))));
+        app.ClickMiddleOf(Part(dialog, "SecondaryButton"));
+
+        var plan = Part(dialog, "sectionSchedulePlan");
+        Assert.True(Comes(() => plan.Name.Contains("This replaces the 3 dates already remembered, recorded ", StringComparison.Ordinal)), $"the plan says \"{plan.Name}\"");
+        Assert.EndsWith(" — from timetable.xlsx, block H.", plan.Name);
+        Assert.True(Comes(() => IsInReach(app, dialog, plan)), $"the plan ({plan.BoundingRectangle}) is cut off");
+        Assert.False(Part(dialog, "sectionSchedulePlanScroller").Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable.Value,
+                     "the end of the plan has to be scrolled to");
+        int height = plan.BoundingRectangle.Height;
+
+        // The form above it scrolls, so its first and last boxes can both be reached.
+        Assert.True(Part(dialog, "sectionScheduleForm").Patterns.Scroll.Pattern.VerticallyScrollable.Value,
+                    "the form does not scroll, so it is cut off or the window is not at its smallest");
+
+        // UI Automation may give only the part of a text that is seen: the plan is as tall in a large window.
+        WindowMinimumUiTests.ShowWindow(app.Window.Properties.NativeWindowHandle.Value, 3 /* SW_MAXIMIZE */);
+        WindowMinimumUiTests.Settle(app.Window);
+        Assert.InRange(plan.BoundingRectangle.Height, height - 2, height + 2);
+        MenuBar.CloseDialog(app);
+        Assert.Equal(before, TimetableMemory.Read(app.WorkspacePath, CourseFixtures.Renamed, 1)?.Dates);
+    }
 }

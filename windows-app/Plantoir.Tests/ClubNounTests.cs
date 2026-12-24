@@ -561,6 +561,10 @@ public sealed class ClubNounTests : IDisposable
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs"));
         Assert.Contains("_replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);", dialog);
         Assert.Contains("ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);", dialog);
+        // The form is the part that scrolls: the plan under it is never cut off in a small window.
+        Assert.Contains("DialogScroller.KeepTheRestOnScreen(this, main, formScroller);", dialog);
+        Assert.DoesNotContain("form.Children.Add(_statusBlock)", dialog);
+        Assert.DoesNotContain("form.Children.Add(_orderingPanel)", dialog);
         TimetableMemory Held(IReadOnlyList<DateOnly> dates, DateOnly recorded) => new() { Dates = dates, Source = "timetable.xlsx, block H", Recorded = recorded };
         Assert.Equal(found + "\n\nWhere they came from: typed in by hand.", ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", null, club, 1));
         Assert.Equal(found + "\n\nWhere they came from: typed in by hand.\n\nThis replaces the 2 dates already remembered, recorded 2026-09-01 — from timetable.xlsx, block H.",
