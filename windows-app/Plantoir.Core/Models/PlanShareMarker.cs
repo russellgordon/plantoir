@@ -136,22 +136,19 @@ public static partial class PlanSharing
 
     /// <summary>
     /// Writes a whole marker by a temporary file beside it and a replace, so a
-    /// reader never meets half of one. False when it could not be.
+    /// reader never meets half of one, asked again while another program holds
+    /// it (#1037). False when it could not be.
     /// </summary>
     internal static bool WriteMarker(string path, JsonObject marker)
     {
-        string temporary = Path.Combine(Path.GetDirectoryName(path)!, "." + Path.GetFileName(path) + ".app.tmp");
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(temporary, marker.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, path, overwrite: true);
+            AgentGuidance.WriteAtomically(path, marker.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             return true;
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
-            try { File.Delete(temporary); }
-            catch (Exception left) when (left is IOException or UnauthorizedAccessException) { }
             return false;
         }
     }

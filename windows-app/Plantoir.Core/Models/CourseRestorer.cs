@@ -1385,7 +1385,8 @@ public static class CourseRestorer
             ? Path.Combine(BuildOutputLocation.ForSection(root, courseCode, sectionNumber), ".netlify_site.json")
             : null;
         byte[]? kept = null;
-        try { if (marker is not null && File.Exists(marker)) kept = File.ReadAllBytes(marker); } catch { kept = null; }
+        // Asked again while it is held (#1037): what is not read here is not put back.
+        if (marker is not null) kept = HeldFiles.ReadBytes(marker).Data;
         CourseArchiver.DiscardBuilds(coursesDirectory, courseCode, sectionNumber);
         if (kept is null || marker is null) return;
         try

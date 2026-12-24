@@ -26,7 +26,8 @@ namespace Plantoir.Core.Models;
 /// (<c>band.acknowledgedKept</c>), oldest dropped first; and <c>seen</c> (#991),
 /// the ids of the rows an answer covered, never longer than the record it
 /// was read with. Written whole and atomically; a file that cannot be written costs
-/// at most one line shown again.</para>
+/// at most one line shown again. One that is there and could not be read is not
+/// written at all (#1037), so the answers it holds are never replaced by a few.</para>
 /// </remarks>
 public sealed class ProblemsAcknowledgements
 {
@@ -36,6 +37,9 @@ public sealed class ProblemsAcknowledgements
     private readonly Dictionary<string, List<string>> _answered = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _noted = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _seen = new(StringComparer.Ordinal);
+
+    /// <summary>The file was there and refused when these were read, so <see cref="Write"/> leaves it as it is.</summary>
+    private bool _couldNotBeRead;
 
     /// <summary>Every read-modify-write of any working folder's file, in this process.</summary>
     internal static readonly object Gate = new();
@@ -56,8 +60,10 @@ public sealed class ProblemsAcknowledgements
         try
         {
             string path = PathFor(workingFolder);
-            if (!File.Exists(path)) return read;
-            if (JsonNode.Parse(Patiently(() => File.ReadAllText(path))) is not JsonObject root) return read;
+            HeldFiles.FileBytes found = HeldFiles.ReadBytes(path);
+            read._couldNotBeRead = found.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow;
+            if (found.Outcome != HeldFiles.ReadOutcome.Read) return read;
+            if (JsonNode.Parse(HeldFiles.TextOf(found.Data!)) is not JsonObject root) return read;
             if (root["sections"] is not JsonObject sections) return read;
             foreach (var (name, value) in sections)
             {
@@ -109,9 +115,16 @@ public sealed class ProblemsAcknowledgements
         return kept;
     }
 
-    /// <summary>Written whole and atomically (a temporary file moved over the old one). Never throws.</summary>
+    /// <summary>
+    /// Written whole and atomically, the rename asked again while a scanner or
+    /// a sync client holds the file (<see cref="HeldFiles"/>): a replace refused
+    /// for a moment would lose an answer (seen once in the full UI run,
+    /// 2026-11-11: an alert answered Not Now was raised again on returning).
+    /// Never throws.
+    /// </summary>
     public void Write(string workingFolder)
     {
+        if (_couldNotBeRead) return;
         try
         {
             var sections = new JsonObject();
@@ -125,25 +138,8 @@ public sealed class ProblemsAcknowledgements
             var root = new JsonObject { ["sections"] = sections, ["version"] = 1 };
             string path = PathFor(workingFolder);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string temporary = path + "." + Environment.ProcessId + ".tmp";
-            File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            Patiently(() => { File.Move(temporary, path, overwrite: true); return ""; });
+            AgentGuidance.WriteAtomically(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception) { }
-    }
-
-    /// <summary>
-    /// Tried again a few times on a sharing violation: a virus scanner or a
-    /// sync client can hold a file just written for a moment, and a replace or
-    /// a read refused then would lose an answer (seen once in the full UI run,
-    /// 2026-11-11: an alert answered Not Now was raised again on returning).
-    /// </summary>
-    private static string Patiently(Func<string> act)
-    {
-        for (int attempt = 1; ; attempt++)
-        {
-            try { return act(); }
-            catch (IOException) when (attempt < 6) { System.Threading.Thread.Sleep(40 * attempt); }
-        }
     }
 }

@@ -298,7 +298,8 @@ public sealed class LocalModel : IChatModel, IDisposable
                 try { File.Delete(finalPath); } catch { }
             }
 
-            File.Move(partPath, finalPath);
+            // A scanner reads a file this size as soon as it is whole (#1037).
+            Plantoir.Core.Models.HeldFiles.WhileHeld(() => File.Move(partPath, finalPath), partPath, finalPath);
             return IsInstalled();
         }
         catch
