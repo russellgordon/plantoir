@@ -443,7 +443,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         Assert.Equal("# New\n", PageAtThePlace());
         var folders = new List<string>();
         foreach (string folder in Directory.EnumerateDirectories(Courses)) folders.Add(Path.GetFileName(folder));
-        Assert.Equal(new[] { ".internal", "_backups", Old }, folders.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { ".internal", Old, "_backups" }, folders.Order(StringComparer.Ordinal));
     }
 
     // ---- Functions: a replace that did not finish ----------------------------------
