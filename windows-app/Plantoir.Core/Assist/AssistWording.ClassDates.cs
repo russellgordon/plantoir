@@ -104,6 +104,12 @@ public static partial class AssistWording
     public static string ClassDatesReplace(int count, string? recorded, string source) =>
         $"This replaces the {count} {(count == 1 ? "date" : "dates")} already remembered{(recorded is null ? "" : $", recorded {recorded}")} — from {source}.";
 
+    /// <summary><see cref="ClassDatesReplace"/> for one date.</summary>
+    public static string ClassDatesReplaceNamingOne(string? recorded, string source) => ClassDatesReplace(1, recorded, source);
+
+    /// <summary><see cref="ClassDatesReplace"/> when the day they were recorded is not known.</summary>
+    public static string ClassDatesReplaceWithNoDay(int count, string source) => ClassDatesReplace(count, null, source);
+
     /// <summary>A column read with something in it that is not a date (<c>SectionScheduleSource</c>).</summary>
     public static string ClassDatesHalfRead(IReadOnlyList<string> offenders, string source, ClassNoun noun = ClassNoun.Class) =>
         $"{ListedForTheDates(offenders)} {(offenders.Count == 1 ? "isn’t a date" : "aren’t dates")} Plantoir can read, " +

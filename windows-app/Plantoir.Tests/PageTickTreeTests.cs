@@ -365,8 +365,12 @@ public class PageTickTreeTests
                 else foreach (int day in new[] { 3, 1, 2 }) choice.TickPage($"section1/All Classes/Unit 1, Day {day}", true);
                 string[] names = choice.NamesToSend.ToArray();
                 Assert.Equal(3, names.Length);
-                calls.Add((publishing ? SectionVerbs.PublishPages("ICS3U", 1, names, plan: false)
-                                      : SectionVerbs.HidePages("ICS3U", 1, names, plan: false)).ToJsonString());
+                JsonObject call = publishing ? SectionVerbs.PublishPages("ICS3U", 1, names, plan: false)
+                                             : SectionVerbs.HidePages("ICS3U", 1, names, plan: false);
+                // Every call has an id of its own; the rest is compared whole.
+                Assert.StartsWith("menu-", call["id"]!.ToString());
+                Assert.True(call.Remove("id"));
+                calls.Add(call.ToJsonString());
 
                 var list = new UndoForThisProcess(listFolder, null);
                 var tools = new Plantoir.Mcp.PlantoirTools(
