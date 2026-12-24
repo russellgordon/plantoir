@@ -529,7 +529,7 @@ public class SectionVerbsUiTests
             TheTitleSaysThatItStopped(app);
             Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverPageReadOnlyOnWindows("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
             Assert.Null(MenuBar.Dialog(app, "the rollover that stopped").FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbStoppedNext")));
-            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-read-only-page.png");
+            WindowPicture.IfAsked(app.Window, "windows-roll-over-stopped-at-a-read-only-page");
         }
         finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
         Press(app, "PrimaryButton", "Roll Over… (Try Again)");
