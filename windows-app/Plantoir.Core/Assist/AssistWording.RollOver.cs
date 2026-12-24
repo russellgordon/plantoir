@@ -16,7 +16,7 @@ public static partial class AssistWording
     // ---- The dialog -------------------------------------------------------------
 
     public static string MenuRollOverTitle(string course, string section) =>
-        $"Roll over {course} Section {section}";
+        $"Roll Over {course} Section {section}";
 
     /// <summary>The first step's row for the dates the rollover will use.</summary>
     public const string MenuClassDatesLabel = "Class dates";

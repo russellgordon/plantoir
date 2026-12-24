@@ -1691,13 +1691,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                + AssistWording.RolloverUntilAWordIsChosen;
     }
 
-    /// <summary>The word given is one an earlier website of the section has.</summary>
+    /// <summary>The word given is one an earlier website of the section has (ruling 211.6).</summary>
     private static string RefusingAUsedWord(RollOverAddressWord.Question question)
     {
         string example = RollOverAddressWord.Example(question.Records, question.Stem);
         return AssistWording.MenuRollOverWordUsed + "\n\n"
-               + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {example}\u201d.\n\n"
-               + AssistWording.RolloverWebsiteNotDecided;
+               + AssistWording.RolloverSayTheWord(example) + "\n\n"
+               + AssistWording.RolloverUntilAWordIsChosen;
     }
 
     private static bool WouldStartANewWebsite(string website) =>
