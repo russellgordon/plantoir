@@ -3133,12 +3133,10 @@ public sealed partial class SectionDetailView : UserControl
             {
                 var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber,
                                                                  hiding.Select(page => page.Place).ToList());
-                bool stillVisible = ClassesDatedLater.ClassPages(_course, _sectionNumber)
-                    .Any(page => page.Visible && hiding.Any(asked => asked.Place == page.Place));
-                if (hid is null || stillVisible)
+                if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
+                        ClassesDatedLater.ClassPages(_course, _sectionNumber)) is { } failed)
                 {
-                    ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
-                        ClassesDatedLater.CancelledLine(route, flagged.Count), _course.Code, _sectionNumber);
+                    ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed, _course.Code, _sectionNumber);
                     await ShowDialogSafelyAsync(new ContentDialog
                     {
                         Title = title,
