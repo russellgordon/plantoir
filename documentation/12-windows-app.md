@@ -6670,6 +6670,17 @@ Progress: the trail line and the two readers (#599)" below). (This said a
 wrapper "keeps its old scan until its schedule is set again" until
 2026-10-23, which has not been true of a task set since bundle 3.)
 
+Two more markers go through that dispatch since #936. `PLANTOIR_DOWNLOADED:`
+(`KeptDownloadsReport`, `keptDownloads.marker`) says what a build downloaded
+the first time its pages used it, or why it stopped without it.
+`PLANTOIR_SITE_FILES:` (`SiteFilesReport`, `siteFiles.marker`, #901) says how
+many of the course's files the site leaves off, and is written only when
+`writtenWhen` says so. `FailureExplainer` explains both stops. The downloads
+are in `.downloaded` in the working folder's builds folder. Windows needs no
+exception for it: it has no sweep for courses that are gone (a course's builds
+go when the course does, by its code), and the sweeps it has either touch only
+report files or take the whole builds folder of a working folder that is gone.
+
 The build prints the line from the contract's own prefix
 (`build_site.announce_coverage_maps` reads `coverageMapsBuilt.marker.prefix`
 through `contracts.section`), which is why a search of `scripts/` for the

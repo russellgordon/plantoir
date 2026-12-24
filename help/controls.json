@@ -2331,7 +2331,10 @@
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[15].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Science simulation",
+    "say": "shared-rules#sectionProblems.kinds[15].label"
+   }
   },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",

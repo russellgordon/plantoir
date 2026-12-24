@@ -43,7 +43,8 @@ public static class BuildMachineLines
     {
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
         PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker,
-        BuildRepairReport.Marker, CloudflareProjectRemade.Marker, SiteFilesReport.Marker,
+        BuildRepairReport.Marker, KeptDownloadsReport.Marker, SiteFilesReport.Marker,
+        CloudflareProjectRemade.Marker,
     };
 
     /// <summary>
@@ -119,6 +120,14 @@ public static class BuildMachineLines
         if (BuildRepairReport.Parse(line) is { } repaired)
         {
             repaired.Record(moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_DOWNLOADED: (#936, the mac's #674): what the build's pages
+        // needed downloading for the first time, or why it stopped without it.
+        if (KeptDownloadsReport.Parse(line) is { } downloads)
+        {
+            downloads.Record(moment);
             return new Read(null, null, true);
         }
 

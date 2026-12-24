@@ -1399,8 +1399,8 @@ public class ContractTests
         // stopping at the first: this list grows from the mac, and a red that
         // names only its first case hides which issues own the rest.
         //
-        // A case this app does not recognise yet (#674's PhET stops, owed by
-        // #936; #696's token refusals, owed by #921) is held by its `why` up
+        // A case this app does not recognise yet (#696's token refusals, owed
+        // by #921) is held by its `why` up
         // to the first colon, the cases having no name. A held case must name
         // exactly one case and be explained by NOTHING here, the contract's
         // honest fallback (the raw output is shown): never by another

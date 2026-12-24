@@ -885,6 +885,17 @@ public static class ActivityTrail
         /// </summary>
         MyProgressPageBuilt,
 
+        /// <summary>
+        /// A build downloaded something its pages use for the first time (a
+        /// PhET simulation; #936, the mac's #674): how many, how large and how
+        /// long. Read from <c>PLANTOIR_DOWNLOADED:</c> by
+        /// <c>KeptDownloadsReport</c>. Never a page's name.
+        /// </summary>
+        FilesForTheSiteDownloaded,
+
+        /// <summary>A build stopped because such a download could not be had, and why. Same line, same reader.</summary>
+        FilesForTheSiteCouldNotBeDownloaded,
+
         // ---- Obsidian's add-ons for diagrams and graphs (#581; the mac's #495) ----
         /// <summary>
         /// Open in Obsidian asked the one question about the add-ons, and the
@@ -1257,6 +1268,8 @@ public static class ActivityTrail
         Event.PreviewStartedAtThePageLastViewed => "preview started at the page last viewed",
         Event.PreviewStartPageChosenInSettings => "preview start page chosen in Settings",
         Event.MyProgressPageBuilt => "my progress page built",
+        Event.FilesForTheSiteDownloaded => "files for the site downloaded",
+        Event.FilesForTheSiteCouldNotBeDownloaded => "files for the site could not be downloaded",
         Event.ObsidianAddOnsOffered => "obsidian add-ons offered",
         Event.ObsidianAddOnsAdded => "obsidian add-ons added",
         Event.ObsidianReopenedForAddOns => "obsidian reopened for add-ons",

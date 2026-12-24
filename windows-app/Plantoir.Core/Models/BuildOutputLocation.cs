@@ -558,7 +558,9 @@ public static class BuildOutputLocation
     /// through; any other report file is a leftover no run will read (a
     /// preview stopped while its build went on, a power loss) and goes
     /// (<c>shared-rules.json</c> → <c>buildOutputLocation.keptDownloadsSurviveTheSweep</c>).
-    /// Nothing else in the folder is touched. Best-effort, like every discard here.
+    /// Nothing else in the folder is touched: <c>.downloaded</c>, the files the
+    /// courses' pages had downloaded (#936), stays, as nothing here names it.
+    /// Best-effort, like every discard here.
     /// </summary>
     public static void DiscardLeftoverReportFiles(string buildsRoot, IReadOnlyCollection<string> namesInUse)
     {

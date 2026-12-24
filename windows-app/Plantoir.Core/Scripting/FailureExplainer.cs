@@ -10,6 +10,7 @@ public static class FailureExplainer
     public static string? Explanation(string output) =>
         PlansPutBackExplanation(output)
         ?? ReferenceCourseExplanation(output)
+        ?? KeptDownloadsStopExplanation(output)
         ?? FollowLimitStopExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
         ?? AddressIsAnotherPreviewsExplanation(output)
@@ -78,30 +79,62 @@ public static class FailureExplainer
     }
 
     /// <summary>
-    /// The words both forms of the build's stop at the follow limit carry
-    /// (#901, Windows #1157): <c>shared-rules.json</c> → <c>siteFiles.words</c>
-    /// <c>followLimitStopped</c> and <c>followLimitStoppedPreview</c>. Quartz's
-    /// own error line above them (<c>siteFiles.followed.limitReached</c>) does
-    /// not. The mac's <c>FailureExplainer.followLimitStopMarker</c>.
+    /// The words every first line of a build's stop for a file its pages use
+    /// and that could not be downloaded carries, whatever the reason (#936,
+    /// the mac's #674): <c>shared-rules.json</c> →
+    /// <c>keptDownloads.stop.markerWords</c> and <c>markerWordsAlso</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KeptDownloadsStopMarkers = new[] { "was not built: ", "that its pages use" };
+
+    /// <summary>
+    /// Such a stop explained (<c>keptDownloads.stop.explained</c>): the build's
+    /// first line LIFTED, then which page uses what, from the lines indented
+    /// under it. Asked early, because a warning printed above the stop can
+    /// carry words a broader matcher below would read.
+    /// </summary>
+    private static string? KeptDownloadsStopExplanation(string output)
+    {
+        string[] lines = output.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        for (int index = 0; index < lines.Length; index++)
+        {
+            string line = lines[index];
+            if (!KeptDownloadsStopMarkers.All(marker => line.Contains(marker, StringComparison.Ordinal))) continue;
+            var items = new List<string>();
+            for (int next = index + 1; next < lines.Length && lines[next].StartsWith("   ", StringComparison.Ordinal); next++)
+            {
+                string item = lines[next].Trim();
+                if (item.Length == 0) break;
+                items.Add(item);
+            }
+            string first = LiftedLine(line);
+            return items.Count == 0 ? first : $"{first} Not downloaded yet: {string.Join("; ", items)}.";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The words both forms of the build's stop at the follow limit carry (the
+    /// mac's #901): <c>siteFiles.words</c> → <c>followLimitStopped</c> and
+    /// <c>followLimitStoppedPreview</c>. The website builder's own error line
+    /// above them does not carry them.
     /// </summary>
     public const string FollowLimitStopMarker =
         "of the course's own web pages and stylesheets, which is more than the website builder reads";
 
-    /// <summary>
-    /// A build stopped at the follow limit: the build's own sentence, LIFTED,
-    /// so the teacher reads it without the website builder's error above it and
-    /// the deploy's exit status below it.
-    /// </summary>
+    /// <summary>That stop, the build's own sentence LIFTED from between the builder's error and the exit status.</summary>
     private static string? FollowLimitStopExplanation(string output)
     {
-        foreach (string line in output.Split('\n'))
-        {
-            if (!line.Contains(FollowLimitStopMarker, StringComparison.Ordinal)) continue;
-            int start = 0;
-            while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;
-            return line[start..].Trim();
-        }
+        foreach (string line in output.Replace("\r", "").Split('\n'))
+            if (line.Contains(FollowLimitStopMarker, StringComparison.Ordinal)) return LiftedLine(line);
         return null;
+    }
+
+    /// <summary>A printed line as a sentence: everything before its first ASCII letter or digit taken off (the mac's <c>liftedSentence</c>).</summary>
+    private static string LiftedLine(string line)
+    {
+        int start = 0;
+        while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;
+        return line[start..].Trim();
     }
 
     /// <summary>
