@@ -664,19 +664,11 @@ internal static class NamedGapLedger
 
         // ---- step 0: app-rules.json → credentials and launcher flags
         // (#828's --for-deploy landed with 828a)
-        Owed(CredentialPromptCases, 824, V200, Reason824,
-             "Choose a username for these unit plans: ",
-             "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: ",
-             "Choose a password for these unit plans (8 to 64 characters): ",
-             "Please choose a password of 8 to 64 letters, digits, spaces or symbols: "),
-        Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
-        Owed(DeployLauncherExtras, 824, V200, Reason824,
-             "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
-             "--password-only", "--include-answer-keys", "--stop-sharing", "--year", "--put-back"),
-        // #992 and #1087 (2026-12-23): what windows-app/notes/992-1087-share-puts-back.md owes.
+        // #992 and #1087 (2026-12-23): what windows-app/notes/824-share-puts-back.md
+        // still owes. The launcher, the credential requests, stopPutsBack,
+        // barCases and planPutBackCases are read since 2026-12-24.
         Owed(StoppedShareRules, 824, V200, Reason824,
-             "stopPutsBack", "interruptionCases", "barCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet",
-             "planPutBackCases"),
+             "interruptionCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet"),
         Owed(QuitKindsNotRecordedHere, 824, V200, Reason824, "shares", "passwordChanges", "stops"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
@@ -702,11 +694,6 @@ internal static class NamedGapLedger
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,
              "shared-rules.json:coverageTab.tab.words.cannotShowDescription", "shared-rules.json:coverageTab.tab.words.noObsidian"),
-        // The unit-plan username request's explanation took {machine} on the
-        // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
-        // and is said filled when that piece adds it.
-        Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
         // Copilot, and the busy sentences naming the assistant) and #850

@@ -6,7 +6,7 @@ Written 2026-12-23, not built. Branch `issue/992-1087-share-puts-back-win`. Copy
 
 ## Built
 
-- Stop question (item 1): `StopQuestionWording.ShareMessage`; `MessageForOtherPlanWork` for Stop Sharing and Change Password.
+- Stop question (item 1): `StopQuestionWording.ShareMessage`; the same sentence for Stop Sharing and Change Password since #1153.
 - Quit (item 6, and the words of item 7): `QuitConfirmation.UnderWay` holds names; a row for each kind when two or more run; the trail names every kind. One thing alone now has the contract's title and, for a deploy, its sentence; Windows said "A deploy is still going". The preview's and the copy's sentences are as they were.
 - `FactsQuestion.cs` and `FactsQuestionDialog.cs` are byte for byte those of `issue/1002-f-questions-on-the-sheet-win`. **When that branch merges:** show the quit dialog through its `DialogButtons.ShowAsync`, add `MainWindow.xaml.cs` = 1 to `AskedWithFacts`, and keep one comment in each scan list.
 - HIG read live: Alerts ("avoid overly long titles that wrap to more than two lines"; "Append a custom view if it's necessary to provide additional information").
