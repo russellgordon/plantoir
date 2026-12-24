@@ -195,6 +195,7 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
         for row in try RestoreFromArchivedOverACourseTests.rows("fromArchivedCases") {
             let name: String = try XCTUnwrap(row["name"] as? String)
             let isThere: Bool = try XCTUnwrap(row["listed"] as? Bool, name)
+            let folderThere: Bool = try XCTUnwrap(row["folderThere"] as? Bool, name)
             try await tearDown()
             try await setUp()
             try makeCourse(saying: "then")
@@ -204,6 +205,12 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
             if isThere {
                 try makeCourse(saying: "now")
                 workspace.reloadCourses()
+            } else if folderThere {
+                try makeAFolderThatIsNoCourse()
+                workspace.reloadCourses()
+                XCTAssertEqual(row["does"] as? String, "refusesAFolderInTheWay", name)
+                try checkAFolderInTheWay(item, in: workspace, says: try XCTUnwrap(row["says"] as? String, name))
+                continue
             }
             let moves: Bool = CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses) != nil
             XCTAssertEqual(moves ? "movesTheCourseToArchivedFirst" : "addsTheCourse", row["does"] as? String, name)
@@ -211,11 +218,49 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
             await pressRestore(item, in: workspace)
 
             XCTAssertNil(workspace.restoreProblem, name)
+            XCTAssertNil(workspace.backupProblem, name)
             XCTAssertEqual(text(dayOne), "then 1\n", name)
             XCTAssertEqual(workspace.selection, .course("ICS3U"), name)
             XCTAssertEqual(archivedFileNames().count, isThere ? 1 : 0, "what was there is in Archived: \(name)")
             XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
         }
+    }
+
+    /// A folder named ICS3U with no settings, so the sidebar lists no course.
+    func makeAFolderThatIsNoCourse() throws {
+        try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
+        try Data("mine\n".utf8).write(to: courseURL.appendingPathComponent("notes.txt"))
+    }
+
+    /// Restore refused by a folder with the course's name (ruling 217.3): one
+    /// alert, its own title and message, with that folder for Show in Finder;
+    /// nothing changed, and one line on the trail.
+    func checkAFolderInTheWay(_ item: ArchivedItem, in workspace: WorkspaceModel, says: String) throws {
+        let wording: [String: Any] = try XCTUnwrap(try RestoreWholeCourseContractTests.block()["wording"] as? [String: Any])
+        let title: String = try XCTUnwrap(wording[says + "Title"] as? String).replacingOccurrences(of: "{CODE}", with: "ICS3U")
+        let message: String = try XCTUnwrap(wording[says] as? String).replacingOccurrences(of: "{CODE}", with: "ICS3U")
+
+        workspace.restore(item)
+
+        XCTAssertNil(workspace.restoreProblem, "one alert, not two")
+        XCTAssertEqual(workspace.backupProblemTitle, title)
+        XCTAssertEqual(workspace.backupProblem, message)
+        XCTAssertTrue(workspace.showsSetAsideFolderButton)
+        var shown: [String] = []
+        for folder in workspace.setAsideFoldersShown {
+            shown.append(folder.standardizedFileURL.path)
+        }
+        XCTAssertEqual(shown, [courseURL.standardizedFileURL.path])
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: courseURL.path), ["notes.txt"], "the folder is untouched")
+        XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), "still in Archived")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        let line: String = ActivityTrail.courseRestoreLeftAsItWasLine(
+            backup: item.fileURL.lastPathComponent,
+            why: "refused: a folder with the course's name is there, and it is not a listed course",
+            detail: nil, asked: nil, newcomersKeptAt: nil
+        )
+        XCTAssertEqual(trail.components(separatedBy: line).count - 1, 1, trail)
     }
 
     /// One step: Undo brings back the course that was there and lists the
@@ -266,6 +311,10 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
             if sectionThere {
                 try makeCourse(saying: "now")
             }
+            let leftOutThere: [String] = row["leftOutThere"] as? [String] ?? []
+            for path in leftOutThere {
+                try makeAFolderArchivesLeaveOut(path)
+            }
             if !courseListed {
                 try FileManager.default.removeItem(at: courseURL)
             }
@@ -291,6 +340,61 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
             XCTAssertEqual(workspace.courses.first?.sectionNumbers, [1, 2], name)
             XCTAssertEqual(archivedFileNames().count, sectionThere ? 1 : 0, name)
             XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
+            try checkWhatIsTold(in: workspace, key: row["tells"] as? String, leftOut: leftOutThere, name: name)
+        }
+    }
+
+    /// A folder archives leave out, at `path` inside Section 1.
+    func makeAFolderArchivesLeaveOut(_ path: String) throws {
+        let file: URL = courseURL.appendingPathComponent("section1/" + path + "/HEAD")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("mine\n".utf8).write(to: file)
+    }
+
+    /// The folders `ICS3U not in the archive ...` beside the backups.
+    func keptFolders() throws -> [URL] {
+        let backups: URL = coursesURL.appendingPathComponent("_backups/ICS3U", isDirectory: true)
+        var found: [URL] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: backups.path) {
+            if name.hasPrefix("ICS3U not in the archive ") {
+                found.append(backups.appendingPathComponent(name))
+            }
+        }
+        return found
+    }
+
+    /// What the teacher is told after a section came back (ruling 217.2): the
+    /// message the row names, with the kept folder for Show in Finder, or
+    /// nothing at all.
+    func checkWhatIsTold(in workspace: WorkspaceModel, key: String?, leftOut: [String], name: String) throws {
+        let kept: [URL] = try keptFolders()
+        guard let key else {
+            XCTAssertNil(workspace.backupProblem, name)
+            XCTAssertEqual(workspace.setAsideFoldersShown, [], name)
+            XCTAssertEqual(kept, [], name)
+            return
+        }
+        let wording: [String: Any] = try XCTUnwrap(try OneSectionRestoreContractTests.block()["wording"] as? [String: Any], name)
+        XCTAssertEqual(kept.count, 1, name)
+        let keptFolder: URL = try XCTUnwrap(kept.first, name)
+        func filled(_ template: Any?) throws -> String {
+            return try XCTUnwrap(template as? String, name)
+                .replacingOccurrences(of: "{N}", with: "1")
+                .replacingOccurrences(of: "{CODE}", with: "ICS3U")
+                .replacingOccurrences(of: "{NAME}", with: leftOut.first ?? "")
+                .replacingOccurrences(of: "{COUNT}", with: "\(leftOut.count)")
+                .replacingOccurrences(of: "{KEPT}", with: keptFolder.lastPathComponent)
+        }
+        XCTAssertEqual(workspace.backupProblemTitle, try filled(wording["fromArchivedTitle"]), name)
+        XCTAssertEqual(workspace.backupProblem, try filled(wording[key]), name)
+        XCTAssertTrue(workspace.showsSetAsideFolderButton, name)
+        var shown: [String] = []
+        for folder in workspace.setAsideFoldersShown {
+            shown.append(folder.standardizedFileURL.path)
+        }
+        XCTAssertEqual(shown, [keptFolder.standardizedFileURL.path], name)
+        for path in leftOut {
+            XCTAssertEqual(text(keptFolder.appendingPathComponent("section1/" + path + "/HEAD")), "mine\n", name)
         }
     }
 
@@ -317,28 +421,20 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
 
     /// A section holding a folder archives leave out: the folder is kept
     /// beside the backups, and the trail says so, after the line naming the
-    /// copy made of the section. Nothing is shown.
+    /// copy made of the section. The alert is `testEveryFromArchivedSectionCase`'s.
     func testAFolderArchivesLeaveOutInTheReplacedSectionIsKeptAndOnTheTrail() async throws {
         let (workspace, item) = try await sectionArchivedThenMadeAgain()
-        let head: URL = courseURL.appendingPathComponent("section1/.git/HEAD")
-        try FileManager.default.createDirectory(at: head.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("mine\n".utf8).write(to: head)
+        try makeAFolderArchivesLeaveOut(".git")
 
         await pressRestore(item, in: workspace)
 
         XCTAssertNil(workspace.restoreProblem)
-        XCTAssertNil(workspace.backupProblem)
         XCTAssertEqual(text(dayOne), "then 1\n")
-        let backups: URL = coursesURL.appendingPathComponent("_backups/ICS3U", isDirectory: true)
-        var keptFolders: [String] = []
-        for name in try FileManager.default.contentsOfDirectory(atPath: backups.path) {
-            if name.hasPrefix("ICS3U not in the archive ") {
-                keptFolders.append(name)
-            }
-        }
-        XCTAssertEqual(keptFolders.count, 1, "\(keptFolders)")
-        let kept: String = try XCTUnwrap(keptFolders.first)
-        XCTAssertEqual(text(backups.appendingPathComponent(kept + "/section1/.git/HEAD")), "mine\n")
+        let folders: [URL] = try keptFolders()
+        XCTAssertEqual(folders.count, 1, "\(folders)")
+        let keptFolder: URL = try XCTUnwrap(folders.first)
+        let kept: String = keptFolder.lastPathComponent
+        XCTAssertEqual(text(keptFolder.appendingPathComponent("section1/.git/HEAD")), "mine\n")
 
         let copy: String = try XCTUnwrap(archivedFileNames().first)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
