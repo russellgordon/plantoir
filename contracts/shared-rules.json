@@ -3929,7 +3929,7 @@
         },
         {
           "why": "The same fault in the account identifier rule, and in the part of the three label rules that looks for an account identifier.",
-          "input": "password: account id{long}x\npassword: example-last\nBuilt 12 pages",
+          "input": "account id{long}x\npassword: account id{long}x\npassword: example-last\nBuilt 12 pages",
           "repeated": {
             "text": " ",
             "times": 50000
