@@ -326,8 +326,9 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertEqual(pageNames(inSection: 1), ["Unit 1, Day 1.md"])
     }
 
-    /// The timetable sheet says Round 18's sentence for this problem, and
-    /// every other surface reads it as the old "could not be saved".
+    /// The timetable sheet and every other surface say Round 18's sentence
+    /// for this problem: "Check that the working folder is available"
+    /// (ruling 211.25A) would send a teacher to look at the wrong thing.
     func testTheTimetableSheetSaysItsSentence() {
         let problem: SectionTimetableStore.Problem = .refusedForAnotherChange("ICS3U", 2, "said", listIsBusy: true)
         XCTAssertEqual(
@@ -336,7 +337,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         )
         XCTAssertEqual(
             problem.localizedDescription,
-            SectionTimetableStore.Problem.couldNotWrite("ICS3U", 2, "said").localizedDescription
+            RefusedForAnotherChange.said(RefusedForAnotherChange.timetable(section: 2, course: "ICS3U", listIsBusy: true))
         )
     }
 

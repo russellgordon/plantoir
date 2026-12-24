@@ -48626,9 +48626,11 @@
         "later": "Not Now",
         "newPasswordNotInUse": "The new password is not in use yet: people who open the address are still asked for the old one until these plans are shared again."
       },
+      "refusalsOfOne": {
+        "checkFound": "These plans were not shared, because 1 thing in them needs fixing first."
+      },
       "refusals": {
         "checkFound": "These plans were not shared, because {n} things in them need fixing first.",
-        "checkFoundOne": "These plans were not shared, because 1 thing in them needs fixing first.",
         "tooLarge": "These plans were not shared, because a file in them is larger than the 25 MB Cloudflare Pages takes.",
         "noPassword": "These plans were not shared, because no username and password were given for them.",
         "notProtectedYet": "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute.",

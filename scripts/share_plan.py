@@ -224,9 +224,10 @@ def share_words() -> dict:
 
 
 def say_refused(course: str, key: str, count: int | None = None, **values) -> None:
-    refusals = share_words()["refusals"]
-    # One of the thing counted has a sentence of its own (ruling 211.F6).
-    sentence = refusals.get(key + "One", refusals[key]) if count == 1 else refusals[key]
+    sentence = share_words()["refusals"][key]
+    if count == 1:
+        # One of the thing counted has a sentence of its own (ruling 211.F6).
+        sentence = share_words()["refusalsOfOne"].get(key, sentence)
     if values:
         sentence = sentence.format(**values)
     print(f"❌ {sentence}")
