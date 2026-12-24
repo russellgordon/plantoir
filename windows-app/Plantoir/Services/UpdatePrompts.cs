@@ -163,7 +163,8 @@ public sealed class UpdatePrompts : IUpdatePrompts
         var leases = MachineWork.Read(folders, () => Array.Empty<int>()).Leases
             .Select(l => new AppUpdates.LeaseFact(l.Lease.Pid, l.Lease.Kind, l.Lease.Course)).ToList();
         return new AppUpdates.Snapshot(
-            Enumerable.Repeat(("", 0), underWay.Publishes).ToList(),
+            // An install waits for a share being put back by itself too; only a quit does not.
+            Enumerable.Repeat(("", 0), underWay.Publishes + underWay.LaterTries.Count).ToList(),
             Enumerable.Repeat(("", 0), underWay.PreviewsBeingBuilt).ToList(),
             underWay.PreviewsOpen, copies, leases);
     }

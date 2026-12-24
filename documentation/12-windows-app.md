@@ -2835,6 +2835,18 @@ app cannot record yet is held instead: `QuitKindsNotRecordedHere` (`shares`,
 source that fills `UnderWay`. The updater's own trail line keeps
 `WhatIsUnderWay` ("a deploy").
 
+**A share past taking back, a later try, and Cancel (#992, #1153, rulings
+209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row
+each at every moment: a share past its point of no return says that Plantoir
+finishes it the next time it opens, and alone it has a sentence of its own. A
+later try is in `UnderWay.LaterTries` and nowhere else, so a quit neither asks
+about it nor waits for it (`PlanShareRunner.IsALaterTry`); the updater still
+counts it. In the dialog Cancel asks only about a share
+(`PlanShareRunner.QuestionBeforeStopping`); a Stop Sharing and a Change Password
+are put back at once. When a program of the run would not end
+(`ScriptRunner.ItsTreeHasGone`), `WhyItIsNotPutBack` is `StillInUse` and the
+dialog says to restart the PC rather than to check that it is online.
+
 **Proved** by mutation over the five hooked tests (17 tests, about 7 s a
 round), restoring each file by writing its bytes back. Entries for things
 this app already has ("an outside assistant is being set up while the Mac

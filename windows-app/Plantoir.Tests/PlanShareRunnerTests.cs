@@ -373,6 +373,7 @@ public sealed class PlanShareRunnerTests : IDisposable
             runner.Cancel();
             await runner.Settled;
             Assert.Equal(PlanShareEnding.NotPutBack, runner.Ending);
+            Assert.Equal(PlanShareNotPutBackCause.StillInUse, runner.WhyItIsNotPutBack);
             TheCourseIsFree(runner);
         });
         Assert.Single(Calls());
@@ -569,6 +570,41 @@ public sealed class PlanShareRunnerTests : IDisposable
             Assert.Equal(PlanShareEnding.PutBack, runner.Ending);
         });
         Assert.Equal(new[] { Held(Shares), Held(PutsBackACancel), Held(PutsBackForAQuit) }, Calls());
+    }
+
+    /// <summary>
+    /// Ruling 209.11: a putting back Plantoir began by itself is neither asked
+    /// about nor waited for, and its record stays for the next opening. One the
+    /// teacher asked for with Try Again is still theirs.
+    /// </summary>
+    [Fact]
+    public async Task AQuitLeavesALaterTryToTheNextOpening()
+    {
+        WriteTheLauncher("exit 9\n", "while (-not (Test-Path -LiteralPath (Join-Path $at 'go'))) { Start-Sleep -Milliseconds 20 }\nexit 1\n");
+        WriteTheRecord("sending");
+        await OnTheWindow(async runner =>
+        {
+            Task round = new PlanShareLaterTries().Round(_folder, new[] { TheCourse() }, "", isTheOpening: true, CancellationToken.None);
+            await Until(() => Calls().Length == 1, "the later try");
+            QuitConfirmation.UnderWay underWay = CourseActivity.UnderWay();
+            Assert.Equal(new[] { Code }, underWay.LaterTries);
+            Assert.False(QuitConfirmation.ShouldAsk(underWay, QuitConfirmation.Reason.TheTeacherAskedToQuit));
+            Assert.False(PlanShareRunner.AQuitPutsSomethingBack(QuitConfirmation.Reason.TheTeacherAskedToQuit));
+            await PlanShareRunner.PutBackEveryShareForAQuit();
+            Assert.Single(Calls());
+            Assert.False(round.IsCompleted);
+            File.WriteAllText(Path.Combine(_folder, "go"), "");
+            await round;
+            Assert.True(File.Exists(_before));
+
+            File.Delete(Path.Combine(_folder, "go"));
+            Assert.True(runner.PutBack(_work));
+            Assert.Equal(new[] { Code }, CourseActivity.UnderWay().Shares);
+            Assert.True(PlanShareRunner.AQuitPutsSomethingBack(QuitConfirmation.Reason.TheTeacherAskedToQuit));
+            File.WriteAllText(Path.Combine(_folder, "go"), "");
+            await runner.Settled;
+            Assert.Equal(PlanShareNotPutBackCause.Cloudflare, runner.WhyItIsNotPutBack);
+        });
     }
 
     /// <summary>However Plantoir itself goes, nothing of a share works on: Windows closes its handles, the tree's among them.</summary>

@@ -49,6 +49,17 @@ public sealed record PlanShareMarker(int Year, JsonObject Data)
     }
 }
 
+/// <summary>Why a stopped share could not be put back (<c>stopPutsBack.outcomes.notPutBack</c>).</summary>
+public enum PlanShareNotPutBackCause
+{
+    /// <summary>Cloudflare could not be reached, or did not say that it was done.</summary>
+    Cloudflare,
+    /// <summary>The launcher itself could not start: its own words follow.</summary>
+    TheLauncherCouldNotStart,
+    /// <summary>A program of the share would not end, or Windows would not say that it had.</summary>
+    StillInUse,
+}
+
 /// <summary>A banner on the share bar, and what the dialog says when a share ends the same way.</summary>
 /// <param name="TryAgain">What its Try Again does; null for no such button.</param>
 /// <param name="IsCaution">Whether it wears the caution's symbol: all but the one that says Plantoir is waiting.</param>
@@ -215,18 +226,27 @@ public static partial class PlanSharing
         return null;
     }
 
+    /// <summary>This PC's alone: <c>stopPutsBack.windowsWording.stillInUse</c> (ruling 209.24I).</summary>
+    public const string NotPutBackStillInUse = "Something on this PC is still using them. Restart the PC, then open Plantoir. It tries again by itself.";
+
     /// <summary>
     /// What is said while a stopped share could not be put back: the cause and
     /// the advice in the dialog, on the bar only what may be open. Its Try
-    /// Again puts it back, so it names no choice. Cloudflare is not the cause
-    /// when the launcher itself could not start, whose own words follow.
+    /// Again puts it back, so it names no choice. When the launcher itself could
+    /// not start, its own words follow; when something of the run would not end,
+    /// the one sentence for that says that Plantoir tries again as well.
     /// </summary>
-    public static PlanShareNotice NotPutBackNotice(bool askedForProtection, bool inTheSheet, bool cloudflareIsTheCause = true)
+    public static PlanShareNotice NotPutBackNotice(bool askedForProtection, bool inTheSheet,
+                                                   PlanShareNotPutBackCause cause = PlanShareNotPutBackCause.Cloudflare)
     {
         var lines = new List<string> { askedForProtection ? PlanSharingWording.NotPutBackPassword : PlanSharingWording.NotPutBackOpen };
-        if (inTheSheet)
+        if (inTheSheet && cause == PlanShareNotPutBackCause.StillInUse)
         {
-            if (cloudflareIsTheCause) lines.Add(PlanSharingWording.NotPutBackAdvice);
+            lines.Add(PlanSharing.NotPutBackStillInUse);
+        }
+        else if (inTheSheet)
+        {
+            if (cause == PlanShareNotPutBackCause.Cloudflare) lines.Add(PlanSharingWording.NotPutBackAdvice);
             lines.Add(PlanSharingWording.NotPutBackKeepsTrying);
         }
         else

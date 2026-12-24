@@ -105,6 +105,16 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>What could not be put back asked for a password: what is said may be open depends on it.</summary>
     public bool WhatIsNotPutBackAskedForProtection { get; private set; }
 
+    /// <summary>
+    /// Why it could not be put back, for the dialog's words. Cloudflare is not
+    /// the cause when the launcher could not start, nor when a program of the
+    /// run would not end, or Windows would not say that it had (ruling 209.24I).
+    /// </summary>
+    public PlanShareNotPutBackCause WhyItIsNotPutBack =>
+        Runner.LaunchProblem is not null ? PlanShareNotPutBackCause.TheLauncherCouldNotStart
+        : !Runner.ItsTreeHasGone ? PlanShareNotPutBackCause.StillInUse
+        : PlanShareNotPutBackCause.Cloudflare;
+
     /// <summary>A Change Password saved a new password for plans that are shared: Share Again is offered.</summary>
     public bool OwesTheNewPasswordQuestion => Ending == PlanShareEnding.Finished && Choice == PlanShareChoice.ChangePassword && _newPasswordWaits;
 
@@ -186,6 +196,16 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Steps, isPuttingBack: !IsPastTakingBack
             && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack));
 
+    /// <summary>
+    /// Whether Plantoir started what runs by itself: a later try, which nobody
+    /// asked for (<see cref="PlanShareLaterTries"/>). A quit neither asks about
+    /// it nor waits for it: the next opening finishes it (ruling 209.11).
+    /// </summary>
+    public bool IsALaterTry { get; private set; }
+
+    /// <summary>The question Cancel asks first now; null for a Stop Sharing or a Change Password, which it puts back at once (ruling 209.13).</summary>
+    public StopQuestion? QuestionBeforeStopping => StopQuestionWording.ForPlanWork(Choice);
+
     /// <summary>Whether a later try has this course now, so that Try Again could not start.</summary>
     public bool ALaterTryHasTheCourse =>
         Work is { } work && string.Equals(PlanShareLaterTries.Shared.CourseFolder, work.CourseFolder, StringComparison.OrdinalIgnoreCase);
@@ -232,7 +252,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// </summary>
     public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
     {
-        if (!TakeTheCourse(work, choice)) return false;
+        if (!TakeTheCourse(work, choice, isALaterTry: false)) return false;
         _putsBackACancel = false;
         return RunToTheEnd(() => StartTheLauncher(
             PlanSharing.Arguments(work.CourseCode, choice, includeAnswerKeys, work.Year, work.CloudflareAccountID), isAPuttingBack: false));
@@ -243,9 +263,10 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// return: Try Again in the interface, and each later try
     /// (<see cref="PlanShareLaterTries"/>). False when it could not start.
     /// </summary>
-    public bool PutBack(PlanShareWork work)
+    /// <param name="isALaterTry">Whether nobody asked for it: see <see cref="IsALaterTry"/>.</param>
+    public bool PutBack(PlanShareWork work, bool isALaterTry = false)
     {
-        if (!TakeTheCourse(work, IsAShare ? Choice : PlanShareChoice.ShareAgain)) return false;
+        if (!TakeTheCourse(work, IsAShare ? Choice : PlanShareChoice.ShareAgain, isALaterTry)) return false;
         _putsBackACancel = PlanShareBefore.Read(work.CourseFolder, work.Year)?.WasCancelled ?? false;
         return RunToTheEnd(StartThePuttingBack);
     }
@@ -293,7 +314,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     public static bool AQuitPutsSomethingBack(QuitConfirmation.Reason reason)
     {
         if (reason == QuitConfirmation.Reason.TheSystemIsEnding) return false;
-        foreach (PlanShareRunner share in SharesUnderWay())
+        foreach (PlanShareRunner share in SharesAQuitMeets())
         {
             if (!share.IsPastTakingBack) return true;
         }
@@ -302,12 +323,13 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>
     /// Quit Anyway: every share under way is ended and put back, all at once,
-    /// before the app goes. One that cannot be is left for the next opening.
+    /// before the app goes. One that cannot be, and one Plantoir was putting
+    /// back by itself, is left for the next opening.
     /// </summary>
     public static Task PutBackEveryShareForAQuit()
     {
         var puttingBack = new List<Task>();
-        foreach (PlanShareRunner share in SharesUnderWay()) puttingBack.Add(share.PutBackForAQuit());
+        foreach (PlanShareRunner share in SharesAQuitMeets()) puttingBack.Add(share.PutBackForAQuit());
         return Task.WhenAll(puttingBack);
     }
 
@@ -328,9 +350,18 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         await _settled;
     }
 
-    private static List<PlanShareRunner> SharesUnderWay()
+    /// <summary>The shares under way that somebody started: a later try is none of a quit's business (ruling 209.11).</summary>
+    private static List<PlanShareRunner> SharesAQuitMeets()
     {
-        lock (s_gate) return s_sharesUnderWay.ToList();
+        var met = new List<PlanShareRunner>();
+        lock (s_gate)
+        {
+            foreach (PlanShareRunner share in s_sharesUnderWay)
+            {
+                if (!share.IsALaterTry) met.Add(share);
+            }
+        }
+        return met;
     }
 
     /// <summary>
@@ -349,14 +380,14 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     // ---- The course ------------------------------------------------------
 
     /// <summary>Holds the course for this run's work; false, holding nothing, when something else has it.</summary>
-    private bool TakeTheCourse(PlanShareWork work, PlanShareChoice choice)
+    private bool TakeTheCourse(PlanShareWork work, PlanShareChoice choice, bool isALaterTry)
     {
         CourseWasBusy = false;
         if (IsUnderWay || Runner.IsRunning || QuitGoingAhead.Shared.HasGoneAhead) return false;
         PlanWork kind = PlanSharing.WorkOf(choice);
         try
         {
-            if (CourseActivity.BeginPlanWork(work.WorkingFolder, work.CourseCode, kind, () => IsPastTakingBack) is not { } record)
+            if (CourseActivity.BeginPlanWork(work.WorkingFolder, work.CourseCode, kind, () => IsPastTakingBack, isALaterTry) is not { } record)
             {
                 CourseWasBusy = true;
                 return false;
@@ -378,6 +409,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
             GiveTheCourseBack();
             throw;
         }
+        IsALaterTry = isALaterTry;   // before it joins the list a quit reads
         if (kind == PlanWork.Sharing)
         {
             lock (s_gate) s_sharesUnderWay.Add(this);

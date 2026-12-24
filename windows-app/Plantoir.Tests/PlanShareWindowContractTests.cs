@@ -324,6 +324,12 @@ public sealed class PlanShareWindowContractTests : IDisposable
                      PlanSharing.NotPutBackNotice(askedForProtection: true, inTheSheet: true).Lines);
         Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTryingInTheTab },
                      PlanSharing.NotPutBackNotice(askedForProtection: false, inTheSheet: false).Lines);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTrying },
+                     PlanSharing.NotPutBackNotice(false, inTheSheet: true, PlanShareNotPutBackCause.TheLauncherCouldNotStart).Lines);
+        // Ruling 209.24I: nothing of Cloudflare, and "tries again" said once.
+        Assert.Equal(putsBack["windowsWording"]!["stillInUse"]!.ToString(), PlanSharing.NotPutBackStillInUse);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharing.NotPutBackStillInUse },
+                     PlanSharing.NotPutBackNotice(true, inTheSheet: true, PlanShareNotPutBackCause.StillInUse).Lines);
     }
 
     // MARK: - The trail

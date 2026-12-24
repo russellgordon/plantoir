@@ -8,7 +8,8 @@ namespace Plantoir.Core.Scripting;
 /// <c>PlanShareLaterTries</c>): as a working folder opens, and again three
 /// minutes after each round ends, a share still to be put back is put back and
 /// one past its point of no return is finished. Nobody asked for these, so
-/// nothing opens and nothing is said. Used from the window's thread.
+/// nothing opens and nothing is said, by a quit either, which leaves one to the
+/// next opening (ruling 209.11). Used from the window's thread.
 /// </summary>
 public sealed class PlanShareLaterTries
 {
@@ -143,7 +144,7 @@ public sealed class PlanShareLaterTries
         {
             CourseFolder = work.CourseFolder;
             Changed?.Invoke();
-            share.PutBack(work);
+            share.PutBack(work, isALaterTry: true);
             await share.Settled;
             if (share.CourseWasBusy) return;
             lock (_gate)
