@@ -96,6 +96,9 @@ public class ContractTests
         // "what does publishing mean?" are fixed phrasings, matched in code.
         Assert.Equal(wording["backedUpCourse"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
                      AssistWording.BackedUpCourse("{course}", "{course}_backup_2026-09-08_190000.zip"));
+        // Ruling 223.3: said by the assistant window's Restore Section N.
+        Assert.Equal(wording["backupCouldNotBeRead"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
+                     AssistWording.BackupCouldNotBeRead("{course}_backup_2026-09-08_190000.zip"));
         Assert.Equal(wording["publishingAlreadyExplained"]!.ToString(),
                      AssistWording.PublishingAlreadyExplained("{course}", "{section}"));
 
@@ -197,6 +200,11 @@ public class ContractTests
         Pair("pagesWithNoDayOfTheirOwn", AssistWording.PagesWithNoDayOfTheirOwn(2, "2026-12-15"),
              AssistWording.PagesWithNoDayOfTheirOwnForAMeeting(2, "2026-12-15"));
         Pair("publishedTheClassOn", AssistWording.PublishedTheClassOn("2026-09-14"), AssistWording.PublishedTheClassOnForAMeeting("2026-09-14"));
+        // Ruling 223.13: more than one class published by its date.
+        Pair("publishedTheClassesOn", AssistWording.PublishedTheClassesOn(2, "2026-09-14"),
+             AssistWording.PublishedTheClassesOnForAMeeting(2, "2026-09-14"));
+        Pair("publishedTheClassOn", AssistWording.PublishedTheClassesOn(1, "2026-09-14"),
+             AssistWording.PublishedTheClassesOnForAMeeting(1, "2026-09-14"));
         Pair("reDated", AssistWording.ReDated(12, 5), AssistWording.ReDatedForAMeeting(12, 5));
         Pair("reDatedOnlyPagesTheyUse", AssistWording.ReDatedOnlyPagesTheyUse(3), AssistWording.ReDatedOnlyPagesTheyUseForAMeeting(3));
         Pair("reDatingOntoTheDatesOnFile", AssistWording.ReDatingOntoTheDatesOnFile("{course}", "{section}"),
@@ -553,6 +561,13 @@ public class ContractTests
         Assert.Equal(wording["menuPlanSummaryHiding"]!.ToString(), AssistWording.MenuPlanSummary(3, 2, publishing: false));
         Assert.Equal(wording["menuPlanSummaryOnePage"]!.ToString(), AssistWording.MenuPlanSummary(1, 0, publishing: true));
         Assert.Equal(wording["planNothingWouldChange"]!.ToString(), AssistWording.MenuPlanSummary(0, 5, publishing: true));
+        // Ruling 223.12: a plan's first line, and a whole unit's.
+        Assert.Equal(wording["planPublishingPages"]!.ToString(), AssistWording.PlanPublishingPages("{course}", "{section}"));
+        Assert.Equal(wording["planHidingPages"]!.ToString(), AssistWording.PlanHidingPages("{course}", "{section}"));
+        Assert.Equal(wording["planPublishingAUnit"]!.ToString(), AssistWording.PlanPublishingAUnit("{course}", "{section}", "Unit 4"));
+        Assert.Equal(wording["planHidingAUnit"]!.ToString(), AssistWording.PlanHidingAUnit("{course}", "{section}", "Unit 4"));
+        Assert.Equal(wording["planClassesWouldBePublished"]!.ToString(), AssistWording.PlanClassesWouldBePublished(3, "Unit 4, Day 3"));
+        Assert.Equal(wording["planClassesWouldBeHidden"]!.ToString(), AssistWording.PlanClassesWouldBeHidden(3, "Unit 4, Day 1"));
 
         // #634 (mac #608, #622): the picker's Date column, and the checkbox
         // (a disclosure until #655) that folds the pages already right — one dispatcher, four keys.
@@ -660,7 +675,7 @@ public class ContractTests
     /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
     /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
     /// </summary>
-    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly"];
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

@@ -65,7 +65,7 @@ public sealed class AssistPlanParityTests : IDisposable
         var plan = workspace.PlanPublish("ICD2O", 1, new[] { "Unit 4, Day 20" }, draft: true);
 
         string expected =
-            "ICD2O Section 1: unpublishing.\n\n" +
+            "ICD2O Section 1: hiding.\n\n" +
             "1 page would change:\n" +
             "“Unit 4, Day 20” will be hidden.\n\n" +
             "1 linked page stays published:\n" +
@@ -84,7 +84,7 @@ public sealed class AssistPlanParityTests : IDisposable
         var plan = workspace.PlanPublish("ICD2O", 1, new[] { "Unit 4, Day 20" }, draft: true);
 
         string expected =
-            "ICD2O Section 1: unpublishing.\n\n" +
+            "ICD2O Section 1: hiding.\n\n" +
             "2 pages would change:\n" +
             "“Unit 4, Day 20” will be hidden.\n" +
             "“Exclusive Material” will be hidden.";

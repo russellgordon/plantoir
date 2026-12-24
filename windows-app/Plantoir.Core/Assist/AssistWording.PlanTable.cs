@@ -34,8 +34,35 @@ public static partial class AssistWording
     /// <summary>"will be hidden" — a page an unpublish takes down.</summary>
     public const string PlanWillBecomeHidden = "will be hidden";
 
-    /// <summary>A plan in which no page would change.</summary>
-    public const string PlanNothingWouldChange = "No page's visibility would change.";
+    /// <summary>A plan in which no page would change (ruling 223.12).</summary>
+    public const string PlanNothingWouldChange = "No page would change.";
+
+    /// <summary>The first line of a plan to publish pages.</summary>
+    public static string PlanPublishingPages(string course, string section) =>
+        $"{course} Section {section}: publishing.";
+
+    /// <summary>The first line of a plan to hide pages (ruling 223.12).</summary>
+    public static string PlanHidingPages(string course, string section) =>
+        $"{course} Section {section}: hiding.";
+
+    /// <summary>The first line of a plan to publish a whole unit, named in the course's own word: "Unit 4", "Module 4".</summary>
+    public static string PlanPublishingAUnit(string course, string section, string unit) =>
+        $"{course} Section {section}: publishing {unit}.";
+
+    /// <summary>The first line of a plan to hide a whole unit (ruling 223.12).</summary>
+    public static string PlanHidingAUnit(string course, string section, string unit) =>
+        $"{course} Section {section}: hiding {unit}.";
+
+    /// <summary>How many of a unit's classes would be published, and the one it starts at (ruling 223.12).</summary>
+    public static string PlanClassesWouldBePublished(int count, string startingAt) =>
+        $"{count} {(count == 1 ? "class" : "classes")} would be published, starting at “{startingAt}”.";
+
+    /// <summary>How many of a unit's classes would be hidden, and the one it starts from (ruling 223.12).</summary>
+    public static string PlanClassesWouldBeHidden(int count, string startingFrom) =>
+        $"{count} {(count == 1 ? "class" : "classes")} would be hidden, starting from “{startingFrom}”.";
+
+    /// <summary>The line after it, when a unit is published (ruling 223.12).</summary>
+    public const string PlanLinkedPagesArePublishedToo = "Everything they link to is published with them.";
 
     /// <summary>
     /// "will be published, with the same date as “Unit 4, Day 24”" — once for

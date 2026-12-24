@@ -82,13 +82,13 @@ public sealed class SmallBackupSentenceTests : IDisposable
         var small = EverySentenceNaming(SmallName);
         var whole = EverySentenceNaming(WholeTwin);
         Assert.Equal(whole.Count, small.Count);
-        // By when it was made, never by its file (ruling 211.23), but for the two the ruling does not list.
+        // By when it was made, never by its file (rulings 211.23 and 223.3), but for the one they do not list.
         string madeWhen = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(WholeTwin).When;
         Assert.NotEqual(Plantoir.Core.SharedMedia.SharedMediaWording.WhenNotRead, madeWhen);
         for (int index = 0; index < small.Count; index++)
         {
             var (builder, sentence) = small[index];
-            bool namesTheFile = builder is "StartOfYearWording.WriteFailed" or "AssistSectionRestore.UnreadableBackup";
+            bool namesTheFile = builder is "StartOfYearWording.WriteFailed";
             Assert.True(sentence.Contains(namesTheFile ? WholeTwin : "made " + madeWhen, StringComparison.Ordinal),
                 $"{builder} does not name the backup: {sentence}");
             Assert.True(namesTheFile || !sentence.Contains("_backup_", StringComparison.Ordinal),
@@ -98,6 +98,21 @@ public sealed class SmallBackupSentenceTests : IDisposable
             Assert.True(string.Equals(whole[index].Sentence, sentence, StringComparison.Ordinal),
                 $"{builder} differs from its whole twin's sentence: {sentence}");
         }
+    }
+
+    /// <summary>
+    /// Ruling 223.3: a backup that could not be read is named by when it was
+    /// made, and a file whose name holds no date still gives a sentence that
+    /// names no file. MUST FAIL with the old sentence back.
+    /// </summary>
+    [Fact]
+    public void ABackupThatCouldNotBeReadIsNamedByWhenItWasMade()
+    {
+        string template = ContractLoader.LoadJson("assist-wording.json")["wording"]!["backupCouldNotBeRead"]!.ToString();
+        string made = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(WholeTwin).When;
+        Assert.Equal(template.Replace("{course}", Code).Replace("{when}", made), AssistSectionRestore.UnreadableBackup(SmallName));
+        Assert.Equal(template.Replace("{course}", Code).Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.WhenNotRead),
+                     AssistSectionRestore.UnreadableBackup("ICS3U_backup_not-a-time.zip"));
     }
 
     /// <summary>Test 2. Red on the base: a sentence that names the file shows the small ending.</summary>

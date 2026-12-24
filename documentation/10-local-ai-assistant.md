@@ -6738,7 +6738,8 @@ named a time and the app chose a day for it (#168, mac only so far) — and
 platform, and neither app changed that here: it would mean putting a value on
 the trail, against a rule `contracts/shared-rules.json` states with its
 reasoning. The published date is in what the teacher was told instead
-("Published the class on 2026-09-09."), which is why that sentence names the
+("Published the class on 2026-09-09."; "Published the 2 classes on 2026-09-09."
+when a day has two, ruling 223.13), which is why that sentence names the
 day it settled on rather than the word it was sent.
 
 ### The Windows half: the same settling, and what the gate really tracks

@@ -2188,6 +2188,9 @@ public sealed partial class AssistWorkspace
             $"in {course.Code} Section {section}");
 
         var changed = new List<string>();
+        // The pages the teacher named, for the answer that counts them (ruling 223.13).
+        var named = new HashSet<string>(plan.Named.Select(p => p.RelativePath), StringComparer.OrdinalIgnoreCase);
+        int namedPagesChanged = 0;
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -2214,6 +2217,7 @@ public sealed partial class AssistWorkspace
                     if (!edit.Changed) continue;
                     step.Write(full, updated);
                     changed.Add(page.Title);
+                    if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
 
                 // Pages only this class uses take its date.
@@ -2295,7 +2299,8 @@ public sealed partial class AssistWorkspace
         // So when told not to build, this returns the plain summary and
         // leaves the one visible build to the app.
         if (!preview)
-            return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup);
+            return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
+                { NamedPagesChanged = namedPagesChanged };
 
         // The entry is closed, so the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2310,7 +2315,7 @@ public sealed partial class AssistWorkspace
         if (claim is null)
             return new AssistResult(true,
                 Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined) + " " + note,
-                backup);
+                backup) { NamedPagesChanged = namedPagesChanged };
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         string declinedTail = declined.Count > 0 ? " " + SettingsCannotBeAddedTo(declined) : "";
@@ -2329,7 +2334,8 @@ public sealed partial class AssistWorkspace
                 // when the section is being deployed (#471).
                 $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup);
 
-        return new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup);
+        return new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
+            { NamedPagesChanged = namedPagesChanged };
     }
 
     /// <summary>
@@ -2411,18 +2417,20 @@ public sealed partial class AssistWorkspace
                 ErrorMessage: null);
         }
 
-        string word = moving.Count == 1 ? "class" : "classes";
-        string becoming = publishing ? "visible" : "hidden";
-        string startPage = publishing ? moving[^1] : moving[0];
-        string startingPhrase = publishing ? "starting at" : "starting from";
+        string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string unitNamed = $"{course.Configuration.UnitWord} {unit}";
 
         var lines = new List<string>();
-        lines.Add($"{course.Code} Section {section}: {(publishing ? "publishing" : "unpublishing")} {course.Configuration.UnitWord} {unit}.");
+        lines.Add(publishing
+            ? AssistWording.PlanPublishingAUnit(course.Code, number, unitNamed)
+            : AssistWording.PlanHidingAUnit(course.Code, number, unitNamed));
         lines.Add("");
-        lines.Add($"{moving.Count} {word} would become {becoming}, {startingPhrase} “{startPage}”.");
+        lines.Add(publishing
+            ? AssistWording.PlanClassesWouldBePublished(moving.Count, moving[^1])
+            : AssistWording.PlanClassesWouldBeHidden(moving.Count, moving[0]));
         if (publishing)
         {
-            lines.Add("Everything they link to becomes visible with them.");
+            lines.Add(AssistWording.PlanLinkedPagesArePublishedToo);
         }
         else
         {
@@ -6533,6 +6541,13 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
     /// Null when the teacher reads the message itself.
     /// </summary>
     public string? ForTheTeacher { get; init; }
+
+    /// <summary>
+    /// How many of the pages the teacher NAMED a publish or hide changed: never
+    /// the pages they link to, nor one already the way it was asked to be. What
+    /// Publish Class for a Date counts in its answer (ruling 223.13).
+    /// </summary>
+    public int NamedPagesChanged { get; init; }
 }
 
 /// <summary>
