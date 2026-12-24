@@ -2411,8 +2411,13 @@ and the folder at once and again on every way out, even when the upload fails.
 The first version used one fixed `/tmp/plan_cred`, and one website builder
 serves a whole working folder, so two courses shared at once could read each
 other's password (review M4); `test_deploy_sh_plans.py` now shares two at
-once. The credential is read first in `main()`, and SIGTERM (the app's Cancel)
-and SIGHUP leave through the same clean-up as ^C; a share killed outright
+once. The credential is read first in `main()`, and a SIGTERM or SIGHUP that
+reaches it leaves through the same clean-up as ^C (one sent to `deploy.sh`
+alone does not reach it: measured 2026-12-23, #992, so after every stop the
+app runs `deploy.sh <CODE> --plans --put-back`, which ends what is left of the
+share and puts the address, the password protection and the marker back as they
+were, or finishes a share already past its point of no return:
+`unitPlanning.share.stopPutsBack`); a share killed outright
 leaves its folder, which the next share removes (only a folder named
 `plan_cred.` and six letters or digits, older than ten minutes). The app's
 password sheet sends a plan's password exactly as typed, as the command line
@@ -2439,12 +2444,17 @@ keys were left out while the address may still serve one (fix review M1);
 after the proof with the older copies counted, and their own addresses in
 `notSeenClosed`, before the deletes (`state: shared` for a share without a
 password, still `sending` for one with, #1087); and before a Stop Sharing with
-`state: stopping`. The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
+`state: stopping`. A share stopped before its point of no return is then put
+back exactly as it was before it began, and one stopped after it is finished
+(`stopPutsBack`, #992): beside the marker, `plans-<year>.before` holds what the
+putting back needs, and while it says `sending` the bar shows
+`words.notPutBackTitle` whatever the marker says. Otherwise the bar reads
+`sending` as "may be open" (`words.lastShareUnfinished`, with
 Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
 banner with Try Again (#1087), and
 shows `refusals.oldCopyStillThere` while `oldCopies` is above 0 (M2). Every
 point a share can stop at is a case (`interruptionCases`, 11, run by
-`test_share_plan.py`; `barCases`, 16, by `PlanSharingTests`); seven of the first eight
+`test_share_plan.py`; `barCases`, 19, by `PlanSharingTests`); seven of the first eight
 failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside

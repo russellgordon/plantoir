@@ -230,6 +230,9 @@ class ScriptRunner {
     /// `PlanShareRunner` beside the course's folder.
     var planShareYear: Int = 0
 
+    /// How far this run's share, or its putting back, has got (#992).
+    var planShareSteps: [PlanShareStep] = []
+
     /// Every `PLANTOIR_DEPLOY_REPLACED:` line this run printed (#1071 D1),
     /// whole and trimmed, in order: what a deploy leg replaced, read by
     /// `MultiDestinationDeployRunner` to record the deploy's step (D3a).
@@ -999,6 +1002,7 @@ class ScriptRunner {
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
         planStillOpenNotice = nil
+        planShareSteps = []
         deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
@@ -1230,6 +1234,7 @@ class ScriptRunner {
                 }
             }
         }
+        planShareSteps.append(contentsOf: PlanShareStep.steps(in: completeLines))
         for line in completeLines {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(UndoDeployRecord.markerPrefix + " ") {

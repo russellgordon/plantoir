@@ -43443,8 +43443,53 @@
         "sheetTitle": "Share these files?",
         "shareButton": "Share"
       },
+      "stopPutsBack": {
+        "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself.",
+        "launcher": "deploy.sh <CODE> --plans --put-back [--cancelled] [--do-not-wait] [--year YYYY]. --cancelled after Cancel, Quit and every later try of either; --do-not-wait for Quit alone, which does not wait out the minute. It asks nothing.",
+        "beforeFile": {
+          "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
+          "rule": "Written (mode 600) before the share asks its question, removed when the share ends. `phase` says how far the share had got; `marker` is the marker's exact text, null when there was none; `share` this share's id; `asked` protected or open; `staging` the staged folder; and once Cloudflare is about to be asked for anything `name`, `projectWasThere` and `live` (the copy that was live, null for none). Never a username, a password, a token or an account id.",
+          "phases": {
+            "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it.",
+            "sending": "Due: everything is put back, at once after a Cancel, or when the working folder is next opened, and before the next share.",
+            "closing": "Past the point of no return: --put-back finishes the share instead, saying steps.tooLateToCancel first, and then what a share says: the sheet stays open and says how it ended.",
+            "putBack": "Done. With `lookOnceMore`, --put-back looks once at the next opening for a copy that came late. Without `cancelled`, the Planning tab says words.putBackAfterStopping until the next share."
+          }
+        },
+        "steps": {
+          "marker": "PLANTOIR_PLAN_STEP: <CODE> <step>",
+          "sending": "words.sendingThePlans",
+          "tooLateToCancel": "the new version was asked for its proof and the older copies go next: Cancel is grey from here, and an open Stop this share? question closes",
+          "closingOlderCopy": "words.closingOlderCopy; a first share has none and skips it",
+          "puttingBack": "words.puttingBack, Cancel grey",
+          "newVersionWasLive": "words.puttingBackMinute as well, from here only"
+        },
+        "outcomes": {
+          "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password]",
+          "putBack": "exit 0: as before, and seen to be",
+          "nothingToPutBack": "exit 0: nothing had been sent, or nothing was left to do",
+          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab"
+        },
+        "seconds": {
+          "quiet": 10,
+          "address": 60,
+          "addressGiveUp": 90,
+          "patience": 15
+        },
+        "points": [
+          "atTheLists",
+          "beforeTheProject",
+          "afterTheProject",
+          "beforeTheUpload",
+          "duringTheUpload",
+          "theCopyComesLate",
+          "afterTheUpload",
+          "duringTheProof"
+        ],
+        "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes."
+      },
       "interruptionCases": {
-        "rule": "A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `oldCopies` counted, and the older copies' addresses in `notSeenClosed`, before the deletes: `state` shared for a share without a password, still sending and not protected for one with a password, until every address is seen to be closed (#1087); and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
+        "rule": "What the marker says in the moment between a stop and what follows it: a stopped share is then put back or finished (stopPutsBack), and `then` says which. A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `oldCopies` counted, and the older copies' addresses in `notSeenClosed`, before the deletes: `state` shared for a share without a password, still sending and not protected for one with a password, until every address is seen to be closed (#1087); and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
         "cases": [
           {
             "name": "a first share stopped after its project was made",
@@ -43456,8 +43501,8 @@
               "protected": false,
               "address": false
             },
-            "bar": "notShared",
-            "nextShare": "reuses the project's name; nothing was sent, so nothing can be open"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "a first open share stopped before its upload",
@@ -43469,8 +43514,8 @@
               "protected": false,
               "address": true
             },
-            "bar": "unfinished",
-            "nextShare": "an open share of the same project"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "a first open share stopped during its proof",
@@ -43482,8 +43527,8 @@
               "protected": false,
               "address": true
             },
-            "bar": "unfinished",
-            "nextShare": "an open share of the same project"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "Remove Password stopped after its upload",
@@ -43495,8 +43540,8 @@
               "protected": false,
               "address": true
             },
-            "bar": "unfinished",
-            "nextShare": "open, as last asked"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "Remove Password stopped during its proof",
@@ -43508,8 +43553,8 @@
               "protected": false,
               "address": true
             },
-            "bar": "unfinished",
-            "nextShare": "open, as last asked"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "a protected share stopped during its proof",
@@ -43521,8 +43566,8 @@
               "protected": false,
               "address": true
             },
-            "bar": "unfinished",
-            "nextShare": "protected, as last asked"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "a protected share stopped during the deletes",
@@ -43537,6 +43582,7 @@
               "notSeenClosed": true
             },
             "bar": "unfinished",
+            "then": "finished",
             "nextShare": "protected, as last asked; it deletes the older copy and looks at every address on the list"
           },
           {
@@ -43551,6 +43597,7 @@
               "notSeenClosed": true
             },
             "bar": "unfinished",
+            "then": "finished",
             "nextShare": "protected, as last asked; Cloudflare no longer lists the older copy, so it is looked at from the marker's list"
           },
           {
@@ -43564,6 +43611,7 @@
               "address": true
             },
             "bar": "stopNotChecked",
+            "then": "stopSharingAgain",
             "nextShare": "Stop Sharing again"
           },
           {
@@ -43577,8 +43625,8 @@
               "address": true,
               "keysLeftOutLine": false
             },
-            "bar": "unfinished",
-            "nextShare": "an open share without the keys, which deletes the copy that held them"
+            "bar": "notPutBack",
+            "then": "asBefore"
           },
           {
             "name": "an open re-share that drops the answer keys, stopped during the deletes",
@@ -43592,13 +43640,44 @@
               "oldCopies": true
             },
             "bar": "open",
+            "then": "finished",
             "nextShare": "deletes the older copy that still holds the keys; until then the bar shows oldCopyStillThere"
           }
         ]
       },
       "barCases": {
-        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus): no marker, or one with no address, is notShared; state stopping comes next, and is stopping when `stillOpen` names an address (words.stopUnconfirmedTitle, stopUnconfirmedMessage and stopUnconfirmedAdvice) and stopNotChecked when it does not (the same, with stopNotCheckedMessage in place of stopUnconfirmedMessage: Plantoir does not know), either with Try Again, which is Stop Sharing without asking a second time; a marker that asked for a password and whose `stillOpen` names an address is stillOpen, whatever its state (words.stillOpenTitle, stillOpenMessage and stillOpenAdvice, with Try Again, which is Share Again, and Stop Sharing; #1087); state sending is otherwise unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). An earlier school year has Stop Sharing only, so its stillOpen has no Try Again; its words are the same, and name none. `notSeenClosed` alone changes nothing on the bar. oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status, a banner included, until a later share deletes the older copy (review M2); words.newPasswordNotInUse is shown under a banner too. Neither is shown while a Stop Sharing runs.",
+        "rule": "What the share bar shows for a school year's marker (PlanSharing.barStatus). First, a stopped share still to be put back (`before` is `sending`, the phase of the year's stopPutsBack.beforeFile) is notPutBack, whatever the marker says: words.notPutBackTitle and what follows it, with Try Again, which is --put-back, and Stop Sharing when the marker has an address. Then: no marker, or one with no address, is notShared; state stopping comes next, and is stopping when `stillOpen` names an address (words.stopUnconfirmedTitle, stopUnconfirmedMessage and stopUnconfirmedAdvice) and stopNotChecked when it does not (the same, with stopNotCheckedMessage in place of stopUnconfirmedMessage: Plantoir does not know), either with Try Again, which is Stop Sharing without asking a second time; a marker that asked for a password and whose `stillOpen` names an address is stillOpen, whatever its state (words.stillOpenTitle, stillOpenMessage and stillOpenAdvice, with Try Again, which is Share Again, and Stop Sharing; #1087); state sending is otherwise unfinished (words.lastShareUnfinished, with Share Again and Stop Sharing); otherwise protected (words.withPassword) or open (words.openToAnyone). An earlier school year has Stop Sharing only, so its stillOpen has no Try Again; its words are the same, and name none. `notSeenClosed` alone changes nothing on the bar. oldCopiesLine is true when the marker's oldCopies is above 0: refusals.oldCopyStillThere is shown under the status, a banner included, until a later share deletes the older copy (review M2); words.newPasswordNotInUse is shown under a banner too. Neither is shown while a Stop Sharing runs.",
         "cases": [
+          {
+            "marker": null,
+            "before": "sending",
+            "bar": "notPutBack",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "sending",
+              "protected": false,
+              "asked": "open",
+              "oldCopies": 1
+            },
+            "before": "sending",
+            "bar": "notPutBack",
+            "oldCopiesLine": false
+          },
+          {
+            "marker": {
+              "address": "https://x.pages.dev/",
+              "state": "shared",
+              "protected": true,
+              "asked": "protected",
+              "oldCopies": 0
+            },
+            "before": "putBack",
+            "bar": "protected",
+            "oldCopiesLine": false
+          },
           {
             "marker": null,
             "bar": "notShared",
@@ -44735,6 +44814,19 @@
         "changePasswordNote": "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with.",
         "courseBusy": "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished.",
         "consoleSheetTitle": "Sharing unit plans",
+        "sendingThePlans": "Sending the unit plans…",
+        "puttingBack": "Putting the unit plans back as they were…",
+        "puttingBackMinute": "Someone may still see the new version for up to a minute.",
+        "closingOlderCopy": "Closing the older copy…",
+        "stopShareMessage": "The unit plans stay as they were before this share began.",
+        "quitDuringShareMessage": "If you quit now, the unit plans stay as they were before this share began.",
+        "notPutBackTitle": "Plantoir could not put the unit plans back as they were.",
+        "notPutBackOpen": "The new version may be open to anyone with the address.",
+        "notPutBackPassword": "Anyone who has the password may see the new version.",
+        "notPutBackAdvice": "Plantoir could not reach Cloudflare. Check that this computer is online, then choose Try Again.",
+        "notPutBackKeepsTrying": "Plantoir also tries again every few minutes while it is open.",
+        "notPutBackKeepsTryingInTheTab": "Plantoir tries again every few minutes while it is open. To try now, choose Try Again.",
+        "putBackAfterStopping": "The last share did not finish, so the unit plans are as they were before it.",
         "lastShareUnfinished": "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing.",
         "stoppingTitle": "Stopping sharing…",
         "stoppingMessage": "Waiting for the address to close.",
@@ -57087,9 +57179,9 @@
       },
       "share": {
         "title": "Stop this share?",
-        "message": "The unit plans may be left partly shared until you share them again.",
-        "messageOnceAllOrNothing": "The unit plans stay as they were before this share began.",
-        "messageOnceAllOrNothingWhy": "Russell's ruling 1 on #988: message is true today, since a stopped share may leave part of an upload; it becomes messageOnceAllOrNothing when #992's all-or-nothing share lands.",
+        "message": "The unit plans stay as they were before this share began.",
+        "messageForOtherPlanWork": "The unit plans may be left partly shared until you share them again.",
+        "messageForOtherPlanWorkWhy": "A stopped share is put back as it was (#992, ruling 191, unitPlanning.share.stopPutsBack), so message is true of every share. The same question over a Stop Sharing or a Change Password keeps the sentence it had, because nothing puts those back. The question closes, and Cancel is grey, once the share can no longer be stopped (steps.tooLateToCancel).",
         "stopButton": "Stop Share",
         "cancelButton": "Cancel",
         "settingLabel": "Ask before stopping a share of unit plans"

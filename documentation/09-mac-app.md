@@ -1808,13 +1808,16 @@ question goes and nothing is stopped.
 
 **A plan share asks first too** (Russell's rulings on the design,
 `vm-tools/reference/988-stop-questions-design.md`, 2026-11-19): "Stop this
-share?", "The unit plans may be left partly shared until you share them
-again.", **Stop Share** (plain, default) and **Cancel** (`ShareStopWording`),
+share?", "The unit plans stay as they were before this share began.", **Stop
+Share** (plain, default) and **Cancel** (`ShareStopWording`),
 and its Cancel holds the stop keys as the deploy's does. The title is not
 "Stop Sharing", which already names taking shared plans down in the
-Planning tab. The sentence becomes "The unit plans stay as they were before
-this share began." when #992's all-or-nothing share lands; a comment on #992
-says so. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
+Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
+types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
+with Cancel grey, and the sheet closes by itself or says it could not
+(`notPutBackNotice`). Over a Stop Sharing or a Change Password, which nothing
+puts back, the question keeps "The unit plans may be left partly shared until
+you share them again." (`messageForOtherPlanWork`). `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
 preview).
 

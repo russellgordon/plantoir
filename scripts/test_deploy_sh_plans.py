@@ -96,7 +96,12 @@ docker() {
   esac
   case "$*" in
     # SHARE_RC fails only the share itself, after every step before it.
-    *"share_plan.py"*) return "${SHARE_RC:-${DOCKER_RC:-0}}" ;;
+    *"share_plan.py"*)
+      # SHARE_WRITES: the marker this share leaves; SHARE_DUE: one still to
+      # be put back (#992).
+      if [[ -n "${SHARE_WRITES:-}" ]]; then printf '%s' "$SHARE_WRITES" > "$PLAN_MARKER_HOST"; fi
+      if [[ -n "${SHARE_DUE:-}" ]]; then printf '%s' '{"phase": "sending"}' > "${PLAN_MARKER_HOST%.json}.before"; fi
+      return "${SHARE_RC:-${DOCKER_RC:-0}}" ;;
   esac
   return "${DOCKER_RC:-0}"
 }
@@ -376,12 +381,41 @@ class PlansModeTests(unittest.TestCase):
             folder = a_folder(tmp)
             markers = folder / "courses" / "SNC2D" / ".cloudflare_sites"
             markers.mkdir()
-            (markers / f"plans-{the_school_year()}.json").write_text(
-                json.dumps({"name": "x", "address": "https://x.pages.dev/", "state": "sending"}, indent=2))
+            before = json.dumps({"name": "x", "address": "https://x.pages.dev/", "state": "shared"}, indent=2)
+            after = json.dumps({"name": "x", "address": "https://x.pages.dev/", "state": "sending"}, indent=2)
+            marker = markers / f"plans-{the_school_year()}.json"
+            saved = folder / "stub" / "plan_item_set"
+            # Put back (#992): the address asks for the password before.
+            for leaves in ({}, {"SHARE_WRITES": before}, {"SHARE_WRITES": after, "SHARE_DUE": "yes"}):
+                marker.write_text(before)
+                status, out = run(folder, ["--protect", "--change-password"], f"{USERNAME}\n{PASSWORD}\n",
+                                  extra_env=dict(leaves, SHARE_RC="1"))
+                self.assertEqual(status, 1, out)
+                self.assertFalse(saved.exists(), leaves)
+            (markers / f"plans-{the_school_year()}.before").unlink()
+            marker.write_text(before)
             status, out = run(folder, ["--protect", "--change-password"], f"{USERNAME}\n{PASSWORD}\n",
-                              extra_env={"SHARE_RC": "1"})
+                              extra_env={"SHARE_RC": "1", "SHARE_WRITES": after})
             self.assertEqual(status, 1, out)
-            self.assertEqual((folder / "stub" / "plan_item_set").read_text(), f"{USERNAME}:{PASSWORD}")
+            self.assertEqual(saved.read_text(), f"{USERNAME}:{PASSWORD}")
+
+    def test_put_back_asks_nothing_and_hands_over_its_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_folder(tmp)
+            markers = folder / "courses" / "SNC2D" / ".cloudflare_sites"
+            markers.mkdir()
+            # The stopped share asked for a password, and none is saved.
+            (markers / "plans-2026.json").write_text(json.dumps(
+                {"name": "x", "address": "https://x.pages.dev/", "asked": "protected", "protected": True}, indent=2))
+            status, out = run(folder, ["--put-back", "--cancelled", "--do-not-wait", "--year", "2026", "--non-interactive"])
+            self.assertEqual(status, 0, out)
+            arguments = docker_args(folder)
+            self.assertIn("--year 2026 --put-back --cancelled --do-not-wait --non-interactive", arguments)
+            self.assertNotIn("plan_cred", arguments)
+            self.assertNotIn("Sharing SNC2D", out)
+            self.assertFalse((folder / "stub" / "plan_item_deleted").exists())
+            for flags in (["--put-back", "--protect"], ["--put-back", "--stop-sharing"], ["--cancelled"], ["--do-not-wait"]):
+                self.assertEqual(run(folder, flags)[0], 1, flags)
 
     def test_a_failed_share_keeps_a_password_saved_before_it(self):
         with tempfile.TemporaryDirectory() as tmp:

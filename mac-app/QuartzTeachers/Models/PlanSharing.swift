@@ -50,6 +50,8 @@ nonisolated enum PlanSharing {
         case notShared
         /// The last share did not finish: the plans may be open.
         case unfinished
+        /// A stopped share is still to be put back (#992).
+        case notPutBack
         /// A Stop Sharing that gave up waiting: an address still opens.
         case stopping
         /// A Stop Sharing that was not confirmed, and no address was seen
@@ -276,7 +278,8 @@ nonisolated enum PlanSharing {
                 lines: [PlanSharingWording.stillOpenMessage, PlanSharingWording.stillOpenAdvice],
                 tryAgain: isEarlierYear ? nil : .shareAgain, isCaution: true
             )
-        case .notShared, .unfinished, .protected, .open:
+        case .notShared, .unfinished, .notPutBack, .protected, .open:
+            // A share still to be put back: `notPutBackNotice`.
             return nil
         }
     }
@@ -804,6 +807,20 @@ nonisolated enum PlanSharingWording {
     static let notSharedHere: String = "This page is not shared at this address."
     static let earlierYear: String = "{year}: {address}"
     static let lastShareUnfinished: String = "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing."
+    // A share stopped part way (#992, ruling 191).
+    static let sendingThePlans: String = "Sending the unit plans…"
+    static let puttingBack: String = "Putting the unit plans back as they were…"
+    static let puttingBackMinute: String = "Someone may still see the new version for up to a minute."
+    static let closingOlderCopy: String = "Closing the older copy…"
+    static let stopShareMessage: String = "The unit plans stay as they were before this share began."
+    static let quitDuringShareMessage: String = "If you quit now, the unit plans stay as they were before this share began."
+    static let notPutBackTitle: String = "Plantoir could not put the unit plans back as they were."
+    static let notPutBackOpen: String = "The new version may be open to anyone with the address."
+    static let notPutBackPassword: String = "Anyone who has the password may see the new version."
+    static let notPutBackAdvice: String = "Plantoir could not reach Cloudflare. Check that this computer is online, then choose Try Again."
+    static let notPutBackKeepsTrying: String = "Plantoir also tries again every few minutes while it is open."
+    static let notPutBackKeepsTryingInTheTab: String = "Plantoir tries again every few minutes while it is open. To try now, choose Try Again."
+    static let putBackAfterStopping: String = "The last share did not finish, so the unit plans are as they were before it."
     static let stoppingTitle: String = "Stopping sharing…"
     static let stoppingMessage: String = "Waiting for the address to close."
     static let stopUnconfirmedTitle: String = "These plans may still be open."
@@ -886,6 +903,19 @@ nonisolated enum PlanSharingWording {
             "courseBusy": courseBusy,
             "consoleSheetTitle": consoleSheetTitle,
             "lastShareUnfinished": lastShareUnfinished,
+            "sendingThePlans": sendingThePlans,
+            "puttingBack": puttingBack,
+            "puttingBackMinute": puttingBackMinute,
+            "closingOlderCopy": closingOlderCopy,
+            "stopShareMessage": stopShareMessage,
+            "quitDuringShareMessage": quitDuringShareMessage,
+            "notPutBackTitle": notPutBackTitle,
+            "notPutBackOpen": notPutBackOpen,
+            "notPutBackPassword": notPutBackPassword,
+            "notPutBackAdvice": notPutBackAdvice,
+            "notPutBackKeepsTrying": notPutBackKeepsTrying,
+            "notPutBackKeepsTryingInTheTab": notPutBackKeepsTryingInTheTab,
+            "putBackAfterStopping": putBackAfterStopping,
             "stoppingTitle": stoppingTitle,
             "stoppingMessage": stoppingMessage,
             "stopUnconfirmedTitle": stopUnconfirmedTitle,

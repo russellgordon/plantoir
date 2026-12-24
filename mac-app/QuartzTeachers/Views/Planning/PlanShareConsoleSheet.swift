@@ -9,6 +9,34 @@ struct PlanShareConsoleSheet: View {
 
     let planRunner: PlanShareRunner
 
+    // MARK: - Computed properties
+
+    /// Whether anything still runs, the moment between the share's end and
+    /// the putting back included.
+    var isUnderWay: Bool {
+        return planRunner.runner.isRunning || planRunner.isPuttingBack
+    }
+
+    /// What Try Again does once a run has ended with something left to do:
+    /// put the stopped share back (#992), or run the share or the Stop
+    /// Sharing whose address is still open again (#1087). Nil for no button.
+    var tryAgain: (() -> Void)? {
+        if isUnderWay {
+            return nil
+        }
+        if planRunner.stopping == .notPutBack {
+            return {
+                planRunner.tryPuttingBackAgain()
+            }
+        }
+        if let choice = planRunner.runner.planStillOpenNotice?.tryAgain {
+            return {
+                planRunner.startAgain(choice)
+            }
+        }
+        return nil
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -25,27 +53,25 @@ struct PlanShareConsoleSheet: View {
                 stillOpenNotice: planRunner.runner.planStillOpenNotice,
                 onCancel: {
                     planRunner.cancel()
-                }
+                },
+                statusLines: planRunner.statusLines,
+                cancelIsGrey: planRunner.cancelIsGrey,
+                stopMessage: planRunner.stopMessage,
+                notPutBackNotice: planRunner.notPutBackNotice
             )
             HStack {
                 Spacer()
-                if let choice = planRunner.runner.planStillOpenNotice?.tryAgain, !planRunner.runner.isRunning {
-                    Button("Done") {
-                        planRunner.isShowingSheet = false
-                    }
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("planShareDone")
+                Button("Done") {
+                    planRunner.isShowingSheet = false
+                }
+                .defaultButton(isEnabled: !isUnderWay, isTheDefault: tryAgain == nil)
+                .accessibilityIdentifier("planShareDone")
+                if let tryAgain {
                     Button(PlanSharingWording.tryAgain) {
-                        planRunner.startAgain(choice)
+                        tryAgain()
                     }
-                    .defaultButton(isEnabled: true)
+                    .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("planShareSheetTryAgain")
-                } else {
-                    Button("Done") {
-                        planRunner.isShowingSheet = false
-                    }
-                    .defaultButton(isEnabled: !planRunner.runner.isRunning)
-                    .accessibilityIdentifier("planShareDone")
                 }
             }
         }
@@ -73,5 +99,54 @@ struct PlanShareConsoleSheet: View {
                 }
             )
         }
+    }
+}
+
+/// What a share is doing, under its sheet's title (#992).
+struct PlanShareStatusLines: View {
+
+    // MARK: - Stored properties
+
+    let lines: [String]
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(lines, id: \.self) { (line: String) in
+                Text(line)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planShareStatusLines")
+    }
+}
+
+/// What a stopped share's sheet says when it could not be put back (#992,
+/// choice 4 of prototype page seven): a paragraph each.
+struct PlanNotPutBackSummary: View {
+
+    // MARK: - Stored properties
+
+    let notice: PlanSharing.Notice
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: StatusColour.warning.symbolName)
+                .foregroundStyle(StatusColour.warning.style)
+                // Decorative: the words beside it say it all (#993, D20).
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(notice.title)
+                    .bold()
+                ForEach(notice.lines, id: \.self) { (line: String) in
+                    Text(line)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planShareNotPutBack")
     }
 }

@@ -48,6 +48,9 @@ struct TaskCancelButton: NSViewRepresentable {
     /// which the button reads itself when a key arrives.
     let holdsTheCancelKeys: Bool
 
+    /// Grey once the task can no longer be stopped (#992).
+    var isEnabled: Bool = true
+
     /// What a click, a key or an accessibility press does.
     let action: () -> Void
 
@@ -61,7 +64,8 @@ struct TaskCancelButton: NSViewRepresentable {
         button.target = context.coordinator
         button.action = #selector(Coordinator.pressed)
         button.setAccessibilityIdentifier(accessibilityIdentifier)
-        button.holdsTheCancelKeys = holdsTheCancelKeys
+        button.holdsTheCancelKeys = holdsTheCancelKeys && isEnabled
+        button.isEnabled = isEnabled
         return button
     }
 
@@ -70,7 +74,8 @@ struct TaskCancelButton: NSViewRepresentable {
         if button.title != title {
             button.title = title
         }
-        button.holdsTheCancelKeys = holdsTheCancelKeys
+        button.holdsTheCancelKeys = holdsTheCancelKeys && isEnabled
+        button.isEnabled = isEnabled
     }
 
     /// The button's own size, as AppKit measures a push button with this

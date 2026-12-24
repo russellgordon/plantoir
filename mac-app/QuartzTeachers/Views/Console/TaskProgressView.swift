@@ -39,6 +39,22 @@ struct TaskProgressView: View {
     let allLegs: [MultiDestinationDeployRunner.Leg]?
     let onCancel: (() -> Void)?
 
+    /// What a share of unit plans is doing, in words of its own, in place of
+    /// the phase beside the title (#992); empty for every other task.
+    let statusLines: [String]
+
+    /// Whether Cancel is shown grey: a share that can no longer be stopped,
+    /// or one being put back (#992).
+    let cancelIsGrey: Bool
+
+    /// What the stop question says when its own sentence is not true of this
+    /// task; nil for the question's own.
+    let stopMessage: String?
+
+    /// What a stopped share says when it could not be put back, in place of
+    /// how the run ended (#992).
+    let notPutBackNotice: PlanSharing.Notice?
+
     /// True while this panel is the thing in front, so Escape and
     /// Command-Period press its Cancel (#988, the HIG review's D6).
     /// Keyboards: "Esc: Cancel the current action or process";
@@ -98,6 +114,10 @@ struct TaskProgressView: View {
         stillOpenNotice: PlanSharing.Notice? = nil,
         allLegs: [MultiDestinationDeployRunner.Leg]? = nil,
         onCancel: (() -> Void)? = nil,
+        statusLines: [String] = [],
+        cancelIsGrey: Bool = false,
+        stopMessage: String? = nil,
+        notPutBackNotice: PlanSharing.Notice? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other
@@ -113,6 +133,10 @@ struct TaskProgressView: View {
         self.stillOpenNotice = stillOpenNotice
         self.allLegs = allLegs
         self.onCancel = onCancel
+        self.statusLines = statusLines
+        self.cancelIsGrey = cancelIsGrey
+        self.stopMessage = stopMessage
+        self.notPutBackNotice = notPutBackNotice
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
         self.taskForBuilderTrouble = taskForBuilderTrouble
@@ -186,6 +210,9 @@ struct TaskProgressView: View {
 
     /// Whether the Cancel button is showing.
     var cancelIsShowing: Bool {
+        if canCancel && cancelIsGrey {
+            return true
+        }
         if !canCancel || runner.wasCancelled {
             return false
         }
@@ -201,7 +228,7 @@ struct TaskProgressView: View {
     var cancelKeysAreLive: Bool {
         return TaskProgressView.cancelHoldsTheKeys(
             takesTheCancelKeys: takesTheCancelKeys,
-            cancelIsShowing: cancelIsShowing,
+            cancelIsShowing: cancelIsShowing && !cancelIsGrey,
             runIsUnderWay: runIsUnderWay,
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
@@ -313,7 +340,7 @@ struct TaskProgressView: View {
     /// task. (The fifth #988 review: reading `NSApp.currentEvent` here took
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
-        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
             stopTheTask()
@@ -332,7 +359,7 @@ struct TaskProgressView: View {
     /// or Stop Share does in its question. Once per run, and never for a run that
     /// has already ended while the question was open.
     func stopTheTask() {
-        if !runIsUnderWay {
+        if !runIsUnderWay || cancelIsGrey {
             return
         }
         if !cancelOnce.pressOnce(forRunStartedAt: runner.startedAt) {
@@ -384,9 +411,14 @@ struct TaskProgressView: View {
                             Text(title)
                                 .font(.headline)
                             Spacer()
-                            Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("taskPhaseLabel")
+                            if statusLines.isEmpty {
+                                Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("taskPhaseLabel")
+                            }
+                        }
+                        if !statusLines.isEmpty {
+                            PlanShareStatusLines(lines: statusLines)
                         }
                         if runner.milestones.isEmpty {
                             ProgressView()
@@ -434,6 +466,7 @@ struct TaskProgressView: View {
                                     title: "Cancel",
                                     accessibilityIdentifier: "taskCancelButton",
                                     holdsTheCancelKeys: cancelKeysAreLive,
+                                    isEnabled: !cancelIsGrey,
                                     action: {
                                         pressCancel()
                                     }
@@ -460,7 +493,7 @@ struct TaskProgressView: View {
                                     .keyboardShortcut(.cancelAction)
                                     .accessibilityIdentifier(questionShown.cancelButtonIdentifier)
                                 } message: {
-                                    Text(questionShown.message)
+                                    Text(stopMessage ?? questionShown.message)
                                 }
                                 // "macOS alerts can add a suppression checkbox" (Alerts). On
                                 // this button, so it reaches this question and no other: a
@@ -470,6 +503,8 @@ struct TaskProgressView: View {
                                 .dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)
                             }
                         }
+                    } else if let notPutBackNotice {
+                        PlanNotPutBackSummary(notice: notPutBackNotice)
                     } else if let builderTrouble {
                         BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
                         if hidesSiteLink, let allLegs {
@@ -593,7 +628,7 @@ struct TaskProgressView: View {
                     }
 
                     // The task is stopping itself; say so while it does.
-                    if runner.wasCancelled && runner.isRunning {
+                    if runner.wasCancelled && runner.isRunning && statusLines.isEmpty {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
                             .foregroundStyle(.primary)
@@ -703,6 +738,12 @@ struct TaskProgressView: View {
             // A deploy that ends while its question is open has nothing
             // left to stop: the question goes.
             if !runIsUnderWay {
+                asking.taskEnded()
+            }
+        }
+        .onChange(of: cancelIsGrey) {
+            // The share can no longer be stopped: an open question goes (#992).
+            if cancelIsGrey {
                 asking.taskEnded()
             }
         }

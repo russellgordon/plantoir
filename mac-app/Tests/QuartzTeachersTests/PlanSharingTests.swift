@@ -145,7 +145,12 @@ final class PlanSharingTests: XCTestCase {
                 let data: Data = try JSONSerialization.data(withJSONObject: object)
                 marker = PlanSharing.marker(from: data, year: 2026)
             }
-            XCTAssertEqual(PlanSharing.barStatus(for: marker).rawValue, testCase["bar"] as? String, "\(testCase)")
+            var before: PlanShareBefore?
+            if let phase = testCase["before"] as? String {
+                before = PlanShareBefore.from(Data("{\"phase\": \"\(phase)\"}".utf8))
+                XCTAssertNotNil(before, phase)
+            }
+            XCTAssertEqual(PlanSharing.barStatus(for: marker, before: before).rawValue, testCase["bar"] as? String, "\(testCase)")
             XCTAssertEqual(PlanSharing.showsOldCopies(marker), testCase["oldCopiesLine"] as? Bool, "\(testCase)")
         }
     }
