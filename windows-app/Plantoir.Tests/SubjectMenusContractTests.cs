@@ -71,7 +71,7 @@ public class SubjectMenusContractTests
     public void EveryCaseEnablesExactlyWhatTheContractSays()
     {
         var cases = Rule["cases"]!.AsArray().Select(c => c!).ToList();
-        Assert.True(cases.Count >= 36, $"subjectMenus.cases: {cases.Count} (36 since rulings 209.18, 209.19 and 210)");
+        Assert.True(cases.Count >= 38, $"subjectMenus.cases: {cases.Count} (38 since rulings 209.18, 209.19 and 210)");
         var failures = new List<string>();
         // A held item (see the fact above) is no member of SubjectMenuRules.Item,
         // which that fact's closed-check makes sure of, so it can never be
@@ -97,7 +97,7 @@ public class SubjectMenusContractTests
                 failures.Add($"{c["why"]}\n  missing: {string.Join(", ", expected.Except(actual))}\n  extra: {string.Join(", ", actual.Except(expected))}");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
-        Assert.True(cases.Count - notRun >= 36, $"only {cases.Count - notRun} cases run ({notRun} name a situation held open)");
+        Assert.True(cases.Count - notRun >= 38, $"only {cases.Count - notRun} cases run ({notRun} name a situation held open)");
         // Add Class… is enabled in five cases (#927: cases 7, 8, 16, 21 and
         // 22), three of them run here while #889's two situation keys are
         // held: a held rename that no case run enabled would hold nothing.

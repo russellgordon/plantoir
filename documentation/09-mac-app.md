@@ -13467,7 +13467,7 @@ and with a course selected both are grey, whatever group the course is in.
 Rejected, in Russell's words: acting on the selected course's group ("Having a
 right click menu that operates on the group that is activated by clicking on a
 child item does not make sense"). A group that is not drawn (removed, emptied,
-or narrowed away by the filter) counts as nothing selected. The rest of the
+narrowed away by the filter, or under the folded heading) counts as nothing selected. The rest of the
 window shows what it shows with nothing selected, as Mail does for a mailbox
 with no message chosen. The − button stays grey on a group: its words name a
 course or a section.

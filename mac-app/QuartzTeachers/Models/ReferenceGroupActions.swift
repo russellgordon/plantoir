@@ -175,10 +175,13 @@ extension WorkspaceModel {
 
     /// The group whose own row is selected, as the shelf draws it now, or nil
     /// (#1014, ruling 210). A group that is not drawn (gone, emptied of its
-    /// last course, or narrowed away by the filter) is not selected: a
-    /// command never acts on a row the teacher cannot see.
+    /// last course, narrowed away by the filter, or under the folded Reference
+    /// Courses heading) is not selected: a command never acts on a row the teacher cannot see.
     var selectedReferenceGroup: ReferenceShelfGroup? {
         guard case .referenceGroup(let identifier) = selection else {
+            return nil
+        }
+        if !isShowingReferenceCourses {
             return nil
         }
         for group in referenceShelfGroups() where group.id == identifier {

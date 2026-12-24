@@ -99,6 +99,7 @@ final class ReferenceGroupRowTests: XCTestCase {
     /// selected course's group acted on.
     func testTheGroupCommandsActOnTheSelectedGroupOnly() throws {
         let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: root)
+        workspace.isShowingReferenceCourses = true
         defer { TemporaryFolders.unlockAndRemove(root) }
         let held: String = ReferenceGroupRowTests.heldFolder
         let rows: [(selection: SidebarSelection?, group: String?, commands: Set<SubjectMenuRules.Item>)] = [
@@ -131,10 +132,29 @@ final class ReferenceGroupRowTests: XCTestCase {
         XCTAssertNil(workspace.selectedReferenceGroup)
     }
 
+    /// Folding the Reference Courses heading takes every group off the
+    /// screen, so no command acts on the one selected before; opening it
+    /// again brings the group and its commands back. MUST FAIL with the fold
+    /// not asked about.
+    func testAGroupUnderTheFoldedHeadingIsNotSelected() throws {
+        let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: root)
+        defer { TemporaryFolders.unlockAndRemove(root) }
+        workspace.selection = .referenceGroup(ReferenceGroupRowTests.made)
+        for isOpen in [true, false, true] {
+            workspace.isShowingReferenceCourses = isOpen
+            XCTAssertEqual(workspace.selectedReferenceGroup?.title, isOpen ? "Robotics" : nil)
+            var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
+            workspace.putTheSelectedGroup(into: &situation)
+            XCTAssertEqual(situation.row, isOpen ? .referenceGroup : .none)
+            XCTAssertEqual(SubjectMenuRules.enabledItems(situation).contains(.removeGroup), isOpen)
+        }
+    }
+
     /// While a course of the selected group deploys, Remove Group waits and
     /// Rename Group… does not.
     func testRemoveGroupWaitsForACourseOfTheSelectedGroup() throws {
         let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: root)
+        workspace.isShowingReferenceCourses = true
         defer { TemporaryFolders.unlockAndRemove(root) }
         let path: String = try XCTUnwrap(workspace.workspaceURL).path
         CourseActivity.beginCopy(folderPath: path, courseCode: ReferenceGroupRowTests.heldFolder)
@@ -151,6 +171,7 @@ final class ReferenceGroupRowTests: XCTestCase {
     /// the action; renaming it leaves it selected.
     func testTheSelectionAfterAGroupCommand() async throws {
         let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: root)
+        workspace.isShowingReferenceCourses = true
         defer { TemporaryFolders.unlockAndRemove(root) }
         workspace.selection = .referenceGroup(ReferenceGroupRowTests.empty)
         XCTAssertNil(workspace.renameReferenceGroup(try XCTUnwrap(workspace.selectedReferenceGroup), to: "Colleagues"))
