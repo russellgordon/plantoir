@@ -33,11 +33,11 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 {{picture:make-room-1}}
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
-5. Press {{control:continueButton}}. The sheet shows the plan in words. It says how many new classes go in and where, named the way your pages are named.
-6. Read the plan.
+5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
+6. Read the plan. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated.
 
 {{picture:make-room-2}}
-alt: The plan for making room, with the Make Room button.
+alt: The plan for making room, as a table of pages with their dates and what changes, and the Make Room button.
 
 7. Press {{control:makeRoomButton}}. Plantoir saves a copy of the course first, and then makes the room. To change nothing, press {{control:cancel}} instead.
 8. Read the answer and press {{control:ok}}. It says how many pages were renamed, how many were moved, and how many links were updated.
@@ -53,9 +53,13 @@ alt: The plan for making room, with the Make Room button.
 
 Students see none of this until the section is next deployed.
 
-## The way back is the backup
+## Take it back
 
-Choose {{menu:editUndo}} to take this back. The copy of the course that Plantoir saves before it makes room is also in its list of backups. Restore that copy to put the course back as it was. See [Back up a course and restore it](page:backups).
+Choose {{menu:editUndo}}. Making room is one change, and it is put back as one.
+
+Undo does not change a website that is already deployed. Take back the deploy first, or deploy again. See [Undo and redo](page:undo).
+
+The copy of the course that Plantoir saves before it makes room is also in its list of backups. See [Back up a course and restore it](page:backups).
 
 ## If it does not work
 

@@ -159,8 +159,7 @@ An assistant can roll a section over when you ask it in words. It does not ask a
 ## If it does not work
 
 - **The class dates sheet opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
-- **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change, and the likely cause:
-  {{say:assist-wording#wording.rollOverMayBeUsingIt}}
+- **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change. The likely cause is another program using it, such as one that syncs your files. The sheet ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
 - **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then try again from the alert. You can also delete the website yourself at Cloudflare or Netlify.
