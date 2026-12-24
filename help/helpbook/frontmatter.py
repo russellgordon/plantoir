@@ -24,6 +24,7 @@ ALLOWED_KEYS = [
     "indexed",
     "factsChecked",
     "authority",
+    "windowsNeedsNoRun",
 ]
 LIST_KEYS = ["covers", "keywords"]
 OWNED_BY_THE_OUTLINE = ["title", "question", "section", "assistant", "scenes", "sceneIds", "anchor", "platforms"]
