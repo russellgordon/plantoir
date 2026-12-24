@@ -500,7 +500,7 @@ public sealed partial class SidebarPane
         var working = WorkingDialog(ReferenceImport.Title, "Cancel", stop.Cancel, measured: false, reading: BackupItem.NameAsShown(Path.GetFileName(zipPath)));
         var showing = ShowDialogSafelyAsync(working.Dialog);
         ReferenceZipSource.Outcome opened;
-        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory, stop: stop.Token)); }
+        try { opened = await ReferenceZipSource.OpenHeld(zipPath, coursesDirectory, stop: stop.Token); }
         catch { _zipImport = null; throw; }
         finally { working.Dialog.Hide(); await showing; }
         try

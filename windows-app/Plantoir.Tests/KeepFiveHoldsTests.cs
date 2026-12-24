@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
@@ -95,6 +96,50 @@ public sealed class KeepFiveHoldsTests : IDisposable
         Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(2)));
         Assert.True(_fixture.IsThere(BackupSpaceFixture.Assistants(3)));
         Assert.False(BackupHolds.IsHeldHere(made), "the pass ended and still holds the backup");
+    }
+
+    /// <summary>
+    /// A backup opened for reference is held while it is read, by the import's
+    /// own door, and let go of however the reading ends: opened, stopped or
+    /// refused. Asked of the hold itself: Windows deletes no file that is open,
+    /// so a pruning tried while the zip is open would pass without it. MUST
+    /// FAIL with the hold gone from <see cref="ReferenceZipSource.OpenHeld"/>.
+    /// </summary>
+    [Fact]
+    public async Task ABackupOpenedForReferenceIsHeldWhileItIsRead()
+    {
+        for (int day = 1; day <= 6; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        string oldest = _fixture.PathOf(BackupSpaceFixture.Assistants(1));
+        File.Delete(oldest);
+        using (ZipArchive zip = ZipFile.Open(oldest, ZipArchiveMode.Create))
+        using (var settings = new StreamWriter(zip.CreateEntry("ICS3U/course_config.json").Open()))
+            settings.Write("""{"course_code":"ICS3U"}""");
+        string into = Path.Combine(_fixture.Folder, "opened");
+        Directory.CreateDirectory(into);
+        bool? held = null;
+        long RoomAskedWhileItIsRead(string folder)
+        {
+            held = BackupHolds.IsHeldHere(oldest);
+            return 100_000_000_000;
+        }
+
+        ReferenceZipSource.Outcome opened = await ReferenceZipSource.OpenHeld(oldest, _fixture.Courses, into, RoomAskedWhileItIsRead);
+        try { Assert.NotNull(opened.CourseFolder); }
+        finally { ReferenceZipSource.Remove(opened.OpenedInto); }
+        Assert.True(held is true, "the backup was read and nothing held it");
+        Assert.False(BackupHolds.IsHeldHere(oldest), "still held once it was opened");
+
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.True((await ReferenceZipSource.OpenHeld(oldest, _fixture.Courses, into, RoomAskedWhileItIsRead, stop.Token)).WasStopped);
+        Assert.False(BackupHolds.IsHeldHere(oldest), "still held once it was stopped");
+
+        string notAZip = _fixture.PathOf(BackupSpaceFixture.Assistants(2));
+        Assert.NotNull((await ReferenceZipSource.OpenHeld(notAZip, _fixture.Courses, into, RoomAskedWhileItIsRead)).Refusal);
+        Assert.False(BackupHolds.IsHeldHere(notAZip), "still held once it was refused");
+
+        CourseArchiver.PruneBackups(BackupSpaceFixture.Code, _fixture.Courses, BackupSpaceFixture.Now);
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
     }
 
     /// <summary>From the asking to the deleting nothing else can take hold of a backup. MUST FAIL with the five newest rule run outside the one lock.</summary>
