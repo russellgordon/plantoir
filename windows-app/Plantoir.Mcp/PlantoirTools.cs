@@ -316,8 +316,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             if (dangling.Count == 0)
             {
-                paragraphs.Add("None of the visible pages link to unpublished pages, ensuring " +
-                               "that all links are functional and point to published content.");
+                paragraphs.Add(AssistWording.EveryLinkWorks);
             }
             else
             {
@@ -1232,8 +1231,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var written = workspace.RememberTimetable(found.Code, number, parsed, source, DateOnly.FromDateTime(DateTime.Now));
             if (!written.Remembered)
                 throw new AssistRefusal(
-                    "Those dates couldn't be saved, so they aren't remembered. Tell the teacher they may be " +
-                    "asked again — don't claim otherwise.");
+                    written.RefusedForAnotherChange ?? AssistWording.ClassDatesCouldNotBeSaved(found.Code, number.ToString()),
+                    written.RefusedForAnotherChange is null && found.Configuration.ClassNoun == ClassNoun.Meeting
+                        ? AssistWording.ClassDatesCouldNotBeSavedForAMeeting(found.Code, number.ToString())
+                        : null);
             // Left part way: the part-way sentence naming the kept file, never
             // "Recorded" (the mac's saidWhenTheStepStopped, "the class dates";
             // #899 W7b1 review 1, MEDIUM 1).
@@ -2152,7 +2153,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("Only classes strictly before this date. " + DateHelp)] string before = "")
         => Plan(course, section, pages, draft: false, onOrAfter, before);
 
-    [McpServerTool(Name = "plan_unpublish_pages", Title = "Plan unpublishing pages", ReadOnly = true, Destructive = false)]
+    [McpServerTool(Name = "plan_unpublish_pages", Title = "Plan hiding pages", ReadOnly = true, Destructive = false)]
     [Description("TEACHERS SAY: \"what happens if I take that down?\", \"check before you hide Unit 3, Day 2\". Work " +
                  "out exactly what unpublishing pages from students would do, WITHOUT changing anything.")]
     public CallToolResult PlanUnpublishPages(
@@ -2448,7 +2449,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         => Act(course, section, pages, draft: false, preview, onOrAfter, before,
                progress, cancellation);
 
-    [McpServerTool(Name = "unpublish_pages", Title = "Unpublish pages", Destructive = false, Idempotent = true)]
+    [McpServerTool(Name = "unpublish_pages", Title = "Hide pages", Destructive = false, Idempotent = true)]
     [Description("TEACHERS SAY: \"take Unit 4, Day 5 back down\", \"students shouldn't see it yet\", \"hide that page\", " +
                  "\"I posted it by mistake\", \"make it a draft again\", \"pull that lesson\", \"un-publish it\". " +
                  "Unpublish pages, so students no longer see them, optionally along with every page they link to, then rebuild the section preview. " +
@@ -2598,12 +2599,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // reported: it is the number the teacher just agreed to, and the
             // two disagreeing by one is how a reply stops being believed.
             int changing = plan.Changing.Count();
-            string verb = plan.Hiding ? "Unpublished" : "Published";
             string word = changing == 1 ? "page" : "pages";
+            string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
             return result.Succeeded
-                ? Answering($"{verb} {changing} {word}.", result.Message)
+                ? Answering(done, result.Message)
                 : Answering(result.Message);
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.

@@ -73,6 +73,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case changeOnlyPartlyMade
     case anotherChangeIsStillBeingMade
     case sectionNotRolledOver
+    case unitWordNotRenamed
     case classDatesSavedAndAnEarlierFileKept
     case fixWithDidNotOpen
     case fixWithCannotStart

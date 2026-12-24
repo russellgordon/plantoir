@@ -44,7 +44,7 @@ public static class SpecialNames
     /// "publish" is kept for marking a page.</para>
     /// </summary>
     public const string CurriculumFolderBlockedByCoverageSetting =
-        "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” in Settings first.";
+        "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” first.";
 
     /// <summary>
     /// New Course wizard, while curriculum PAGES are on. The jurisdiction is
@@ -66,11 +66,11 @@ public static class SpecialNames
     /// size a flyout against.
     /// </summary>
     public const string LastGradedFolderBlocked =
-        "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”.";
+        "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”.";
 
     /// <summary>The same floor in the wizard, naming the wizard's own switch.</summary>
     public const string LastGradedFolderBlockedWizard =
-        "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”.";
+        "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”.";
 
     // ---- Blocked: the per-section floor ---------------------------------
 
@@ -106,7 +106,7 @@ public static class SpecialNames
         "Each section needs at least one folder for its meeting pages and lessons. Add another per-section folder first before removing this one.";
 
     public const string SectionIndexFileBlocked =
-        "Every section needs an index.md page for its home page. Without it, the section cannot be deployed.";
+        "Every section needs its front page. Without it, the section cannot be deployed.";
 
     // ---- The switch labels these sentences name -------------------------
 

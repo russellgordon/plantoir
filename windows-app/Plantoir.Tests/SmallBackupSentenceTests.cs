@@ -53,7 +53,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
     {
         string path = Path.Combine(BackupsFolder, fileName);
         string Fill(string template) => StartOfYearWording.Fill(template,
-            ("course", Code), ("section", "2"), ("pages", "“Unit 1, Day 2”"), ("backup", fileName));
+            ("course", Code), ("section", "2"), ("pages", "“Unit 1, Day 2”"), ("backup", fileName), ("when", fileName));
         return new List<(string, string)>
         {
             ("AssistWording.BackedUpCourse", AssistWording.BackedUpCourse(Code, fileName)),
@@ -71,7 +71,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
             ("ClassChangeWording.TheCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting",
                 ClassChangeWording.TheCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting("Meeting 2", "Meeting 3", path)),
             ("CopyPageWording.theBackupTaken",
-                CopyPageWording.Say("theBackupTaken", ("course", Code), ("named", fileName))),
+                CopyPageWording.Say("theBackupTaken", ("course", Code), ("when", fileName))),
         };
     }
 
@@ -82,11 +82,17 @@ public sealed class SmallBackupSentenceTests : IDisposable
         var small = EverySentenceNaming(SmallName);
         var whole = EverySentenceNaming(WholeTwin);
         Assert.Equal(whole.Count, small.Count);
+        // By when it was made, never by its file (ruling 211.23), but for the two the ruling does not list.
+        string madeWhen = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(WholeTwin).When;
+        Assert.NotEqual(Plantoir.Core.SharedMedia.SharedMediaWording.WhenNotRead, madeWhen);
         for (int index = 0; index < small.Count; index++)
         {
             var (builder, sentence) = small[index];
-            Assert.True(sentence.Contains(WholeTwin, StringComparison.Ordinal),
-                $"{builder} does not name the whole twin: {sentence}");
+            bool namesTheFile = builder is "StartOfYearWording.WriteFailed" or "AssistSectionRestore.UnreadableBackup";
+            Assert.True(sentence.Contains(namesTheFile ? WholeTwin : "made " + madeWhen, StringComparison.Ordinal),
+                $"{builder} does not name the backup: {sentence}");
+            Assert.True(namesTheFile || !sentence.Contains("_backup_", StringComparison.Ordinal),
+                $"{builder} names the file: {sentence}");
             Assert.False(sentence.Contains("shared-media", StringComparison.Ordinal),
                 $"{builder} names the small ending: {sentence}");
             Assert.True(string.Equals(whole[index].Sentence, sentence, StringComparison.Ordinal),
@@ -94,7 +100,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
         }
     }
 
-    /// <summary>Test 2. Red on the base: <c>theBackupTaken</c> shows the small ending.</summary>
+    /// <summary>Test 2. Red on the base: a sentence that names the file shows the small ending.</summary>
     [Fact]
     public void EveryShownNameCaseIsWhatTheContractSays()
     {
@@ -106,10 +112,10 @@ public sealed class SmallBackupSentenceTests : IDisposable
             string name = shownCase!["name"]!.ToString();
             string shownAs = shownCase["shownAs"]!.ToString();
             Assert.Equal(shownAs, BackupItem.NameAsShown(name));
-            string fromName = CopyPageWording.Say("theBackupTaken", ("course", Code), ("named", name));
-            string fromShown = CopyPageWording.Say("theBackupTaken", ("course", Code), ("named", shownAs));
+            string fromName = StartOfYearWording.Fill(StartOfYearWording.WriteFailed, ("backup", name));
+            string fromShown = StartOfYearWording.Fill(StartOfYearWording.WriteFailed, ("backup", shownAs));
             Assert.True(string.Equals(fromShown, fromName, StringComparison.Ordinal),
-                $"CopyPageWording.theBackupTaken for {name}: {fromName}");
+                $"StartOfYearWording.WriteFailed for {name}: {fromName}");
             Assert.Contains(shownAs, fromName, StringComparison.Ordinal);
             Assert.DoesNotContain("_shared-media", fromName, StringComparison.Ordinal);
         }
@@ -146,11 +152,11 @@ public sealed class SmallBackupSentenceTests : IDisposable
 
             string said = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
             string realName = Path.GetFileName(smallPath!);
-            string shownName = BackupItem.NameAsShown(realName);
+            string madeWhen = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(realName).When;
             Assert.EndsWith("_shared-media.zip", realName, StringComparison.Ordinal);
             string trailLine = File.ReadAllLines(trail).Single(line => line.Contains("assistant backed up the course as", StringComparison.Ordinal));
             Assert.True(trailLine.Contains(realName, StringComparison.Ordinal), $"The trail does not name the real file: {trailLine}");
-            Assert.True(said.Contains(shownName, StringComparison.Ordinal), $"back_up_course does not name the whole twin: {said}");
+            Assert.True(said.Contains("made " + madeWhen, StringComparison.Ordinal), $"back_up_course does not say when the backup was made: {said}");
             Assert.False(said.Contains("shared-media", StringComparison.Ordinal), $"back_up_course names the small ending: {said}");
         }
         finally

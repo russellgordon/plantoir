@@ -78,8 +78,7 @@ public static class ReferenceWriteGate
         try { course = new Course(Path.GetFileName(folder), folder, CourseConfiguration.Load(settings)); }
         catch
         {
-            return ReferenceCourse.Wording["cannotTellHeadline"].Replace("{course}", wanted)
-                   + " — " + ReferenceCourse.Wording["cannotTellBecauseUnreadable"] + ".";
+            return ReferenceCourse.Wording["cannotTellBecauseUnreadableToChange"].Replace("{course}", wanted);
         }
         if (!ReferenceCourse.IsKeptForReference(course)) return null;
         string shown = ReferenceCourse.ShownCode(course);

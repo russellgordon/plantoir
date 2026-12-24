@@ -336,7 +336,7 @@ public static class MarketingShotCapturer
             return new TaskCompletionSource<ContentDialogResult?>().Task;
         }, () => true, window.SidebarPane.RestoreCourseAnswers(request.Folder, course.Code));
         if (!await Until(() => shown is not null, TimeSpan.FromSeconds(20)))
-            return "refused: there was nothing to put into draft, so no plan was shown";
+            return "refused: there was nothing to hide, so no plan was shown";
         await Task.Delay(1500);
         return Staged;
     }

@@ -135,7 +135,7 @@ public static class RecentWorkingFolders
 /// </summary>
 public static class OpenRecentWording
 {
-    public const string TitleTemplate = "“{folder}” could not be opened";
+    public const string TitleTemplate = "“{folder}” could not be opened.";
     public const string Gone = "It can’t be found — if you moved it, choose it again with File ▸ Open Working Folder… from its new place.";
     public const string DriveNotConnected = "It is on a drive that isn’t connected — connect the drive, then choose it again.";
     public const string Unreadable = "You don’t have permission to read it — check who is allowed to open it, then choose it again.";

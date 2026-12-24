@@ -294,7 +294,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
     [Fact]
     public void RenameCourseSaysObsidianDidNotCloseInTheRuledWords()
     {
-        Assert.Equal("Obsidian didn’t close", UndoObsidianHold.DidNotCloseTitle);
+        Assert.Equal("Obsidian didn’t close.", UndoObsidianHold.DidNotCloseTitle);
         Assert.Equal("Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
             UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.UndoRenameCourse));
         Assert.Equal("Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",

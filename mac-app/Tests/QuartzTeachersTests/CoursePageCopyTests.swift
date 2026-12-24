@@ -860,8 +860,11 @@ final class CoursePageCopyTests: XCTestCase {
             wording["savingACopyFirst"] as? String
         )
         XCTAssertEqual(
-            CopyPageWording.theBackupTaken(course: "{course}", named: "{named}"),
-            wording["theBackupTaken"] as? String
+            CopyPageWording.theBackupTaken(course: "{course}", named: "ICS3U_backup_2026-09-08_190000.zip"),
+            (wording["theBackupTaken"] as? String)?.replacingOccurrences(
+                of: "{when}",
+                with: SharedMediaWording.shownInBackups("ICS3U_backup_2026-09-08_190000.zip").when
+            )
         )
         XCTAssertEqual(
             CopyPageWording.copiedInto(pages: 3, course: "{course}", folder: "{folder}")

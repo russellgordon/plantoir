@@ -81,7 +81,7 @@ public sealed class ProblemReportSaveTests : IDisposable
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         Assert.DoesNotContain(".BuildZip(", source);
         Assert.Matches(@"SaveEnding\.CouldNotBeSaved\)\s+\{\s+if \(offer is not null\) ReportOffer\.NoteAnswered\(ReportOffer\.CouldNotBeSaved\);\s+" +
-                       @"await ShowOnceTheOtherDialogHasGone\(\(\) => new ContentDialog\s+\{\s+Title = ""The report could not be saved"",", source);
+                       @"await ShowOnceTheOtherDialogHasGone\(\(\) => new ContentDialog\s+\{\s+Title = ReportOffer\.CouldNotBeSavedTitle,", source);
         Assert.Matches(@"SaveEnding\.NothingToReport\)\s+\{\s+if \(offer is not null\) ReportOffer\.NoteAnswered\(ReportOffer\.NothingToReport\);\s+" +
                        @"await SayThereIsNothingToReport\(\);", source);
     }

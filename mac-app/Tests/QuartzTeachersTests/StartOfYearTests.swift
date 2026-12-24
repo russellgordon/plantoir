@@ -253,6 +253,15 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - The sentences
 
+    /// A backup's file name, and the moment the Backups list shows for it
+    /// put back as the contract's `{when}` (a date reads as this Mac writes it).
+    private var sampleBackup: String { return "{course}_backup_2026-09-08_190000.zip" }
+
+    private func sayingWhen(_ sentence: String) -> String {
+        let shown: String = SharedMediaWording.shownInBackups(sampleBackup).when
+        return sentence.replacingOccurrences(of: shown, with: "{when}")
+    }
+
     func testTheWordingIsTheContractsWording() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
         let wording: [String: String] = try StartOfYearTests.wordingTheMacSays()
@@ -286,7 +295,7 @@ final class StartOfYearTests: XCTestCase {
             "wheel": StartOfYearWording.wheel,
             "nothingToDo": StartOfYearWording.nothingToDo(first: "{first}", nouns: "{nouns}"),
             "done": StartOfYearWording.done(pages: "{pages}"),
-            "takeThisBack": StartOfYearWording.takeThisBack(backup: "{backup}"),
+            "takeThisBack": sayingWhen(StartOfYearWording.takeThisBack(backup: sampleBackup)),
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
             "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),

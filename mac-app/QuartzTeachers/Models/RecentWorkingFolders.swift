@@ -277,7 +277,7 @@ nonisolated enum OpenRecentWording {
     // MARK: - Functions
 
     static func title(folderName: String) -> String {
-        return "“\(folderName)” could not be opened"
+        return "“\(folderName)” could not be opened."
     }
 
     static let gone: String = "It can’t be found — if you moved it, choose it again with File ▸ Open Working Folder… from its new place."

@@ -44,8 +44,7 @@ nonisolated enum AssistantSetUpWording {
     static let setUpElsewhere: String =
         "Already set up, outside Plantoir. Plantoir uses it as it is and leaves it alone."
     static let recordUnreadable: String =
-        "Already set up. Plantoir couldn’t read its note of what it had set up, so it uses {tool} "
-        + "as it is and leaves it alone."
+        "Already set up. Plantoir uses it as it is and leaves it alone."
     /// Under a row's own line while another assistant is being set up: one
     /// at a time (review finding 1). `{other}` is that assistant's name.
     static let oneAtATime: String = "Plantoir is setting up {other} now. You can set this one up once that has finished."

@@ -2414,7 +2414,7 @@ public sealed partial class MainWindow : Window
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
             await ShowOnceTheOtherDialogHasGone(() => new ContentDialog
             {
-                Title = "The report could not be saved",
+                Title = ReportOffer.CouldNotBeSavedTitle,
                 Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
                 DefaultButton = ContentDialogButton.Close,

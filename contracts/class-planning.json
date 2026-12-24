@@ -4445,7 +4445,7 @@
       "couldNotSaveCause": "Another program, such as Obsidian or one that syncs your files, was using the page",
       "done": "Done",
       "tryAgain": "Try Again",
-      "anotherChangeTitle": "Another change reached the front page as today’s {noun} was added",
+      "anotherChangeTitle": "Another change reached the front page as today’s {noun} was added.",
       "anotherChange": "The front page now shows {class}. Open it in Obsidian to check it.",
       "pageLabel": "Page",
       "pageValue": "Front page, {course} Section {section}",

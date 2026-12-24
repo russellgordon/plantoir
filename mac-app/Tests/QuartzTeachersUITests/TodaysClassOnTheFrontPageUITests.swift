@@ -323,7 +323,7 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
 
         // The one alert, naming the kept page that is really on the disk
         // (`class-planning.json` → `whenAnotherChangeArrives`, #1068).
-        let titleText: String = "Another change reached the front page as today’s class was added"
+        let titleText: String = "Another change reached the front page as today’s class was added."
         let title: XCUIElement = application.staticTexts[titleText].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 15), "no alert naming what was kept")
         let names: [String] = try FileManager.default.contentsOfDirectory(atPath: sectionURL.path)

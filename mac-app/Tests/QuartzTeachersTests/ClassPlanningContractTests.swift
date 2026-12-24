@@ -610,7 +610,7 @@ final class ClassPlanningContractTests: XCTestCase {
             said,
             AssistWording.theCopyCouldNotBeMadeHidden(
                 page: "Unit 1, Day 1", as: "Unit 1, Day 2",
-                backupNamed: ClassPlanningContractTests.backupName(in: said)
+                backupNamed: ClassPlanningContractTests.backupName(of: made.course)
             ),
             "The refusal is the contract's sentence, not one of its own: \(said)"
         )
@@ -697,7 +697,7 @@ final class ClassPlanningContractTests: XCTestCase {
             said,
             AssistWording.thePlaceForTheCopyIsStillTaken(
                 page: "Unit 1, Day 3",
-                backupNamed: ClassPlanningContractTests.backupName(in: said)
+                backupNamed: ClassPlanningContractTests.backupName(of: made.course)
             ),
             "The refusal is the contract's sentence, not one of its own: \(said)"
         )
@@ -795,12 +795,12 @@ final class ClassPlanningContractTests: XCTestCase {
         return found
     }
 
-    private static func backupName(in sentence: String) -> String? {
-        for word in sentence.components(separatedBy: " ") {
-            let bare: String = word.trimmingCharacters(in: CharacterSet(charactersIn: ",."))
-            if bare.hasSuffix(".zip") {
-                return bare
-            }
+    private static func backupName(of course: Course) -> String? {
+        let backups: URL = course.directoryURL.deletingLastPathComponent()
+            .appendingPathComponent("_backups").appendingPathComponent(course.code)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
+        for name in names where name.hasSuffix(".zip") {
+            return name
         }
         return nil
     }

@@ -146,7 +146,8 @@ nonisolated enum PlanShareTableWording {
     static let noteOpenKey: String = "Answer key, open to anyone with the address"
     static let noteCannotShare: String = "Plantoir shares PDFs, text files, pages and pictures, not files of this kind. Save it as a PDF to share it."
     static let ownFilesLine: String = "The plan's own pages, pictures, stylesheets and fonts ({n} files) always go and are not listed here."
-    static let shareCounts: String = "{shared} document(s) will be shared and {heldBack} held back."
+    static let shareCounts: String = "{shared} documents will be shared and {heldBack} held back."
+    static let shareCountsOne: String = "1 document will be shared and {heldBack} held back."
     static let emptyTable: String = "(none)"
 
     // MARK: - Computed properties
@@ -179,6 +180,7 @@ nonisolated enum PlanShareTableWording {
             "noteCannotShare": noteCannotShare,
             "ownFilesLine": ownFilesLine,
             "shareCounts": shareCounts,
+            "shareCountsOne": shareCountsOne,
             "emptyTable": emptyTable,
         ]
     }
@@ -453,7 +455,8 @@ final class PlanShareTablesModel {
 
     /// countCases.shareCountsCases.
     static func shareCounts(shared: Int, heldBack: Int) -> String {
-        return PlanShareTableWording.shareCounts
+        let template: String = shared == 1 ? PlanShareTableWording.shareCountsOne : PlanShareTableWording.shareCounts
+        return template
             .replacingOccurrences(of: "{shared}", with: String(shared))
             .replacingOccurrences(of: "{heldBack}", with: String(heldBack))
     }

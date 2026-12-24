@@ -96,8 +96,8 @@ nonisolated enum CourseCodeRule {
                 // remove it" is the order those two things have to happen in
                 // — the copy is made FROM the live course, so removing it
                 // first would leave nothing to copy.
-                return "A course named \(code) already exists. "
-                     + "If that's last year's, keep a copy of it for reference and then remove it."
+                return "A course with the code \(code) already exists. "
+                     + "If that’s last year’s, keep a copy of it for reference and then remove it."
             }
         }
 

@@ -419,6 +419,47 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
 
     // MARK: - 3: a page in the way
 
+    /// 2c. A folder that cannot be written to (ruling 211.25E): the accepted
+    /// sentence, never the computer's own report, which goes in the activity
+    /// record instead; and nothing was changed.
+    func testAFolderThatCannotBeWrittenSaysTheAcceptedSentenceAndIsRecorded() async throws {
+        let course: Course = try buildCourse()
+        let configBefore: Data = try Data(contentsOf: configURL)
+        let folder: URL = courseURL.appendingPathComponent("section1/All Classes")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        let words: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["specialNames", "renameUnitWord", "problems"])
+        let accepted: String = try XCTUnwrap(words["recordNotWritten"] as? String)
+
+        do {
+            try await renameTheWord("Unit", to: "Module", in: course)
+            XCTFail("a rename in a folder that cannot be written went ahead")
+        } catch let problem as UnitWordRenameProblem {
+            XCTAssertEqual(problem.localizedDescription, accepted)
+            XCTAssertTrue(problem.theFolderCouldNotBeWritten, "the sheet would not say it in the alert")
+            XCTAssertFalse(problem.changedTheCourse)
+        }
+        try assertNothingChanged(configBefore: configBefore)
+        XCTAssertTrue(trailText().contains("ICS3U · the word for a unit was not renamed: "), trailText())
+        XCTAssertFalse(trailText().contains("renamed the word for a unit"), trailText())
+    }
+
+    /// 2d. The alert says the accepted sentence and no other word: its first
+    /// sentence is the title, its second the way out (ruling 219.1).
+    func testTheAlertSaysTheAcceptedSentenceWhole() throws {
+        let words: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["specialNames", "renameUnitWord", "problems"])
+        let accepted: String = try XCTUnwrap(words["recordNotWritten"] as? String)
+        let stopped: StoppedChange = StoppedChange.unitWordNotRenamed()
+        XCTAssertEqual(([stopped.title] + stopped.paragraphs).joined(separator: " "), accepted)
+        XCTAssertTrue(stopped.title.hasSuffix("."), stopped.title)
+        XCTAssertEqual(stopped.paragraphs.count, 1)
+
+        let sheet: URL = AlertLookTests.appFolder().appendingPathComponent("Views/CourseSettings/UnitWordRenameSheet.swift")
+        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: sheet, encoding: .utf8))
+        XCTAssertTrue(code.contains(".stoppedChangeAlert(stoppedChange"), "the sheet has no alert for it")
+        XCTAssertTrue(code.contains("stoppedChange = StoppedChange.unitWordNotRenamed()"), "nothing raises the alert")
+    }
+
     /// 3. A page already at a planned new name: refused before anything
     /// moves, with today's problem sentence (`plan.problems`), no step.
     func testAPageInTheWayRefusesBeforeAnythingMoves() async throws {

@@ -101,8 +101,8 @@ SCENES: list[Scene] = [
         # #96 has landed: a missing identifier is now a broken scene, not a wait.
         identifiers=["startOfYear-", "startOfYearGo", "startOfYearPlanTable"],
         what_it_sets_up="ICS3U section 2 → Get Ready for the Start of the Year…, the plan's table of pages "
-                        "going into draft in plan order, classes first (#589; a sort by Why was rejected: "
-                        "the header click took on one pass of two); cancelled, so nothing is put into draft.",
+                        "going to be hidden in plan order, classes first (#589; a sort by Why was rejected: "
+                        "the header click took on one pass of two); cancelled, so nothing is hidden.",
     ),
     Scene(
         name="curriculum-settings", produces=["curriculum-settings"], kind="ui-test",

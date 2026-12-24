@@ -356,6 +356,7 @@ final class AlertLookTests: XCTestCase {
         }
         XCTAssertEqual(CourseRenamer.couldNotRenameTitle, says["couldNotRename"])
         XCTAssertEqual(ProblemReportPresenter.nothingToReportYetTitle, says["nothingToReportYet"])
+        XCTAssertEqual(ProblemReportPresenter.couldNotBeSavedTitle, says["reportCouldNotBeSaved"])
         let sidebar: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/SidebarView.swift"), encoding: .utf8
         )
@@ -364,6 +365,146 @@ final class AlertLookTests: XCTestCase {
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("App/ProblemReportCommands.swift"), encoding: .utf8
         )
         XCTAssertTrue(report.contains("alert.messageText = nothingToReportYetTitle"))
+        XCTAssertTrue(report.contains("alert.messageText = couldNotBeSavedTitle"))
+    }
+
+    /// The two titles after a course is renamed are the contract's.
+    func testTheTitlesAfterARenameAreTheContracts() throws {
+        let words: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["problemMessages", "afterRenamingACourse"])
+        XCTAssertEqual(CourseRenamer.scheduledDeploysTurnedOffTitle, words["turnedOff"] as? String)
+        XCTAssertEqual(CourseRenamer.scheduledDeployMayStillRunTitle, words["mayStillRun"] as? String)
+    }
+
+    // MARK: - Tests: a title that is a sentence ends as one (ruling 211.F4)
+
+    /// Whether `title` is a whole sentence with nothing at its end. A
+    /// sentence is told by its verb, in small letters: "Could not rename
+    /// course" and "Cannot Deploy Yet" have none, and are no sentences.
+    static func lacksItsFullStop(_ title: String) -> Bool {
+        let verbs: Set<String> = [
+            "is", "are", "was", "were", "wasn’t", "did", "didn’t", "could", "couldn’t",
+            "cannot", "can’t", "has", "have", "may", "will",
+        ]
+        let text: String = title.replacingOccurrences(of: "'", with: "’").trimmingCharacters(in: .whitespaces)
+        var hasAVerb: Bool = false
+        for word in text.components(separatedBy: " ") {
+            if verbs.contains(word) {
+                hasAVerb = true
+            }
+        }
+        guard hasAVerb, let last = text.last else {
+            return false
+        }
+        return !".?…".contains(last)
+    }
+
+    /// Every title written in `source`, with its line: the words a name with
+    /// "title" in it is given, the words an alert is given in place, and a
+    /// `title:` handed on. Words joined with + are one title.
+    static func titles(in source: String) -> [(line: Int, words: String)] {
+        let lines: [String] = TextFieldStyleScanTests.codeWithoutComments(source).components(separatedBy: "\n")
+        let start: Regex<Substring> =
+            /\b(?:let|var|func) +\w*[tT]itle\w*|\w*[tT]itle = |messageText = |\.alert\( *"|\btitle: "/
+        var found: [(line: Int, words: String)] = []
+        for index in 0..<lines.count {
+            guard let match = lines[index].firstMatch(of: start) else {
+                continue
+            }
+            var text: String = String(lines[index][match.range.lowerBound...])
+            var next: Int = index + 1
+            while next < lines.count && !text.contains("\"") && next < index + 4 {
+                text += lines[next]
+                next += 1
+            }
+            while next < lines.count && continues(text, with: lines[next]) {
+                text += lines[next]
+                next += 1
+            }
+            let joined: String = text.replacing(/" *\+ *"/, with: "")
+            for literal in joined.matches(of: /"((?:[^"\\]|\\.)*)"/) {
+                found.append((line: index + 1, words: String(literal.output.1)))
+            }
+        }
+        return found
+    }
+
+    /// Whether `line` goes on with the words of `text`: joined with +, or the
+    /// two answers of a "? :".
+    static func continues(_ text: String, with line: String) -> Bool {
+        let start: String = line.trimmingCharacters(in: .whitespaces)
+        if text.trimmingCharacters(in: .whitespaces).hasSuffix("+") {
+            return true
+        }
+        return start.hasPrefix("+") || start.hasPrefix("? ") || start.hasPrefix(": ")
+    }
+
+    /// No alert's title in the app is a sentence without its full stop. The
+    /// titles left out are no alert's: notices in a window, and a setting.
+    func testNoTitleInTheSourceIsASentenceWithoutItsFullStop() throws {
+        let notAnAlerts: Set<String> = [
+            "This folder is not ready", "The assistant could not start", "How late a scheduled deploy may still run",
+        ]
+        var titlesRead: Int = 0
+        var found: [String] = []
+        for file in UserFacingLabelWordsTests.swiftFiles(under: AlertLookTests.appFolder()) {
+            for title in AlertLookTests.titles(in: try String(contentsOf: file, encoding: .utf8)) {
+                titlesRead += 1
+                if AlertLookTests.lacksItsFullStop(title.words) && !notAnAlerts.contains(title.words) {
+                    found.append(file.lastPathComponent + ":" + String(title.line) + ": " + title.words)
+                }
+            }
+        }
+        XCTAssertGreaterThan(titlesRead, 200, "the scan read only \(titlesRead) titles")
+        XCTAssertEqual(found, [])
+    }
+
+    /// The same of every title the contract's table holds or names by key.
+    func testNoTitleInTheContractIsASentenceWithoutItsFullStop() throws {
+        var titles: [String: String] = [:]
+        for row in try AlertLookTests.rows() {
+            if let space = row.says.range(of: ".json ") {
+                let file: String = row.says[row.says.startIndex..<space.upperBound].trimmingCharacters(in: .whitespaces)
+                var path: [String] = String(row.says[space.upperBound...]).components(separatedBy: ".")
+                let last: String = path.removeLast()
+                titles[row.id] = try WorkLeaseLivenessTests.contract(file, path)[last] as? String
+            } else if ["couldNotRename", "nothingToReportYet", "reportCouldNotBeSaved"].contains(row.id) {
+                titles[row.id] = row.says
+            }
+        }
+        for group in ["afterRenamingACourse", "titlesOnWindowsAlone"] {
+            for (key, value) in try WorkLeaseLivenessTests.sharedRules(["problemMessages", group]) where key != "note" {
+                titles[key] = value as? String
+            }
+        }
+        XCTAssertGreaterThan(titles.count, 40)
+        for (key, title) in titles {
+            XCTAssertFalse(AlertLookTests.lacksItsFullStop(title), key + ": " + title)
+        }
+    }
+
+    /// The scan itself: a title in each of its places, and the ones that are
+    /// no sentence.
+    func testTheTitleScanFindsASentenceWithoutItsFullStop() {
+        let source: String = """
+        alert.messageText = "The report could not be saved"
+        static let doneTitle: String = "Your report " + "is saved"
+        let title: String = isOne
+            ? "It was turned off"
+            : "It may still run."
+        .alert("Could not restore", isPresented: $isUp) {
+        static func openTitle() -> String {
+            return "ICS3U is open"
+        }
+        """
+        var found: [String] = []
+        for title in AlertLookTests.titles(in: source) {
+            if AlertLookTests.lacksItsFullStop(title.words) {
+                found.append(title.words)
+            }
+        }
+        XCTAssertEqual(found, [
+            "The report could not be saved", "Your report is saved", "It was turned off", "ICS3U is open",
+        ])
     }
 
     // MARK: - Tests: the source

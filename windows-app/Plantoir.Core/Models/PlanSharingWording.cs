@@ -21,7 +21,8 @@ public static class PlanSharingWording
     public const string WithPassword = "Shared with a username and password.";
     public const string OpenToAnyone = "Open to anyone with the address.";
     public const string LastShared = "Last shared {when}.";
-    public const string AnswerKeysLeftOut = "{n} answer key(s) left out. Protect the plans with a password, or tick Include Answer Keys, to share them.";
+    public const string AnswerKeysLeftOut = "{n} answer keys left out. Protect the plans with a password, or tick Include Answer Keys, to share them.";
+    public const string AnswerKeysLeftOutOne = "1 answer key left out. Protect the plans with a password, or tick Include Answer Keys, to share it.";
     public const string CrawlerWarningTitle = "Share without a password?";
     public const string CrawlerWarningMessage = "Anyone with the address can open these plans.";
     public const string CrawlerRowLabel = "Search engines and AI crawlers";
@@ -29,7 +30,8 @@ public static class PlanSharingWording
     public const string DocumentsRowLabel = "Documents";
     public const string DocumentsRowValue = "{shared} shared, {heldBack} held back";
     public const string AnswerKeysRowLabel = "Answer keys";
-    public const string AnswerKeysRowValue = "Includes {n} answer key(s)";
+    public const string AnswerKeysRowValue = "Includes {n} answer keys";
+    public const string AnswerKeysRowValueOne = "Includes 1 answer key";
     public const string PasswordRowLabel = "To require a password";
     public const string PasswordRowValue = "Choose Protect with a Username and Password";
     public const string ShareAnyway = "Share Without a Password";
@@ -124,6 +126,7 @@ public static class PlanShareTableWording
     public const string NoteOpenKey = "Answer key, open to anyone with the address";
     public const string NoteCannotShare = "Plantoir shares PDFs, text files, pages and pictures, not files of this kind. Save it as a PDF to share it.";
     public const string OwnFilesLine = "The plan's own pages, pictures, stylesheets and fonts ({n} files) always go and are not listed here.";
-    public const string ShareCounts = "{shared} document(s) will be shared and {heldBack} held back.";
+    public const string ShareCounts = "{shared} documents will be shared and {heldBack} held back.";
+    public const string ShareCountsOne = "1 document will be shared and {heldBack} held back.";
     public const string EmptyTable = "(none)";
 }

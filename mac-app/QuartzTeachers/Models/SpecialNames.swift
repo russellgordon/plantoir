@@ -25,16 +25,16 @@ enum SpecialNames {
         "<!-- plantoir:excluded-folder-note:end -->"
 
     nonisolated static let curriculumFolderBlockedByCoverageSetting: String =
-        "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” in Settings first."
+        "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” first."
 
     nonisolated static let curriculumFolderBlockedByCoverageMap: String =
         "This folder holds your curriculum expectations for the coverage map. To remove it, turn off “Include the curriculum coverage map” first."
 
     nonisolated static let lastGradedFolderBlocked: String =
-        "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”."
+        "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”."
 
     nonisolated static let lastGradedFolderBlockedWizard: String =
-        "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”."
+        "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”."
 
     /// Why the folder that holds the class pages cannot be removed. A club
     /// reads its own sentence, with the name on the row it pressed (#1031,
@@ -51,7 +51,7 @@ enum SpecialNames {
     }
 
     nonisolated static let sectionIndexFileBlocked: String =
-        "Every section needs an index.md page for its home page. Without it, the section cannot be deployed."
+        "Every section needs its front page. Without it, the section cannot be deployed."
 
     nonisolated static let renameFolderExplanation: String =
         "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away."

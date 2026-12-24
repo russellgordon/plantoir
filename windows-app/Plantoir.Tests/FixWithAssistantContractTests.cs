@@ -109,11 +109,10 @@ public class FixWithAssistantContractTests
 
     /// <summary>
     /// <c>fixWith.notInstalledHelp</c> (#990), said with Windows' word for the
-    /// computer (<c>specialNames.platformWording.machine</c>: PC for Mac). While
-    /// <see cref="NamedGapLedger.FixWithWordsSaidDifferently"/> holds it (#903:
-    /// no Settings ▸ Other Assistants here yet), this app says exactly the contract's
-    /// FIRST sentence and must not say the whole; the day the hold goes, the
-    /// whole sentence is asserted.
+    /// computer (<c>specialNames.platformWording.machine</c>: PC for Mac), whole
+    /// since ruling 211.19C (2026-12-24). A sentence
+    /// <see cref="NamedGapLedger.FixWithWordsSaidDifferently"/> held would be
+    /// said by its first sentence alone; it holds none.
     /// </summary>
     private static void AssertNotInstalledHelpIsTheContracts(string contractWords)
     {

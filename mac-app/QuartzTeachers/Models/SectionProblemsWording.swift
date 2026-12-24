@@ -42,7 +42,7 @@ nonisolated enum SectionProblemsWording {
             + "A problem leaves this list when a build no longer finds it."
     }
 
-    static let fixedInTheSource: String = "Fixed in the source — preview or deploy this section to update it."
+    static let fixedInTheSource: String = "Fixed on the page — preview or deploy this section to update it."
 
     // MARK: - The band
 

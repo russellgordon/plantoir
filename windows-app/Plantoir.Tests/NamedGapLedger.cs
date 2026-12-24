@@ -251,8 +251,8 @@ internal static class NamedGapLedger
     /// the Fix with… buttons this app says only in part, because the rest names
     /// something it does not have yet (<c>FixWithAssistantContractTests.PiecesAndBoundsAreTheContracts</c>).
     /// A held sentence must still differ from the contract's (Windows' machine
-    /// word filled in), and must be exactly its first sentence. Wired in by
-    /// #990's Windows half (2026-11-19) for <c>notInstalledHelp</c>.
+    /// word filled in), and must be exactly its first sentence. Empty since
+    /// ruling 211.19C (2026-12-24): Windows says <c>notInstalledHelp</c> whole.
     /// </summary>
     internal const string FixWithWordsSaidDifferently = "app-rules.json → outsideAgents.fixWith (said in part here)";
 
@@ -589,7 +589,6 @@ internal static class NamedGapLedger
     // ledger fails, naming the entry, the moment a held thing exists here.
 
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
-    private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
@@ -661,8 +660,6 @@ internal static class NamedGapLedger
              "outside assistant set up", "outside assistant could not be set up", "outside assistant set-up settled",
              "outside assistant sign-in opened", "outside assistant sign-in checked", "outside assistant removed"),
         Owed(QuitKindsNotRecordedHere, 903, V200, Reason903, "setUps"),
-        // #990's Windows half (2026-11-19): the dimmed button's help text.
-        Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11 (#920's three sample-name sheets are said here
@@ -820,7 +817,7 @@ internal static class NamedGapLedger
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row is folded on Windows since #1071 D1b (UndoDeployStepTests): none is held.
         // #1092 Mac B (2026-12-17): Remove Course and its Redo ask about Obsidian; said on Windows since #949 E3f (RemoveCourseAsksAboutObsidianTests): none is held.
         // #899 Mac E (2026-12-18, Round 38 numbers 8 and 9): six MAC ONLY sentences, never owed here: UndoWordingHeldHereTests.SaidOnlyOnTheMac.
-        // #1091 Mac B (2026-12-17, Round 37 number 9): Remove Scheduled Deploy no longer asks first on the Mac (shared-rules.json -> scheduledDeployCancellation.removingOne.rule, prose only); Windows dropped its question with #949 S6b (RemovalQuestionsContractTests now reads only menuItem); the other words of the question (question, message, messageWithoutTime, removeButton, cancelButton) stay in the contract, said by neither app, until the Mac's own issue takes them out of shared-rules.json.
+        // #1091 Mac B (2026-12-17, Round 37 number 9): Remove Scheduled Deploy no longer asks first on the Mac (shared-rules.json -> scheduledDeployCancellation.removingOne.rule, prose only); Windows dropped its question with #949 S6b (RemovalQuestionsContractTests now reads only menuItem); the other words of the question left the contract with ruling 211.F15 (2026-12-24).
         // #1071 eve batch 1 (2026-12-18): Round 39 numbers 7 and 3, both platforms; Round 40 number 2's four Windows rows are not held (D4a1 says them).
         // Round 39 number 7 (editUndoKeptFilesDeleted, editRedoKeptFilesDeleted) is said on Windows since #1071 eve batch 3 (EditUndoKeptFilesDeletedTests): none is held.
         // Round 39 number 3 (redoRemoveCourseObsidianQuestionWithScheduledDeploys) is said on Windows since #1092 eve batch 5 (RemoveCourseAsksAboutObsidianTests): none is held.

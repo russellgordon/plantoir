@@ -330,12 +330,23 @@ nonisolated enum AssistWording {
              + AssistWording.whereTheOutputIs
     }
 
+    /// What hiding pages did (ruling 132): the state they are in now, the
+    /// word the plan the teacher agreed to uses.
+    static func pagesAreNowHidden(_ count: Int) -> String {
+        return "\(count) \(count == 1 ? "page is" : "pages are") now hidden."
+    }
+
+    /// The section check's answer when no page students can see links to one
+    /// they cannot (ruling 132).
+    static let everyLinkWorks: String =
+        "None of the published pages link to hidden pages, so every link works for students."
+
     /// Said when the section's own window is already running something. The
     /// Deploy button is simply greyed out then; the assistant reaches this by
     /// pressing a button a teacher could not have pressed, and needs a
     /// sentence rather than nothing happening.
     static func sectionIsBusy(course: String, section: String) -> String {
-        return "\(course)-S\(section) is already busy in Plantoir. Wait for that to finish, then deploy."
+        return "\(course) Section \(section) is busy in Plantoir. Wait for that to finish, then deploy."
     }
 
     /// Said when any of the course's sections is previewing or publishing and
@@ -1040,11 +1051,12 @@ nonisolated enum AssistWording {
     ///
     /// Two forms, the way Windows' has two: the backup is named when there is
     /// a name for it, because a teacher looking at a list of five backups is
-    /// better off with the file than with the category.
+    /// better off with the one to look for than with the category. It is
+    /// named as the list shows it, by when it was made (ruling 211.23).
     static func thePlaceForTheCopyIsStillTaken(page: String, backupNamed name: String?, noun: ClassNoun = .class) -> String {
         var wayBack: String = "The copy of the course made before any of this is "
         if let name {
-            wayBack += "\(BackupItem.nameAsShown(name)), in Plantoir's Backups list."
+            wayBack += "\(SharedMediaWording.theBackup(name)), in Plantoir's Backups list."
         } else {
             wayBack += "in Plantoir's Backups list."
         }
@@ -1074,7 +1086,7 @@ nonisolated enum AssistWording {
     ) -> String {
         var wayBack: String = "The copy of the course made before any of this is "
         if let name {
-            wayBack += "\(BackupItem.nameAsShown(name)), in Plantoir's Backups list."
+            wayBack += "\(SharedMediaWording.theBackup(name)), in Plantoir's Backups list."
         } else {
             wayBack += "in Plantoir's Backups list."
         }
@@ -1521,10 +1533,10 @@ nonisolated enum AssistWording {
              + "pictures can take a minute."
     }
 
-    /// Where the copy went.
+    /// Which backup it made, named as the Backups list shows it (ruling 211.23).
     static func backedUpCourse(course: String, to fileName: String) -> String {
-        let name: String = BackupItem.nameAsShown(fileName)
-        return "Backed up \(course) to \(name). It is in Plantoir's Backups list, and restoring "
+        let madeWhen: String = SharedMediaWording.shownInBackups(fileName).when
+        return "Backed up \(course). The backup made \(madeWhen) is in Backups, and restoring "
              + "from it puts the whole course back as it is right now."
     }
 
@@ -1661,13 +1673,11 @@ nonisolated enum AssistWording {
              + "— send it again with those corrected."
     }
 
-    /// A remembered timetable on disk that cannot be read whole.
-    static func classDatesOnFileUnreadable(
-        offenders: String, count: Int, place: String, noun: ClassNoun = .class
-    ) -> String {
-        let entries: String = count == 1 ? "an entry" : "entries"
-        return "The remembered timetable for \(place) has \(entries) that cannot be read — \(offenders). "
-             + "It is being ignored rather than half-trusted. Record the \(noun.singular) dates again."
+    /// A remembered timetable on disk that cannot be read whole (ruling
+    /// 211.26G): which entry was wrong is the file's business, not said.
+    static func classDatesOnFileUnreadable(place: String, noun: ClassNoun = .class) -> String {
+        return "The \(noun.singular) dates remembered for \(place) could not be read, so they are being "
+             + "ignored. Record the \(noun.singular) dates again."
     }
 
     /// A list holding a date too far from today to be believed.
@@ -1683,9 +1693,11 @@ nonisolated enum AssistWording {
              + "— send it again with \(corrected) corrected."
     }
 
-    /// The dates could not be written down.
-    static func classDatesCouldNotBeSaved(place: String, reason: String, noun: ClassNoun = .class) -> String {
-        return "The \(noun.singular) dates for \(place) could not be saved, so they are NOT remembered: \(reason)"
+    /// The dates could not be written down (ruling 211.25A): what to do,
+    /// never the computer's own report, which the activity record keeps.
+    static func classDatesCouldNotBeSaved(place: String, noun: ClassNoun = .class) -> String {
+        return "The \(noun.singular) dates for \(place) could not be saved. Check that the working folder "
+             + "is available, then give them again."
     }
 
     /// The dates are written down: the title of the alert said when they
@@ -2414,7 +2426,7 @@ nonisolated enum AssistWording {
     /// re-check behind the greyed menu, since a session can start between the
     /// menu opening and the click. Windows' title for its own second-session refusal.
     static func courseIsAlreadyBeingRevised(course: String) -> String {
-        return "\(course) is already being revised"
+        return "\(course) is already being revised."
     }
 
     /// The message under `courseIsAlreadyBeingRevised`. Key
@@ -3096,7 +3108,7 @@ nonisolated enum AssistWording {
 
     /// An add-pages plan's problem: fewer unused dates than pages.
     static func unusedDatesRunShort(free: Int, undated: Int, noun: ClassNoun = .class) -> String {
-        return "Only \(free) unused \(noun.singular) date\(free == 1 ? "" : "s") remain in the timetable, "
+        return "Only \(free) unused \(noun.singular) \(free == 1 ? "date remains" : "dates remain") in the timetable, "
              + "so the last \(undated) can’t be dated. Add more \(noun.singular) dates and ask again."
     }
 

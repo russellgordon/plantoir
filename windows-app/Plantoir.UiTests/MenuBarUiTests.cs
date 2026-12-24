@@ -182,7 +182,7 @@ public class MenuGreysUnderADialogUiTests
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
         var refusal = MenuBar.Dialog(app, "Ctrl+Shift+D");
         string refusalTitle = refusal.Name;
-        Assert.Equal("This section can't be deployed yet", refusalTitle);
+        Assert.Equal("This section can't be deployed yet.", refusalTitle);
 
         // Under that dialog: the key again, and nothing passes.
         int under = Arrivals(app).Count;
