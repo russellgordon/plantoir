@@ -106,6 +106,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     private UndoMenuJudgedAnswers _last = UndoMenuJudgedAnswers.BothGreyed;
 
+    /// <summary>The answers as the list alone gave them, before the host's was applied: a newer answer of the host is applied to these.</summary>
+    private UndoMenuJudgedAnswers _lastByTheListAlone = UndoMenuJudgedAnswers.BothGreyed;
+
     private string? _judgedFolder;
 
     private long _refreshes;
@@ -211,6 +214,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         lock (_guard)
         {
             if (number != _refreshes) return;
+            _lastByTheListAlone = answers;
             _last = _redoAsking.WithTheAnswer(answers, redoNow?.Asked);
             _judgedFolder = folder;
             _judgedRedo = redoNow?.Asked;
@@ -238,14 +242,22 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
     }
 
-    /// <summary>An answer kept for <paramref name="asked"/>: when it is the Redo still offered, the menu is judged again with it.</summary>
-    private async Task Landed(UndoRedoAsked asked)
+    /// <summary>
+    /// An answer kept for <paramref name="asked"/>: when it is the Redo still
+    /// offered, it is applied to what was last judged. On the thread pool, so
+    /// it never asks which folder is in front: that is the window's to say, on
+    /// the interface thread (#1096). A refresh under way applies the kept
+    /// answer itself when it lands.
+    /// </summary>
+    private Task Landed(UndoRedoAsked asked)
     {
-        UndoRedoAsked? judged;
-        lock (_guard) judged = _judgedRedo;
-        if (asked != judged) return;
-        await Refresh().ConfigureAwait(false);
+        lock (_guard)
+        {
+            if (asked != _judgedRedo) return Task.CompletedTask;
+            _last = _redoAsking.WithTheAnswer(_lastByTheListAlone, asked);
+        }
         JudgedAgainByTheHost?.Invoke();
+        return Task.CompletedTask;
     }
 
     /// <summary>Both items as the menu shows them as it opens, the course in brackets decided from the front window now.</summary>
@@ -415,7 +427,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;
             trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders);
+        // Off the UI thread: it may look at the file refused (ruling 216).
+        EditUndoSaid? toSay = await Task.Run(() => EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders, folder));
         await Refresh();
         return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
     }

@@ -27,7 +27,7 @@ public static class StartOfYearDialog
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
-                                                 StartOfYearRestoreAnswers restoreAnswers)
+                                                 StartOfYearRestoreAnswers restoreAnswers, string? notice = null)
     {
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
@@ -52,6 +52,7 @@ public static class StartOfYearDialog
         try { scheduledFor = TaskScheduling.NextRun(folder, course.Code, section); } catch { }
         var sheet = StartOfYearSheet.Make(proposal.Plan, DateOnly.FromDateTime(DateTime.Now), scheduledFor,
             workspace.StartOfYearPagesWithNoRoom(course.Code, section, proposal.Plan), course.Configuration.ClassNoun);
+        if (notice is not null) sheet = sheet with { Warnings = [notice, .. sheet.Warnings] };
         var dialog = new ContentDialog
         {
             Title = StartOfYearWording.Fill(StartOfYearWording.SheetTitle, ("course", course.Code), ("section", section.ToString())),
@@ -78,6 +79,12 @@ public static class StartOfYearDialog
         // or its part-way offer, is always shown. Escape asks to close too, so
         // it is held here while Go runs, as a greyed Cancel is on the mac.
         bool goIsRunning = false;
+        object ownTitle = dialog.Title;
+        // Try Again after a page could not be saved (#1068): the copy the
+        // stopped Go saved, and whether the section has changed since the list
+        // was read, when the list as it stands now is shown in place of this one.
+        string? copyForTryAgain = null;
+        bool changedSinceShown = false;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
@@ -98,15 +105,23 @@ public static class StartOfYearDialog
                 DialogButtons.EnablePrimary(dialog, false);
                 goIsRunning = true;
                 CancelIsEnabled(dialog, false);
+                dialog.Title = ownTitle;   // Try Again after a page could not be saved (#1068)
                 ShowThatGoIsWorking(dialog);
+                SaveThatStopped? notSaved = null;
                 // The last window's close waits for this mark to end (#912 C),
                 // as it waits for a Rename folder's swap: it covers exactly
                 // the time goIsRunning is true.
                 IDisposable goingMark = StartOfYearGoing.Begin();
                 try
                 {
-                    (string? Said, StartOfYearStoppedPartWay? Stop) gone = await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal));
+                    if (copyForTryAgain is not null)
+                        changedSinceShown = await Task.Run(() => workspace.PlanStartOfYear(course.Code, section).Code) != proposal.Code;
+                    if (changedSinceShown) return;   // closed in the finally, and shown again below
+                    (string? Said, StartOfYearStoppedPartWay? Stop, SaveThatStopped? NotSaved, string? Copy) gone =
+                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
+                    copyForTryAgain = gone.Copy;
                     said = gone.Said;
+                    notSaved = gone.NotSaved;
                     if (gone.Stop is not null)
                     {
                         offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsBeingDeployed(folder, course.Code), folder);
@@ -119,8 +134,10 @@ public static class StartOfYearDialog
                     goIsRunning = false;
                     CancelIsEnabled(dialog, true);
                     if (offer is null) DialogButtons.EnablePrimary(dialog, true);
+                    if (changedSinceShown) dialog.Hide();
                 }
-                if (offer is null) dialog.Hide();
+                if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
+                else if (offer is null) dialog.Hide();
                 return;
             }
             // Answered in the press's own turn (the mac's restoreCourseIsPressed).
@@ -142,6 +159,8 @@ public static class StartOfYearDialog
         dialog.CloseButtonClick += (_, _) => offer?.LeaveAsItIs();
 
         await show(dialog);
+        if (changedSinceShown)
+            return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, restoreAnswers, StartOfYearWording.ChangedSinceShown);
         if (offer is not null)
         {
             // Closed some other way (the window went): as Leave As It Is.
@@ -194,6 +213,24 @@ public static class StartOfYearDialog
     }
 
     /// <summary>
+    /// A page could not be saved and every page was put back (#1068; page
+    /// four, drawing 26), said in the Go dialog itself: Try Again is the
+    /// primary button and the default, and does Go again; Cancel closes.
+    /// </summary>
+    private static void ShowThatTheSaveStopped(ContentDialog dialog, SaveThatStopped stopped)
+    {
+        dialog.Title = stopped.Title;
+        dialog.Content = FactsQuestionDialog.Body(stopped.AsQuestion, "startOfYearSaveStopped", reportsAProblem: true);
+        dialog.PrimaryButtonText = SaveThatStopped.TryAgainButton;
+        dialog.CloseButtonText = SaveThatStopped.CancelButton;
+        // The Go page had no default (Q-B on #975); Try Again is one, as the offer's Restore Course is.
+        dialog.PrimaryButtonStyle = null;
+        DialogButtons.EnablePrimary(dialog, true);
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
     /// The sheet's Cancel (WinUI's Close button, which becomes Leave As It Is
     /// on the offer) in its standard enabled or disabled state: the mac greys
     /// Cancel while Go runs (<c>StartOfYearSheet.swift</c>, <c>.working</c>).
@@ -236,22 +273,24 @@ public static class StartOfYearDialog
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
-    private static (string? Said, StartOfYearStoppedPartWay? Stop) GoAndSayWhereItStopped(string folder, Course course, int section,
-                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal)
+    private static (string? Said, StartOfYearStoppedPartWay? Stop, SaveThatStopped? NotSaved, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
+                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved)
     {
 #if DEBUG
         // A UI test's (#912 C): Go holds here, its mark begun, before it changes anything.
         StartOfYearGoing.HoldForTests();
 #endif
-        string? said = Go(folder, course, section, workspace, proposal, out StartOfYearStoppedPartWay? stop);
-        return (said, stop);
+        string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out StartOfYearStoppedPartWay? stop,
+                          out SaveThatStopped? notSaved);
+        return (said, stop, notSaved, copyAlreadySaved);
     }
 
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet offers the restore for.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
-                              out StartOfYearStoppedPartWay? stop)
+                              ref string? copyForTryAgain, out StartOfYearStoppedPartWay? stop, out SaveThatStopped? notSaved)
     {
         stop = null;
+        notSaved = null;
         // Never while a Rename folder holds the course, in any window (#899
         // W8b-19a4c), asked before the deploy: nothing written, no backup.
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
@@ -269,11 +308,18 @@ public static class StartOfYearDialog
         }
 
         var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-            new BackupOccasion.BeforeAnAction());
+            new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+        copyForTryAgain = outcome.CopyForTryAgain;
         // Part way: the sheet's offer, never the assistants' sentence (no per-file kept sentence, the ruling).
         if (outcome.StoppedPartWay is { } partWay)
         {
             stop = partWay;
+            return null;
+        }
+        // Every page put back: the sheet says so, with Try Again (#1068).
+        if (outcome.SaveStopped is { } save)
+        {
+            notSaved = save;
             return null;
         }
         if (!outcome.Changed)

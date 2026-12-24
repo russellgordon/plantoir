@@ -19,6 +19,9 @@ public sealed class LinksChecklistSheet
 {
     public required string CourseCode { get; init; }
     public required int Section { get; init; }
+
+    /// <summary>The course's own word for a class, which the sheet's sentences use (#1031).</summary>
+    public required ClassNoun Noun { get; init; }
     public required IReadOnlyList<LinksChecklistRow> Rows { get; init; }
     public required Dictionary<string, bool> Ticks { get; init; }
     public required IReadOnlyDictionary<string, IReadOnlyList<string>> Brings { get; init; }
@@ -68,13 +71,13 @@ public sealed class LinksChecklistSheet
 
         if (row.IsClass)
         {
-            parts.Add(LinksChecklistWording.ClassRow);
+            parts.Add(ClassPageSchemes.Say(Noun, LinksChecklistWording.ClassRow, LinksChecklistWording.ClassRowForAMeeting));
             if (BringsCount.TryGetValue(key, out int n) && n > 0) parts.Add(F(LinksChecklistWording.ComesWith, null, n));
             return string.Join(" · ", parts);
         }
         if (ComingWith.TryGetValue(key, out var cls))
         {
-            parts.Add(F(LinksChecklistWording.ComesWithAClass, cls));
+            parts.Add(F(ClassPageSchemes.Say(Noun, LinksChecklistWording.ComesWithAClass, LinksChecklistWording.ComesWithAClassForAMeeting), cls));
             if (row.LinkedFrom is { Count: > 0 } from)
                 parts.Add(from.Count == 1 ? F(LinksChecklistWording.LinkedFrom, from[0])
                                           : F(LinksChecklistWording.LinkedFromSeveral, from[0], from.Count - 1));
@@ -89,7 +92,7 @@ public sealed class LinksChecklistSheet
             case "keepsItsDate": parts.Add(LinksChecklistWording.KeepsItsDate); break;
             case "datedByTheBuild": parts.Add(LinksChecklistWording.KeepsTheDateItHas); break;
         }
-        if (row.FirstUsedIn is { } first) parts.Add(F(LinksChecklistWording.FirstUsedIn, first));
+        if (row.FirstUsedIn is { } first) parts.Add(F(ClassPageSchemes.Say(Noun, LinksChecklistWording.FirstUsedIn, LinksChecklistWording.FirstUsedInForAMeeting), first));
         else if (parents.Count == 0 && row.LinkedFrom is { Count: > 0 } linked)
             parts.Add(linked.Count == 1 ? F(LinksChecklistWording.LinkedFrom, linked[0])
                                         : F(LinksChecklistWording.LinkedFromSeveral, linked[0], linked.Count - 1));
@@ -198,6 +201,7 @@ public sealed partial class AssistWorkspace
         {
             CourseCode = course.Code,
             Section = section,
+            Noun = course.Configuration.ClassNoun,
             Rows = kept,
             Ticks = ticks,
             Brings = brings,
@@ -286,7 +290,7 @@ public sealed partial class AssistWorkspace
         // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
         // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
         // Publish, named and recorded as the Section menu's, never an assistant chat's.
-        try { MenuBackup(course, section, SubjectMenuLayout.Menu.Section); }
+        try { MenuCopy(course, section, SubjectMenuLayout.Menu.Section); }
         catch (AssistRefusal) { throw; }
         catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
@@ -299,7 +303,7 @@ public sealed partial class AssistWorkspace
             // (the mac's catch around planning, AssistToolRefusal.unreadablePage).
             throw RefusalForAPressThatStopped(error, sheet, planning: true);
         }
-        try { MakeTheUndoStep(step); }
+        try { MakeTheUndoStep(step, tryingAgain: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw RefusalForAPressThatStopped(error, sheet, planning: false);
@@ -343,7 +347,9 @@ public sealed partial class AssistWorkspace
             if (refusal.Kind == UndoRefusalKind.CannotTellNow && UndoCurrent.Read(full) is UndoCurrent.CannotReadNow)
                 return new AssistRefusal(UnreadablePage(course.Code));
         }
-        return new AssistRefusal(NothingWasChanged(error));
+        // Every page put back: the page in the way, with Try Again (#1068).
+        var ticked = new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked(SaveThatStopped.PagesYouTicked, true));
+        return RefusalForASaveThatStopped(error, ticked, LinksChecklistWording.PagesYouTicked, course, sheet.Section);
     }
 
     /// <summary>The page at <paramref name="fullPath"/> as the sheet names it, or null when it is not one of the course's pages (the answered record, the kept record).</summary>
@@ -656,8 +662,8 @@ public sealed partial class AssistWorkspace
         int Count(string group) => sheet.Rows.Count(r => r.Group == group);
         int under = LinksChecklist.ShownOrder(sheet.Rows).Count(x => x.Depth > 0);
         Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.OfferedToPublishPagesThatLinksLeadTo,
-            $"offered to publish pages that links lead to, {occasion}: {Count(LinksChecklist.FromAClassGroup)} used by a class, " +
-            $"{Count(LinksChecklist.NotReachedGroup)} linked from other pages, {Count(LinksChecklist.ClassGroup)} classes; " +
+            $"offered to publish pages that links lead to, {occasion}: {Count(LinksChecklist.FromAClassGroup)} used by a {ClassPageSchemes.Say(sheet.Noun, "class", "meeting")}, " +
+            $"{Count(LinksChecklist.NotReachedGroup)} linked from other pages, {Count(LinksChecklist.ClassGroup)} {ClassPageSchemes.Say(sheet.Noun, "classes", "meetings")}; " +
             $"{under} listed under another page; {sheet.ShownTicked.Count} ticked",
             sheet.CourseCode, sheet.Section);
     }
@@ -669,7 +675,7 @@ public sealed partial class AssistWorkspace
         string named = string.Join(", ", places) + (result.Written.Count > 10 ? $" and {result.Written.Count - 10} more" : "");
         Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.PublishedPagesThatLinksLedTo,
             $"published {result.Written.Count} {(result.Written.Count == 1 ? "page" : "pages")} that links led to; " +
-            $"{result.ClassesPublished} classes bringing {result.BroughtByClasses} more ({result.CameWithAClass} of them on the list); " +
+            $"{result.ClassesPublished} {ClassPageSchemes.Say(sheet.Noun, "classes", "meetings")} bringing {result.BroughtByClasses} more ({result.CameWithAClass} of them on the list); " +
             $"{result.RememberedUnticked.Count} left unticked, {result.LeftWithTheirPage.Count} left with the page they come under: {named}",
             sheet.CourseCode, sheet.Section);
         NoteLeftHidden(sheet.CourseCode, sheet.Section, "Publish with some unticked", result.RememberedUnticked.Count + result.LeftWithTheirPage.Count,

@@ -280,6 +280,6 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         int shown = after.IndexOf("NoticeAfterRenaming(outcome)", StringComparison.Ordinal);
         int giveBack = after.IndexOf("run.Dispose();", StringComparison.Ordinal);
         Assert.True(giveBack >= 0 && giveBack < shown, "the claim goes back before the notice on both paths");
-        Assert.Contains("await ShowError(\"Could not rename course\", ex.Message);", after);
+        Assert.Contains("await ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message);", after);
     }
 }

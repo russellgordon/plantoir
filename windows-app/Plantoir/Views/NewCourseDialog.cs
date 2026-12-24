@@ -359,7 +359,8 @@ public sealed class NewCourseDialog : ContentDialog
         _structureLockedNote = FormBuilders.ExampleCaption(WizardWording.StructureFromExampleNote);
         _structureLockedNote.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(_structureLockedNote, "structureFromExampleNote");
-        _shortRow = FormBuilders.LabeledRow("Short label beside emoji (≤ 12 characters)", _shortBox);
+        _shortRow = FormBuilders.LabeledRow("Short label", _shortBox);
+        _shortRow.Children.Add(FormBuilders.ExampleCaption("Shown beside the emoji — 12 characters at most"));
         _shortRow.Visibility = Visibility.Collapsed;
 
         // Named for the UI suite, which is the only thing that reads these:
@@ -1139,7 +1140,7 @@ public sealed class NewCourseDialog : ContentDialog
             OffContent = "",
         };
         AutomationProperties.SetAutomationId(coverageNotesToggle, "curriculumCoverageNotesToggle");
-        var coverageNotesRow = FormBuilders.LabeledRow("Include explanations on Curriculum Coverage page", coverageNotesToggle);
+        var coverageNotesRow = FormBuilders.LabeledRow("Explain the map on the page", coverageNotesToggle);
         coverageNotesRow.Children.Add(FormBuilders.ExampleCaption(
             "Shows “What counts” and “Reading it honestly” sections on the page"));
         _curriculumBlock.Children.Add(coverageNotesRow);
@@ -1319,7 +1320,8 @@ public sealed class NewCourseDialog : ContentDialog
         // club's folder by the name its row gives (#267/#274), as the mac's
         // wizard does. Never the guess (#431): it protected the FIRST folder of
         // a list with no "class" in it, and missed "All Meetings" entirely.
-        ResolvedClassFolder: IsClub ? ClassFolderRule.ProtectedName(_classFolderBox.Text) : null);
+        ResolvedClassFolder: IsClub ? ClassFolderRule.ProtectedName(_classFolderBox.Text) : null,
+        Noun: IsClub ? ClassNoun.Meeting : ClassNoun.Class);
 
     /// <summary>
     /// Which province's curriculum the switch offers, so the blocked sentence

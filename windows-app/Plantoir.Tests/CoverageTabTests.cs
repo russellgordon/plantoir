@@ -358,8 +358,8 @@ public sealed class CoverageTabTests : IDisposable
     {
         var enabled = SubjectMenuRules.Enabled(new SubjectMenuRules.Situation
         {
-            PreviewIsShowing = true, CanGoBack = true, CanGoForward = true, PreviewTakesCommands = websiteShows,
-        });
+            PreviewIsShowing = true, CanGoBack = true, CanGoForward = true,
+        }, previewTakesCommands: websiteShows);
         foreach (var item in new[] { SubjectMenuRules.Item.Back, SubjectMenuRules.Item.Forward, SubjectMenuRules.Item.ReloadPage })
             Assert.Equal(websiteShows, enabled.Contains(item));
     }

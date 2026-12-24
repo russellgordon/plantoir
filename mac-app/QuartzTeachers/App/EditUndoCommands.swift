@@ -786,7 +786,11 @@ final class EditUndoCommandsModel {
             if let reason = EditUndoWording.reason(of: outcome) {
                 EditUndoCommandsModel.noteTheRefusal(judged, reason: reason, clearedTheList: EditUndoWording.clearedTheList(outcome))
             }
-            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged)
+            var workingFolder: URL? = nil
+            if let folderPath = judgedFolderPath ?? judged.workingFolderPath {
+                workingFolder = URL(fileURLWithPath: folderPath, isDirectory: true)
+            }
+            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged, workingFolder: workingFolder)
         }
         if moved && movedSeq != judged.seq {
             // The course shown is the moved step's (u7-14c): a step other
@@ -960,7 +964,16 @@ final class EditUndoCommandsModel {
     /// button the default button."), Delete Website in the destructive
     /// style, Keep Website on the leading side and answering Escape.
     static func showTheNewWebsiteQuestion(title: String, message: String) -> Bool {
+        let alert: NSAlert = newWebsiteQuestion(title: title, message: message)
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The question itself, built but not shown, so `AlertLookTests` can read
+    /// it. The one alert with the caution triangle (ruling 219): it comes up
+    /// after an Undo, and the website and its links cannot be got back.
+    static func newWebsiteQuestion(title: String, message: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .deleteTheNewWebsiteToo)
         alert.messageText = title
         alert.informativeText = message
         let deleteButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.deleteButton)
@@ -968,7 +981,7 @@ final class EditUndoCommandsModel {
         deleteButton.hasDestructiveAction = true
         deleteButton.keyEquivalent = ""
         keepButton.keyEquivalent = "\u{1b}"
-        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+        return alert
     }
 
     /// The alert when the new website could not be deleted (Round 35 number
@@ -978,6 +991,7 @@ final class EditUndoCommandsModel {
     /// destructive: Keep Website changes nothing. True only for Try Again.
     static func showTheNewWebsiteWasNotDeleted(title: String, message: String) -> Bool {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .newWebsiteWasNotDeleted)
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.tryAgainButton)
@@ -1042,6 +1056,7 @@ final class EditUndoCommandsModel {
             holdDirection = UndoObsidianHold.Direction.undo
         }
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .closeObsidianBeforeUndoOrRedo)
         alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
         alert.informativeText = obsidianQuestionNow(for: request)
         alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
@@ -1106,6 +1121,7 @@ final class EditUndoCommandsModel {
     /// An alert with its own title and message, said once.
     static func sayOnce(title: String, message: String) {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)
         alert.messageText = title
         alert.informativeText = message
         if let window = NSApp.mainWindow {
@@ -1284,7 +1300,7 @@ nonisolated enum EditUndoWording {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
             title: "Plantoir could not \(verb(direction)) \(action).",
-            message: "Choose Edit > \(item) again."
+            message: "Choose Edit ▸ \(item) again."
         )
     }
 
@@ -1293,48 +1309,41 @@ nonisolated enum EditUndoWording {
         return couldNotTellWhyParts(direction, action: action).sentence
     }
 
-    /// `editUndoFileLocked` or its Redo: a file locked in the Finder (EPERM;
-    /// Round 38 number 9).
-    static func fileLockedParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+    /// `editUndoPageLocked` or its Redo, as title and message: the
+    /// teacher's own file is locked in the Finder (ruling 220.4).
+    static func pageLockedParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
-            title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is locked.",
-            message: "Unlock it in the Finder, then choose Edit > \(item) again."
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” is locked.",
+            message: "To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. "
+                + "Then choose Edit ▸ \(item) again."
         )
     }
 
-    /// The same as one sentence.
-    static func fileLocked(_ direction: UndoDirection, action: String) -> String {
-        return fileLockedParts(direction, action: action).sentence
-    }
-
-    /// `editUndoFileReadOnly` or its Redo: a read-only file or folder, or no
-    /// permission (EACCES, EROFS; Round 38 number 9).
-    static func fileReadOnlyParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+    /// `editUndoPageReadOnly` or its Redo, as title and message: the
+    /// teacher's own file is read-only, in a folder that is not.
+    static func pageReadOnlyParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
-            title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is read-only.",
-            message: "Change its permissions in the Finder, then choose Edit > \(item) again."
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” is read-only.",
+            message: "To change that, select it in the Finder, choose File ▸ Get Info, "
+                + "and under Sharing & Permissions set your own name to Read & Write. "
+                + "Then choose Edit ▸ \(item) again."
         )
-    }
-
-    /// The same as one sentence.
-    static func fileReadOnly(_ direction: UndoDirection, action: String) -> String {
-        return fileReadOnlyParts(direction, action: action).sentence
     }
 
     /// What the Mac says for a file that is not one of the teacher's own
-    /// (or a Settings change's plain item): locked or read-only when the
-    /// system said so, the plain fallback when the cause cannot be told
-    /// (Round 38 number 8: a write not told why, a file that could not be
-    /// read just now, the re-review of Mac E), Round 39 number 7's words
-    /// for a step whose kept files are gone (that `.contentMissing` case
-    /// is reached only by a Settings change's plain item: every other
-    /// step is answered earlier, by `couldNotGoAhead`), and nothing for the other
-    /// refusals (their words are Russell's to give). A Settings change's
-    /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
-    /// write not told why or a read not possible now still says nothing
-    /// there, as `testASettingsChangeSaysNothing` holds.
+    /// (or a Settings change's plain item): the plain fallback (Round 38
+    /// number 8; ruling 220.5: Plantoir unlocks its own file by itself, so
+    /// one that still cannot be changed has no cause to tell), Round 39
+    /// number 7's words for a step whose kept files are gone (that
+    /// `.contentMissing` case is reached only by a Settings change's plain
+    /// item: every other step is answered earlier, by `couldNotGoAhead`),
+    /// and nothing for the other refusals (their words are Russell's to
+    /// give). A Settings change's plain item (`isAPlainItem`) writes only
+    /// this Mac's preferences: a write not told why or a read not possible
+    /// now still says nothing there, as `testASettingsChangeSaysNothing`
+    /// holds.
     static func wordsForAFileNotTheTeachers(
         _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false
     ) -> EditUndoMessage? {
@@ -1352,17 +1361,10 @@ nonisolated enum EditUndoWording {
             if diskIsFull {
                 return nil
             }
-            switch problem {
-            case .locked:
-                return fileLockedParts(direction, action: action)
-            case .readOnly:
-                return fileReadOnlyParts(direction, action: action)
-            case .notTold:
-                if isAPlainItem {
-                    return nil
-                }
-                return couldNotTellWhyParts(direction, action: action)
+            if isAPlainItem && problem == .notTold {
+                return nil
             }
+            return couldNotTellWhyParts(direction, action: action)
         default:
             return nil
         }
@@ -1392,37 +1394,6 @@ nonisolated enum EditUndoWording {
         return URL(fileURLWithPath: path).lastPathComponent == "course_config.json"
     }
 
-    /// The extensions of the files Plantoir keeps for itself in a course
-    /// (its stylesheets, scripts and records), never named to a teacher.
-    static let plantoirsOwnExtensions: [String] = ["css", "scss", "js", "mjs", "ts", "json"]
-
-    /// Whether a path is one the teacher can see and knows by its name (the
-    /// review of Mac A, M1): a page, a folder, a picture, a video or any
-    /// other file of theirs, with no part hidden by a leading dot. A place
-    /// that is not a file (a setting, a website) and a file Plantoir keeps
-    /// for itself are never named.
-    static func isTheTeachersOwn(_ path: String) -> Bool {
-        if path.contains(":") && !path.hasPrefix("/") {
-            return false
-        }
-        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
-        guard let last = parts.last else {
-            return false
-        }
-        for part in parts {
-            if part.hasPrefix(".") {
-                return false
-            }
-        }
-        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()
-        for plantoirsOwn in plantoirsOwnExtensions {
-            if fileExtension == plantoirsOwn {
-                return false
-            }
-        }
-        return true
-    }
-
     /// Round 33 number 1: what a refusal other than a change since says. A
     /// full disk says so; the course's settings are "this course's
     /// settings"; any file or folder of the teacher's is named (a page
@@ -1431,13 +1402,17 @@ nonisolated enum EditUndoWording {
     /// (the trail line names it; their words are Russell's to give).
     /// Round 39 number 7: a step whose kept files are gone says so before
     /// any file is looked at (`keptFilesDeletedParts`).
-    /// Round 38 numbers 8 and 9: a file that is not the teacher's own says
-    /// what the Mac can tell (`wordsForAFileNotTheTeachers`: locked,
-    /// read-only, or the plain fallback when the cause cannot be told).
+    /// Ruling 220.4: the teacher's own file, itself locked or read-only in
+    /// `workingFolder`, says so with the steps, by the check Roll Over makes
+    /// (`problemOfTheFileItself`). Any other cause keeps "Wait a moment".
+    /// Ruling 220.5: a file that is not the teacher's own, the course's
+    /// settings included, that could not be unlocked says the plain fallback
+    /// (`wordsForAFileNotTheTeachers`).
     static func couldNotGoAhead(
         _ refusal: UndoRefusal,
         _ direction: UndoDirection,
-        action: String
+        action: String,
+        workingFolder: URL?
     ) -> EditUndoMessage? {
         var path: String = ""
         switch refusal {
@@ -1459,10 +1434,23 @@ nonisolated enum EditUndoWording {
             return nil
         }
         if isTheCourseSettings(path) {
+            if case .couldNotWrite(_, _, let problem) = refusal, problem != .notTold {
+                return couldNotTellWhyParts(direction, action: action)
+            }
             return settingsCouldNotBeChangedParts(direction, action: action)
         }
-        if !isTheTeachersOwn(path) {
+        if !UndoLockedFile.isTheTeachersOwn(path) {
             return wordsForAFileNotTheTeachers(refusal, direction, action: action)
+        }
+        if let workingFolder {
+            switch refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)) {
+            case .locked:
+                return pageLockedParts(direction, action: action, page: pageName(path))
+            case .readOnly:
+                return pageReadOnlyParts(direction, action: action, page: pageName(path))
+            case .notTold:
+                break
+            }
         }
         return couldNotBeChangedParts(direction, action: action, page: pageName(path))
     }
@@ -1528,8 +1516,9 @@ nonisolated enum EditUndoWording {
     /// The sentence said for an outcome that did not move, or nil where
     /// none is ruled: not available and nothing to undo (ruling 10), the
     /// other refusals, a plain item, a busy course not known (parked).
+    /// `workingFolder` is where a file refused is looked at; nil looks at none.
     static func whatToSay(
-        _ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer
+        _ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer, workingFolder: URL? = nil
     ) -> EditUndoMessage? {
         switch websiteWords(outcome, direction) {
         case .notAWebsite:
@@ -1552,7 +1541,7 @@ nonisolated enum EditUndoWording {
         switch outcome {
         case .refused(let refusal, let clearedTheList):
             guard case .changedSince(let firstPath, _) = refusal else {
-                return couldNotGoAhead(refusal, direction, action: action)
+                return couldNotGoAhead(refusal, direction, action: action, workingFolder: workingFolder)
             }
             let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {

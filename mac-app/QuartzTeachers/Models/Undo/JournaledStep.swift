@@ -203,7 +203,20 @@ nonisolated final class JournaledStep: Sendable {
     /// no disk is read under it.
     private let planned: Mutex<Planned> = Mutex(Planned())
 
+    /// Whether the disk was full when the list was asked to take this step
+    /// (`theListHadNoRoom`).
+    private let noRoomInTheList: Mutex<Bool> = Mutex(false)
+
     // MARK: - Computed properties
+
+    /// Why `make()` threw `couldNotRecordTheStep`, when it was a full disk
+    /// (#595, #1068): the list keeps what the pages held, and the files of a
+    /// folder it takes in.
+    var theListHadNoRoom: Bool {
+        return noRoomInTheList.withLock { (hadNoRoom: inout Bool) -> Bool in
+            return hadNoRoom
+        }
+    }
 
     /// Whether nothing has been planned.
     var isEmpty: Bool {
@@ -1178,7 +1191,8 @@ nonisolated final class JournaledStep: Sendable {
             JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
-            draft, in: journal, settlingARace: settlingARace
+            draft, in: journal, settlingARace: settlingARace,
+            whenItCannotBegin: noteWhetherTheListHadRoom
         )
         switch outcome {
         case .applied, .changedNothing:
@@ -1276,6 +1290,15 @@ nonisolated final class JournaledStep: Sendable {
     static let recordingAChange: String = "recording a change"
 
     static let namingAPageInTheWorkingFolder: String = "naming a page in the working folder"
+
+    /// Remembers whether the disk was full when the list could not take this
+    /// step (`theListHadNoRoom`).
+    private func noteWhetherTheListHadRoom(_ problem: Error) {
+        let diskIsFull: Bool = FullDisk.isTheReason(for: problem)
+        noRoomInTheList.withLock { (hadNoRoom: inout Bool) in
+            hadNoRoom = diskIsFull
+        }
+    }
 
     private func makeAsOps(_ plan: Planned) throws {
         let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
@@ -1401,7 +1424,10 @@ nonisolated final class JournaledStep: Sendable {
         defer {
             JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: plan.places)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(
+            ops: draft, in: journal, places: plan.places,
+            whenItCannotBegin: noteWhetherTheListHadRoom
+        )
         switch outcome {
         case .applied, .appliedOverAnotherChange, .changedNothing:
             return
@@ -1524,18 +1550,7 @@ nonisolated final class JournaledStep: Sendable {
 
     /// The last part of the path a refusal names.
     static func fileName(in refusal: UndoRefusal) -> String {
-        let path: String
-        switch refusal {
-        case .changedSince(let firstPath, _):
-            path = firstPath
-        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _, _), .contentMissing(let named):
-            path = named
-        case .websiteBeforeUnknown:
-            path = ""
-        case .notReadable:
-            path = ""
-        }
-        return (path as NSString).lastPathComponent
+        return (JournaledStep.path(in: refusal) as NSString).lastPathComponent
     }
 }
 

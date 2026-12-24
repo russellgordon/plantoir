@@ -20,7 +20,7 @@ public sealed partial class SidebarPane
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        var opening = CopilotLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course));
+        var opening = await CopilotLauncher.OpenAsync(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course));
         if (!opening.Opened)
             await ShowError(OutsideDoorWording.CopilotDidNotOpenTitle, OutsideDoorWording.CopilotCouldNotStart(course.Code));
         else if (await opening.StoppedAtOnce)

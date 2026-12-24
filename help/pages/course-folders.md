@@ -46,22 +46,42 @@ If the folder is not on this {{machine}} yet, Plantoir makes it at once, and tel
 
 ## Rename a folder
 
+
+{{mac}}
 1. In the list, double-click the folder, or press the pencil button on its row. You can also right-click it and choose {{control:folderListRenameMenuItem}} from the menu that opens. A sheet opens, with the folder's name in its title.
+{{/mac}}
+
+{{windows}}
+1. In the list, press the pencil button on the folder's row. A dialog opens, with the folder's name in its title.
+{{/windows}}
+
 2. Type the name in the {{control:folderRenameSheetNewName}} field.
 3. Press {{control:folderRenameSheetRenameButton}}.
 
 {{picture:course-folders-2}}
 alt: The sheet that renames a folder, with its explanation, the New name field and the Rename button.
 
+{{mac}}
 The sheet explains what happens:
 
 {{say:shared-rules#specialNames.renameFolder.explanation}}
+{{/mac}}
+
+{{windows}}
+The dialog explains what happens. The folder is renamed on this {{machine}}, in every section that has one, and your pages' links are pointed at the new name. It happens straight away.
+{{/windows}}
 
 Afterwards Plantoir says how many pages had links that it changed. The folder's other settings, such as whether the sidebar hides it, go with it to the new name. Only folders can be renamed here, not files.
 
 ## Remove a folder or a file
 
+{{mac}}
 Select its row and press the Delete key, or press the − button under the list. You can also right-click the row and choose {{control:folderListRemove}}. To bring it back, choose {{menu:editUndo}}.
+{{/mac}}
+
+{{windows}}
+Select its row and press the Delete key, or press the − button under the list. To bring it back, choose {{menu:editUndo}}.
+{{/windows}}
 
 Removing takes the folder or file off the website and nothing more. It stays on this {{machine}} with everything in it. It also stays off the website, even if you make it again in Obsidian, until you add it back to the list.
 

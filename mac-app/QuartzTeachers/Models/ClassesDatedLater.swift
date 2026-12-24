@@ -332,15 +332,15 @@ nonisolated enum ClassesDatedLater {
     /// an outside assistant's own lines sit beside this one, and the in-app
     /// assistant reaches the hold only with no window to ask in (Russell,
     /// 2026-10-16: drop it).
-    static func heldBackLine(count: Int) -> String {
-        let classes: String = count == 1 ? "1 class" : "\(count) classes"
-        return "a deploy was held back for classes dated after the next class — \(classes) with no answer"
+    static func heldBackLine(count: Int, noun: ClassNoun) -> String {
+        let classes: String = "\(count) \(noun.counted(count))"
+        return "a deploy was held back for \(noun.plural) dated after the next \(noun.singular) — \(classes) with no answer"
     }
 
     /// The trail's words for the question, answered (#475):
     /// `laterClassesAsked`. Counts only.
-    static func askedLine(route: String, flagged: Int, hidden: Int, kept: Int, cancelled: Bool) -> String {
-        let start: String = "asked about classes dated after the next class at \(route) — \(flagged) flagged"
+    static func askedLine(route: String, flagged: Int, hidden: Int, kept: Int, cancelled: Bool, noun: ClassNoun) -> String {
+        let start: String = "asked about \(noun.plural) dated after the next \(noun.singular) at \(route) — \(flagged) flagged"
         if cancelled {
             return start + ", cancelled"
         }
@@ -350,11 +350,11 @@ nonisolated enum ClassesDatedLater {
     /// The trail's words for a deploy that went out with them and nobody to
     /// ask — a scheduled deploy: `laterClassesWentOut`. Nil when nothing was
     /// flagged.
-    static func wentOutLine(_ pages: [Flagged]) -> String? {
+    static func wentOutLine(_ pages: [Flagged], noun: ClassNoun) -> String? {
         if pages.isEmpty {
             return nil
         }
-        return "deployed with classes dated after the next class: " + placesLine(pages)
+        return "deployed with \(noun.plural) dated after the next \(noun.singular): " + placesLine(pages)
     }
 
     /// The trail's words for pages that went out unasked — a scheduled

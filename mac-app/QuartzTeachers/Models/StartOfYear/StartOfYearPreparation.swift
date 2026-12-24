@@ -35,6 +35,11 @@ enum StartOfYearPreparation {
         /// Nothing was written, and this sentence says why.
         case refused(String)
 
+        /// A page could not be saved and every page was put back (#1068,
+        /// drawing 26): the sheet says so and offers Try Again, which uses
+        /// the copy this Go saved.
+        case saveStopped(SaveThatStopped, copy: URL)
+
         /// The door stopped PART WAY (#899, Russell's ruling of 2026-11-26):
         /// some pages went into draft and at least one could not be put
         /// back, so the section is neither as it was nor as planned. The
@@ -106,6 +111,8 @@ enum StartOfYearPreparation {
     /// `backUp` is injectable so a test can make the backup fail or see why
     /// the copy is asked for; it is `CourseArchiver.backUpCourse` otherwise.
     /// The copy is Plantoir's own, saved before an action (785b-4).
+    /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped Go
+    /// saved, used while it is still there and the plan is the one shown.
     /// `whenTheCopyIsSaved` is awaited once the copy is saved, before
     /// anything is planned again or written: a test holds a Go there.
     static func carryOut(
@@ -114,6 +121,7 @@ enum StartOfYearPreparation {
         in course: Course,
         workspaceURL: URL,
         today: CalendarDay,
+        copyAlreadySaved: URL? = nil,
         backUp: (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         },
@@ -178,11 +186,15 @@ enum StartOfYearPreparation {
         // 2b. A backup, or nothing.
         let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses", isDirectory: true)
         let backupURL: URL
-        do {
-            backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
-        } catch {
-            noteNotDone("backupFailed", course: course, section: sectionNumber)
-            return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
+        if let copyAlreadySaved, FileManager.default.fileExists(atPath: copyAlreadySaved.path) {
+            backupURL = copyAlreadySaved
+        } else {
+            do {
+                backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
+            } catch {
+                noteNotDone("backupFailed", course: course, section: sectionNumber)
+                return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
+            }
         }
         await whenTheCopyIsSaved()
 
@@ -261,6 +273,12 @@ enum StartOfYearPreparation {
             if wasRunning, let controller {
                 controller.startPreview()
             }
+            if let stopped = SaveThatStopped.from(
+                error, change: .madeReady(course: course.displayCode, section: sectionNumber),
+                course: course.displayCode, workingFolder: workspaceURL
+            ) {
+                return .saveStopped(stopped, copy: backupURL)
+            }
             return .refused(StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent))
         }
 
@@ -273,7 +291,8 @@ enum StartOfYearPreparation {
                 otherPagesByReason: plan.otherChangesByReason,
                 leftAsTheyWere: plan.publishPlan.noRoomForAKey.count + applied.leftAlone.count,
                 backupFileName: backupURL.lastPathComponent,
-                previewRebuilt: wasRunning
+                previewRebuilt: wasRunning,
+                noun: course.configuration.classNoun
             ),
             course: course.code, section: sectionNumber
         )

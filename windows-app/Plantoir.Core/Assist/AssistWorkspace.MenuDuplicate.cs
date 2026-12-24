@@ -131,7 +131,7 @@ public sealed partial class AssistWorkspace
         var noun = NounForCourse(courseCode);
         string menu = SubjectMenuLayout.Title(SubjectMenuLayout.MenuContaining(SubjectMenuRules.Item.AddClass) ?? SubjectMenuLayout.Menu.Classes, noun);
         ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
-            $"did not copy a class from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
+            $"did not copy a {ClassPageSchemes.Say(noun, "class", "meeting")} from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
             courseCode, section);
     }
 
@@ -182,7 +182,7 @@ public sealed partial class AssistWorkspace
             if (alreadyThere)
                 throw new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
 
-            MakeTheUndoStep(step);
+            MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -201,17 +201,19 @@ public sealed partial class AssistWorkspace
     /// since the plan, today's <see cref="AssistWording.MenuTheNextPageIsAlreadyThere"/>
     /// (the mac's <c>changedSince</c> and <c>fileWriteFileExists</c>); a stop
     /// that left the page holding the copy, the part-way sentence naming
-    /// each kept file; anything else "Nothing was created: …", as since #927.
+    /// each kept file; anything else what was not done and the page in the way (#1068).
     /// </summary>
     internal AssistRefusal RefusalForAMenuCopyThatStopped(Exception error, MenuDuplicateRequest request)
     {
-        if (error is UndoStepLeftPartWayException) return RefusalForAStepThatStopped(error, "the copy of the class", request.Section);
+        if (error is UndoStepLeftPartWayException) return RefusalForAStepThatStopped(error, PartWayWhat.TheCopyOfTheClass, NounForCourse(request.CourseCode), request.Section);
         // A page there now that the plan did not see: changed since to the
         // door's check, or, appearing in the last instant, refused by the
         // rename itself, which no-overwrite answers as "in use".
         if (error is UndoStepRefusedException refused
             && (refused.Refusal.Kind == UndoRefusalKind.ChangedSince || File.Exists(request.NewPath)))
             return new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
-        return new AssistRefusal(NothingWasCreated(error));
+        return error is UndoStepRefusedException or UndoStepAnotherChangeException
+            ? RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheCopyOfTheClass, Course(request.CourseCode), request.Section)
+            : new AssistRefusal(NothingWasCreated(error));
     }
 }

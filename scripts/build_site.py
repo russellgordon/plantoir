@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import errno
 import os
 import shutil
 import sys
@@ -4599,43 +4600,168 @@ def _the_course_dating_lock(page: Path) -> Path | None:
     return Path(tempfile.gettempdir()) / f"plantoir-dating-{named}.lock"
 
 
+# The longest a build waits for the other build to give the course's lock back,
+# in seconds, and it waits that long ONCE: when a wait has been given up, the
+# rest of this build takes the lock where it is free and otherwise goes on at
+# once, so forty pages behind a frozen holder are one wait, not forty. The lock is held for one read and one or two renames, and the
+# system frees it when its holder ends or is killed, so a wait this long means
+# a holder that is frozen (or a page a cloud drive is still fetching).
+_LONGEST_WAIT_FOR_THE_COURSES_LOCK = 60
+_a_wait_for_the_courses_lock_was_given_up = [False]
+
+
 class _HoldingTheCourseDatingLock:
-    """An exclusive lock around the date pass's last look and its rename.
+    """An exclusive lock around the last look at a file a course's sections
+    share and the write that follows it: a page (the date pass, the front
+    page's title repair, the excluded-folder note) and course_config.json.
+
+    NEVER take it while holding it: it is a lock on an open file, so a second
+    one in the same build waits for the first. Two functions take it:
+      * `_replace_the_page_safely`, around one read and one rename;
+      * `_preflight`, around its second read of course_config.json and
+        `_atomic_write_json_with_backup`, which writes that file and its
+        backup and touches no page. Its notes are written before that, and
+        its retry begins after the lock is given back.
+    `test_shared_writes_two_at_once.py` reads this file and is red if either
+    could reach the lock again from inside it.
 
     Without it the look and the rename are two steps, so two sections dating
     one shared page at once could each see the page unchanged, and the
     second rename threw away the first's date while both said "written":
     100 of 300 trials in a stand-in (2026-11-13). Held, the second sees the
     first's write and declines, and its next build dates the page again. A
-    platform without fcntl (Windows) or a lock file that cannot be opened
-    goes ahead unlocked, which is how it behaved before #835."""
+    lock file that cannot be opened goes ahead unlocked, which is how it
+    behaved before #835, and so does a build whose one wait of
+    `_LONGEST_WAIT_FOR_THE_COURSES_LOCK` has been given up.
+
+    Windows has no fcntl; there the same file is locked with LockFileEx,
+    which waits until the other build lets go, as flock does (#868: 48 to 66
+    of about 360 dates were lost there without it, 2026-12-24). Not
+    msvcrt.locking, which looks once a second and gives up after ten."""
 
     def __init__(self, page: Path):
         self.page = page
         self.handle = None
 
     def __enter__(self):
-        try:
-            import fcntl
-        except ImportError:
-            return self
         where = _the_course_dating_lock(self.page)
         if where is None:
             return self
         try:
-            self.handle = open(where, "a")
-            fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX)
+            opened = open(where, "a")
         except OSError:
-            if self.handle is not None:
-                self.handle.close()
-            self.handle = None
+            return self
+        if _lock_this_file_in_time(opened, _LONGEST_WAIT_FOR_THE_COURSES_LOCK):
+            self.handle = opened
         return self
 
     def __exit__(self, *exc):
         if self.handle is not None:
+            try:
+                _unlock_this_file(self.handle.fileno())
+            except OSError:
+                pass  # closing the file gives the lock back too
             self.handle.close()
             self.handle = None
         return False
+
+
+if os.name == "nt":
+    def _call_windows_on_the_first_byte(name: str, file_number: int, *arguments) -> None:
+        """LockFileEx or UnlockFileEx on the file's first byte (a byte past
+        the end may be locked, so the file stays empty). OSError when refused."""
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        class Overlapped(ctypes.Structure):
+            # All zero: the place locked is the start of the file.
+            _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
+                        ("Offset", wintypes.DWORD), ("OffsetHigh", wintypes.DWORD),
+                        ("hEvent", wintypes.HANDLE)]
+
+        call = getattr(ctypes.WinDLL("kernel32", use_last_error=True), name)
+        call.argtypes = ([wintypes.HANDLE] + [wintypes.DWORD] * (len(arguments) + 3)
+                         + [ctypes.POINTER(Overlapped)])
+        call.restype = wintypes.BOOL
+        handle = msvcrt.get_osfhandle(file_number)
+        if not call(handle, *arguments, 0, 1, 0, ctypes.byref(Overlapped())):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
+        flags = 0x2  # LOCKFILE_EXCLUSIVE_LOCK
+        if not waiting:
+            flags |= 0x1  # LOCKFILE_FAIL_IMMEDIATELY
+        _call_windows_on_the_first_byte("LockFileEx", file_number, flags)
+
+    def _unlock_this_file(file_number: int) -> None:
+        # Asked for by name: Windows lets a closed file's lock go only when it
+        # gets round to it, and the other build is waiting.
+        _call_windows_on_the_first_byte("UnlockFileEx", file_number)
+else:
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
+        import fcntl
+        flags = fcntl.LOCK_EX
+        if not waiting:
+            flags |= fcntl.LOCK_NB
+        fcntl.flock(file_number, flags)
+
+    def _unlock_this_file(file_number: int) -> None:
+        import fcntl
+        fcntl.flock(file_number, fcntl.LOCK_UN)
+
+
+def _lock_this_file_in_time(opened, longest: float) -> bool:
+    """Whether `opened` is locked by this build, waiting at most `longest`
+    seconds, or not at all once this build has given up a wait. When it is
+    not, the file is closed, now or later.
+
+    Neither system's wait takes a limit, so the waiting is done on a thread
+    of its own and this one waits for that thread's word. A thread given up on
+    closes the file as soon as the lock comes, which gives it straight back;
+    it never keeps the build from ending."""
+    if _a_wait_for_the_courses_lock_was_given_up[0]:
+        try:
+            _lock_this_file(opened.fileno(), waiting=False)
+        except OSError:
+            opened.close()
+            return False
+        return True
+
+    answered = threading.Event()
+    one_at_a_time = threading.Lock()
+    outcome = {"locked": False, "given_up": False}
+
+    def wait_for_the_lock():
+        locked = True
+        try:
+            _lock_this_file(opened.fileno())
+        except OSError:
+            locked = False
+        with one_at_a_time:
+            if locked and not outcome["given_up"]:
+                outcome["locked"] = True
+            else:
+                if locked:
+                    try:
+                        _unlock_this_file(opened.fileno())
+                    except OSError:
+                        pass  # closing the file gives the lock back too
+                opened.close()
+        answered.set()
+
+    threading.Thread(target=wait_for_the_lock, daemon=True).start()
+    in_time = answered.wait(longest)
+    with one_at_a_time:
+        if not outcome["locked"]:
+            outcome["given_up"] = True
+            if not in_time:
+                _a_wait_for_the_courses_lock_was_given_up[0] = True
+        return outcome["locked"]
 
 
 def _replace_the_page_safely(source: Path, original: str, rewritten: str,
@@ -4647,8 +4773,9 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
     the page still holds exactly the text the change was worked out from. A
     Stop partway through leaves the old page or the new one, never an empty
     one; an Obsidian save that lands after the page was read is kept, and the
-    next build tries again. Used by the date pass (#275, #276) and by the
-    front page's title repair (#584), whose hidden file ends `suffix`.
+    next build tries again. Used by the date pass (#275, #276), by the
+    front page's title repair (#584) and by the excluded-folder note (#868),
+    whose hidden files end `suffix`.
 
     A page that is a symbolic link, or sits under a folder that is one, is
     written through the link (Russell's ruling of 2026-11-27, #1055: "Truly
@@ -5095,8 +5222,8 @@ def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_sect
     to say it was left alone. The frontmatter pass and the wikilink rewrite
     still run on every file in the folder, shared pages included, as before.
 
-    A copy kept by Undo is never copied (#1068, ruling 211.11); returns how
-    many were left out.
+    A page or a folder kept by Undo is never copied (#1068, rulings 211.11
+    and 218.1); returns how many were left out, a folder as one.
 
     Called at the same point in the build as the loop it replaced: after the
     shared folders and files, before the section's loose files, so a section's
@@ -5330,7 +5457,7 @@ def _name_in_the_course(source: Path) -> str:
 
 
 def announce_dated_pages(result: dict, course: str, section_number: int, printer=print,
-                         console: list | None = None) -> None:
+                         console: list | None = None, class_noun=None) -> None:
     """
     Says what the date pass rewrote: one line for the teacher, and one
     machine-readable line the app records on its activity trail
@@ -5341,6 +5468,10 @@ def announce_dated_pages(result: dict, course: str, section_number: int, printer
     list. The "Gave" sentence goes there instead of to `printer`, since the
     pages land only with the app's step; the machine line and the two "Left
     the date" sentences are printed as without it.
+
+    `class_noun` (the course's own, #1031): a club's machine line carries it,
+    so the app's activity line says "meeting". Any other course's line is byte
+    for byte what it was.
     """
     left_linked = result.get("left_linked") or []
     if left_linked:
@@ -5365,7 +5496,10 @@ def announce_dated_pages(result: dict, course: str, section_number: int, printer
         return
     # At most machineLineLength.maxCharacters (#666): a long list keeps its
     # first pages and says how many there were ("count") and were left out.
-    printer(machine_line.listed(prefix, {"course": course, "section": section_number}, "pages", rewritten))
+    head = {"course": course, "section": section_number}
+    if site_health.is_a_club(class_noun):
+        head["noun"] = site_health.CLUB_NOUN
+    printer(machine_line.listed(prefix, head, "pages", rewritten))
 # ===========================================================================
 
 
@@ -5473,6 +5607,40 @@ def _text_without_sentinel_note(text: str, start: str, end: str):
     return new_text
 
 
+# How many times a note is worked out again from a page that changed between
+# its reading and its writing. Each time means another writer has finished, so
+# two builds need two; there is no pause between them.
+_NOTE_TRIES = 5
+
+
+def _write_the_changed_note(file_path: Path, text: str, changed_text) -> bool:
+    """Puts `changed_text(text)` in place of the page that held `text`, as one
+    step with a last look at it (#868). Until then the page was emptied and
+    filled again in place, so a second build reading in between wrote the note
+    over nothing and the teacher's page was gone, or this one wrote over a
+    date the other had just written. A page that changed is read and worked
+    out again. Returns whether this build wrote; raises OSError when the page
+    cannot be written.
+
+    A locked page and a page with a second name are left alone, as the date
+    pass leaves them: a rename would replace the one and part the other."""
+    for _ in range(_NOTE_TRIES):
+        new_text = changed_text(text)
+        if new_text is None:
+            return False  # the other build has already done it
+        if _is_locked(file_path):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        if _has_a_second_name(file_path):
+            raise OSError(errno.EMLINK, os.strerror(errno.EMLINK))
+        # The text keeps the page's own line ends, and is written with them:
+        # never a text-mode write, which turns every LF of the page into CR LF
+        # on Windows (#899 U4d-fixW). The reported splice gives these bytes.
+        if _replace_the_page_safely(file_path, text, new_text, suffix=".plantoir-noting"):
+            return True
+        _, text = _read_index_page(file_path)
+    raise OSError(errno.EBUSY, os.strerror(errno.EBUSY))
+
+
 def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
     """
     Write or update the sentinel-delimited note in an existing index.md in the vault.
@@ -5487,16 +5655,12 @@ def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
         print(f"⚠️ Could not read {file_path} to apply exclusion note: {e}")
         return
 
-    new_text = _text_with_sentinel_note(text, start, end, body)
-    if new_text is None:
-        return
+    def with_the_note(page_text: str):
+        return _text_with_sentinel_note(page_text, start, end, body)
 
     try:
-        # Bytes, never a text-mode write: that turns every LF of the page
-        # into CR LF on Windows (#899 U4d-fixW), and the reported splice
-        # gives exactly these bytes.
-        file_path.write_bytes(new_text.encode("utf-8"))
-        print(f"📝 Added exclusion note to {file_path}")
+        if _write_the_changed_note(file_path, text, with_the_note):
+            print(f"📝 Added exclusion note to {file_path}")
     except Exception as e:
         print(f"⚠️ Could not write exclusion note to {file_path}: {e}")
 
@@ -5514,14 +5678,14 @@ def _remove_sentinel_note(file_path: Path, start: str, end: str):
         print(f"⚠️ Could not read {file_path} to remove exclusion note: {e}")
         return
 
-    new_text = _text_without_sentinel_note(text, start, end)
-    if new_text is not None:
-        try:
-            # Bytes, never a text-mode write (#899 U4d-fixW), as above.
-            file_path.write_bytes(new_text.encode("utf-8"))
+    def without_the_note(page_text: str):
+        return _text_without_sentinel_note(page_text, start, end)
+
+    try:
+        if _write_the_changed_note(file_path, text, without_the_note):
             print(f"📝 Removed exclusion note from {file_path}")
-        except Exception as e:
-            print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
+    except Exception as e:
+        print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
 
 
 def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: str,
@@ -8187,6 +8351,44 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, anch
         "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
 
 
+PDF_AND_SOUND_AS_PICTURES_MARKER = "PLANTOIR-PDF-AND-SOUND-AS-PICTURES"
+
+
+def patch_pdf_and_sound_as_pictures(ofm_ts_path: Path) -> bool:
+    """
+    #1174 (ruling 220.9): `![The handout](Media/handout.pdf)` is the frame, and
+    `![Dialogue](Media/market.mp3)` the player, that the double bracket form
+    gives, named by the words typed or else the file's name
+    (`plantoirVideoLabel`, which `patch_video_embed_size` writes). Quartz turns
+    only a video written this way into a player: these two were broken
+    pictures. The ending and the name are read without what follows a "#", and
+    the ending in any capitals; the address keeps both. The sound endings are
+    the double bracket form's own, less those Quartz takes for a video here.
+    A picture never reaches the new lines' inside, so it is as it was.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, PDF_AND_SOUND_AS_PICTURES_MARKER,
+        (('              if (parent && index != undefined && videoExtensionRegex.test(node.url)) {\n',
+          f"              // {PDF_AND_SOUND_AS_PICTURES_MARKER} (#1174): ![words](name.pdf), as ![[name.pdf|words]].\n"
+          r"""              const plantoirFile = node.url.split("#")[0]
+              const plantoirIsPdf = /\.pdf$/i.test(plantoirFile)
+              if (parent && index != undefined && (plantoirIsPdf || /\.(?:mp3|wav|m4a|flac)$/i.test(plantoirFile))) {
+                const address = node.url.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+                const label = plantoirVideoLabel(node.alt, plantoirFile)
+                const shown: Html = {
+                  type: "html",
+                  value: plantoirIsPdf
+                    ? `<iframe src="${address}" class="pdf" title="${label}"></iframe>`
+                    : `<audio src="${address}" aria-label="${label}" controls></audio>`,
+                }
+                parent.children.splice(index, 1, shown)
+                return SKIP
+              }
+              if (parent && index != undefined && videoExtensionRegex.test(node.url)) {
+"""),),
+        "a PDF or a sound file written ![words](Media/name.pdf) is a broken picture")
+
+
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"
 
 
@@ -8841,6 +9043,10 @@ def discover_shared_items(course_dir: Path) -> tuple[list[str], list[str]]:
                 if (name in _IGNORED_SHARED_FOLDERS or _is_media_name(name)
                         or _is_section_folder(name)):
                     continue
+                # A folder kept by Undo, with everything in it (#1068, ruling
+                # 218.1, keptByUndoOffTheWebsite): never listed.
+                if how_i_teach.is_a_folder_kept_by_undo(name):
+                    continue
                 found_folders.append(name)
             elif item.is_file():
                 if name in _IGNORED_SHARED_FILES or name.startswith("hidden_explorer_components") or name.startswith("expandable_explorer_components"):
@@ -8865,7 +9071,7 @@ def discover_section_items(section_dir: Path) -> tuple[list[str], list[str]]:
             if _is_hidden(name):
                 continue
             if item.is_dir():
-                if _is_media_name(name):
+                if _is_media_name(name) or how_i_teach.is_a_folder_kept_by_undo(name):
                     continue
                 found_folders.append(name)
             elif item.is_file():
@@ -9092,6 +9298,10 @@ def _dropping_excluded_items(cfg: dict) -> dict:
         current = corrected.get(key)
         if isinstance(current, list):
             corrected[key], _ = how_i_teach.keep_off_the_site(current)
+    for key in ("shared_folders", "per_section_folders", "expandable"):
+        current = corrected.get(key)
+        if isinstance(current, list):
+            corrected[key] = how_i_teach.without_folders_kept_by_undo(current)
     return corrected
 
 
@@ -9323,6 +9533,19 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
                     print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "
                           f"which is never on the website.")
 
+    # Nor is a folder kept by Undo (#1068, ruling 218.1): taken off the lists,
+    # and said once, by announce_copies_kept_by_undo, never by its name.
+    # `hidden` is the teacher's own (#265) and is left as it is.
+    expandable_changed = False
+    for folder_list in (shared_folders, per_section_folders, expandable_list):
+        without_kept = how_i_teach.without_folders_kept_by_undo(folder_list)
+        if len(without_kept) == len(folder_list):
+            continue
+        folder_list[:] = without_kept
+        reconciled_changed = True
+        if folder_list is expandable_list:
+            expandable_changed = True
+
     # Discover
     disc_shared_folders, disc_shared_files = discover_shared_items(course_dir)
     disc_sec_folders, disc_sec_files = discover_section_items(section_dir)
@@ -9369,19 +9592,19 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     # For newly discovered folders: ensure in expandable. NOT un-hidden:
     # `hidden` is what the teacher ticked, and only the apps write it — see
     # this function's docstring (issue #265).
-    expandable_changed = False
     for name in new_shared_folders + new_sec_folders:
         if name not in expandable_list:
             expandable_list.append(name)
             expandable_changed = True
             print(f"➕ Marked newly discovered folder as expandable: {name}")
 
-    # Synchronize index.md sentinel notes for excluded and non-excluded folders
+    # Synchronize index.md sentinel notes for excluded and non-excluded folders.
+    # Never in a folder kept by Undo: what is in it stays as it was kept (#1068).
     start_sentinel, end_sentinel, note_body = _get_excluded_note_config()
     try:
         if course_dir.exists():
             for item in course_dir.iterdir():
-                if item.is_dir() and not _is_hidden(item.name) and not _is_section_folder(item.name) and not _is_media_name(item.name) and item.name not in _IGNORED_SHARED_FOLDERS:
+                if item.is_dir() and not _is_hidden(item.name) and not _is_section_folder(item.name) and not _is_media_name(item.name) and item.name not in _IGNORED_SHARED_FOLDERS and not how_i_teach.is_a_folder_kept_by_undo(item.name):
                     idx_file = item / "index.md"
                     if idx_file.exists():
                         _sync_sentinel_note(idx_file, item.name in excluded_shared, course_dir,
@@ -9390,7 +9613,7 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             for sec_item in course_dir.iterdir():
                 if sec_item.is_dir() and _is_section_folder(sec_item.name):
                     for item in sec_item.iterdir():
-                        if item.is_dir() and not _is_hidden(item.name) and not _is_media_name(item.name):
+                        if item.is_dir() and not _is_hidden(item.name) and not _is_media_name(item.name) and not how_i_teach.is_a_folder_kept_by_undo(item.name):
                             idx_file = item / "index.md"
                             if idx_file.exists():
                                 _sync_sentinel_note(idx_file, item.name in excluded_per_section, course_dir,
@@ -9418,12 +9641,20 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             return BuildSettings.from_config(cfg)
         # Compare-and-swap: only write if nothing else has written since the
         # read at the top. See this function's docstring for what used to be
-        # lost.
-        try:
-            with open(config_path, "rb") as f:
-                config_bytes_now = f.read()
-        except Exception:
-            config_bytes_now = config_bytes_when_read
+        # lost. The look and the write are one step for the whole course
+        # (#868): two builds that each found a new folder both saw the file
+        # unchanged, and the second rename threw the first's folder away, 95
+        # to 98 times of 100 when started together. Now the second waits
+        # here, sees the first's write and starts again from it, below, once
+        # the lock is given back.
+        with _HoldingTheCourseDatingLock(config_path):
+            try:
+                with open(config_path, "rb") as f:
+                    config_bytes_now = f.read()
+            except Exception:
+                config_bytes_now = config_bytes_when_read
+            if config_bytes_now == config_bytes_when_read:
+                _atomic_write_json_with_backup(config_path, cfg)
         if config_bytes_now != config_bytes_when_read:
             if _attempt >= 2:
                 print("⚠️ course_config.json kept changing while preflight ran; "
@@ -9444,7 +9675,6 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             return _preflight(
                 course_dir, section_dir, config_path, None, _attempt + 1
             )
-        _atomic_write_json_with_backup(config_path, cfg)
         # What was written, so the build's copies match the file it left
         # (and, if the write failed, still match the settings it builds with).
         return BuildSettings.from_config(cfg)
@@ -11667,6 +11897,10 @@ def folder_that_cannot_be_opened(course_dir: Path, section_number: int, excluded
         for name in sorted(folders):
             if _is_hidden(name) or name in left_out.get(place, ()):
                 continue
+            # Never on the website (#1068, ruling 218.1), except in Media,
+            # which the site shares whole.
+            if how_i_teach.is_a_folder_kept_by_undo(name) and not _is_media_name(place.split("/")[0]):
+                continue
             if place == "" and _is_section_folder(name) and name != section_name:
                 continue
             inside.append(f"{place}/{name}" if place else name)
@@ -11860,8 +12094,9 @@ def build_section_site(
         print(f"📘 This course calls its units “{chosen_unit_word}”, so a class page is "
               f"“{chosen_unit_word} 2, Day 3”.")
 
-    shared_folders = config.get("shared_folders", [])
-    per_section_folders = config.get("per_section_folders", [])
+    # Neither list copies a folder kept by Undo (#1068, ruling 218.1).
+    shared_folders = how_i_teach.without_folders_kept_by_undo(config.get("shared_folders", []))
+    per_section_folders = how_i_teach.without_folders_kept_by_undo(config.get("per_section_folders", []))
     # Filtered where they are READ rather than in each loop, so a copy loop
     # added later inherits the rule (#209): the How I Teach page is never
     # copied, even when a hand edit or an older app lists it.
@@ -12016,7 +12251,13 @@ def build_section_site(
     # #1058, ALWAYS: a list shown from another page keeps its own indent.
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
     # #1081 and #1128, ALWAYS: a video's size after the bar, as a picture's.
-    patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    videos_changed = patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #1174, ALWAYS: a PDF or a sound file written the way a picture is. It
+    # uses the namer the video's change writes. A build that cannot make both
+    # stops here (the change has printed why), and never publishes a broken picture.
+    pdf_and_sound_changed = patch_pdf_and_sound_as_pictures(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    if not videos_changed or not pdf_and_sound_changed:
+        sys.exit(1)
     # #1140, ALWAYS: a picture's size too, in the form that carries a description.
     patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #940, ALWAYS: only an address of YouTube's own is a YouTube video.
@@ -12050,7 +12291,8 @@ def build_section_site(
 
     # Copy shared folders
     print(f"\n📥 Copying shared folders into {content_root}...")
-    # How many files kept by Undo this build leaves out (#1068, ruling 211.11).
+    # How many files and folders kept by Undo this build leaves out (#1068,
+    # rulings 211.11 and 218.1); a folder is one, whatever is in it.
     copies_kept_by_undo = (how_i_teach.copies_kept_by_undo_at_the_top(course_dir)
                            + how_i_teach.copies_kept_by_undo_at_the_top(section_dir))
     for src_folder in shared_paths:
@@ -12059,6 +12301,11 @@ def build_section_site(
             rel_path = Path(root).relative_to(course_dir)
             dest_path = content_root / rel_path
             dest_path.mkdir(parents=True, exist_ok=True)
+            # A folder kept by Undo is not gone into: `os.walk` follows
+            # `dirs` as it is left here.
+            folders_to_copy = how_i_teach.without_folders_kept_by_undo(dirs)
+            copies_kept_by_undo += len(dirs) - len(folders_to_copy)
+            dirs[:] = folders_to_copy
             for file in files:
                 # A copy kept by Undo never reaches the site (#1068).
                 if how_i_teach.is_a_copy_kept_by_undo(file):
@@ -12189,6 +12436,8 @@ def build_section_site(
         # every build a few hundred lines above, so checking it always passes.
         # What actually breaks is the folder it points AT.
         "media_target_exists": (course_dir / "Media").is_dir(),
+        # What the course calls its class pages: a club reads "meeting" (#1031).
+        "class_noun": config.get("class_noun"),
         # A front page whose settings could not be read is THERE — hidden,
         # not missing — so "has no front page" and its repair (which would
         # find the page and say "already put right") must not be offered for
@@ -12308,7 +12557,8 @@ def build_section_site(
     if dating["front_page"] is not None and not health_facts["front_page_unreadable"]:
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
-    announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes))
+    announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes),
+                         class_noun=config.get("class_noun"))
     # A preview the app starts wrote none of it: the whole report in its file
     # and one line naming it, for the app to make as one step (#899 U4d-5b1,
     # U4d-P1).

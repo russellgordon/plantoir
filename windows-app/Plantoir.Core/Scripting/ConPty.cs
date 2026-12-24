@@ -18,7 +18,13 @@ public sealed class ConPtyProcess : IDisposable
     private readonly SafeFileHandle _inputWrite;   // we write keystrokes here
     private readonly SafeFileHandle _outputRead;   // we read merged output here
     private nint _pseudoConsole;                    // zeroed once closed (ClosePty)
-    private readonly nint _processHandle;
+    /// <summary>
+    /// The program's own handle. The run's end lets it go on one thread while
+    /// the watcher waits on it and a stop ends the program on others: each call
+    /// keeps it open until it has returned (#1096), so neither the handle nor
+    /// the program's number is ever another program's meanwhile.
+    /// </summary>
+    private readonly SafeProcessHandle _processHandle;
     private readonly nint _threadHandle;
     private readonly nint _attributeList;
     private bool _disposed;
@@ -51,7 +57,7 @@ public sealed class ConPtyProcess : IDisposable
         _inputWrite = inputWrite;
         _outputRead = outputRead;
         _pseudoConsole = pseudoConsole;
-        _processHandle = processHandle;
+        _processHandle = new SafeProcessHandle(processHandle, ownsHandle: true);
         _threadHandle = threadHandle;
         _attributeList = attributeList;
         ProcessId = processId;
@@ -256,8 +262,15 @@ public sealed class ConPtyProcess : IDisposable
     {
         get
         {
-            if (!GetExitCodeProcess(_processHandle, out uint code)) return true;
-            return code != STILL_ACTIVE;
+            try
+            {
+                if (!GetExitCodeProcess(_processHandle, out uint code)) return true;
+                return code != STILL_ACTIVE;
+            }
+            catch (ObjectDisposedException)
+            {
+                return true;    // the run is over and has let it go
+            }
         }
     }
 
@@ -265,13 +278,29 @@ public sealed class ConPtyProcess : IDisposable
     {
         get
         {
-            if (!GetExitCodeProcess(_processHandle, out uint code)) return null;
-            return code == STILL_ACTIVE ? null : unchecked((int)code);
+            try
+            {
+                if (!GetExitCodeProcess(_processHandle, out uint code)) return null;
+                return code == STILL_ACTIVE ? null : unchecked((int)code);
+            }
+            catch (ObjectDisposedException)
+            {
+                return null;    // the run is over and has let it go
+            }
         }
     }
 
-    public bool WaitForExit(int milliseconds) =>
-        WaitForSingleObject(_processHandle, (uint)milliseconds) == 0;
+    public bool WaitForExit(int milliseconds)
+    {
+        try
+        {
+            return WaitForSingleObject(_processHandle, (uint)milliseconds) == 0;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;       // the run is over and has let it go
+        }
+    }
 
     /// <summary>The program and all it started, when its start asked for them to be held together.</summary>
     private LauncherTree? _tree;
@@ -302,18 +331,40 @@ public sealed class ConPtyProcess : IDisposable
             tree.End();
             return;
         }
+        bool isKeptOpen = false;
         try
         {
-            // Kill descendants first — powershell.exe's children (wsl.exe) would
-            // otherwise keep the pty open and the read loop alive.
-            var self = System.Diagnostics.Process.GetProcessById(ProcessId);
-            self.Kill(entireProcessTree: true);
+            // Kept open until the program has been ended: while it is, no other
+            // program can have this number.
+            _processHandle.DangerousAddRef(ref isKeptOpen);
+            BeforeTheKillForTests?.Invoke();
+            try
+            {
+                // Kill descendants first — powershell.exe's children (wsl.exe) would
+                // otherwise keep the pty open and the read loop alive.
+                using var self = System.Diagnostics.Process.GetProcessById(ProcessId);
+                self.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                TerminateProcess(_processHandle, 1);
+            }
         }
-        catch
+        catch (ObjectDisposedException)
         {
-            TerminateProcess(_processHandle, 1);
+            // The run is over and has let the program go: there is nothing to end.
+        }
+        finally
+        {
+            if (isKeptOpen) _processHandle.DangerousRelease();
         }
     }
+
+    /// <summary>#1096: a test ends the run here, between a stop's look and its act.</summary>
+    internal Action? BeforeTheKillForTests { get; set; }
+
+    /// <summary>#1096: whether the program's handle is open, so its number is still its own.</summary>
+    internal bool IsItsNumberItsOwn => !_processHandle.IsClosed;
 
     private readonly object _ptyGate = new();
 
@@ -346,7 +397,7 @@ public sealed class ConPtyProcess : IDisposable
             Marshal.FreeHGlobal(_attributeList);
         }
         CloseHandle(_threadHandle);
-        CloseHandle(_processHandle);
+        _processHandle.Dispose();
         _tree?.Dispose();
     }
 
@@ -418,13 +469,13 @@ public sealed class ConPtyProcess : IDisposable
     private static extern bool WriteFile(SafeFileHandle hFile, byte[] lpBuffer, int nNumberOfBytesToWrite, out int lpNumberOfBytesWritten, nint lpOverlapped);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetExitCodeProcess(nint hProcess, out uint lpExitCode);
+    private static extern bool GetExitCodeProcess(SafeProcessHandle hProcess, out uint lpExitCode);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern uint WaitForSingleObject(nint hHandle, uint dwMilliseconds);
+    private static extern uint WaitForSingleObject(SafeProcessHandle hHandle, uint dwMilliseconds);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool TerminateProcess(nint hProcess, uint uExitCode);
+    private static extern bool TerminateProcess(SafeProcessHandle hProcess, uint uExitCode);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(nint hObject);

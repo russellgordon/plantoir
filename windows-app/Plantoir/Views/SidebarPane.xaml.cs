@@ -415,9 +415,14 @@ public sealed partial class SidebarPane : UserControl
     private WorkspaceViewModel Workspace => _window.Workspace;
     private DateTime _lastTreeInteraction = DateTime.MinValue;
 
+    /// <summary>The menus and − ruled again after a fold: one ruling for the many rows a cleared filter opens (#1164).</summary>
+    private readonly RedrawOnce _foldRuling;
+
     public SidebarPane()
     {
         InitializeComponent();
+        _foldRuling = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                     () => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });
         // Note the moments the teacher actually touches the tree (chevron
         // clicks arrive with the event already handled, so listen to handled
         // events too). Collapsed uses this to tell a real fold from a glitch.
@@ -427,6 +432,12 @@ public sealed partial class SidebarPane : UserControl
             new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
+        // Loaded alone is not enough: in a window that opens on the folder picker
+        // the sidebar is collapsed, and has no list yet. It gets one when it is
+        // first laid out, which SizeChanged says.
+        Tree.Loaded += (_, _) => ListenForRowsBeingDrawn();
+        Tree.SizeChanged += (_, _) => ListenForRowsBeingDrawn();
+        Tree.Unloaded += (_, _) => { if (!Tree.IsLoaded) StopListeningForRows(); };
         Tree.KeyDown += Tree_KeyDown;
         Tree.SelectionChanged += Tree_SelectionChanged;
     }
@@ -452,17 +463,24 @@ public sealed partial class SidebarPane : UserControl
         var row = Tree.SelectedItem as SidebarRow;
         var kind = SidebarDeleteKey.RowOf(row?.Selection, isTheBackupsGroup: row is not null && ReferenceEquals(row, _backupsGroup));
         if (SidebarDeleteKey.ItemFor(kind) is not { } item) return;
+        // Never a row the filter or a folded heading keeps out of the list (ruling 213.10).
+        if (RowInTheList(row?.Selection) is null) return;
         if (row?.Selection is { } selection && !Equals(Workspace.Selection, selection)) SelectRow(selection);
         _window.RunFromTheSidebar(item);
     }
 
-    /// <summary>The − button greys exactly when its menu item would (#491 item 5; <c>SidebarDeleteKey.MinusButtonIsEnabled</c>).</summary>
+    /// <summary>
+    /// The − button greys when its menu item would (#491 item 5;
+    /// <c>SidebarDeleteKey.MinusButtonIsEnabled</c>), and while the selected
+    /// row is not in the list (ruling 213.10). Asked again after each letter in
+    /// the filter box (<see cref="Refresh"/>) and each fold.
+    /// </summary>
     internal void RefreshMinusButton(SubjectMenuRules.Situation situation)
     {
         // Not greyed for a dialog: the dialog's own overlay already covers it,
         // and a − left grey after the dialog closed would wait for the next
         // refresh. The click asks the rule again, dialog included.
-        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false });
+        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
     }
 
     /// <summary>
@@ -476,7 +494,7 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
-        if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();   // its groups are in sight again
+        _foldRuling.Ask();   // the selected row may be in the list again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
     }
@@ -537,8 +555,8 @@ public sealed partial class SidebarPane : UserControl
                 row.IsExpanded = false;
                 RecordExpansion(row, expanded: false);
                 RefreshSectionsWork(row);
-                // A group folded out of sight is no longer what the menus act on.
-                if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();
+                // A row folded away is no longer what − acts on, nor a group what the menus act on.
+                _foldRuling.Ask();
                 return;
             }
             if (!row.IsExpanded) return;
@@ -1005,7 +1023,7 @@ public sealed partial class SidebarPane : UserControl
         var keptLines = keptByWindow.Select(k =>
                 $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
                 $"restore from it. {KeptBackupAdvice(k)}")
-            .Concat(SessionKeptLines(keptBySession))
+            .Concat(SessionKeptLines(keptBySession, madeBySessions))
             .ToList();
         if (keptLines.Count > 0)
             await ShowError("These backups are kept", string.Join("\n", keptLines));
@@ -1066,16 +1084,16 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// What a Claude or Codex session kept, one line per course (#468), once
+    /// What an outside session kept, one line per course (#468), once
     /// nothing more will go: <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>.
     /// </summary>
-    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept) =>
+    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept, BackupsOfSessions sessions) =>
         kept.GroupBy(k => k.CourseCode, StringComparer.OrdinalIgnoreCase)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => (Course: group.First().CourseCode, Count: group.Count()))
+            .Select(group => (Course: group.First().CourseCode, Count: group.Count(), Assistant: sessions.AssistantNamed(group)))
             .Select(entry => entry.Count == 1
-                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
-                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course));
+                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course, entry.Assistant)
+                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course, entry.Assistant));
 
     /// <summary>The words a second assistant window is refused with, turned to this case.</summary>
     private static string KeptBackupAdvice(BackupItem item) =>
@@ -1239,39 +1257,63 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>
     /// Open any container that was REALIZED already folded — a brand-new row's
     /// container can surface collapsed without ever raising Collapsed, so the
-    /// glitch guard above cannot see it. Retries briefly, stopping the moment
-    /// every row that wants to be open has an open container. Section leaves
-    /// and the Archived group ask to stay closed and are never touched.
+    /// glitch guard above cannot see it. Here, the rows already drawn, once the
+    /// tree has laid out what <see cref="Refresh"/> changed; a row drawn later
+    /// is opened as it is drawn (<see cref="Rows_ContainerContentChanging"/>).
+    /// Section leaves and the Archived group ask to stay closed and are never
+    /// touched.
     /// </summary>
-    private void ReassertExpansion()
-    {
-        var wantOpen = new List<SidebarRow>();
-        void Collect(IEnumerable<SidebarRow> rows)
+    private void ReassertExpansion() =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            foreach (var row in rows)
+            if (_window is null || _window.IsClosed) return;   // loaded before it has its window
+            void OpenThoseThatWantToBe(IEnumerable<SidebarRow> rows)
             {
-                if (row.IsExpanded) wantOpen.Add(row);
-                Collect(row.Children);
+                foreach (var row in rows)
+                {
+                    OpenIfItWantsToBe(row);
+                    OpenThoseThatWantToBe(row.Children);
+                }
             }
-        }
-        Collect(_roots);
-
-        var timer = DispatcherQueue.CreateTimer();
-        int ticks = 0;
-        timer.Interval = TimeSpan.FromMilliseconds(100);
-        timer.Tick += (t, _) =>
-        {
-            bool allSettled = true;
-            foreach (var row in wantOpen)
-            {
-                if (Tree.ContainerFromItem(row) is not TreeViewItem container) { allSettled = false; continue; }
-                if (!container.IsExpanded) container.IsExpanded = true;
-            }
-            if (!allSettled && ++ticks < 20) return;
-            t.Stop();   // settled, or ~2 s
+            OpenThoseThatWantToBe(_roots);
             HighlightTheSelection();
-        };
-        timer.Start();
+        });
+
+    private void OpenIfItWantsToBe(SidebarRow row)
+    {
+        if (row.IsExpanded && Tree.ContainerFromItem(row) is TreeViewItem { IsExpanded: false } container) container.IsExpanded = true;
+    }
+
+    /// <summary>The list the tree draws its rows in, once it has one: what announces each row drawn. The TreeView does not.</summary>
+    private ListViewBase? _rowsList;
+
+    /// <summary>Subscribes to the tree's list once, however often it is asked.</summary>
+    private void ListenForRowsBeingDrawn()
+    {
+        if (ListInside(Tree) is not { } list || ReferenceEquals(list, _rowsList)) return;
+        StopListeningForRows();
+        _rowsList = list;
+        list.ContainerContentChanging += Rows_ContainerContentChanging;
+        ReassertExpansion();   // the rows drawn before anything listened
+    }
+
+    private void StopListeningForRows()
+    {
+        if (_rowsList is not null) _rowsList.ContainerContentChanging -= Rows_ContainerContentChanging;
+        _rowsList = null;
+    }
+
+    /// <summary>A row has been drawn: opened if it wants to be, and highlighted if it is the selected one. Queued, never done inside the layout.</summary>
+    private void Rows_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue) return;
+        if ((args.Item as SidebarRow ?? (args.Item as TreeViewNode)?.Content as SidebarRow) is not { } row) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_window.IsClosed) return;
+            OpenIfItWantsToBe(row);
+            HighlightTheSelection();
+        });
     }
 
     private void RefreshNoMatches()
@@ -1810,6 +1852,13 @@ public sealed partial class SidebarPane : UserControl
             items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithCodex : SubjectMenuRules.Item.SectionReviseWithCodex,
                 MenuItem(CodexLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => ReviseWithCodex(course)))));
 
+        // Whether it is installed, as last looked at off this thread:
+        // CopilotLauncher.IsAvailable reads a signature, which a menu being
+        // built must not wait for (#884).
+        if (OutsideAssistantPresence.CopilotIsInstalled)
+            items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithCopilot : SubjectMenuRules.Item.SectionReviseWithCopilot,
+                MenuItem(CopilotLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => _ = ReviseWithCopilot(course)))));
+
         // "Local" is the word doing the work: it is what separates this from
         // the Claude item above, and it is the privacy promise in one word.
         // SECTION rows only since #488: the local assistant works per section,
@@ -1830,13 +1879,14 @@ public sealed partial class SidebarPane : UserControl
     private void Add_Click(object sender, RoutedEventArgs e) => _ = OpenNewCourseWizard();
 
     /// <summary>
-    /// The − button runs Remove Course or Remove Section through the menu
+    /// The − button runs Remove Course, Remove Section or Remove Group through the menu
     /// bar's guard (#491 item 5): greyed where the item is, so on a section of
     /// a course kept for reference it does nothing — it used to remove the
     /// whole course there. A backup or an archive is never −'s to delete.
     /// </summary>
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
+        if (RowInTheList(Workspace.Selection) is null) return;
         var kind = SidebarDeleteKey.RowOf(Workspace.Selection, isTheBackupsGroup: false);
         if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item);
     }
@@ -2175,7 +2225,8 @@ public sealed partial class SidebarPane : UserControl
         {
             var question = FactsQuestionDialog.Make(
                 OneSectionRestoreWording.Question(item.CourseCode, section,
-                    item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription),
+                    item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription,
+                    Workspace.ClassNounOf(item.CourseCode)),
                 RestoreQuestionIdentifier);
             var answer = await ShowDialogSafelyAsync(question);
             RestoreChoice chosen = RestoreChoice.Nothing;
@@ -2425,7 +2476,7 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Why this one backup is kept, or null when it may go: a Claude or Codex
+    /// Why this one backup is kept, or null when it may go: an outside
     /// session's (<c>finishTheClaudeSessionToDeleteItsBackup</c>) or this app's
     /// window's (the advice the delete-several gives), told apart (#468).
     /// </summary>
@@ -2433,8 +2484,9 @@ public sealed partial class SidebarPane : UserControl
     {
         string full = Path.GetFullPath(item.FilePath);
         if (!HeldBackups.For(folder, Array.Empty<BackupItem>()).Contains(full)) return null;
-        return HeldBackups.ByOtherSessions(folder).Contains(full)
-            ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(item.CourseCode)
+        var sessions = HeldBackups.ByOtherSessions(folder);
+        return sessions.Contains(full)
+            ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(item.CourseCode, sessions.AssistantNamed(new[] { item }))
             : $"An open assistant conversation can still restore from the backup of {item.CourseCode} made " +
               $"{item.WhenDescription}. {KeptBackupAdvice(item)}";
     }
@@ -2559,12 +2611,32 @@ public sealed partial class SidebarPane : UserControl
                 await RestoreFromTheArchive(item);
             return;
         }
+        catch (CourseRestorer.FolderInTheWayException inTheWay)
+        {
+            await ShowError(RestoreWholeCourseWording.FolderInTheWayTitle(item.CourseCode), inTheWay.Message, waitForTheSlot: true, setAsideFolders: new List<string> { inTheWay.Folder });
+            return;
+        }
         catch (Exception error)
         {
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
             return;
         }
         if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
+        if (item.SectionNumber is int section && back.LeftOutOfTheSection is { } leftOut)
+            await SayWhatArchivedLeftOut(leftOut, section, back.CourseCode, askedIn);
+    }
+
+    /// <summary>
+    /// Says where the folders Archived leaves out went, when the section that
+    /// was replaced held one, with Show in File Explorer beside OK (#1162,
+    /// ruling 217 number 2). Nothing when there was none.
+    /// </summary>
+    private async Task SayWhatArchivedLeftOut(CourseRestorer.LeftOutFoldersKept leftOut, int section, string courseCode, string workingFolder)
+    {
+        if (leftOut.KeptAt is not { } keptAt) return;
+        if (OneSectionRestoreWording.FromArchivedLeftOutKept(section, leftOut.InsideTheSection, keptAt) is not { } kept) return;
+        await ShowError(OneSectionRestoreWording.FromArchivedTitle(section, courseCode), kept, waitForTheSlot: true,
+            setAsideFolders: new List<string> { Path.Combine(workingFolder, keptAt) });
     }
 
     /// <summary>
@@ -2724,18 +2796,15 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Shows <paramref name="dialog"/> once no other dialog holds the window's
-    /// one slot: the popup a ContentDialog is up in is waited out on that
-    /// popup's own <c>Closed</c> event (raised as it stops being open, which
-    /// is what the slot reads), never on a clock, and then the slot is tried
-    /// again. For a sentence that must reach the teacher, where
+    /// Shows <paramref name="dialog"/> at its turn in the window's one line of
+    /// dialogs (<see cref="DialogGate.ShowInTurnAsync"/>), let in by the closing
+    /// of the dialog before it, never by a clock. For a sentence that must reach the teacher, where
     /// <see cref="ShowDialogSafelyAsync"/> would return null and drop it.
     /// </summary>
     private async Task<ContentDialogResult?> ShowWhenTheSlotIsFree(ContentDialog dialog)
     {
-        await TheSlotIsFree();
         // folder-check: not needed — a result sentence acts on nothing.
-        return await ShowDialogSafelyAsync(dialog);
+        return await DialogGate.ShowInTurnAsync(() => dialog, () => _window.IsClosed ? null : EffectiveXamlRoot, () => !_window.IsClosed);
     }
 
     /// <summary>Returns once no dialog holds the window's one slot, waited out on the holder's own <c>Closed</c> event, never on a clock.</summary>
@@ -3130,6 +3199,10 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
 
+        // A course the Filter box hides comes back into the list, as on the mac,
+        // whose rename field is in the course's row (ruling 213.10, #1164).
+        if (!Workspace.FilteredCourses.Any(shown => shown.Code == course.Code)) FilterBox.Text = "";
+
         var codeBox = new TextBox
         {
             Text = course.Code,
@@ -3283,7 +3356,7 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception ex)
         {
-            await ShowError("Could not rename course", ex.Message);
+            await ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message);
         }
     }
 }

@@ -39,10 +39,30 @@ Right-click the archived course and choose {{control:sidebarRowImportForReferenc
 ## Delete an archive
 
 1. Select the row under {{control:sidebarArchived}}.
+
+{{mac}}
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
 3. To bring it back, choose {{menu:editUndo}} while it is still in the Trash.
 
 On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
+{{/mac}}
+
+{{windows}}
+2. Choose {{menu:courseDeleteArchive}}. Nothing is asked, except in the two cases below: the archive moves to the Recycle Bin.
+3. To bring it back, choose {{menu:editUndo}} while it is still in the Recycle Bin.
+
+On a drive with no Recycle Bin, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
+
+An archive that OneDrive keeps online only, with no copy on this {{machine}}, is asked about first too:
+
+{{say:course-management#deleteArchive.oneDriveOnlineOnlyQuestion}}
+
+For an archive that another service, such as Dropbox, keeps online only, the question says:
+
+{{say:course-management#deleteArchive.anotherServiceOnlineOnlyQuestion}}
+
+If you go ahead, the archive is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
+{{/windows}}
 
 ## What else is under Archived
 
@@ -52,7 +72,7 @@ To go back to that version straight away, choose {{menu:editUndo}}. Later, for a
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename, a preview, a deploy or a copy of that course has finished.
+- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
 - **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.
 - **The archived section's number is in use in its course.** Restore still works. The archived section comes back, and the section that was there moves to {{control:sidebarArchived}}. The two have changed places.
 - **Restore is greyed for an archived section.** Its course is not in {{control:sidebarCoursesAndClubsGroup}}, so there is nothing to put the section into. Restore the course first, then the section.

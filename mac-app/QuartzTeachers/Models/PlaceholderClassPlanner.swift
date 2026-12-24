@@ -205,7 +205,7 @@ enum PlaceholderClassPlanner {
             step.write(body, to: planned.fileURL)
             written.append(planned)
         }
-        try await step.makeOffTheMainActor()
+        try await step.makeTryingAgain()
 
         var message: String = ""
         if written.isEmpty {
@@ -328,7 +328,7 @@ struct PlaceholderClassPlan {
         var lines: [String] = []
 
         if changesNothing {
-            lines.append("Nothing to add — every class asked for in \(whereTheyGo) already exists.")
+            lines.append(AssistWording.nothingToAddEveryClassExists(where: whereTheyGo, noun: noun))
             for problem in PlanProblem.sentences(plannedProblems, noun: noun) {
                 lines.append("• " + problem)
             }

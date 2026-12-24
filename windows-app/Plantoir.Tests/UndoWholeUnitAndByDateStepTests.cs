@@ -186,7 +186,7 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
             var refused = await Assert.ThrowsAsync<AssistRefusal>(() =>
                 Open(new UndoHistory()).ApplyWholeUnit("ICS3U", 1, 2, publishing: true, preview: false));
 
-            Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", refused.Message);
+            Assert.Equal("Unit 2 was not published. Nothing was changed. Could not be saved: Unit 2, Day 2.", refused.Message);
             Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 1")));
         }
         finally { File.SetAttributes(PagePath("Unit 2, Day 2"), FileAttributes.Normal); }
@@ -228,7 +228,14 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
 
         Assert.True(File.Exists(IndexPath), "undo deleted the section's front page");
         Assert.Equal(indexBefore, File.ReadAllText(IndexPath));
-        Assert.Equal("Nothing was changed: “index.md” could not be read just now.", refused?.Message);
+        // The contract's sentence, the front page by its own name (#1068, rulings 127, 129 and 132).
+        JsonNode wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["wording"]!;
+        string said = wording["asSentences"]!.ToString()
+            .Replace("{title}", wording["onePublished"]!.ToString().Replace("{what}", "Unit 2, Day 2"))
+            .Replace("{nothingChanged}", wording["nothingChanged"]!.ToString())
+            .Replace("{label}", wording["couldNotBeSaved"]!.ToString())
+            .Replace("{value}", wording["frontPage"]!.ToString());
+        Assert.Equal(said, refused?.Message);
         Assert.Equal(HeldFiles.Pauses, pauses);
         Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 2")));
         Assert.Single(history.Entries);
@@ -434,7 +441,7 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
         {
             string said = await PublishOn(Open(new UndoHistory()), Today.AddDays(3));
 
-            Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", said);
+            Assert.Equal("Unit 2, Day 5 was not published. Nothing was changed. Could not be saved: Unit 2, Day 5.", said);
             Assert.False(File.Exists(KeptPath), "a refused publish kept its class");
             Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 5")));
         }
@@ -462,7 +469,7 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
         {
             string said = await PublishOn(Open(new UndoHistory()), Today.AddDays(3));
 
-            Assert.StartsWith("Nothing was changed: ", said);
+            Assert.Equal("Unit 2, Day 5 was not published. Nothing was changed.", said);
             Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 5")));
             Assert.Equal(recordBefore, File.ReadAllBytes(KeptPath));
         }
@@ -491,10 +498,10 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
     /// <summary>
     /// Review 1, LOW: the could-not-write sentence, said when nothing could be
     /// staged beside a page that is not read-only (a full disk, or a folder
-    /// whose permissions refuse a new file), names both, and nothing changed.
+    /// whose permissions refuse a new file), names the page (#1068), and nothing changed.
     /// </summary>
     [Fact]
-    public async Task ACouldNotWriteRefusalSaysTheDiskOrThePermissionAndChangesNothing()
+    public async Task ACouldNotWriteRefusalNamesThePageAndChangesNothing()
     {
         Class("Unit 2, Day 1", Today.AddDays(-2), published: false);
         string before = File.ReadAllText(PagePath("Unit 2, Day 1"));
@@ -503,8 +510,7 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
         var refused = await Assert.ThrowsAsync<AssistRefusal>(() =>
             workspace.Apply(workspace.PlanPublish("ICS3U", 1, ["Unit 2, Day 1"], draft: false, publishes: true), preview: false));
 
-        Assert.Equal("Nothing was changed: nothing could be written beside “Unit 2, Day 1.md” " +
-                     "(the disk may be full, or Plantoir may not have permission to write there).", refused.Message);
+        Assert.Equal("Unit 2, Day 1 was not published. Nothing was changed. Could not be saved: Unit 2, Day 1.", refused.Message);
         Assert.Equal(before, File.ReadAllText(PagePath("Unit 2, Day 1")));
     }
 }

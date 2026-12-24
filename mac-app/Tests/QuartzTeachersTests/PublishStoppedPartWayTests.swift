@@ -5,7 +5,7 @@ import XCTest
 /// be written. Since U3 of #899 the pages are ONE step through the door,
 /// staged and swapped in together or not at all
 /// (`undo.rule.stagedThenSwapped`), so a failure writes nothing and the
-/// teacher is told "Nothing was changed: …" with the reason — never
+/// teacher is told what was not published, "Nothing was changed." and the page (#1068) — never
 /// `AssistWording.publishStoppedPartWay` ("Only part of … was changed"),
 /// which #412 said while the write went page by page and which is false of
 /// a disk where nothing was written (the first review of U3a, MEDIUM 1). No
@@ -81,7 +81,7 @@ final class PublishStoppedPartWayTests: XCTestCase {
         let outcome: AssistToolOutcome = await AssistFixture.run(
             "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: made.runner
         )
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day "), outcome.detail)
         XCTAssertFalse(outcome.detail.hasPrefix(prefixForPages), outcome.detail)
         XCTAssertFalse(outcome.detail.contains("Restore Section"), outcome.detail)
         XCTAssertEqual(try pagesAsLaidOut(in: made.course), before, "a page was written")
@@ -95,7 +95,7 @@ final class PublishStoppedPartWayTests: XCTestCase {
         let outcome: AssistToolOutcome = await AssistFixture.run(
             "publish_pages", with: ["pages": "Unit 1"], on: made.runner
         )
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day "), outcome.detail)
         XCTAssertFalse(
             outcome.detail.hasPrefix(AssistWording.publishStoppedPartWay(what: "Unit 1", problem: "")), outcome.detail
         )
@@ -108,7 +108,7 @@ final class PublishStoppedPartWayTests: XCTestCase {
         let outcome: AssistToolOutcome = await AssistFixture.run(
             "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: made.runner
         )
-        XCTAssertTrue(outcome.detail.hasPrefix("Nothing was changed: "), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day "), outcome.detail)
         XCTAssertFalse(outcome.detail.contains("Restore Section"), outcome.detail)
     }
 

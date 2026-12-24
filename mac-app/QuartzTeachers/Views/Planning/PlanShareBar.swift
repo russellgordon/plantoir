@@ -186,6 +186,7 @@ struct PlanShareBar: View {
         } message: {
             Text(planRunner.couldNotStart ?? "")
         }
+        .alertLook(.shareCouldNotStart)
     }
 
     /// A stopped share Plantoir has still to put back (#992): what may be
@@ -197,8 +198,10 @@ struct PlanShareBar: View {
                 addressRow(marker)
             }
             PlanShareNoticeView(
+                // The tab says the same for every cause.
                 notice: PlanSharing.notPutBackNotice(
-                    askedForProtection: befores[year]?.askedForProtection ?? false, inTheSheet: false
+                    askedForProtection: befores[year]?.askedForProtection ?? false, inTheSheet: false,
+                    cause: .cloudflare
                 ),
                 isBusy: isBusy,
                 tryAgain: {

@@ -71,7 +71,7 @@ enum FolderActions {
         #endif
         if let sentence = plan.alertSentence {
             let alert: NSAlert = NSAlert()
-            alert.alertStyle = .informational
+            alert.wearLook(of: .keptPageIsGone)
             alert.messageText = sentence
             for title in plan.alertButtons {
                 alert.addButton(withTitle: title)

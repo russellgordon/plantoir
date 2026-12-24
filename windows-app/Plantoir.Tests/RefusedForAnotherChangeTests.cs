@@ -109,6 +109,10 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             ["saveCourseSettings"] = RefusedForAnotherChange.SaveCourseSettings("{CODE}", false),
             ["redateClasses"] = N(RefusedForAnotherChange.RedateClasses("{nouns}", 0, "{CODE}", false)),
             ["makeRoomForClasses"] = N(RefusedForAnotherChange.MakeRoomForClasses("{nouns}", 0, "{CODE}", false)),
+            ["publishPages"] = RefusedForAnotherChange.PublishPages("{what}", "{CODE}", false),
+            ["hidePages"] = RefusedForAnotherChange.HidePages("{what}", "{CODE}", false),
+            ["duplicatePage"] = RefusedForAnotherChange.DuplicatePage("{CODE}", false),
+            ["getReadyForTheStartOfTheYear"] = N(RefusedForAnotherChange.GetReadyForTheStartOfTheYear(0, "{CODE}", false)),
             ["restoreCourseTrailLine"] = RefusedForAnotherChange.RestoreCourseTrailLine("{CODE}", false),
             ["restoreSectionTrailLine"] = N(RefusedForAnotherChange.RestoreSectionTrailLine(0, "{CODE}", false)),
             ["restoreCourseTrailLineWhenTheListIsBusy"] = RefusedForAnotherChange.RestoreCourseTrailLine("{CODE}", true),
@@ -280,6 +284,38 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
                      NewCourseCreator.ProblemAfterLanding(new UndoStepAnotherChangeException(listIsBusy: true), "ICS3U", CoursesFolder));
         Assert.Equal("the list of changes could not be written",
                      NewCourseCreator.ProblemAfterLanding(new IOException("the list of changes could not be written"), "ICS3U", CoursesFolder));
+    }
+
+    /// <summary>Add Class… with the list held (#1068): its own ruled sentence, the teacher's in the course's own word, and no page made.</summary>
+    [Theory]
+    [InlineData(ClassNoun.Class)]
+    [InlineData(ClassNoun.Meeting)]
+    public void AddClassSaysItsSentence(ClassNoun noun)
+    {
+        MakeCourse();
+        File.WriteAllText(Path.Combine(_root, "preview.ps1"), "# marker");
+        File.WriteAllText(Path.Combine(_root, "deploy.ps1"), "# marker");
+        if (noun == ClassNoun.Meeting)
+        {
+            File.WriteAllText(ConfigFile, ConfigBefore.Replace("\"course_code\" : \"ICS3U\",",
+                "\"course_code\" : \"ICS3U\",\n  \"class_noun\" : \"meeting\","));
+        }
+        var dates = new List<DateOnly>();
+        for (int day = 0; day < 8; day++) dates.Add(new DateOnly(2026, 9, 8).AddDays(day * 2));
+        TimetableMemory.Write(_root, "ICS3U", 1, dates.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8));
+        UndoForThisProcess list = List();
+        var workspace = new AssistWorkspace(_root, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list };
+        NewClassesPlan plan = workspace.PlanAddClasses("ICS3U", 1, 2, 1, 1);
+        string classes = Path.Combine(CourseFolder, "section1", "All Classes");
+        string[] before = Directory.GetFiles(classes);
+
+        AssistRefusal refusal;
+        using (HoldTheList(list)) refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
+
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, "ICS3U", listIsBusy: true)), refusal.Message);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
+        Assert.Null(refusal.SaveStopped);
+        Assert.Equal(before, Directory.GetFiles(classes));
     }
 
     /// <summary>Re-date Classes and Make Room for Classes with the list held: Round 27 item 2's sentences, as the mac's recordings run them.</summary>

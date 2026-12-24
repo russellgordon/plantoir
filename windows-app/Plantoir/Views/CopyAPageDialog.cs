@@ -332,7 +332,7 @@ public sealed class CopyAPageDialog
         int renamed = plan.Media.Count(m => m.Kind == CoursePageCopy.MediaKind.Renamed);
         if (renamed > 0) Add(_sentences, Say("picturesWillComeInUnderANewName", ("count", renamed.ToString())));
         foreach (var skip in plan.Skipped)
-            Add(_sentences, Say(CoursePageCopy.FutureOf(skip.Reason), ("page", skip.Name)));
+            Add(_sentences, Say(CopyPageWording.KeyFor(CoursePageCopy.FutureOf(skip.Reason), _request?.Source.Configuration.ClassNoun ?? ClassNoun.Class), ("page", skip.Name)));
         if (plan.LinksLeadingNowhere.Count > 0) Add(_sentences, CopyPageWording.Names(plan.LinksLeadingNowhere));
         DialogButtons.EnablePrimary(_dialog, plan.Pages.Count > 0);
     }
@@ -452,7 +452,7 @@ public sealed class CopyAPageDialog
                     Plantoir.Core.Undo.RefusedForAnotherChange.CopyPage(skip.Name, request.Destination.Code, outcome.AnotherChangeListIsBusy == true),
                 "theCopyIsStillThereAndMustBeRemoved" => Say(skip.Reason, ("page", skip.Name),
                     ("path", outcome.MustBeRemoved.FirstOrDefault(p => p.Contains(skip.Name, StringComparison.Ordinal)) ?? "")),
-                _ => Say(skip.Reason, ("page", skip.Name)),
+                _ => Say(CopyPageWording.KeyFor(skip.Reason, request.Source.Configuration.ClassNoun), ("page", skip.Name)),
             };
             Add(inside, sentence);
         }

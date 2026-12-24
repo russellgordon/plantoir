@@ -406,7 +406,7 @@ public sealed class PlanShareDialog
 
         _primary = () => _share.Runner.SendLine(typed());
         _close = CancelTheQuestion;
-        Put(request.Title, content, "Save and Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Put(request.Title, content, "Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
         Check();
     }
 
@@ -485,16 +485,26 @@ public sealed class PlanShareDialog
 
     private void PutTheQuestion(FactsQuestion question, string identifier, PrimaryKind kind)
     {
-        StackPanel body = FactsQuestionDialog.Body(question, identifier);
+        StackPanel body = FactsQuestionDialog.Body(question, identifier, reportsAProblem: false);
         body.Width = NarrowWidth - 48;
         Put(question.Title, body, question.Action, question.Cancel, kind);
     }
 
-    /// <summary>A run that ended with something still to do: the notice, Show details, Try Again and Done.</summary>
+    /// <summary>
+    /// A run that ended with something still to do: the notice's bold sentence
+    /// and its paragraphs, with no sign (ruling 221.3; the planning bar's
+    /// banner keeps its own), Show details, Try Again and Done.
+    /// </summary>
     private void MakeNotice(PlanShareNotice notice, string identifier, Action? tryAgain)
     {
         var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
-        content.Children.Add(PlanShareNoticeView.Make(notice, identifier));
+        TextBlock said = Paragraph(notice.Title, identifier, isStrong: true);
+        content.Children.Add(said);
+        for (int index = 0; index < notice.Lines.Count; index++) content.Children.Add(Paragraph(notice.Lines[index], $"{identifier}Line{index}"));
+        // The dialog was already up, so nothing else tells Narrator that its words are new.
+        string aloud = string.Join(" ", notice.Lines.Prepend(notice.Title));
+        said.Loaded += (_, _) => FrameworkElementAutomationPeer.CreatePeerForElement(said)?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.All, aloud, identifier);
         if (_share.Runner.LaunchProblem is { } problem) content.Children.Add(Paragraph(problem, "planShareLaunchProblem"));
         AddTheDetails(content, isOpen: false);
         _primary = tryAgain;
@@ -577,7 +587,7 @@ public sealed class PlanShareDialog
     private static Brush Themed(string key) => (Brush)Application.Current.Resources[key];
 }
 
-/// <summary>A notice's words, the bar's and the dialog's: the title in bold, then a paragraph each.</summary>
+/// <summary>A notice on the planning bar, with its sign. The dialog says the same words with none (<c>PlanShareDialog.MakeNotice</c>, ruling 221.3).</summary>
 public static class PlanShareNoticeView
 {
     // MARK: - Functions

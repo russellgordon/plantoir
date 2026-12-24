@@ -268,4 +268,29 @@ public sealed class AssistModelStoreTests : IDisposable
         Assert.False(store.MayRemove());
         Assert.Null(store.ReasonItCannotBeRemoved());
     }
+
+    // ---- #1096: a download ends on one thread and is stopped on another ----
+
+    /// <summary>The teacher presses Stop in the instant the download fails: it was stopped, and nothing says that it did not finish.</summary>
+    [Fact]
+    public async Task ADownloadStoppedAsItFailsWasStopped()
+    {
+        var store = new AssistModelStore(AssistModelTier.Small) { DownloadsForTests = _ => Task.FromResult(false) };
+        store.BeforeTheEndIsKeptForTests = store.Cancel;
+        store.Download();
+        await store.LatestDownload.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(AssistModelStoreState.Missing, store.State);
+        Assert.Null(store.FailureReason);
+    }
+
+    /// <summary>One that fails by itself still says so.</summary>
+    [Fact]
+    public async Task ADownloadThatFailsSaysSo()
+    {
+        var store = new AssistModelStore(AssistModelTier.Small) { DownloadsForTests = _ => Task.FromResult(false) };
+        store.Download();
+        await store.LatestDownload.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(AssistModelStoreState.Failed, store.State);
+        Assert.NotNull(store.FailureReason);
+    }
 }

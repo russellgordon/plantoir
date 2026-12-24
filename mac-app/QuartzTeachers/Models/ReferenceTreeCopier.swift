@@ -150,14 +150,17 @@ nonisolated enum ReferenceTreeCopier {
 
     /// Why a copy stopped.
     enum Trouble: LocalizedError, Equatable {
-        case couldNotCopy(name: String, reason: String)
+        /// `systemError` is the system's own number for it, so a caller can
+        /// tell a full disk from anything else (`FullDisk`); 0 when the
+        /// system refused nothing.
+        case couldNotCopy(name: String, reason: String, systemError: Int32 = 0)
         case couldNotRead(name: String)
 
         // MARK: - Computed properties
 
         var errorDescription: String? {
             switch self {
-            case .couldNotCopy(let name, let reason):
+            case .couldNotCopy(let name, let reason, _):
                 return "\(name) could not be copied: \(reason)"
             case .couldNotRead(let name):
                 return ReferenceImportWording.couldNotReadFolder(folder: name)
@@ -455,7 +458,7 @@ nonisolated enum ReferenceTreeCopier {
 
         let descriptor: Int32 = open(target, O_CREAT | O_EXCL | O_WRONLY, 0o644)
         if descriptor < 0 {
-            throw Trouble.couldNotCopy(name: name, reason: ReferenceTreeCopier.reason(errno))
+            throw ReferenceTreeCopier.trouble(copying: name, systemError: errno)
         }
         defer { close(descriptor) }
 
@@ -469,7 +472,7 @@ nonisolated enum ReferenceTreeCopier {
                 return write(descriptor, base + written, bytes.count - written)
             }
             if count <= 0 {
-                throw Trouble.couldNotCopy(name: name, reason: ReferenceTreeCopier.reason(errno))
+                throw ReferenceTreeCopier.trouble(copying: name, systemError: errno)
             }
             written += count
         }
@@ -496,9 +499,9 @@ nonisolated enum ReferenceTreeCopier {
             ReferenceTreeCopier.pathBytes(of: destinationFolderURL), destinationNameBytes
         )
         if copyfile(from, to, nil, copyfile_flags_t(COPYFILE_CLONE)) != 0 {
-            throw Trouble.couldNotCopy(
-                name: String(decoding: sourceNameBytes, as: UTF8.self),
-                reason: ReferenceTreeCopier.reason(errno)
+            let systemError: Int32 = errno
+            throw ReferenceTreeCopier.trouble(
+                copying: String(decoding: sourceNameBytes, as: UTF8.self), systemError: systemError
             )
         }
     }
@@ -542,9 +545,7 @@ nonisolated enum ReferenceTreeCopier {
     ) throws {
         if isDirectory {
             if mkdir(to, mode & 0o7777) != 0 {
-                throw Trouble.couldNotCopy(
-                    name: name, reason: ReferenceTreeCopier.reason(errno)
-                )
+                throw ReferenceTreeCopier.trouble(copying: name, systemError: errno)
             }
             // `mkdir` is filtered by the process umask, so the folder is made
             // and then given the permissions the source had.
@@ -557,9 +558,7 @@ nonisolated enum ReferenceTreeCopier {
         // path (485 MB in 0.09 s on one APFS volume), and it copies a symlink
         // AS a link rather than following it.
         if copyfile(from, to, nil, copyfile_flags_t(COPYFILE_CLONE)) != 0 {
-            throw Trouble.couldNotCopy(
-                name: name, reason: ReferenceTreeCopier.reason(errno)
-            )
+            throw ReferenceTreeCopier.trouble(copying: name, systemError: errno)
         }
     }
 
@@ -718,6 +717,13 @@ nonisolated enum ReferenceTreeCopier {
         }
         result.append(0)
         return result
+    }
+
+    /// The trouble for one file or folder the system would not copy.
+    private static func trouble(copying name: String, systemError: Int32) -> Trouble {
+        return Trouble.couldNotCopy(
+            name: name, reason: ReferenceTreeCopier.reason(systemError), systemError: systemError
+        )
     }
 
     /// What the system said went wrong, in its own words.

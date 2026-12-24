@@ -46,5 +46,6 @@ struct BackupSpaceAlert: ViewModifier {
             } message: { notice in
                 Text(BackupSpaceWording.alertMessage(inUse: notice.inUse, limit: notice.limit))
             }
+            .alertLook(.backupsCloseToTheirLimit)
     }
 }

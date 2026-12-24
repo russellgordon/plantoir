@@ -14,7 +14,8 @@ namespace Plantoir.Core.Models;
 /// <param name="UnitWord">The course's own word for a unit, in the second line of the page.</param>
 public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                         string Background, string Text, string Link,
-                                        string HeaderFont, string BodyFont, string UnitWord)
+                                        string HeaderFont, string BodyFont, string UnitWord,
+                                        ClassNoun Noun = ClassNoun.Class)
 {
     private const string StandardScheme = "quartz-standard";
 
@@ -37,7 +38,7 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
             CourseConfiguration.ComputedSiteTitle(config.ShownCourseName, config.CourseCode,
                                                   section, config.ShowsGradeInTitle(section), marker),
             Colour("light", "#faf8f8"), Colour("dark", "#2b2b2b"), Colour("secondary", "#284b63"),
-            fonts.Header, fonts.Body, config.UnitWord);
+            fonts.Header, fonts.Body, config.UnitWord, config.ClassNoun);
     }
 
     /// <summary>

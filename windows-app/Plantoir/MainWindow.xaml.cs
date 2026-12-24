@@ -2349,15 +2349,7 @@ public sealed partial class MainWindow : Window
                 ReportOffer.NoteAnswered(ReportOffer.NothingToReport);
                 return;
             }
-            var emptyDialog = new ContentDialog
-            {
-                Title = "Nothing to report yet",
-                Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
-                CloseButtonText = "OK",
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = Content.XamlRoot,
-            };
-            await emptyDialog.ShowAsync();
+            await SayThereIsNothingToReport();
             return;
         }
 
@@ -2409,21 +2401,30 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var builder = new ProblemReportBuilder(store);
-        if (!builder.BuildZip(file.Path, includePrompts))
+        string chosen = file.Path;
+        ProblemReportBuilder.SaveEnding ending = await Task.Run(() => new ProblemReportBuilder(store).SaveAt(chosen, includePrompts));
+        if (ending == ProblemReportBuilder.SaveEnding.NothingToReport)
+        {
+            if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.NothingToReport);
+            await SayThereIsNothingToReport();
+            return;
+        }
+        if (ending == ProblemReportBuilder.SaveEnding.CouldNotBeSaved)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
-            var errDialog = new ContentDialog
+            await ShowOnceTheOtherDialogHasGone(() => new ContentDialog
             {
-                Title = "Could not save report",
-                Content = "Plantoir could not gather the report files to save.",
+                Title = "The report could not be saved",
+                Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
+                DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Content.XamlRoot,
-            };
-            await errDialog.ShowAsync();
+            });
             return;
         }
         if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.Saved(file.Name));
+
+        if (IsClosed) return;
 
         var savedPanel = new StackPanel { Spacing = 12 };
         savedPanel.Children.Add(new TextBlock { Text = ReportOffer.SavedText(file.Name), TextWrapping = TextWrapping.Wrap });
@@ -2442,15 +2443,27 @@ public sealed partial class MainWindow : Window
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = Content.XamlRoot,
         };
-        string savedPath = file.Path;
         // Show in File Explorer leaves the dialog open: it stays until Done.
         savedDialog.PrimaryButtonClick += (_, args) =>
         {
             args.Cancel = true;
-            FolderActions.ShowInFileExplorer(savedPath);
+            FolderActions.ShowInFileExplorer(chosen);
         };
-        await savedDialog.ShowAsync();
+        await ShowOnceTheOtherDialogHasGone(() => savedDialog);
     }
+
+    /// <summary>One of the report's last dialogs, in its turn; not shown in a window that closed meanwhile.</summary>
+    private Task ShowOnceTheOtherDialogHasGone(Func<ContentDialog> make) =>
+        DialogGate.ShowInTurnAsync(make, () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
+
+    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+    {
+        Title = ReportOffer.NothingToReportYetTitle,
+        Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
+        CloseButtonText = "OK",
+        DefaultButton = ContentDialogButton.Close,
+        XamlRoot = Content.XamlRoot,
+    });
 
     /// <summary>
     /// File ▸ Settings…: the one Settings window (#491), on the section last

@@ -65,6 +65,7 @@ public class ContractTests
         Assert.Equal(wording["courseIsBusy"]!.ToString(), AssistWording.CourseIsBusy("{course}"));
         var heldAndAsked = new HashSet<string>(StringComparer.Ordinal);
         SaidAsTheContract(wording, "courseIsBeingBuiltElsewhere", AssistWording.CourseIsBeingBuiltElsewhere("{course}"), heldAndAsked);
+        Assert.Equal(wording["sectionIsBeingBuiltElsewhere"]!.ToString(), AssistWording.SectionIsBeingBuiltElsewhere("{course}", "{section}"));
         Assert.Equal(wording["deployWentOutTo"]!.ToString(), AssistWording.DeployWentOutTo("{destinations}"));
 
         Assert.Equal(wording["previewIsRebuilding"]!.ToString(), AssistWording.PreviewIsRebuilding("{course}", "{section}"));
@@ -195,6 +196,9 @@ public class ContractTests
         Pair("reDatedOnlyPagesTheyUse", AssistWording.ReDatedOnlyPagesTheyUse(3), AssistWording.ReDatedOnlyPagesTheyUseForAMeeting(3));
         Pair("reDatingOntoTheDatesOnFile", AssistWording.ReDatingOntoTheDatesOnFile("{course}", "{section}"),
              AssistWording.ReDatingOntoTheDatesOnFileForAMeeting("{course}", "{section}"));
+        Pair("linkedOnlyFromHiddenClasses", AssistWording.LinkedOnlyFromHiddenClasses(2), AssistWording.LinkedOnlyFromHiddenClassesForAMeeting(2));
+        Pair("linkedOnlyFromHiddenClassesWhatToDo", AssistWording.LinkedOnlyFromHiddenClassesWhatToDo(),
+             AssistWording.LinkedOnlyFromHiddenClassesWhatToDoForAMeeting());
         Pair("sharingTheLastDay", AssistWording.SharingTheLastDay, AssistWording.SharingTheLastDayForAMeeting);
         Pair("spareDatesAfterThese", AssistWording.SpareDatesAfterThese(3, "timetable.xlsx, block H"),
              AssistWording.SpareDatesAfterTheseForAMeeting(3, "timetable.xlsx, block H"));
@@ -449,6 +453,7 @@ public class ContractTests
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
         Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverPageReadOnlyOnWindows"]!.ToString(), AssistWording.RollOverPageReadOnlyOnWindows("{page}"));
         Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
@@ -617,7 +622,7 @@ public class ContractTests
     /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
     /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
     /// </summary>
-    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin"];
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

@@ -375,7 +375,7 @@ extension SectionDetailView {
             answerAtDeploy(model)
         case .planned:
             goAhead(model)
-        case .finished where model.rollOverStoppedAt != nil:
+        case .finished where model.rollOverStoppedAt != nil || model.saveStopped != nil:
             tryAgain(model)
         case .finished:
             verbSheet = nil
@@ -491,7 +491,14 @@ extension SectionDetailView {
     /// Try Again on a rollover a held record stopped (#958): the same
     /// answers, planned again first. A plan the teacher has read is carried
     /// out; one that differs is shown, since the pages changed meanwhile.
+    /// A page that could not be saved is tried again the same way (#1068);
+    /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
+        let theSaveStopped: Bool = model.saveStopped != nil
+        if theSaveStopped && model.planningCall == nil {
+            goAhead(model, isTryingAgain: true)
+            return
+        }
         guard let verbs = workspace.sectionVerbs(), let planCall = model.planningCall else {
             verbSheet = nil
             return
@@ -500,10 +507,11 @@ extension SectionDetailView {
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.plan(planCall)
             if model.hasShown(outcome) {
-                goAhead(model)
+                goAhead(model, isTryingAgain: theSaveStopped)
                 return
             }
             model.rollOverStoppedAt = nil
+            model.saveStopped = nil
             show(outcome, in: model)
         }
     }
@@ -523,7 +531,7 @@ extension SectionDetailView {
     }
 
     /// Go: the write, with the arguments the plan was made from.
-    func goAhead(_ model: SectionVerbSheetModel) {
+    func goAhead(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
             return
@@ -544,7 +552,8 @@ extension SectionDetailView {
         model.stage = .working
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.perform(
-                call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model)
+                call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model),
+                isTryingAgain: isTryingAgain
             )
             model.show(finished: outcome)
             refreshEditedMarker()
@@ -586,7 +595,14 @@ extension SectionDetailView {
         switch model.kind {
         case .publishPages, .hidePages:
             let count: Int = model.ticked.count
-            return count == 1 ? "1 page ticked" : "\(count) pages ticked"
+            let line: String = count == 1 ? "1 page ticked" : "\(count) pages ticked"
+            // #900: how many of them a unit's or a folder's box ticked, so a
+            // report of pages published unmeant can be read. Never a title.
+            let byAGroupsBox: Int = model.tickedByAGroupsBoxCount
+            if byAGroupsBox == 0 {
+                return line
+            }
+            return line + ", \(byAGroupsBox) by a group's box"
         case .makeRoom:
             return model.howMany == 1 ? "room for 1" : "room for \(model.howMany)"
         case .rollOver:
@@ -805,7 +821,8 @@ extension SectionDetailView {
             .laterClassesAsked,
             ClassesDatedLater.askedLine(
                 route: model.route, flagged: model.laterClasses.count,
-                hidden: hidden, kept: kept, cancelled: cancelled
+                hidden: hidden, kept: kept, cancelled: cancelled,
+                noun: course.configuration.classNoun
             ),
             course: course.code, section: sectionNumber
         )

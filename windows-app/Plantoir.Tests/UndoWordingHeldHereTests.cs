@@ -13,7 +13,7 @@ public sealed class UndoWordingHeldHereTests
     // MARK: - Stored properties
 
     /// <summary>
-    /// MAC ONLY by Round 38 numbers 8 and 9 (2026-12-18): never owed here, so
+    /// MAC ONLY by Round 38 number 8 and ruling 220.4: never owed here, so
     /// not in the ledger (as SharedMediaWordingContractTests.MacOnlyKeys and
     /// the mac's saidOnlyOnWindows); each must stay in the contract and never
     /// be said in Windows code.
@@ -21,8 +21,9 @@ public sealed class UndoWordingHeldHereTests
     private static readonly string[] SaidOnlyOnTheMac =
     [
         // editUndoCouldNotTellWhy and editRedoCouldNotTellWhy are said here since Round 39 number 1.
-        "editUndoFileLocked", "editRedoFileLocked",
-        "editUndoFileReadOnly", "editRedoFileReadOnly",
+        // Ruling 220.4: Windows says editUndoPageReadOnlyOnWindows and its Redo.
+        "editUndoPageLocked", "editRedoPageLocked",
+        "editUndoPageReadOnly", "editRedoPageReadOnly",
     ];
 
     // MARK: - Functions
@@ -61,7 +62,7 @@ public sealed class UndoWordingHeldHereTests
             {
                 if (code.Contains(quoted, StringComparison.Ordinal) || code.Contains(escaped, StringComparison.Ordinal))
                 {
-                    Assert.False(macOnlyKey, $"{key} is said only on the Mac (Round 38 numbers 8 and 9), and Windows code says it.");
+                    Assert.False(macOnlyKey, $"{key} is said only on the Mac (Round 38 number 8, ruling 220.4), and Windows code says it.");
                     saidHere.Add(key);
                     break;
                 }

@@ -269,6 +269,32 @@ public class ScheduledDeployCancellationTests : IDisposable
 
     private static readonly CourseConfiguration.DeployDestination[] Netlify = [new("netlify", "")];
 
+    /// <summary>
+    /// #1096: a deploy set or cancelled on another thread while Windows is
+    /// being asked for the list. That answer may be from before it, so the next
+    /// one who asks is given a new one.
+    /// </summary>
+    [Fact]
+    public void AListReadWhileADeployChangesIsNotRemembered()
+    {
+        var scheduler = TaskScheduling.SchtasksForTests!;
+        int asked = 0;
+        try
+        {
+            TaskScheduling.SchtasksForTests = arguments =>
+            {
+                asked++;
+                var answer = scheduler(arguments);
+                if (asked == 1) TaskScheduling.ForgetTheList();
+                return answer;
+            };
+            TaskScheduling.All();
+            TaskScheduling.All();
+            Assert.Equal(2, asked);
+        }
+        finally { TaskScheduling.SchtasksForTests = scheduler; }
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

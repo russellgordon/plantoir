@@ -944,7 +944,11 @@ nonisolated enum ReferenceShelfStore {
             }
         }
         try step.takeInTree(from: stagingURL, at: placeURL)
-        try step.make()
+        do {
+            try step.make()
+        } catch JournaledStepError.couldNotRecordTheStep where step.theListHadNoRoom {
+            throw NoRoomToRecordTheStep()
+        }
         if shelfWillChange {
             ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
         }

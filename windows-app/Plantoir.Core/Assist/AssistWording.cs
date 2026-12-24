@@ -265,7 +265,7 @@ public static partial class AssistWording
     public static string ChangesAreSavedWhileTheCourseIsBuilt(string course, string section) =>
         $"Your changes to {course} Section {section} are saved. Plantoir is building the {course} website right now; press Preview once that has finished to see them.";
 
-    /// <summary>Appended to an outside deploy's success sentence when a preview of the course was being served ("if": leases name the course, not the section).</summary>
+    /// <summary>Appended to an outside deploy's success sentence when a preview of the course was being served ("if": a lease may name no section, and the preview may have ended meanwhile).</summary>
     public static string DeployClosedAnOpenPreview(string course, string section) =>
         $"If a preview of {course} Section {section} was open in Plantoir, deploying closed it — press Preview there to open it again.";
 
@@ -356,11 +356,11 @@ public static partial class AssistWording
         $"{count} of these are kept: a {assistant} session still open on {course} made them.";
 
     /// <summary>After a delete (or a single Delete Backup) that kept one backup an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackup(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+    public static string FinishTheClaudeSessionToDeleteItsBackup(string course, string assistant) =>
         $"Finish the {assistant} session working on {course} first. It made this backup, so it was kept.";
 
     /// <summary>After a delete that kept several backups an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackups(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+    public static string FinishTheClaudeSessionToDeleteItsBackups(string course, string assistant) =>
         $"Finish the {assistant} session working on {course} first. It made these backups, so they were kept.";
 
     // ---- A publish that stops part way (#436 item 2, mac #412) ------------
@@ -371,6 +371,28 @@ public static partial class AssistWording
     /// </summary>
     public static string PublishStoppedPartWay(string what, string problem) =>
         $"Only part of {what} was changed before this stopped: {problem}";
+
+    /// <summary>
+    /// What a change of several class pages that stopped part way is called in
+    /// <see cref="PublishStoppedPartWay"/> (#1031): the contract's
+    /// <c>partWay…</c> keys and their <c>ForAMeeting</c> twins.
+    /// </summary>
+    public static string PartWay(PartWayWhat what, ClassNoun noun)
+    {
+        string one = ClassPageSchemes.Say(noun, "class", "meeting");
+        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
+        return what switch
+        {
+            PartWayWhat.TheClassDates => $"the {one} dates",
+            PartWayWhat.TheClasses => $"the {several}",
+            PartWayWhat.TheClassesAndTheCopy => $"the {several} and the copy",
+            PartWayWhat.TheCopyOfTheClass => $"the copy of the {one}",
+            PartWayWhat.TheSectionsClassDates => $"the section's {one} dates",
+            PartWayWhat.TheClassesYouMadeRoomAmong => $"the {several} you made room among",
+            PartWayWhat.TheClassesYouAskedFor => $"the {several} you asked for",
+            _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
+        };
+    }
 
     /// <summary>The pointer to Restore Section — said only in Plantoir's OWN assistant window, which has the button.</summary>
     public static string RestoreSectionPutsItBack(string section) =>
@@ -399,6 +421,12 @@ public static partial class AssistWording
     /// </summary>
     public static string CourseIsBeingBuiltElsewhere(string course) =>
         $"{course} is being previewed or deployed somewhere else on this computer right now — by an assistant " +
+        "working from another app, another copy of Plantoir, or a scheduled deploy that is running. Both would build the same " +
+        "pages in the same place, so doing it here as well would spoil both. Try again once that has finished.";
+
+    /// <summary>The same for a preview, when the other program's lease names the section (#868, mac #835): only this section waits.</summary>
+    public static string SectionIsBeingBuiltElsewhere(string course, string section) =>
+        $"{course} Section {section} is being previewed or deployed somewhere else on this computer right now — by an assistant " +
         "working from another app, another copy of Plantoir, or a scheduled deploy that is running. Both would build the same " +
         "pages in the same place, so doing it here as well would spoil both. Try again once that has finished.";
 
@@ -1107,4 +1135,16 @@ public static partial class AssistWording
     /// <summary>No main window of this working folder could show the section.</summary>
     public static string OpenInObsidianFoundNoWindow(string course, string section) =>
         $"Open {course} Section {section} in Plantoir, then ask again. No window is showing it, so nothing was opened in Obsidian.";
+}
+
+/// <summary>The words naming classes that a change stopped part way is told by (#1031).</summary>
+public enum PartWayWhat
+{
+    TheClassDates,
+    TheClasses,
+    TheClassesAndTheCopy,
+    TheCopyOfTheClass,
+    TheSectionsClassDates,
+    TheClassesYouMadeRoomAmong,
+    TheClassesYouAskedFor,
 }

@@ -2816,6 +2816,10 @@ class WorkspaceModel {
         do {
             folderName = try CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
         } catch let problem as CourseRestorer.Problem {
+            if case .folderInTheWay(let courseCode, let folder) = problem {
+                sayAFolderIsInTheWay(problem.wordsForRestoreFromArchived, courseCode: courseCode, folder: folder)
+                return
+            }
             // Archived keeps the archive's own words (#785 night-1, review M1).
             restoreProblem = problem.wordsForRestoreFromArchived
             return
@@ -2920,6 +2924,7 @@ class WorkspaceModel {
                     keptAt: kept.keptAt, folders: kept.insideTheSection.count,
                     course: item.courseCode, section: there.section
                 )
+                sayWhatArchivedLeftOut(kept, section: there.section, courseCode: item.courseCode)
             } else {
                 return
             }
@@ -2987,6 +2992,33 @@ class WorkspaceModel {
         backupProblem = kept
         // After `backupProblem`, whose change lets go of the folders.
         setAsideFoldersShown = keptFolders(of: restored)
+    }
+
+    /// Says where the folders Archived leaves out went, when the section that
+    /// was replaced held one (#1162, ruling 217.2): in the backup alert, with
+    /// Show in Finder beside OK. Said before the folder is read again, which
+    /// adds to an alert that is showing and never replaces it.
+    private func sayWhatArchivedLeftOut(_ kept: CourseRestorer.LeftOutFoldersKept, section: Int, courseCode: String) {
+        guard let workspaceURL, let keptAt = kept.keptAt,
+              let sentence = OneSectionRestoreWording.fromArchivedLeftOutKept(
+                section: section, inside: kept.insideTheSection, keptAt: keptAt
+              ) else {
+            return
+        }
+        backupProblemTitle = OneSectionRestoreWording.fromArchivedTitle(section: section, course: courseCode)
+        backupProblem = sentence
+        // After `backupProblem`, whose change lets go of the folders.
+        setAsideFoldersShown = [workspaceURL.appendingPathComponent(keptAt)]
+    }
+
+    /// Says that a folder with the course's name stopped a restore from
+    /// Archived (#1162, ruling 217.3): in the backup alert, whose title is its
+    /// own, with Show in Finder beside OK.
+    private func sayAFolderIsInTheWay(_ sentence: String, courseCode: String, folder: URL) {
+        backupProblemTitle = RestoreWholeCourseWording.folderInTheWayTitle(course: courseCode)
+        backupProblem = sentence
+        // After `backupProblem`, whose change lets go of the folders.
+        setAsideFoldersShown = [folder]
     }
 
     /// The folders a restore kept files in, as the alert's Show in Finder
@@ -3430,12 +3462,19 @@ class WorkspaceModel {
     /// Silent when there is no course selected or it is busy: the menu item
     /// is disabled in both cases, and a Return key that did something
     /// half-way would be worse than one that does nothing.
+    ///
+    /// A course the Filter box hides has no row to hold the field, and the
+    /// menu still acts on it (ruling 213.10, #1164): the box is cleared, so
+    /// the row comes back with its field.
     func beginRenamingSelectedCourse() {
         guard let course = courseThatCanBeRenamed else {
             return
         }
         if renameIsUnavailableReason != nil {
             return
+        }
+        if !courseRowIsInTheList(course.code) {
+            filterText = ""
         }
         renamingCourseCode = course.code
     }
@@ -3951,7 +3990,7 @@ class WorkspaceModel {
                 message: OneSectionRestoreWording.message(section: section),
                 rows: OneSectionRestoreWording.rows(
                     course: item.courseCode, section: section,
-                    madeBy: item.maker.description(noun: noun), when: item.whenDescription
+                    madeBy: item.maker.description(noun: noun), when: item.whenDescription, noun: noun
                 ),
                 action: OneSectionRestoreWording.restoreSectionButton(section: section),
                 cancel: "Cancel",
@@ -4375,7 +4414,9 @@ class WorkspaceModel {
             case .folders:
                 return OneSectionRestoreWording.foldersChanged(section: sectionNumber, course: item.courseCode)
             case .classPages:
-                return OneSectionRestoreWording.namingChanged(section: sectionNumber, course: item.courseCode)
+                return OneSectionRestoreWording.namingChanged(
+                    section: sectionNumber, course: item.courseCode, noun: savedCourse.configuration.classNoun
+                )
             case nil:
                 // Unreachable: every other reason is asked above.
                 return OneSectionRestoreWording.notMadeForThisSection(section: sectionNumber)

@@ -34,6 +34,9 @@ public sealed class UndoHistory
         /// <summary>The course and section the entry's own words leave out ("ICS3U Section 1"); null when nobody named them.</summary>
         internal string? Where { get; init; }
 
+        /// <summary><see cref="Description"/> in the course's own noun (#1031); null where the two are the same words.</summary>
+        internal string? ForTheTeacher { get; init; }
+
         /// <summary>
         /// The entry for a place that has not named the section, such as the
         /// list of recent changes (the mac's <c>AssistChange.description</c>);
@@ -72,15 +75,28 @@ public sealed class UndoHistory
         NoDeployReads,
     }
 
+    /// <summary>
+    /// Held for each look at, or change of, <see cref="_entries"/>, never while
+    /// a file is read or written (#1096): a question reads the list while a
+    /// change is under way. What is still being recorded (<see cref="_open"/>
+    /// and its words) is one change's alone; plantoir-mcp carries out one
+    /// change at a time.
+    /// </summary>
+    private readonly object _listGate = new();
     private readonly List<Entry> _entries = new();
     private Dictionary<string, FileState>? _open;
     private string _description = "";
     private string? _where;
+    private string? _forTheTeacher;
 
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
 
-    public IReadOnlyList<Entry> Entries => _entries;
+    /// <summary>The list as it stands now, oldest first: a copy, which a change made meanwhile does not alter.</summary>
+    public IReadOnlyList<Entry> Entries
+    {
+        get { lock (_listGate) return _entries.ToArray(); }
+    }
 
     /// <summary>
     /// Start recording an operation. Nested calls are ignored — the outermost
@@ -97,6 +113,7 @@ public sealed class UndoHistory
         _open = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
         _description = description;
         _where = null;
+        _forTheTeacher = null;
         return true;
     }
 
@@ -143,10 +160,12 @@ public sealed class UndoHistory
         /// classes it wrote). A nested scope names nothing: the outermost
         /// call's name stands.
         /// </summary>
-        internal void Describe(string description)
+        /// <param name="forTheTeacher">The same in the course's own noun (#1031), or null when it is the same words.</param>
+        internal void Describe(string description, string? forTheTeacher = null)
         {
             if (_settled || !_owns) return;
             _history!._description = description;
+            _history!._forTheTeacher = forTheTeacher;
         }
 
         /// <summary>Say which course and section the entry is about, for the list of recent changes only.</summary>
@@ -217,8 +236,12 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            _entries.Add(new Entry(_description, DateTime.Now, touched) { Where = _where });
-            while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+            var entry = new Entry(_description, DateTime.Now, touched) { Where = _where, ForTheTeacher = _forTheTeacher };
+            lock (_listGate)
+            {
+                _entries.Add(entry);
+                while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+            }
         }
         _open = null;
     }
@@ -241,9 +264,12 @@ public sealed class UndoHistory
             if (later.Contains(path)) second[path] = state;
             else first[path] = state;
         }
-        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where });
-        if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
-        while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+        lock (_listGate)
+        {
+            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, ForTheTeacher = _forTheTeacher });
+            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
+            while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
+        }
         _open = null;
     }
 
@@ -252,7 +278,10 @@ public sealed class UndoHistory
     /// (<c>undoFiles</c>): <see cref="End"/> drops a file whose BEFORE equals
     /// its AFTER, and one row is exactly that file.
     /// </summary>
-    internal void Remember(Entry entry) => _entries.Add(entry);
+    internal void Remember(Entry entry)
+    {
+        lock (_listGate) _entries.Add(entry);
+    }
 
     /// <summary>Abandon recording, for an operation that threw partway.</summary>
     public void Abandon() => _open = null;
@@ -268,11 +297,11 @@ public sealed class UndoHistory
     /// </summary>
     public UndoResult Undo()
     {
-        if (_entries.Count == 0)
+        if (Entries is not { Count: > 0 } entries)
             return new UndoResult(false, "This conversation hasn’t changed anything yet.",
                 Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
 
-        var entry = _entries[^1];
+        var entry = entries[^1];
         var restored = new List<string>();
         var alreadyBack = new List<string>();
         var skipped = new List<string>();
@@ -302,9 +331,13 @@ public sealed class UndoHistory
             }
             try
             {
-                if (state.Before is null) File.Delete(path);
-                else if (state.BeforeBytes is { } bytes) File.WriteAllBytes(path, bytes);
-                else File.WriteAllText(path, state.Before);
+                // Asked again for a moment (#1096): a question may be reading the page.
+                Models.HeldFiles.WhileHeld(() =>
+                {
+                    if (state.Before is null) File.Delete(path);
+                    else if (state.BeforeBytes is { } bytes) File.WriteAllBytes(path, bytes);
+                    else File.WriteAllText(path, state.Before);
+                }, path);
                 restored.Add(path);
             }
             // A write that fails is left alone, as the mac's is: the file
@@ -317,7 +350,10 @@ public sealed class UndoHistory
         // after sorting out whatever is holding the other files — and the
         // files an earlier press put back no longer count against it (#564).
         bool cameOff = skipped.Count == 0;
-        if (cameOff) _entries.RemoveAt(_entries.Count - 1);
+        if (cameOff)
+        {
+            lock (_listGate) _entries.Remove(entry);
+        }
 
         // Succeeded is the mac's `!restored.isEmpty || entryCameOff`: something
         // was written back, or the change is off the list (every file back).
@@ -325,6 +361,7 @@ public sealed class UndoHistory
         {
             LeftApart = leftApart,
             TheNewWebsiteIsOnline = theNewWebsiteIsOnline,
+            DescriptionForTheTeacher = entry.ForTheTeacher ?? entry.Description,
         };
     }
 
@@ -433,6 +470,9 @@ public sealed record UndoResult(
 
     /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
     public bool TheNewWebsiteIsOnline { get; init; }
+
+    /// <summary><see cref="Description"/> as the teacher reads it, in the course's own noun (#1031).</summary>
+    public string DescriptionForTheTeacher { get; init; } = Description;
 
     /// <summary>
     /// Every file back → undid (even when this press wrote nothing, its files

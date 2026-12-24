@@ -340,6 +340,80 @@ public sealed class RollOverLastStepTests : IDisposable
         Assert.False(File.Exists(Netlify) || File.Exists(Fragment), done.Summary);
     }
 
+    public static TheoryData<int> PagesLockedOrReadOnlyHere()
+    {
+        var rows = new TheoryData<int>();
+        JsonArray cases = Sheet["whenItCannotFinish"]!["aPageLockedOrReadOnly"]!["cases"]!.AsArray();
+        for (int index = 0; index < cases.Count; index++)
+        {
+            if (cases[index]!["platform"]!.ToString() == "windows") rows.Add(index);
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// Every Windows case of <c>aPageLockedOrReadOnly</c> (ruling 216), on a
+    /// real read-only page: the sheet says so and how to put it right, in the
+    /// one sentence, and never that another program may be using it; with the
+    /// checkbox cleared, the same call goes through. MUST FAIL with the cause
+    /// not told.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PagesLockedOrReadOnlyHere))]
+    public void AReadOnlyPageSaysSoAndHowToPutItRight(int index)
+    {
+        JsonNode rule = Sheet["whenItCannotFinish"]!["aPageLockedOrReadOnly"]!;
+        JsonNode contractCase = rule["cases"]![index]!;
+        Assert.Equal("readOnlyAttribute", contractCase["page"]!.ToString());
+        string cause = contractCase["cause"]!.ToString();
+        Lay(Netlify, LastYear);
+        var before = Everything();
+        AssistToolAnswer said;
+        File.SetAttributes(Day2, File.GetAttributes(Day2) | FileAttributes.ReadOnly);
+        try { said = RollOver("new", planning: false); }
+        finally { File.SetAttributes(Day2, File.GetAttributes(Day2) & ~FileAttributes.ReadOnly); }
+
+        var stop = new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Unit 1, Day 2", RollOverLastStep.PageProblem.ReadOnly);
+        Assert.Equal(stop, said.RollOverStoppedAt);
+        Assert.Equal(cause, RollOverLastStep.ToJson(stop)["cause"]!.ToString());
+        Assert.Equal(stop, RollOverLastStep.StopFromJson(JsonNode.Parse(RollOverLastStep.ToJson(stop).ToJsonString())));
+        string sentence = Sentence(rule["sentences"]![cause]!["windows"]!.ToString()).Replace("{page}", "Unit 1, Day 2");
+        Assert.Equal(sentence, Assert.Single(RollOverLastStep.Paragraphs(stop, ClassNoun.Class)));
+        Assert.Equal(before, Everything());
+
+        AssistToolAnswer done = RollOver("new", planning: false);
+        Assert.Null(done.RollOverStoppedAt);
+        Assert.False(File.Exists(Netlify), done.Summary);
+    }
+
+    /// <summary>
+    /// A page another program holds keeps the words about another program,
+    /// even when it is read-only too. MUST FAIL with the attribute alone
+    /// deciding.
+    /// </summary>
+    [Fact]
+    public void APageInUseIsNeverCalledReadOnly()
+    {
+        var pages = new[] { new PlannedDate("Unit 1, Day 2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md", "created", null, new DateOnly(2026, 9, 8), 0) };
+        var inUse = new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Unit 1, Day 2");
+        File.SetAttributes(Day2, File.GetAttributes(Day2) | FileAttributes.ReadOnly);
+        try
+        {
+            var refusal = new UndoRefusal(UndoRefusalKind.FileIsInUse, pages[0].RelativePath) { SharingViolation = true };
+            Assert.Equal(inUse, RollOverLastStep.WhatStopped(new UndoStepRefusedException(refusal, "in use"), 1, pages, Folder));
+            Assert.Equal(inUse, RollOverLastStep.WhatStopped(new FileHeldOpenException(Day2, new IOException("in use")), 1, pages, Folder));
+        }
+        finally { File.SetAttributes(Day2, File.GetAttributes(Day2) & ~FileAttributes.ReadOnly); }
+        // Refused for another reason, with the page not read-only: not told.
+        var refused = new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, pages[0].RelativePath), "refused");
+        Assert.Equal(inUse, RollOverLastStep.WhatStopped(refused, 1, pages, Folder));
+        Assert.Equal(new[]
+        {
+            Sentence("rollOverStoppedAtAPage").Replace("{page}", "Unit 1, Day 2") + " " + Sentence("rollOverMayBeUsingIt"),
+            Sentence("rollOverWaitAndTryAgain"),
+        }, RollOverLastStep.Paragraphs(inUse, ClassNoun.Class));
+    }
+
     /// <summary>
     /// A record no other program may even read is met by the copy of the
     /// course, saved before anything is written: the same sheet.
@@ -502,7 +576,7 @@ public sealed class RollOverLastStepTests : IDisposable
     {
         const string concept = "courses/ICS3U/Concepts/Variables.md";
         var pages = new[] { new PlannedDate("Variables", concept, "created", null, new DateOnly(2026, 9, 8), 0) };
-        RollOverLastStep.Stop? WhatStopped(Exception error) => RollOverLastStep.WhatStopped(error, 1, pages);
+        RollOverLastStep.Stop? WhatStopped(Exception error) => RollOverLastStep.WhatStopped(error, 1, pages, Folder);
         RollOverLastStep.Record? Of(Exception error) => WhatStopped(error)?.At;
         // A page a class brings is named too; one the rollover leaves alone, and a full disk, are not.
         var variables = new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Variables");
@@ -589,5 +663,9 @@ public sealed class RollOverLastStepTests : IDisposable
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "another")));
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one", "another card")));
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one") with { IsPlan = false }));
+        // Publish and Hide's table (#1068), read by its own Equals.
+        var one = read with { PlanTable = new PlanTable("one page", [], []) };
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(one, read with { PlanTable = new PlanTable("one page", [], []) }));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(one, read with { PlanTable = new PlanTable("two pages", [], []) }));
     }
 }

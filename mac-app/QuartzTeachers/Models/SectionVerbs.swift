@@ -105,12 +105,16 @@ final class SectionVerbs {
     ///
     /// `counts` is what the line says besides how it ended — "3 pages
     /// ticked" — and never a page's title.
+    ///
+    /// `isTryingAgain` is Try Again after a change that was put back, with
+    /// the plan the teacher already read (#1068): it uses that attempt's copy.
     func perform(
         _ call: AssistToolCall,
         item: SubjectMenuRules.Item,
         courseCode: String,
         sectionNumber: Int,
-        counts: String = ""
+        counts: String = "",
+        isTryingAgain: Bool = false
     ) async -> AssistToolOutcome {
         running = item
         SectionMenuActivity.begin(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
@@ -119,7 +123,9 @@ final class SectionVerbs {
         let writesBefore: Int = toolRunner.writesWithNoNewUndoEntry
         toolRunner.menuMakingTheChange = SubjectMenuLayout.menu(containing: item) ?? .section
         toolRunner.menuSelectedCourseCode = courseCode
+        toolRunner.isTryingAgain = isTryingAgain
         let outcome: AssistToolOutcome = await toolRunner.run(call: call)
+        toolRunner.isTryingAgain = false
         toolRunner.menuMakingTheChange = .section
         toolRunner.menuSelectedCourseCode = nil
         let changesAfter: Int = toolRunner.changeCount

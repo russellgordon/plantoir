@@ -973,7 +973,9 @@ final class UndoActionStepsTests: XCTestCase {
         }
         let depth: Int = made.runner.changeCount
         let said: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: ["date": "2026-09-14"], on: made.runner)
-        XCTAssertTrue(said.detail.hasPrefix("Nothing was changed: "), said.detail)
+        XCTAssertEqual(
+            said.detail, "Unit 1, Day 3 was not published. Nothing was changed. Could not be saved: Notes."
+        )
         XCTAssertNil(
             ClassesDatedLater.KeptRecord.read(courseDirectory: made.course.directoryURL, section: 1),
             "a refused publish kept the class"
@@ -1068,11 +1070,12 @@ final class UndoActionStepsTests: XCTestCase {
             sectionNumber: 1, workspaceURL: full.made.root, shownComingWith: []
         )
         UndoKillPoints.stagingWriteFailsAt = nil
-        guard case .refused(let fullSentence) = fullResult else {
-            return XCTFail("the press on a full disk was not refused: \(fullResult)")
+        guard case .saveStopped(let stopped) = fullResult else {
+            return XCTFail("the press on a full disk was not stopped: \(fullResult)")
         }
-        XCTAssertTrue(fullSentence.hasPrefix("Nothing was changed: "), fullSentence)
-        XCTAssertNotEqual(fullSentence, AssistToolRefusal.unreadablePage("ICS3U").message)
+        XCTAssertEqual(stopped.title, "The pages you ticked were not published.")
+        XCTAssertNotNil(stopped.row?.value)
+        XCTAssertEqual(stopped.howToPutItRight, SaveThatStopped.Wording.diskIsFull)
     }
 
     /// Yes to today's class, when the front page went in and could not be
@@ -1403,7 +1406,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// step was refused) says so, `publishStoppedPartWay`, naming where the
     /// page's earlier content is kept, never "Nothing was changed" (the
     /// second review of U3a, MEDIUM a). MUST FAIL without the part-way case
-    /// in `LinksChecklistPublisher.sentence(forRefused:)`.
+    /// in `LinksChecklistPublisher.refusal(for:)`.
     func testAChecklistPressLeftPartWaySaysOnlyPartWasChanged() throws {
         let pressed = try checklistToPress()
         let course: Course = pressed.made.course
@@ -1418,9 +1421,12 @@ final class UndoActionStepsTests: XCTestCase {
             .fileIsInUse(path: "courses/ICS3U/section1/All Classes/Unit 2, Day 6.md"),
             fileName: "Unit 2, Day 6.md", keptOriginals: [kept]
         )
-        let said: String = LinksChecklistPublisher.sentence(
-            forRefused: error, of: step, graph: graph, offer: pressed.offer, in: course
+        let answered: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
+            for: error, of: step, graph: graph, offer: pressed.offer, in: course
         )
+        guard case .refused(let said) = answered else {
+            return XCTFail("a press left part way was said as nothing changed: \(answered)")
+        }
         XCTAssertEqual(
             said, AssistWording.publishStoppedPartWay(what: "the pages you ticked", problem: error.localizedDescription)
         )
@@ -1447,22 +1453,24 @@ final class UndoActionStepsTests: XCTestCase {
         let classURL: URL = AssistFixture.pageURL(of: "Unit 2, Day 5", in: course)
         let folderURL: URL = classURL.deletingLastPathComponent().appendingPathComponent("A folder.md", isDirectory: true)
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        let atAFolder: String = LinksChecklistPublisher.sentence(
-            forRefused: JournaledStepError.refused(.cannotTellNow(path: folderURL.path), fileName: "A folder.md"),
+        let atAFolder: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
+            for: JournaledStepError.refused(.cannotTellNow(path: folderURL.path), fileName: "A folder.md"),
             of: step, graph: graph, offer: pressed.offer, in: course
         )
-        XCTAssertTrue(atAFolder.hasPrefix("Nothing was changed: "), atAFolder)
-        XCTAssertNotEqual(atAFolder, unreadableSentence)
+        guard case .saveStopped(let stopped) = atAFolder else {
+            return XCTFail("a folder was said as a page that cannot be read: \(atAFolder)")
+        }
+        XCTAssertEqual(stopped.row?.value, "A folder")
 
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: classURL.path)
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: classURL.path)
         }
-        let atAnUnreadableFile: String = LinksChecklistPublisher.sentence(
-            forRefused: JournaledStepError.refused(.cannotTellNow(path: classURL.path), fileName: "Unit 2, Day 5.md"),
+        let atAnUnreadableFile: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
+            for: JournaledStepError.refused(.cannotTellNow(path: classURL.path), fileName: "Unit 2, Day 5.md"),
             of: step, graph: graph, offer: pressed.offer, in: course
         )
-        XCTAssertEqual(atAnUnreadableFile, unreadableSentence)
+        XCTAssertEqual(atAnUnreadableFile, .refused(unreadableSentence))
     }
 
     /// The fixture's course settings list their keys in sorted order, so

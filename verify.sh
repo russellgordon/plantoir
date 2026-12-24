@@ -3321,6 +3321,8 @@ restore_hit_fixture() {
   [[ -n "${HIT_CONFIG_BACKUP:-}" && -f "$HIT_CONFIG_BACKUP" ]] || return 0
   rm -f "$HIT_COURSE/How I Teach.md" "$HIT_COURSE/section1/HOW I TEACH.md" "$HIT_COURSE/How I Teach 1.md"
   rm -f "$HIT_COURSE/section1/index (kept by Undo).md" "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"
+  rm -rf "$HIT_COURSE/Plantoir Verify (kept by Undo)" "$HIT_COURSE/section1/Plantoir Verify (kept by Undo) 2" \
+         "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo)"
   rm -f "$HIT_COURSE/Plain Long Page.md"
   rm -f "$HIT_COURSE/Discussions/Marker Fixture Long.md" "$HIT_COURSE/Discussions/Marker Fixture Word.md"
   # Only a Discussions/Tasks this run made: it carries the marker file.
@@ -3401,12 +3403,21 @@ printf 'A look-alike page: plantoir-hit-sentinel-lookalike-7f3a.\n' > "$HIT_COUR
 # and one inside a shared folder, looked for by their words with the same check.
 printf 'Half-typed: plantoir-kept-sentinel-section-7f3a.\n' > "$HIT_COURSE/section1/index (kept by Undo).md"
 printf 'Half-typed: plantoir-kept-sentinel-folder-7f3a.\n' > "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"
+# Ruling 218.1: three FOLDERS kept by Undo, at the top of the course (listed in
+# its settings), at the top of the section and inside a shared folder, each with
+# an ordinary page in it.
+for kept_folder in "Plantoir Verify (kept by Undo)" "section1/Plantoir Verify (kept by Undo) 2" \
+                   "Discussions/Plantoir Verify (kept by Undo)"; do
+  mkdir -p "$HIT_COURSE/$kept_folder"
+  printf 'An old page: plantoir-kept-sentinel-inside-7f3a.\n' > "$HIT_COURSE/$kept_folder/Plantoir Verify Old Page.md"
+done
 python3 - "$HIT_COURSE/course_config.json" <<'PY'
 import json, sys
 path = sys.argv[1]
 config = json.load(open(path, encoding="utf-8"))
 config.setdefault("shared_files", []).append("How I Teach.md")
 config.setdefault("per_section_files", []).append("HOW I TEACH.md")
+config.setdefault("shared_folders", []).append("Plantoir Verify (kept by Undo)")
 json.dump(config, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 PY
 
@@ -4999,7 +5010,8 @@ fi
 HIT_OK="true"
 if [[ -d "$SITE_PUBLIC" ]]; then
   for sentinel in plantoir-hit-sentinel-course-7f3a plantoir-hit-sentinel-section-7f3a \
-                  plantoir-kept-sentinel-section-7f3a plantoir-kept-sentinel-folder-7f3a; do
+                  plantoir-kept-sentinel-section-7f3a plantoir-kept-sentinel-folder-7f3a \
+                  plantoir-kept-sentinel-inside-7f3a; do
     if grep -rIliq -- "$sentinel" "$SITE_PUBLIC"; then
       fail "A How I Teach page or a copy kept by Undo reached the built site: '$sentinel' is in $(grep -rIli -- "$sentinel" "$SITE_PUBLIC" | head -3 | tr '\n' ' ')"
       HIT_OK="false"
@@ -5018,20 +5030,25 @@ import json, sys
 config = json.load(open(sys.argv[1], encoding="utf-8"))
 listed = [n for n in config.get("shared_files", []) + config.get("per_section_files", [])
           if n.lower() in ("how i teach.md",)]
+listed += [n for n in config.get("shared_folders", []) + config.get("per_section_folders", [])
+           + config.get("expandable", []) if n.startswith("Plantoir Verify (kept by Undo)")]
 sys.exit(1 if listed else 0)
 PY
 then :; else
-  fail "The course's settings still list a How I Teach page after a build — preflight did not drop it"
+  fail "The course's settings still list a How I Teach page, or a folder kept by Undo, after a build — preflight did not drop it"
   HIT_OK="false"
 fi
 for planted in "$HIT_COURSE/How I Teach.md" "$HIT_COURSE/section1/HOW I TEACH.md" \
-               "$HIT_COURSE/section1/index (kept by Undo).md" "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"; do
+               "$HIT_COURSE/section1/index (kept by Undo).md" "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md" \
+               "$HIT_COURSE/Plantoir Verify (kept by Undo)/Plantoir Verify Old Page.md" \
+               "$HIT_COURSE/section1/Plantoir Verify (kept by Undo) 2/Plantoir Verify Old Page.md" \
+               "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo)/Plantoir Verify Old Page.md"; do
   if [[ ! -f "$planted" ]]; then
     fail "The build removed the teacher's own $planted — only the site's copy may ever be removed"
     HIT_OK="false"
   fi
 done
-[[ "$HIT_OK" == "true" ]] && pass "No How I Teach page and no copy kept by Undo reaches the built site, the look-alike does, and the teacher's own pages are untouched (#209, #1068)"
+[[ "$HIT_OK" == "true" ]] && pass "No How I Teach page and no page or folder kept by Undo reaches the built site, the look-alike does, and the teacher's own pages are untouched (#209, #1068)"
 
 # ---- 6h, continued: an overall expectation's backlinks (#505) ----
 # The two pages planted above, read from the built pages. The "When did we do
@@ -6360,7 +6377,7 @@ claims = [
      and p["slug"] in (public / "tags" / "unit-2.html").read_text(encoding="utf-8")),
     ("![[cell-diagram.png]]", "pictures and PDFs from Media",
      lambda a, p: len(re.findall(r'<img src="\./Media/cell-diagram\.png"', a)) == 3 and 'width="300"' in a
-     and 'alt="A plant cell with the nucleus labelled"' in a and '<iframe src="./Media/Unit-2-Review.pdf" class="pdf">' in a
+     and 'alt="A plant cell with the nucleus labelled"' in a and '<iframe src="./Media/Unit-2-Review.pdf" class="pdf" title="Unit 2 Review.pdf">' in a
      and 'href="./Media/Unit-2-Review.pdf"' in a and has_file("Media/cell-diagram.png") and has_file("Media/Unit-2-Review.pdf")),
     ("https://www.youtube.com/watch?v=WUvTyaaNkzM&t=30", "YouTube and Vimeo players from the picture form, privately addressed and titled, a pasted Vimeo player left as written, and no GeoGebra or PhET iframe (#578, #674, #692)",
      lambda a, p: 'src="https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=30" title="Slope in two minutes" loading="lazy"' in a

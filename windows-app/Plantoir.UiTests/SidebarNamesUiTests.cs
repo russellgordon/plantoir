@@ -72,14 +72,14 @@ public class SidebarNamesUiTests
 
         NoneUnnamed("the sidebar");
         Assert.Equal("Add a course or club", app.Find("addCourseButton", "the sidebar's Add button").Name);
-        Assert.Equal("Remove the selected course or section", app.Find("removeSelectedButton", "the sidebar's Remove button").Name);
+        Assert.Equal("Remove the selected course, section, or group", app.Find("removeSelectedButton", "the sidebar's Remove button").Name);
 
         app.SelectCourse(CourseFixtures.Renamed);
         NoneUnnamed("Course Settings");
 
         app.SelectSection(CourseFixtures.Renamed, 1);
         NoneUnnamed("a section");
-        Assert.Equal("Go back a page", app.Find("previewBackButton", "the toolbar's back button").Name);
+        Assert.Equal("Back", app.Find("previewBackButton", "the toolbar's back button").Name);
     }
 
     /// <summary>

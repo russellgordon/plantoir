@@ -152,6 +152,12 @@ final class RefusedForAnotherChangeTests: XCTestCase {
                 section: 0, course: "{CODE}", noun: .class, listIsBusy: false
             ).replacingOccurrences(of: "Section 0", with: "Section {N}")
                 .replacingOccurrences(of: "new classes ", with: "new {nouns} "),
+            "publishPages": RefusedForAnotherChange.publishPages(what: "{what}", course: "{CODE}", listIsBusy: false),
+            "hidePages": RefusedForAnotherChange.hidePages(what: "{what}", course: "{CODE}", listIsBusy: false),
+            "duplicatePage": RefusedForAnotherChange.duplicatePage(course: "{CODE}", listIsBusy: false),
+            "getReadyForTheStartOfTheYear": RefusedForAnotherChange.getReadyForTheStartOfTheYear(
+                section: 0, course: "{CODE}", listIsBusy: false
+            ).replacingOccurrences(of: "Section 0", with: "Section {N}"),
             "replaceReferenceCourse": RefusedForAnotherChange.replaceReferenceCourse(course: "{CODE}", listIsBusy: false),
             "endingForTheCourse": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: false),
             "endingWhenTheListIsBusy": RefusedForAnotherChange.ending(course: "{CODE}", listIsBusy: true),
@@ -364,7 +370,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     func testCopyAPageSaysItsSentence() {
         let skip: CopySkip = CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true)
         XCTAssertEqual(
-            CopyPageSheet.plainSentence(for: skip),
+            CopyPageSheet.plainSentence(for: skip, noun: .class),
             RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true))
         )
     }
@@ -676,6 +682,27 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
     }
 
+    /// Add Class… (#1068): its own sentence, with the wait, and nothing made.
+    func testAddingAClassSaysItsSentence() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: .local)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", date: "2026-09-08", body: "Body.", in: made.course)
+        try DuplicateAsNextClassTests.rememberTimetable(["2026-09-08", "2026-09-10"], in: made.course)
+        let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+        let namesBefore: [String] = try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted()
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        let outcome: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+
+        XCTAssertEqual(
+            outcome.summary,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: true))
+        )
+        XCTAssertNil(outcome.saveStopped)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
+    }
+
     /// A club says its own word.
     func testTheReDateAndMakeRoomSentencesSayTheCoursesWord() {
         XCTAssertEqual(
@@ -697,7 +724,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
             CopySkip(name: "Unit 1, Day 3", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
         ]
-        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), [
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: true),
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true),
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 3", course: "ICS3U", listIsBusy: true),
@@ -713,11 +740,121 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             CopySkip(name: "Unit 1, Day 2", reason: .aPageOfThatNameIsAlreadyHere),
             CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: false),
         ]
-        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), [
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: false),
             RefusedForAnotherChange.waitAMoment,
             CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Unit 1, Day 2"),
         ])
+    }
+
+    // MARK: - Tests: ruling 220.2, the sheets with Try Again (#1068)
+
+    /// Publish, Hide and Duplicate with the list held: each its own sentence,
+    /// naming no course, with Try Again, which goes in once the other change
+    /// has finished. MUST FAIL with "Nothing was changed." said.
+    func testPublishHideAndDuplicateSayTheirSentences() async throws {
+        let ending: String = "because another change is still being made."
+        let changes: [(call: AssistToolCall, expected: String, hidesFirst: Bool)] = [
+            (SectionVerbs.publishPages(course: "ICS3U", section: 1, names: [
+                "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2",
+             ], planning: false), "The pages you ticked could not be published " + ending, true),
+            (SectionVerbs.publishPages(course: "ICS3U", section: 1, names: [
+                "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2", "section1/All Classes/Unit 1, Day 3",
+             ], planning: false), "Unit 1 could not be published " + ending, true),
+            (SectionVerbs.hidePages(course: "ICS3U", section: 1, names: [
+                "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2",
+             ], planning: false), "The pages you ticked could not be hidden " + ending, false),
+            (SectionVerbs.duplicateAsNextClass(
+                course: "ICS3U", section: 1, sourcePath: "section1/All Classes/Unit 1, Day 1.md", planning: false
+             ), "The page could not be duplicated " + ending, true),
+        ]
+        for change in changes {
+            let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
+            try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+            let days: [String] = ["2026-09-08", "2026-09-10", "2026-09-14"]
+            for number in 1...3 {
+                try AssistFixture.write(
+                    page: "Unit 1, Day \(number)", publish: change.hidesFirst ? "false" : "true",
+                    date: days[number - 1], body: "Body.", in: made.course
+                )
+            }
+            try DuplicateAsNextClassTests.rememberTimetable(days + ["2026-09-16"], in: made.course)
+            let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+            let before: [String: Data] = try contents(of: classes)
+
+            let descriptor: Int32 = try holdTheListsLock()
+            let outcome: AssistToolOutcome = await made.runner.run(call: change.call)
+            close(descriptor)
+
+            XCTAssertEqual(outcome.saveStopped?.title, change.expected, outcome.summary)
+            XCTAssertEqual(outcome.saveStopped?.isForAnotherChange, true, change.expected)
+            XCTAssertEqual(outcome.summary, RefusedForAnotherChange.said(change.expected))
+            XCTAssertEqual(try contents(of: classes), before, change.expected)
+
+            let again: AssistToolOutcome = await made.runner.run(call: change.call)
+            XCTAssertNil(again.saveStopped, again.summary)
+            XCTAssertNotEqual(try contents(of: classes), before, change.expected)
+        }
+    }
+
+    /// The links checklist and Get Ready for the Start of the Year, the same.
+    func testTheLinksChecklistAndGetReadySayTheirSentences() async throws {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
+        let checklist: AssistFixture.Made = try AssistFixture.makeRunner()
+        _ = try LinksChecklistTests.layOut(testCase, made: checklist)
+        let sheet: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: checklist.course, sectionNumber: 1, workspaceURL: checklist.root,
+            offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
+            answered: nil, occasion: .fromTheBand
+        )
+        sheet.ticked = ["Concepts/Glossary"]
+        let held: Int32 = try holdTheListsLock()
+        await sheet.publish()
+        close(held)
+        guard case .saveStopped(let notPublished) = sheet.stage else {
+            return XCTFail("not stopped: \(sheet.stage)")
+        }
+        XCTAssertEqual(
+            notPublished.asSentences,
+            RefusedForAnotherChange.said("The pages you ticked could not be published because another change is still being made.")
+        )
+        await sheet.publish()
+        guard case .done = sheet.stage else {
+            return XCTFail("Try Again did not publish: \(sheet.stage)")
+        }
+
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
+        )
+        model.load()
+        let heldAgain: Int32 = try holdTheListsLock()
+        await model.goAhead()
+        close(heldAgain)
+        guard case .saveStopped(let notReady, _) = model.stage else {
+            return XCTFail("not stopped: \(model.stage)")
+        }
+        XCTAssertEqual(
+            notReady.asSentences,
+            RefusedForAnotherChange.said(
+                "ICS3U Section 1 could not be made ready for the start of the year because another change is still being made."
+            )
+        )
+        await model.tryAgain()
+        guard case .done = model.stage else {
+            return XCTFail("Try Again did not make it ready: \(model.stage)")
+        }
+    }
+
+    /// Every file in `folder`, by name.
+    private func contents(of folder: URL) throws -> [String: Data] {
+        var held: [String: Data] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            held[name] = try Data(contentsOf: folder.appendingPathComponent(name))
+        }
+        return held
     }
 
     /// The Unit word's "Rename…" (Round 23 number 4): greyed while the

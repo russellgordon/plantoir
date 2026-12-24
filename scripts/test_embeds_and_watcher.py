@@ -11,6 +11,10 @@ v4.5.0, on every build, so a section made by a released version gets them too:
   sound file and a PDF, for a screen reader;
 - #1140 `![words|400](Media/picture.png)` draws the picture 400 px wide, as
   `![[picture.png|400]]` does (`patch_picture_embed_size`, the same file);
+- #1174 `![words](Media/handout.pdf)` and `![words](Media/market.mp3)` are the
+  frame and the player the double bracket form gives
+  (`patch_pdf_and_sound_as_pictures`, the same file), and a build that cannot
+  make that change stops;
 - #940 a picture in a folder whose name ends in v is not a YouTube video
   (`patch_youtube_addresses`, plugins/transformers/ofm.ts), and every video in
   a ready-made course has words in its brackets, which are its player's title;
@@ -29,10 +33,12 @@ Run with:
 """
 import contextlib
 import io
+import itertools
 import json
 import re
 import shutil
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -224,6 +230,72 @@ class PictureEmbedSizeTests(OneFilePatch):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_picture_embed_size, STOCK_OFM)
 
 
+class PdfAndSoundAsPicturesTests(OneFilePatch):
+
+    # #1174, ruling 220.9. What the site makes of each way of typing it, and
+    # that a picture is the same to the byte, is in
+    # scripts/check_video_rules_against_the_site.py.
+
+    def test_each_is_the_tag_the_double_bracket_form_gives(self):
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        text, _, _ = self.patched(build_site.patch_pdf_and_sound_as_pictures, text)
+        for tag, name in (("iframe", "title"), ("audio", "aria-label")):
+            written = re.findall(rf'<{tag} src="\$\{{(?:url|address)\}}"[^`]*</{tag}>', text)
+            self.assertEqual(len(written), 2, tag)
+            bracket = written[0].replace("${url}", "").replace("plantoirVideoLabel(alias, fp, anchor)", "label")
+            self.assertEqual(written[1].replace("${address}", ""), bracket)
+            self.assertIn(name + '="${label}"', bracket)
+
+    def test_the_sound_endings_are_quartzs_own_less_its_video_ones(self):
+        text, _, _ = self.patched(build_site.patch_pdf_and_sound_as_pictures, STOCK_OFM)
+        listed = re.search(r'\[("\.mp3".*?)\]\.includes\(ext\)', STOCK_OFM).group(1)
+        videos = re.search(r"\(mp4\|(.+?)\)", STOCK_OFM).group(0).strip("()").split("|")
+        sounds = []
+        for ending in re.findall(r'"\.(\w+)"', listed):
+            if ending not in videos:
+                sounds.append(ending)
+        self.assertIn(r"/\.(?:" + "|".join(sounds) + r")$/i.test(plantoirFile)", text)
+
+    def test_the_order_of_the_three_changes_does_not_matter(self):
+        changes = (build_site.patch_video_embed_size, build_site.patch_picture_embed_size,
+                   build_site.patch_pdf_and_sound_as_pictures)
+        results = set()
+        for order in itertools.permutations(changes):
+            text = STOCK_OFM
+            for change in order:
+                text, answer, said = self.patched(change, text)
+                self.assertTrue(answer, said)
+            results.add(text)
+        self.assertEqual(len(results), 1)
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_pdf_and_sound_as_pictures, STOCK_OFM)
+
+    def test_a_build_that_cannot_make_the_change_stops(self):
+        # The build's own lines, run on a Quartz file of another shape, on one
+        # only the video's change fits, and on one that fits both.
+        source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
+        start = source.index("    videos_changed = patch_video_embed_size(")
+        end = source.index("        sys.exit(1)\n", start) + len("        sys.exit(1)\n")
+        lines = textwrap.dedent(source[start:end])
+        ofm = self.folder / "quartz" / "plugins" / "transformers" / "ofm.ts"
+        ofm.parent.mkdir(parents=True)
+        without_the_picture_step = STOCK_OFM.replace("index != undefined && videoExtensionRegex", "videoExtensionRegex")
+        self.assertNotEqual(without_the_picture_step, STOCK_OFM)
+        for text, stops in (("/* another shape */\n", True), (without_the_picture_step, True), (STOCK_OFM, False)):
+            ofm.write_text(text, encoding="utf-8")
+            stopped = False
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                try:
+                    exec(lines, dict(vars(build_site), output_dir=self.folder))
+                except SystemExit as stop:
+                    stopped = True
+                    self.assertEqual(stop.code, 1)
+            self.assertEqual(stopped, stops, text[:60])
+            self.assertEqual("is not the shape this build knows" in printed.getvalue(), stops)
+
+
 class YouTubeAddressTests(OneFilePatch):
 
     def test_quartzs_own_step_reads_a_youtube_address_only(self):
@@ -331,13 +403,14 @@ class ReadyMadeCourseVideoTests(unittest.TestCase):
 
 class WiringTests(unittest.TestCase):
 
-    def test_every_build_makes_the_five_changes(self):
+    def test_every_build_makes_the_six_changes(self):
         # In the part of build_section that runs on EVERY build: after the
         # block that only a new or fully rebuilt section goes through.
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         always = source.index("    install_quartz_additions(output_dir)\n")
         for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
-                     'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'videos_changed = patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'pdf_and_sound_changed = patch_pdf_and_sound_as_pictures(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")'):

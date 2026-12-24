@@ -2571,6 +2571,49 @@ nonisolated enum AssistWording {
 
     static let menuFindAPage: String = "Find a page"
 
+    /// The tree of checkboxes in Publish Pages… and Hide Pages… (#900): the
+    /// group for the class pages outside any unit ("Field Trip"), after the
+    /// units. A club's twin says meetings.
+    static func menuPageGroupOtherClasses(noun: ClassNoun = .class) -> String {
+        switch noun {
+        case .class:
+            return "Other classes"
+        case .meeting:
+            return "Other meetings"
+        }
+    }
+
+    /// The one group for every class page of a numbered course, which has no
+    /// units (#900): a club's "Week 3".
+    static func menuPageGroupAllClasses(noun: ClassNoun = .class) -> String {
+        switch noun {
+        case .class:
+            return "All classes"
+        case .meeting:
+            return "All meetings"
+        }
+    }
+
+    /// A group's count in the tree of checkboxes (#900), shown in the
+    /// group's row, in the Date column, where VoiceOver reads it with the
+    /// row: "5 of 12 ticked", over every page under the group, shown or
+    /// hidden by the search. The box itself says on, off or mixed.
+    static func menuPageGroupTickedCount(ticked: Int, of total: Int) -> String {
+        return "\(ticked) of \(total) ticked"
+    }
+
+    /// Under the tree when the search hides ticked pages (#900): they stay
+    /// ticked and Continue takes them along, as it did before the tree. The
+    /// one sentence is shown in Publish Pages… and in Hide Pages…, so it
+    /// says "ticked" and never "includes", which is the word the app uses
+    /// for publishing (#694; the Fable sweep's first text item).
+    static func menuTickedButNotShown(count: Int) -> String {
+        if count == 1 {
+            return "1 ticked page is not shown by the search. It is still ticked."
+        }
+        return "\(count) ticked pages are not shown by the search. They are still ticked."
+    }
+
     /// The picker's and the later-classes list's third column (#608): a
     /// class's day, as `laterClassesDay` says it. The Page and Folder
     /// columns are the plan table's own (`menuPlanPageColumn`,
@@ -3099,6 +3142,109 @@ nonisolated enum AssistWording {
         return "I can't find a \(noun.singular) on \(weekday), \(date), in \(code) "
              + "Section \(number). Ask me what dates you are teaching to see the ones I know "
              + "about, or tell me the name of the \(noun.singular) page you meant."
+    }
+
+    /// What a change stopped part way was changing: `publishStoppedPartWay`'s
+    /// {what}, in the course's own noun for the teacher (#1031).
+    enum PartWayWhat {
+        case theClassDates
+        case theSectionsClassDates
+        case theClasses
+        case theClassesAndTheCopy
+        case theCopyOfTheClass
+        case theClassesYouMadeRoomAmong
+        case theClassesYouAskedFor
+
+        /// Words that name no class: the same in every course.
+        case other(String)
+
+        // MARK: - Functions
+
+        func said(noun: ClassNoun) -> String {
+            switch self {
+            case .theClassDates:
+                return "the \(noun.singular) dates"
+            case .theSectionsClassDates:
+                return "the section's \(noun.singular) dates"
+            case .theClasses:
+                return "the \(noun.plural)"
+            case .theClassesAndTheCopy:
+                return "the \(noun.plural) and the copy"
+            case .theCopyOfTheClass:
+                return "the copy of the \(noun.singular)"
+            case .theClassesYouMadeRoomAmong:
+                return "the \(noun.plural) you made room among"
+            case .theClassesYouAskedFor:
+                return "the \(noun.plural) you asked for"
+            case .other(let words):
+                return words
+            }
+        }
+
+        /// `reply`, made with the class form, as the teacher reads it. Only
+        /// `publishStoppedPartWay` says {what}; every other reply is as it was.
+        func inTheCoursesWords(_ reply: String, noun: ClassNoun) -> String {
+            let asClass: String = AssistWording.publishStoppedPartWay(what: said(noun: .class), problem: "")
+            if !reply.hasPrefix(asClass) {
+                return reply
+            }
+            let inTheNoun: String = AssistWording.publishStoppedPartWay(what: said(noun: noun), problem: "")
+            return inTheNoun + String(reply.dropFirst(asClass.count))
+        }
+    }
+
+    /// The section check's third group (#96): what it found.
+    static func linkedOnlyFromHiddenClasses(count: Int, noun: ClassNoun = .class) -> String {
+        let pages: String = count == 1 ? "page is" : "pages are"
+        return "\(count) visible \(pages) linked only from \(noun.plural) students cannot see "
+             + "yet, and from no \(noun.singular) they can. Students can still open these through the "
+             + "site's explorer:"
+    }
+
+    /// And what to do about it.
+    static func linkedOnlyFromHiddenClassesWhatToDo(noun: ClassNoun = .class) -> String {
+        return "Put each one into draft until the \(noun.singular) that uses it is published, or link "
+             + "it from a \(noun.singular) students can already see."
+    }
+
+    /// The card for class pages that are all there already.
+    static func nothingToAddEveryClassExists(where place: String, noun: ClassNoun = .class) -> String {
+        return "Nothing to add — every \(noun.singular) asked for in \(place) already exists."
+    }
+
+    /// Above the classes a caller named for a deploy set for later.
+    static func theClassesThisDeployCarries(noun: ClassNoun = .class) -> String {
+        return "The \(noun.plural) this deploy is meant to carry:"
+    }
+
+    /// The end of the sentence about a Mac asleep at a deploy's time.
+    static func couldBeWellAfterTheClass(noun: ClassNoun = .class) -> String {
+        return "which could be well after the \(noun.singular) it was meant for."
+    }
+
+    /// A re-date's clause for "Earlier, you …" (`undid`).
+    static func undoneReDated(classes count: Int, noun: ClassNoun) -> String {
+        if count == 0 {
+            return "re-dated what the \(noun.plural) use"
+        }
+        return "re-dated \(count) \(noun.counted(count)) and what they use"
+    }
+
+    /// The clause for class pages added, named while there are few.
+    static func undoneAddedClassPages(_ names: [String], noun: ClassNoun = .class) -> String {
+        if names.count == 1 {
+            return "added the \(noun.singular) page \(names[0])"
+        }
+        if names.count == 2 {
+            return "added the \(noun.singular) pages \(names[0]) and \(names[1])"
+        }
+        return "added \(names.count) \(noun.singular) pages"
+    }
+
+    /// The activity line for settler S3 (`AssistAgent.nextClassPointedLine`).
+    static func trailChoseToAddTheNextClass(asked: String, noun: ClassNoun = .class) -> String {
+        return "chose to add the next \(noun.singular) for a request that " + asked
+             + " — nothing was added, and the teacher was shown the sentences that do it"
     }
 
     /// Copying a class as the next class found no date left for it.

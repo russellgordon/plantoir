@@ -1090,8 +1090,7 @@ the two-sections test; the address avoidance removed fails the address test;
 a reader that ignores line 6 fails 5 body cases.
 
 **What was not measured.** Two copies of Plantoir side by side (no app is
-launched on this run); Windows (it reads and writes no sixth line yet: GitHub
-#868).
+launched on this run). Windows holds one section too since GitHub #868.
 
 ## A section's Problems tab, its marker and its alert (#717)
 
@@ -1811,7 +1810,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
@@ -8426,7 +8426,7 @@ all. They are Section menu items now, in two groups after Open in Browser:
 
 | Item | What it opens | The tool it runs |
 |---|---|---|
-| Publish Pages… | a searchable table of the hidden pages to tick, classes first (#608), then the plan as a table (#524), the pages already visible folded under it (#622) | `plan_publish_pages`, then `publish_pages` |
+| Publish Pages… | a searchable table of the hidden pages to tick (#608), grouped by unit and folder with a box for each group since #900, then the plan as a table (#524), the pages already visible folded under it (#622) | `plan_publish_pages`, then `publish_pages` |
 | Hide Pages… | the same, of the visible pages | `plan_unpublish_pages`, then `unpublish_pages` |
 | Publish Class for a Date… | a date, the section's next class day from its class dates (tomorrow when it has none), then the plan as a table (#524) | `plan_publish_class_on`, then `publish_class_on` |
 | Rebuild Preview ⇧⌘Y | nothing: it runs; a refusal is shown in a sheet | `rebuild_preview` |
@@ -8751,7 +8751,13 @@ being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
 refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 `AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
-is never named; the sheet never reads the sentence. A full disk keeps the
+is never named; the sheet never reads the sentence. A page that is itself locked
+or read-only says so, and how to put it right (ruling 216,
+`aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
+system's reason (EPERM, or EACCES) and the page as it is on the disk (the
+Finder's Locked flag, or no write permission in a folder that can be written).
+A page whose permissions alone say Read only stops nothing: a Mac replaces it
+through its folder. A full disk keeps the
 assistant's words with OK, since no other program caused it, and so does any
 other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
@@ -9213,6 +9219,148 @@ keeps grow-only — its result stages were not part of this. The trail is
 unchanged: this is how the answer is shown, not what Publish does. Windows
 owes both as one `windows` issue (its plan sheet uses the same keys).
 
+#### v2.0.0: the picker is a tree of checkboxes, so a unit is one tick (#900)
+
+Russell's ruling on #900: "a hierarchical series of checkboxes, allowing an
+entire unit of pages to be turned on or off at once". The first stage of
+Publish Pages… and Hide Pages… keeps its columns (Page, Folder, Date), its
+search and its two steps; only the list became a tree. The plan, the call,
+the write, the undo step and the trail event are the existing ones.
+
+**The grouping is a contract.** `PageTickTree`
+(`Models/PageTickTree.swift`, `nonisolated`, no files, no main actor) builds
+the groups from the pages the sheet OFFERS, once, when the rows are set:
+units by number (`UnitDay(pageTitle:naming:)` on the page's FILE name, the
+course's word and scheme), then one group for the classes outside any unit
+(`menuPageGroupOtherClasses`, "Field Trip", and a page left as "Unit 4, Day 3"
+by an unfinished rename to Module), or for a numbered course one group for
+every class (`menuPageGroupAllClasses`; a club's twins say meetings), then
+the other pages under their Folder column's path split on "/", nested,
+subfolders before pages. The rule and fifteen cases are
+`contracts/class-planning.json` → `pagesToTick`, run by
+`PageTickTreeTests.testEveryCaseIsTheContracts`, and which unit is open at
+first is `pagesToTick.whenTheSheetOpens` (twelve cases). A group's box is read over
+EVERY page under it, shown or hidden by the search: on only when every one
+is ticked, mixed when some are, off when none, so a box is never drawn
+ticked while a page under it is not. The row's Date cell shows the same
+count, `menuPageGroupTickedCount` ("2 of 3 ticked"). A
+click changes the SHOWN pages under it only: it ticks every one unless every
+one is already ticked, and then it unticks every one. With nothing hidden
+that is a Mac's own off or mixed to on, on to off; while the search hides an
+unticked page the box reads mixed before and after the click, and the count
+says why. A page the search hides is never changed by a group's box. A click
+names a group by its key ("unit 4", "folder Concepts/Loops"), never by the
+name shown, since a folder called "Unit 1" shares its name with the unit
+(the contract's fifteenth case). A unit's box covers
+its class pages only (Russell's ruling on #900): the pages its classes link
+to are the plan's and the links checklist's, as before. A ticked page the
+search hides stays ticked and is sent, and `menuTickedButNotShown` says how
+many under the table. The one sentence shows in both sheets, so it says the pages
+are still ticked. REJECTED after the Fable sweep: an ending that said Continue
+still "includes" them, since "included" is the app's word for a page students
+see (#694) and in Hide Pages… those pages are about to be hidden; and a twin
+for the Hide sheet, which one neutral sentence makes unnecessary.
+While a search is on, a click on a mixed box whose shown pages are all ticked
+unticks those shown pages, a page ticked by hand among them (the director's
+ruling on the sweep's first question: kept). Every page that changes is in
+view, the row's count moves, one more click puts them back, and the plan lists
+every page before anything is written; a click that ticked hidden pages, or
+one that did nothing in that state, was rejected.
+
+**The call is unchanged, and that is the safety argument.** Continue sends
+`tickedRows`, the sheet's ticked pages in `pageRows` order, exactly as before
+the tree. A unit's box only decides which names are in `ticked`. MEASURED
+standalone (the old sheet's `binding(for:)` and `tickedRows` and
+`SectionVerbs.call` copied beside the new tree, 300 generated pages): 222 tick
+sets, each a mix of group clicks and single ticks against the same pages
+ticked one by one in a shuffled order, 888 calls (publish and hide, plan and
+write) compared byte for byte, 0 differ. One `publish_pages` call is one
+shadow step on #899's list, so a unit's box is ONE undo step holding every
+page (`PageTickTreeTests.testAUnitsBoxWritesWhatTickingItsPagesOneByOneWrote`,
+through the real menu runner, compares every page's bytes and the step).
+
+**The control.** SwiftUI's `Table(of:selection:columns:rows:)` with
+`DisclosureTableRow(_:isExpanded:)` and a recursive `PageTickTableRows`
+under `@TableRowBuilder` (the plan review's amendment 23: the
+`Table(_:children:)` form has no expansion binding, so the search could not
+open the groups it shows). A group's box is `GroupTickBox`, an AppKit
+checkbox with `allowsMixedState` whose state the model SETS on every update
+and whose action calls `SectionVerbSheetModel.flip(_:)` with the group's
+id, the same fresh lookup Space makes, then draws the model's answer over AppKit's own off, on, mixed cycle, so the framework never
+decides what is ticked (amendment 24). Row ids are an enum
+(`PageTickTree.RowID.group` / `.page`), so a folder group "section1/Notes"
+and a page "section1/Notes" cannot collide (amendment 25). Space on a
+selected group does what its box does; Right and Left open and close a group
+(the outline view's own keys). VoiceOver hears the group's name and the
+checkbox's state, mixed included, from AppKit. The count
+(`menuPageGroupTickedCount`, "5 of 12 ticked") is the row's Date cell, read
+with the row, so a folded group says what its box covers; it is not the box's
+value description, which is read in place of the state and would have left
+"mixed" unspoken (changed 2026-12-24). The columns are draggable as #1025 made
+them (`DraggableTableColumns`): the tree's table is the same outline view. The table's height counts every page
+AND every group, up to twelve rows (amendment 26), so opening a group or
+typing never moves the sheet. The current unit opens unfolded and every other
+group folded (Russell, 2026-11-14; `PageTickTree.openAtFirst`): the unit of
+the section's first class dated today or later, or of its last class when all
+are past, judged by every class page of the section, offered or not. With no
+class dates, and when the current unit has no page to offer, every group is
+folded. A numbered course has no units, and its one group of classes starts
+open (ruling 220.8). While the search
+has text every group it shows is open, and clearing it puts back the groups
+that were open before. The trail line's counts gain ", N by a group's box"
+when a group's box itself ticked N of the ticked pages (a page already ticked
+by hand when a box then covered it is not counted) (`activityTrail.mustRecord` →
+`ran from a menu`), so a report of pages published unmeant can be read.
+
+**Measured, 300 and 3,000 generated pages, standalone, `-O`, one core,
+median of 21:** building the tree once 1.33 ms and 13.87 ms; drawing its rows
+0.02 ms and 0.11 ms; drawing them for a search 0.18 ms and 2.34 ms; every top
+group's state 0.02 ms and 0.23 ms. The build is once per sheet, on the main
+actor, beside the section graph read that opens the sheet there today, which
+reads every page's file and is not changed by this piece (the largest real
+sheet is about 320 pages, SPH3U). Sabotage of the copied tree against the
+cases: a click that never clears fails 12 checks, units left unsorted 1, a
+unit read with the word "Unit" in a Module course 1.
+
+**The second round, after the implementation review (2026-11-14).** The
+review measured its own generator and oracle (1,174,496 sequences to depth
+4, 0 failures) and found the box read over the shown pages could read "on"
+during a search while unticked pages of the unit were out of view. The
+director ruled the box is read over every page; the generator, its oracle
+changed to that rule (never on while any page under it is unticked; a click
+changes the shown pages only and never changes nothing), ran 1,174,496
+sequences on the four small courses to depth 4 plus 10,000 random walks on
+300 pages, 85,837,248 checks, 0 failures; the same oracle against a copy
+whose box still reads the shown pages gave 141 failures at depth 2. The
+byte comparison was rerun on the new tree: 888 calls, 0 differ.
+
+**Drawn and pressed (2026-12-24).** The sheet was drawn off screen and looked at:
+a ticked unit, the open unit mixed, a folded one. In `PageTickTreeTests` a real mouse
+click on a unit's box ticks its classes and redraws it
+(`testTheDrawnBoxIsMixedAndAClickTicksEveryPage`,
+`testTheDrawnBoxFollowsAPagesTickAndTheSearch`), and the real keys work on its row:
+Right unfolds, Space ticks, Left folds (`testSpaceAndTheArrowsWorkOnAUnitsRow`). An
+AppKit checkbox takes a click on its square and its title, not on the empty part of
+its row. Still owed: a listen with VoiceOver, and a UI test in the real window.
+
+**REJECTED.** `Toggle(sources:isOn:)`, the plan's control: it typechecks in
+a hierarchical table cell, but which way a click on a mixed box goes is the
+framework's, and a wrong guess publishes some pages while the box says all.
+`List` with `DisclosureGroup` (loses the Folder and Date columns #608 chose).
+A full `NSOutlineView` bridge (more code for what `Table` does, kept as the
+fallback if the drawn table fails on the bench). A unit's box that also ticks
+the pages its classes link to (Russell). A box read over the shown pages only
+(the first build: during a search it read on while hidden pages of the unit
+were unticked). A click that also changes hidden pages so a mixed box can
+always reach on (it would publish or hide pages nobody saw). A click on a
+mixed box that always ticks (with every shown page ticked it would change
+nothing). A group named in the contract by a path of shown names (a folder
+called "Unit 1" is ambiguous). A unit read from the shown title (a frontmatter title
+can say anything; the planners read the file name). "group:"-prefixed string
+ids (a collision made unlikely rather than impossible). Moving the section
+graph read off the main actor in this piece (it changes when the sheet can
+first draw, and is its own change).
+
 ### Classes dated after the next class, at Deploy (#475)
 
 Russell, 2026-10-07: catch a class page published with a date in the future
@@ -9425,13 +9573,22 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   preview shows ("Open in Obsidian opens the page the preview shows (#518)").
 - **Delete removes the selected sidebar row.** The key runs the menu item
   `contracts/shared-rules.json` → `sidebarDeleteKey` names (Remove Course,
-  Remove Section, Delete Backup, Delete Archive) through `performMenuItem`, so
+  Remove Section, Remove Group, Delete Backup, Delete Archive) through `performMenuItem`, so
   its enablement is the menu's and it does what the menu does: since #1002 a
   course or a section goes to Archived with no question ("Removing and
   restoring ask nothing (#1002 a)"); where the item is greyed (a section of a course kept for reference,
   anything under a sheet) it beeps. REJECTED: ⌘⌫ or ⌫ as
   the menu items' key equivalent — matched before the field editor, it would
   take delete-a-word away from every text field in the window.
+- **The sidebar's keys and its − button act only on a row that is in the list**
+  (ruling 213.10, #1164): one the Filter box shows, under headings that are all
+  open (`WorkspaceModel.selectedRowIsInTheList`). A selected course outside it
+  stays open and the menus still act on it, but − is grey and Delete does
+  nothing, with Edit ▸ Delete dimmed. Course ▸ Rename there clears the Filter
+  box, since the field is in the course's row (`beginRenamingSelectedCourse`). The − button removes a selected group as
+  the menu does (213.9), and Return on one opens Rename Group… (213.8,
+  `SubjectMenuRules.returnKeyItem`). The contract is `sidebarDeleteKey`
+  (`minusButton`, `renameKey`, `rowInTheList`).
 - **Every removal is the last item of its context menu, behind a divider.**
   Course and section rows gained Remove Course / Remove Section (a reference
   course's row keeps Remove Course, which the contract allows; a reference
@@ -12216,6 +12373,26 @@ with nothing behind it on the trail. Each early `continue` in
 #245's claim refusals already wrote, so one event does not carry two formats.
 Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
 `testAFolderAlreadyThereLeavesALineOnTheTrail`.
+
+**When the disk fills, the reason says so and what to do** (#595, ruling
+217.4; `referenceCourses.importing.whenTheDiskFills`, `ReferenceImportDiskFullTests`
+on both apps): "ICS3U was not imported. The disk is full. Make some room and
+import the course again." The error is asked, never its words (`FullDisk` here,
+`ReferenceImport.TheDiskIsFull` on Windows), and three places used to lose the
+system's number before the importer could ask: the copier's own error, the claim
+of the hidden folder, and the Undo list, which answered only "could not record
+the step". The last matters most where a disk cannot share a file's space (NTFS,
+Mac OS Extended): the list keeps every file of a course it takes in, so an
+import needs room for the course TWICE, and the disk is as likely to fill then
+as during the copy. A step made of ops (`JournaledWrite.beginOps`, the import's
+own way in) whose begin fails, at its content or at its own line, now deletes
+what it stored in the same hold (`deleteUnneededContent`); the plain
+`JournaledWrite.begin`, for steps given as files, does not, and leaves it to the
+next prune. Windows has one `Begin` for both, which deletes. Before, the content
+stayed until the next step was made, holding the room the teacher had just been
+told to make.
+Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
+would have changed what every other action says.
 
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be
@@ -23495,8 +23672,10 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says "Nothing else was changed:" and what stopped it, and names none of
-  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  says the section was not rolled over, that the pages are as they were, and
+  what stopped it (`undo.wording.rolloverDidNotHappen`, ruling 217.6). It does
+  not say that a record moved, or where: a teacher can do nothing with that
+  (ruling 211.26I).
   Where each record is now goes to the activity record alone, in the words
   of `rollOverSheet.activityRecord.aRecordStillMoved`
   (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
@@ -25614,7 +25793,10 @@ Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
 - **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
-- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only (`editUndoFileLocked`, `editUndoFileReadOnly`). When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
+- **A file that cannot be written (Mac E, Round 38; rulings 220.4 and 220.5).** `undo.lockedFiles` in `contracts/shared-rules.json` says whose a file is; `UndoLockedFile` reads it for both questions.
+  - *The teacher's own* (a page, a picture, a PDF, a folder, a script or stylesheet of theirs) is never unlocked. When the file itself is locked or read-only, the message names it and gives the steps (`editUndoPageLocked`, `editUndoPageReadOnly`), by the check Roll Over makes. Any other cause keeps "Wait a moment".
+  - *Plantoir's own* (`course_config.json` and anything hidden by a leading dot, never told by a file's ending) is unlocked by `UndoSwap.swap` when its lock refused the change, and that change is tried once more. If the Undo is then put back, the file is locked again; one that cannot be leaves a line on the activity trail. Only an Undo or a Redo does this (`unlocksPlantoirsOwn`): making a change and recovery do not, and nothing in a course kept for reference is unlocked. If the file still cannot be changed, the message says only that Plantoir could not undo the change, and to choose Edit ▸ Undo again.
+  - The Mac never says that another program is using a file.
 - **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.
@@ -25646,10 +25828,17 @@ which was work Plantoir could do.
   says which course to restore first (`isASectionWithoutItsCourse`). The trail
   names the copy made of the section first
   (`ActivityTrail.restoredASectionFromArchivedLine`), then says where a folder
-  archives leave out, such as `.git`, was kept. Nothing is shown for that: the
-  words for it name a backup as the cause.
-- **A folder of that name that is not a listed course** is still refused, as
-  `leftAsItWas` with the system's own reason for a name already taken.
+  archives leave out, such as `.git`, was kept, and an alert tells the teacher
+  the same (ruling 217 number 2: `sayWhatArchivedLeftOut`), with Show in Finder
+  beside OK. With no such folder nothing is shown. The words are not a
+  backup's, `leftOutKeptOne`, which name a backup as the cause. It is said
+  before the folder is read again, as for a course: that reading adds to an
+  alert that is showing, and one set after it would replace what it said.
+- **A folder of that name that is not a listed course** is refused by name
+  (ruling 217 number 3: `CourseRestorer.Problem.folderInTheWay`), with Show in
+  Finder beside OK, and leaves a `course restore left as it was` line; before,
+  the teacher read the system's own reason and no line was written. A FILE of
+  that name is another cause and keeps the system's reason.
 - **The list's prune never deletes the archive of a restore that was never
   wholly made.** When it cannot be moved back to Archived it stays in the held
   place, and the trail says so (`action met an error`, once per launch).

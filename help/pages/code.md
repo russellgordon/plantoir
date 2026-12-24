@@ -66,6 +66,10 @@ Python needs nothing more. Swift programs are made ready when the website is mad
 On a Mac the download is about 1.3 GB, and it needs about 6 GB of free space.
 {{/mac}}
 
+{{windows}}
+On a PC the download is about 2.3 GB.
+{{/windows}}
+
 ## What students see
 
 {{picture:code-1}}
@@ -82,7 +86,13 @@ One program runs on a page at a time. When a student starts a second, the first 
 
 ## A program that reads input
 
+{{mac}}
 A program reads input with `input()` in Python or `readLine()` in Swift. In Plantoir's preview, and on a website deployed to Netlify or Cloudflare Pages, the program stops and asks as it runs. Its question appears in the output. The student types the answer there and presses Return, and the program carries on. There is no separate box for input.
+{{/mac}}
+
+{{windows}}
+A program reads input with `input()` in Python or `readLine()` in Swift. In Plantoir's preview, and on a website deployed to Netlify or Cloudflare Pages, the program stops and asks as it runs. Its question appears in the output. The student types the answer there and presses Enter, and the program carries on. There is no separate box for input.
+{{/windows}}
 
 In two cases the page cannot stop to ask. A box then appears between the program and the buttons, and the student types every answer into it before pressing {{control:codeRun}}, one line for each answer. The two cases are:
 

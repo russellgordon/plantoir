@@ -1,7 +1,8 @@
 import Foundation
 
-/// How many files kept by Undo a build left off the website (#1068, ruling
-/// 211.11: a page whose name ends in "(kept by Undo)" is never put on one).
+/// How many files and folders kept by Undo a build left off the website, a
+/// folder as one (#1068, rulings 211.11 and 218.1: a page or folder whose name
+/// ends in "(kept by Undo)" is never put on one).
 ///
 /// The build prints one `PLANTOIR_KEPT_BY_UNDO: {json}` line
 /// (`contracts/shared-rules.json` → `keptByUndoOffTheWebsite.marker`), which
@@ -25,7 +26,7 @@ struct KeptByUndoLeftOffReport: Equatable {
 
     /// `keptByUndoOffTheWebsite.trailLine`.
     nonisolated var trailSentence: String {
-        let noun: String = count == 1 ? "page" : "pages"
+        let noun: String = count == 1 ? "page or folder" : "pages or folders"
         return "the build left \(count) \(noun) kept by Undo off the website"
     }
 

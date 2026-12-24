@@ -200,7 +200,7 @@ public static class OneSectionRestore
         return Naming.Of(SavedConfiguration(course)).DifferenceFromBackup(backedUp) switch
         {
             NamingDifference.Folders => Refused(OneSectionRestoreWording.FoldersChanged(section, item.CourseCode)),
-            NamingDifference.ClassPages => Refused(OneSectionRestoreWording.NamingChanged(section, item.CourseCode)),
+            NamingDifference.ClassPages => Refused(OneSectionRestoreWording.NamingChanged(section, item.CourseCode, course.Configuration.ClassNoun)),
             _ => null,
         };
     }

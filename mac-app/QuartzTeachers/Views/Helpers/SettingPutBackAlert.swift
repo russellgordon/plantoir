@@ -143,6 +143,7 @@ struct SettingPutBackAlert: ViewModifier {
         } message: { shown in
             Text(shown.informativeText)
         }
+        .alertLook(.settingNotChanged)
     }
 }
 

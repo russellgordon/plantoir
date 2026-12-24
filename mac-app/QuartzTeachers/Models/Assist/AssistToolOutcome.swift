@@ -85,6 +85,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// What stopped a rollover, with nothing changed (#958).
     let rollOverStoppedAt: RollOverLastStep.Stop?
 
+    /// A change of several pages that could not be saved, every page put back
+    /// (#1068): the menu's sheet shows it with Try Again.
+    let saveStopped: SaveThatStopped?
+
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
     /// (#1033). The assistant's window says the summary either way.
@@ -102,6 +106,7 @@ struct AssistToolOutcome: Sendable, Equatable {
          reDateTable: ReDateTable? = nil,
          otherChanges: [FactsQuestionRow] = [],
          rollOverStoppedAt: RollOverLastStep.Stop? = nil,
+         saveStopped: SaveThatStopped? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail
@@ -113,6 +118,7 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.reDateTable = reDateTable
         self.otherChanges = otherChanges
         self.rollOverStoppedAt = rollOverStoppedAt
+        self.saveStopped = saveStopped
         self.isShownInTheWindow = isShownInTheWindow
     }
 

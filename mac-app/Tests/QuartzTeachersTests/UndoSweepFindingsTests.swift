@@ -316,7 +316,13 @@ final class UndoSweepFindingsTests: XCTestCase {
             "add_next_class", with: ["duplicate": "Unit 1, Day 1"], on: made.runner
         )
 
-        XCTAssertTrue(outcome.summary.hasPrefix("Nothing was changed"), outcome.summary)
+        // The list is no page, so there is none to name: the contract's title
+        // and `nothingChanged` alone (#1068, `undo.savesOfSeveralPages`).
+        let rules: [String: Any] = try XCTUnwrap(UndoContractReplay.undoBlock()["savesOfSeveralPages"] as? [String: Any])
+        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let title: String = try XCTUnwrap(wording["duplicated"])
+        let nothingChanged: String = try XCTUnwrap(wording["nothingChanged"])
+        XCTAssertEqual(outcome.summary, title + " " + nothingChanged)
         XCTAssertFalse(outcome.summary.contains("is waiting on that day"), outcome.summary)
         XCTAssertEqual(UndoActionStepsTests.pages(of: made.course), before)
     }
@@ -335,10 +341,10 @@ final class UndoSweepFindingsTests: XCTestCase {
         // in-use case and never names a program (Round 38 number 8).
         let saidOnlyOnWindows: [String] = [
             "editUndoInUseByAProgram", "editRedoInUseByAProgram", "editUndoInUseByAnotherProgram", "editRedoInUseByAnotherProgram",
-            // Round 39: a teacher's own page in use, and no permission, are Windows' sentences too.
+            // Round 39 and ruling 220.4: a teacher's own page in use, and read-only, are Windows' sentences too.
             "editUndoPageInUseByAProgram", "editRedoPageInUseByAProgram",
             "editUndoPageInUseByAnotherProgram", "editRedoPageInUseByAnotherProgram",
-            "editUndoFileReadOnlyOnWindows", "editRedoFileReadOnlyOnWindows",
+            "editUndoPageReadOnlyOnWindows", "editRedoPageReadOnlyOnWindows",
             // Round 40 number 2: a website file in use stops Undo Deploy or
             // Redo Deploy to a folder. Windows' sentences; the Mac has no
             // in-use case.
@@ -359,9 +365,13 @@ final class UndoSweepFindingsTests: XCTestCase {
             "keptBesideIt": JournaledStepError.keptSentence(place: "{place}", kept: "{kept}"),
             "classDatesRememberedTitle": SectionTimetableStore.Problem.rememberedTitle("{code}", 0)
                 .replacingOccurrences(of: "Section 0", with: "Section {number}"),
+            "classDatesRememberedTitleForAMeeting": SectionTimetableStore.Problem.rememberedTitle("{code}", 0, noun: .meeting)
+                .replacingOccurrences(of: "Section 0", with: "Section {number}"),
             "classDatesKeptLead": SectionTimetableStore.Problem.keptLead,
             "classDatesKeptBesideIt": SectionTimetableStore.Problem.keptSentence(place: "{place}", kept: "{kept}"),
-            "rolloverNothingElseWasChanged": AssistToolRunner.RolloverStoppedAfterARecordMoved.nothingElseWasChanged("{said}"),
+            "rolloverDidNotHappen": AssistToolRunner.RolloverStoppedAfterARecordMoved.didNotHappen(
+                course: "{course}", section: "{section}", said: "{said}"
+            ),
             "renameFolderNothingWasChanged": SpecialFolderRenamer.nothingWasChanged(renaming: "{old}", said: "{said}"),
             "renameFolderStoppedPartWay": SpecialFolderRenamer.stoppedPartWay(renaming: "{old}", said: "{said}"),
             "renameFolderRenamedOnlyInPart": SpecialFolderRenamer.renamedOnlyInPart(renaming: "{old}", to: "{new}", places: ["{places}"], said: "{said}")
@@ -419,10 +429,11 @@ final class UndoSweepFindingsTests: XCTestCase {
             // The Mac's own (Round 38 numbers 8 and 9, #899 Mac E).
             "editUndoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.backward, action: "{action}"),
             "editRedoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.forward, action: "{action}"),
-            "editUndoFileLocked": EditUndoWording.fileLocked(.backward, action: "{action}"),
-            "editRedoFileLocked": EditUndoWording.fileLocked(.forward, action: "{action}"),
-            "editUndoFileReadOnly": EditUndoWording.fileReadOnly(.backward, action: "{action}"),
-            "editRedoFileReadOnly": EditUndoWording.fileReadOnly(.forward, action: "{action}"),
+            // The teacher's own file locked or read-only (ruling 220.4).
+            "editUndoPageLocked": EditUndoWording.pageLockedParts(.backward, action: "{action}", page: "{page}").sentence,
+            "editUndoPageReadOnly": EditUndoWording.pageReadOnlyParts(.backward, action: "{action}", page: "{page}").sentence,
+            "editRedoPageLocked": EditUndoWording.pageLockedParts(.forward, action: "{action}", page: "{page}").sentence,
+            "editRedoPageReadOnly": EditUndoWording.pageReadOnlyParts(.forward, action: "{action}", page: "{page}").sentence,
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
                 .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")

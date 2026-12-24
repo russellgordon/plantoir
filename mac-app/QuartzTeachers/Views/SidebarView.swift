@@ -293,8 +293,9 @@ struct SidebarView: View {
             .accessibilityIdentifier(SidebarView.listIdentifier)
             // Delete asks to remove the selected row, through the menu
             // item's own rule and closure (#457, the HIG sweep).
-            .onDeleteCommand(perform: deleteKeyPressed)
-            // Return renames the selected course, as it does in Finder.
+            .onDeleteCommand(perform: deleteCommand)
+            // Return renames the selected course, as it does in Finder, and
+            // opens Rename Group… on a selected group (ruling 213.8).
             // `.onKeyPress(.return)` was tried here first and is never
             // called — see `SidebarReturnKey` for what actually happens to
             // the key and why the menu item has no shortcut.
@@ -411,6 +412,7 @@ struct SidebarView: View {
         } message: { request in
             Text(request.message)
         }
+        .alertLook(.closeObsidianAndRemoveCourse)
         // #899 U6a: after an Undo that left one section's website showing
         // what was undone (Russell's words, 2026-12-12, round 6 Q3). Deploy
         // is the default (Return), Cancel answers Esc (HIG Alerts).
@@ -430,6 +432,7 @@ struct SidebarView: View {
         } message: { offer in
             Text(offer.message)
         }
+        .alertLook(.deployAfterAnUndo)
         // A backup made for ONE section offers that section and the whole
         // course (#897 C); no button is the default (R43-83).
         .factsQuestionSheet(item: backupRestoreQuestionShown) { (asked: BackupRestoreQuestion) in
@@ -471,6 +474,7 @@ struct SidebarView: View {
         } message: { _ in
             Text(BackupDeleteWording.noTrashMessage)
         }
+        .alertLook(.deleteABackupForGood)
         // Delete Archive asks nothing: the archive goes to the Trash as one
         // Undo step (#899 U5c). Only a drive with no Trash asks, in the
         // Finder's words (round 6 Q2), with a plain Delete (HIG, Alerts).
@@ -488,6 +492,7 @@ struct SidebarView: View {
         } message: { _ in
             Text(BackupDeleteWording.noTrashMessage)
         }
+        .alertLook(.deleteAnArchiveForGood)
         .alert(workspace.backupProblemTitle, isPresented: backupProblemBinding) {
             // When the alert tells of files a restore set aside, Show in
             // Finder sits beside OK (#873 R3m, Russell's rulings 3 and 8 of
@@ -527,6 +532,18 @@ struct SidebarView: View {
         } message: {
             Text(workspace.backupProblem ?? "")
         }
+        .alertLook(
+            .backUpFailed,
+            .courseWasRestored,
+            .sectionWasRestored,
+            .sectionCameBackFromArchived,
+            .courseOrSectionNotRestored,
+            .restoreDidNotFinish,
+            .folderInTheWayOfARestore,
+            .backupCouldNotBeOpened,
+            .backupsNotDeleted,
+            .archiveNotDeleted
+        )
         // A restore from Backups that could not find some pictures shows
         // them in a dialog of their own, one row each (#785 pm-3), never in
         // the backup alert's sentence. OK closes it.
@@ -542,6 +559,7 @@ struct SidebarView: View {
         } message: {
             Text(workspace.restoreProblem ?? "")
         }
+        .alertLook(.couldNotRestore)
         .alert(removalProblemTitle, isPresented: removalProblemBinding) {
             Button("OK") {
                 removalProblem = nil
@@ -549,6 +567,7 @@ struct SidebarView: View {
         } message: {
             Text(removalProblem ?? "")
         }
+        .alertLook(.couldNotRemove)
         .modifier(OutsideAgentAlerts(
             claudeProblem: $claudeProblem, codexProblem: $codexProblem, copilotProblem: $copilotProblem,
             reviseRefusal: $reviseRefusal
@@ -616,6 +635,7 @@ struct SidebarView: View {
         } message: {
             Text(scheduleProblem ?? "")
         }
+        .alertLook(.scheduledDeployNotChanged)
         .modifier(CourseRenameAlerts(workspace: workspace))
     }
 
@@ -799,7 +819,8 @@ struct SidebarView: View {
                 // Through the menu item's own rule and closure (#457, the
                 // HIG sweep's review): the − button, the Delete key and
                 // Course ▸ / Section ▸ Remove… are one command.
-                if let item = SubjectMenuRules.minusButtonItem(for: menuCommands.situation.row) {
+                if workspace.selectedRowIsInTheList,
+                   let item = SubjectMenuRules.minusButtonItem(for: menuCommands.situation.row) {
                     performMenuItem(item)
                 }
             } label: {
@@ -810,12 +831,15 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            // Enabled exactly when the Remove item it runs is: not on an
+            // Never enabled when the Remove item it runs is not: not on an
             // archived item (already put away), a backup, a section of a
             // course kept for reference (`interface.whatIsWithheld`), under a
-            // sheet, or while the course is being copied (#351).
-            .disabled(!SubjectMenuRules.minusButtonIsEnabled(menuCommands.situation))
-            .help("Remove the selected course or section")
+            // sheet, or while the course is being copied (#351). Nor while the
+            // filter or a folded heading keeps the row out of the list (#1164).
+            .disabled(!SubjectMenuRules.minusButtonIsEnabled(
+                menuCommands.situation, rowIsInTheList: workspace.selectedRowIsInTheList
+            ))
+            .help("Remove the selected course, section, or group")
             .accessibilityIdentifier("removeSelectedButton")
             .padding(.trailing, 5)
 
@@ -831,6 +855,15 @@ struct SidebarView: View {
     }
 
     // MARK: - Computed properties
+
+    /// What Delete does, or nil, which dims Edit ▸ Delete too, while the
+    /// selected row is not in the list (ruling 213.10, #1164).
+    var deleteCommand: (() -> Void)? {
+        if !workspace.selectedRowIsInTheList {
+            return nil
+        }
+        return deleteKeyPressed
+    }
 
     /// True when the filter has hidden everything — as against there being
     /// nothing to show in the first place, which the window's own empty
@@ -1509,16 +1542,7 @@ struct SidebarView: View {
     /// no-year group as `0`, as before groups), made groups by id.
     func referenceGroupFoldBinding(for place: ReferenceShelf.Place) -> Binding<Bool> {
         return Binding(
-            get: {
-                switch place {
-                case .year(let year):
-                    return workspace.expandedReferenceYears.contains(year)
-                case .noYear:
-                    return workspace.expandedReferenceYears.contains(ReferenceShelfGroup.otherIdentifier)
-                case .made(let id):
-                    return workspace.expandedReferenceGroups.contains(id)
-                }
-            },
+            get: { return workspace.referenceGroupIsOpen(place) },
             set: { isOpen in
                 switch place {
                 case .year(let year):
@@ -2313,10 +2337,12 @@ struct SidebarView: View {
         }
     }
 
-    /// Return, pressed on a course in the sidebar. True when it has been
-    /// dealt with and the key should go no further.
+    /// Return, pressed on a course or a group in the sidebar. True when it has
+    /// been dealt with and the key should go no further.
     ///
-    /// Only a COURSE row answers. A section's row is a different thing to
+    /// A group opens Rename Group…, through that item's own rule (ruling
+    /// 213.8). Only a row in the list answers: a course is renamed in its row.
+    /// A section's row is a different thing to
     /// have selected, and renaming the course it belongs to because Return
     /// was pressed on Section 2 is not what anybody meant — Course ▸ Rename
     /// is there for that, in the menu named for what it acts on (#457).
@@ -2324,8 +2350,15 @@ struct SidebarView: View {
         if workspace.renamingCourseCode != nil {
             return false
         }
-        guard case .course = workspace.selection else {
+        if !workspace.selectedRowIsInTheList {
             return false
+        }
+        guard let item = SubjectMenuRules.returnKeyItem(for: menuCommands.situation) else {
+            return false
+        }
+        if item == .renameGroup {
+            performMenuItem(item)
+            return true
         }
         if workspace.courseThatCanBeRenamed == nil {
             return false
@@ -2344,8 +2377,12 @@ struct SidebarView: View {
     /// bar would — Remove Course, Remove Section, Remove Group, Delete Backup
     /// or Delete Archive — through `performMenuItem`, which asks the same rule the
     /// menu greys by (so nothing on a reference section, nothing under a
-    /// sheet: a beep, as for any greyed item).
+    /// sheet: a beep, as for any greyed item). Only on a row that is in the
+    /// list (`deleteCommand`), asked again here.
     func deleteKeyPressed() {
+        if !workspace.selectedRowIsInTheList {
+            return
+        }
         guard let item = SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row) else {
             return
         }
@@ -2790,6 +2827,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(claudeProblem ?? "")
             }
+            .alertLook(.claudeDidNotOpen)
             .alert(CodexLauncher.didNotOpenTitle, isPresented: presentation(of: $codexProblem)) {
                 Button("OK") {
                     codexProblem = nil
@@ -2797,6 +2835,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(codexProblem ?? "")
             }
+            .alertLook(.codexDidNotOpen)
             .alert(CopilotLauncher.didNotOpenTitle, isPresented: presentation(of: $copilotProblem)) {
                 Button("OK") {
                     copilotProblem = nil
@@ -2804,6 +2843,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(copilotProblem ?? "")
             }
+            .alertLook(.copilotDidNotOpen)
             .alert(
                 reviseRefusal?.title ?? "",
                 isPresented: Binding(
@@ -2821,6 +2861,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(reviseRefusal?.message ?? "")
             }
+            .alertLook(.reviseWithCannotStart)
     }
 
     /// An alert wants a `Bool`; what the sidebar holds is the sentence itself,
@@ -2867,6 +2908,7 @@ private struct OutsideSessionHolds: ViewModifier {
             } message: {
                 Text(addSectionRefusal ?? "")
             }
+            .alertLook(.sectionNotAdded)
             // Which courses a Claude, Codex or GitHub Copilot session elsewhere is holding: read when
             // the folder is shown, and again whenever Plantoir becomes the
             // active app — a session is opened and closed in Terminal, so
@@ -2962,13 +3004,15 @@ private struct CourseRenameAlerts: ViewModifier {
             } message: { request in
                 Text(CourseRenamer.obsidianQuestion(openVaultCount: request.openVaultPaths.count))
             }
-            .alert("Could not rename", isPresented: renameProblemBinding) {
+            .alertLook(.closeObsidianAndRename)
+            .alert(CourseRenamer.couldNotRenameTitle, isPresented: renameProblemBinding) {
                 Button("OK") {
                     workspace.renameProblem = nil
                 }
             } message: {
                 Text(workspace.renameProblem ?? "")
             }
+            .alertLook(.couldNotRename)
             // Shown only when the rename had a consequence beyond itself. An
             // ordinary rename says nothing at all: a teacher who has just watched
             // the row change does not need an alert to confirm it.
@@ -2983,6 +3027,7 @@ private struct CourseRenameAlerts: ViewModifier {
             } message: { notice in
                 Text(notice.message)
             }
+            .alertLook(.renameChangedAScheduledDeploy)
     }
 }
 

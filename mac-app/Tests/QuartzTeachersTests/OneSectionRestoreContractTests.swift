@@ -111,7 +111,7 @@ final class OneSectionRestoreContractTests: XCTestCase {
         XCTAssertEqual(OneSectionRestoreWording.restoreSectionButton(section: 2), try filled("restoreSectionButton"))
         XCTAssertEqual(OneSectionRestoreWording.restoreWholeCourseButton, try filled("restoreWholeCourseButton"))
         XCTAssertEqual(OneSectionRestoreWording.doneTitle(section: 2, course: "ICS3U"), try filled("doneTitle"))
-        XCTAssertEqual(OneSectionRestoreWording.namingChanged(section: 2, course: "ICS3U"), try filled("namingChanged"))
+        XCTAssertEqual(OneSectionRestoreWording.namingChanged(section: 2, course: "ICS3U", noun: .class), try filled("namingChanged"))
         XCTAssertEqual(OneSectionRestoreWording.sectionNotInCourse(section: 2, course: "ICS3U"), try filled("sectionNotInCourse"))
         XCTAssertEqual(OneSectionRestoreWording.busy(section: 2, course: "ICS3U"), try filled("busy"))
         XCTAssertEqual(OneSectionRestoreWording.leftAsItWas(section: 2, reason: "disk full"), try filled("leftAsItWas", reason: "disk full"))
@@ -174,6 +174,10 @@ final class OneSectionRestoreContractTests: XCTestCase {
             .replacingOccurrences(of: "{KEPT}", with: keptName)
 
         XCTAssertNil(OneSectionRestoreWording.leftOutKept(inside: [], keptAt: keptAt))
+        XCTAssertNil(
+            OneSectionRestoreWording.fromArchivedLeftOutKept(section: 1, inside: [], keptAt: keptAt),
+            "a restore from Archived says nothing either (ruling 217.2)"
+        )
         XCTAssertEqual(OneSectionRestoreWording.leftOutKept(inside: ["Unit 1/My App/.git"], keptAt: keptAt), one)
         XCTAssertEqual(OneSectionRestoreWording.leftOutKept(inside: [".git", "build", "Unit 1/dist"], keptAt: keptAt), many)
 
@@ -265,7 +269,7 @@ final class OneSectionRestoreContractTests: XCTestCase {
         }
     }
 
-    private static func block() throws -> [String: Any] {
+    static func block() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

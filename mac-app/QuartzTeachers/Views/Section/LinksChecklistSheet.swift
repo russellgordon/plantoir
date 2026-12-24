@@ -20,6 +20,9 @@ final class LinksChecklistSheetModel: Identifiable {
         case writing
         case done(LinksChecklistPublisher.Outcome)
         case problem(String)
+        /// A page could not be saved and every page was put back (#1068):
+        /// the ticks stand, and Try Again presses Publish once more.
+        case saveStopped(SaveThatStopped)
     }
 
     // MARK: - Stored properties
@@ -74,6 +77,9 @@ final class LinksChecklistSheetModel: Identifiable {
 
     private(set) var stage: Stage = .choosing
 
+    /// The safety copy the last press saved, which Try Again uses (#1068).
+    private var copyOfTheStoppedPress: URL?
+
     /// Publish's press, through the wait every sheet's button uses (#899
     /// mac-c, the review's LOW 4), so a quit waits for the pages as it
     /// waits for a Save in hand (`ButtonWaitsForTheList.waitForEveryPress`).
@@ -96,6 +102,11 @@ final class LinksChecklistSheetModel: Identifiable {
 
     var id: String {
         return "\(course.code)-section\(sectionNumber)-\(offer.buildId ?? "offer")"
+    }
+
+    /// The course's own word for a class (#1031).
+    var noun: ClassNoun {
+        return course.configuration.classNoun
     }
 
     var title: String {
@@ -227,7 +238,7 @@ final class LinksChecklistSheetModel: Identifiable {
     func secondLine(for row: LinksChecklistOffer.Row) -> String {
         var parts: [String] = []
         if row.group == .aClass {
-            parts.append(LinksChecklistWording.classRow)
+            parts.append(LinksChecklistWording.classRow(noun: noun))
             if going.contains(row.place), let count = broughtByClass[row.place], count > 0 {
                 parts.append(LinksChecklistWording.comesWith(
                     count: String(count), pages: LinksChecklistWording.pageWord(count)
@@ -240,14 +251,14 @@ final class LinksChecklistSheetModel: Identifiable {
             // linked from. Not the date line — the class's date wins (F2) —
             // not firstUsedIn, and not "goes when that page goes", which the
             // class has overruled.
-            parts.append(LinksChecklistWording.comesWithAClass(name: naming.name(ofPlace: classPlace)))
+            parts.append(LinksChecklistWording.comesWithAClass(name: naming.name(ofPlace: classPlace), noun: noun))
             if let linked = linkedFromPart(for: row) {
                 parts.append(linked)
             }
             return parts.joined(separator: " · ")
         }
         if let firstUsedIn = row.firstUsedIn, !ticked.contains(row.place) {
-            parts.append(LinksChecklistWording.firstUsedIn(name: naming.name(ofPlace: firstUsedIn)))
+            parts.append(LinksChecklistWording.firstUsedIn(name: naming.name(ofPlace: firstUsedIn), noun: noun))
         } else {
             parts.append(dateLine(for: row))
         }
@@ -320,14 +331,27 @@ final class LinksChecklistSheetModel: Identifiable {
         )
     }
 
-    /// Press Publish. Only from the choosing stage: a second press while
+    /// Whether Publish, or Try Again after a page could not be saved, can be
+    /// pressed now.
+    private var canPublish: Bool {
+        if case .saveStopped = stage {
+            return true
+        }
+        return stage == .choosing
+    }
+
+    /// Press Publish. Only from the choosing stage, or as Try Again: a second press while
     /// the copy is saved or the pages wait does nothing (the pm-8 review,
     /// LOW 2). Once the copy is saved the stage is `.writing` while the
     /// pages' step waits for the Undo list off the main actor (#899 mac-c).
     /// The press runs through `publishWait`, so a quit waits for it.
     func publish() async {
-        guard stage == .choosing else {
+        guard canPublish else {
             return
+        }
+        // Begun afresh, the press saves its own copy; Try Again uses the last (#1068).
+        if stage == .choosing {
+            copyOfTheStoppedPress = nil
         }
         stage = .savingACopy
         let press: Task<Void, Never>? = publishWait.start { () async -> Void in
@@ -345,7 +369,9 @@ final class LinksChecklistSheetModel: Identifiable {
             ),
             ticked: ticked, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
             shownComingWith: Set(comingWith.keys),
-            whenTheCopyIsSaved: { () -> Void in
+            copyAlreadySaved: copyOfTheStoppedPress,
+            whenTheCopyIsSaved: { (copy: URL) -> Void in
+                self.copyOfTheStoppedPress = copy
                 self.stage = .writing
             }
         )
@@ -354,6 +380,8 @@ final class LinksChecklistSheetModel: Identifiable {
             stage = .done(outcome)
         case .refused(let sentence):
             stage = .problem(sentence)
+        case .saveStopped(let stopped):
+            stage = .saveStopped(stopped)
         }
     }
 
@@ -464,15 +492,15 @@ struct LinksChecklistSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             CappedScrollArea(cap: LinksChecklistSheet.tallestList) {
                 VStack(alignment: .leading, spacing: 10) {
-                    group(LinksChecklistWording.fromAClassHeading, rows: model.shownRows(in: .fromAClass))
+                    group(LinksChecklistWording.fromAClassHeading(noun: model.noun), rows: model.shownRows(in: .fromAClass))
                     group(LinksChecklistWording.notReachedHeading, rows: model.shownRows(in: .notReachedByAClass))
-                    group(LinksChecklistWording.classesHeading, rows: model.shownRows(in: .aClass))
+                    group(LinksChecklistWording.classesHeading(noun: model.noun), rows: model.shownRows(in: .aClass))
                 }
             }
             // The ticks were taken when Publish was pressed.
             .disabled(model.isWaitingForThePress)
             if !model.classRows.isEmpty {
-                Text(LinksChecklistWording.frontPageStaysPut)
+                Text(LinksChecklistWording.frontPageStaysPut(noun: model.noun))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -493,6 +521,14 @@ struct LinksChecklistSheet: View {
         case .problem(let sentence):
             Text(sentence)
                 .fixedSize(horizontal: false, vertical: true)
+        case .saveStopped(let stopped):
+            if stopped.isForAnotherChange {
+                Text(stopped.asSentences)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("linksChecklistStoppedForAnotherChange")
+            } else {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
+            }
         }
     }
 
@@ -563,6 +599,15 @@ struct LinksChecklistSheet: View {
                 }
                 .defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isWaitingForThePress)
                 .accessibilityIdentifier("linksChecklistPublish")
+            case .saveStopped:
+                SaveThatStoppedButtons(identifier: "linksChecklist") {
+                    dismiss()
+                } tryAgain: {
+                    Task { @MainActor in
+                        await model.publish()
+                        onPublished()
+                    }
+                }
             case .done, .problem:
                 Button("Done") {
                     dismiss()

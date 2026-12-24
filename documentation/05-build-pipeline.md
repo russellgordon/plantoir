@@ -189,7 +189,7 @@ Contract: `shared-rules.json` → `folderNotOpened`. Tests:
 
 <a name="how-i-teach"></a>
 
-### A copy kept by Undo never reaches a site (#1068, ruling 211.11)
+### A page or a folder kept by Undo never reaches a site (#1068, rulings 211.11 and 218.1)
 
 When another program holds a page's place, Undo keeps the other version beside
 it as `index (kept by Undo).md`, then `(kept by Undo) 2` and on. No build puts
@@ -205,9 +205,16 @@ sweep could follow it on Windows; and so no list, link, coverage map or date
 pass ever sees the file. Any extension counts: a kept `course_config.json`
 would otherwise ship as a file of the course. The build says one sentence, with
 no page named, and `PLANTOIR_KEPT_BY_UNDO: {course, section, count}`, which both
-apps write on the trail (`pages kept by Undo left off the website`). A FOLDER
-kept so is still built: a consequence of the ruling of 2026-11-19, which gave
-the folder its name and did not speak of the website. What a restore keeps ("ICS3U
+apps write on the trail (`pages kept by Undo left off the website`).
+
+A FOLDER kept so, `Unit 1 (kept by Undo)`, stays off with everything in it,
+whatever the names inside (ruling 218.1). `how_i_teach.is_a_folder_kept_by_undo`
+is asked at the same places: discovery; the settings' lists (`shared_folders`,
+`per_section_folders` and `expandable`; never `hidden`, which is the teacher's);
+the shared folders' walk, which does not go into it; and the section's copy. It
+counts as one. The build also leaves its excluded-folder note alone in there, so
+the kept folder stays as it was kept. The merged content is made afresh by every
+build, so a kept folder an earlier build copied goes at the next one. What a restore keeps ("ICS3U
 before a restore") lies in `courses/_backups/`, outside every course, and is
 never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
 far as the end of its copying) and `verify.sh`'s 6h.
@@ -4592,18 +4599,41 @@ and its rename were two steps, so both could see the page unchanged and the
 second rename threw away the first's date while both said "written" (100 of
 300 in the measurer's stand-in; 266 to 281 of 300 in the test's, which starts
 the two on a barrier). The look and the rename now run under one exclusive
-`fcntl.flock` for the course (`_HoldingTheCourseDatingLock`), on
+lock for the course: `fcntl.flock`, or `LockFileEx` on Windows, which waits the
+same way (`_HoldingTheCourseDatingLock`), on
 `.merged_output/.dating.lock`, the course's built-website folder, never among
 the teacher's files; with no built-website folder yet, a file in the temporary
 folder named for the course's path (both builds of a working folder run in its
 one builder, so they share it). Held, the second build sees the first's write
 and declines, and its next build dates the page again: a "changed after the
 build began" rebuild once, which already happens inside one app. 0 lost with
-the lock. Windows has no `fcntl`: there it goes ahead unlocked, as before.
+the lock. Windows had none until #868, and lost 48 to 66 of about 360 dates in
+three runs of `--measure-dates` in a VM (2026-12-24). Rejected there:
+`msvcrt.locking`, which looks once a second and gives up after ten.
+The wait has an end (`_LONGEST_WAIT_FOR_THE_COURSES_LOCK`, 60 s, reached only
+when the holder is frozen); past it the build goes on unlocked, as it does when
+the lock's file cannot be opened. The 60 s are for the whole build, not for
+each page: once a wait has been given up, the rest of that build takes the lock
+where it is free and otherwise goes on at once.
 One lock for the course rather than one per page: it is held for the length
 of one read and one rename, so serialising two different pages costs nothing
 a teacher could notice, and there is one file to look for. Rejected: a lock
 file in the course folder, which is the teacher's vault.
+
+**The three that were left (#868's review, 2026-12-24).** Each was read,
+changed and written with no guard. What `scripts/test_shared_writes_two_at_once.py`
+counts, two processes at a time, on a Mac:
+
+| File | Before | Now |
+|---|---|---|
+| A folder's `index.md`, given the excluded-folder note. It was emptied and filled again, so a second build could write the note over nothing | 88 to 98 of 1,000 pages lost the teacher's words; 50 of 50 dates written in between were erased | 0 of 5,000; 0 of 50. Through `_replace_the_page_safely`, worked out again when the page changed (`_write_the_changed_note`) |
+| `course_config.json`, when each section finds a new folder. F2 stopped a half-written file, not a lost write | 79 to 100 of 100 lost one folder | 0 of 500. `_preflight` holds the course's lock around its second read, the compare and the write; the other build then starts again from the new file |
+| `courses/.gitignore`, emptied and written again by every deploy | 173 to 229 of 2,000 lost a line of the teacher's | 0 of 5,000. Missing lines are added at the end; a whole file is not written |
+
+The lock is on an open file, so nothing that holds it may take it: the comment
+at `_HoldingTheCourseDatingLock` names the two functions that do, and a test
+reads the source to see that neither can reach it again. The apps' own writers
+of these files do not take the lock; they compare and rename.
 
 ## Stage 4: Configuration patching
 
@@ -5803,29 +5833,32 @@ the same hour, so the change is VERSIONED rather than made
   same NFC-then-ASCII-only fold as `howITeachPage.matching`). Inside any other
   folder it is an ordinary page and counts; a look-alike counts.
   `filesCountedUnderRule2.cases` pins it.
+- **Rule 3** ([#1068](https://github.com/russellgordon/plantoir/issues/1068),
+  ruling 218.4, 2026-12-24) is rule 2 less everything kept by Undo: a file by
+  its own name, and every file with a kept folder anywhere above it. None of it
+  is ever on a site, so deleting a kept page once it has been looked at must not
+  send the teacher off to deploy again. Each app asks the two name questions in
+  one place, `KeptByUndoName` (Swift and C#), run over
+  `keptByUndoOffTheWebsite.nameCases`; Python's is
+  `how_i_teach.is_in_what_undo_keeps`. `filesCountedUnderRule3.cases` pins it.
 - **The stamp says which rule it was taken under**: `fingerprintRule`, absent in
-  every stamp written before #330 (and by Windows until it moves), which means
-  1. The reader compares under the stamp's own rule; a rule it does not know
-  counts as EDITED, as an unreadable stamp does. `stampRuleCases.cases` pins it.
+  every stamp written before #330, which means 1. The reader compares under the
+  stamp's own rule, so an update of Plantoir never shows "— Edited" by itself; a
+  rule it does not know counts as EDITED, as an unreadable stamp does.
+  `stampRuleCases.cases` pins it. A new publish writes rule 3.
 - **Who computes what.** The mac: Swift, in-process, interactive and launchd
-  alike — it never runs `section_fingerprint.py` — and it writes rule 2.
-  Windows interactive: C#. Windows scheduled: `section_fingerprint.py`, run by
-  the wrapper (`TaskScheduling.cs`), whose value the C# app records and later
-  compares. So the coupling that must never break is C# ↔ Python, both on
-  Windows — which is why **`section_fingerprint.py` takes `--rule 2` and KEEPS
-  rule 1 as its default**: a rule-2 value compared by the C# app under rule 1
-  would be a false "Edited" for every scheduled Windows teacher whose course
-  has the page. Windows flips the C#, the wrapper and the stamp together, in
-  one MUST issue. Do not "fix" the default on its own.
-- **The property that keeps it safe:** for a course with no How I Teach page at
-  a reserved place, rules 1 and 2 hash identically. So the upgrade costs
-  nothing there; a course WITH the page shows "— Edited" once, on the first
-  edit of that page after the upgrade (its stamp is still rule 1), and the
-  next publish writes rule 2.
-- **The accepted window.** A course folder shared by a Mac and a PC: the mac
-  reads the PC's stamps correctly as rule 1; the PC reads the mac's rule-2
-  stamps as if rule 1, a false "Edited" only for a course with the page, until
-  the PC publishes. Windows alone is unaffected.
+  alike; it never runs `section_fingerprint.py`. Windows interactive: C#.
+  Windows scheduled: `section_fingerprint.py`, run by the wrapper
+  (`TaskScheduling.cs`) with `--rule` and the C# app's own `CurrentRule`, whose
+  value the C# app records and later compares. So the coupling that must never
+  break is C# ↔ Python, both on Windows: a new rule goes into both at once. The
+  script's default stays rule 1, what a stamp naming no rule means.
+- **The property that keeps it safe:** for a course that holds nothing the newer
+  rule leaves out, both rules hash identically. A course that does shows
+  "— Edited" by the older rule until its section's next publish.
+- **The accepted window.** A course folder used by two computers whose Plantoirs
+  are of different ages: the older one meets a rule it does not know and shows
+  "— Edited" until it is updated or deploys the section itself.
 
 Rejected: changing all three unversioned (whichever lands second gives every
 teacher with the page a false "Edited" until their next publish, and a shared

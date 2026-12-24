@@ -95,7 +95,7 @@ public static class PageTableLayout
     /// <summary>A date column holds "2026-09-08", or its header with the sort's arrow.</summary>
     public const double ReDatePageAtBase = 170, ReDateDate = 88, ReDateWhyMost = 320;
 
-    /// <summary>Make Room's Page column (#1151): narrower, so What changes has 254 at the smallest dialog and "new, and unpublished until you write it" (about 236) is whole.</summary>
+    /// <summary>Make Room's Page column (#1151): narrower, so What changes has 254 at the smallest dialog and the new page's words are whole.</summary>
     public const double MakeRoomPageAtBase = 140;
 
     /// <summary>The re-date table's four columns at a dialog width: the two dates fixed, Page and Why (What changes, for Make Room) sharing the rest.</summary>

@@ -56,10 +56,13 @@ public sealed class ReDatePlan
 
     public bool ChangesNothing => Moves.Count > 0 ? Moves.Count == 0 : !Changing.Any();
 
-    public string Describe(int mostListed = 15)
+    /// <summary>The class form, which the model reads; the meeting form is the TEACHER's copy only (#267, #1031).</summary>
+    public string Describe(int mostListed = 15, ClassNoun noun = ClassNoun.Class)
     {
+        bool meeting = noun == ClassNoun.Meeting;
         var lines = new List<string>();
-        lines.Add(AssistWording.ReDatingOntoTheDatesOnFile(CourseCode, SectionNumber.ToString()));
+        lines.Add(meeting ? AssistWording.ReDatingOntoTheDatesOnFileForAMeeting(CourseCode, SectionNumber.ToString())
+                          : AssistWording.ReDatingOntoTheDatesOnFile(CourseCode, SectionNumber.ToString()));
         lines.Add("");
 
         if (ChangesNothing)
@@ -70,13 +73,19 @@ public sealed class ReDatePlan
 
         var (count, first, last) = ClassesAndTheirDays;
 
-        lines.Add($"{count} {(count == 1 ? "class runs" : "classes run")} from " +
-                  $"{DateText.Iso(first)} ({first.DayOfWeek}) to " +
-                  $"{DateText.Iso(last)} ({last.DayOfWeek}).");
+        lines.Add(meeting
+            ? AssistWording.PagesRunFromForAMeeting(count, DateText.Iso(first), first.DayOfWeek.ToString(), DateText.Iso(last), last.DayOfWeek.ToString())
+            : $"{count} {(count == 1 ? "class runs" : "classes run")} from " +
+              $"{DateText.Iso(first)} ({first.DayOfWeek}) to " +
+              $"{DateText.Iso(last)} ({last.DayOfWeek}).");
 
         if (LeftOverAtTheEnd is { } leftOver) lines.Add(leftOver);
 
-        if (Overflowing > 0)
+        if (Overflowing > 0 && meeting)
+        {
+            lines.Add(AssistWording.PagesWithNoDayOfTheirOwnForAMeeting(Overflowing, DateText.Iso(last)));
+        }
+        else if (Overflowing > 0)
         {
             lines.Add($"{Overflowing} {(Overflowing == 1 ? "class has" : "classes have")} no day " +
                       $"of {(Overflowing == 1 ? "its" : "their")} own this year, so " +
@@ -103,7 +112,8 @@ public sealed class ReDatePlan
                 case ReDateReason.AClass:
                     if (move.Unpublishes)
                     {
-                        lines.Add(AssistWording.MovesAndBecomesADraft(move.Title, DateText.Iso(move.To)));
+                        lines.Add(meeting ? AssistWording.MovesAndBecomesADraftForAMeeting(move.Title, DateText.Iso(move.To))
+                                          : AssistWording.MovesAndBecomesADraft(move.Title, DateText.Iso(move.To)));
                     }
                     else
                     {
@@ -114,8 +124,8 @@ public sealed class ReDatePlan
                     lines.Add($"“{move.Title}” moves to {DateText.Iso(move.To)}, with “{move.ClassTitle}”.");
                     break;
                 case ReDateReason.YearRound:
-                    lines.Add($"“{move.Title}” moves to {DateText.Iso(move.To)}, the first day of class, " +
-                              "because Key Links points at it.");
+                    lines.Add(meeting ? AssistWording.MovesToTheFirstDayForAMeeting(move.Title, DateText.Iso(move.To))
+                                      : AssistWording.MovesToTheFirstDay(move.Title, DateText.Iso(move.To)));
                     break;
             }
             listed++;

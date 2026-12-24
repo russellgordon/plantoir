@@ -1,0 +1,87 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// Where the two apps name the same control, Windows shows the words the Mac
+/// shows. The shared table is <c>help/controls.json</c>: an entry's
+/// <c>label</c> is held to the Swift source by every Help build, and here the
+/// Windows label and the control that draws it are held to the same words, so
+/// neither side can drift alone.
+/// </summary>
+public class SameWordsAsTheMacTests
+{
+    private static JsonNode Control(string id) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "help", "controls.json")))!["entries"]?[id]
+        ?? throw new Xunit.Sdk.XunitException($"help/controls.json has no {id}");
+
+    /// <summary><paramref name="drawnBy"/> is a pattern; WORDS in it stands for the Mac's words.</summary>
+    [Theory]
+    [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
+    [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
+    [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
+    [InlineData("credentialSheetContinueButton", "Views/TaskProgressView.xaml.cs", @"Content = panel,\s+PrimaryButtonText = ""WORDS"",")]
+    [InlineData("credentialSheetContinueButton", "Views/PlanShareDialog.cs", @"Put\(request\.Title, content, ""WORDS"",")]
+    [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"Header = ""WORDS"",")]
+    [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"SetName\(_field, ""WORDS""\);")]
+    [InlineData("newCourseSheetClubShortLabel", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", _shortBox\);")]
+    [InlineData("explainTheMapOnThePage", "Views/CourseSettingsView.xaml.cs", @"LabeledRow\(""WORDS"", notesToggle\);")]
+    [InlineData("explainTheMapOnThePage", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", coverageNotesToggle\);")]
+    [InlineData("problemReportCouldNotBeSavedTitle", "MainWindow.xaml.cs", @"Title = ""WORDS"",")]
+    [InlineData("setSchoolYearSheetSetSchoolYearButton", "Views/SidebarPane.Reference.cs", @"PrimaryButtonText = ""WORDS"",\s+CloseButtonText = ""Cancel"",")]
+    public void TheControlSaysTheMacsWords(string id, string file, string drawnBy)
+    {
+        JsonNode control = Control(id);
+        string macs = (string)control["label"]!;
+        Assert.Equal(macs, (string?)control["windows"]!["label"]);
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", Path.Combine(file.Split('/'))));
+        Assert.True(Regex.IsMatch(source, drawnBy.Replace("WORDS", Regex.Escape(macs))), $"{file} does not draw {id} as \"{macs}\"");
+    }
+
+    /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>
+    [Fact]
+    public void TheReportThatCouldNotBeSavedSaysTheMacsSentence()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "App", "ProblemReportCommands.swift"));
+        Match said = Regex.Match(mac, @"""The report could not be saved""\s+alert\.informativeText = """"""\s+(.*?)\s+""""""", RegexOptions.Singleline);
+        Assert.True(said.Success, "the Mac's alert is not where it was");
+        string sentence = Regex.Replace(said.Groups[1].Value, @"\\\r?\n\s*", "");
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
+        Assert.Matches(@"Title = ""The report could not be saved"",\s+Content = """ + Regex.Escape(sentence) + @""",", windows);
+    }
+
+    /// <summary>The caption under a club's Short label, held to the Mac's own source too.</summary>
+    [Fact]
+    public void TheShortLabelsCaptionIsTheMacs()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "Wizard", "NewCourseWizardView.swift"));
+        Match said = Regex.Match(mac, @"\.accessibilityIdentifier\(""wizardCustomShortNameField""\)\s+\}\s+ExampleCaption\(""([^""]+)""\)");
+        Assert.True(said.Success, "the Mac's caption is not where it was");
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("_shortRow.Children.Add(FormBuilders.ExampleCaption(\"" + said.Groups[1].Value + "\"));", windows);
+    }
+
+    /// <summary>The Set School Year sheet's title, the course's code filled in on each.</summary>
+    [Fact]
+    public void TheSetSchoolYearSheetAsksTheMacsQuestion()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "Wizard", "SetSchoolYearSheet.swift"));
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.Reference.cs"));
+        Match asked = Regex.Match(mac, @"\.sheetTitle\(""([^""]*)""\)");
+        Assert.True(asked.Success, "the Mac's title is not where it was");
+        Assert.Contains("Title = $\"" + asked.Groups[1].Value.Replace(@"\(course.displayCode)", "{shown}") + "\",", windows);
+    }
+
+    /// <summary>All Backups with one backup chosen: the contract's words, on both.</summary>
+    [Fact]
+    public void AllBackupsWithOneChosenSaysTheContractsWords()
+    {
+        string words = (string)ContractLoader.LoadJson("course-management.json")["deleteBackup"]!["titles"]!["severalOne"]!;
+        Assert.Equal(words, BackupDeleteWording.AllBackupsButton(1));
+        JsonNode control = Control("allBackupsDeleteBackupButton");
+        Assert.Equal(words, (string?)control["label"]);
+        Assert.Equal(words, (string?)control["windows"]!["label"]);
+    }
+}

@@ -55,19 +55,24 @@ import Foundation
 /// which Windows' scheduled wrapper runs — and they cannot all change in the
 /// same hour. So the change is VERSIONED rather than made: a stamp records
 /// `fingerprintRule`, a stamp without one means rule 1, and the reader
-/// computes under the rule the stamp names. This app writes rule 2; a stamp
-/// written by an older copy or by a PC is honoured as rule 1, so the upgrade
-/// itself raises no false "Edited". A rule this copy does not know counts as
+/// computes under the rule the stamp names. A stamp written by an older copy
+/// is honoured under its own rule, so the upgrade itself raises no false
+/// "Edited". A rule this copy does not know counts as
 /// EDITED, for the same reason an unreadable stamp does: nothing that cannot
-/// be read may claim a section is up to date. For a course with no How I
-/// Teach page at a reserved place the two rules hash identically, which is
-/// what keeps the one accepted window narrow: a folder shared with a PC that
-/// has not yet moved can show a false "Edited" THERE, only for a course with
-/// the page, until the PC publishes (`publishedFreshness.fingerprintRules`).
+/// be read may claim a section is up to date. The one accepted window: a
+/// folder used by two computers shows a false "Edited" on the one whose
+/// Plantoir is older, until it is updated
+/// (`publishedFreshness.fingerprintRules`).
 /// Rejected: changing all three unversioned (whichever side lands second
 /// gives every teacher with the page a false "Edited", and a shared folder
 /// an argument that never settles), and excluding the page by its content
 /// (the fingerprint reads no page, by design).
+///
+/// **Rule 3 is rule 2 less everything kept by Undo (#1068, ruling 218.4).**
+/// A page or a folder whose name ends in "(kept by Undo)" is never put on a
+/// class website, so changing one, or deleting it once it has been looked at,
+/// must not send the teacher off to deploy again: "Edited" means that the
+/// website is behind (`KeptByUndoName`). This app writes rule 3.
 ///
 /// **The stamp lives in a HIDDEN folder**, which is load-bearing rather
 /// than tidy: `fingerprint(...)` skips hidden entries, so a stamp written
@@ -94,19 +99,18 @@ nonisolated enum SectionPublishState {
         let destinations: [String]
 
         /// The rule `fingerprint` was taken under (#330). Absent in every
-        /// stamp written before it, and by Windows until it moves, which
-        /// means rule 1.
+        /// stamp written before it, which means rule 1.
         var fingerprintRule: Int?
     }
 
     // MARK: - Stored properties
 
-    /// The rule this copy fingerprints and records under (#330).
-    static let currentFingerprintRule: Int = 2
+    /// The rule this copy fingerprints and records under (#330, #1068).
+    static let currentFingerprintRule: Int = 3
 
     /// The rules this copy can compute. A stamp naming any other counts as
     /// edited.
-    static let knownFingerprintRules: Set<Int> = [1, 2]
+    static let knownFingerprintRules: Set<Int> = [1, 2, 3]
 
     /// Entries that are not a teacher's content, however they are named.
     ///
@@ -147,6 +151,9 @@ nonisolated enum SectionPublishState {
         rule: Int = SectionPublishState.currentFingerprintRule
     ) -> Bool {
         if rule >= 2 && HowITeachPage.isAtAReservedPlace(relativePath: relativePath) {
+            return false
+        }
+        if rule >= 3 && KeptByUndoName.isInWhatUndoKeeps(relativePath: relativePath) {
             return false
         }
         let parts: [String] = pathParts(relativePath)

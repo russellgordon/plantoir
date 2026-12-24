@@ -323,6 +323,19 @@ nonisolated enum RestoreWholeCourseWording {
     /// Closes that sheet; `tryAgainButton`, the default, presses Restore again.
     static let doneButton: String = "Done"
 
+    /// The title of the alert for a restore from Archived stopped by a folder
+    /// with the course's name that is not a listed course (#1162, ruling
+    /// 217.3): the earlier restore's sheet has the same title.
+    static func folderInTheWayTitle(course: String) -> String {
+        return earlierRestoreNotTidiedTitle(course: course)
+    }
+
+    /// That alert's message, Show in Finder beside its OK.
+    static func folderInTheWay(course: String) -> String {
+        return "There is already a folder named \u{201C}\(course)\u{201D} in the courses folder of your working folder, "
+             + "but it is not a course you teach. Rename that folder or move it somewhere else, then restore again."
+    }
+
     /// What the Archived page says of a section whose course is not in the
     /// sidebar, its Restore grey (#1162, ruling 213.1).
     static func sectionNeedsItsCourse(course: String) -> String {

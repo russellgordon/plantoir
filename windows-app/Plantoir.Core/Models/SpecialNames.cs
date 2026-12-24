@@ -89,6 +89,10 @@ public static class SpecialNames
     public const string LastPerSectionFolderBlocked =
         "Each section needs at least one folder for its class pages and lessons. Add another per-section folder first before removing this one.";
 
+    /// <summary>The same in a club (#1031).</summary>
+    public const string LastPerSectionFolderBlockedForAMeeting =
+        "Each section needs at least one folder for its meeting pages and lessons. Add another per-section folder first before removing this one.";
+
     public const string SectionIndexFileBlocked =
         "Every section needs an index.md page for its home page. Without it, the section cannot be deployed.";
 

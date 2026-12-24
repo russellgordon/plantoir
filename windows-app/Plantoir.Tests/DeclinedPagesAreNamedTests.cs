@@ -343,7 +343,7 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
 
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyInsertClasses(plan));
 
-            Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", refused.Message);
+            Assert.Equal("Room was not made for classes. Nothing was changed. Could not be saved: Notes.", refused.Message);
             Assert.False(File.Exists(ClassPath("Unit 1, Day 4")), "a class was renamed");
             Assert.Equal("---\npublish: true\n---\nSee [[Unit 1, Day 3]].\n", File.ReadAllText(notes));
         }

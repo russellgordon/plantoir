@@ -287,7 +287,7 @@ public class CoursePageTabsTests
         string sidebar = Source("SidebarPane.xaml.cs");
         Assert.Contains("ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
         Assert.Contains("CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
-        Assert.Contains("CopilotLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", Source("SidebarPane.Copilot.cs"));
+        Assert.Contains("await CopilotLauncher.OpenAsync(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", Source("SidebarPane.Copilot.cs"));
         Assert.Contains("UnitPlans.ToMention(course.DirectoryPath, ReferenceCourse.IsKeptForReference(course),", sidebar);
     }
 

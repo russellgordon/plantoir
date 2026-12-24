@@ -1072,12 +1072,19 @@ nonisolated enum UndoSwap {
     /// `leaveApart`, and the rest of the swap goes on, exactly as a marker
     /// is left apart (the review of U3b, LOW 3): one label that stays
     /// loaded must never block its step, and every step under it, for good.
+    ///
+    /// `unlocksPlantoirsOwn` is given by an Undo or a Redo only, as
+    /// `leaveApart` is (ruling 220.5): a file of Plantoir's own whose lock
+    /// refused its change is unlocked and the change tried once more; if the
+    /// swap is then refused and put back, that file is locked again
+    /// (`UndoLockedFile`).
     static func swap(
         _ targets: [UndoSwapTarget],
         label: String,
         places: UndoExternalPlaces = UndoAppPreferences(),
         root: URL? = nil,
         keepingTheOriginalsOf keptPaths: Set<String> = [],
+        unlocksPlantoirsOwn: Bool = false,
         leaveApart: ((String) -> Void)? = nil,
         startsAtTheNextLogin: ((String) -> Void)? = nil
     ) -> UndoSwapResult {
@@ -1086,6 +1093,9 @@ nonisolated enum UndoSwap {
         var swapsMade: Int = 0
         // The externals left apart at the swap: nothing of theirs to reverse.
         var leftApartAt: Set<Int> = []
+        // Each file of Plantoir's own unlocked for its change, by the
+        // change's place in the list (ruling 220.5).
+        var unlocked: [Int: URL] = [:]
         // A deploy's folder left part moved by its own refused put-back or
         // exchange-back (#1111 part a2): the step stays in flight.
         var aFolderLeftPartWay: Bool = false
@@ -1307,6 +1317,18 @@ nonisolated enum UndoSwap {
             return false
         }
 
+        /// Locks the file unlocked for this change again, once it is back
+        /// as it was: never a file another program has changed since.
+        func lockAgain(at index: Int) {
+            guard let file = unlocked.removeValue(forKey: index) else {
+                return
+            }
+            if case .file = targets[index].change, UndoItem.read(at: file).data != targets[index].expected {
+                return
+            }
+            UndoLockedFile.lockAgain(file, path: targets[index].relativePath)
+        }
+
         /// Puts back every swap already made, newest first. False when any
         /// could not be put back (the result was ignored until the Windows
         /// W3 review: the step was then closed `failed` with a page left new
@@ -1333,6 +1355,7 @@ nonisolated enum UndoSwap {
                         // the content this swap itself put there (#1049).
                         if !failsHere && UndoSwap.putBackAKeptOriginal(original, onto: target) {
                             originals[index] = nil
+                            lockAgain(at: index)
                         } else {
                             everyOnePutBack = false
                         }
@@ -1346,6 +1369,7 @@ nonisolated enum UndoSwap {
                         everyOnePutBack = false
                     } else {
                         followTheMove(from: target.placeURL, to: from)
+                        lockAgain(at: index)
                     }
                 case .makeTree(let listing, _):
                     // Back under its staged name, removed with the rest.
@@ -1395,13 +1419,34 @@ nonisolated enum UndoSwap {
         /// (every kept original where recovery's tidy will find it) for
         /// recovery to settle.
         func refusedAfterSwapping(_ refusal: UndoRefusal) -> UndoSwapResult {
+            // The change refused never went in, so its file is where it was.
+            lockAgain(at: swapsMade)
+            let refusedAt: Int = swapsMade
             let everyOnePutBack: Bool = reverse()
             if !everyOnePutBack || aFolderLeftPartWay {
                 return .notPutBack(refusal, keptOriginals: originalsLeft())
             }
             tidy()
             removeTheFoldersMade()
-            return .refused(refusal)
+            return .refused(whereItIsNow(refusal, refusedAt: refusedAt))
+        }
+
+        /// The refusal of a locked or read-only file, naming it where it is
+        /// once the moves already made are put back: that is where the
+        /// message looks at it, and where the teacher finds it.
+        func whereItIsNow(_ refusal: UndoRefusal, refusedAt: Int) -> UndoRefusal {
+            guard case .couldNotWrite(let refusedPath, let diskIsFull, let problem) = refusal, problem != .notTold else {
+                return refusal
+            }
+            var path: String = refusedPath
+            for target in targets.prefix(refusedAt).reversed() {
+                guard case .moveHere(_, let fromPath, _) = target.change,
+                      let inside = UndoOp.partInside(target.relativePath, of: path) else {
+                    continue
+                }
+                path = inside.isEmpty ? fromPath : fromPath + "/" + inside
+            }
+            return .couldNotWrite(path: path, diskIsFull: diskIsFull, problem: problem)
         }
 
         // 1. Stage every new content beside its target.
@@ -1709,6 +1754,13 @@ nonisolated enum UndoSwap {
                 }
             }
             if let refusal {
+                if unlocksPlantoirsOwn, unlocked[index] == nil, let root,
+                   let locked = UndoLockedFile.plantoirsOwn(stopping: target, refusal, root: root),
+                   UndoLockedFile.unlock(locked) {
+                    // The same change once more, its file unlocked.
+                    unlocked[index] = locked
+                    continue
+                }
                 return refusedAfterSwapping(refusal)
             }
             swapsMade += 1
@@ -1908,7 +1960,8 @@ nonisolated enum UndoSwap {
         }
         if !wentIn {
             if let originalURL = originals[index] {
-                try? FileManager.default.removeItem(at: originalURL)
+                // A locked page's original is a copy that is locked too.
+                _ = UndoSwap.removeStaged(originalURL)
                 originals[index] = nil
             }
             return UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: failure)
@@ -3011,6 +3064,7 @@ nonisolated extension UndoJournal {
         let swapped: UndoSwapResult = UndoSwap.swap(
             targets, label: label, places: places, root: root,
             keepingTheOriginalsOf: Set(notTaken.outgoingOf),
+            unlocksPlantoirsOwn: true,
             leaveApart: { place in
                 everyPlaceLeftApart.append(place)
             },

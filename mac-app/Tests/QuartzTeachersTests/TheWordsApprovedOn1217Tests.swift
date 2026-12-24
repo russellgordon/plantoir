@@ -104,8 +104,8 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
 
     /// Through `UndoCheck`: a staging write turned down because the page's
     /// folder is read-only (EACCES) is refused as `couldNotWrite` with
-    /// `.readOnly`, so a file of Plantoir's own says the read-only sentence
-    /// (the re-review of Mac E, MEDIUM 1). MUST FAIL with the staging
+    /// `.readOnly`; a file of Plantoir's own says the plain fallback (the
+    /// re-review of Mac E, MEDIUM 1; ruling 220.5). MUST FAIL with the staging
     /// write's error number dropped.
     func testAReadOnlyFolderDuringTheStagingWriteIsReportedAsReadOnly() throws {
         let parent: URL = FileManager.default.temporaryDirectory
@@ -132,7 +132,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(problem, .readOnly)
         XCTAssertEqual(
             said(.couldNotWrite(path: "courses/TST1O/.publish_state/state.json", problem: problem), .backward),
-            "Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again."
+            "Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again."
         )
     }
 
@@ -143,11 +143,11 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// MUST FAIL with nothing said.
     func testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback() throws {
         XCTAssertEqual(
-            said(.cannotTellNow(path: "courses/ICS3U/Section 1/site.css"), .backward),
+            said(.cannotTellNow(path: "courses/ICS3U/.publish_state/site.css"), .backward),
             try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages")
         )
         XCTAssertEqual(
-            said(.contentMissing(path: "courses/ICS3U/Section 1/site.css"), .backward),
+            said(.contentMissing(path: "courses/ICS3U/.publish_state/site.css"), .backward),
             try contractWords("editUndoKeptFilesDeleted", action: "Publish Pages")
         )
     }
@@ -165,14 +165,14 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// the Mac was not told says the plain fallback (Round 38 number 8),
     /// and the trail line names the file.
     func testAFileOfPlantoirsOwnIsNeverNamed() {
-        let fallback: String = "Plantoir could not undo Publish Pages. Choose Edit > Undo again."
+        let fallback: String = "Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again."
         XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward), fallback)
-        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), fallback)
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/.publish_state/site.css"), .backward), fallback)
         XCTAssertEqual(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward), fallback)
         XCTAssertNil(said(.notReadable, .backward))
         XCTAssertEqual(
-            EditUndoWording.reason(of: UndoOutcome.refused(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), clearedTheList: false)),
-            "nothing could be written to courses/ICS3U/Section 1/site.css"
+            EditUndoWording.reason(of: UndoOutcome.refused(.couldNotWrite(path: "courses/ICS3U/.publish_state/site.css"), clearedTheList: false)),
+            "nothing could be written to courses/ICS3U/.publish_state/site.css"
         )
     }
 
@@ -287,10 +287,10 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// (Round 38 number 8). MUST FAIL with nothing said.
     func testAFileOfPlantoirsOwnThatCouldNotBeChangedSaysThePlainFallback() throws {
         XCTAssertEqual(
-            said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .backward),
-            "Plantoir could not undo Publish Pages. Choose Edit > Undo again."
+            said(.fileIsInUse(path: "courses/ICS3U/.publish_state/site.css"), .backward),
+            "Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again."
         )
-        XCTAssertEqual(said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
+        XCTAssertEqual(said(.fileIsInUse(path: "courses/ICS3U/.publish_state/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
         XCTAssertEqual(
             said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .forward, title: "Redo Publish Pages"),
             try contractWords("editRedoCouldNotTellWhy", action: "Publish Pages")
@@ -304,7 +304,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     func testAFileInsideAVaultOpenInObsidianSaysThePlainFallback() throws {
         let insideObsidiansOwnFolder: String? = said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .backward)
         XCTAssertEqual(insideObsidiansOwnFolder, try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
-        let insideTheCourse: String? = said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .forward, title: "Redo Publish Pages")
+        let insideTheCourse: String? = said(.fileIsInUse(path: "courses/ICS3U/.publish_state/site.css"), .forward, title: "Redo Publish Pages")
         XCTAssertEqual(insideTheCourse, try contractWords("editRedoCouldNotTellWhy", action: "Publish Pages"))
         let plainUndo: String? = said(.fileIsInUse(path: "courses/ICS3U/.obsidian/app.json"), .backward, title: "Undo")
         for sentence in [insideObsidiansOwnFolder, insideTheCourse, plainUndo] {
@@ -318,47 +318,72 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     func testAPlainUndoThatCouldNotBeMadeSaysThisChange() throws {
         XCTAssertEqual(
             said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"),
-            "Plantoir could not undo this change. Choose Edit > Undo again."
+            "Plantoir could not undo this change. Choose Edit ▸ Undo again."
         )
         XCTAssertEqual(said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .forward, title: "Redo"), try contractWords("editRedoCouldNotTellWhy", action: "this change"))
         XCTAssertEqual(
-            said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css", problem: .locked), .backward, title: "Undo"),
-            try contractWords("editUndoFileLocked", action: "this change")
+            said(.couldNotWrite(path: "courses/ICS3U/.publish_state/site.css", problem: .locked), .backward, title: "Undo"),
+            try contractWords("editUndoCouldNotTellWhy", action: "this change")
         )
     }
 
-    /// A file of Plantoir's own locked in the Finder (EPERM) says so
-    /// (Round 38 number 9). MUST FAIL with nothing said.
-    func testALockedFileSaysItIsLocked() throws {
-        XCTAssertEqual(
-            said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: EPERM), .backward),
-            "Plantoir could not undo Publish Pages, because one of this course's files is locked. Unlock it in the Finder, then choose Edit > Undo again."
-        )
-        XCTAssertEqual(
-            said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: EPERM), .forward, title: "Redo Publish Pages"),
-            try contractWords("editRedoFileLocked", action: "Publish Pages")
-        )
-    }
-
-    /// A file of Plantoir's own, or its folder, read-only or without
-    /// permission (EACCES, EROFS) says so (Round 38 number 9). A teacher's
-    /// page keeps Round 33's sentence. MUST FAIL with nothing said.
-    func testAReadOnlyFileSaysItIsReadOnly() throws {
-        for failure in [EACCES, EROFS] {
-            XCTAssertEqual(
-                said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: failure), .backward),
-                "Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again."
-            )
+    /// A file of Plantoir's own, or its folder, that still could not be
+    /// changed for a lock or for permission (EPERM, EACCES, EROFS) says the
+    /// plain fallback, never named and never "locked" (ruling 220.5). MUST
+    /// FAIL with nothing said.
+    func testAFileOfPlantoirsOwnThatCouldNotBeUnlockedSaysThePlainFallback() throws {
+        for failure in [EPERM, EACCES, EROFS] {
+            let refusal: UndoRefusal = UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/.publish_state/site.css", failure: failure)
+            XCTAssertEqual(said(refusal, .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
+            XCTAssertEqual(said(refusal, .forward, title: "Redo Publish Pages"), try contractWords("editRedoCouldNotTellWhy", action: "Publish Pages"))
         }
-        XCTAssertEqual(
-            said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Section 1/site.css", failure: EACCES), .forward, title: "Redo Publish Pages"),
-            try contractWords("editRedoFileReadOnly", action: "Publish Pages")
-        )
-        let teachersPage: String? = said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Lesson 3.md", failure: EACCES), .backward)
-        XCTAssertFalse((teachersPage ?? "").contains("read-only"), "a teacher's page keeps Round 33's sentence")
-        // A write that failed for a cause the Mac was not told says the
-        // plain fallback (Round 38 number 8): it is neither sentence.
-        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
+        // A write that failed for a cause the Mac was not told says the same
+        // (Round 38 number 8).
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/.publish_state/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
+    }
+
+    /// The steps are given only when the teacher's file itself is locked or
+    /// read-only (rulings 216 and 220.4): a folder that is keeps "Wait a
+    /// moment". Real files and folders. MUST FAIL with the refusal alone
+    /// deciding, or with the steps never given.
+    func testTheStepsAreOnlyForAFileThatIsItselfLockedOrReadOnly() throws {
+        let root: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("steps-\(UUID().uuidString)", isDirectory: true)
+        let path: String = "courses/ICS3U/Lesson 3.md"
+        let file: URL = root.appendingPathComponent(path)
+        let folder: URL = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "Lesson".write(to: file, atomically: true, encoding: .utf8)
+        func putRight() {
+            for place in [folder, file] {
+                try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: place.path)
+            }
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        defer {
+            putRight()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let rows: [(place: URL, attributes: [FileAttributeKey: Any], failure: Int32, key: String)] = [
+            (file, [.immutable: true], EPERM, "PageLocked"),
+            (folder, [.immutable: true], EPERM, "CouldNotBeChanged"),
+            (file, [.posixPermissions: 0o444], EACCES, "PageReadOnly"),
+            (folder, [.posixPermissions: 0o555], EACCES, "CouldNotBeChanged"),
+        ]
+        for row in rows {
+            try FileManager.default.setAttributes(row.attributes, ofItemAtPath: row.place.path)
+            let outcome: UndoOutcome = .refused(UndoSwap.refusal(forAFailedChangeOf: path, failure: row.failure), clearedTheList: false)
+            XCTAssertEqual(
+                EditUndoWording.whatToSay(outcome, .backward, judged: judged("Undo Publish Pages"), workingFolder: root)?.sentence,
+                try contractWords("editUndo" + row.key, action: "Publish Pages").replacingOccurrences(of: "{page}", with: "Lesson 3"), row.key
+            )
+            XCTAssertEqual(
+                EditUndoWording.whatToSay(outcome, .forward, judged: judged("Redo Publish Pages"), workingFolder: root)?.sentence,
+                try contractWords("editRedo" + row.key, action: "Publish Pages").replacingOccurrences(of: "{page}", with: "Lesson 3"), row.key
+            )
+            putRight()
+        }
     }
 
     /// A file that is plainly not held by another program (locked, read
@@ -371,7 +396,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EROFS), .couldNotWrite(path: "a.css", problem: .readOnly))
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: ENOSPC), .couldNotWrite(path: "a.css", diskIsFull: true))
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EBUSY), .fileIsInUse(path: "a.css"))
-        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), "Plantoir could not undo Publish Pages. Choose Edit > Undo again.")
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/.publish_state/site.css"), .backward), "Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again.")
     }
 
     /// A file Undo must delete that is locked in the Finder is not called
@@ -416,10 +441,6 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
         XCTAssertEqual(EditUndoWording.couldNotTellWhy(.backward, action: "{action}"), wording["editUndoCouldNotTellWhy"] as? String)
         XCTAssertEqual(EditUndoWording.couldNotTellWhy(.forward, action: "{action}"), wording["editRedoCouldNotTellWhy"] as? String)
-        XCTAssertEqual(EditUndoWording.fileLocked(.backward, action: "{action}"), wording["editUndoFileLocked"] as? String)
-        XCTAssertEqual(EditUndoWording.fileLocked(.forward, action: "{action}"), wording["editRedoFileLocked"] as? String)
-        XCTAssertEqual(EditUndoWording.fileReadOnly(.backward, action: "{action}"), wording["editUndoFileReadOnly"] as? String)
-        XCTAssertEqual(EditUndoWording.fileReadOnly(.forward, action: "{action}"), wording["editRedoFileReadOnly"] as? String)
         let settings: [String: Any] = try XCTUnwrap(wording["inUseSettingsChangeAction"] as? [String: Any])
         XCTAssertEqual(EditUndoWording.settingsChangeAction, settings["words"] as? String)
         XCTAssertEqual(settings["placeholder"] as? String, "{action}")

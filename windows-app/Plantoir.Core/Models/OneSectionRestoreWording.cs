@@ -23,22 +23,24 @@ public static class OneSectionRestoreWording
     /// <paramref name="madeBy"/> is the backup's own <see cref="BackupMaker.DescriptionFor"/>,
     /// <paramref name="when"/> its <see cref="BackupItem.WhenDescription"/>.
     /// </summary>
-    public static IReadOnlyList<FactsQuestionRow> Rows(string course, int section, string madeBy, string when) =>
+    public static IReadOnlyList<FactsQuestionRow> Rows(string course, int section, string madeBy, string when,
+                                                       ClassNoun noun = ClassNoun.Class) =>
     [
         new("Backed up", when),
         new("Made", FactsQuestion.StartingWithACapital(madeBy)),
         new($"Section {section}",
-            "Its pages, settings, class dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"),
+            $"Its pages, settings, {ClassPageSchemes.Say(noun, "class", "meeting")} dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"),
         new("Other sections", "Change only with Restore Whole Course"),
         new(RestoreWholeCourseWording.AsItIsNowLabel(course), RestoreWholeCourseWording.MovesToArchived),
         new("This backup", "Kept"),
     ];
 
     /// <summary>The whole question for a backup made for one section: three buttons, none the default (R43-83).</summary>
-    public static FactsQuestion Question(string course, int section, string madeBy, string when) => new(
+    public static FactsQuestion Question(string course, int section, string madeBy, string when,
+                                         ClassNoun noun = ClassNoun.Class) => new(
         Title(course),
         Message(section),
-        Rows(course, section, madeBy, when),
+        Rows(course, section, madeBy, when, noun),
         Action: RestoreSectionButton(section),
         Cancel: "Cancel",
         OtherAction: RestoreWholeCourseButton);
@@ -105,6 +107,25 @@ public static class OneSectionRestoreWording
         return LeftOutKeptMany(inside.Count, keptName);
     }
 
+    /// <summary><c>wording.fromArchivedTitle</c>: the alert after a section came back from Archived over one that held a folder Archived leaves out (#1162, ruling 217 number 2).</summary>
+    public static string FromArchivedTitle(int section, string course) => $"Section {section} of {course} is back.";
+
+    /// <summary>
+    /// That alert's message, <c>fromArchivedLeftOutKeptOne</c> or
+    /// <c>fromArchivedLeftOutKeptMany</c>, its values as <see cref="LeftOutKept"/>'s,
+    /// whose words are a restore from a backup's. Null when none was kept:
+    /// nothing is shown then.
+    /// </summary>
+    public static string? FromArchivedLeftOutKept(int section, IReadOnlyList<string> inside, string? keptAt)
+    {
+        if (keptAt is null || inside.Count == 0) return null;
+        string[] parts = keptAt.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+        string keptName = parts[parts.Length - 1];
+        if (inside.Count == 1)
+            return $"The folder \u201c{inside[0]}\u201d that was in Section {section} is kept in \u201c{keptName}\u201d beside your backups. Copies in Archived leave it out.";
+        return $"{inside.Count} folders that were in Section {section} are kept in \u201c{keptName}\u201d beside your backups. Copies in Archived leave them out.";
+    }
+
     /// <summary><c>wording.notMadeForThisSection</c>: only a caller that skips the dialog's offer meets it.</summary>
     public static string NotMadeForThisSection(int section) =>
         $"This backup was not made for Section {section}. Restore Whole Course puts every section back together instead.";
@@ -114,8 +135,8 @@ public static class OneSectionRestoreWording
         $"Section {section} cannot be put back on its own, because a folder this backup's course had has been renamed or removed in {course} since. Restore Whole Course puts every section back together instead.";
 
     /// <summary><c>wording.namingChanged</c>.</summary>
-    public static string NamingChanged(int section, string course) =>
-        $"Section {section} cannot be put back on its own, because the class pages of {course} are named differently now than they were in this backup. Restore Whole Course puts every section back together instead.";
+    public static string NamingChanged(int section, string course, ClassNoun noun = ClassNoun.Class) =>
+        $"Section {section} cannot be put back on its own, because the {ClassPageSchemes.Say(noun, "class", "meeting")} pages of {course} are named differently now than they were in this backup. Restore Whole Course puts every section back together instead.";
 
     /// <summary><c>wording.busy</c>: the Section menu or the assistant is changing this section.</summary>
     public static string Busy(int section, string course) =>

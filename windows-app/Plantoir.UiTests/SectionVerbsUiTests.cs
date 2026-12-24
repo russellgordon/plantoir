@@ -26,6 +26,14 @@ public class SectionVerbsUiTests
                         within ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result
         ?? throw new Xunit.Sdk.XunitException($"{what} never appeared ({automationId}).");
 
+    /// <summary>What stopped is the dialog's own title, with nothing drawn before it (ruling 219.4).</summary>
+    private static void TheTitleSaysThatItStopped(DrivenApp app)
+    {
+        string title = Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1");
+        Assert.True(Retry.WhileNull(() => DrivenApp.Once("the title", () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),
+                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result is not null, $"the dialog's title is not \"{title}\"");
+    }
+
     private static void Press(DrivenApp app, string buttonId, string what)
     {
         var dialog = MenuBar.Dialog(app, what);
@@ -459,7 +467,8 @@ public class SectionVerbsUiTests
         using (new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
-            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            WaitFor(app, "sectionVerbStoppedWhy", "why it stopped");
+            TheTitleSaysThatItStopped(app);
             Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtTheOldWebsite, WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
             Assert.True(File.Exists(marker));
             WindowPicture.IfAsked(app.Window, "windows-roll-over-stopped");
@@ -487,10 +496,42 @@ public class SectionVerbsUiTests
         using (new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
-            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            WaitFor(app, "sectionVerbStoppedWhy", "why it stopped");
+            TheTitleSaysThatItStopped(app);
             Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtAPage("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
             WindowPicture.IfAsked(app.Window, "windows-roll-over-stopped-at-a-page");
         }
+        Press(app, "PrimaryButton", "Roll Over… (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
+    }
+
+    /// <summary>
+    /// The same when the page is read-only (#1160, ruling 216): the sheet says
+    /// so and how to put it right, and nothing about another program. MUST
+    /// FAIL with the words for a page in use.
+    /// </summary>
+    [UiFact]
+    public void RollOverStoppedByAReadOnlyPageSaysHowToPutItRight()
+    {
+        using var app = ACourseWithTwoClasses();
+        string page = Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Unit 1, Day 2.md");
+        File.WriteAllText(page, File.ReadAllText(page).Replace("2026-09-10", "2025-09-10"));
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        File.SetAttributes(page, File.GetAttributes(page) | FileAttributes.ReadOnly);
+        try
+        {
+            Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+            WaitFor(app, "sectionVerbStoppedWhy", "why it stopped");
+            TheTitleSaysThatItStopped(app);
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverPageReadOnlyOnWindows("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
+            Assert.Null(MenuBar.Dialog(app, "the rollover that stopped").FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbStoppedNext")));
+            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-read-only-page.png");
+        }
+        finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
         Press(app, "PrimaryButton", "Roll Over… (Try Again)");
         WaitFor(app, "sectionVerbResult", "what the rollover did");
         MenuBar.CloseDialog(app);

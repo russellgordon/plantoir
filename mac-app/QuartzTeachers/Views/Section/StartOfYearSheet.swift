@@ -33,6 +33,9 @@ final class StartOfYearSheetModel {
         case working
         case done(StartOfYearPreparation.Done)
         case problem(String)
+        /// A page could not be saved and every page was put back (#1068),
+        /// with the plan Try Again carries out.
+        case saveStopped(SaveThatStopped, StartOfYearPlan)
 
         /// Go stopped part way: the offer to restore the course (#899).
         case stoppedPartWay(StartOfYearPreparation.StoppedPartWay)
@@ -56,6 +59,9 @@ final class StartOfYearSheetModel {
     /// receives why the copy is made, which `StartOfYearPreparation`
     /// passes as `.beforeAnAction` (785b-4).
     private let backUp: (Course, URL, BackupOccasion) async throws -> URL
+
+    /// The copy the stopped Go saved, which Try Again uses (#1068).
+    private var copyOfTheStoppedGo: URL?
 
     /// When this section's own scheduled deploy will run, if one is set.
     /// Injectable so a test can show the sheet with that warning (#589's
@@ -135,6 +141,20 @@ final class StartOfYearSheetModel {
         guard case .ready(let plan) = stage else {
             return
         }
+        copyOfTheStoppedGo = nil
+        await carryOut(plan)
+    }
+
+    /// Press Try Again: the same plan from the start, held to the pages as
+    /// they are now, so one that has changed is shown before it is carried out.
+    func tryAgain() async {
+        guard case .saveStopped(_, let plan) = stage else {
+            return
+        }
+        await carryOut(plan)
+    }
+
+    private func carryOut(_ plan: StartOfYearPlan) async {
         stage = .working
         let outcome: StartOfYearPreparation.Outcome = await StartOfYearPreparation.carryOut(
             shownFingerprint: plan.fingerprint,
@@ -142,6 +162,7 @@ final class StartOfYearSheetModel {
             in: course,
             workspaceURL: workspaceURL,
             today: readToday(),
+            copyAlreadySaved: copyOfTheStoppedGo,
             backUp: backUp
         )
         switch outcome {
@@ -152,6 +173,9 @@ final class StartOfYearSheetModel {
             stage = .ready(fresh)
         case .refused(let sentence):
             stage = .problem(sentence)
+        case .saveStopped(let stopped, let copy):
+            copyOfTheStoppedGo = copy
+            stage = .saveStopped(stopped, plan)
         case .stoppedPartWay(let stopped):
             stage = .stoppedPartWay(stopped)
         }
@@ -386,6 +410,7 @@ struct StartOfYearSheet: View {
         } message: {
             Text(model.restoreHeldBack ?? "")
         }
+        .alertLook(.restoreHeldBackInGetReady)
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
         // inside it, and the inner identifiers (startOfYearGo, startOfYearRestoreCourse)
@@ -422,6 +447,14 @@ struct StartOfYearSheet: View {
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
+        case .saveStopped(let stopped, _):
+            if stopped.isForAnotherChange {
+                Text(stopped.asSentences)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("startOfYearStoppedForAnotherChange")
+            } else {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "startOfYear")
+            }
         case .ready:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
@@ -693,6 +726,14 @@ struct StartOfYearSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("startOfYearRestoreCourse")
+            case .saveStopped:
+                SaveThatStoppedButtons(identifier: "startOfYear") {
+                    dismiss()
+                } tryAgain: {
+                    Task { @MainActor in
+                        await model.tryAgain()
+                    }
+                }
             case .problem:
                 Button("Done") {
                     dismiss()

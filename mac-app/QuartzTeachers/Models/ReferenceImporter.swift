@@ -232,7 +232,8 @@ enum ReferenceImporter {
                     course: displayCode, reason: ReferenceImportWording.alreadyBeingImported
                 ))
                 continue
-            case .couldNotStart(let reason):
+            case .couldNotStart(let systemReason, let diskIsFull):
+                let reason: String = ReferenceImporter.reasonNotStarted(systemReason, diskIsFull: diskIsFull)
                 ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reason)
                 outcomes.append(.notImported(course: displayCode, reason: reason))
                 continue
@@ -371,15 +372,35 @@ enum ReferenceImporter {
                 ReferenceImporter.tidyAway(
                     stagingURL, course: displayCode, broughtInFrom: sourceFolderURL
                 )
-                let reason: String = error.localizedDescription
-                ReferenceImporter.noteNotImported(
-                    displayCode, from: sourceFolderURL, because: ReferenceReplacer.sentenceForTheTrail(error)
-                )
+                let reason: String = ReferenceImporter.reasonNotImported(error)
+                var reasonForTheTrail: String = reason
+                if !FullDisk.isTheReason(for: error) {
+                    reasonForTheTrail = ReferenceReplacer.sentenceForTheTrail(error)
+                }
+                ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reasonForTheTrail)
                 outcomes.append(.notImported(course: displayCode, reason: reason))
             }
         }
 
         return outcomes
+    }
+
+    /// Why a course whose import failed part of the way was not imported, as
+    /// the summary says it: a full disk in the ruled words, which say what to
+    /// do (`whenTheDiskFills`, ruling 217.4), and anything else in its own.
+    static func reasonNotImported(_ error: Error) -> String {
+        if FullDisk.isTheReason(for: error) {
+            return ReferenceImportWording.diskIsFull
+        }
+        return error.localizedDescription
+    }
+
+    /// The same for a course whose hidden folder could not even be made.
+    static func reasonNotStarted(_ systemReason: String, diskIsFull: Bool) -> String {
+        if diskIsFull {
+            return ReferenceImportWording.diskIsFull
+        }
+        return systemReason
     }
 
     /// The trail line for a course that did not come across, and why —

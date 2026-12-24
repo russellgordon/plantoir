@@ -723,6 +723,7 @@ nonisolated final class UndoJournalWriter {
         line.append(0x0A)
         let handle: FileHandle = try segmentFor(adding: line.count)
         try handle.seekToEnd()
+        UndoKillPoints.asALineIsWritten?()
         try handle.write(contentsOf: line)
         wroteSomething = true
         if let segment = openSegment {
@@ -935,10 +936,17 @@ nonisolated final class UndoJournalWriter {
     private func openNewSegment(number: Int) throws -> FileHandle {
         let url: URL = journal.segmentURL(number: number)
         if !FileManager.default.fileExists(atPath: url.path) {
-            let created: Bool = FileManager.default.createFile(atPath: url.path, contents: Data())
-            if !created {
-                throw UndoJournalError.couldNotStartASegment(url.lastPathComponent)
+            let descriptor: Int32 = url.withUnsafeFileSystemRepresentation { path in
+                guard let path else {
+                    errno = ENOENT
+                    return -1
+                }
+                return open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0o644)
             }
+            if descriptor < 0 {
+                throw UndoJournalError.couldNotStartASegment(url.lastPathComponent, systemError: errno)
+            }
+            Darwin.close(descriptor)
             UndoFiles.syncFolder(journal.folderURL)
         }
         let handle: FileHandle = try FileHandle(forWritingTo: url)
@@ -953,7 +961,9 @@ nonisolated enum UndoJournalError: Error, Equatable {
     case couldNotOpenTheLock(Int32)
     case couldNotSync(Int32)
     case couldNotStoreContent(Int32)
-    case couldNotStartASegment(String)
+    /// The segment's name, and the system's number for why, a full disk's
+    /// among them (#595).
+    case couldNotStartASegment(String, systemError: Int32)
     case couldNotEncode
     case notTheNewestStep(Int)
     case identifierBeingMade

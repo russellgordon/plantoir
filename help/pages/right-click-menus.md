@@ -55,6 +55,7 @@ alt: The menu that opens on a course's row in the sidebar, with Back Up Now amon
 
 Each item below is named by its place in the menu bar. The row's menu shows the last part of the name.
 
+{{mac}}
 - {{menu:courseOpenInObsidian}} opens the course in Obsidian. It needs Obsidian installed. See [Write a class page in Obsidian](page:write-in-obsidian).
 - {{menu:courseKeepACopyForReference}} cannot be used while the course is being previewed or deployed.
 - {{menu:courseRename}} turns the row into a field for a new course code. See [Rename or remove a course](page:rename-remove).
@@ -62,12 +63,27 @@ Each item below is named by its place in the menu bar. The row's menu shows the 
 - {{menu:courseCopyAPageFromThisCourse}}. See [Copy a page from another course](page:copy-a-page).
 - {{menu:courseBackUpNow}}. See [Back up a course and restore it](page:backups).
 - {{menu:removeCourse}} is last. It moves the course to {{control:sidebarArchived}} and deletes nothing.
+{{/mac}}
+
+{{windows}}
+- {{menu:courseOpenInObsidian}} opens the course in Obsidian. It needs Obsidian installed. See [Write a class page in Obsidian](page:write-in-obsidian).
+- {{menu:courseKeepACopyForReference}} cannot be used while the course is being previewed or deployed.
+- {{menu:courseRename}} opens a dialog for a new course code. See [Rename or remove a course](page:rename-remove).
+- {{menu:addSection}}. See [Add a section](page:add-section).
+- {{menu:courseCopyAPageFromThisCourse}}. See [Copy a page from another course](page:copy-a-page).
+- {{menu:courseBackUpNow}}. See [Back up a course and restore it](page:backups).
+- {{menu:removeCourse}} is last. It moves the course to {{control:sidebarArchived}} and deletes nothing.
+{{/windows}}
 
 {{menu:courseRename}} and {{menu:addSection}} cannot be used while the course is being previewed or deployed. {{menu:courseBackUpNow}} and {{menu:removeCourse}} cannot be used while a copy of the course is being saved.
 
 {{mac}}
 The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFolder}}, which open the course's folder. These two are always there.
 {{/mac}}
+
+{{windows}}
+The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFolder}}, which open the course's folder. These two are always there.
+{{/windows}}
 
 {{assistant}}
 The menu also holds {{menu:courseReviseWith}}, which lists the assistants set up on this {{machine}}. It ends with {{menu:reviseWithSetUpAnAssistant}}, and holds only that item when none is set up. {{menu:courseRename}} and {{menu:addSection}} cannot be used while Claude, Codex or GitHub Copilot is open on the course from Plantoir. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
@@ -98,6 +114,10 @@ Some commands are in the menu bar only. {{menu:preview}} and {{menu:deploy}} are
 The menu also holds {{menu:sectionShowInFinder}} and {{menu:sectionNewTerminalAtFolder}}, which open the section's folder.
 {{/mac}}
 
+{{windows}}
+The menu also holds {{menu:sectionShowInFinder}} and {{menu:sectionNewTerminalAtFolder}}, which open the section's folder.
+{{/windows}}
+
 {{assistant}}
 The menu also holds {{menu:sectionReviseWith}}, as a course's menu does.
 {{/assistant}}
@@ -122,11 +142,19 @@ A group you made has a menu too, for renaming and removing it. A group for a sch
 - A backup's row offers {{control:sidebarRowRestoreMenuItem}}, {{control:sidebarRowImportForReferenceMenuItem}} and {{control:sidebarRowDeleteBackupMenuItem}}. See [Back up a course and restore it](page:backups).
 - An archived row offers {{control:sidebarArchivedRestoreMenuItem}} and an item that deletes the archive. The menu bar names that item {{menu:courseDeleteArchive}}. An archived course also offers {{control:sidebarRowImportForReferenceMenuItem}}. An archived section does not. See [Bring back a removed course](page:archive).
 
-The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits for a preview or a deploy of that course to finish. An archived section has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
+The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits while that course is being previewed, deployed or restored, and while an Undo or a Redo is running. An archived section has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
+
+{{assistant}}
+An archived row's item waits as well while Claude Code, Codex or GitHub Copilot, opened through Plantoir, is revising that course.
+{{/assistant}}
 
 {{mac}}
 Both menus also hold {{control:showInFinder}}, which shows the backup or the archive in the Finder.
 {{/mac}}
+
+{{windows}}
+Both menus also hold {{control:showInFinder}}, which shows the backup or the archive in File Explorer.
+{{/windows}}
 
 ## If it does not work
 

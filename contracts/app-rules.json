@@ -8754,28 +8754,95 @@
           "why" : "Everything rule 1 counts still counts."
         }
       ],
-      "note" : "Rule 2 (fingerprintRules), for section 1. filesCounted's cases hold under both rules: none of them is the How I Teach page.",
+      "note" : "Rule 2 (fingerprintRules), for section 1. filesCounted's cases hold under every rule: none of them is the How I Teach page or anything kept by Undo.",
+      "sectionNumber" : 1
+    },
+    "filesCountedUnderRule3" : {
+      "cases" : [
+        {
+          "counts" : false,
+          "path" : "section1/Classes/Unit 1, Day 3 (kept by Undo).md",
+          "why" : "A page kept by Undo, in the section's own folder."
+        },
+        {
+          "counts" : false,
+          "path" : "Unit 1/Lesson (kept by Undo) 2.md",
+          "why" : "The second one kept, in a shared folder."
+        },
+        {
+          "counts" : false,
+          "path" : "index (kept by Undo).md",
+          "why" : "At the top of the course."
+        },
+        {
+          "counts" : false,
+          "path" : "course_config (kept by Undo).json",
+          "why" : "Any file Undo keeps, not only a page. The course's own course_config.json still counts."
+        },
+        {
+          "counts" : false,
+          "path" : "Unit 1 (kept by Undo)/Lesson.md",
+          "why" : "Inside a kept folder, though its own name is ordinary."
+        },
+        {
+          "counts" : false,
+          "path" : "section1/Classes (kept by Undo) 2/Week 1/Handout.pdf",
+          "why" : "At any depth inside one."
+        },
+        {
+          "counts" : false,
+          "path" : "Unit 1/LABS (KEPT BY UNDO)/Lab 1.md",
+          "why" : "A kept folder inside an ordinary one; A-Z are folded."
+        },
+        {
+          "counts" : true,
+          "path" : "Unit 1/Lesson (kept by Undo) 1.md",
+          "why" : "Undo never gives the number 1: an ordinary page, and it is published."
+        },
+        {
+          "counts" : true,
+          "path" : "Unit 1 (kept by Undo).old/Lesson.md",
+          "why" : "A folder has no extension, so this is not a kept folder's name, though it would be a kept file's."
+        },
+        {
+          "counts" : true,
+          "path" : "Unit 1 (kept by Undo) and more/Lesson.md",
+          "why" : "The words must end the folder's name."
+        },
+        {
+          "counts" : false,
+          "path" : "How I Teach.md",
+          "why" : "What rule 2 leaves out, rule 3 leaves out."
+        },
+        {
+          "counts" : true,
+          "path" : "course_config.json",
+          "why" : "Everything else rule 2 counts still counts."
+        }
+      ],
+      "note" : "Rule 3 (fingerprintRules), for section 1. The cases of filesCounted and filesCountedUnderRule2 hold under rule 3 as well.",
       "sectionNumber" : 1
     },
     "fingerprintRules" : {
       "absentMeans" : 1,
-      "current" : 2,
-      "meanwhile" : "Windows alone: unaffected. A course folder shared by a Mac and a PC: the mac reads the PC's stamps correctly as rule 1; the PC reads the mac's rule-2 stamps as rule 1, which is a false '- Edited' only when that course has a How I Teach page at a reserved place, and clears at the PC's next publish. Accepted.",
-      "pythonDefault" : "section_fingerprint.py takes --rule 2 (only before its positional arguments) and DEFAULTS TO 1 until Windows moves the C#, the wrapper and the stamp together: a rule-2 value compared under rule 1 is the false '- Edited' this exists to remove.",
+      "current" : 3,
+      "meanwhile" : "A course folder used by two computers whose Plantoirs are of different ages: the newer one reads the older one's stamps under their own rule; the older one meets a rule it does not know and shows '- Edited' until it is updated or deploys the section itself. Accepted.",
+      "pythonDefault" : "section_fingerprint.py takes --rule 1, 2 or 3 (only before its positional arguments) and DEFAULTS TO 1, the rule of a stamp that names none. Windows' scheduled wrapper, its only caller, always passes the rule the C# app records.",
       "readerAndWriter" : "Compute under the rule the stamp names (absent = 1); a rule this copy does not know counts as EDITED, as an unreadable stamp does. Record the current rule with every fingerprint taken for recording, in the same stamp.",
       "rejected" : [
         "Changing all three implementations at once, unversioned (above).",
         "Excluding the page by its content (frontmatter): the fingerprint deliberately reads no page (SectionPublishState's header).",
-        "Flipping section_fingerprint.py's default to 2 now: it moves the false '- Edited' onto every Windows teacher who schedules."
+        "Reading a rule 1 or rule 2 stamp by rule 3: the value was taken over other files, so the update itself would show '- Edited' in every course that holds something kept by Undo."
       ],
       "rules" : {
         "1" : "Every file filesCounted counts.",
-        "2" : "Rule 1 less the teacher's How I Teach page at a reserved place: the top of the course, or the top of section<N>/ (shared-rules.json -> howITeachPage, compared with its matching rule: NFC, then only A-Z folded). Inside any other folder it is an ordinary page and counts; a look-alike name counts."
+        "2" : "Rule 1 less the teacher's How I Teach page at a reserved place: the top of the course, or the top of section<N>/ (shared-rules.json -> howITeachPage, compared with its matching rule: NFC, then only A-Z folded). Inside any other folder it is an ordinary page and counts; a look-alike name counts.",
+        "3" : "Rule 2 less everything kept by Undo (#1068, ruling 218.4): a file whose own name is a kept file's, wherever it is, and every file with a kept FOLDER anywhere above it, whatever its own name. The two names are shared-rules.json -> keptByUndoOffTheWebsite (matching, nameCases): a file's words go before its extension, a folder has none. Only the path is looked at."
       },
       "stampField" : "fingerprintRule",
       "unknownMeans" : "edited",
       "whoComputes" : "The mac: Swift, in-process, interactive and launchd alike (it never runs section_fingerprint.py). Windows interactive: C#. Windows scheduled: scripts/section_fingerprint.py, run by the wrapper, whose value the C# app records and compares. So the coupling that must never break is C# <-> Python, both on Windows.",
-      "why" : "#330. #209 kept the How I Teach page off the site, but it still counted toward the fingerprint, so editing a page students never see marked the section '- Edited'. The fingerprint is a wire format held byte for byte by three implementations that cannot land in the same hour, so the change is versioned: an unversioned change would give whichever side lands second a false '- Edited' for every teacher with the page until their next publish, and a shared folder an argument that never settles. The two rules hash identically for a course with no such page, so an upgrade costs nothing there; a course WITH one pays one '- Edited' on the first edit of that page after the upgrade (its stamp is still rule 1), and the next publish writes rule 2."
+      "why" : "#330. #209 kept the How I Teach page off the site, but it still counted toward the fingerprint, so editing a page students never see marked the section '- Edited'. The fingerprint is a wire format held byte for byte by three implementations that cannot land in the same hour, so the change is versioned: an unversioned change would give whichever side lands second a false '- Edited' for every teacher with the page until their next publish, and a shared folder an argument that never settles. The two rules hash identically for a course with no such page, so an upgrade costs nothing there; a course WITH one pays one '- Edited' on the first edit of that page after the upgrade (its stamp is still rule 1), and the next publish writes rule 2. Rule 3 (#1068, ruling 218.4: “Do not count kept pages. “Edited” then means that the website is behind.”) came the same way: what Undo keeps is never put on a website, so changing or deleting it must not mark a section. For a course that holds nothing kept by Undo, rules 2 and 3 hash identically."
     },
     "marker" : {
       "cases" : [
@@ -8832,7 +8899,7 @@
           "expectEdited" : true,
           "name" : "an old stamp and the How I Teach page edited",
           "stampRule" : null,
-          "why" : "The one-time cost for an upgrading course that has the page: its stamp is rule 1, under which the page counts. The next publish writes rule 2."
+          "why" : "The one-time cost for an upgrading course that has the page: its stamp is rule 1, under which the page counts. The next publish writes the current rule."
         },
         {
           "change" : "howITeachPage",
@@ -8848,20 +8915,109 @@
           "stampRule" : 2
         },
         {
+          "change" : "keptPage",
+          "expectEdited" : true,
+          "name" : "an old stamp and a page kept by Undo edited",
+          "stampRule" : null,
+          "why" : "Its stamp is rule 1, under which the page counts. The next publish writes rule 3."
+        },
+        {
+          "change" : "nothing",
+          "expectEdited" : false,
+          "name" : "a rule 2 stamp and nothing changed",
+          "stampRule" : 2,
+          "why" : "The course holds a kept page and a kept folder, which rule 2 counted when the stamp was taken: read by its own rule, the update itself shows no '- Edited'."
+        },
+        {
+          "change" : "keptPage",
+          "expectEdited" : true,
+          "name" : "a rule 2 stamp and a page kept by Undo edited",
+          "stampRule" : 2,
+          "why" : "The older rule until the section's next publish."
+        },
+        {
+          "change" : "pageInAKeptFolder",
+          "expectEdited" : true,
+          "name" : "a rule 2 stamp and a page inside a kept folder edited",
+          "stampRule" : 2,
+          "why" : "The older rule until the section's next publish."
+        },
+        {
+          "change" : "nothing",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and nothing changed",
+          "stampRule" : 3,
+          "why" : "What a publish just made leaves behind."
+        },
+        {
+          "change" : "keptPage",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and a page kept by Undo edited",
+          "stampRule" : 3,
+          "why" : "Ruling 218.4: the website would be exactly the same."
+        },
+        {
+          "change" : "keptPageDeleted",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and a page kept by Undo deleted",
+          "stampRule" : 3,
+          "why" : "The case the ruling was drawn with: “You deleted “Unit 1, Day 3 (kept by Undo)”.”"
+        },
+        {
+          "change" : "pageInAKeptFolder",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and a page inside a kept folder edited",
+          "stampRule" : 3,
+          "why" : "A kept folder is off the website with everything in it (ruling 218.1)."
+        },
+        {
+          "change" : "keptFolderDeleted",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and a kept folder deleted",
+          "stampRule" : 3,
+          "why" : "The website would be exactly the same."
+        },
+        {
+          "change" : "howITeachPage",
+          "expectEdited" : false,
+          "name" : "a rule 3 stamp and the How I Teach page edited",
+          "stampRule" : 3,
+          "why" : "What rule 2 leaves out, rule 3 leaves out."
+        },
+        {
+          "change" : "lesson",
+          "expectEdited" : true,
+          "name" : "a rule 3 stamp and a lesson edited",
+          "stampRule" : 3,
+          "why" : "The website is behind."
+        },
+        {
           "change" : "nothing",
           "expectEdited" : true,
           "name" : "a stamp naming a rule this copy does not know",
-          "stampRule" : 3,
+          "stampRule" : 4,
           "why" : "Nothing that cannot be read may claim a section is up to date."
         },
         {
-          "name" : "a course without the page hashes the same under both rules",
-          "sameUnderBothRules" : true,
+          "name" : "a course without the page hashes the same under rules 1 and 2",
+          "sameUnderRules" : [
+            1,
+            2
+          ],
           "why" : "What keeps the upgrade and the shared-folder window narrow.",
           "withoutTheHowITeachPage" : true
+        },
+        {
+          "name" : "a course with nothing kept by Undo hashes the same under rules 2 and 3",
+          "sameUnderRules" : [
+            2,
+            3
+          ],
+          "why" : "What keeps the upgrade and the shared-folder window narrow.",
+          "withoutAnythingKeptByUndo" : true
         }
       ],
-      "note" : "Each case is a course folder holding 'How I Teach.md' at its top and 'Unit 1/Lesson.md' (unless withoutTheHowITeachPage), published with a stamp taken under stampRule (null = no fingerprintRule field, which means 1), then changed: 'nothing', 'howITeachPage' (the page rewritten with different bytes) or 'lesson'."
+      "note" : "Each case is a course folder holding 'How I Teach.md' at its top (unless withoutTheHowITeachPage), 'Unit 1/Lesson.md', and, unless withoutAnythingKeptByUndo, 'Unit 1/Lesson (kept by Undo).md' and 'Unit 1 (kept by Undo)/Lesson.md'. It is published with a stamp taken under stampRule (null = no fingerprintRule field, which means 1; a rule this copy does not know = the fingerprint of the CURRENT rule, so that only the refusal can make it edited), then changed: 'nothing'; 'howITeachPage', 'lesson', 'keptPage' and 'pageInAKeptFolder' rewrite that file with different bytes; 'keptPageDeleted' and 'keptFolderDeleted' delete the kept page and the whole kept folder. sameUnderRules: the two rules named give one fingerprint, and nothing is published."
     },
     "whenRecorded" : [
       {
@@ -8894,7 +9050,7 @@
         "why" : "FOUND BY REVIEW. A scheduled deploy never goes through the app's deploy runner - launchd runs a generated shell script - so it published perfectly and left the window saying \" — Edited\" until somebody published again by hand, the flagship 'publish tomorrow's class' feature disagreeing with the title bar. The script now tracks every destination's own result and writes a sentinel naming where it went; the app fingerprints BEFORE running the script and records afterwards only if the sentinel is there."
       },
       {
-        "alsoRecords" : "fingerprintRule: the rule the fingerprint was taken under (fingerprintRules.current on the mac)",
+        "alsoRecords" : "fingerprintRule: the rule the fingerprint was taken under (fingerprintRules.current)",
         "expectRecorded" : true,
         "when" : "the stamp is written",
         "why" : "#330: a reader compares under the stamp's own rule, so an old stamp is never judged by a new rule."

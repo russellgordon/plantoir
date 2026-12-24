@@ -226,6 +226,55 @@ internal static class EndToEnd
     }
 
     /// <summary>
+    /// Edit ▸ Undo or Redo, pressed once it is lit and names <paramref name="title"/>
+    /// (" (CODE)" may follow). A step's files are in place before the step is finished
+    /// and the menu judged again, so what is on disk does not say the item can be
+    /// pressed. One that never is says what both items read and what has the keyboard:
+    /// a text box that has it gives the items its own undo.
+    /// </summary>
+    public static void PressEditItemOnceLit(DrivenApp app, string itemAutomationId, string title)
+    {
+        string last = "the Edit menu was never read";
+        AutomationElement? lit = Retry.WhileNull(() => DrivenApp.Once(itemAutomationId, () =>
+        {
+            CopyAPageEscapeUiTests.Front(app);
+            var items = MenuBar.Open(app, "Edit", itemAutomationId);
+            AutomationElement item = items[itemAutomationId];
+            if (item.IsEnabled && item.Name.StartsWith(title, StringComparison.Ordinal)) return item;
+            last = string.Join(", ", new[] { "editUndo", "editRedo" }.Where(items.ContainsKey)
+                .Select(id => $"\"{items[id].Name}\" {(items[id].IsEnabled ? "lit" : "greyed")}"));
+            MenuBar.Close();
+            var focused = app.Desktop.Automation.FocusedElement();
+            last += $"; the keyboard is in \"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})";
+            return null;
+        }), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500)).Result;
+        Assert.True(lit is not null, $"Edit > {title} was never lit: {last}");
+        DrivenApp.PressMenuItem(lit!);
+    }
+
+    /// <summary>
+    /// The automation id of the row of <paramref name="courseFolder"/>'s own backup, its
+    /// zip named <c>FOLDER_backup_…</c>, with Backups open. Looked for in the whole
+    /// window: the rows of the sidebar are one flat list to UI Automation, never one
+    /// inside another.
+    /// </summary>
+    public static string BackupRow(DrivenApp app, string courseFolder)
+    {
+        AutomationElement group = app.Find("backupsGroup", "the Backups group");
+        List<string> seen = new();
+        string? row = Retry.WhileNull(() => DrivenApp.Once("a backup's row", () =>
+        {
+            if (group.Patterns.ExpandCollapse.PatternOrDefault is { } fold && fold.ExpandCollapseState.ValueOrDefault != ExpandCollapseState.Expanded)
+                fold.Expand();
+            seen = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
+                .Select(one => one.Properties.AutomationId.ValueOrDefault ?? "").ToList();
+            return seen.FirstOrDefault(id => id.StartsWith($"backup-{courseFolder}_backup_", StringComparison.Ordinal)
+                                             && id.EndsWith(".zip", StringComparison.Ordinal));
+        }), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result;
+        return row ?? throw new Xunit.Sdk.XunitException($"no backup of {courseFolder} is listed; the sidebar's rows are {string.Join(", ", seen)}");
+    }
+
+    /// <summary>
     /// Press Copy a Page's own Cancel/Done — by its documented id
     /// <c>copyPageClose</c> and nothing else — and wait for the dialog to go.
     /// FAILS when no dialog is up or its button lacks the id (bundle 11, W1:

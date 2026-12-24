@@ -387,13 +387,13 @@ nonisolated enum OneSectionRestoreWording {
     /// The question's facts, in the contract's order (`questionRows`).
     /// `madeBy` is the backup's own `BackupMaker.description`, `when` its
     /// `BackupItem.whenDescription`.
-    static func rows(course: String, section: Int, madeBy: String, when: String) -> [FactsQuestionRow] {
+    static func rows(course: String, section: Int, madeBy: String, when: String, noun: ClassNoun) -> [FactsQuestionRow] {
         return [
             FactsQuestionRow(label: "Backed up", value: when),
             FactsQuestionRow(label: "Made", value: RestoreWholeCourseWording.startingWithACapital(madeBy)),
             FactsQuestionRow(
                 label: "Section \(section)",
-                value: "Its pages, settings, class dates and record of what was published go back, and changes since then "
+                value: "Its pages, settings, \(noun.singular) dates and record of what was published go back, and changes since then "
                      + "are undone, including work done in Obsidian"
             ),
             FactsQuestionRow(label: "Other sections", value: "Change only with Restore Whole Course"),
@@ -469,6 +469,28 @@ nonisolated enum OneSectionRestoreWording {
              + "They are kept in \u{201C}\(keptName)\u{201D} beside your backups."
     }
 
+    /// The title of the alert after a section came back from Archived over one
+    /// that held a folder Archived leaves out (#1162, ruling 217.2).
+    static func fromArchivedTitle(section: Int, course: String) -> String {
+        return "Section \(section) of \(course) is back."
+    }
+
+    /// That alert's message, its values as `leftOutKept`'s, whose words are a
+    /// restore from a backup's. Nil when there was no such folder: nothing is
+    /// shown then.
+    static func fromArchivedLeftOutKept(section: Int, inside: [String], keptAt: String) -> String? {
+        let keptName: String = URL(fileURLWithPath: keptAt).lastPathComponent
+        if inside.isEmpty {
+            return nil
+        }
+        if inside.count == 1 {
+            return "The folder \u{201C}\(inside[0])\u{201D} that was in Section \(section) is kept in "
+                 + "\u{201C}\(keptName)\u{201D} beside your backups. Copies in Archived leave it out."
+        }
+        return "\(inside.count) folders that were in Section \(section) are kept in "
+             + "\u{201C}\(keptName)\u{201D} beside your backups. Copies in Archived leave them out."
+    }
+
     /// Said when asked to put one section back from a backup that was not
     /// made for it (a teacher's own, or another section's). The alert never
     /// offers that, so only a caller that skips the alert meets it.
@@ -483,8 +505,8 @@ nonisolated enum OneSectionRestoreWording {
              + "together instead."
     }
 
-    static func namingChanged(section: Int, course: String) -> String {
-        return "Section \(section) cannot be put back on its own, because the class pages of \(course) are named "
+    static func namingChanged(section: Int, course: String, noun: ClassNoun) -> String {
+        return "Section \(section) cannot be put back on its own, because the \(noun.singular) pages of \(course) are named "
              + "differently now than they were in this backup. Restore Whole Course puts every section back "
              + "together instead."
     }

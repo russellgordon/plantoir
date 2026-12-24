@@ -690,8 +690,8 @@ final class CoursePageCopyTests: XCTestCase {
         ]
         for reason in reasons {
             let skip: CopySkip = CopySkip(name: "X", reason: reason)
-            let onTheChecklist: String = CopyPageChecklist.sentence(for: skip)
-            let onTheResult: String = CopyPageSheet.plainSentence(for: skip)
+            let onTheChecklist: String = CopyPageChecklist.sentence(for: skip, noun: .class)
+            let onTheResult: String = CopyPageSheet.plainSentence(for: skip, noun: .class)
             XCTAssertNotEqual(
                 onTheChecklist, onTheResult,
                 "\(reason.rawValue) shows the RESULT sentence on the checklist, where nothing has happened yet."
@@ -948,7 +948,7 @@ final class CoursePageCopyTests: XCTestCase {
             wording["willBeLeftAsItIs"] as? String
         )
         XCTAssertEqual(
-            CopyPageWording.aClassPageWillBeLeftAlone(page: "{page}"),
+            CopyPageWording.aClassPageWillBeLeftAlone(page: "{page}", noun: .class),
             wording["aClassPageWillBeLeftAlone"] as? String
         )
         XCTAssertEqual(
@@ -960,7 +960,7 @@ final class CoursePageCopyTests: XCTestCase {
             wording["aPageAtTheCourseRootWillNotBeCopied"] as? String
         )
         XCTAssertEqual(
-            CopyPageWording.aPageInsideOneSectionsFolderWillNotBeCopied(page: "{page}"),
+            CopyPageWording.aPageInsideOneSectionsFolderWillNotBeCopied(page: "{page}", noun: .class),
             wording["aPageInsideOneSectionsFolderWillNotBeCopied"] as? String
         )
         XCTAssertEqual(
@@ -972,7 +972,7 @@ final class CoursePageCopyTests: XCTestCase {
             wording["embeddedPagesAlwaysComeAlong"] as? String
         )
         XCTAssertEqual(
-            CopyPageWording.aClassPageWasLeftAlone(page: "{page}"),
+            CopyPageWording.aClassPageWasLeftAlone(page: "{page}", noun: .class),
             wording["aClassPageWasLeftAlone"] as? String
         )
         XCTAssertEqual(
@@ -984,7 +984,7 @@ final class CoursePageCopyTests: XCTestCase {
             wording["aPageAtTheCourseRootIsNotCopied"] as? String
         )
         XCTAssertEqual(
-            CopyPageWording.aPageInsideOneSectionsFolderIsNotCopied(page: "{page}"),
+            CopyPageWording.aPageInsideOneSectionsFolderIsNotCopied(page: "{page}", noun: .class),
             wording["aPageInsideOneSectionsFolderIsNotCopied"] as? String
         )
         XCTAssertEqual(

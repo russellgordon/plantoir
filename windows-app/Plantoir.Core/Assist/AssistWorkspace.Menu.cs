@@ -161,7 +161,17 @@ public sealed partial class AssistWorkspace
     /// </remarks>
     public const string ChangedKey = "plantoir.app/changed";
 
+    /// <summary>One change's alone: set, read and cleared inside its turn in plantoir-mcp, never by a call that takes none (#1096).</summary>
     private bool _changedWithNoUndoEntry;
+
+    /// <summary>The turn the running call has (#1096), set by plantoir-mcp in the call's own flow; null in the app and for a call that takes none.</summary>
+    public AssistTurn? TurnOfTheCall
+    {
+        get => _turnOfTheCallHere.Value;
+        set => _turnOfTheCallHere.Value = value;
+    }
+
+    private readonly AsyncLocal<AssistTurn?> _turnOfTheCallHere = new();
 
     /// <summary>
     /// A call wrote something that leaves no NEW undo entry, so the menu's
@@ -241,6 +251,59 @@ public sealed partial class AssistWorkspace
         if (error is not UndoStepLeftPartWayException) return new AssistRefusal(NothingWasChanged(error));
         NoteAChangeWithNoUndoEntry();
         return new AssistRefusal(StoppedPartWay(what, error, section));
+    }
+
+    /// <summary>The same for words that name classes: the model's the class form, the teacher's in the course's own noun (#1031).</summary>
+    internal AssistRefusal RefusalForAStepThatStopped(Exception error, PartWayWhat what, ClassNoun noun, int section)
+    {
+        if (error is not UndoStepLeftPartWayException) return new AssistRefusal(NothingWasChanged(error));
+        NoteAChangeWithNoUndoEntry();
+        return PartWayRefusal(what, error, noun, section);
+    }
+
+    /// <summary>The part-way sentence as a refusal, in both copies (#1031).</summary>
+    public AssistRefusal PartWayRefusal(PartWayWhat what, Exception error, ClassNoun noun, int section)
+    {
+        string forTheModel = StoppedPartWay(AssistWording.PartWay(what, ClassNoun.Class), error, section);
+        string forTheTeacher = StoppedPartWay(AssistWording.PartWay(what, noun), error, section);
+        return new AssistRefusal(forTheModel, forTheTeacher);
+    }
+
+    /// <summary>
+    /// The refusal of a change of several pages whose ONE step did not go in
+    /// (#1068; the mac's <c>refusedWhenTheSaveStopped</c>): what was not done,
+    /// that nothing was changed, and the page in the way or why, which the menu's
+    /// sheet shows with Try Again. The model reads the class form, the teacher
+    /// the course's own word. Anything else keeps <see cref="RefusalForAStepThatStopped"/>'s.
+    /// </summary>
+    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section) =>
+        RefusalForASaveThatStopped(error, change, course) ?? RefusalForAStepThatStopped(error, what, section);
+
+    /// <summary>The same for words that name classes (#1031).</summary>
+    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, PartWayWhat what, Course course, int section) =>
+        RefusalForASaveThatStopped(error, change, course)
+        ?? RefusalForAStepThatStopped(error, what, course.Configuration.ClassNoun, section);
+
+    /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
+    private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
+    {
+        if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
+            return null;
+        // Another change still being made says its own sentence, which has no class word.
+        string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
+        return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
+    }
+
+    /// <summary>What the pages named by <paramref name="plan"/> are called in the title of a publish or hide that stopped.</summary>
+    private SaveThatStopped.Change ThePagesOf(PublishPlan plan, Course course, int section)
+    {
+        var named = new List<string>();
+        foreach (PlannedPage page in plan.NamedPages) named.Add(Path.GetFullPath(PagePaths.ResolveInside(_folder, page.RelativePath)));
+        var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        foreach (string page in ClassPages(course, section))
+            classes[Path.GetFullPath(page)] = SaveThatStopped.UnitOf(course.Configuration.Naming, Path.GetFileNameWithoutExtension(page));
+        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu);
+        return plan.Hiding ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
     }
 
     /// <summary>

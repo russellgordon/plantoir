@@ -182,7 +182,7 @@ final class UndoTrailGapsTests: XCTestCase {
             "launch recovery met an error settling a change that stopped (Publish Pages): NSCocoaErrorDomain 513. It tries again at the next opening."
         )
         XCTAssertEqual(
-            ActivityTrail.errorKind(UndoJournalError.couldNotStartASegment("/Users/someone/secret")),
+            ActivityTrail.errorKind(UndoJournalError.couldNotStartASegment("/Users/someone/secret", systemError: 5)),
             "UndoJournalError couldNotStartASegment"
         )
     }

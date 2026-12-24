@@ -361,15 +361,15 @@ enum TodaysClassOnTheFrontPage {
     static func trailLine(for outcome: Outcome, offer: Offer) -> (event: ActivityTrail.Event, what: String) {
         switch outcome {
         case .shown(let from, let to):
-            return (.putTodaysClassOnTheFrontPage, "put today's class on the front page — \(to) in place of \(from)")
+            return (.putTodaysClassOnTheFrontPage, "put today's \(offer.noun.singular) on the front page — \(to) in place of \(from)")
         case .shownOverAnotherChange(let from, let to, let landing):
-            var line: String = "put today's class on the front page — \(to) in place of \(from). Another program saved the front page at the same moment"
+            var line: String = "put today's \(offer.noun.singular) on the front page — \(to) in place of \(from). Another program saved the front page at the same moment"
             for name in landing.namesKept {
                 line += "; its version is kept beside it as “\(name)”"
             }
             return (.putTodaysClassOnTheFrontPage, line)
         case .alreadyRight:
-            return (.frontPageLeftAsItWas, leftAsItWasLine(reason: "already showed today's class", offer: offer))
+            return (.frontPageLeftAsItWas, leftAsItWasLine(reason: "already showed today's \(offer.noun.singular)", offer: offer))
         case .noLongerOffered:
             return (.frontPageLeftAsItWas, leftAsItWasLine(reason: "it changed while the teacher was asked", offer: offer))
         case .couldNotSave:

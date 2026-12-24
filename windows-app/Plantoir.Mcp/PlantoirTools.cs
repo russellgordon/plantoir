@@ -284,7 +284,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                    ReadOnly = true, Destructive = false)]
     [Description("TEACHERS SAY: \"what do students see right now?\", \"is anything broken?\", \"what's live?\". Check " +
                  "a section's website as students would meet it, changing nothing.")]
-    public string CheckSection(
+    public CallToolResult CheckSection(
         [Description("The course code, for example ICS3U.")] string course,
         [Description("The section number, for example 1.")] int section)
         => Guarded(() =>
@@ -348,18 +348,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 paragraphs.Add(string.Join("\n", lines));
             }
 
-            if (missed.Count > 0)
-            {
-                var lines = new List<string>();
-                string word = missed.Count == 1 ? "page is" : "pages are";
-                lines.Add($"{missed.Count} visible {word} used only by classes students cannot see. Students can still " +
-                          "reach these through the site’s explorer, though no class they can see points there:");
-                foreach (string page in missed.Take(MostListed))
-                    lines.Add("• " + workspace.Relative(page));
-                if (missed.Count > MostListed)
-                    lines.Add($"…and {missed.Count - MostListed} more.");
-                paragraphs.Add(string.Join("\n", lines));
-            }
+            // The one paragraph that says the course's word: the model reads
+            // the class form, the teacher the course's own (#267, #1031).
+            int missedAt = paragraphs.Count;
+            if (missed.Count > 0) paragraphs.Add(LinkedOnlyFromHiddenClasses(missed, ClassNoun.Class));
 
             // What the preview is DOING decides which of three things is worth
             // saying — and for one of them, that nothing is.
@@ -390,8 +382,27 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             }
             // Nothing when a preview is showing: they are looking at it.
 
-            return string.Join("\n\n", paragraphs);
+            string answer = string.Join("\n\n", paragraphs);
+            ClassNoun noun = found.Configuration.ClassNoun;
+            if (missed.Count == 0 || noun == ClassNoun.Class) return Answering(answer);
+            paragraphs[missedAt] = LinkedOnlyFromHiddenClasses(missed, noun);
+            return Answering(string.Join("\n\n", paragraphs), answer);
         });
+
+    /// <summary>
+    /// The third group's paragraph in one noun: the sentence, the pages, and
+    /// what to do about them (the mac's <c>linkedOnlyFromHiddenClasses</c>).
+    /// </summary>
+    private string LinkedOnlyFromHiddenClasses(IReadOnlyList<string> missed, ClassNoun noun)
+    {
+        var lines = new List<string> { AssistWording.LinkedOnlyFromHiddenClasses(missed.Count, noun) };
+        foreach (string page in missed.Take(MostListed))
+            lines.Add("• " + workspace.Relative(page));
+        if (missed.Count > MostListed)
+            lines.Add($"…and {missed.Count - MostListed} more.");
+        lines.Add(AssistWording.LinkedOnlyFromHiddenClassesWhatToDo(noun));
+        return string.Join("\n", lines);
+    }
 
     // ---- Getting a section ready for the start of the year (#355, mac #96)
 
@@ -490,8 +501,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // the card said tomorrow. Issue #144's family, read end.
             if (ScheduledDeploy.ReadTheMoment(Settled(when)) is not { } moment)
                 throw new AssistRefusal($"“{when}” isn't a time I can read. Use YYYY-MM-DD HH:MM.");
-            return Proposing(workspace.PlanScheduledDeploy(course, section, moment, ClassTitles(classes))
-                .Describe());
+            ScheduledDeploy planned = workspace.PlanScheduledDeploy(course, section, moment, ClassTitles(classes));
+            return Proposing(planned.Describe(), planned.Describe(workspace.NounForCourse(course)));
         });
 
     /// <summary>
@@ -778,7 +789,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var plan = workspace.PlanAddClasses(course, section, unit,
                                                 workspace.DayToCarryOnFrom(course, section, unit), howMany);
             return plan.ChangesNothing
-                ? Answering(plan.Describe())
+                ? Answering(plan.Describe(workspace.NounForCourse(course)), plan.Describe())
                 : Proposing(plan.Describe(), plan.Describe(workspace.NounForCourse(course)));
         });
 
@@ -995,11 +1006,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 throw new AssistRefusal(
                     $"Nothing was recorded — {DateText.Iso(impossible)} can't be a class date. Plantoir keeps " +
                     $"dates from {DateText.Iso(TimetableMemory.EarliestBelievable)} to " +
-                    $"{TimetableMemory.YearsAheadBelievable} years from today; check the year and try again.");
+                    $"{TimetableMemory.YearsAheadBelievable} years from today; check the year and try again.",
+                    found.Configuration.ClassNoun == ClassNoun.Meeting
+                        ? AssistWording.ClassDatesTooFarFromTodayForAMeeting(new[] { DateText.Iso(impossible) }, found.Code, number.ToString())
+                        : null);
 
             parsed.Sort();
-            return Proposing($"Would record {parsed.Count} class dates for {found.Code} Section {number}, " +
-                             $"{DateText.Iso(parsed[0])} to {DateText.Iso(parsed[^1])}, from {source}.");
+            string wouldRecord = $"Would record {parsed.Count} class dates for {found.Code} Section {number}, " +
+                                 $"{DateText.Iso(parsed[0])} to {DateText.Iso(parsed[^1])}, from {source}.";
+            return found.Configuration.ClassNoun == ClassNoun.Meeting
+                ? Proposing(wouldRecord, AssistWording.ClassDatesToRememberForAMeeting(
+                    parsed.Count, found.Code, number.ToString(),
+                    $"{DateText.Iso(parsed[0])} ({parsed[0].DayOfWeek})", $"{DateText.Iso(parsed[^1])} ({parsed[^1].DayOfWeek})"))
+                : Proposing(wouldRecord);
         });
 
     [McpServerTool(Name = "read_remembered_timetable", Title = "What dates this section meets",
@@ -1017,15 +1036,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var found = workspace.Course(course);
             int number = workspace.Section(found, section);
             string where = $"{found.Code} Section {number}";
+            CallToolResult Asking(string lead) => found.Configuration.ClassNoun == ClassNoun.Meeting
+                ? Answering(lead + AssistWording.MayIAskForYourDatesForAMeeting, lead + AssistWording.MayIAskForYourDates)
+                : Answering(lead + AssistWording.MayIAskForYourDates);
 
             if (string.Equals(revise, "yes", StringComparison.OrdinalIgnoreCase))
             {
-                return Answering($"Here you are — the dates for {where} are open for editing. {AssistWording.MayIAskForYourDates}");
+                return Asking($"Here you are — the dates for {where} are open for editing. ");
             }
 
             var remembered = TimetableMemory.Read(workspace.FolderPath, found.Code, number);
             if (remembered is null || remembered.Dates.Count == 0)
-                return Answering($"I don’t know when {where} meets yet. {AssistWording.MayIAskForYourDates}");
+                return Asking($"I don’t know when {where} meets yet. ");
 
             if (string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase))
             {
@@ -1053,7 +1075,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var firstDate = remembered.Dates[0];
             var lastDate = remembered.Dates[^1];
             var upcomingDates = new List<DateOnly>();
+            // Two copies, line for line: the model's in the class form, the
+            // teacher's in the course's own noun (#267, #1031).
+            bool meeting = found.Configuration.ClassNoun == ClassNoun.Meeting;
+            string numberSaid = number.ToString();
             var lines = new List<string>();
+            var teacherLines = new List<string>();
+            void Said(string forAClass, string forAMeeting)
+            {
+                lines.Add(forAClass);
+                teacherLines.Add(meeting ? forAMeeting : forAClass);
+            }
+            void Same(string line) => Said(line, line);
 
             if (today < firstDate)
             {
@@ -1062,7 +1095,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     upcomingDates.Add(remembered.Dates[i]);
                 }
                 string countStr = upcomingDates.Count == 1 ? "first class is" : $"first {upcomingDates.Count} classes are";
-                lines.Add($"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The {countStr}:");
+                Said($"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The {countStr}:",
+                         AssistWording.TheSemesterBeginsForAMeeting($"{firstDate:dddd}", DateText.Iso(firstDate), upcomingDates.Count));
             }
             else
             {
@@ -1075,12 +1109,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 }
                 if (upcomingDates.Count == 0)
                 {
-                    lines.Add($"All {remembered.Dates.Count} scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)}).");
+                    Said($"All {remembered.Dates.Count} scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)}).",
+                         AssistWording.AllScheduledDatesHaveConcludedForAMeeting(remembered.Dates.Count, found.Code, numberSaid, $"{lastDate:dddd}", DateText.Iso(lastDate)));
                 }
                 else
                 {
                     string countStr = upcomingDates.Count == 1 ? "upcoming class" : $"{upcomingDates.Count} upcoming classes";
-                    lines.Add($"Your next {countStr} for {where}:");
+                    Said($"Your next {countStr} for {where}:",
+                         AssistWording.YourNextUpcomingForAMeeting(upcomingDates.Count, found.Code, numberSaid));
                 }
             }
 
@@ -1113,20 +1149,23 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                         classTitle = "(page not yet created)";
                     }
                 }
-                lines.Add($"• {date:dddd}, {DateText.Iso(date)} — {classTitle}");
+                Same($"• {date:dddd}, {DateText.Iso(date)} — {classTitle}");
             }
 
-            lines.Add("");
+            Same("");
             int spare = Math.Max(0, remembered.Dates.Count - existingClasses.Count);
-            lines.Add($"{where} has {existingClasses.Count} class {(existingClasses.Count == 1 ? "page" : "pages")} across {remembered.Dates.Count} recorded dates ({spare} spare).");
+            Said($"{where} has {existingClasses.Count} class {(existingClasses.Count == 1 ? "page" : "pages")} across {remembered.Dates.Count} recorded dates ({spare} spare).",
+                         AssistWording.PagesAcrossTheDatesForAMeeting(found.Code, numberSaid, existingClasses.Count, remembered.Dates.Count, spare));
             if (spare == 0)
             {
-                lines.Add(AssistWording.EveryDateIsSpokenFor);
+                Said(AssistWording.EveryDateIsSpokenFor,
+                         AssistWording.EveryDateIsSpokenForForAMeeting);
             }
             else if (existingClasses.Count < remembered.Dates.Count)
             {
                 var next = remembered.Dates[existingClasses.Count];
-                lines.Add(AssistWording.TheNextWouldFallOn(DateText.Iso(next), $"{next:dddd}"));
+                Said(AssistWording.TheNextWouldFallOn(DateText.Iso(next), $"{next:dddd}"),
+                         AssistWording.TheNextWouldFallOnForAMeeting(DateText.Iso(next), $"{next:dddd}"));
             }
 
             string origin = $"Where they came from: {remembered.Source}.";
@@ -1134,18 +1173,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             {
                 origin += $" Recorded {DateText.Iso(when)}.";
             }
-            lines.Add("");
-            lines.Add(origin);
+            Same("");
+            Same(origin);
 
             if (remembered.Dates.Count > upcomingDates.Count)
             {
                 int rest = remembered.Dates.Count - upcomingDates.Count;
-                lines.Add("");
-                lines.Add($"There {(rest == 1 ? "is" : "are")} {rest} more. Say “show me all the dates” to see the full schedule.");
+                Same("");
+                Same($"There {(rest == 1 ? "is" : "are")} {rest} more. Say “show me all the dates” to see the full schedule.");
             }
 
             string fullAnswer = string.Join("\n", lines);
-            return Answering(fullAnswer, fullAnswer);
+            return Answering(string.Join("\n", teacherLines), fullAnswer);
         });
 
     [McpServerTool(Name = "remember_timetable", Title = "Remember when a section meets",
@@ -1159,7 +1198,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("Every day this class meets, as YYYY-MM-DD, separated by semicolons — for example \"2026-09-08; 2026-09-10; 2026-09-14\". Give the dates themselves; this tool does not open timetable files or work dates out from a pattern.")] string dates,
         [Description("Where these came from, in the teacher's words — \"timetable.xlsx, block H\", \"typed in by hand\".")]
         string source = "the teacher")
-        => GuardedResult(() =>
+        => Guarded(() =>
         {
             var found = workspace.Course(course);
             int number = workspace.Section(found, section);
@@ -1185,7 +1224,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 throw new AssistRefusal(
                     $"Nothing was recorded — {DateText.Iso(impossible)} can't be a class date. Plantoir keeps " +
                     $"dates from {DateText.Iso(TimetableMemory.EarliestBelievable)} to " +
-                    $"{TimetableMemory.YearsAheadBelievable} years from today; check the year and try again.");
+                    $"{TimetableMemory.YearsAheadBelievable} years from today; check the year and try again.",
+                    found.Configuration.ClassNoun == ClassNoun.Meeting
+                        ? AssistWording.ClassDatesTooFarFromTodayForAMeeting(new[] { DateText.Iso(impossible) }, found.Code, number.ToString())
+                        : null);
 
             var written = workspace.RememberTimetable(found.Code, number, parsed, source, DateOnly.FromDateTime(DateTime.Now));
             if (!written.Remembered)
@@ -1196,12 +1238,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // "Recorded" (the mac's saidWhenTheStepStopped, "the class dates";
             // #899 W7b1 review 1, MEDIUM 1).
             if (written.StoppedPartWay is { } partWay)
-                throw new AssistRefusal(workspace.StoppedPartWay("the class dates", partWay, number));
+                throw workspace.PartWayRefusal(PartWayWhat.TheClassDates, partWay, found.Configuration.ClassNoun, number);
 
             var stored = TimetableMemory.Read(workspace.FolderPath, found.Code, number)!;
-            return $"Recorded {stored.Dates.Count} class dates for {found.Code} Section {number}, " +
-                   $"{DateText.Iso(stored.Dates[0])} to {DateText.Iso(stored.Dates[^1])}. " +
-                   "I won't need to ask for this again.";
+            string recorded = $"Recorded {stored.Dates.Count} class dates for {found.Code} Section {number}, " +
+                              $"{DateText.Iso(stored.Dates[0])} to {DateText.Iso(stored.Dates[^1])}. " +
+                              "I won't need to ask for this again.";
+            return found.Configuration.ClassNoun == ClassNoun.Meeting
+                ? Answering(AssistWording.RememberedTheClassDatesForAMeeting(stored.Dates.Count, $"{found.Code} Section {number}"), recorded)
+                : Answering(recorded);
         });
 
     [McpServerTool(Name = "read_timetable", Title = "Read a timetable", ReadOnly = true, Destructive = false)]
@@ -1508,14 +1553,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // The menu shows the plan as a table (#957), and a rollover's
                 // other changes as rows under it.
                 if (workspace.SpeaksFromTheMenu)
-                    return WithEveryChange(Proposing(plan.Describe()), plan.Tabulate(found.Configuration.ClassNoun),
+                    return WithEveryChange(Proposing(plan.Describe(), plan.Describe(noun: found.Configuration.ClassNoun)), plan.Tabulate(found.Configuration.ClassNoun),
                                            isRollover && AnAnswerWasGiven(website) ? OtherChangesOfTheRollover(found, number, website) : []);
                 // Dates DO change, so Go is a real decision and the question
                 // arrives with the result afterwards - which is what the mac
                 // does, and why nothing is added here for the bare phrasing.
-                if (!isRollover || !WouldStartANewWebsite(website)) return Proposing(plan.Describe());
-                return Proposing(plan.Describe() + "\n\n"
-                    + (AskingForAWord(found, number, website, rollover, addressWord) ?? "It would also " + WhatStartingANewWebsiteDoes()));
+                if (!isRollover || !WouldStartANewWebsite(website))
+                    return Proposing(plan.Describe(), plan.Describe(noun: found.Configuration.ClassNoun));
+                string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord) ?? "It would also " + WhatStartingANewWebsiteDoes());
+                return Proposing(plan.Describe() + after, plan.Describe(noun: found.Configuration.ClassNoun) + after);
             }
 
             if (plan.ChangesNothing && isRollover && workspace.SpeaksFromTheMenu)
@@ -2225,10 +2271,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // exactly like one when the count is zero.
         if (result.Answer == UndoAnswer.CouldNotUndo)
         {
-            string refusal = AssistWording.CouldNotUndo(result.Description, leftAsTheyAre.Count) +
-                             "\n\n" + Listing(leftAsTheyAre);
-            if (result.Skipped.Count > 0) refusal += "\n\n" + stillAvailable;
-            return Answering(refusal);
+            string rest = "\n\n" + Listing(leftAsTheyAre);
+            if (result.Skipped.Count > 0) rest += "\n\n" + stillAvailable;
+            string forTheModel = AssistWording.CouldNotUndo(result.Description, leftAsTheyAre.Count) + rest;
+            string forTheTeacher = AssistWording.CouldNotUndo(result.DescriptionForTheTeacher, leftAsTheyAre.Count) + rest;
+            return forTheTeacher == forTheModel ? Answering(forTheModel) : Answering(forTheTeacher, forTheModel);
         }
 
         // The new website has been deployed since (#959, Round 42 number 13):
@@ -2241,14 +2288,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // told about an undo is one of the sentences both apps must say
         // identically — see contracts/assist-wording.json. Every file back,
         // even when this press found them all already back, is "undid".
-        string summary = result.Answer switch
+        string Said(string description) => result.Answer switch
         {
-            UndoAnswer.Undid => AssistWording.Undid(result.Description),
+            UndoAnswer.Undid => AssistWording.Undid(description),
             UndoAnswer.GaveUpOnTheWebsite => UndoNewWebsiteAfterRollOver.StillOnline,
-            _ => AssistWording.UndidPartly(result.Description, leftAsTheyAre.Count),
+            _ => AssistWording.UndidPartly(description, leftAsTheyAre.Count),
         };
 
-        var detail = new StringBuilder(summary);
+        // The teacher's in the course's own noun, the model's the class form (#1031).
+        string summary = Said(result.DescriptionForTheTeacher);
+        var detail = new StringBuilder(Said(result.Description));
         if (result.Answer == UndoAnswer.UndidPartly)
             detail.Append("\n\nThe ones I left alone:\n").Append(Listing(leftAsTheyAre));
         if (result.Skipped.Count > 0) detail.Append("\n\n").Append(stillAvailable);
@@ -2510,10 +2559,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// server's list holds, and <see cref="AssistWorkspace.ChangedKey"/>,
     /// whether this call changed anything at all, for the window's trail line.
     /// </summary>
-    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result)
+    /// <param name="isAChange">False for a call that takes no turn (<see cref="ChangesInTurn.WaitsItsTurn"/>): it changed nothing, and leaves alone what a change beside it has noted (#1096).</param>
+    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result,
+                                           bool isAChange = true)
     {
-        // Read for every client, so the no-undo-entry note never outlives its call.
-        bool changed = workspace.TakeWhetherTheCallChangedAnything(topBefore);
+        // Read for every client, so the no-undo-entry note never outlives its
+        // call; already taken when the change gave its turn back before a build.
+        bool changed = isAChange
+            && (workspace.TurnOfTheCall?.ChangedAnything ?? workspace.TakeWhetherTheCallChangedAnything(topBefore));
         if (!workspace.SpeaksFromTheMenu) return result;
         result.Meta ??= new JsonObject();
         result.Meta[AssistWorkspace.ChangesToUndoKey] = workspace.History?.Entries.Count ?? 0;
@@ -2689,6 +2742,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             ? Answering(refusal.ForTheTeacher, refusal.Message) : Answering(refusal.Message);
         if (workspace.SpeaksFromTheMenu && refusal.BackupStopped is { } stopped)
             (answer.Meta ??= new JsonObject())[AssistToolAnswer.BackupStoppedKey] = stopped.ToJson();
+        if (workspace.SpeaksFromTheMenu && refusal.SaveStopped is { } save)
+            (answer.Meta ??= new JsonObject())[AssistToolAnswer.SaveStoppedKey] = save.ToJson();
         return answer;
     }
 
@@ -2811,6 +2866,6 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     });
 
     /// <summary>Said to a caller that has no Go and Cancel of its own. Never to a teacher.</summary>
-    private const string AskBeforeGoingAhead =
+    internal const string AskBeforeGoingAhead =
         "Nothing has been changed. Show this to the teacher and ask before going ahead.";
 }

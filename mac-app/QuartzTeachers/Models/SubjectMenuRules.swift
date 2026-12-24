@@ -644,11 +644,10 @@ nonisolated enum SubjectMenuRules {
     }
 
     /// The menu item the sidebar's − button runs for the selected row, or
-    /// nil where it does nothing (a backup or an archive is deleted, and a
-    /// group removed, only through its own item: the button's words are "the
-    /// selected course or section"). The button is enabled exactly when that item
-    /// is (`minusButtonIsEnabled`), so the − button, the Delete key and the
-    /// menu bar cannot disagree — until the HIG sweep's review the − button
+    /// nil where it does nothing (a backup or an archive is deleted, only
+    /// through its own item). A group is removed as the menu removes it
+    /// (ruling 213.9). The button is never enabled when that item is not
+    /// (`minusButtonIsEnabled`) — until the HIG sweep's review the − button
     /// still asked to remove a section of a course kept for reference, which
     /// the menu and the key withhold (#457).
     static func minusButtonItem(for row: Row) -> Item? {
@@ -657,13 +656,42 @@ nonisolated enum SubjectMenuRules {
             return .removeCourse
         case .section:
             return .removeSection
-        case .backup, .archived, .allBackups, .referenceGroup, .none:
+        case .referenceGroup:
+            return .removeGroup
+        case .backup, .archived, .allBackups, .none:
             return nil
         }
     }
 
-    /// Whether the − button can be pressed in `situation`.
-    static func minusButtonIsEnabled(_ situation: Situation) -> Bool {
+    /// The menu item Return runs on the selected sidebar row, or nil where it
+    /// does nothing (`sidebarDeleteKey.renameKey`): a course is renamed in its
+    /// row, and Rename Group… opens on a selected group (ruling 213.8). A
+    /// school year's own group is named by its year, so it has none.
+    static func returnKeyItem(for situation: Situation) -> Item? {
+        switch situation.row {
+        case .course:
+            if situation.keptForReference {
+                return nil
+            }
+            return .rename
+        case .referenceGroup:
+            if situation.groupKind == .year {
+                return nil
+            }
+            return .renameGroup
+        case .section, .backup, .archived, .allBackups, .none:
+            return nil
+        }
+    }
+
+    /// Whether the − button can be pressed in `situation`. It belongs to the
+    /// list, so its row must be in it (ruling 213.10, #1164;
+    /// `WorkspaceModel.selectedRowIsInTheList`), where the menus act on the
+    /// selection whether its row is there or not.
+    static func minusButtonIsEnabled(_ situation: Situation, rowIsInTheList: Bool) -> Bool {
+        if !rowIsInTheList {
+            return false
+        }
         guard let item = minusButtonItem(for: situation.row) else {
             return false
         }

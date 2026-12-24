@@ -120,16 +120,16 @@ final class LinksChecklistTests: XCTestCase {
             "menuItem": LinksChecklistWording.menuItem,
             "sheetTitle": LinksChecklistWording.sheetTitle(course: "{course}", section: "{section}"),
             "intro": LinksChecklistWording.intro,
-            "fromAClassHeading": LinksChecklistWording.fromAClassHeading,
+            "fromAClassHeading": LinksChecklistWording.fromAClassHeading(noun: .class),
             "notReachedHeading": LinksChecklistWording.notReachedHeading,
-            "classesHeading": LinksChecklistWording.classesHeading,
+            "classesHeading": LinksChecklistWording.classesHeading(noun: .class),
             "datedLike": LinksChecklistWording.datedLike(name: "{name}"),
             "alreadyDatedLike": LinksChecklistWording.alreadyDatedLike(name: "{name}"),
             "keepsItsDate": LinksChecklistWording.keepsItsDate,
             "keepsTheDateItHas": LinksChecklistWording.keepsTheDateItHas,
             "datedAsTheFirstClass": LinksChecklistWording.datedAsTheFirstClass(name: "{name}"),
-            "firstUsedIn": LinksChecklistWording.firstUsedIn(name: "{name}"),
-            "classRow": LinksChecklistWording.classRow,
+            "firstUsedIn": LinksChecklistWording.firstUsedIn(name: "{name}", noun: .class),
+            "classRow": LinksChecklistWording.classRow(noun: .class),
             "comesWith": LinksChecklistWording.comesWith(count: "{count}", pages: "{pages}"),
             "linkedFrom": LinksChecklistWording.linkedFrom(name: "{name}"),
             "linkedFromSeveral": LinksChecklistWording.linkedFromSeveral(name: "{name}", count: "{count}"),
@@ -137,9 +137,9 @@ final class LinksChecklistTests: XCTestCase {
             "linkedFromSeveralRows": LinksChecklistWording.linkedFromSeveralRows(
                 name: "{name}", count: "{count}", pages: "{pages}"
             ),
-            "comesWithAClass": LinksChecklistWording.comesWithAClass(name: "{name}"),
+            "comesWithAClass": LinksChecklistWording.comesWithAClass(name: "{name}", noun: .class),
             "rowInFolder": LinksChecklistWording.rowInFolder(page: "{page}", folder: "{folder}"),
-            "frontPageStaysPut": LinksChecklistWording.frontPageStaysPut,
+            "frontPageStaysPut": LinksChecklistWording.frontPageStaysPut(noun: .class),
             "nothingChangesUntilYouDeploy": LinksChecklistWording.nothingChangesUntilYouDeploy,
             "publishButton": LinksChecklistWording.publishButton(count: "{count}", pages: "{pages}"),
             "publishNothingTicked": LinksChecklistWording.publishNothingTicked,
@@ -158,7 +158,8 @@ final class LinksChecklistTests: XCTestCase {
         for (key, sentence) in ours {
             XCTAssertEqual(sentence, wording[key], key)
         }
-        for key in wording.keys where key != "fill" && key != "machineryCheck" {
+        // A club's twins are ClubWordsTests' (#1031).
+        for key in wording.keys where key != "fill" && key != "machineryCheck" && !key.hasSuffix("ForAMeeting") {
             XCTAssertNotNil(ours[key], "The contract has “\(key)” and the app does not say it")
         }
     }
@@ -377,7 +378,7 @@ final class LinksChecklistTests: XCTestCase {
         let expected: [String] = (testCase["expectLeftHidden"] as? [String] ?? []).sorted()
         XCTAssertEqual(outcome.leftUntickedPlaces.sorted(), expected)
         XCTAssertEqual(outcome.leftUnticked, expected.count)
-        XCTAssertFalse(LinksChecklistPublisher.publishedLine(outcome).contains("\(expected.count + 1) left unticked"))
+        XCTAssertFalse(LinksChecklistPublisher.publishedLine(outcome, noun: .class).contains("\(expected.count + 1) left unticked"))
         let answered: LinksChecklistAnswered = try XCTUnwrap(
             LinksChecklistAnswered.read(courseDirectory: made.course.directoryURL, section: 1)
         )
@@ -427,7 +428,7 @@ final class LinksChecklistTests: XCTestCase {
         XCTAssertEqual(model.ticked, ["Concepts/Published Once"])
         let worksheet: LinksChecklistOffer.Row = try XCTUnwrap(model.fromAClassRows.first)
         XCTAssertTrue(model.secondLine(for: worksheet).hasPrefix(
-            LinksChecklistWording.firstUsedIn(name: StartOfYearWording.pageName(page: "Unit 2, Day 5"))
+            LinksChecklistWording.firstUsedIn(name: StartOfYearWording.pageName(page: "Unit 2, Day 5"), noun: .class)
         ))
         model.ticked.insert(worksheet.place)
         XCTAssertTrue(model.secondLine(for: worksheet).hasPrefix(

@@ -198,17 +198,18 @@ public sealed partial class SectionDetailView
 
     /// <summary>
     /// What greys Make the Map (Again) as it greys Preview, with the reason
-    /// where there is one; and another program's preview or copy of the course,
+    /// where there is one (another program's build says what Preview's own help says for it); and
+    /// another program's preview of the section or copy of the course,
     /// which would refuse the build, with the refusal's own sentence.
     /// </summary>
     private (bool Waits, string? Why) WhetherTheFolderWaits()
     {
         if (_window.Workspace.WorkspacePath is not { } folder) return (true, null);
         string? why = ToolchainReadiness.Refusal(folder) ?? CourseActivity.LongChangeMenuReason(folder, _course.Code);
-        if (why is null && WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null) is { } other)
-            why = CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code) ? CourseActivity.AvailableOnceDeployCompleted
+        if (why is null && WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null, section: _sectionNumber) is { } other)
+            why = CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code, _sectionNumber) ? CourseActivity.AvailableOnceDeployCompleted
                 : other.Kind == WorkLease.Building ? SectionButtons.BuildingElsewhere(_course.Code)
-                : WorkLease.DeclinedInTheWindow(_course.Code, other.Kind);
+                : WhyAPreviewIsDeclined(folder, other);
         return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone, why);
     }
 

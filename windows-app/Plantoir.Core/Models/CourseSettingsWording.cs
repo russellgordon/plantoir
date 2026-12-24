@@ -23,6 +23,19 @@ public static class CourseSettingsWording
     /// </summary>
     public const string DeployFolderGone = "Select a new folder to make it possible to deploy your site.";
 
+    // ---- How late a scheduled deploy may still run (#1172) -------------------
+    // shared-rules.json -> scheduledDeployCancellation.wording, pinned by
+    // ScheduledDeployLatenessSettingTests.
+
+    public const string MayRunLateTitle = "How late a scheduled deploy may still run";
+    public const string MayRunLateCaption =
+        "A deploy set to happen on its own runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
+        "it runs the deploy the next time this computer wakes instead. This setting identifies how long after your chosen time " +
+        "the deploy is still worth doing. If your computer wakes after this time, Plantoir will cancel the scheduled deploy.";
+
+    /// <summary>What one of <see cref="CourseConfiguration.OfferedMayRunLateDays"/> is called: "1 week" for 7.</summary>
+    public static string MayRunLateChoice(int days) => Plantoir.Core.Assist.ScheduledDeploy.WindowInWords(days);
+
     // ---- Section settings and their previews (#986) --------------------------
 
     public const string SectionSettingsHeader = "Section Settings";
@@ -31,10 +44,15 @@ public static class CourseSettingsWording
     /// <summary>Two lines of the page a preview shows, each with the part of it drawn as a link.</summary>
     public const string SectionPreviewWelcome = "Welcome! This is where to find today’s class and everything we have done so far.";
     public const string SectionPreviewWelcomeLink = "today’s class";
+
+    /// <summary>The same in a club (#1031).</summary>
+    public const string SectionPreviewWelcomeForAMeeting = "Welcome! This is where to find today’s meeting and everything we have done so far.";
+    public const string SectionPreviewWelcomeLinkForAMeeting = "today’s meeting";
     public static string SectionPreviewStart(string unitWord) => $"Start with {unitWord} 2, Day 1.";
     public static string SectionPreviewStartLink(string unitWord) => $"{unitWord} 2, Day 1";
     public const string SectionPreviewSearch = "Search";
     public static readonly IReadOnlyList<string> SectionPreviewSidebar = Array.AsReadOnly(new[] { "All Classes", "Concepts", "Tasks" });
+    public static readonly IReadOnlyList<string> SectionPreviewSidebarForAMeeting = Array.AsReadOnly(new[] { "All Meetings", "Concepts", "Tasks" });
 
     /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
     public static string SectionName(int section) => $"Section {section}";

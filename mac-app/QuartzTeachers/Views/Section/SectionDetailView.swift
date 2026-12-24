@@ -1161,6 +1161,13 @@ struct SectionDetailView: View {
             } message: {
                 Text(previewAlertMessage)
             }
+            .alertLook(
+                .todaysClassQuestion,
+                .frontPageNotChanged,
+                .anotherChangeReachedTheFrontPage,
+                .previewDidNotAppear,
+                .cannotPreviewYet
+            )
             .alert("Cannot Deploy Yet", isPresented: deployRefusalBinding) {
                 // Never for a missing account or token (#1129): Deploy is
                 // greyed for those, and the banner says why.
@@ -1170,6 +1177,7 @@ struct SectionDetailView: View {
             } message: {
                 Text(deployRefusal ?? "")
             }
+            .alertLook(.cannotDeployYet)
             // What a repair pressed on the Problems tab did. One alert, not one
             // for each kind of outcome: SwiftUI's alert bridge once segfaulted in
             // `updateExistingAlert` with a fourth alert on this view.
@@ -1186,6 +1194,7 @@ struct SectionDetailView: View {
             } message: {
                 Text(repairOutcome?.detail ?? "")
             }
+            .alertLook(.whatARepairDid)
     }
 
     /// What follows an alert going away.
@@ -1725,13 +1734,13 @@ struct SectionDetailView: View {
     func pressPreview(opensAt: PreviewOpensAt) {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
-        pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt)
+        pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
         if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
             previewAlert = .todaysClass(offer)
             previewAlertIsUp = true
             return
         }
-        startPreview(at: PreviewStartPage.Request(opensAt: opensAt))
+        startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
     }
 
     /// The question for this section today, or nil.

@@ -1333,7 +1333,7 @@ public sealed partial class CourseSettingsView : UserControl
             // A club's word was chosen in the wizard with its folder, heading
             // and noun (#274): Rename… is DISABLED, and says why beneath it.
             renameUnitWord.IsEnabled = false;
-            Form.Children.Add(FormBuilders.ExampleCaption(UnitWordRenameWording.RowCaptionNumbered(Config.UnitWord)));
+            Form.Children.Add(FormBuilders.ExampleCaption(UnitWordRenameWording.RowCaptionNumbered(Config.UnitWord, Config.ClassNoun)));
             var locked = FormBuilders.ExampleCaption(UnitWordRenameWording.RenameLockedNumbered);
             AutomationProperties.SetAutomationId(locked, "renameLockedNumbered");
             Form.Children.Add(locked);
@@ -1449,7 +1449,7 @@ public sealed partial class CourseSettingsView : UserControl
                 Config.SetIncludesCoverageNotes(section, notesToggle.IsOn);
             MarkChanged();
         };
-        var notesRow = FormBuilders.LabeledRow("Include explanations on Curriculum Coverage page", notesToggle);
+        var notesRow = FormBuilders.LabeledRow("Explain the map on the page", notesToggle);
         notesRow.Children.Add(FormBuilders.ExampleCaption(
             "Shows “What counts” and “Reading it honestly” sections on the page"));
         Form.Children.Add(notesRow);
@@ -1464,6 +1464,25 @@ public sealed partial class CourseSettingsView : UserControl
             accountId: () => _window.Workspace.Settings.CloudflareAccountId);
         _publishingChoice.Changed += MarkChanged;
         Form.Children.Add(_publishingChoice.Root);
+
+        // Here and not in the New Course window: a course never deployed
+        // cannot have a deploy scheduled (#1172; theSetting.where).
+        var lateBox = new ComboBox { MinWidth = 320 };
+        AutomationProperties.SetAutomationId(lateBox, "scheduledDeployLatenessPicker");
+        foreach (int days in CourseConfiguration.OfferedMayRunLateDays)
+        {
+            lateBox.Items.Add(CourseSettingsWording.MayRunLateChoice(days));
+            if (days == Config.ScheduledDeployMayRunLateDays) lateBox.SelectedIndex = lateBox.Items.Count - 1;
+        }
+        lateBox.SelectionChanged += (_, _) =>
+        {
+            if (lateBox.SelectedIndex < 0) return;
+            Config.ScheduledDeployMayRunLateDays = CourseConfiguration.OfferedMayRunLateDays[lateBox.SelectedIndex];
+            MarkChanged();
+        };
+        var lateRow = FormBuilders.LabeledRow(CourseSettingsWording.MayRunLateTitle, lateBox);
+        lateRow.Children.Add(FormBuilders.ExampleCaption(CourseSettingsWording.MayRunLateCaption));
+        Form.Children.Add(lateRow);
 
         // -------- Footer --------
         Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Footer", null));

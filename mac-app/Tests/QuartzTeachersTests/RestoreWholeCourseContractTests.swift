@@ -526,6 +526,8 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.earlierRestoreNotTidiedTitle(course: "ICS3U"), try filled("earlierRestoreNotTidiedTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.earlierRestoreNotTidied(course: "ICS3U"), try filled("earlierRestoreNotTidied"))
         XCTAssertEqual(RestoreWholeCourseWording.doneButton, try filled("doneButton"))
+        XCTAssertEqual(RestoreWholeCourseWording.folderInTheWayTitle(course: "ICS3U"), try filled("folderInTheWayTitle"))
+        XCTAssertEqual(RestoreWholeCourseWording.folderInTheWay(course: "ICS3U"), try filled("folderInTheWay"))
         XCTAssertEqual(RestoreWholeCourseWording.sectionNeedsItsCourse(course: "ICS3U"), try filled("sectionNeedsItsCourse"))
         XCTAssertEqual(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"), try filled("unfinishedOnAnotherComputer"))
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasInUse(course: "ICS3U", name: "index.md"), try filled("leftAsItWasInUse", name: "index.md"))

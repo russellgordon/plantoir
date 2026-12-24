@@ -53,7 +53,7 @@ public class SectionPageTabsTests
         Assert.Contains("public bool CanGoForward => HasPreview && PreviewTakesCommands &&", Page);
         Assert.Contains("if (HasPreview && PreviewTakesCommands) _ = ReloadAsAppAsync();", Page);
         string menus = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
-        Assert.Contains("PreviewTakesCommands = detail?.PreviewTakesCommands != false,", menus);
+        Assert.Contains("SubjectMenuRules.Enabled(situation, previewTakesCommands: SelectedSectionDetail()?.PreviewTakesCommands != false);", menus);
     }
 
     /// <summary><c>readingTheRecord</c>: every moment the record is read at, and no timer and no folder watch.</summary>
@@ -213,6 +213,9 @@ public class SectionPageTabsTests
         foreach (string asked in new[] { "ToolchainReadiness.Refusal(folder)", "CourseActivity.LongChangeMenuReason(", "WorkLease.InTheWay(WorkLease.Asker.ABuild,",
                                          "CourseIsBeingCopied", "ThisSectionIsBeingUndone" })
             Assert.Contains(asked, waits);
+        // Another section's build or deploy is not in this one's way (#868).
+        Assert.Contains("claim: null, section: _sectionNumber)", waits);
+        Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code, _sectionNumber)", waits);
         Assert.Contains("bool ownBuild = _previewBuildRecord is not null ||", Body(Tabs, "    private CoverageTabDisplay.Facts WhatIsUnderWay("));
         Assert.Contains("DrawTheCoverageTab(ShownTab == SectionProblems.Tab.Coverage);", Body(Page, "    private bool TookTheStart("));
         Assert.Contains("ReadTheCoverage();", Body(Page, "    private void DrawWhatTheLeasesHold("));

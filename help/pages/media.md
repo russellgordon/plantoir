@@ -51,15 +51,23 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 
 The description is for students who cannot see the picture. A width works in the form with a description too, for a picture or a video: `![description|300](Media/name.png)`.
 
-A sound file or a PDF can carry words too: `![[name.pdf|words]]`. A screen reader says the words, or the file's name if you type none.
+A sound file or a PDF can carry words too: `![[name.pdf|words]]` or `![words](Media/name.pdf)`. A screen reader says the words, or the file's name if you type none.
 
 ## A student can open a picture larger
 
 A page often shows a picture smaller than it really is, such as a screenshot of a whole window. On the class website, a student can open such a picture larger.
 
+{{mac}}
 - The student clicks the picture. With the keyboard on the picture, Return or Space does the same.
 - The picture opens over the page. A button named {{say:shared-rules#pictureEnlarger.words.close}} sits above it.
 - A click anywhere, or the Escape key, puts the picture away. The page is where the student left it.
+{{/mac}}
+
+{{windows}}
+- The student clicks the picture. With the keyboard on the picture, Enter or Space does the same.
+- The picture opens over the page. A button named {{say:shared-rules#pictureEnlarger.words.close}} sits above it.
+- A click anywhere, or the Escape key, puts the picture away. The page is where the student left it.
+{{/windows}}
 
 There is nothing to turn on, and nothing to type. A picture opens larger only when there is something to gain:
 

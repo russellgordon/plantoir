@@ -81,6 +81,8 @@ enum LinksChecklistPublisher {
     enum Result: Equatable {
         case published(Outcome)
         case refused(String)
+        /// A page could not be saved and every page was put back (#1068).
+        case saveStopped(SaveThatStopped)
     }
 
     // MARK: - Stored properties
@@ -468,7 +470,9 @@ enum LinksChecklistPublisher {
     }
 
     /// Press Publish: check, plan, write, and say so on the trail.
-    /// `whenTheCopyIsSaved` is called once the safety copy is saved, before
+    /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped press
+    /// saved, used while it is still there.
+    /// `whenTheCopyIsSaved` is called with the safety copy once it is saved, before
     /// the step waits for the Undo list (#899 mac-c): the sheet's wheel goes
     /// on turning, unspoken, while it waits.
     static func publish(
@@ -478,7 +482,8 @@ enum LinksChecklistPublisher {
         sectionNumber: Int,
         workspaceURL: URL,
         shownComingWith: Set<String>,
-        whenTheCopyIsSaved: @MainActor () -> Void = {}
+        copyAlreadySaved: URL? = nil,
+        whenTheCopyIsSaved: @MainActor (URL) -> Void = { (_: URL) -> Void in }
     ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
@@ -509,12 +514,19 @@ enum LinksChecklistPublisher {
         // The safety copy first, as the Section menu's changes save one
         // (#912 pm-8): no page, record or Undo step is written until it is
         // saved, and none at all when it cannot be.
-        do {
-            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)
-        } catch {
-            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
+        let safetyCopy: URL
+        if let copyAlreadySaved, FileManager.default.fileExists(atPath: copyAlreadySaved.path) {
+            safetyCopy = copyAlreadySaved
+        } else {
+            do {
+                safetyCopy = try await saveTheSafetyCopy(
+                    of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
+                )
+            } catch {
+                return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
+            }
         }
-        whenTheCopyIsSaved()
+        whenTheCopyIsSaved(safetyCopy)
         // ONE step through the door (#899, U3): the pages, the answer, and
         // the later classes it published kept, all or none. The front page
         // is not repointed for the checklist (#379, ruling F1).
@@ -542,12 +554,12 @@ enum LinksChecklistPublisher {
         // another change holds the Undo list the window keeps answering, the
         // sheet open with Publish and Not Now greyed.
         do {
-            try await step.makeOffTheMainActor()
+            try await step.makeTryingAgain()
         } catch {
-            return .refused(sentence(forRefused: error, of: step, graph: graph, offer: offer, in: course))
+            return refusal(for: error, of: step, graph: graph, offer: offer, in: course)
         }
         ActivityTrail.note(
-            .pagesPublishedFromLinksChecklist, publishedLine(outcome),
+            .pagesPublishedFromLinksChecklist, publishedLine(outcome, noun: course.configuration.classNoun),
             course: course.code, section: sectionNumber
         )
         if outcome.leftUnticked + outcome.leftWithTheirPage > 0 {
@@ -575,26 +587,27 @@ enum LinksChecklistPublisher {
     /// page; a file that really cannot be read just now is the
     /// unreadable-page sentence, as before; a file that could not be put
     /// back is said as part way; anything else (a full disk, a file in use, a
-    /// list that could not take the step while Undo is live) is the
-    /// runner's "Nothing was changed: …" with Foundation's could-not-be-saved
-    /// sentence for the file (`JournaledStepError`), as a re-date says it.
-    static func sentence(
-        forRefused error: Error, of step: JournaledStep, graph: AssistSectionGraph,
+    /// list that could not take the step) names the page that could not be
+    /// saved, with Try Again (#1068, `SaveThatStopped`).
+    static func refusal(
+        for error: Error, of step: JournaledStep, graph: AssistSectionGraph,
         offer: LinksChecklistOffer, in course: Course
-    ) -> String {
+    ) -> Result {
         if case JournaledStepError.leftPartWay = error {
             // A file could not be put back: some of the press went in, and
             // the earlier content is kept beside its page (the second review
             // of U3a, MEDIUM a).
-            return AssistWording.publishStoppedPartWay(what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription)
+            return .refused(AssistWording.publishStoppedPartWay(
+                what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription
+            ))
         }
         guard case JournaledStepError.refused(let refusal, _) = error else {
-            return nothingWasChanged(error.localizedDescription)
+            return theSaveStopped(error, in: course)
         }
         switch refusal {
         case .changedSince(let firstPath, _):
             if let name = pageName(atStepPath: firstPath, of: step, graph: graph, offer: offer, in: course) {
-                return LinksChecklistWording.pageChangedSince(name: name)
+                return .refused(LinksChecklistWording.pageChangedSince(name: name))
             }
         case .cannotTellNow(let path):
             // "Could not be read" only for a file that really cannot be read
@@ -602,12 +615,26 @@ enum LinksChecklistPublisher {
             // so is not written, which the could-not-be-saved sentence says
             // (the second review of U3a, LOW 3).
             if UndoItem.read(at: stepURL(atStepPath: path, of: step)) == .unreadable {
-                return AssistToolRefusal.unreadablePage(offer.course).message
+                return .refused(AssistToolRefusal.unreadablePage(offer.course).message)
             }
         case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable, .websiteBeforeUnknown:
             break
         }
-        return nothingWasChanged(error.localizedDescription)
+        return theSaveStopped(error, in: course)
+    }
+
+    /// The press's own title over the page that could not be saved, or why: always
+    /// "The pages you ticked" (page four, row 5).
+    private static func theSaveStopped(_ error: Error, in course: Course) -> Result {
+        let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+            what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true
+        )
+        guard let stopped = SaveThatStopped.from(
+            error, change: .published(ticked), course: course.displayCode, workingFolder: course.workingFolderURL
+        ) else {
+            return .refused(nothingWasChanged(error.localizedDescription))
+        }
+        return .saveStopped(stopped)
     }
 
     /// "Nothing was changed: " before what went wrong: the one place the
@@ -631,7 +658,7 @@ enum LinksChecklistPublisher {
     /// Saves the safety copy Publish makes before it changes any page: the
     /// Section menu's copy, named and listed in Backups as any Section menu
     /// change's is, with the Section menu's trail line (#912 pm-8).
-    static func saveTheSafetyCopy(of course: Course, sectionNumber: Int, workspaceURL: URL) async throws {
+    static func saveTheSafetyCopy(of course: Course, sectionNumber: Int, workspaceURL: URL) async throws -> URL {
         let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
         let started: Date = Date()
         do {
@@ -641,6 +668,7 @@ enum LinksChecklistPublisher {
             ActivityTrail.noteASectionMenuCopy(
                 course: course, section: sectionNumber, inMenu: .section, started: started, saved: .success(backupURL)
             )
+            return backupURL
         } catch {
             ActivityTrail.noteASectionMenuCopy(
                 course: course, section: sectionNumber, inMenu: .section, started: started, saved: .failure(error)
@@ -770,10 +798,10 @@ enum LinksChecklistPublisher {
 
     /// The trail line for a press that published: counts, then the places,
     /// at most ten — names, never anything written on a page.
-    static func publishedLine(_ outcome: Outcome) -> String {
+    static func publishedLine(_ outcome: Outcome, noun: ClassNoun) -> String {
         let count: Int = outcome.publishedPlaces.count
         let pages: String = count == 1 ? "1 page" : "\(count) pages"
-        let classes: String = outcome.classesPublished == 1 ? "1 class" : "\(outcome.classesPublished) classes"
+        let classes: String = "\(outcome.classesPublished) \(noun.counted(outcome.classesPublished))"
         var shown: [String] = []
         for place in outcome.publishedPlaces where shown.count < 10 {
             shown.append(place)
@@ -782,8 +810,8 @@ enum LinksChecklistPublisher {
         if count > shown.count {
             names += " and \(count - shown.count) more"
         }
-        return "published pages that links led to — \(pages) (\(outcome.datedFromAClass) dated from a class, "
-             + "\(outcome.datedAsTheFirstClass) dated as the first class, \(outcome.keptTheirDate) kept their date), "
+        return "published pages that links led to — \(pages) (\(outcome.datedFromAClass) dated from a \(noun.singular), "
+             + "\(outcome.datedAsTheFirstClass) dated as the first \(noun.singular), \(outcome.keptTheirDate) kept their date), "
              + "\(classes) bringing \(outcome.broughtByClasses) more (\(outcome.cameWithAClass) of them on the list), "
              + "\(outcome.leftUnticked) left unticked, "
              + "\(outcome.leftWithTheirPage) left with the page they come under: \(names)"
@@ -799,11 +827,11 @@ enum LinksChecklistPublisher {
         for shown in LinksChecklistGate.shownOrder(model.rows) where shown.depth > 0 {
             listedUnder += 1
         }
-        return offeredLine(model.rows, going: model.shownTicked.count, listedUnder: listedUnder, occasion: model.occasion)
+        return offeredLine(model.rows, going: model.shownTicked.count, listedUnder: listedUnder, occasion: model.occasion, noun: model.noun)
     }
 
     static func offeredLine(
-        _ rows: [LinksChecklistOffer.Row], going: Int, listedUnder: Int, occasion: LinksChecklistGate.Occasion
+        _ rows: [LinksChecklistOffer.Row], going: Int, listedUnder: Int, occasion: LinksChecklistGate.Occasion, noun: ClassNoun
     ) -> String {
         var fromAClass: Int = 0
         var other: Int = 0
@@ -818,8 +846,8 @@ enum LinksChecklistPublisher {
                 classes += 1
             }
         }
-        return "offered to publish pages that links lead to \(occasion.rawValue) — \(fromAClass) used by a class, "
-             + "\(other) linked from other pages, \(classes) classes; \(listedUnder) listed under another page; "
+        return "offered to publish pages that links lead to \(occasion.rawValue) — \(fromAClass) used by a \(noun.singular), "
+             + "\(other) linked from other pages, \(classes) \(noun.plural); \(listedUnder) listed under another page; "
              + "\(going) ticked"
     }
 }
