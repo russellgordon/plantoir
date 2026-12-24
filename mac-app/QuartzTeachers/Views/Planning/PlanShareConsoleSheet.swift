@@ -131,7 +131,8 @@ struct PlanShareStatusLines: View {
 }
 
 /// What a stopped share's sheet says when it could not be put back (#992,
-/// choice 4 of prototype page seven): a paragraph each.
+/// choice 4 of prototype page seven): a paragraph each, with no sign (ruling
+/// 221.3).
 struct PlanNotPutBackSummary: View {
 
     // MARK: - Stored properties
@@ -141,17 +142,11 @@ struct PlanNotPutBackSummary: View {
     // MARK: - Body
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: StatusColour.warning.symbolName)
-                .foregroundStyle(StatusColour.warning.style)
-                // Decorative: the words beside it say it all (#993, D20).
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(notice.title)
-                    .bold()
-                ForEach(notice.lines, id: \.self) { (line: String) in
-                    Text(line)
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(notice.title)
+                .bold()
+            ForEach(notice.lines, id: \.self) { (line: String) in
+                Text(line)
             }
         }
         .accessibilityElement(children: .contain)

@@ -1999,11 +1999,19 @@ same kind of problem.
 going ahead (a name already taken, a form that will not submit, Schedule
 greyed, an act that failed); orange for a caution they can go past (dates
 before today, a domain that does not look like one, a page with no room for
-a key). Each also carries a symbol, so colour is never the only sign (HIG,
-Color, "Inclusive color"): `exclamationmark.triangle` for a caution,
-`xmark.octagon` for a stop. Where one place can be either, it asks which
-applies (Add Section: a number that cannot be added marks the box, a remark
-about one that can is orange).
+a key). A caution always carries its symbol, `exclamationmark.triangle`. A
+problem that stops carries the filled red circle with an exclamation mark,
+`exclamationmark.circle.fill`, **beside a row of a list and on a status line**
+(ruling 221.16: a place a deploy could not reach, "Something went wrong", a
+course that cannot come across), and **no sign in a sheet still being filled
+in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
+task's panel that says how it ended** (ruling 221.3: the website builder that
+could not start, a share not put back, plans that may still be open: the bold
+sentence, then the smaller text). There the words say that something is wrong,
+so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
+one place can be either, it asks which applies (Add Section: a number that
+cannot be added is red with no sign, a remark about one that can is orange
+with the triangle).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
@@ -2012,7 +2020,8 @@ in red with no symbol. It is drawn in one place, `RefusedEntry`
 (`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
 `RefusedEntry.sentence` under it. What is typed in such a box starts at the
 leading edge, or the mark would cover it in a form. Trouble that no change to
-the box would put right keeps `xmark.octagon`.
+the box would put right marks no box; its sentence is `RefusedEntry.sentence`
+too.
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
@@ -2028,10 +2037,11 @@ gives way to the selected row's text colour, as the row's words do.
 `sentence(_:)` returns ONE `Text` with the symbol inline, so the modifiers
 each place had still apply; VoiceOver hears the words alone. Where the
 words can be selected and copied (Schedule a Deploy's plan, a section
-schedule's failure) `StatusLine` puts the symbol beside the words, so a copy
-carries the words alone. One symbol per meaning, app-wide: the console's
-"Failed" and "Something went wrong" and a failed deploy leg use the stop
-symbol too.
+schedule's failure) it is `RefusedEntry.sentence`, which has no symbol to copy.
+One symbol per meaning, app-wide: the console's "Failed" and "Something went
+wrong" and a failed deploy leg use the same red mark. `filledSymbolName` adds
+".fill" for the other two only, since the red mark is already the filled one.
+`OneRedMarkTests` holds where each may be used.
 
 **The values.** Dark keeps the system orange's own published values (R255
 G146 B48, and R255 G160 B86 with Increase Contrast, the HIG's Color page).
@@ -25666,10 +25676,9 @@ repetitive animations".
 - **State in words, and in more than colour.** The multi-destination deploy
   checklist names each destination's state ("Waiting", "Deploying",
   "Done", "Failed", `DeployDestinationChecklist.stateName`) and reads as
-  one element per destination. Copy a Page's problem line is #994's
-  `StatusColour.blocking.sentence`, the stop symbol inside the sentence,
-  VoiceOver hearing the words alone; the branch's own symbol for it was
-  dropped at the merge. Plan Share's three status lines that say a share
+  one element per destination. Copy a Page's problem line is
+  `RefusedEntry.sentence`: red, with no symbol (ruling 221.2), so the words
+  themselves say what is wrong, and VoiceOver hears the same words. Plan Share's three status lines that say a share
   may not be what the teacher expects (the last share did not finish, Stop
   Sharing not confirmed, the new password not in use yet) are
   `StatusColour.warning.sentence`: the caution's orange and triangle. They

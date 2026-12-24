@@ -52,24 +52,22 @@ struct AddSectionSheet: View {
         return entryProblem
     }
 
-    /// What kind of problem the line under the field is (#994): a press of
-    /// Add that failed stops the teacher (red); a remark about a number that can be added is a caution
-    /// (orange); nil when there is nothing to say.
+    /// What kind of problem the line under the field is (#994): a number that
+    /// cannot be added, or a press of Add that failed, stops the teacher (red);
+    /// a remark about a number that can be added is a caution (orange); nil
+    /// when there is nothing to say.
     var entryProblemKind: StatusColour? {
         if entryProblem == nil {
             return nil
         }
-        if addProblem != nil {
+        if addProblem != nil || refusedNumber != nil {
             return .blocking
         }
         return .warning
     }
 
     var lineUnderTheBox: Text {
-        if let refusedNumber {
-            return RefusedEntry.sentence(refusedNumber)
-        }
-        return StatusColour.sentence(entryProblem ?? " ", wornAs: entryProblemKind)
+        return AddSectionSheet.line(entryProblem ?? " ", wornAs: entryProblemKind)
     }
 
     var canAdd: Bool {
@@ -192,6 +190,15 @@ struct AddSectionSheet: View {
     }
 
     // MARK: - Functions
+
+    /// The line under the box: what stops the teacher is red with no sign
+    /// (ruling 221.2), and only a caution keeps its triangle.
+    static func line(_ words: String, wornAs kind: StatusColour?) -> Text {
+        if kind == .blocking {
+            return RefusedEntry.sentence(words)
+        }
+        return StatusColour.sentence(words, wornAs: kind)
+    }
 
     /// The stepper walks the typed number up and down, never below 1. An
     /// empty field steps to the suggested number rather than from nowhere.

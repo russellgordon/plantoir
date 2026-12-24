@@ -102,14 +102,12 @@ struct ScheduleDeploySheet: View {
             ScrollView {
                 // A plan that cannot be scheduled stops the teacher going
                 // ahead (Schedule is greyed), so it is said in the stopping
-                // red with its symbol (#994).
-                // Selectable, so the symbol sits beside the words and is not
-                // copied with them.
+                // red (#994), with no sign (ruling 221.2).
                 Group {
                     if shown.plan?.isSchedulable == true {
                         Text(shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
                     } else {
-                        StatusLine(kind: .blocking, words: shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
+                        RefusedEntry.sentence(shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
                     }
                 }
                     .font(.callout)
@@ -120,7 +118,7 @@ struct ScheduleDeploySheet: View {
             .frame(minHeight: 160)
 
             if let failure {
-                StatusColour.blocking.sentence(failure)
+                RefusedEntry.sentence(failure)
                     .font(.callout)
                     .accessibilityIdentifier("scheduleDeployFailure")
             }
