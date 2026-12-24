@@ -23501,8 +23501,10 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says "Nothing else was changed:" and what stopped it, and names none of
-  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  says the section was not rolled over, that the pages are as they were, and
+  what stopped it (`undo.wording.rolloverDidNotHappen`, ruling 217.6). It does
+  not say that a record moved, or where: a teacher can do nothing with that
+  (ruling 211.26I).
   Where each record is now goes to the activity record alone, in the words
   of `rollOverSheet.activityRecord.aRecordStillMoved`
   (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on

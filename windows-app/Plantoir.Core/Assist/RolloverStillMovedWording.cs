@@ -4,8 +4,8 @@ namespace Plantoir.Core.Assist;
 /// A rollover whose step was refused after an older website record was
 /// brought in, and whose bring-in could not wholly be put back (#949 S7b3b;
 /// the mac's <c>AssistToolRunner.RolloverStoppedAfterARecordMoved</c>). The
-/// reply says only what stopped it (<c>shared-rules.json</c> →
-/// <c>undo.wording.rolloverNothingElseWasChanged</c>). Where each record is
+/// reply says the section was not rolled over and what stopped it
+/// (<c>shared-rules.json</c> → <c>undo.wording.rolloverDidNotHappen</c>). Where each record is
 /// now goes to the activity record alone, never to the teacher (ruling
 /// 211.26I): <c>rollOverSheet.activityRecord.aRecordStillMoved</c>.
 /// </summary>
@@ -13,8 +13,8 @@ internal static class RolloverStillMovedWording
 {
     // ---- Stored properties ---------------------------------------------------------
 
-    /// <summary><c>undo.wording.rolloverNothingElseWasChanged</c>.</summary>
-    internal const string NothingElseWasChangedTemplate = "Nothing else was changed: {said}";
+    /// <summary><c>undo.wording.rolloverDidNotHappen</c> (ruling 217.6).</summary>
+    internal const string DidNotHappenTemplate = "{course} Section {section} was not rolled over, and your pages are as they were. {said}";
 
     /// <summary>The activity record's line (<c>aRecordStillMoved.line</c>).</summary>
     internal const string LineTemplate = "Roll Over met an error " + RollOverLastStep.TrailWords.PuttingTheRecordBack + ". {moved}";
@@ -30,7 +30,8 @@ internal static class RolloverStillMovedWording
 
     // ---- Functions -------------------------------------------------------------------
 
-    internal static string NothingElseWasChanged(string said) => NothingElseWasChangedTemplate.Replace("{said}", said);
+    internal static string DidNotHappen(string course, int section, string said) =>
+        DidNotHappenTemplate.Replace("{course}", course).Replace("{section}", section.ToString()).Replace("{said}", said);
 
     internal static string Line(IEnumerable<string> moved) => LineTemplate.Replace("{moved}", string.Join(" ", moved));
 

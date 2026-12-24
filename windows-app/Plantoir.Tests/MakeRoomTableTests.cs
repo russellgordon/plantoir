@@ -104,7 +104,7 @@ public sealed class MakeRoomTableTests : IDisposable
         Assert.NotEqual(table, table with { SaysWhatChanges = false });
     }
 
-    /// <summary>The new page's words, about 236 wide, fit What changes at every dialog width, and the columns fill the table. MUST FAIL with Re-date's widths.</summary>
+    /// <summary>The new page's words fit What changes at every dialog width, and the columns fill the table. MUST FAIL with Re-date's widths.</summary>
     [Fact]
     public void WhatChangesHasRoomForTheNewPagesWords()
     {

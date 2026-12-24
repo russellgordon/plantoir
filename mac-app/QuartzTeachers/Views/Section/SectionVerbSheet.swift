@@ -677,7 +677,7 @@ struct SectionVerbSheet: View {
     static let width: CGFloat = 560
 
     /// Make Room's, at every stage (#1151): at 560 its table's four columns
-    /// cut "new, and unpublished until you write it" at about half.
+    /// cut "new, and hidden until you publish it" short.
     static let makeRoomWidth: CGFloat = 640
 
     /// The width this sheet opens with.
