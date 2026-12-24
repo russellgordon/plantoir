@@ -11656,20 +11656,23 @@ def _its_parent_still_lists(folder: Path) -> bool:
 
 
 def _stop_when_a_folder_cannot_be_opened(course_dir: Path, course_code: str, section_number: int,
-                                         excluded_items: dict, host_os: str) -> None:
-    """A build for deploying goes no further with a folder it cannot open:
-    copying passes over one without a word, and the deploy would take its
-    pages off the website (#870, ruling 209.23)."""
+                                         excluded_items: dict, host_os: str, for_a_preview: bool) -> None:
+    """No build goes further with a folder it cannot open: copying passes over
+    one without a word, so a deploy would take its pages off the website and a
+    preview would open without them (#870, rulings 209.23 and 211.4)."""
     place = folder_that_cannot_be_opened(course_dir, section_number, excluded_items)
     if place is None:
         return
     words = contracts.section("shared-rules", "folderNotOpened", "words")
+    if for_a_preview:
+        words = words["preview"]
     print("\n❌ " + words["reason"].replace("{folder}", place.split("/")[-1]))
     advice = words["advice"].get(host_os)
     if advice:
         print("   " + advice)
     print(machine_line.text(FOLDER_NOT_OPENED_MARKER,
-                            {"course": course_code, "section": section_number, "folder": place}), flush=True)
+                            {"for": "preview" if for_a_preview else "deploy",
+                             "course": course_code, "section": section_number, "folder": place}), flush=True)
     sys.exit(1)
 
 
@@ -11771,11 +11774,11 @@ def build_section_site(
 
     # Before the section's folder is asked for, which a closed one may answer
     # as not there, and before the preflight changes anything in the course.
-    # Every --build-only run, not only one marked --for-deploy: a deploy set
-    # for later and the deploys' own rebuilds carry no mark.
-    if build_only:
-        _stop_when_a_folder_cannot_be_opened(course_dir, course_code, section_number,
-                                             config.get("excluded_items") or {}, host_os)
+    # Every --build-only run is said as a deploy, not only one marked
+    # --for-deploy: a deploy set for later and the deploys' own rebuilds carry
+    # no mark. An app that rebuilds a preview this way has words of its own.
+    _stop_when_a_folder_cannot_be_opened(course_dir, course_code, section_number,
+                                         config.get("excluded_items") or {}, host_os, not build_only)
     if not (course_dir / section_name).exists():
         print(f"❌ Section folder '{section_name}' not found in {course_dir}")
         print("   Tip: run setup.sh again and include this section number in your timetable sections.")

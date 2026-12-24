@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-`contracts/shared-rules.json` -> `folderNotOpened` (#870, ruling 209.23): a
-deploy never sends a website that is missing a folder Plantoir could not open.
+`contracts/shared-rules.json` -> `folderNotOpened` (#870, rulings 209.23,
+211.3 and 211.4): no deploy and no preview goes on without a folder Plantoir
+could not open, and it says which one.
 
 Every `whichFolders` case is laid out as a real course, its folders really
 closed, and built by the REAL `build_section_site` as far as the section's
@@ -15,6 +16,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,7 +35,7 @@ contracts.reset_cache()
 
 import build_site  # noqa: E402
 
-CAN_CLOSE_A_FOLDER = os.name != "nt" and os.geteuid() != 0
+CAN_CLOSE_A_FOLDER = os.name == "nt" or os.geteuid() != 0
 
 
 def rule(*keys):
@@ -44,7 +46,7 @@ class TheCopyingWasReached(Exception):
     """The build got past the shared folders, with no closed folder said."""
 
 
-class AWebsiteBuiltForADeploy(unittest.TestCase):
+class ACourseWithAFolderThatIsClosed(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -74,6 +76,13 @@ class AWebsiteBuiltForADeploy(unittest.TestCase):
 
     def close(self, place: str) -> None:
         folder = self.course / place
+        if os.name == "nt":
+            # A mode does not stop a listing there; a rule against listing does.
+            account = os.environ["USERNAME"]
+            subprocess.run(["icacls", str(folder), "/deny", f"{account}:(RD)"], check=True, capture_output=True)
+            self.addCleanup(subprocess.run, ["icacls", str(folder), "/remove:d", account],
+                            check=True, capture_output=True)
+            return
         folder.chmod(0)
         self.addCleanup(folder.chmod, 0o755)
 
@@ -108,46 +117,48 @@ class AWebsiteBuiltForADeploy(unittest.TestCase):
                 found.append(json.loads(line[len(prefix):]))
         return found
 
-    @unittest.skipUnless(CAN_CLOSE_A_FOLDER, "this account can open every folder, or permissions are not set this way")
+    def the_words(self, build_only: bool) -> dict:
+        return rule("words") if build_only else rule("words", "preview")
+
+    @unittest.skipUnless(CAN_CLOSE_A_FOLDER, "this account can open every folder")
     def test_every_case(self):
         self.assertGreaterEqual(len(rule("whichFolders", "cases")), 12)
-        for case in rule("whichFolders", "cases"):
-            with self.subTest(case=case["name"]):
-                self.setUp()
-                self.lay_out(case)
-                for place in case["closed"]:
-                    self.close(place)
-                settings_before = (self.course / "course_config.json").read_bytes()
-                output, ending = self.build()
-                if case["expect"] is None:
-                    self.assertIsNone(ending, output)
-                    self.assertEqual(self.markers(output), [])
-                    continue
-                self.assertEqual(ending, 1, "the build went on without the folder")
-                self.assertEqual(self.markers(output),
-                                 [{"course": "ICS3U", "section": 1, "folder": case["expect"]}])
-                name = case["expect"].split("/")[-1]
-                self.assertIn("❌ " + rule("words", "reason").replace("{folder}", name) + "\n", output)
-                self.assertIn("   " + rule("words", "advice", "mac") + "\n", output)
-                self.assertEqual((self.course / "course_config.json").read_bytes(), settings_before,
-                                 "a stopped build changed the course")
+        for build_only in (True, False):
+            for case in rule("whichFolders", "cases"):
+                with self.subTest(case=case["name"], build_only=build_only):
+                    self.setUp()
+                    self.lay_out(case)
+                    for place in case["closed"]:
+                        self.close(place)
+                    settings_before = (self.course / "course_config.json").read_bytes()
+                    output, ending = self.build(build_only=build_only)
+                    if case["expect"] is None:
+                        self.assertIsNone(ending, output)
+                        self.assertEqual(self.markers(output), [])
+                        continue
+                    self.assertEqual(ending, 1, "the build went on without the folder")
+                    self.assertEqual(self.markers(output), [{
+                        "for": "deploy" if build_only else "preview",
+                        "course": "ICS3U", "section": 1, "folder": case["expect"]}])
+                    words = self.the_words(build_only)
+                    name = case["expect"].split("/")[-1]
+                    self.assertIn("❌ " + words["reason"].replace("{folder}", name) + "\n", output)
+                    self.assertIn("   " + words["advice"]["mac"] + "\n", output)
+                    self.assertEqual((self.course / "course_config.json").read_bytes(), settings_before,
+                                     "a stopped build changed the course")
 
-    @unittest.skipUnless(CAN_CLOSE_A_FOLDER, "this account can open every folder, or permissions are not set this way")
-    def test_a_serving_preview_is_as_before(self):
-        # What a preview says of such a folder is not settled.
+    def test_each_computer_is_given_its_own_steps(self):
         self.lay_out({"folders": ["Handouts", "section1/All Classes"]})
-        self.close("Handouts")
-        output, ending = self.build(build_only=False)
-        self.assertIsNone(ending)
-        self.assertEqual(self.markers(output), [])
-
-    def test_a_computer_with_no_ruled_advice_is_told_the_reason_alone(self):
-        self.lay_out({"folders": ["Handouts", "section1/All Classes"]})
-        with mock.patch.object(build_site, "folder_that_cannot_be_opened", return_value="Handouts"):
-            output, ending = self.build(host_os="windows")
-        self.assertEqual(ending, 1)
-        self.assertIn(rule("words", "reason").replace("{folder}", "Handouts"), output)
-        self.assertNotIn("Finder", output)
+        for build_only in (True, False):
+            for host_os in ("mac", "windows", "unknown"):
+                with self.subTest(build_only=build_only, host_os=host_os):
+                    with mock.patch.object(build_site, "folder_that_cannot_be_opened", return_value="Handouts"):
+                        output, ending = self.build(build_only=build_only, host_os=host_os)
+                    self.assertEqual(ending, 1)
+                    words = self.the_words(build_only)
+                    self.assertIn(words["reason"].replace("{folder}", "Handouts") + "\n", output)
+                    for computer, advice in words["advice"].items():
+                        self.assertEqual(advice in output, computer == host_os, computer)
 
 
 class WhenAFolderCannotBeOpened(unittest.TestCase):
