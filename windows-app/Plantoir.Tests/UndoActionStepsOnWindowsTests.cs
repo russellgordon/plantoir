@@ -42,6 +42,7 @@ internal static class WindowsActionsOnTheMacFixture
         "renameCourseWithASchedule",
         "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
         "rollOverKeepingTheWebsite", "rollOverOntoANewWebsite",
+        "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -172,6 +173,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(Course));
             return;
         }
+        if (ReferenceGroupSteps.Contains(recorded.GetProperty("name").GetString()!))
+        {
+            LayTheShelf(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() == "installExampleCourse")
         {
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
@@ -229,6 +235,24 @@ internal static class WindowsActionsOnTheMacFixture
         foreach ((string path, string text) in MacSection()) WriteAt(workingFolder, path, new UTF8Encoding(false).GetBytes(text));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>The shelf's five group changes (#827), each a step with no course.</summary>
+    internal static readonly IReadOnlySet<string> ReferenceGroupSteps = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
+    };
+
+    /// <summary>The shelf's file as the step found it, and the one reference course the mac's recording moves.</summary>
+    private static void LayTheShelf(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", "ICS3U-2025"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+        if (!recorded.TryGetProperty("moves", out JsonElement moves)) return;
+        foreach (JsonElement move in moves.EnumerateArray())
+            WriteAt(workingFolder, move.GetProperty("from").GetString()!, Bytes(move.GetProperty("content")));
     }
 
     /// <summary>
@@ -824,6 +848,22 @@ internal static class WindowsActionsOnTheMacFixture
             Plantoir.Core.Scripting.NewCourseCreator.Land(Path.Combine(courses, Plantoir.Core.Models.ReferenceStaging.StagingName(Course)),
                 Course, courses, "newCourse", workspace.UndoList, workspace.UndoDoorOfATest);
             return "landed";
+        }
+        // The shelf's group changes, given what the mac's recording was given,
+        // on the workspace's list and door (#827).
+        if (ReferenceGroupSteps.Contains(stepName))
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            const string group = "g-0000c0de";
+            var course = new ReferenceShelf.Entry("ICS3U-2025", "ICS3U", 2025);
+            return stepName switch
+            {
+                "newReferenceGroup" => ReferenceShelfStore.MakeGroup("Department shares", courses, null, workspace.UndoList, workspace.UndoDoorOfATest, "g-00000ae1").Refusal,
+                "renameReferenceGroup" => ReferenceShelfStore.RenameGroup(new ReferenceShelf.Place.Made(group), "Shared with me", courses, workspace.UndoList, workspace.UndoDoorOfATest),
+                "moveToReferenceGroup" => ReferenceShelfStore.Move(course, new ReferenceShelf.Place.Made(group), [course], courses, workspace.UndoList, workspace.UndoDoorOfATest),
+                "removeReferenceGroup" => CourseArchiver.RemoveReferenceGroup(group, [], courses, workspace.UndoList, workspace.UndoDoorOfATest).Refusal,
+                _ => ReferenceShelfStore.StartAgain(courses, new DateTime(2026, 9, 8, 7, 0, 0), workspace.UndoList, workspace.UndoDoorOfATest).Refusal,
+            } ?? "done";
         }
         // Install Example Course lands the example its setup copied into the
         // example claim's staged folder under the code the run named (#899

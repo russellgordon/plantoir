@@ -87,11 +87,18 @@ public class ReferenceCourseTests
             var shelf = c!["shelf"]!.AsArray().Select((s, i) => new ReferenceCourse.Shelved(
                 s!["code"]!.ToString(),
                 s["year"] is null ? null : s["year"]!.GetValue<int>(),
-                s["folderName"]?.ToString() ?? $"FOLDER{i}")).ToList();
+                s["folderName"]?.ToString() ?? $"FOLDER{i}",
+                s["madeGroup"]?.ToString())).ToList();
             var placing = c["placing"]!;
             int? year = placing["year"] is null ? null : placing["year"]!.GetValue<int>();
-            string? trouble = ReferenceCourse.ShelfTrouble(placing["code"]!.ToString(), year, shelf,
-                c["ignoringFolderName"]?.ToString());
+            // A made group's name stands for its id in these cases.
+            string? madeGroup = placing["madeGroup"]?.ToString();
+            ReferenceShelf.Place place = madeGroup is null ? ReferenceShelf.Place.ForYear(year) : new ReferenceShelf.Place.Made(madeGroup);
+            string code = placing["code"]!.ToString();
+            string? trouble = ReferenceCourse.ShelfTrouble(code, place, madeGroup ?? "", shelf, c["ignoringFolderName"]?.ToString());
+            if (c["expectSentence"]?.ToString() is { } key)
+                Assert.Equal(key == "codeAlreadyInThatGroup" ? ReferenceCourse.CodeAlreadyInThatGroup(code, madeGroup!)
+                    : ReferenceCourse.CodeAlreadyInThatYear(code, SchoolYear.Label(year!.Value)), trouble);
             string name = c["name"]!.ToString();
             names.Add(name);
             if ((c["expect"]!.ToString() == "refused") != (trouble is not null)) failing.Add(name);
@@ -99,7 +106,7 @@ public class ReferenceCourseTests
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.ShelfCodeCases, names, names.Except(failing));
         var unexplained = failing.Where(name => !deferred.Contains(name)).ToList();
         Assert.True(unexplained.Count == 0, string.Join("; ", unexplained));
-        Assert.True(cases.Count >= 7);
+        Assert.True(cases.Count >= 12);
     }
 
     [Fact]

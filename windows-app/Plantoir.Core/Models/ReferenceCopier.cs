@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -44,7 +45,12 @@ public static class ReferenceCopier
     /// was half-made is unlocked and removed first. Run it OFF the UI thread.
     /// </summary>
     public static Made KeepACopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default)
+        IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default) =>
+        KeepACopy(course, folderName, schoolYear, coursesDirectory, progress, stop, undo: null);
+
+    /// <summary>The same on a given Undo list and door: a test's.</summary>
+    internal static Made KeepACopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null)
     {
         string shownFrom = ReferenceCourse.ShownCode(course);
         // The folder this copy claimed, "ICS3U-2025 2" when another window
@@ -52,7 +58,7 @@ public static class ReferenceCopier
         string claimedName = folderName;
         try
         {
-            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName);
+            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName, undo, door);
         }
         catch (Exception problem)
         {
@@ -68,7 +74,8 @@ public static class ReferenceCopier
         $"could not keep a copy of {copiedFrom} for reference as {folderName} — {sentence}";
 
     private static Made MakeTheCopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, ref string claimedName)
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, ref string claimedName,
+        UndoForThisProcess? undo, UndoDoor? door)
     {
         string destination = Path.Combine(coursesDirectory, folderName);
         if (Directory.Exists(destination) || File.Exists(destination))
@@ -93,7 +100,9 @@ public static class ReferenceCopier
                 ReferenceTreeCopier.Copy(survey, course.DirectoryPath, staging, progress, stop);
                 FinishTheCopy(staging);
                 var staged = MakeIntoAReferenceCourse(staging, schoolYear);
-                Directory.Move(staging, destination);
+                // Filed by its school year, in the same step as the course (#827).
+                ReferenceShelfStore.LandAsOneStep(staging, folderName, madeGroupId: null, coursesDirectory,
+                    new UndoStepMaker("sheet", "keepACopyForReference"), undo, door);
                 var made = staged with { FolderName = folderName };
                 ActivityTrail.Note(ActivityTrail.Event.CourseKeptForReference, TrailLine(made, ReferenceCourse.ShownCode(course), addOns));
                 return made;

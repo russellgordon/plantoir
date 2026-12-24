@@ -6948,36 +6948,65 @@ issue for #572's second piece lists the work.
   tree does on APFS; the order depends on it.
 
 
-### Owed: groups on the reference shelf (#572, third piece)
+### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 
-Not yet on Windows. The mac's write-up, with what was measured and rejected,
-is `09-mac-app.md` → "Groups on the reference shelf (#572)"; the rules are
-`shared-rules.json` → `referenceCourses.groups`, the file is
-`file-formats.json` → `referenceShelf`, and the `windows` issue for #572's
-third piece lists the work.
+The rules are `shared-rules.json` → `referenceCourses.groups`, the file is
+`file-formats.json` → `referenceShelf`, and the mac's write-up is
+`09-mac-app.md` → "Groups on the reference shelf (#572)". On Windows
+`Core/Models/ReferenceShelf.cs` is the pure half (where a course sits, the
+order, the name rule, reading and encoding the file) and
+`ReferenceShelfStore.cs` the only thing that writes it.
 
-- **Inherited free:** nothing in the shared Python. Until Windows reads
-  `courses/.internal/reference-shelf.json`, a folder arranged on a Mac shows
-  the year layout there: harmless, but the two machines disagree about where
-  a course is.
-- **Owed:** reading and writing the file as `referenceShelf` says (an
-  unreadable or newer file is never written; unknown keys and entries are
-  kept; one lock and an atomic write per change); `SidebarPane.Reference.cs`
-  drawing year groups, made groups A to Z and the renamable no-year group;
-  New Group…, Rename Group…, Remove Group (its courses go to
-  Archived with it, in one step, #1002) and Move to Group ▸ on the row and in the Course menu; the Group
-  picker in the wizard's reference mode only; the shelf rule by group; the
-  placement every arriving door writes and Remove Course forgets
-  (`groups.arrivals`, plan review H2); the summary's group line; fold state
-  for made groups; Start the Groups Again for an arrangement that cannot
-  be read (`referenceShelf.startingAgain`: moved aside, never deleted; a newer
-  version's file never moved); the name cleaned by `courseNameCharacters`,
-  #780's rule, before it is checked (`char.IsControl` alone is not it); six
-  trail events.
-- **To decide on Windows rather than copy:** the lock. The mac takes an
-  exclusive `flock` on `courses/.internal`; Windows needs its own exclusive
-  open (a lock file opened with `FileShare.None`, say), and it must be one
-  every Windows process takes, the MCP server included.
+- **The lock is a file, `courses/.internal/reference-shelf.lock`.** The mac
+  takes `flock` on the folder `courses/.internal`; `LockFileEx` refuses a
+  folder (error 87, measured for the shared media store). So it is
+  `SharedMediaLock.RecordTurn` on a file of its own: exclusive, waiting, granted
+  by the system and never by a timer, let go when its process ends, and the
+  same for the app, a scheduled deploy and `plantoir-mcp.exe`. Rejected: an open
+  with `FileShare.None`, which cannot be waited for without polling. The
+  lock's file stays there, empty. Always this lock first, then the Undo list's.
+  A change that cannot have the lock is refused with `couldNotSaveGroups`; an
+  arrival or a removal goes ahead without touching the shelf, and the trail
+  says so.
+- **One step for each change, with no course**, one `editJSON` for each member
+  that changes, a placement and an archive's entry each its own. The bytes are
+  read once, inside the lock; a file changed since refuses the step.
+- **Remove Group is one step holding several courses**
+  (`CourseArchiver.Group.cs`): one `UndoActionStep` with no course takes a
+  `removeTree`, an archive's move and the turned-off deploys for each course,
+  then the shelf's change. Nothing new was needed in the step or its leases:
+  #1127 already holds every course such a step names. An archive made for a
+  removal that did not happen is deleted.
+- **Every door that lands or removes a course files it in the same step**:
+  Keep a Copy and Import (which became Undo steps with this, `LandAsOneStep`),
+  Remove Course, and Restore of a whole course from Archived.
+- **A new shelf file is spelled by the member rule** (#1143): `NewFileStart`
+  with each member put in as `editJSON` puts it (`NewFileBytes`), never by a
+  JSON writer's own layout. The step that made the file is undone only while its
+  bytes are the ones written, and a later step's Undo spells members that way.
+- **A to Z is `StrCmpLogicalW`**, File Explorer's own order, for the mac's
+  Finder order. Width is folded with NFKC on the full-width and half-width
+  forms only: NFKC on the whole name would also make "²" and "2" one name.
+
+### Owed: groups on the reference shelf
+
+- **What a teacher sees** (3c-4): the shelf drawn by group, New Group…, Rename
+  Group…, Remove Group, Move to Group ▸, Start the Groups Again, the wizard's
+  Group picker, the summary's group line, fold state. `ReferenceShelfStore.Changed`
+  is what a window listens to. `ReferenceCourse.Shelf` takes the arrangement:
+  every caller in `SidebarPane.Reference.cs` and
+  `ReferenceCourseUpkeep.SetSchoolYearJudged` must pass it once groups can be
+  made. The caller of `RemoveReferenceGroup` looks at what is busy, and holds
+  each course, before it starts (#1127).
+- **Restore from Backup when its course is gone** does not clear a placement
+  yet: `UndoRestoreBackupStep` writes its own journal lines, and the shelf's
+  change must join them. Remove Course clears it first, so only a course folder
+  deleted by hand and then restored can still come back in its old group. The
+  door is held in `NamedGapLedger` (`ShelfArrivalDoors`), beside the wizard's
+  and a replace's, and run by `EveryDoorALandingCourseComesThroughWritesItsPlacement`.
+- **New Reference Course…** (#823) lands through `NewCourseCreator`; once both
+  are merged it lands through `LandAsOneStep`, so its step is
+  `newCourseForReference` and it can take a made group.
 
 ## Copy a Page on Windows: exclusive creates, accent twins, and a Python oracle (#247, #384)
 
