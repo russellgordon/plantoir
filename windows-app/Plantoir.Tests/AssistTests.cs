@@ -109,8 +109,8 @@ public class AssistWorkspaceTests : IDisposable
         Assert.Equal(
             "ICS3U Section 1: publishing.\n\n" +
             "2 pages would change:\n" +
-            "“Unit 2, Day 3” will become visible.\n" +
-            "“Ohm's Law” will become visible.",
+            "“Unit 2, Day 3” will be published.\n" +
+            "“Ohm's Law” will be published.",
             plan.Describe());
     }
 
@@ -125,7 +125,7 @@ public class AssistWorkspaceTests : IDisposable
 
         Assert.True(plan.ChangesNothing);
         Assert.Contains("No page's visibility would change.", plan.Describe());
-        Assert.Contains("2 pages are already visible.", plan.Describe());
+        Assert.Contains("2 pages are already published.", plan.Describe());
     }
 
     [Fact]
@@ -139,8 +139,8 @@ public class AssistWorkspaceTests : IDisposable
         string description = Open()
             .PlanPublish("ICS3U", 1, new[] { "Unit 4, Day 5" }).Describe();
 
-        Assert.Contains("1 page would change:\n“Ohm's Law” will become visible.", description);
-        Assert.Contains("2 pages are already visible.", description);
+        Assert.Contains("1 page would change:\n“Ohm's Law” will be published.", description);
+        Assert.Contains("2 pages are already published.", description);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class AssistWorkspaceTests : IDisposable
 
         Assert.Equal("“A Page That Does Not Exist” doesn’t match any page in this section.",
             Assert.Single(plan.Problems));
-        Assert.Contains("1 page would change:\n“Unit 2, Day 3” will become visible.", plan.Describe());
+        Assert.Contains("1 page would change:\n“Unit 2, Day 3” will be published.", plan.Describe());
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class AssistWorkspaceTests : IDisposable
         Page("ICS3U", "section1/All Classes/Unit 2, Day 3.md", draft: false);
         var plan = Open().PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" }, draft: true);
         Assert.StartsWith("ICS3U Section 1: unpublishing.", plan.Describe());
-        Assert.Contains("“Unit 2, Day 3” will become hidden.", plan.Describe());
+        Assert.Contains("“Unit 2, Day 3” will be hidden.", plan.Describe());
         Assert.True(Assert.Single(plan.Named).WillChange);
     }
 
@@ -664,7 +664,7 @@ public class AssistWorkspaceTests : IDisposable
 
         Assert.True(plan.Index!.HeadingMissing);
         Assert.False(plan.Index.WillChange);
-        Assert.Contains("“Unit 1, Day 2” will become visible.", plan.Describe());
+        Assert.Contains("“Unit 1, Day 2” will be published.", plan.Describe());
     }
 
     [Fact]
@@ -1438,7 +1438,7 @@ public class AssistWorkspaceTests : IDisposable
         Class("ICS3U", "Unit 1, Day 2", "2026-09-09");
         var plan = Open().PlanPublish("ICS3U", 1, Array.Empty<string>(),
             draft: true, onOrAfter: new DateOnly(2026, 9, 1));
-        Assert.Contains("“Unit 1, Day 2” will become hidden.", plan.Describe());
+        Assert.Contains("“Unit 1, Day 2” will be hidden.", plan.Describe());
     }
 
 

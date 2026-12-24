@@ -1462,11 +1462,11 @@
      "anchor": "start-of-year",
      "title": "Get ready for the start of the year",
      "question": "How do I take last year's classes out of view before a new class starts?",
-     "about": "Classes > Get Ready for the Start of the Year: which pages go into draft and why, and its undo.",
+     "about": "Classes > Get Ready for the Start of the Year: which pages are hidden and why, and its undo.",
      "steps": [
       "Select the section",
       "Classes > Get Ready for the Start of the Year…",
-      "Read what goes into draft and why; agree. Nothing is re-dated or published",
+      "Read what will be hidden and why; agree. Nothing is re-dated or published",
       "To take it back, choose Edit > Undo.",
       "To move a copied course onto this year's dates, use Re-date Classes… (link redate), or Classes > Roll Over…, which also asks whether to keep the old website or start a new one",
       "Deploy when it looks right"
@@ -1475,9 +1475,9 @@
       {
        "shows": "The Get Ready for the Start of the Year sheet, with the pages that will be hidden and the reason for each",
        "labels": [
-        "Going into draft",
+        "To be hidden",
         "Why",
-        "Put These into Draft"
+        "Hide These Pages"
        ],
        "scene": "start-of-year-1"
       }

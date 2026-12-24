@@ -20,7 +20,7 @@ public static class AssistPromptShelf
 
     public static readonly IReadOnlyList<(string Title, IReadOnlyList<string> Phrasings)> Groups =
     [
-        ("Making pages visible",
+        ("Publishing pages",
         [
             "Publish Unit 2, Day 3",
             "Publish tomorrow's class",
@@ -29,8 +29,8 @@ public static class AssistPromptShelf
         ]),
         ("Taking it back",
         [
-            "Unpublish Unit 2, Day 3",
-            "Unpublish Unit 4",
+            "Hide Unit 2, Day 3",
+            "Hide Unit 4",
             "Undo that",
         ]),
         ("Checking",
@@ -73,7 +73,7 @@ public static class AssistPromptShelf
         string many = noun == Plantoir.Core.Models.ClassNoun.Meeting ? "meetings" : "classes";
         return
         [
-            ("Making pages visible", [$"Publish tomorrow's {one}", $"Publish Monday's {one}"]),
+            ("Publishing pages", [$"Publish tomorrow's {one}", $"Publish Monday's {one}"]),
             ("Taking it back", ["Undo that"]),
             ("Checking", ["What would students see in this section right now?", "Preview"]),
             ($"Planning {many}",

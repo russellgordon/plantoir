@@ -47,7 +47,7 @@ struct AssistPublishKept {
 
         // MARK: - Functions
 
-        /// The clause that finishes "“Ohm's Law” stays visible, because …",
+        /// The clause that finishes "“Ohm's Law” stays published, because …",
         /// ending with its own full stop.
         func finishing(noun: ClassNoun) -> String {
             switch self {
@@ -242,7 +242,7 @@ struct AssistPublishPlan {
 
     // MARK: - Functions
 
-    /// One line of the "N linked pages stay visible:" list — the single place
+    /// One line of the "N linked pages stay published:" list — the single place
     /// that frame is written, so `AssistContract` renders the contract's
     /// `linkedClassStaysVisible` through the same code the plan uses. The
     /// reasons are written to finish this sentence, and each ends with its
@@ -362,7 +362,7 @@ struct AssistPublishPlan {
 
         if !alreadyRight.isEmpty {
             let word: String = alreadyRight.count == 1 ? "page is" : "pages are"
-            lines.append("\(alreadyRight.count) \(word) already \(publishes ? "visible" : "hidden").")
+            lines.append("\(alreadyRight.count) \(word) already \(publishes ? "published" : "hidden").")
         }
 
         // The pages that will be left alone. Said on the card, BEFORE the
@@ -392,7 +392,7 @@ struct AssistPublishPlan {
         if !kept.isEmpty {
             lines.append("")
             let word: String = kept.count == 1 ? "page stays" : "pages stay"
-            lines.append("\(kept.count) linked \(word) visible:")
+            lines.append("\(kept.count) linked \(word) published:")
             var listed: Int = 0
             for staying in kept {
                 if listed == mostListed {
@@ -1020,7 +1020,7 @@ enum AssistPublishPlanner {
     ///
     /// A curriculum page is visible because nothing marks it hidden, not
     /// because of any rule that keeps it so — but a class that cites six
-    /// expectations would otherwise list six "already visible" rows above the
+    /// expectations would otherwise list six "already published" rows above the
     /// ones a teacher needs to read, and count them in the summary line. A page
     /// the teacher NAMED stays in: they asked about it, so the answer is news.
     ///

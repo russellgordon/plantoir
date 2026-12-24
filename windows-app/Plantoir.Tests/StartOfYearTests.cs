@@ -139,9 +139,9 @@ public partial class StartOfYearTests : IDisposable
             // The constant part of each warning's sentence.
             string marker = warning switch
             {
-                "alreadyTaught" => "Dated before today, and going into draft",
+                "alreadyTaught" => "Dated before today, and about to be hidden",
                 "scheduledDeploy" => "set to deploy on its own",
-                _ => "is in draft itself",
+                _ => "is hidden itself",
             };
             Assert.Contains(marker, StartOfYearWording.ByKey[warning]);
             if (!proposal.Text.Contains(marker, StringComparison.Ordinal))
@@ -258,6 +258,21 @@ public partial class StartOfYearTests : IDisposable
         foreach (var (key, value) in wording)
             if (!deferred.Contains(key))
                 Assert.True(StartOfYearWording.ByKey[key] == value!.ToString(), $"startOfYear.wording.{key} differs");
+    }
+
+    /// <summary>
+    /// Rulings 131, 132 and 211.F2: a page students cannot see is hidden, never
+    /// a draft. The sentence for a Go that stopped part way is left out: it is
+    /// replaced by drawings 26 and 26b, not built yet (#1068, B2c).
+    /// </summary>
+    [Fact]
+    public void NoSentenceSaysDraft()
+    {
+        string[] replacedByTheDrawings = { "stoppedPartWay" };
+        foreach (var (key, sentence) in StartOfYearWording.ByKey)
+            if (!replacedByTheDrawings.Contains(key))
+                Assert.False(sentence.Contains("draft", StringComparison.OrdinalIgnoreCase), $"{key} says draft: {sentence}");
+        Assert.Equal("Hide These Pages", StartOfYearWording.GoButton);
     }
 
     /// <summary>

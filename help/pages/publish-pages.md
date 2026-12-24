@@ -65,7 +65,7 @@ Pages that only the ticked pages link to are hidden with them, and the plan list
 - a page in the section's Key Links;
 - a curriculum page;
 - another class page;
-- a page that a page staying visible still links to.
+- a page that a page staying published still links to.
 
 ## One section, not the other
 

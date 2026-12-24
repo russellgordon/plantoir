@@ -227,7 +227,7 @@ final class ClubWordsTests: XCTestCase {
                 source: "app", classes: 2, otherPagesByReason: [:], leftAsTheyWere: 0,
                 backupFileName: "a.zip", previewRebuilt: true, noun: noun
             )
-            XCTAssertTrue(ready.contains("— 2 \(noun.plural) and 0 other pages put into draft"), ready)
+            XCTAssertTrue(ready.contains("— 2 \(noun.plural) and 0 other pages hidden ("), ready)
 
             var outcome: LinksChecklistPublisher.Outcome = LinksChecklistPublisher.Outcome()
             outcome.classesPublished = 1

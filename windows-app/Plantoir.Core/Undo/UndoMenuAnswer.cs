@@ -163,7 +163,7 @@ internal static class UndoMenuTitles
         ["writeHowITeach"] = "How I Teach Page",
         ["startHowITeachPage"] = "How I Teach Page",
         ["showTodaysClassOnTheFrontPage"] = "Show Today's Class",
-        ["notTodayOnTheFrontPage"] = "Hide Today's Class",
+        ["notTodayOnTheFrontPage"] = "Keep Front Page",
         ["answerTheLinksChecklist"] = "Publish Pages That Links Lead To",
         ["dismissHiddenPagesLine"] = "Dismiss",
         ["keepClassesDatedLater"] = "Keep Later Classes",

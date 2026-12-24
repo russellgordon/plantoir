@@ -2112,7 +2112,7 @@ final class AssistToolRunnerTests: XCTestCase {
             "plan_publish_pages",
             arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 1, Day 1"]
         ))
-        XCTAssertTrue(planned.detail.contains("“Ohm's Law” will become visible"),
+        XCTAssertTrue(planned.detail.contains("“Ohm's Law” will be published"),
                       "The plan did not disclose the linked page: \(planned.detail)")
 
         _ = await made.runner.run(call: call(
@@ -2611,7 +2611,7 @@ final class AssistToolRunnerTests: XCTestCase {
             XCTAssertFalse(outcome.isPlan, "\(tool) asked to approve a no-op")
             // None of the plan's furniture.
             for furniture in ["would change", "Shall I", "Nothing needed changing",
-                              "already visible", "Section 1: publishing"] {
+                              "already published", "Section 1: publishing"] {
                 XCTAssertFalse(outcome.detail.contains(furniture),
                                "\(tool) still says “\(furniture)”: \(outcome.detail)")
             }
@@ -2694,7 +2694,7 @@ final class AssistToolRunnerTests: XCTestCase {
         ))
         XCTAssertTrue(
             outcome.detail.contains(
-                "“Bananas” will become visible, with the same date as “Unit 4, Day 24”."
+                "“Bananas” will be published, with the same date as “Unit 4, Day 24”."
             ),
             outcome.detail
         )
@@ -2983,7 +2983,7 @@ final class AssistToolRunnerTests: XCTestCase {
             arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 4, Day 23"]
         ))
         XCTAssertTrue(outcome.isPlan)
-        XCTAssertTrue(outcome.detail.contains("will become visible"), outcome.detail)
+        XCTAssertTrue(outcome.detail.contains("will be published"), outcome.detail)
     }
 
     // MARK: - What check_section says about the preview
@@ -3084,15 +3084,15 @@ final class AssistToolRunnerTests: XCTestCase {
             print(outcome.detail)
             print("=====================\n")
 
-            let becoming: String = publishing ? "visible" : "hidden"
-            XCTAssertTrue(outcome.detail.contains("“Unit 4, Day 24” will become \(becoming)."),
+            let becoming: String = publishing ? "published" : "hidden"
+            XCTAssertTrue(outcome.detail.contains("“Unit 4, Day 24” will be \(becoming)."),
                           outcome.detail)
             if publishing {
                 // The date is a clause on the page's OWN line, not a second
                 // list a teacher has to match up by name.
                 XCTAssertTrue(
                     outcome.detail.contains(
-                        "“Bananas” will become visible, with the same date as “Unit 4, Day 24”."
+                        "“Bananas” will be published, with the same date as “Unit 4, Day 24”."
                     ),
                     outcome.detail
                 )
@@ -3101,7 +3101,7 @@ final class AssistToolRunnerTests: XCTestCase {
                 XCTAssertFalse(outcome.detail.contains("2026-09-08"),
                                "A raw date is still being shown: \(outcome.detail)")
             } else {
-                XCTAssertTrue(outcome.detail.contains("“Bananas” will become hidden."),
+                XCTAssertTrue(outcome.detail.contains("“Bananas” will be hidden."),
                               outcome.detail)
             }
 

@@ -414,7 +414,7 @@ nonisolated enum UndoMenuTitles {
         UndoMenuTitles.Entry(actionKey: "writeHowITeach", name: "How I Teach Page"),
         UndoMenuTitles.Entry(actionKey: "startHowITeachPage", name: "How I Teach Page"),
         UndoMenuTitles.Entry(actionKey: "showTodaysClassOnTheFrontPage", name: "Show Today's Class"),
-        UndoMenuTitles.Entry(actionKey: "notTodayOnTheFrontPage", name: "Hide Today's Class"),
+        UndoMenuTitles.Entry(actionKey: "notTodayOnTheFrontPage", name: "Keep Front Page"),
         UndoMenuTitles.Entry(actionKey: "answerTheLinksChecklist", name: "Publish Pages That Links Lead To"),
         UndoMenuTitles.Entry(actionKey: LinksChecklistAnswered.dismissActionKey, name: "Dismiss"),
         UndoMenuTitles.Entry(actionKey: "keepClassesDatedLater", name: "Keep Later Classes"),

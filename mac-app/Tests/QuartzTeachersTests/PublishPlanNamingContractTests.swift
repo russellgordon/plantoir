@@ -106,7 +106,7 @@ final class PublishPlanNamingContractTests: XCTestCase {
                 XCTAssertEqual(outcome.detail, wanted.joined(separator: "\n"), name)
             } else {
                 for shown in try XCTUnwrap(expect["planNames"] as? [String], name) {
-                    XCTAssertTrue(outcome.detail.contains(shown + " will become visible"), "\(name): \(outcome.detail)")
+                    XCTAssertTrue(outcome.detail.contains(shown + " will be published"), "\(name): \(outcome.detail)")
                 }
             }
             ran += 1
@@ -136,7 +136,7 @@ final class PublishPlanNamingContractTests: XCTestCase {
         XCTAssertEqual(offered.count, 2, asked.detail)
         for name in offered {
             let planned: AssistToolOutcome = await AssistFixture.run("plan_publish_pages", with: ["pages": name], on: made.runner)
-            XCTAssertTrue(planned.detail.contains("will become visible"), "\(name): \(planned.detail)")
+            XCTAssertTrue(planned.detail.contains("will be published"), "\(name): \(planned.detail)")
             XCTAssertFalse(planned.detail.contains("More than one page"), "\(name): \(planned.detail)")
         }
     }

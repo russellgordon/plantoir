@@ -672,7 +672,7 @@ public sealed class AssistAgent
         "  • Publish Unit 2, Day 3, and everything it links to\n" +
         "  • Publish tomorrow's class\n\n" +
         "**Taking something back down**\n" +
-        "  • Unpublish Unit 2, Day 3\n" +
+        "  • Hide Unit 2, Day 3\n" +
         "  • I published Unit 4, Day 1 by mistake — unpublish it\n\n" +
         "**Looking before you leap**\n" +
         "  • What would publishing Unit 3, Day 1 change?\n" +

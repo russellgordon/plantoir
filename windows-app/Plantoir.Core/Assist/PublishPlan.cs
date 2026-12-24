@@ -12,7 +12,7 @@ namespace Plantoir.Core.Assist;
 ///
 /// PLAIN TEXT. No markdown, no boldface, no machinery (no arrows, no frontmatter keys,
 /// no file paths). Each changing page is described as a human sentence:
-/// "“Unit 4, Day 24” will become hidden."
+/// "“Unit 4, Day 24” will be hidden."
 ///
 /// Matches macOS AssistPublishPlan.swift.
 /// </summary>
@@ -249,7 +249,7 @@ public sealed class PublishPlan
         if (AlreadyRight.Count > 0)
         {
             string word = AlreadyRight.Count == 1 ? "page is" : "pages are";
-            lines.Add($"{AlreadyRight.Count} {word} already {(Publishes ? "visible" : "hidden")}.");
+            lines.Add($"{AlreadyRight.Count} {word} already {(Publishes ? "published" : "hidden")}.");
         }
 
         if (CannotBeAddedToSentence is { } declined)
@@ -262,7 +262,7 @@ public sealed class PublishPlan
         {
             lines.Add("");
             string word = Kept.Count == 1 ? "page stays" : "pages stay";
-            lines.Add($"{Kept.Count} linked {word} visible:");
+            lines.Add($"{Kept.Count} linked {word} published:");
             int listed = 0;
             foreach (var staying in Kept)
             {

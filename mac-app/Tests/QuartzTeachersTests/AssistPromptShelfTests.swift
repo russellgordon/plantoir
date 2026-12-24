@@ -105,7 +105,7 @@ final class AssistPromptShelfTests: XCTestCase {
         // in answer to a teacher who asked for half six tomorrow — and is now
         // a parsed family in `AssistCardCommand` (issue #168).
         //
-        // "Unpublish Unit 2, Day 3" left it the same day, for the opposite
+        // "Hide Unit 2, Day 3" (then "Unpublish…") left it the same day, for the opposite
         // reason: the model routes THAT sentence perfectly, and could not
         // route "hide unit 4, day 21" at all — five phrasings out of five, no
         // tool chosen, the teacher's own sentence handed back as text (issue
@@ -158,7 +158,7 @@ final class AssistPromptShelfTests: XCTestCase {
         }
         let all: String = everything.joined(separator: "\n").lowercased()
 
-        for expected in ["publish", "unpublish", "undo", "preview", "deploy",
+        for expected in ["publish", "hide", "undo", "preview", "deploy",
                          "class page", "new unit", "dates"] {
             XCTAssertTrue(all.contains(expected), "Nothing on the shelf covers “\(expected)”")
         }
@@ -168,7 +168,7 @@ final class AssistPromptShelfTests: XCTestCase {
     /// rather than read out of the view, which would make the test agree with
     /// whatever the view said.
     private static let groupTitles: [String] = [
-        "Making pages visible",
+        "Publishing pages",
         "Taking it back",
         "Checking",
         "Planning classes",

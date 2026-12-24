@@ -1588,7 +1588,7 @@ public static class ActivityTrail
         string kept = keptCount == 1 ? ", 1 file kept beside its page"
             : keptCount > 1 ? $", {keptCount.ToString(System.Globalization.CultureInfo.InvariantCulture)} files kept beside their pages"
             : "";
-        return $"stopped part way getting ready for the start of the year {where} — some pages went into draft{kept}; offered the backup {backupFileName}";
+        return $"stopped part way getting ready for the start of the year {where} — some pages were hidden{kept}; offered the backup {backupFileName}";
     }
 
     /// <summary>The words for <c>section restore stopped part way</c>: the mac's <c>sectionRestoreStoppedPartWayLine</c> word for word.</summary>

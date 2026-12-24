@@ -95,7 +95,7 @@ final class RollOverLastStepTests: XCTestCase {
             ["Course Outline", "no date", "2026-09-08", "Key Links points at it"],
             ["Unit 1, Day 2", "2025-09-05", "2026-09-09", ""],
             ["Variables", "2025-09-05", "2026-09-09", "with “Unit 1, Day 2”"],
-            ["Unit 1, Day 4", "2025-09-09", "2026-09-10", "becomes a draft because it has no class date"],
+            ["Unit 1, Day 4", "2025-09-09", "2026-09-10", "is hidden from students because it has no class date"],
         ])
         XCTAssertEqual(table.sentences.count, 3)
         XCTAssertEqual(table.sentences.last, "6 pages would move.")
@@ -104,7 +104,7 @@ final class RollOverLastStepTests: XCTestCase {
 
         let club: ReDateTable = try XCTUnwrap(made.tabulated(noun: .meeting))
         XCTAssertEqual(club.rows[1].why, "the first meeting day")
-        XCTAssertEqual(club.rows[5].why, "becomes a draft because it has no meeting date")
+        XCTAssertEqual(club.rows[5].why, "is hidden from students because it has no meeting date")
         XCTAssertNil(try plan([]).tabulated(noun: .class))
     }
 

@@ -384,7 +384,7 @@ public class PlanTableTests
     {
         Assert.Equal(new[] { 2, 0, 1 }, Order(Column.Folder, true));
         Assert.Equal(new[] { 0, 1, 2 }, Order(Column.Folder, false));
-        // "already visible" before "will become visible", derived rather than typed.
+        // "already published" before "will be published", derived rather than typed.
         bool alreadyFirst = string.Compare(AssistWording.MenuPlanAlreadyVisible, AssistWording.PlanWillBecomeVisible,
                                            StringComparison.CurrentCultureIgnoreCase) < 0;
         Assert.Equal(alreadyFirst ? new[] { 2, 0, 1 } : new[] { 0, 1, 2 }, Order(Column.Change, true));

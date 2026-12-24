@@ -678,7 +678,7 @@ public class AssistAgentTests
         {
             "Publish Unit 2, Day 3, and everything it links to",
             "Publish tomorrow's class",
-            "Unpublish Unit 2, Day 3",
+            "Hide Unit 2, Day 3",
             "I published Unit 4, Day 1 by mistake — unpublish it",
             "What would publishing Unit 3, Day 1 change?",
             "What would students see in this section right now?",
