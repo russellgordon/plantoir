@@ -47807,8 +47807,9 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. A vimeo.com address that is not one video (a showcase, a profile) stays the picture it always was, and the build prints notes.notAVideo. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
+      "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -47836,7 +47837,10 @@
       "vimeo": "Vimeo video"
     },
     "notes": {
-      "notAVideo": "{page}: line {line}: {address} is not the address of one Vimeo video, so the page shows it as a broken picture. Use the address the video's Share button gives.",
+      "notAVideo": {
+        "youtube": "{page}: line {line}: {address} is not the address of one YouTube video, so the page shows it as a broken picture. Use the address the video’s Share button gives.",
+        "vimeo": "{page}: line {line}: {address} is not the address of one Vimeo video, so the page shows it as a broken picture. Use the address the video’s Share button gives."
+      },
       "where": "Printed after `plantoir: note: ` on the build's console by the site's transformer. It is not a folder problem on the Problems tab: no Python reads video addresses (#692 plan review S4, accepted)."
     },
     "cases": [
@@ -47966,7 +47970,7 @@
         "page": "![](https://vimeo.com/showcase/1234567)",
         "expect": {
           "picture": true,
-          "note": true
+          "note": "vimeo"
         }
       },
       {
@@ -47974,7 +47978,7 @@
         "page": "![](https://vimeo.com/staff)",
         "expect": {
           "picture": true,
-          "note": true
+          "note": "vimeo"
         }
       },
       {
@@ -48055,11 +48059,11 @@
         }
       },
       {
-        "name": "a YouTube address whose id is not 11 characters stays a picture, as Quartz left it",
+        "name": "a mistyped YouTube address (its id is not 11 characters) stays a picture, with a note (#940)",
         "page": "![](https://www.youtube.com/watch?v=short)",
         "expect": {
           "picture": true,
-          "note": false
+          "note": "youtube"
         }
       },
       {
@@ -48215,9 +48219,115 @@
           "picture": true,
           "note": false
         }
+      },
+      {
+        "name": "a YouTube channel stays a picture, with a note (#940)",
+        "page": "![](https://www.youtube.com/@khanacademy)",
+        "expect": {
+          "picture": true,
+          "note": "youtube"
+        }
+      },
+      {
+        "name": "a youtu.be address with a character missing stays a picture, with a note (#940)",
+        "page": "![Slope in two minutes](https://youtu.be/WUvTyaaNkz)",
+        "expect": {
+          "picture": true,
+          "note": "youtube"
+        }
+      },
+      {
+        "name": "a video's still picture from YouTube is a picture that shows, so nothing is said",
+        "page": "![](https://img.youtube.com/vi/WUvTyaaNkzM/hqdefault.jpg)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "a number alone in a picture's brackets is its width (#1149)",
+        "page": "![400](Media/cell-diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false,
+          "width": "400",
+          "alt": ""
+        }
+      },
+      {
+        "name": "a video file of the teacher's own is named by the words typed (#940)",
+        "page": "![The finished game](Media/clip.mp4)",
+        "expect": {
+          "video": {
+            "label": "The finished game"
+          }
+        }
+      },
+      {
+        "name": "the width typed after the words is not part of the name",
+        "page": "![The finished game|400](Media/clip.mp4)",
+        "expect": {
+          "video": {
+            "label": "The finished game"
+          }
+        }
+      },
+      {
+        "name": "the same in Obsidian's own form",
+        "page": "![[clip.mp4|The finished game|400]]",
+        "expect": {
+          "video": {
+            "label": "The finished game"
+          }
+        }
+      },
+      {
+        "name": "a video file with no words typed is named by the file's name",
+        "page": "![](Media/finished%20game.mp4)",
+        "expect": {
+          "video": {
+            "label": "finished game.mp4"
+          }
+        }
+      },
+      {
+        "name": "the same in Obsidian's own form, in a folder",
+        "page": "![[Media/finished game.mp4]]",
+        "expect": {
+          "video": {
+            "label": "finished game.mp4"
+          }
+        }
+      },
+      {
+        "name": "a width alone is not words, so the file's name is heard",
+        "page": "![[clip.mp4|400]]",
+        "expect": {
+          "video": {
+            "label": "clip.mp4"
+          }
+        }
+      },
+      {
+        "name": "marks HTML keeps for itself are heard as typed",
+        "page": "![The \"big\" <reveal> & more](Media/clip.mp4)",
+        "expect": {
+          "video": {
+            "label": "The \"big\" <reveal> & more"
+          }
+        }
+      },
+      {
+        "name": "the same marks in Obsidian's own form",
+        "page": "![[clip.mp4|The \"big\" reveal & more]]",
+        "expect": {
+          "video": {
+            "label": "The \"big\" reveal & more"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
@@ -48239,8 +48349,9 @@
     "appliesOn": ["mac", "windows"],
     "note": "A picture on a class page shown smaller than it is opens larger, over the page (#1060). Built once, in support/quartz (pictureEnlarger.inline.ts), so both platforms' sites have it and neither app holds any of it. Which pictures, and why, is in that file and in documentation/06-quartz-customizations.md, section U.",
     "words": {
-      "note": "close is the button in the view. noDescription is heard, never seen: what a screen reader calls a picture whose teacher typed no description. It awaits the teacher's confirmation.",
+      "note": "close is the button in the view. The other two are heard, never seen, for a picture whose teacher typed no description: enlarge is what a screen reader calls it on the page, where it is a button, and noDescription what it calls the open view. A typed description is used instead of both (ruling 209.20, Russell, 2026-12-24).",
       "close": "Close",
+      "enlarge": "Enlarge picture",
       "noDescription": "Picture"
     }
   },
