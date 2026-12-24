@@ -54,7 +54,7 @@ Every printed page carries the school's name, blanks for students to fill in, an
 
 1. In Plantoir's sidebar, select the course. Its settings appear.
 2. Find the part named {{control:printingPart}}.
-3. Type the {{control:printingSchoolName}}, and choose the {{control:printingBlanks}}: Name, Date and Class #.
+3. Type the {{control:printingSchoolName}}, and choose the {{control:printingBlanks}}: Name, Date and Class #. In a club, the last one is Meeting #.
 4. Under {{control:printingSchoolNamePrints}} and {{control:printingCourseCodePrints}}, choose Top left, Bottom left or Not printed.
 
 {{picture:printing-1}}

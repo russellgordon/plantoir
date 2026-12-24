@@ -18,15 +18,15 @@ namespace Plantoir.Core.Models;
 /// </remarks>
 public static class SettingsSavedLine
 {
-    /// <summary>The printing settings as one Save found or left them.</summary>
-    public sealed record PrintingSnapshot(string SchoolName, IReadOnlyList<string> Blanks, string SchoolNameAt, string CourseCodeAt)
+    /// <summary>The printing settings as one Save found or left them, and the course's noun, for the word of the third blank (#1031).</summary>
+    public sealed record PrintingSnapshot(string SchoolName, IReadOnlyList<string> Blanks, string SchoolNameAt, string CourseCodeAt, ClassNoun Noun)
     {
         /// <summary>What a course with no printing settings prints.</summary>
-        public static readonly PrintingSnapshot Defaults = new("", ["name", "date"], "header_left", "footer_left");
+        public static readonly PrintingSnapshot Defaults = new("", ["name", "date"], "header_left", "footer_left", ClassNoun.Class);
 
         public static PrintingSnapshot From(CourseConfiguration configuration) => new(
             configuration.PrintSchoolName.Trim(), configuration.PrintBlanks,
-            configuration.PrintSchoolNameAt, configuration.PrintCourseCodeAt);
+            configuration.PrintSchoolNameAt, configuration.PrintCourseCodeAt, configuration.ClassNoun);
     }
 
     /// <summary>
@@ -45,7 +45,7 @@ public static class SettingsSavedLine
                 : "school name changed");
         }
         if (!earlier.Blanks.SequenceEqual(after.Blanks))
-            parts.Add("blanks " + BlankWords(earlier.Blanks) + " → " + BlankWords(after.Blanks));
+            parts.Add("blanks " + BlankWords(earlier.Blanks, after.Noun) + " → " + BlankWords(after.Blanks, after.Noun));
         if (earlier.SchoolNameAt != after.SchoolNameAt)
             parts.Add("school name " + PlaceWords(earlier.SchoolNameAt) + " → " + PlaceWords(after.SchoolNameAt));
         if (earlier.CourseCodeAt != after.CourseCodeAt)
@@ -68,8 +68,8 @@ public static class SettingsSavedLine
         return line;
     }
 
-    private static string BlankWords(IReadOnlyList<string> blanks) =>
-        blanks.Count == 0 ? "none" : string.Join(", ", blanks.Select(CourseSettingsWording.PrintingBlank));
+    private static string BlankWords(IReadOnlyList<string> blanks, ClassNoun noun) =>
+        blanks.Count == 0 ? "none" : string.Join(", ", blanks.Select(blank => CourseSettingsWording.PrintingBlank(blank, noun)));
 
     private static string PlaceWords(string place) => CourseSettingsWording.PrintingPlace(place).ToLowerInvariant();
 }

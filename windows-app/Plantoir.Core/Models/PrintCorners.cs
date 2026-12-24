@@ -42,7 +42,7 @@ public static class PrintCorners
         string school = PrintedSchoolName(settings);
         string code = DisplayedCode(configuration, folder);
         return Compose(school, configuration.PrintSchoolNameAt, code, configuration.PrintCourseCodeAt,
-            configuration.PrintBlanks, full: true);
+            configuration.PrintBlanks, configuration.ClassNoun, full: true);
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ public static class PrintCorners
     {
         var corners = Compose(configuration.PrintSchoolName.Trim(), configuration.PrintSchoolNameAt,
             (displayedCode ?? "").Trim().ToUpperInvariant(), configuration.PrintCourseCodeAt,
-            configuration.PrintBlanks, full: false);
+            configuration.PrintBlanks, configuration.ClassNoun, full: false);
         string bottomLeft = corners.BottomLeft.Length == 0
             ? CourseSettingsWording.PrintingSampleTitle
             : CourseSettingsWording.PrintingSampleTitle + Joiner + corners.BottomLeft;
@@ -67,7 +67,7 @@ public static class PrintCorners
     }
 
     private static Corners Compose(string school, string schoolAt, string code, string codeAt,
-        IReadOnlyList<string> blanks, bool full)
+        IReadOnlyList<string> blanks, ClassNoun noun, bool full)
     {
         var topLeft = new List<string>();
         var bottomLeft = new List<string>();
@@ -80,7 +80,7 @@ public static class PrintCorners
         Place(school, schoolAt);
         Place(code, codeAt);
         var blankTexts = blanks.Select(blank =>
-            CourseSettingsWording.PrintingBlank(blank) + " " + new string('_', full ? BlankLines[blank] : 6));
+            CourseSettingsWording.PrintingBlank(blank, noun) + " " + new string('_', full ? BlankLines[blank] : 6));
         return new Corners(
             string.Join(Joiner, topLeft),
             string.Join(full ? BlankJoin : "   ", blankTexts),

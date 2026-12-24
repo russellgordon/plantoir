@@ -32,6 +32,7 @@ final class UserFacingLabelWordsTests: XCTestCase {
             ("printingBlankName", CourseSettingsWording.printingBlankName),
             ("printingBlankDate", CourseSettingsWording.printingBlankDate),
             ("printingBlankClassNumber", CourseSettingsWording.printingBlankClassNumber),
+            ("printingBlankClassNumberForAMeeting", CourseSettingsWording.printingBlankClassNumberForAMeeting),
             ("printingSchoolNameGoes", CourseSettingsWording.printingSchoolNameGoes),
             ("printingCourseCodeGoes", CourseSettingsWording.printingCourseCodeGoes),
             ("printingTopLeft", CourseSettingsWording.printingTopLeft),
@@ -52,6 +53,9 @@ final class UserFacingLabelWordsTests: XCTestCase {
         XCTAssertEqual(CourseSettingsWording.printingBlankName, words["blankName"] as? String)
         XCTAssertEqual(CourseSettingsWording.printingBlankDate, words["blankDate"] as? String)
         XCTAssertEqual(CourseSettingsWording.printingBlankClassNumber, words["blankClassNumber"] as? String)
+        XCTAssertEqual(
+            CourseSettingsWording.printingBlankClassNumberForAMeeting, words["blankClassNumberForAMeeting"] as? String
+        )
         XCTAssertEqual(CourseSettingsWording.printedPageLabel, words["pageLabel"] as? String)
     }
 

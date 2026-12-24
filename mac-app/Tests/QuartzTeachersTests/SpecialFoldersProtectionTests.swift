@@ -49,7 +49,8 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         perSectionFiles: [String] = ["index.md"],
         gradedFolders: [String]? = nil,
         includesCoverage: Bool = true,
-        curriculumFolder: String? = nil
+        curriculumFolder: String? = nil,
+        clubsClassFolder: String? = nil
     ) throws -> Course {
         let courseURL: URL = root.appendingPathComponent("courses").appendingPathComponent("ICS3U")
         try FileManager.default.createDirectory(
@@ -70,6 +71,11 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         }
         if let curriculumFolder {
             configuration["curriculum_folder"] = curriculumFolder
+        }
+        if let clubsClassFolder {
+            configuration["class_noun"] = "meeting"
+            configuration["class_page_scheme"] = "numbered"
+            configuration["class_folder"] = clubsClassFolder
         }
         let data: Data = try JSONSerialization.data(withJSONObject: configuration, options: [.prettyPrinted])
         try data.write(to: courseURL.appendingPathComponent("course_config.json"))
@@ -180,7 +186,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         let classProtection: ItemProtection = view.perSectionFolderProtection(for: "All Classes")
         // Russell's decision, 2026-08-24: "All Classes" is never removable,
         // however many other per-section folders there are.
-        XCTAssertEqual(classProtection, .blocked(reason: SpecialNames.classFolderBlocked))
+        XCTAssertEqual(classProtection, .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class)))
 
         let labProtection: ItemProtection = view.perSectionFolderProtection(for: "Labs")
         XCTAssertEqual(labProtection, .ordinary)
@@ -199,7 +205,35 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         )
         let view: CourseSettingsView = CourseSettingsView(course: course)
         XCTAssertEqual(view.perSectionFolderProtection(for: "Class Resources"), .ordinary)
-        XCTAssertEqual(view.perSectionFolderProtection(for: "all classes"), .blocked(reason: SpecialNames.classFolderBlocked))
+        XCTAssertEqual(
+            view.perSectionFolderProtection(for: "all classes"),
+            .blocked(reason: SpecialNames.classFolderBlocked(folder: "all classes", noun: .class))
+        )
+        // The ordinary sentence, letter for letter, whatever case the row is in.
+        XCTAssertEqual(
+            SpecialNames.classFolderBlocked(folder: "all classes", noun: .class),
+            SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class)
+        )
+    }
+
+    /// #1031, ruling 221.13: a club's folder is named as its row names it,
+    /// "All Meetings" or the club's own name for it.
+    /// MUST FAIL with "All Meetings" typed into the sentence.
+    func testAClubsMeetingFolderIsBlockedByItsOwnName() throws {
+        for folder in ["All Meetings", "Practices"] {
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("test-prot-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let course: Course = try makeCourse(
+                in: root, perSectionFolders: [folder, "Labs"], includesCoverage: false, clubsClassFolder: folder
+            )
+            let view: CourseSettingsView = CourseSettingsView(course: course)
+            XCTAssertEqual(
+                view.perSectionFolderProtection(for: folder),
+                .blocked(reason: "“\(folder)” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.")
+            )
+            XCTAssertEqual(view.perSectionFolderProtection(for: "Labs"), .ordinary)
+        }
     }
 
     func testCourseSettingsIndexFileBlocked() throws {

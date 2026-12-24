@@ -127,7 +127,7 @@ final class LinksChecklistTests: XCTestCase {
             "alreadyDatedLike": LinksChecklistWording.alreadyDatedLike(name: "{name}"),
             "keepsItsDate": LinksChecklistWording.keepsItsDate,
             "keepsTheDateItHas": LinksChecklistWording.keepsTheDateItHas,
-            "datedAsTheFirstClass": LinksChecklistWording.datedAsTheFirstClass(name: "{name}"),
+            "datedAsTheFirstClass": LinksChecklistWording.datedAsTheFirstClass(name: "{name}", noun: .class),
             "firstUsedIn": LinksChecklistWording.firstUsedIn(name: "{name}", noun: .class),
             "classRow": LinksChecklistWording.classRow(noun: .class),
             "comesWith": LinksChecklistWording.comesWith(count: "{count}", pages: "{pages}"),

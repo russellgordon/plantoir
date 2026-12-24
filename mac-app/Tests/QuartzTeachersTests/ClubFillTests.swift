@@ -262,9 +262,29 @@ final class ClubFillTests: XCTestCase {
 
         // The protection follows the chosen folder: "All Meetings" is the
         // class folder and cannot be removed.
-        if case .blocked = wizard.wizardPerSectionFolderProtection(for: "All Meetings") {
-        } else {
-            XCTFail("a club's class folder must not be removable")
+        // It says so in the club's words, by the folder's name (#1031).
+        XCTAssertEqual(
+            wizard.wizardPerSectionFolderProtection(for: "All Meetings"),
+            .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Meetings", noun: .meeting))
+        )
+    }
+
+    /// A club whose own folder is named All Classes reads its club's
+    /// sentence, by that name; one whose teacher chose the word class reads
+    /// the ordinary one (#1031, ruling 221.13).
+    func testAClubsFolderNamedAllClassesIsBlockedInTheClubsWords() {
+        for noun in [ClassNoun.meeting, ClassNoun.class] {
+            let wizard: NewCourseWizardView = NewCourseWizardView(
+                courseCode: "CODING",
+                perSectionFolders: ["Resources", "All Classes"],
+                isClubCourse: true,
+                classFolderName: "All Classes",
+                classNoun: noun
+            )
+            XCTAssertEqual(
+                wizard.wizardPerSectionFolderProtection(for: "All Classes"),
+                .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: noun))
+            )
         }
     }
 

@@ -142,6 +142,9 @@ the same file is at `.agents/skills/plantoir-unit-planning/SKILL.md`).
   - `print_blanks` - the blanks a student fills in: any of `name`, `date`,
     `class_number`, always printed in that order. Missing (or `null`) means
     Name and Date only; an empty list means none.
+  - `class_noun` - when it is `meeting` (a club), the `class_number` blank
+    prints as Meeting #, on the website's paper and on yours. In every
+    other course it prints as Class #.
 
   The course code is the folder's code (`course_code` if a reference
   course's folder has a year after it), in capitals. Do not edit
@@ -278,8 +281,8 @@ look the same:
   (section 3). Never fake the room with blank lines, `\vspace` or
   `\\[1em]` typed between prompts, and never a row of underscores. If the
   room makes the sheet a page longer, accept it and tell the teacher it
-  grew. (The Name, Date and Class # blanks in the header are not prompts
-  and keep their own one-line `\fillblank`.)
+  grew. (The Name, Date and Class # blanks in the header, Meeting # in a
+  club, are not prompts and keep their own one-line `\fillblank`.)
 - Tables: full borders, alignment by column, decimals and tables side by
   side are in section 9; the finite-difference scaffold in section 10;
   task cards in section 11.
@@ -328,7 +331,9 @@ blanks, that is:
   read `\schoolname\ $\cdot$ \coursecode`, school first.
 - **Top right**: the blanks `print_blanks` lists, in the order Name, Date,
   Class #, at the widths above. Leave out the `\fillblank` of any it does
-  not list (by default Class # is left out, as in the starters).
+  not list (by default Class # is left out, as in the starters). When
+  `class_noun` is `meeting`, the last one is
+  `\fillblank{Meeting \#}{1.4cm}`, never Class #.
 - **Bottom left**: the handout's title, then whatever is placed at
   `footer_left` - by default the course code of the course it is for
   (`MPM2D`, `ICS3U`, `SCH3U`, ...). With nothing placed there, the title
