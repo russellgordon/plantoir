@@ -15826,7 +15826,7 @@
     "rule": "Quitting asks the teacher to confirm when THIS app is in the middle of publishing, of building a preview, (since #351) of saving a copy of a course, (since #863) of sharing a course's unit plans, or (since #855) of setting up an outside assistant, and never asks when the Mac itself is logging out, restarting or shutting down.",
     "why": "Quitting used to be free, because it could not reach anything: the path that stops a working folder's website builder looked for programs it had never told itself where to find, so on an ordinary teacher's Mac it did nothing at all and there was nothing to interrupt (issue #220, 2026-09-19). Making it work means a quit can now genuinely land on work in flight, and the one case where that hurts is the one the teacher cannot see happening.",
     "whatCountsAsUnderWay": "A publish this app started - in any of its windows, or by its own assistant. Counted from the app's own record of active publishes, which lasts exactly as long as the publish does. And, since issue #232 (2026-09-23), a preview being BUILT - from the moment it is asked for until its page first answers, or the run ends - whether a section window started it or the app's own assistant rebuilt it with no window open. Counted from a second record of the same kind, of preview builds. A publish's own build is NOT counted as a preview build: it is part of the publish, which is already counted. When both are under way each has its own row, the publish first (ruling 207; until then the question named the publish alone). And, since #351 (2026-09-27), a copy of a course being ZIPPED - a backup, or the archive made before a restore or a removal - counted from a third record of the same kind, while the zip runs. A copy that Get Ready for the Start of the Year saves (the sheet's Go or the assistant's run) is NOT asked about: the quit waits for the whole run, the copy included, asking nothing (Russell, 2026-12-12, round 7 Q8). And, since #855 (Russell, 2026-11-13: quitting part way through a set-up asks first), an outside assistant being SET UP (Settings > Other Assistants), counted from the app's own record of set-ups under way and named last, after everything above. A download of the local assistant's model still does not ask.",
-    "whatDoesNotCount": "A preview that is merely OPEN. A preview is known by the port it holds, and that is held for as long as the preview is OPEN - it cannot tell a section still building from one that finished twenty minutes ago and is being read. Asking on every open preview would mean asking almost every quit, which teaches a teacher to dismiss the question unread, and the question exists for work that can still be lost. Previews are not abandoned either: quitting stops this app's own previews deliberately, the way the Stop button does, before anything else is asked to rest. The record of a preview BUILD is a different fact from the port, and it is the one that counts: it ends when the page first answers, so a preview being read is never asked about. It is NOT the preview's address either - the launcher prints the address before it starts building, so the address is known for almost the whole build.",
+    "whatDoesNotCount": "A preview that is merely OPEN. A preview is known by the port it holds, and that is held for as long as the preview is OPEN - it cannot tell a section still building from one that finished twenty minutes ago and is being read. Asking on every open preview would mean asking almost every quit, which teaches a teacher to dismiss the question unread, and the question exists for work that can still be lost. Previews are not abandoned either: quitting stops this app's own previews deliberately, the way the Stop button does, before anything else is asked to rest. The record of a preview BUILD is a different fact from the port, and it is the one that counts: it ends when the page first answers, so a preview being read is never asked about. It is NOT the preview's address either - the launcher prints the address before it starts building, so the address is known for almost the whole build. Nor does a stopped share of unit plans that Plantoir is putting back by itself (whileUnitPlansAreShared.laterTriesRule, ruling 209.11): the teacher did not start it, and the next opening finishes it.",
     "whatIsNeverAskedAbout": "Work belonging to another process - a publish set to happen on its own, an assistant driving the app over a connection, or a teacher's own command line. None of them is visible from here, so none of them is asked about; they are protected instead by the quit path refusing to stop anything while a launcher for that folder is running on the machine.",
     "neverAskWhen": "The quit came from the system rather than from the teacher: log out, restart, shut down, and the 'are you sure?' forms of each. A question raised there blocks the log out until the Mac gives up on the app and names it as the one that would not quit. Everything is left running instead, which is the same answer the quit path reaches on its own when it finds work in flight.",
     "buttons": {
@@ -16192,20 +16192,19 @@
         "stoppingSeveral": "stopping the sharing of the unit plans of {n} courses",
         "listSeparator": ", ",
         "lastSeparator": " and ",
-        "messageOne": "Quitting now could leave it unfinished, with {clauses}.",
-        "messageSeveral": "Quitting now could leave them unfinished, with {clauses}.",
+        "messageOne": "Quitting now could leave it unfinished, with {clause}.",
         "deployClause": "the class website part way updated",
-        "shareClause": "the plans part way shared",
         "passwordClause": "the new password not saved yet",
         "stopClause": "the plans' address still working",
         "deployMessage": "Quitting now could leave it unfinished, with the class website part way updated.",
         "trailLine": "asked whether to quit while still {underWay}, and the teacher {answer}",
         "shareMessage": "If you quit now, the unit plans stay as they were before this share began.",
+        "shareMessagePastTakingBack": "If you quit now, Plantoir finishes sharing them the next time it opens.",
         "severalThingsTitle": "Plantoir is still working.",
         "severalThingsMessage": "If you quit now:",
         "rows": {
           "deploys": {"one": "Deploying {course} Section {section}", "several": "Deploying {n} sections", "ifYouQuit": "The class website could be part way updated"},
-          "shares": {"one": "Sharing the {course} unit plans", "several": "Sharing the unit plans of {n} courses", "ifYouQuit": "They stay as they were before this share began"},
+          "shares": {"one": "Sharing the {course} unit plans", "several": "Sharing the unit plans of {n} courses", "ifYouQuit": "They stay as they were before this share began", "ifYouQuitPastTakingBack": "Plantoir finishes it the next time it opens"},
           "passwordChanges": {"one": "Changing the {course} password", "several": "Changing the password for the unit plans of {n} courses", "ifYouQuit": "The new password may not be saved yet"},
           "stops": {"one": "Stopping the sharing of the {course} unit plans", "several": "Stopping the sharing of the unit plans of {n} courses", "ifYouQuit": "The address may still work"},
           "previews": {"one": "Building the preview of {course} Section {section}", "several": "Building {n} previews", "ifYouQuit": "The preview could be left unfinished"},
@@ -16218,9 +16217,10 @@
         "quitAnyway": "chose to quit anyway"
       },
       "trailEvent": "quit asked about work under way",
-      "howItIsAssembled": "{underWay} is a list of parts, one for each KIND of work under way, in this order: the deploys, the shares, the password changes, the stops, the previews being built, the copies being saved, the set-ups (each kind's One for one thing, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. ONE kind under way: question names it, and the message is messageOne with its clause (deployClause, passwordClause, stopClause; deployMessage is messageOne with deployClause), or shareMessage for shares, or, for the previews, copies and set-ups, the message each has had. TWO OR MORE kinds (Russell, 2026-12-23, ruling 207): severalThingsTitle, severalThingsMessage, and a row for each kind in the same order, whose label is the kind's rows label and whose value is what quitting does to it; several of one kind share a row. A share past its point of no return (unitPlanning.share.stopPutsBack.beforeFile.phases.closing, a few seconds up to about a minute and a half) is not put back by a quit, so while one is under way neither shareMessage nor its row is said: the question names every kind and the message joins a clause per plans run or deploy, shareClause among them, in messageOne when one kind is under way and messageSeveral when there are more. It is past it when the launcher has printed the step tooLateToCancel, or when the year's before file says closing while the run is a putting back or has begun to send: a later try that finishes a share prints its step only seconds after it starts. The trail names every kind under way, whichever form was shown. {course} is a course's code, {section} a section's number, {n} how many, {tool} an assistant's name, {answer} one of answers. The buttons are the question's usual two, in buttons' order, and neither is the default.",
-      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.stopPutsBack, #992, ruling 191): Quit Anyway ends it and puts everything back before the app goes, about ten seconds, without waiting out the minute the address may take (--put-back --cancelled --do-not-wait); what could not be put back then is put back at the next opening. So it stays as it was: shareMessage. Past its point of no return it is left for the next opening to finish: shareClause, for those seconds only. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
-      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). given.sharesPastTakingBack lists the shares under way that are past their point of no return, and given.assistantsBeingSetUp names the assistants being set up; each is absent for none. The previews are sections 1, 2, ... of ENG2D and each copy is of SCH3U. previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, expectRows its rows ([label, value]; absent for none), and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
+      "howItIsAssembled": "{underWay} is a list of parts, one for each KIND of work under way, in this order: the deploys, the shares, the password changes, the stops, the previews being built, the copies being saved, the set-ups (each kind's One for one thing, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. ONE kind under way: question names it, and the message is messageOne with its clause (deployClause, passwordClause, stopClause; deployMessage is messageOne with deployClause), or shareMessage for shares, or, for the previews, copies and set-ups, the message each has had. TWO OR MORE kinds (Russell, 2026-12-23, ruling 207): severalThingsTitle, severalThingsMessage, and a row for each kind in the same order, whose label is the kind's rows label and whose value is what quitting does to it; several of one kind share a row. It is the same question at every moment. A share past its point of no return (unitPlanning.share.stopPutsBack.beforeFile.phases.closing, a few seconds up to about a minute and a half) is not put back by a quit: the next opening finishes it, and shareMessagePastTakingBack takes shareMessage's place (Russell, 2026-12-24, ruling 209.12) and rows.shares.ifYouQuitPastTakingBack takes ifYouQuit's (ruling 211.2). It is past it when the launcher has printed the step tooLateToCancel, or when the year's before file says closing while the run is a putting back or has begun to send. A LATER TRY (stopPutsBack.laterTries), which Plantoir started by itself, is in none of this: laterTriesRule. The trail names every kind under way, whichever form was shown. {course} is a course's code, {section} a section's number, {n} how many, {tool} an assistant's name, {answer} one of answers. The buttons are the question's usual two, in buttons' order, and neither is the default.",
+      "laterTriesRule": "Russell, 2026-12-24, ruling 209.11: \"Do not ask. Plantoir quits, and finishes putting the plans back the next time it opens.\" A later try (unitPlanning.share.stopPutsBack.laterTries) is started by Plantoir and by nobody else, so a quit never asks about it, lists it, waits for it or records it. The year's before file still says sending or closing, so the next opening does it. A putting back that follows the teacher's own Cancel, and one started with Try Again, are the teacher's, and are asked about as the share is.",
+      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.stopPutsBack, #992, ruling 191): Quit Anyway ends it and puts everything back before the app goes, about ten seconds, without waiting out the minute the address may take (--put-back --cancelled --do-not-wait); what could not be put back then is put back at the next opening. So it stays as it was: shareMessage. Past its point of no return it is left for the next opening to finish: shareMessagePastTakingBack. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
+      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). given.sharesPastTakingBack lists the shares under way that are past their point of no return, given.laterTriesUnderWay the courses whose stopped share Plantoir is putting back by itself, which are not in sharesUnderWay, and given.assistantsBeingSetUp names the assistants being set up; each is absent for none. The previews are sections 1, 2, ... of ENG2D and each copy is of SCH3U. previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, expectRows its rows ([label, value]; absent for none), and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
       "rejected": [
         "The deploy's message for a share (the first commit's recording of the mac's old words): it told a teacher the class website was part way updated, which a share never touches.",
         "'anyone with the address could still open the plans' (the first fix round): untrue for protected plans re-shared with their password, for a first share stopped before anything was sent, for a Change Password and for a Stop Sharing (the fix review's MEDIUM).",
@@ -16228,6 +16228,7 @@
         "A remedy inside each clause ('until you share them again or stop sharing them', the second fix round): a message of two or three clauses then misparsed, and the share bar already offers Share Again and Stop Sharing (the second fix review).",
         "'stopping sharing the unit plans of', which reads as two verbs in a row beside 'sharing the unit plans of'.",
         "A fixed sentence for every combination: 14 cases would need 10 sentences, and a fourth kind of run would double them. The parts and clauses are fixed text, and only their joining is a rule.",
+        "Going back to one long title and one long sentence while a share is past its point of no return, and calling the plans 'part way shared' then (until rulings 209.12 and 211.2): it is finished at the next opening, so nothing is left part way.",
         "Joining several things into one long title and one long sentence (until ruling 207): with three things the title ran far over the two lines Alerts advises, and a deploy hid the preview or copy beside it."
       ],
       "cases": [
@@ -16427,7 +16428,7 @@
           "expectMessage": "Quitting now could leave it unfinished, with the new password not saved yet.",
           "expectTrailKept": "asked whether to quit while still changing the password for the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still changing the password for the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "Change Password holds the same lease and sends nothing (changePasswordCases): it is not a share, and the plans are not part way shared."
+          "why": "Change Password holds the same lease and sends nothing (changePasswordCases): it is not a share."
         },
         {
           "name": "a Change Password beside one section's deploy",
@@ -16701,10 +16702,10 @@
           },
           "expectAsk": true,
           "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
+          "expectMessage": "If you quit now, Plantoir finishes sharing them the next time it opens.",
           "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "The next opening finishes it, so 'stay as they were' would not be true in these seconds."
+          "why": "The next opening finishes it, so 'stay as they were' would not be true in these seconds (ruling 209.12)."
         },
         {
           "name": "a share past its point of no return beside a deploy",
@@ -16723,11 +16724,82 @@
             ]
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "Plantoir finishes it the next time it opens"
+            ]
+          ],
           "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "No row can say what happens to it, so the joined form is kept for these seconds."
+          "why": "The same question at every moment, with the row true of these seconds (ruling 211.2)."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself",
+          "given": {
+            "sharesUnderWay": [],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 0,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": false,
+          "why": "The teacher did not start it (ruling 209.11): Plantoir quits at once, and the next opening finishes it."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself beside a deploy",
+          "given": {
+            "sharesUnderWay": [],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 1,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O.",
+          "expectMessage": "Quitting now could leave it unfinished, with the class website part way updated.",
+          "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O, and the teacher chose to quit anyway",
+          "why": "Only the deploy is the teacher's, so it is asked about as if it were alone."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself beside a share of another course",
+          "given": {
+            "sharesUnderWay": [
+              "SNC2D"
+            ],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 0,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "ICS3U"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
+          "expectMessage": "If you quit now, the unit plans stay as they were before this share began.",
+          "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "why": "One share, not two: the other was not started by the teacher."
         }
       ]
     },
@@ -45433,10 +45505,10 @@
           "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password]",
           "putBack": "exit 0: as before, and seen to be",
           "nothingToPutBack": "exit 0: nothing had been sent, or nothing was left to do",
-          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow"
+          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow. On Windows, when what is in the way is a program of the run that Windows could not end, windowsWording.stillInUse says so instead"
         },
         "otherPlanWork": {
-          "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. The question is stopQuestions.questions.share's, its sentence included; the sheet says words.puttingBack with Cancel grey, and closes by itself.",
+          "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. Nothing is asked first (stopQuestions.planWork, ruling 209.13): the sheet says words.puttingBack with Cancel grey, and closes by itself.",
           "stopSharing": "Nothing is written until every copy's address is known and Cloudflare is about to be told to delete the project. Then the before file says `stopping` with the marker's exact text, steps.tooLateToCancel is printed, the marker says stopping and the delete goes. What Cloudflare has deleted cannot be put back, so from that step Cancel is grey and the stop is finished; one that a Cancel met just then is finished by --put-back, which deletes the saved password as a Stop Sharing does. A delete Cloudflare refuses puts the marker back.",
           "changePassword": "The launcher asks for the new username and password and keeps them in memory. share_plan.py --new-password-waiting writes the before file (`asking`, with the marker's exact text) and the marker; then the launcher saves the password; then it removes the before file and passes on markers.passwordSaved. Before the password is saved, a Cancel puts the marker back; after it, the change is made, and the dialog follows. When the password cannot be saved, share_plan.py --new-password-not-saved puts the marker back.",
           "keptRecord": "A record an earlier share left waits as plans-<year>.before-kept, byte for byte, while a Stop Sharing or a Change Password has one of its own in its place, and is put back with it. A Stop Sharing that deletes the project removes it: there is no share left to put back.",
@@ -45497,9 +45569,13 @@
           "duringTheProof"
         ],
         "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes.",
+        "windowsWording": {
+          "note": "Windows only (Russell, 2026-12-24, ruling 209.24I). When the run was stopped and a program of its own would not end, or Windows would not say that it had, nothing is put back beside it, and Cloudflare is not the cause. In the dialog stillInUse then takes the place of both words.notPutBackAdvice and words.notPutBackKeepsTrying, which it says itself. The share bar is as it was. The mac runs a share in its own website builder and never meets this.",
+          "stillInUse": "Something on this PC is still using them. Restart the PC, then open Plantoir. It tries again by itself."
+        },
         "laterTries": {
           "everyMinutes": 3,
-          "rule": "While Plantoir is open it goes through every course and school year of a working folder as the folder opens, and again everyMinutes minutes after each round ends (rulings 191 and 197: the same rounds as lookAgain, which each follows), and runs --put-back, with --cancelled when the file says so, for each that is due. No sheet opens and nothing is announced: the Planning tab reads its files again. The course is held while one runs, and the tab's buttons are grey. None starts while a share or deploy of the course runs, in this Plantoir or another program, nor once a quit is going ahead; never two rounds at once; and lookAgain does not look at a year still due. A sheet still open on a share that could not be put back reads the file again when a try ends, and closes by itself once nothing is left to put back; its Try Again is grey while a try has the course. A try whose last one for the same year failed is on the activity trail, and has a run record, only if it succeeds.",
+          "rule": "While Plantoir is open it goes through every course and school year of a working folder as the folder opens, and again everyMinutes minutes after each round ends (rulings 191 and 197: the same rounds as lookAgain, which each follows), and runs --put-back, with --cancelled when the file says so, for each that is due. No sheet opens and nothing is announced: the Planning tab reads its files again. The course is held while one runs, and the tab's buttons are grey. None starts while a share or deploy of the course runs, in this Plantoir or another program, nor once a quit is going ahead, and a quit neither asks about one nor waits for it (quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.laterTriesRule); never two rounds at once; and lookAgain does not look at a year still due. A sheet still open on a share that could not be put back reads the file again when a try ends, and closes by itself once nothing is left to put back; its Try Again is grey while a try has the course. A try whose last one for the same year failed is on the activity trail, and has a run record, only if it succeeds.",
           "cases": [
             {"phase": "asking", "lookOnceMore": false, "atTheOpening": false, "later": false},
             {"phase": "sending", "lookOnceMore": false, "atTheOpening": true, "later": true},
@@ -59698,7 +59774,7 @@
   },
   "stopQuestions": {
     "note": "#988 (mac, landed in dev at 2125f5f5e) and #1009 (Windows): the two questions asked before a running task is stopped, their Don't ask again boxes, the two settings that turn them back on, and what each answer remembers. Every sentence is copied from the mac's DeployStopWording, ShareStopWording and StopQuestionSettingsWording (Russell's rulings on #988, 2026-11-19); this block was added from Windows with #1009 so both apps read one copy. Both apps run it: each pins its own words to `questions`, `wording` and `trail` and plays every one of `cases` and of `aStoppedDeploy.cases` (Windows: `Plantoir.Tests/StopQuestionsContractTests.cs`; the mac: `QuartzTeachersTests/StopQuestionsContractTests.swift`).",
-    "rule": "A running preview stops at once, with no question. Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
+    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
     "questions": {
       "deploy": {
         "title": "Stop the deploy?",
@@ -59710,7 +59786,7 @@
       "share": {
         "title": "Stop this share?",
         "message": "The unit plans stay as they were before this share began.",
-        "messageWhy": "True of a share, and of a Stop Sharing or a Change Password, because each is put back as it was (unitPlanning.share.stopPutsBack, #992 and #1153, rulings 191 and 205). The question closes, and Cancel is grey, once the work can no longer be stopped (steps.tooLateToCancel).",
+        "messageWhy": "A cancelled share is put back as it was (unitPlanning.share.stopPutsBack, #992, ruling 191). The question closes, and Cancel is grey, once the share can no longer be stopped (steps.tooLateToCancel).",
         "stopButton": "Stop Share",
         "cancelButton": "Cancel",
         "settingLabel": "Ask before stopping a share of unit plans"
@@ -60109,6 +60185,39 @@
         "trail": []
       }
     ],
+    "planWork": {
+      "rule": "Which question Cancel asks first in the sheet of the unit plans' launcher, by the choice that started it (unitPlanning.share). Only a share asks (questions.share). A Stop Sharing and a Change Password ask nothing (Russell, 2026-12-24, ruling 209.13: \"No question for these two. Cancel puts everything back at once.\"), whatever the share's setting says: the sheet says unitPlanning.share.words.puttingBack with Cancel grey, and closes by itself (unitPlanning.share.stopPutsBack.otherPlanWork). The question follows the work the sheet shows now: Share Again, chosen after a Change Password in the same sheet, is a share and asks.",
+      "cases": [
+        {
+          "choice": "shareOpen",
+          "question": "share"
+        },
+        {
+          "choice": "shareProtected",
+          "question": "share"
+        },
+        {
+          "choice": "shareAgain",
+          "question": "share"
+        },
+        {
+          "choice": "addPassword",
+          "question": "share"
+        },
+        {
+          "choice": "removePassword",
+          "question": "share"
+        },
+        {
+          "choice": "stop",
+          "question": null
+        },
+        {
+          "choice": "changePassword",
+          "question": null
+        }
+      ]
+    },
     "howToRunACase": "Start with the two settings as settingsBefore and a model of the question being asked for `question` (null: a preview). Play each step in order: pressCancel (the task's Cancel, by click, by the accessibility interface or by its key; taskRunning says whether the task can still be stopped), tickDontAskAgain (tick the open question's box), chooseStop (the question's stopButton), chooseCancel (its cancelButton), taskEnded (the task ends while the question is open), settingsTurnOn / settingsTurnOff (the question's row in Settings ▸ Deploying ▸ Stopping). After each step, stopsAfterStep says whether that step stops the task now, and asksAfterStep whether the question is open. At the end the two settings are settingsAfter, and the trail lines written are exactly `trail`, in order.",
     "aStoppedDeploy": {
       "rule": "What a deploy that was stopped ends as, once Stop Deploy (or Cancel and its key with the question off) has stopped it (#1009's third review). A destination the stop kept the run from reaching did not get the site, so it is counted as not deployed, exactly as the destination the stop landed in is: a stopped run is never every destination deployed, writes no published stamp (the section keeps its “— Edited”), and the assistant is told the sentence for the destinations that did not get the site. A stop that lands once the last destination has finished stops nothing: there is no destination left to keep from the site, and the run ends as every destination deployed. The sentence is the one each app already says when a stop lands inside a destination: on the mac a stop between two destinations cannot land (its Cancel is not shown there), so the case that decided it is the stop during the second of two, where the mac says deployPartiallySucceeded naming the second. One sentence the mac says did change with this rule: stopped during the second of three, its deployPartiallySucceeded named only the second as not deployed, and now names the second and the third, since the third never got the site either (#1009's fourth review).",
@@ -60181,8 +60290,7 @@
       ]
     },
     "knownLimits": [
-      "The keys are not carried here: which key presses Cancel, and when a focused text box keeps the key, are each app's mechanics (the mac: Escape and Command-Period through TaskCancelButton; Windows: Escape through a KeyboardAccelerator on the visible Cancel). Both apps rule that while an editable text box has the focus, the key belongs to the box, and a click or an accessibility press on Cancel still stops the task.",
-      "Windows has no share of unit plans yet (#824), so no panel there asks questions.share. Its setting is kept, and File ▸ Settings ▸ Deploying ▸ Stopping shows its row beside the deploy's, as the mac's Settings does, so the answer is in place when the share comes."
+      "The keys are not carried here: which key presses Cancel, and when a focused text box keeps the key, are each app's mechanics (the mac: Escape and Command-Period through TaskCancelButton; Windows: Escape through a KeyboardAccelerator on the visible Cancel). Both apps rule that while an editable text box has the focus, the key belongs to the box, and a click or an accessibility press on Cancel still stops the task."
     ]
   }
 }
