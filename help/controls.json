@@ -2136,6 +2136,13 @@
    },
    "windows": null
   },
+  "restoreNotTidiedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "wording": "RestoreWholeCourseWording.tryAgainButton"
+   },
+   "windows": null
+  },
   "sidebarRestoreQuestionRestoreButton": {
    "label": "Restore",
    "mac": {
