@@ -43,7 +43,7 @@ extension SectionDetailView {
                 identifier: "customAddressNotValidNotice",
                 buttonIdentifier: "customAddressOpenCourseSettings"
             ) {
-                workspace.selection = SidebarSelection.course(course.code)
+                workspace.openCourseSettings(courseCode: course.code, section: sectionNumber)
             }
         }
     }

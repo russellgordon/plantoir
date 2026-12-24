@@ -86,6 +86,11 @@ struct ChosenSectionSettingsView: View {
             .onChange(of: configuration.sectionNumbers, initial: true) { (_: [Int], sectionNumbers: [Int]) in
                 session.settleChosenSection(among: sectionNumbers)
             }
+            .onChange(of: sectionsShown, initial: true) { (_: [Int], shown: [Int]) in
+                for sectionNumber in shown {
+                    session.sectionIsShown(sectionNumber, of: configuration)
+                }
+            }
         }
     }
 }

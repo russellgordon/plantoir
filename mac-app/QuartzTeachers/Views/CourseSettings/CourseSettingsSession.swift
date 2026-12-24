@@ -24,7 +24,8 @@ import Observation
 /// - `chosenSection`: the section whose settings are shown (#986), so a look
 ///   at the plan and back keeps it.
 /// - `showsAdvancedSectionSettings`: whether that group's Advanced part is
-///   open, so choosing another section does not close it.
+///   open, so choosing another section does not close it. It opens by itself
+///   for a section with a custom domain that cannot be an address (209.4).
 ///
 /// It starts afresh for each course: the page is rebuilt per course
 /// (`.id(code)` in `MainWindowView`), and so is this.
@@ -62,6 +63,11 @@ final class CourseSettingsSession {
     var chosenSection: Int? = nil
 
     var showsAdvancedSectionSettings: Bool = false
+
+    /// The section Advanced was last opened for, or found not to need it:
+    /// asked once for each time a section is chosen, so one the teacher
+    /// closed stays closed when the form is drawn again.
+    @ObservationIgnored private var sectionAskedAboutAdvanced: Int? = nil
 
     // MARK: - Functions
 
@@ -132,6 +138,19 @@ final class CourseSettingsSession {
         let settled: Int? = sectionToShow(among: sectionNumbers)
         if chosenSection != settled {
             chosenSection = settled
+        }
+    }
+
+    /// A section is shown: Advanced opens by itself when it holds a custom
+    /// domain that cannot be an address, so its mark is seen (ruling 209.4;
+    /// `savingSettings.customDomainAtTheEndOfAnEdit.advancedOpens`).
+    func sectionIsShown(_ sectionNumber: Int, of configuration: CourseConfiguration) {
+        if sectionAskedAboutAdvanced == sectionNumber {
+            return
+        }
+        sectionAskedAboutAdvanced = sectionNumber
+        if configuration.hasACustomDomainThatCannotBeAnAddress(forSection: sectionNumber) {
+            showsAdvancedSectionSettings = true
         }
     }
 

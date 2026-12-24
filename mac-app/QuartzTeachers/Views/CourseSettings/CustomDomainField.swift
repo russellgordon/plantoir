@@ -43,6 +43,14 @@ struct CustomDomainEntry {
         isRefused = CourseConfiguration.customDomainIsMarked(typed: text, editHasEnded: wasMarked)
     }
 
+    /// The setting was emptied under what was typed, as when the teacher goes
+    /// to another app: what it held before is no longer what is left as found.
+    mutating func settingChanged(to setting: String) {
+        if typed != nil && setting.isEmpty {
+            settingBefore = ""
+        }
+    }
+
     /// Return, or the box left. A value left as it was found has not been
     /// changed: the box shows the setting again.
     mutating func editEnded() {
@@ -114,6 +122,9 @@ struct CustomDomainField: View {
             if hadIt && !hasItNow {
                 entry.editEnded()
             }
+        }
+        .onChange(of: domain) { (_: String, setting: String) in
+            entry.settingChanged(to: setting)
         }
         .onChange(of: settingsFile) {
             entry = CustomDomainEntry()

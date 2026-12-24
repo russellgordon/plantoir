@@ -5288,7 +5288,11 @@ the file at once:
   versions saved one with only a warning)
   (`savingSettings.customDomainAtTheEndOfAnEdit`). One that was already wrong
   in the file is marked from the start, and nothing is written for it (ruling
-  209.4; `CustomDomainEntry`). The rules are in
+  209.4; `CustomDomainEntry`). So that it is seen, Advanced opens by itself for
+  such a section, once for each time the section is chosen
+  (`CourseSettingsSession.sectionIsShown`; `advancedOpens`), and the custom
+  domain banner's button chooses its own section
+  (`WorkspaceModel.openCourseSettings`). The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 
 **Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
@@ -15055,7 +15059,8 @@ into the kill harness). The order is `contracts/course-management.json` →
 2. The free space is checked BEFORE the archive (M2): the course's own bytes
    (for the archive) plus the zip's uncompressed total (`unzip -Zt`, read
    from the central directory, `real 0.00` for 100 MB) against
-   `volumeAvailableCapacityForImportantUsage`. Short, it says
+   what the disk has (`ReferenceZipSource.freeBytes`; an exFAT drive answers 0
+   for important work, so its plain room is taken). Short, it says
    `notEnoughSpace` and nothing is archived.
 3. The archive, as before (the moment it began is kept for step 7); the
    refusals again.

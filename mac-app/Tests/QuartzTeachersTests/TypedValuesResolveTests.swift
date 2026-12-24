@@ -415,6 +415,129 @@ final class TypedValuesResolveTests: XCTestCase {
         XCTAssertTrue(box.isMarked(setting: ""))
     }
 
+    /// When Advanced opens by itself for a stored domain that cannot be an
+    /// address, and that one the teacher closed is not opened again.
+    func testWhenAdvancedOpensByItself() throws {
+        let rule: [String: Any] = try XCTUnwrap(try domainRule()["advancedOpens"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for one in cases {
+            startAfresh()
+            let name: String = try XCTUnwrap(one["name"] as? String)
+            var sections: [String: Any] = [:]
+            for (section, domain) in try XCTUnwrap(one["domains"] as? [String: String]) {
+                sections["section" + section] = ["netlify": domain]
+            }
+            let course: Course = try makeCourse(with: ["deploy_target": "netlify", "custom_domains": ["sections": sections]])
+            for step in try XCTUnwrap(one["steps"] as? [[String: Any]]) {
+                if let section = step["shows"] as? Int {
+                    session.sectionIsShown(section, of: course.configuration)
+                } else {
+                    session.showsAdvancedSectionSettings = false
+                }
+                XCTAssertEqual(session.showsAdvancedSectionSettings, try XCTUnwrap(step["open"] as? Bool), "\(name): \(step)")
+            }
+        }
+    }
+
+    /// Ruling 209.4: Course Settings opened from the sidebar shows the mark
+    /// with nothing opened by the teacher, and Advanced closed stays closed
+    /// when the form is drawn again.
+    func testTheMarkIsSeenAsCourseSettingsOpens() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u"]]], "course_name": "Robotics",
+        ])
+        for isClosedByTheTeacher in [false, true] {
+            let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+            defer {
+                window.orderOut(nil)
+                window.close()
+            }
+            if isClosedByTheTeacher {
+                try await wait("the form is drawn", until: { return textField(holding: "Robotics", in: window) != nil })
+                XCTAssertFalse(session.showsAdvancedSectionSettings, "opened again over the teacher")
+                XCTAssertFalse(isMarked(in: window))
+            } else {
+                try await wait("the box is there", until: { return textField(holding: "ics3u", in: window) != nil })
+                try await wait("it is marked", until: { return isMarked(in: window) })
+                session.showsAdvancedSectionSettings = false
+                try await wait("Advanced closes", until: { return textField(holding: "ics3u", in: window) == nil })
+            }
+        }
+    }
+
+    /// Ruling 209.4: the banner's button opens Course Settings on its own
+    /// section, with the mark there. Going to the course later by the sidebar
+    /// is not sent to that section again.
+    func testTheBannersButtonOpensTheSectionItIsAbout() async throws {
+        _ = try makeCourse(with: [
+            "course_name": "Robotics", "deploy_target": "netlify", "section_numbers": [1, 2],
+            "custom_domains": ["sections": ["section2": ["netlify": "my-site"]]],
+        ])
+        try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.workspaceURL = root
+        model.reloadCourses()
+        let course: Course = try XCTUnwrap(model.courses.first)
+        XCTAssertEqual(course.configuration.sectionNumbers, [1, 2], "the premise")
+
+        model.openCourseSettings(courseCode: course.code, section: 2)
+        XCTAssertEqual(model.selection, SidebarSelection.course(course.code))
+        let window: NSWindow = window(showing: CourseDetailView(course: course).environment(model))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("section 2's box is there", until: { return textField(holding: "my-site", in: window) != nil })
+        try await wait("it is marked", until: { return isMarked(in: window) })
+        XCTAssertNil(model.takeTheSectionToOpenOn(courseCode: course.code), "kept for the next time")
+
+        let banner: String = try String(
+            contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(banner.contains("workspace.openCourseSettings(courseCode: course.code, section: sectionNumber)"))
+    }
+
+    /// A found one changed, then another app chosen: the setting is emptied
+    /// with the keyboard still in the box. The first words typed again stay.
+    func testAFoundDomainEmptiedByLeavingPlantoirStaysWhenTypedAgain() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u"]]],
+        ])
+        let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try await type(
+            "my site", over: "ics3u", key: "custom_domains", in: window, autosave: session.autosave(for: course)
+        )
+        try await wait("the form has it", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "my site"
+        })
+        AppDelegate().applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification))
+        try await wait("the setting is emptied", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify").isEmpty
+        })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        editor.selectAll(nil)
+        editor.insertText("ics3u", replacementRange: editor.selectedRange())
+        try await wait("the form has the first words", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u"
+        })
+        window.makeFirstResponder(nil)
+        try await wait("the setting is empty again", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify").isEmpty
+        })
+        try await wait("the box is marked", until: { return isMarked(in: window) })
+        XCTAssertNotNil(textField(holding: "ics3u", in: window), "what was typed is gone")
+    }
+
     /// Ruling 209.24D: a domain left half typed goes when Advanced is
     /// closed, whether its edit had ended or not, with nothing written;
     /// opened again, the box shows the setting.

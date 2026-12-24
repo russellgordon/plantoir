@@ -1436,6 +1436,18 @@ class CourseConfiguration {
         return !domain.contains(" ") && domain.contains(".")
     }
 
+    /// Whether a custom domain this section has for a website the course
+    /// deploys to cannot be an address (ruling 209.4).
+    func hasACustomDomainThatCannotBeAnAddress(forSection sectionNumber: Int) -> Bool {
+        for destination in allDeployDestinations where destination.type != "local_folder" {
+            let domain: String = customDomain(forSection: sectionNumber, destinationType: destination.type)
+            if CourseConfiguration.customDomainIsMarked(typed: domain, editHasEnded: true) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Whether the custom domain box is marked with this in it: once the edit
     /// has ended, whatever cannot be an address; while typing, only a space,
     /// which no address has (`customDomainAtTheEndOfAnEdit.markedCases`).

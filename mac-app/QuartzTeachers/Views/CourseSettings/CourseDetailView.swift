@@ -124,6 +124,11 @@ struct CourseDetailView: View {
                 .accessibilityIdentifier("openCourseInObsidianButton")
             }
         }
+        .onAppear {
+            if let section = workspace.takeTheSectionToOpenOn(courseCode: course.code) {
+                settingsSession.chosenSection = section
+            }
+        }
         .onChange(of: showsTheTabs) { (_: Bool, nowShown: Bool) in
             if !nowShown {
                 CourseDetailTabs.choose(.settings, current: &selectedTab, undoManager: undoManager)
