@@ -469,6 +469,28 @@ nonisolated enum OneSectionRestoreWording {
              + "They are kept in \u{201C}\(keptName)\u{201D} beside your backups."
     }
 
+    /// The title of the alert after a section came back from Archived over one
+    /// that held a folder Archived leaves out (#1162, ruling 217.2).
+    static func fromArchivedTitle(section: Int, course: String) -> String {
+        return "Section \(section) of \(course) is back."
+    }
+
+    /// That alert's message, its values as `leftOutKept`'s, whose words are a
+    /// restore from a backup's. Nil when there was no such folder: nothing is
+    /// shown then.
+    static func fromArchivedLeftOutKept(section: Int, inside: [String], keptAt: String) -> String? {
+        let keptName: String = URL(fileURLWithPath: keptAt).lastPathComponent
+        if inside.isEmpty {
+            return nil
+        }
+        if inside.count == 1 {
+            return "The folder \u{201C}\(inside[0])\u{201D} that was in Section \(section) is kept in "
+                 + "\u{201C}\(keptName)\u{201D} beside your backups. Copies in Archived leave it out."
+        }
+        return "\(inside.count) folders that were in Section \(section) are kept in "
+             + "\u{201C}\(keptName)\u{201D} beside your backups. Copies in Archived leave them out."
+    }
+
     /// Said when asked to put one section back from a backup that was not
     /// made for it (a teacher's own, or another section's). The alert never
     /// offers that, so only a caller that skips the alert meets it.

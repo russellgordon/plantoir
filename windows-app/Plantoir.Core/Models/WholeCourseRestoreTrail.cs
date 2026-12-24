@@ -19,7 +19,7 @@ public static class WholeCourseRestoreTrail
     {
         FolderRename, Busy, OutsideSession, AnotherRestore, EarlierRestore, BuildingElsewhere,
         NotEnoughSpace, RanOutOfSpace, Unreadable, MediaNotPutBack, AMoveFailed, LockedAtTheTop, CourseFolderLocked, OtherProblem,
-        UnitWordRename,
+        UnitWordRename, FolderInTheWay,
     }
 
     /// <summary>When a refusal was asked (the mac's <c>AskedWhen</c>); <see cref="Phrase(AskedWhen)"/> says it.</summary>
@@ -46,6 +46,7 @@ public static class WholeCourseRestoreTrail
         DidNotGoAhead.AnotherRestore => "refused: another restore of the course has not finished",
         DidNotGoAhead.EarlierRestore => "refused: an earlier restore of the course on this computer did not finish",
         DidNotGoAhead.BuildingElsewhere => "refused: another program is building the course",
+        DidNotGoAhead.FolderInTheWay => "refused: a folder with the course's name is there, and it is not a listed course",
         DidNotGoAhead.NotEnoughSpace => "not enough free space on its disk",
         DidNotGoAhead.RanOutOfSpace => "the disk filled while the backup was being opened",
         DidNotGoAhead.Unreadable => "the backup could not be read",
