@@ -8633,8 +8633,8 @@ one date the class comes first, then Key Links and what it points at, then what
 the class brings; the plan's own `moves` are not reordered, since `describe()`
 and the contract's cases read them. Under it, a row for each other change
 (`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
-domain (one for each host), Scheduled deploy only when a new address turns one
-off, Published pages only when the section has such a record. A website that
+domain (one for each host), Scheduled deploy only when a new website turns one
+off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
 would reuse its address is said as The same address: the first step has given
 the reason. Where no page would move, the sentence that says so stands in place
 of the table. Back is on this step; it returns to the step shown before with

@@ -566,6 +566,22 @@ enum DeployCommand {
         )
     }
 
+    /// Whether a rollover onto a new website would set aside a record of any
+    /// web host, one the course no longer deploys to included: only then does
+    /// it also turn off a deploy set for later (`planSiteRelease`,
+    /// `releasedAnything`). Reads only.
+    static func aRolloverWouldLeaveAWebsite(forSection sectionNumber: Int, in course: Course) -> Bool {
+        if netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil {
+            return true
+        }
+        guard let cloudflareURL = firstDeployMarkerURL(
+            forSection: sectionNumber, in: course, destinationType: "cloudflare_pages"
+        ) else {
+            return false
+        }
+        return (try? String(contentsOf: cloudflareURL, encoding: .utf8)) != nil
+    }
+
     /// The legacy Netlify marker `releaseSite` also moves: inside the BUILT
     /// output, `.merged_output/section<N>/.netlify_site.json` (see there).
     static func legacyMarkerURL(forSection sectionNumber: Int, in course: Course) -> URL {

@@ -127,7 +127,7 @@ final class RollOverLastStepTests: XCTestCase {
 
     func testARowForEachOtherChangeIsTheContracts() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try block("lastStep")["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 9)
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
         for contractCase in cases {
             let why: String = try XCTUnwrap(contractCase["why"] as? String)
             var facts: RollOverLastStep.Facts = RollOverLastStep.Facts()
@@ -173,6 +173,7 @@ final class RollOverLastStepTests: XCTestCase {
             if datesAlreadyRight {
                 _ = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
             }
+            _ = try rollovers.scheduleADeploy(in: made, at: Date().addingTimeInterval(7 * 86_400))
             let planned: AssistToolOutcome = await made.runner.run(
                 call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: true)
             )
@@ -180,9 +181,54 @@ final class RollOverLastStepTests: XCTestCase {
             XCTAssertEqual(planned.reDateTable == nil, datesAlreadyRight)
             XCTAssertEqual(planned.otherChanges, [
                 FactsQuestionRow(label: "Website", value: "A new address. The old website stays as it is"),
+                FactsQuestionRow(label: "Scheduled deploy", value: "Turned off"),
                 FactsQuestionRow(label: "Published pages", value: "The old record is set aside"),
             ])
         }
+    }
+
+    /// A deploy set for later, then the course moved to another web host:
+    /// the rollover turns it off, so it has a row.
+    func testADeploySetBeforeTheCourseMovedHostsIsARow() async throws {
+        rollovers.freshList()
+        let made: AssistFixture.Made = try rollovers.section(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        _ = try rollovers.scheduleADeploy(in: made, at: Date().addingTimeInterval(7 * 86_400))
+        _ = try RollOverFromTheMenuTests.deployingTo("cloudflare_pages", made.course)
+        try made.course.configuration.reloadFromDisk(url: made.course.configFileURL)
+        let planned: AssistToolOutcome = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: true)
+        )
+        let scheduled: FactsQuestionRow = FactsQuestionRow(label: "Scheduled deploy", value: "Turned off")
+        XCTAssertTrue(planned.otherChanges.contains(scheduled), "\(planned.otherChanges)")
+        let done: AssistToolOutcome = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
+        )
+        XCTAssertTrue(done.summary.contains(AssistWording.rolloverTurnedOffTheScheduledPublish), done.summary)
+    }
+
+    /// With no website's record to leave, nothing turns the deploy off, so
+    /// it has no row.
+    func testADeploySetForASectionNeverOnAWebsiteHasNoRow() async throws {
+        rollovers.freshList()
+        let made: AssistFixture.Made = try rollovers.section(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try FileManager.default.removeItem(at: made.root.appendingPathComponent(UndoRolloverStepTests.markerPath))
+        let label: String = try rollovers.scheduleADeploy(in: made, at: Date().addingTimeInterval(7 * 86_400))
+        let planned: AssistToolOutcome = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: true)
+        )
+        XCTAssertEqual(planned.otherChanges.first?.value, AssistWording.menuRollOverNoWebsiteYetValue)
+        XCTAssertFalse(planned.otherChanges.contains(FactsQuestionRow(label: "Scheduled deploy", value: "Turned off")))
+        let done: AssistToolOutcome = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
+        )
+        XCTAssertFalse(done.summary.contains(AssistWording.rolloverTurnedOffTheScheduledPublish), done.summary)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: label).path))
     }
 
     // MARK: - Back

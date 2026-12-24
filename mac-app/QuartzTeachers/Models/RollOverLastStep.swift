@@ -19,7 +19,8 @@ nonisolated enum RollOverLastStep {
         /// The custom domains asked about, each with its answer.
         var domains: [RollOverCustomDomain.Question] = []
 
-        /// A deploy is set for later that a new address turns off.
+        /// A deploy is set for later, and the section has a website's record
+        /// to leave: a new website turns the deploy off.
         var aDeployIsScheduled: Bool = false
 
         /// The section has a record of which pages students could reach.
@@ -67,16 +68,19 @@ nonisolated enum RollOverLastStep {
         rows.append(FactsQuestionRow(
             label: AssistWording.menuRollOverWebsiteLabel, value: websiteValue(facts, noun: noun)
         ))
-        let leavesAWebsite: Bool = facts.website == .asked && facts.startsANewWebsite
-        if leavesAWebsite {
+        if facts.website == .asked && facts.startsANewWebsite {
             for domain in facts.domains {
                 rows.append(FactsQuestionRow(label: AssistWording.rollOverDomainLabel, value: domain.lastStepValue))
             }
-            if facts.aDeployIsScheduled {
-                rows.append(FactsQuestionRow(
-                    label: AssistWording.menuRollOverScheduledDeployLabel, value: AssistWording.menuRollOverTurnedOff
-                ))
-            }
+        }
+        // Not on a website now can still have a deploy set for later: the
+        // course moved to another web host after it was set.
+        let startsAWebsite: Bool = facts.startsANewWebsite
+            && (facts.website == .asked || facts.website == .notDeployedYet)
+        if startsAWebsite && facts.aDeployIsScheduled {
+            rows.append(FactsQuestionRow(
+                label: AssistWording.menuRollOverScheduledDeployLabel, value: AssistWording.menuRollOverTurnedOff
+            ))
         }
         if facts.hasARecordOfPublishedPages {
             rows.append(FactsQuestionRow(

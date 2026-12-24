@@ -5328,6 +5328,7 @@ final class AssistToolRunner {
             facts.domains = domains
         }
         facts.aDeployIsScheduled = !scheduledDeploys(of: located.course, sectionNumber: located.sectionNumber).isEmpty
+            && DeployCommand.aRolloverWouldLeaveAWebsite(forSection: located.sectionNumber, in: located.course)
         facts.hasARecordOfPublishedPages = PublishedPagesRecord.isThere(
             courseDirectory: located.course.directoryURL, section: located.sectionNumber
         )
