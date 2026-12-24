@@ -132,7 +132,28 @@ struct DeployTokenRows: View {
             if let question = questionInTheSheet {
                 websitesQuestionSheet(question)
             } else {
-                pasteSheet
+                CredentialRequestSheet(
+                    request: panel.destination.credentialRequest,
+                    initialAnswer: panel.pasteForTheSheet,
+                    confirmTitle: DeployTokenWording.changeConfirm,
+                    title: DeployTokenWording.filled(
+                        panel.isAdding ? DeployTokenWording.addTitle : DeployTokenWording.changeTitle, ["service": service]
+                    ),
+                    problem: panel.sheetProblem,
+                    problemIsTheAnswer: panel.sheetProblemIsTheToken,
+                    isBusy: panel.isSaving,
+                    busyMessage: DeployTokenWording.filled(DeployTokenWording.checkingNewToken, ["service": service]),
+                    keepsTheAnswer: true,
+                    helpAnchor: DeployTokenWording.helpAnchor,
+                    onSend: { pasted in
+                        Task { @MainActor in
+                            await panel.save(pasted: pasted)
+                        }
+                    },
+                    onCancel: {
+                        panel.cancelChange()
+                    }
+                )
             }
         }
         // The question as it was asked is kept while the sheet closes on it.
@@ -156,31 +177,6 @@ struct DeployTokenRows: View {
                 }
             )
         }
-    }
-
-    var pasteSheet: some View {
-        CredentialRequestSheet(
-            request: panel.destination.credentialRequest,
-            initialAnswer: panel.pasteForTheSheet,
-            confirmTitle: DeployTokenWording.changeConfirm,
-            title: DeployTokenWording.filled(
-                panel.isAdding ? DeployTokenWording.addTitle : DeployTokenWording.changeTitle, ["service": service]
-            ),
-            problem: panel.sheetProblem,
-            problemIsTheAnswer: panel.sheetProblemIsTheToken,
-            isBusy: panel.isSaving,
-            busyMessage: DeployTokenWording.filled(DeployTokenWording.checkingNewToken, ["service": service]),
-            keepsTheAnswer: true,
-            helpAnchor: DeployTokenWording.helpAnchor,
-            onSend: { pasted in
-                Task { @MainActor in
-                    await panel.save(pasted: pasted)
-                }
-            },
-            onCancel: {
-                panel.cancelChange()
-            }
-        )
     }
 
     // MARK: - Functions
