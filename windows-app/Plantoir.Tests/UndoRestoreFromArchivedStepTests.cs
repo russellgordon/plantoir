@@ -329,15 +329,21 @@ public sealed class UndoRestoreFromArchivedStepTests : IDisposable
         Assert.True(StagingIsGone());
     }
 
-    /// <summary>10. A course already there refuses: nothing moves, the archive stays in Archived, no step.</summary>
+    /// <summary>
+    /// 10. A folder with the course's name that is no course in the sidebar refuses (a course that is
+    /// there moves to Archived first, #1162), in the contract's words (ruling 217 number 3): nothing
+    /// moves, the archive stays in Archived, no step.
+    /// </summary>
     [Fact]
     public void ACourseAlreadyThereRefusesAndMovesNothing()
     {
         ArchivedItem item = ArchiveTheCourse();
         Directory.CreateDirectory(Place);
 
-        Assert.Throws<CourseRestorer.RestoreException>(() => Restore(item, List()));
+        var refused = Assert.Throws<CourseRestorer.FolderInTheWayException>(() => Restore(item, List()));
 
+        JsonNode wording = ContractLoader.LoadJson("course-management.json")["backups"]!["restoreWholeCourse"]!["wording"]!;
+        Assert.Equal(wording["folderInTheWay"]!.ToString().Replace("{CODE}", "ICS3U"), refused.Message);
         Assert.True(File.Exists(item.FilePath));
         Assert.Empty(HeldZips());
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
