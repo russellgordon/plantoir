@@ -109,7 +109,8 @@ public static class QuitConfirmation
         /// (<c>unitPlanning.share.stopPutsBack.beforeFile.phases.closing</c>).
         /// Whoever fills it reads the year's <c>plans-&lt;year&gt;.before</c> as
         /// well as the run's printed step: a later try finishing such a share
-        /// is past taking back before it has printed anything.
+        /// is past taking back before it has printed anything. The file counts
+        /// only while the run is a putting back or has begun to send.
         /// </summary>
         public IReadOnlyList<string> SharesPastTakingBack { get; init; } = Array.Empty<string>();
 

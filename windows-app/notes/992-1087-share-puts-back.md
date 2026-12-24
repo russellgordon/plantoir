@@ -16,13 +16,13 @@ Written 2026-12-23, not built. Branch `issue/992-1087-share-puts-back-win`. Copy
 
 `StoppedShareRules` (#824: `stopPutsBack`, `interruptionCases`, `barCases`, `watchedAddresses`, `lookAgain`, `courseRowMark`, `stillOpenSheet`, `planPutBackCases`), `--put-back` under `DeployLauncherExtras` (#824), `QuitKindsNotRecordedHere` (#824 and #903).
 
-## For the writer of #824: what the Mac got wrong at first
+## For the writer of #824: item 10, what the Mac got wrong at first
 
-From the review of the Mac half (R-992, 2026-12-23). The Mac branch has the fixes.
+From the review of the Mac half (R-992, 2026-12-23), fixed there at 6563af1f1 (`PlanShareRunner.isPastTakingBack`, `lookAgain`, `aLaterTryHasTheCourse`). All of it is behaviour of a share, so none is built here.
 
-1. **Past taking back is read from the file as well as the step.** A share is past taking back when `tooLateToCancel` was printed OR the year's `plans-<year>.before` says `closing`. A later try finishing such a share has printed nothing yet. Fill `UnderWay.SharesPastTakingBack` from both; Cancel's grey, the status lines and Quit Anyway follow the same answer.
-2. **An open dialog follows a later try and a later look.** When a try ends or a notice is cleared, the dialog reads its year's file and marker again; when nothing is left to say it closes, as a putting back does. Its Try Again is grey while a later try holds that course.
-3. **A share never proved and put back says so in its dialog**: `words.putBackAfterStopping`, not "Something went wrong".
+1. **Past taking back is read from the file as well as the step.** A share is past taking back when `tooLateToCancel` was printed OR the year's `plans-<year>.before` says `closing`. The file counts only while the run is a putting back, or once it has printed `sending`: before that it may be an earlier share's. A later try finishing such a share has printed nothing yet. Fill `UnderWay.SharesPastTakingBack` from both; Cancel's grey, the status lines and Quit Anyway follow the same answer.
+2. **An open dialog follows a later try and a later look.** When a try ends or a notice is cleared, the dialog reads its year's file and marker again; when nothing is left to say it closes by itself, showing no failure as it goes. Its Try Again is grey while a later try holds that course.
+3. **A share never proved and put back says so in its dialog**: `words.putBackAfterStopping`, not "Something went wrong" (the failure explainer lifts it). When the website builder could not be used, the not-put-back dialog leaves out `notPutBackAdvice` and shows the builder's own words. A later try after a failed one is recorded only if it succeeds.
 4. Quit Anyway ends the whole process tree first, then runs `--put-back --cancelled --do-not-wait` outside it, before the app closes; never at a sign-out.
 5. Two rows have long labels ("Changing the password for the unit plans of 2 courses"): the label column of `FactsQuestionDialog` does not wrap, so look at it.
 
