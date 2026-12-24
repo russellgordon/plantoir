@@ -206,7 +206,8 @@ pass ever sees the file. Any extension counts: a kept `course_config.json`
 would otherwise ship as a file of the course. The build says one sentence, with
 no page named, and `PLANTOIR_KEPT_BY_UNDO: {course, section, count}`, which both
 apps write on the trail (`pages kept by Undo left off the website`). A FOLDER
-kept so is still built (ruling of 2026-11-19). What a restore keeps ("ICS3U
+kept so is still built: a consequence of the ruling of 2026-11-19, which gave
+the folder its name and did not speak of the website. What a restore keeps ("ICS3U
 before a restore") lies in `courses/_backups/`, outside every course, and is
 never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
 far as the end of its copying) and `verify.sh`'s 6h.
