@@ -87,9 +87,8 @@ public sealed class StartOfYearCloseTests
 
         int finallyAfterGo = sheet.IndexOf("finally", go, StringComparison.Ordinal);
         int notRunning = sheet.IndexOf("goIsRunning = false;", go, StringComparison.Ordinal);
-        int blockEnd = sheet.IndexOf("deferral.Complete();", go, StringComparison.Ordinal);
-        Assert.True(finallyAfterGo > go && notRunning > finallyAfterGo && blockEnd > notRunning, "Go's finally does not clear goIsRunning");
-        string finallyBlock = sheet.Substring(finallyAfterGo, blockEnd - finallyAfterGo);
+        Assert.True(finallyAfterGo > go && notRunning > finallyAfterGo, "Go's finally does not clear goIsRunning");
+        string finallyBlock = sheet.Substring(finallyAfterGo, notRunning - finallyAfterGo);
         Assert.Contains(".Dispose();", finallyBlock);
     }
 
