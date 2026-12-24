@@ -20492,11 +20492,11 @@ this is the app's half.
   and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
 - **Looking again (#1087, ruling 187)**: `PlanShareWatcher`, started by the
   window for as long as it has its folder, looks at every address of the plans
-  with such a banner as the folder opens and five minutes after each round
+  with such a banner as the folder opens and three minutes after each round
   (`PlanAddressLook`, `unitPlanning.share.lookAgain`). It asks and does nothing
   else; once every address is seen closed for the main address's minute it takes
   the banner away. It is native, not a run of `share_plan.py`, because that
-  would start the website builder every five minutes. The token is read only
+  would start the website builder every three minutes. The token is read only
   when a name no longer exists, since that counts only while Cloudflare's own
   service answers. `provedProtected`, written by `share_plan.py`, is what lets
   it say the plans are protected. The course's sidebar row wears the section

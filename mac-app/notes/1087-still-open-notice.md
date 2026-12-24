@@ -2,7 +2,7 @@
 
 Branch `issue/1087-still-open-notice` from `batch/1g-web-hosts` 920e89880. All three decisions are here: the look (`PlanAddressLook`, `PlanShareWatcher`), the sheet (`PlanStillOpenSummary`), the warning beside the course (`CourseRowLabel.plansStillOpen`).
 
-- **Chosen by the writer:** every 5 minutes (`lookAgain.everyMinutes`); a look keeps to the main address's minute as well as three agreeing answers, because that is what the watch after a Stop Sharing asks (review R1); one answer that is not closed ends the look until the next round.
+- **Every 3 minutes** (`lookAgain.everyMinutes`, ruling 197). **Chosen by the writer:** a look keeps to the main address's minute as well as three agreeing answers, because that is what the watch after a Stop Sharing asks (review R1); one answer that is not closed ends the look until the next round.
 - **New marker key `provedProtected`** (shared Python). Without it the app could not tell plans whose share was never proved, or whose copies Cloudflare did not list, from plans waiting only for a copy to close.
 - **Trail:** no new words. A stopped year seen closed writes the stop's line with "already gone"; a protected one writes the shared line from the marker.
 - URLSession for a name that does not exist gives -1003 with stream error domain 12, code 8 (EAI_NONAME); seen on macOS 26 with a `.invalid` name. Any other shape is unknown.

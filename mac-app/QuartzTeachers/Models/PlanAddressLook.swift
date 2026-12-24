@@ -59,9 +59,9 @@ nonisolated enum PlanAddressLook {
 
     // MARK: - Stored properties
 
-    /// unitPlanning.share.lookAgain.everyMinutes: a genuine interval between
+    /// unitPlanning.share.lookAgain.everyMinutes (ruling 197): a genuine interval between
     /// two rounds, not a wait for something to happen.
-    static let everyMinutes: Int = 5
+    static let everyMinutes: Int = 3
 
     /// lookAgain.turnSeconds.
     static let turnSeconds: Double = 2
