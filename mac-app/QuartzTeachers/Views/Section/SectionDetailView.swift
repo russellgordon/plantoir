@@ -2935,25 +2935,29 @@ struct SectionDetailView: View {
         /// How much has been said, and when — which starts the clock at the
         /// builder's line and restarts it every time more arrives.
         ///
+        /// The builder's line is the runner's own (`hasAnnouncedServerStarted`,
+        /// collected as it arrives), and the moment is when output last
+        /// ARRIVED, not when it was looked at: phase 2 looks only when the
+        /// run changes or a bound is reached (#1011).
+        ///
         /// `utf8.count` rather than `count`, because the only question here is
         /// whether MORE has been said than last time and counting graphemes
         /// to answer it would be waste. Reading `displayText` at all is not
         /// free: the transcript caches its joined text but throws the cache
         /// away on every chunk of output, so a noisy run re-joins its lines
-        /// here once a second. Phases 1 and 2 already read it every second for
-        /// their own reasons; this adds that cost to phase 3, on a string of
-        /// at most 4,000 lines, once a second.
+        /// here once a second in phase 3, on a string of at most 4,000
+        /// lines, and only when woken in phase 2.
         func noticeWhatTheRunIsSaying() {
-            let saidSoFar: String = previewRunner.transcript.displayText
-            if silence == nil {
-                if saidSoFar.contains(PreviewReachability.theBuilderSaysItsServerStarted) {
-                    silence = PreviewReachability.Silence(
-                        charactersSoFar: saidSoFar.utf8.count, at: Date()
-                    )
-                }
+            if !previewRunner.hasAnnouncedServerStarted {
                 return
             }
-            silence?.note(charactersSoFar: saidSoFar.utf8.count, at: Date())
+            let saidSoFar: String = previewRunner.transcript.displayText
+            let saidAt: Date = previewRunner.lastOutputAt
+            if silence == nil {
+                silence = PreviewReachability.Silence(charactersSoFar: saidSoFar.utf8.count, at: saidAt)
+                return
+            }
+            silence?.note(charactersSoFar: saidSoFar.utf8.count, at: saidAt)
         }
 
         /// How long it has said nothing, once that is longer than anything a
@@ -3038,74 +3042,77 @@ struct SectionDetailView: View {
             waitedSeconds = Int(Date().timeIntervalSince(phaseOneBegan))
         }
 
-        // Phase 2: wait for THIS build to have written the site.
+        // Phase 2: wait for the website builder to say the site has landed
+        // (#1011, `PreviewLanding`).
         //
-        // Quartz's own handlers.js does this, in this order:
+        // `build_site.py` prints that line once the site has been built,
+        // checked and copied, and its server answers. The runner collects it
+        // as it arrives, so this waits for the run to change and reads
+        // nothing meanwhile: not the built page, not the address.
         //
-        //     server.listen(argv.port)
-        //     "Started a Quartz server listening at ..."
-        //     await build(clientRefresh)
-        //
-        // It SERVES THE EXISTING public/ BEFORE IT REBUILDS IT. So the server
-        // answers 200 straight away with the previous build and the fresh one
-        // lands seconds later — which is why previewing after an edit showed
-        // the old page, why stopping and starting showed it too, why doing the
-        // same thing slowly worked, and why pressing Reload fixed it.
-        //
-        // The signal is the OUTPUT FILE, not a line of console text: Quartz's
-        // wording can change between versions and its progress lines are
-        // written through a spinner.
-        //
-        // And it is the file CHANGING, not the file looking recent. The build
-        // happens inside the Linux VM, whose clock is its own — run ahead,
-        // which it does after the Mac sleeps, and the previous build's
-        // index.html already looks newer than any moment noted here, so a
-        // "is it newer than now?" test passes immediately and shows exactly
-        // the stale page it was written to prevent. Waiting for the value to
-        // differ from what it was asks nothing of either clock.
-        //
-        // Bounded, so a build that never lands cannot leave a teacher watching
-        // a spinner: after 120 seconds we show it anyway, and that is the one
-        // case the reload below exists for.
+        // An older launcher never prints it, and nor does a site that never
+        // landed. When the server has started and the run has then said
+        // nothing for as long as the quiet bound allows (#225), the check
+        // that used to be made once a second is made once: whether the built
+        // page CHANGED. Changed, not recent: it is written inside the Linux
+        // VM, whose clock is its own and can run ahead after the Mac sleeps.
+        // Then the address is asked either way, and an unchanged page gets
+        // the one late reload below.
         var buildFinished: Bool = false
-        var waitedForBuild: Int = 0
-        while waitedSeconds < 600 && waitedForBuild < 120 {
-            if !previewRunner.isRunning && previewRunner.lastExitCode != nil {
-                previewBuildWait.end()
-                releasePreviewLease()
-                return
-            }
+        waitForTheSiteToLand: while waitedSeconds < 600 {
             if let announced = previewRunner.previewAddress {
                 serverURL = announced
             }
-            if let written = builtIndexWrittenAt(), written != siteAsItWas {
-                buildFinished = true
-                break
-            }
-            // A run that has announced its server and then gone quiet has
-            // nothing left to wait for HERE: whatever it was going to write
-            // has been written. Going on to phase 3 rather than giving up at
-            // this point is deliberate — the site may well be answering, and
-            // that is the case this loop's own bound exists to hand on to
-            // (`buildFinished` stays false, so the one reload still happens).
             noticeWhatTheRunIsSaying()
-            if silenceThatCannotBeExplained() != nil {
+            let secondsOfSilence: Int? = silence?.secondsOfSilence(at: Date())
+            let next: PreviewLanding.NextStep = PreviewLanding.nextStep(
+                launched: previewRunner.hasAnnouncedQuartzLaunch,
+                landed: previewRunner.hasAnnouncedSiteLanded,
+                runIsOver: !previewRunner.isRunning && previewRunner.lastExitCode != nil,
+                secondsOfSilence: secondsOfSilence
+            )
+            switch next {
+            case .leaveIt:
+                previewBuildWait.end()
+                releasePreviewLease()
+                return
+            case .askForTheSite:
+                buildFinished = true
+                break waitForTheSiteToLand
+            case .askWithoutTheLine:
+                if let written = builtIndexWrittenAt(), written != siteAsItWas {
+                    buildFinished = true
+                }
+                AppLog.interface.info("the preview's run never said its site had landed; asking for it anyway")
+                break waitForTheSiteToLand
+            case .wait:
                 break
             }
-            // The file is written by the builder, outside the app, and nothing
-            // says when, so it is read again after a second: a paced reading,
-            // not a wait for something to settle (#998). The run ending wakes
-            // the wait at once rather than a second later.
-            await runChanges.untilTheRunChanges(orAfter: .seconds(1))
-            waitedSeconds += 1
-            waitedForBuild += 1
+            // A cancelled wait is over, as in phase 1.
+            if Task.isCancelled {
+                waitedSeconds = 600
+                break waitForTheSiteToLand
+            }
+            // Until the run changes, or until the bound that applies: the
+            // rest of the quiet once the server has started, the rest of the
+            // ten minutes before that.
+            var secondsToWait: Double = max(1, 600 - Date().timeIntervalSince(phaseOneBegan))
+            if let secondsOfSilence {
+                let quietLeft: Int = PreviewReachability.secondsOfSilenceBeforeGivingUp - secondsOfSilence
+                secondsToWait = min(secondsToWait, Double(max(1, quietLeft)))
+            }
+            await runChanges.untilTheRunChanges(orAfter: .seconds(secondsToWait))
+            waitedSeconds = Int(Date().timeIntervalSince(phaseOneBegan))
         }
         if !buildFinished {
             AppLog.interface.info("preview showed before its build landed; it will reload once")
         }
 
-        // Phase 3: poll until it actually answers, so the web view is never
-        // pointed at an address that is not ready.
+        // Phase 3: ask until it actually answers, so the web view is never
+        // pointed at an address that is not ready. After the landed line the
+        // first ask is normally the only one: the line says the server
+        // answers inside the builder, and this Mac reaches it through a
+        // forwarded address, which announces nothing.
         while waitedSeconds < 600 {
             if !previewRunner.isRunning && previewRunner.lastExitCode != nil {
                 previewBuildWait.end()
@@ -3237,9 +3244,9 @@ struct SectionDetailView: View {
                         // an unconditional reload-after-load worse than the
                         // problem it addressed.
                         previewController.showFreshBuild(pageToShow)
-                        // And a second reload ONLY when we never saw the
-                        // build finish: the bounded Phase 2 wait ran out, so
-                        // what was just loaded may itself predate the build
+                        // And a second reload ONLY when the run never said
+                        // its site had landed and the built page had not
+                        // changed: what was just loaded may predate a build
                         // that is still landing. It happens when that build
                         // lands, not after a guessed 900 ms (#998,
                         // `PreviewLateBuild`), and never for a run that has
@@ -3252,6 +3259,9 @@ struct SectionDetailView: View {
                                     siteAsItWas: siteAsItWas,
                                     whenWritten: {
                                         return builtIndexWrittenAt()
+                                    },
+                                    theRunSaysItLanded: {
+                                        return previewRunner.hasAnnouncedSiteLanded
                                     },
                                     theRunIsStillTheOne: {
                                         return PreviewReachability.isStillTheSameWait(

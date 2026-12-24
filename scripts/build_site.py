@@ -8577,6 +8577,31 @@ def _say_now(line: str) -> None:
     print(line, flush=True)
 
 
+# #1011: a preview's word that its built site is in place and being served.
+# Both apps open the preview on it (contracts/app-rules.json ->
+# previewPorts.theSiteHasLanded), and the console leaves it out, as it does
+# every PLANTOIR_ line.
+SITE_LANDED_MARKER = "PLANTOIR_SITE_LANDED:"
+
+
+def _say_the_site_has_landed(course_code: str, section_number) -> None:
+    payload = json.dumps({"course": course_code, "section": section_number},
+                         ensure_ascii=False, separators=(",", ":"))
+    _say_now(f"{SITE_LANDED_MARKER} {payload}")
+
+
+def _the_preview_answers(port: int) -> bool:
+    """Whether the preview's server accepts a connection where it runs.
+    Quartz builds first and listens after, so an accepted connection is
+    this run's: the port was freed before Quartz started."""
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def _forget_the_done_marker(output_dir: Path) -> None:
     """Remove an earlier build's done marker, so only this build's is read."""
     try:
@@ -8643,7 +8668,8 @@ def _check_mirror_and_mark(output_dir: Path, host_output_dir: Path, course_code:
 
 
 def _start_public_sync_watcher(output_dir: Path, host_output_dir: Path,
-                               before_first_mirror=None) -> threading.Thread:
+                               before_first_mirror=None, is_serving=None,
+                               when_landed=None) -> threading.Thread:
     """
     Start a background daemon thread that periodically syncs public/ to host_output_dir
     when files in public/ are updated.
@@ -8655,12 +8681,19 @@ def _start_public_sync_watcher(output_dir: Path, host_output_dir: Path,
     change would find holes that are only files not copied yet. The check
     then runs once, on the site the preview's server serves, and the mirror
     follows it.
+
+    `when_landed` (#1011) is called once, after the first mirror that worked
+    and once `is_serving` says the preview's server answers. The server is
+    asked again after a quarter of a second: it listens a moment after the
+    build ends, and tells this process nothing.
     """
     done_marker = output_dir / site_files.DONE_MARKER
 
     def _watcher():
         last_mtime = None
         checked = before_first_mirror is None
+        mirrored = False
+        landing_said = when_landed is None
         while True:
             try:
                 if not checked:
@@ -8677,7 +8710,14 @@ def _start_public_sync_watcher(output_dir: Path, host_output_dir: Path,
                     mtime = index_path.stat().st_mtime
                     if mtime != last_mtime:
                         last_mtime = mtime
-                        _sync_public_to_host(output_dir, host_output_dir)
+                        if _sync_public_to_host(output_dir, host_output_dir):
+                            mirrored = True
+                if mirrored and not landing_said:
+                    if not is_serving():
+                        time.sleep(0.25)
+                        continue
+                    landing_said = True
+                    when_landed()
             except Exception:
                 pass
             time.sleep(1)
@@ -12467,14 +12507,22 @@ def build_section_site(
         # #901: the check runs once the build says it has finished, on the
         # site the server serves, before the first mirror. A build.ts that
         # could not be given the done marker skips it (said once).
+        def is_serving():
+            return _the_preview_answers(port)
+
+        def say_it_landed():
+            _say_the_site_has_landed(course_code, section_number)
+
         if emit_done_wired:
             def _check_this_preview():
                 _check_the_site_files(output_dir, host_output_dir, course_code, section_number, "preview")
-            _start_public_sync_watcher(output_dir, host_output_dir, _check_this_preview)
+            _start_public_sync_watcher(output_dir, host_output_dir, _check_this_preview,
+                                       is_serving=is_serving, when_landed=say_it_landed)
         else:
             print("plantoir: error: " + str(site_files.rules("words", "previewNotChecked", optional=True)
                                             or "this preview's files were not checked."))
-            _start_public_sync_watcher(output_dir, host_output_dir)
+            _start_public_sync_watcher(output_dir, host_output_dir,
+                                       is_serving=is_serving, when_landed=say_it_landed)
         try:
             subprocess.run(["node", str(output_dir / "quartz" / "bootstrap-cli.mjs"), "build", "--concurrency", "1", "--serve", "--port", str(port), "--wsPort", str(ws_port)], cwd=output_dir, env=env, check=True)
         except subprocess.CalledProcessError:

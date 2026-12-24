@@ -5057,27 +5057,40 @@ Mac's paths have forward slashes). The backslash half was measured on Windows
 by #671 with the same three lines, and has not been run there again as built.
 `scripts/test_embeds_and_watcher.py` holds the patch to `patches/build.ts`.
 
-## Quartz serves the OLD site before it builds the new one
+## A preview says when its site has landed (#1011)
 
-This one is inside Quartz, so it belongs to both platforms, and it is invisible
-until somebody edits a page and looks.
-
-`quartz build --serve` does this, in this order (its own `cli/handlers.js`):
+In a preview `build_site.py` prints one machine line when the site can be
+opened, and both apps open the preview on it:
 
 ```
-server.listen(argv.port)
-console.log("Started a Quartz server listening at http://localhost:PORT")
-await build(clientRefresh)
+PLANTOIR_SITE_LANDED: {"course":"ICS4U","section":1}
 ```
 
-**It starts serving the existing `public/` before it rebuilds it.** So the
-moment a preview launches, the server answers `200` — with the PREVIOUS build.
-The fresh one lands seconds later.
+`_start_public_sync_watcher` prints it once in a run, after four things in
+order: the done marker says every emitter has finished, the site's files have
+been checked (#901), `_sync_public_to_host` has copied a site to the section's
+built folder, and the preview's server accepts a connection where it runs. A
+site with no front page is never copied, so it prints none; a copy that failed
+prints none. A build for deploying prints none either: it ends when its site is
+in place, and a deploy waits for that end. The console leaves the line out, as
+it does every `PLANTOIR_` line. The rule and its cases are
+`contracts/app-rules.json` → `previewPorts.theSiteHasLanded`; the tests are
+`scripts/test_site_landed.py`.
 
-Anything that decides "the preview is ready" from the server responding will
-therefore show the site as it was BEFORE the teacher's change, with nothing on
-screen to suggest it. Ours did, and the symptoms were maddening in a specific
-way worth recognising:
+**Measured** 2026-12-24 with the Example Course in a throwaway builder (Colima,
+the Mac under a load of 21 to 30), three previews: the line came 1.0 to 1.9 s
+after Quartz's "Started a Quartz server" and 0.4 to 1.1 s after the built
+`index.html` first changed on the Mac's side; the forwarded address answered
+the first ask after it every time, in 0.01 to 0.04 s.
+
+**What Quartz itself does.** In the builder's Quartz (v4.5.0,
+`cli/handlers.js`, read 2026-12-24) `build --serve` builds first, then listens,
+then prints "Started a Quartz server". This page used to say the opposite, that
+it served the previous `public/` while it rebuilt. Quartz's line is still not
+the signal: when it comes, the course's files are still being checked and put
+back, and nothing has been copied.
+
+What a preview opened too early looks like, from before the line existed:
 
 - editing a page, previewing, and seeing the old page;
 - stopping and starting the preview, and still seeing the old page;
@@ -5085,19 +5098,13 @@ way worth recognising:
   quietly finished in the meantime;
 - pressing Reload by hand and having it come right.
 
-We suspected three innocent components before finding this — the merge, the
-build, and our own web view — and every one of them was provably correct: the
-merged content, the built `public/`, and the file timestamps all showed a
-current site while the screen showed an old one.
-
 Two rules follow:
 
-1. **Wait for the BUILD, not for the server — and watch the OUTPUT FILE, not
-   the console.** Note the time before launching the build, then wait until
-   `<section>/public/index.html` is newer than that. It means exactly what has
-   to be true before a teacher is shown anything, and unlike Quartz's progress
-   lines it cannot be changed by a version bump or swallowed by a spinner. We
-   tried matching its emit line first; the file is strictly better.
+1. **Wait for the builder's line, not for the server or the output file.** An
+   older launcher prints none. For that run the mac waits out the quiet bound
+   below, looks once at whether `<section>/public/index.html` CHANGED from what
+   it was before the run (never whether it is newer than a noted time: the
+   builder's clock is its own), and then asks the address.
 1b. **Clear the web view's caches before loading, not just its cache policy.**
    A Quartz site is a single-page app: a no-cache policy governs the main HTML
    request while the scripts, styles and the content the page fetches for
@@ -5109,22 +5116,16 @@ Two rules follow:
 2. **Reload only when you never saw that line.** We first reloaded
    unconditionally, as cheap insurance, and it was worse than the problem it
    insured against: every preview in the app flickered, for a case that by
-   then could not happen. The signal tells you which situation you are in, so
-   let it decide — no line, no certainty, so reload; line, so leave the
-   teacher's page alone.
-
-Bound the wait (we allow 120 seconds) so a Quartz that never prints the line
-cannot leave a teacher watching a spinner: show the preview anyway, and that
-is exactly the case the conditional reload covers.
+   then could not happen. No line and an unchanged page, so reload once when
+   either comes; line, so leave the teacher's page alone.
 
 **And bound the SILENCE after the server line, which is a different wait
 entirely** — added 2026-09-20 for
 [issue #225](https://github.com/russellgordon/plantoir/issues/225). Waiting for
-the built page to change answers "has this build landed?"; it says nothing
-about whether the teacher's machine can reach the site, and on a Mac that
-could not, the app waited ten minutes and then said nothing. So on the mac
-this wait now also ends early when the run has announced its server and then
-gone quiet for 45 seconds — it hands on to the polling below rather than
+the site to land says nothing about whether the teacher's machine can reach it,
+and on a Mac that could not, the app waited ten minutes and then said nothing.
+So the wait for the line ends when the run has announced its server and then
+gone quiet for 45 seconds. It hands on to asking the address rather than
 failing there, since a site that is answering should still be shown. The rule,
 the measurements and what was rejected are in
 [`09-mac-app.md`](09-mac-app.md) → "A preview that never appears"; the numbers

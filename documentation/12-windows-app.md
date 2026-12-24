@@ -5469,17 +5469,13 @@ so all three are worth having before you write it.
   killing whatever holds it first was rejected outright — on a developer's own
   machine that is someone else's process.
 
-One more thing the mac learned here that is NOT about stubs. The app will not
-show a preview until the section's built `index.html` has CHANGED, and it
-waits up to 120 seconds for that (mac: `waitForPreviewServer` phase 2 — which
-since 2026-09-20 also breaks out early when the run has announced its server
-and then gone quiet for 45 seconds, so the late arrival is now about 45 s
-rather than two minutes; the cap itself is unchanged). A stub
-that serves a site from anywhere other than the folder a real build writes into
-never trips the check, so the preview arrives two minutes late and the test
-times out first — which looks like the server never came up. The stub must
-BUILD INTO the watched folder. Whatever Windows' equivalent staleness check
-is, its stub owes it the same honesty.
+One more thing the mac learned here that is NOT about stubs. The mac opens a
+preview on the builder's line `PLANTOIR_SITE_LANDED: {...}` (#1011; until then
+it watched for the section's built `index.html` to change). A stub that never
+prints it is an older launcher: its preview opens only after 45 quiet seconds
+and the test times out first, which looks like the server never came up. The
+stub must print it, after its server listens. Windows' stub owes the same once
+its app waits for the line.
 
 One consequence to know rather than fix: the app still takes a lease from
 8081–8084 and still passes `--port <n>`, and the stub now ignores that flag in

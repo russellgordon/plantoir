@@ -4302,48 +4302,57 @@ and on a healthy Mac that warning appears too — but only for the duplicate
 `[::]` attempt after the `0.0.0.0` one has already succeeded. A host listener,
 or an actual connection, is the only signal that decides.
 
-### What the wait waits ON, and what it still reads once a second (#998)
+### What the wait waits ON (#998, #1011)
 
 The wait used to sleep a second at a time in all three phases. Since #998
-it waits on whatever it can be told about, and reads again after a second
-only what cannot tell it anything:
+it waits on whatever it can be told about, and since #1011 the website builder
+tells it when the site has landed, so nothing is read or asked while a site is
+being built:
 
 | What the wait needs | Where it comes from | How it waits |
 |---|---|---|
 | The run has ended, could not start, or was stopped | `ScriptRunner` (`@Observable`) | Woken by the change (`ScriptRunnerWait`) |
 | The address | the launcher's line, collected as it arrives (#235) | Woken by the change |
 | "Launching Quartz preview" (phase 1) | `build_site.py`'s line, collected as it arrives (`ScriptRunner.hasAnnouncedQuartzLaunch`) | Woken by the change |
-| The build has written the site (phase 2) | the section's built `index.html`, written from inside the builder | Read again after a second |
-| The server answers (phase 3), the page last viewed (#504) | an HTTP request | Asked again after a second |
-| The quiet bound (#225) | the clock | Read with the file or the request |
+| The site has landed (phase 2) | `build_site.py`'s `PLANTOIR_SITE_LANDED:` line, collected as it arrives (`ScriptRunner.hasAnnouncedSiteLanded`, #1011) | Woken by the change |
+| "Started a Quartz server", where the quiet bound starts | Quartz's line, collected as it arrives (`ScriptRunner.hasAnnouncedServerStarted`) | Woken by the change |
+| The server answers through this Mac's forwarded address (phase 3), the page last viewed (#504) | an HTTP request | The first ask after the line normally answers (05, measured); asked again after a second while it does not |
+| The quiet bound (#225) | the clock, from when output last arrived | Phase 2 sleeps until the bound or the next change; phase 3 reads it with the request |
 
 `ScriptRunnerWait.untilTheRunChanges(orAfter:)` registers with Observation
 for the runner's standing (running, exit code, launch problem, address,
-launch line, stopped, start time) and returns on the first change or at the
+launch line, server line, landed line, stopped, start time) and returns on the first change or at the
 bound. A registration cannot be withdrawn on macOS 15 (`Observations`, which
 can, needs 26), so each wait holds ONE and a bounded wait leaves it for the
 next instead of adding another; the run's next change releases it, and every
 run ends with one. It does not read the transcript: that would wake it for
 every chunk of build output, which is why the launch line is collected as
 lines arrive, as the address already was, instead of being searched for in
-`displayText` once a second. Phase 1's ten minutes are wall-clock time from
-the start of the phase; phases 2 and 3 still count their one-second turns.
+`displayText` once a second. The ten minutes are wall-clock time from the
+start of phase 1 through phase 2; phase 3 counts its one-second turns.
 
-**The late reload.** When phase 2's two minutes ran out (or the run went
-quiet) before the build was seen to land, the page shown may be the build
-before, and the view reloaded it once, 900 ms later: a guess, which a
-build landing later than that missed. It now reloads once WHEN the build
-lands, `index.html` changing from what it was before the run
-(`PreviewLateBuild.waitForTheBuildToLand`), and not at all if the run ends,
-is stopped or is replaced first, or after ten minutes.
+**What phase 2 decides** is `PreviewLanding.nextStep`, which plays every case
+of `previewPorts.theSiteHasLanded`. A run that never prints the line (an older
+launcher, or a site that never landed) is asked for anyway once it has been
+quiet for 45 seconds after its server started, after ONE look at whether the
+built `index.html` changed. Phase 2's own two-minute cap is gone: a build that
+takes three minutes waits for its line instead of falling through to asking the
+address once a second. A launcher that prints no line therefore opens about 45
+seconds after its server starts, where the reading used to find it within a
+second or two; `refreshLaunchersIfNeeded` brings a folder's launchers up to date
+when the folder opens, so no shipped pair meets this.
 
-**Rejected, for now:** watching `index.html` with a file-system event. It is
-written by the builder's own mirror thread, through the virtual machine's
-shared folder, and whether macOS reports such a write to a watcher has not
-been measured; the APIs that deliver the events are also GCD-based. The
-toolchain printing a line when the mirrored site has landed would let
-phase 2 wait on the run as phase 1 does; it changes `build_site.py`, so it
-is shared with Windows and was left as a question (#998's report).
+**The late reload.** When the run went quiet before saying its site had landed
+and the built page had not changed, the page shown may be the build before, and
+the view reloads it once WHEN the line comes after all or `index.html` changes
+(`PreviewLateBuild.waitForTheBuildToLand`), and not at all if the run ends, is
+stopped or is replaced first, or after ten minutes.
+
+**Rejected:** watching `index.html` with a file-system event (written through
+the virtual machine's shared folder, unmeasured, and the APIs are GCD-based);
+keeping the once-a-second reading beside the line, since the copy reaches the
+disk before the line does and the reading would win every time; and opening on
+Quartz's own server line, which comes before the site's files are checked.
 
 ## Which folders Plantoir uses
 
