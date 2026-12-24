@@ -96,6 +96,10 @@ final class RealHomeTripwireTests: XCTestCase {
     /// made-up home such as `/Users/teacher` — which is what the suite
     /// should do.
     static let testAllowances: [String: Int] = [
+        // The account's own name, for one line of an access list set on a
+        // file inside the test's own temporary folder (#1160): the name is
+        // asked for, the home folder is never opened.
+        "QuartzTeachersTests/RollOverLastStepTests.swift | NSUserName()": 1,
         // Colima mounts only `$HOME`, so the mirror under test has to live
         // under the real one to be visible to the container.
         "QuartzTeachersTests/ToolchainMirrorTests.swift | homeDirectoryForCurrentUser": 1,
