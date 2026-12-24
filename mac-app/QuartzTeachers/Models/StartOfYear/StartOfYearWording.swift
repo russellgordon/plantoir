@@ -199,7 +199,7 @@ nonisolated enum StartOfYearWording {
 
     static func writeFailed(backup fileName: String) -> String {
         let backup: String = BackupItem.nameAsShown(fileName)
-        return "Plantoir could not finish putting the pages into draft. The backup “\(backup)” holds "
+        return "Plantoir could not finish hiding the pages. The backup “\(backup)” holds "
              + "the course as it was before you pressed the button."
     }
 

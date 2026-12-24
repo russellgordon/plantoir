@@ -279,7 +279,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
         let one: String = ActivityTrail.startOfYearStoppedPartWayLine(source: "app", keptCount: 1, backupFileName: "B.zip")
         let two: String = ActivityTrail.startOfYearStoppedPartWayLine(source: "app", keptCount: 2, backupFileName: "B.zip")
         XCTAssertFalse(none.contains("kept"), none)
-        XCTAssertTrue(none.contains("some pages went into draft; offered the backup B.zip"), none)
+        XCTAssertTrue(none.contains("some pages were hidden; offered the backup B.zip"), none)
         XCTAssertTrue(one.contains(", 1 file kept beside its page;"), one)
         XCTAssertTrue(two.contains(", 2 files kept beside their pages;"), two)
     }

@@ -311,7 +311,7 @@ public sealed partial class AssistWorkspace
         int nothingSees = drafted.Count - classesDrafted - firstUsedLater;
         ActivityTrail.Note(ActivityTrail.Event.SectionMadeReadyForTheStartOfTheYear,
             $"made ready for the start of the year {where} — {StartOfYearWording.ClassesCounted(classesDrafted, course.Configuration.ClassNoun)} and " +
-            $"{StartOfYearWording.Counted(firstUsedLater + nothingSees, "other page", "other pages")} put into draft " +
+            $"{StartOfYearWording.Counted(firstUsedLater + nothingSees, "other page", "other pages")} hidden " +
             $"({firstUsedLater} first used later, {nothingSees} that nothing students can see links to), " +
             $"{plan.Pages.Count - drafted.Count} left as they were; backup {Path.GetFileName(backup)}; preview not rebuilt",
             course.Code, section);

@@ -437,11 +437,11 @@ public partial class StartOfYearTests
     [Fact]
     public void TheStoppedPartWayLineCountsWhatWasKept()
     {
-        Assert.Equal("stopped part way getting ready for the start of the year from the app — some pages went into draft; offered the backup TEST_backup_x.zip",
+        Assert.Equal("stopped part way getting ready for the start of the year from the app — some pages were hidden; offered the backup TEST_backup_x.zip",
             ActivityTrail.StartOfYearStoppedPartWayLine("from the app", 0, "TEST_backup_x.zip"));
-        Assert.Equal("stopped part way getting ready for the start of the year from the app — some pages went into draft, 1 file kept beside its page; offered the backup TEST_backup_x.zip",
+        Assert.Equal("stopped part way getting ready for the start of the year from the app — some pages were hidden, 1 file kept beside its page; offered the backup TEST_backup_x.zip",
             ActivityTrail.StartOfYearStoppedPartWayLine("from the app", 1, "TEST_backup_x.zip"));
-        Assert.Equal("stopped part way getting ready for the start of the year from an outside assistant — some pages went into draft, 3 files kept beside their pages; offered the backup TEST_backup_x.zip",
+        Assert.Equal("stopped part way getting ready for the start of the year from an outside assistant — some pages were hidden, 3 files kept beside their pages; offered the backup TEST_backup_x.zip",
             ActivityTrail.StartOfYearStoppedPartWayLine("from an outside assistant", 3, "TEST_backup_x.zip"));
     }
 

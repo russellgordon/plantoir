@@ -1180,8 +1180,8 @@
       {
         "carries": "the course and section; where it was asked from (the app, the assistant, an outside assistant); how many classes and how many other pages went into draft, the other pages split into those first used by a later class and those nothing students can see links to; how many pages were left as they were; the backup's FILE NAME; whether the preview was rebuilt. Never a page's name - the backup is how anyone finds the pages.",
         "event": "section made ready for the start of the year",
-        "line": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N classes} and {N other pages} put into draft ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
-        "lineForAMeeting": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N meetings} and {N other pages} put into draft ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
+        "line": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N classes} and {N other pages} hidden ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
+        "lineForAMeeting": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N meetings} and {N other pages} hidden ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
         "why": "Added with #96. The single largest change the app makes to a teacher's files on one press, usually weeks before anyone looks at the site. 'Why is everything after Day 1 gone?' arrives in September, and without this line the trail shows a teacher who never pressed anything. One line per act; the declined count is carried here rather than as a second 'page settings left as they were' line."
       },
       {
@@ -27796,7 +27796,7 @@
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
       "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
-      "writeFailed": "Plantoir could not finish putting the pages into draft. The backup “{backup}” holds the course as it was before you pressed the button.",
+      "writeFailed": "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.",
       "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
       "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
       "leaveAsItIsButton": "Leave As It Is",

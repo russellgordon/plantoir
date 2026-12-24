@@ -87,9 +87,9 @@ public static partial class AssistWording
 
     public const string MenuPagesWouldMoveOnePage = "1 page would move.";
 
-    public const string MenuWhyItBecomesADraft = "becomes a draft because it has no class date";
+    public const string MenuWhyItBecomesADraft = "is hidden from students because it has no class date";
 
-    public const string MenuWhyItBecomesADraftForAMeeting = "becomes a draft because it has no meeting date";
+    public const string MenuWhyItBecomesADraftForAMeeting = "is hidden from students because it has no meeting date";
 
     public const string MenuWhyKeyLinksPointsAtIt = "Key Links points at it";
 

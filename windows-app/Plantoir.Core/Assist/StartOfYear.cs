@@ -253,7 +253,7 @@ public static class StartOfYearWording
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
     public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
-    public const string WriteFailed = "Plantoir could not finish putting the pages into draft. The backup “{backup}” holds the course as it was before you pressed the button.";
+    public const string WriteFailed = "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.";
     public const string NoFirstClass = "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed.";
 
     /// <summary>
