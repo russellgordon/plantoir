@@ -34,6 +34,7 @@ if (REPO / "contracts").is_dir():
 contracts.reset_cache()
 
 import build_site  # noqa: E402
+import test_embeds_and_watcher  # noqa: E402
 
 CAN_CLOSE_A_FOLDER = os.name == "nt" or os.geteuid() != 0
 
@@ -53,7 +54,10 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.course = self.root / "courses" / "ICS3U"
         self.content = None
-        (self.root / "quartz").mkdir()
+        # The one Quartz file a build stops without (#1174).
+        transformers = self.root / "quartz" / "quartz" / "plugins" / "transformers"
+        transformers.mkdir(parents=True)
+        (transformers / "ofm.ts").write_text(test_embeds_and_watcher.STOCK_OFM, encoding="utf-8")
 
     def lay_out(self, case: dict) -> None:
         shared, own = [], []
