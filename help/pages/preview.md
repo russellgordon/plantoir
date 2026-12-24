@@ -46,7 +46,7 @@ alt: A section's preview in its window, with Back, Reload, Stop Preview and Open
 ## Move around in the preview
 
 - {{control:back}}, {{control:forward}} and {{control:reload}} in the toolbar work as they do in a web browser. The same commands are {{menu:viewBack}} ({{key:viewBack}}), {{menu:viewForward}} ({{key:viewForward}}) and {{menu:viewReloadPage}} ({{key:viewReloadPage}}).
-- {{control:openInBrowser}} in the toolbar, or {{menu:sectionOpenInBrowser}}, opens the page you are looking at in your web browser.
+- {{control:openInBrowser}} in the toolbar, or {{menu:sectionOpenInBrowser}}, opens the page you are looking at in your web browser. See [Open a section's site in your browser](page:open-in-browser).
 
 ## See a change you made
 
