@@ -139,8 +139,8 @@ public static class WorkLease
                 try
                 {
                     System.IO.Directory.CreateDirectory(Directory(workspacePath));
-                    LeaseFiles.Write(path, () => File.WriteAllText(path,
-                        $"{Environment.ProcessId}\n{Process.GetCurrentProcess().ProcessName}\n{moment}\n"));
+                    string body = FirstFourLines(moment);
+                    LeaseFiles.Write(path, () => File.WriteAllText(path, body));
                 }
                 catch { /* an unwritable folder must not stop the work itself */ }
             }
@@ -484,6 +484,23 @@ public static class WorkLease
     }
 
     /// <summary>
+    /// The first four lines of every lease this process writes
+    /// (<c>file-formats.json</c> → <c>workLease.lines</c>): id, name,
+    /// <paramref name="moment"/>, and this process's START, so a lease left by a
+    /// program that crashed is not taken for that of a later one of the same
+    /// name and id (#828). A start that cannot be read leaves the fourth line
+    /// empty, never out: what a lease says after these is found by its line.
+    /// </summary>
+    internal static string FirstFourLines(string moment)
+    {
+        using var me = Process.GetCurrentProcess();
+        string start = "";
+        try { start = StartMoment(me.StartTime); }
+        catch { /* none to record: the name check still applies */ }
+        return $"{Environment.ProcessId}\n{me.ProcessName}\n{moment}\n{start}\n";
+    }
+
+    /// <summary>
     /// The body of a lease this process writes: id, name, the moment (UTC,
     /// "O"), and — when <paramref name="withStart"/> — this process's START on
     /// line 4, the mac's spelling (seconds since 1970, a dot, six digits).
@@ -494,14 +511,10 @@ public static class WorkLease
     /// </summary>
     public static string LeaseBody(bool withStart)
     {
+        string moment = DateTime.UtcNow.ToString("O");
+        if (withStart) return FirstFourLines(moment);
         using var me = Process.GetCurrentProcess();
-        string body = $"{Environment.ProcessId}\n{me.ProcessName}\n{DateTime.UtcNow:O}\n";
-        if (withStart)
-        {
-            try { body += StartMoment(me.StartTime) + "\n"; }
-            catch { /* no start to record: the name check still applies */ }
-        }
-        return body;
+        return $"{Environment.ProcessId}\n{me.ProcessName}\n{moment}\n";
     }
 
     /// <summary>

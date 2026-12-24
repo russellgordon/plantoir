@@ -19,7 +19,7 @@ SectionVerbsUiTests OutsideDeployGreysUiTests DeployFolderUiTests
 ## Hands-on steps still owed
 
 - **#936 item 5, in a VM:** the first preview of a page with a `phet` block (`gas-properties`), online, then again with `.downloaded` removed and the VM's network adapter off: the stop is explained, the previous site is left, and one trail line is written each time. Record the seconds and the connection; put the adapter back.
-- #1156, #1157, #828, #1043: none beyond the window classes. Wake and a menu opening are not wired to look at the leases again (#828's own choice).
+- #1156, #1157, #828, #1043: none beyond the window classes. Wake is not wired to look at the leases again (#828).
 - **Mac:** `AssistContractTests` and `ContractTextShapeTests`, for the new key in `course-management.json`; the Help book, for the one token below. No Xcode build was made.
 
 ## Conflicts, and how each was settled
@@ -37,7 +37,7 @@ SectionVerbsUiTests OutsideDeployGreysUiTests DeployFolderUiTests
 - `KeptDownloadsReport.cs`: its event is picked by a `switch`, which `ActivityTrailWiringTests` counts as recorded; `? :` it does not.
 - `MachineLineFields.cs`: `IsTrue` had no caller left; removed.
 - `TaskScheduling.cs`: a scheduled leg that builds again hands over its `PLANTOIR_DOWNLOADED:` line too, as 1157 made it do for the site files line; pinned in `ScheduledWrapperRunTests`.
-- `help/pages/school-year.md`: #1043's contract now holds the sentence "Wait a moment, then try again.", which this page typed out, so `help/build_help.py --check` failed. The page now takes it by token; the words a teacher reads are the same.
+- `help/pages/school-year.md`: #1043's contract now holds the sentence "Wait a moment, then try again.", which this page typed out, so `help/build_help.py --check` failed. That key is Windows only and about backups, so the page now says "Wait a moment and try again." in its own words (review LOW 1).
 - Documentation 12: the builds folder's sweeps now include what a rename set aside.
 
 ## Checked by script on the Mac

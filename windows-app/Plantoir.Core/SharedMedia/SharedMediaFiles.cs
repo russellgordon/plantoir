@@ -46,8 +46,12 @@ public static class SharedMediaFiles
     /// The SHA-256 of a file as 64 lower-case hex digits, read a megabyte at a time;
     /// null when it cannot be read.
     /// </summary>
-    public static string? Checksum(string path)
+    public static string? Checksum(string path) => Checksum(path, out _);
+
+    /// <param name="stoppedBy">Why it could not be read; null when it was.</param>
+    private static string? Checksum(string path, out Exception? stoppedBy)
     {
+        stoppedBy = null;
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
@@ -67,21 +71,24 @@ public static class SharedMediaFiles
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            stoppedBy = error;
             return null;
         }
     }
 
     /// <summary>
-    /// <see cref="Checksum"/>, asked again for a moment while another program
-    /// holds the file (#1043, <see cref="Plantoir.Core.Models.HeldFiles.Pauses"/>).
+    /// <see cref="Checksum(string)"/>, asked again for a moment while another program
+    /// holds the file (#1043, <see cref="Plantoir.Core.Models.HeldFiles.Pauses"/>):
+    /// one that reading met, or one open without letting it be deleted.
     /// </summary>
     public static string? ChecksumWaitingForAHold(string path)
     {
         for (int attempt = 0; ; attempt++)
         {
-            string? checksum = Checksum(path);
-            if (checksum is not null || !Plantoir.Core.Models.HeldFiles.IsHeld(path)
-                || !Plantoir.Core.Models.HeldFiles.WaitBeforeTryingAgain(attempt)) return checksum;
+            string? checksum = Checksum(path, out Exception? stoppedBy);
+            if (stoppedBy is null) return checksum;
+            bool isHeld = Plantoir.Core.Models.HeldFiles.IsSharingViolation(stoppedBy) || Plantoir.Core.Models.HeldFiles.IsHeld(path);
+            if (!isHeld || !Plantoir.Core.Models.HeldFiles.WaitBeforeTryingAgain(attempt)) return checksum;
         }
     }
 

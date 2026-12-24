@@ -202,8 +202,47 @@ public class WorkLeaseContractTests
             Assert.Equal(System.Diagnostics.Process.GetCurrentProcess().ProcessName, lines[1]);
             Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z$", lines[2]);
             Assert.Equal(lines[2], lease.Claim.Moment);
+            // #828: and the start of the process that holds it, on the fourth line.
+            Assert.Equal(4, lines.Length);
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            Assert.Equal(WorkLease.StartMoment(me.StartTime), lines[3]);
+            Assert.Equal((me.ProcessName, lines[3]), WorkLease.ReadBody(body));
         }
         finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    /// <summary>
+    /// #828: a program that crashed leaves its lease, and Windows may hand its id
+    /// to a later one of the same name. That one holds nothing, so Deploy is not
+    /// greyed for as long as it runs. A lease of three lines, an older
+    /// Plantoir's, is still judged on the name.
+    /// </summary>
+    [Fact]
+    public void ALeaseLeftByAnEarlierProgramOfTheSameNameAndIdHoldsNothing()
+    {
+        string folder = NewLeaseFolder();
+        using var other = StrangerProcess.Start();
+        try
+        {
+            string activity = Path.Combine(folder, "courses", ".internal", "activity");
+            Directory.CreateDirectory(activity);
+            string lease = Path.Combine(activity, $"ICS3U.{WorkLease.Publishing}.{other.Id}.lease");
+            string three = $"{other.Id}\n{other.ProcessName}\n2026-12-24T00:00:00.0000000Z\n";
+            bool Holds(string body)
+            {
+                File.WriteAllText(lease, body);
+                return WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, "ICS3U", claim: null) is not null;
+            }
+            Assert.True(Holds(three + WorkLease.StartMoment(other.StartTime) + "\n"), "a live program's lease holds nothing");
+            Assert.False(Holds(three + WorkLease.StartMoment(other.StartTime.AddHours(-1)) + "\n"), "a lease left by an earlier program still holds the course");
+            Assert.True(Holds(three), "an older Plantoir's lease holds nothing");
+            Assert.True(Holds(three + "\n"), "a lease with an empty start holds nothing");
+        }
+        finally
+        {
+            try { other.Kill(entireProcessTree: true); } catch { }
+            try { Directory.Delete(folder, true); } catch { }
+        }
     }
 
     // ---- 873-9d2: one lease file per folder, course and kind for this process ----

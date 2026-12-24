@@ -87,8 +87,8 @@ public sealed class DeployHeldElsewhereTests
 
     /// <summary>
     /// The button, and the offer to deploy after an Undo, give the rule the same
-    /// answer; Section ▸ Deploy… reads the button; the pointer reaching Deploy
-    /// has the leases looked at again.
+    /// answer; Section ▸ Deploy… reads the button; the pointer reaching Deploy,
+    /// or a menu opening, has the leases looked at again.
     /// </summary>
     [Fact]
     public void BothCallersPassTheWatchersAnswerAndTheMenuReadsTheButton()
@@ -109,7 +109,10 @@ public sealed class DeployHeldElsewhereTests
         Assert.Contains("SectionButtons.Deploy(underWay, heldElsewhere,", offered);
         Assert.Contains("DeployFrame.PointerEntered += (_, _) => LeaseWatcher.LookAgain();", MethodIn("    public SectionDetailView("));
 
-        Assert.Contains("DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,", File.ReadAllText(Path.Combine(app, "MainWindow.Menus.cs")));
+        string menus = File.ReadAllText(Path.Combine(app, "MainWindow.Menus.cs")).Replace("\r\n", "\n");
+        Assert.Contains("DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,", menus);
+        int opening = menus.IndexOf("    private void MenuIsOpening()", StringComparison.Ordinal);
+        Assert.Contains("LeaseWatcher.LookAgain();", menus[opening..menus.IndexOf("\n    }\n", opening, StringComparison.Ordinal)]);
         Assert.Contains("if (!DeployButtonIsEnabled) return false;", MethodIn("    internal bool PressDeploy("));
     }
 }

@@ -584,6 +584,8 @@ public sealed partial class MainWindow
     private void MenuIsOpening()
     {
         SelectedSectionDetail()?.ReadTheOfferAgain();
+        // #828: and what other programs hold, off this thread; the menus are drawn again when it is read.
+        Plantoir.Core.Assist.LeaseWatcher.LookAgain();
         ApplyMenuEnablement();
         EditMenuIsOpening();
     }

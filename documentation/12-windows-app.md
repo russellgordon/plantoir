@@ -1181,8 +1181,10 @@ notification).
   the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
   Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
   for the whole course until #868. This app's own assistant keeps "Available in a
-  moment"; a copy being saved adds no reason. The pointer reaching the button has the
-  leases looked at again. A press that meets a lease taken since the last look is
+  moment"; a copy being saved adds no reason. The pointer reaching the button, or a menu
+  opening, has the leases looked at again. Every lease carries its holder's start on
+  line 4 (`WorkLease.FirstFourLines`), so one left by a program that crashed does not
+  grey Deploy when Windows gives its id to another of the same name. A press that meets a lease taken since the last look is
   still refused in words.
 - **Two buttons read Dismiss.** Narrator's name for each is that word and its line
   (`SectionProblemsWording.DismissNamed`).
@@ -1525,8 +1527,8 @@ Claude and Codex doors do since #884's first part (2026-11-13: the config's
 `env`, and a sixth `-c` pair; `AssistWorkspace.DoorAssistantVariable`), and
 `plantoir-mcp` does not read it yet — and `plantoir-mcp` owes the key as its `assist` lease's fifth line
 (`file-formats.json` → `workLease.lines`), writing line 4 first (the start, or
-an empty line): its assist lease has three lines today, and a key appended
-would be read as the start and the hold as gone (`workLease.bodyCases`); until then a Windows hold names
+an empty line): its assist lease has those four lines since #828, so the key
+follows them (`workLease.bodyCases`); until then a Windows hold names
 none and the mac's sentences list all three, which is still true. (Windows
 keeps its older "Claude or Codex" words until then, held by name: see
 "After the mac's #783, #850 and #865" below.) What it owes, and the windows issue for #783 lists:
@@ -2727,7 +2729,7 @@ situation keys `deployedFolderReady` and `deployedFolderShown`. #885 (4):
 
 **Why the nine sentences are held rather than filled.** Filling `{assistant}`
 by `doorCourseHold.naming` needs the hold's door, which only the assist
-lease's fifth line carries, and Windows writes three lines (#884 item 7, with
+lease's fifth line carries, and Windows writes four (#884 item 7, with
 `WorkLease`, deliberately not touched here). With no line 5 every Windows
 hold names none, and the contract's `anyAssistant` for that is "Claude, Codex
 or GitHub Copilot": a sentence naming a door a Windows teacher cannot open.
