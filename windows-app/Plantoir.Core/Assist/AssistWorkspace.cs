@@ -3172,12 +3172,18 @@ public sealed partial class AssistWorkspace
         // The older record is Netlify's. In use: kept with the website, or
         // brought in and what fails said. Not in use: what fails is left, unsaid.
         LegacyRecordsBroughtIn? broughtIn = null;
+        bool anOlderRecordCouldNotBeRead = false;
         if (!netlifyIsInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, [], []);
-        else if (!onlyHostsNotInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+        else if (!onlyHostsNotInUse)
+        {
+            broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+            // Only the bring-in has filed anything yet, so what is there is an older record.
+            anOlderRecordCouldNotBeRead = couldNotRead.Count > 0 || AnOlderRecordIsBesideAnUnreadableOne(course, sectionNumber);
+        }
         try
         {
             return PlanTheRecords(step, course, sectionNumber, onlyHostsNotInUse, kept, moved, stillPinned, couldNotRead)
-                with { BroughtIn = broughtIn };
+                with { BroughtIn = broughtIn, AnOlderRecordCouldNotBeRead = anOlderRecordCouldNotBeRead };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -3185,6 +3191,23 @@ public sealed partial class AssistWorkspace
             if (ReferenceEquals(said, error)) throw;
             throw said;
         }
+    }
+
+    /// <summary>
+    /// Whether an older Netlify record is there while the current one cannot
+    /// be read, so what a deploy reads cannot be told and the older one was
+    /// not brought in (the mac's <c>moveTheLegacyMarkerIn</c> refuses here too).
+    /// </summary>
+    private bool AnOlderRecordIsBesideAnUnreadableOne(Course course, int sectionNumber)
+    {
+        string current = CurrentMarkers(course, sectionNumber)[0];
+        if (!File.Exists(current) && !Directory.Exists(current)) return false;
+        if (NetlifyRecords.BytesOf(current) is not null) return false;
+        foreach (string older in LegacyRecords(_folder, course, sectionNumber))
+        {
+            if (File.Exists(older) || Directory.Exists(older)) return true;
+        }
+        return false;
     }
 
     /// <summary>The records' ops of <see cref="PlanSiteRelease"/>, once the bring-in is made.</summary>
@@ -3425,16 +3448,19 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// From the menu, an older website record that could not be brought in
+    /// From the menu, an older website record that could not be brought in,
+    /// because it could not be read or could not leave the built website,
     /// stops the rollover whole, as on the Mac (#957): the last step said a
     /// new address, so going on with the old one would change what the
     /// teacher read. Thrown before the step is made, so nothing is changed
-    /// once the bring-in is put back. An assistant's rollover goes on and says
-    /// so in its answer, as before.
+    /// once the bring-in is put back. A CURRENT record that cannot be read,
+    /// with no older one there, does not stop it: the finished sentence says
+    /// Plantoir could not tell. An assistant's rollover goes on and says so in
+    /// its answer, as before.
     /// </summary>
     internal void StopWhenAnOlderRecordStays(SiteRelease? released)
     {
-        if (SpeaksFromTheMenu && released is { SomethingIsStillPinned: true }) throw new OlderRecordNotBroughtInException();
+        if (SpeaksFromTheMenu && released is { SomethingIsStillPinned: true } or { AnOlderRecordCouldNotBeRead: true }) throw new OlderRecordNotBroughtInException();
     }
 
     /// <summary>An older website record that could not be brought in (<see cref="StopWhenAnOlderRecordStays"/>).</summary>
@@ -3659,6 +3685,13 @@ public sealed partial class AssistWorkspace
 
         /// <summary>What the bring-in before the step did, put back when the step is then refused (#949 S7b3b); null when it moved nothing.</summary>
         internal LegacyRecordsBroughtIn? BroughtIn { get; init; }
+
+        /// <summary>
+        /// Whether an OLDER record of a host in use was left in the built
+        /// website because it, or the current record beside it, could not be
+        /// read: the menu's rollover stops there (<see cref="StopWhenAnOlderRecordStays"/>).
+        /// </summary>
+        internal bool AnOlderRecordCouldNotBeRead { get; init; }
 
         /// <summary>Whether this section was pinned to any website at all.</summary>
         public bool ReleasedAnything => KeptFiles.Count > 0;

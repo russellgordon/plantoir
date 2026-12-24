@@ -38,6 +38,7 @@ public sealed class RollOverLastStepTests : IDisposable
     private string Fragment => Path.Combine(Record, "20260601T120000Z-netlify.json");
     private string Netlify => Path.Combine(Course, ".netlify_sites", "section1.json");
     private string Older => Path.Combine(Course, ".merged_output", "section1", ".netlify_site.json");
+    private string OlderInTheBuildRoot => Path.Combine(BuildOutputLocation.ForSection(_buildRoot, "ICS3U", 1), ".netlify_site.json");
     private string Day2 => Path.Combine(Course, "section1", "All Classes", "Unit 1, Day 2.md");
 
     // ---- Initializer ---------------------------------------------------------------
@@ -365,17 +366,85 @@ public sealed class RollOverLastStepTests : IDisposable
     /// new address. MUST FAIL with the dates moved and the old website kept.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AnOlderWebsiteRecordThatIsHeldStopsItWhole(bool datesAlreadyRight)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnOlderWebsiteRecordThatIsHeldStopsItWhole(bool inTheBuildRoot, bool datesAlreadyRight)
     {
-        Lay(Older, LastYear);
+        string older = inTheBuildRoot ? OlderInTheBuildRoot : Older;
+        Lay(older, LastYear);
         if (datesAlreadyRight) PutTheDatesRight();
         var before = Everything();
         AssistToolAnswer said;
-        using (RollOverRecordsTests.HeldOpen(Older, FileShare.Read)) said = RollOver("new", planning: false);
+        using (RollOverRecordsTests.HeldOpen(older, FileShare.Read)) said = RollOver("new", planning: false);
         Assert.Equal(RollOverLastStep.Record.TheOldWebsite, said.RollOverStoppedAt);
         Assert.Equal(before, Everything());
+        Assert.Equal(LastYear, File.ReadAllText(older));
+    }
+
+    /// <summary>
+    /// An older website record no other program may even read, alone or beside
+    /// a current one: the same stop, and once it is let go the rollover goes
+    /// through. The copy of the course does not meet it: the built website is
+    /// not in the copy. MUST FAIL with the dates moved, or the current record
+    /// set aside, and the old website kept.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void AnOlderWebsiteRecordNobodyMayReadStopsItWhole(bool inTheBuildRoot, bool besideACurrentRecord, bool datesAlreadyRight)
+    {
+        string older = inTheBuildRoot ? OlderInTheBuildRoot : Older;
+        Lay(older, LastYear);
+        if (besideACurrentRecord) Lay(Netlify, """{"site_id": "this-year", "name": "this-year"}""");
+        if (datesAlreadyRight) PutTheDatesRight();
+        var before = Everything();
+        AssistToolAnswer said;
+        using (RollOverRecordsTests.HeldOpen(older, FileShare.None)) said = RollOver("new", planning: false);
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, said.RollOverStoppedAt);
+        Assert.StartsWith("Nothing was changed", said.Summary);
+        Assert.Equal(before, Everything());
+        Assert.Equal(LastYear, File.ReadAllText(older));
+
+        AssistToolAnswer done = RollOver("new", planning: false);
+        Assert.Null(done.RollOverStoppedAt);
+        Assert.False(File.Exists(older) || File.Exists(Netlify) || File.Exists(Fragment), done.Summary);
+    }
+
+    /// <summary>
+    /// An older record beside a current one that cannot be read stops it too,
+    /// as on the Mac; a current one with no older record goes on
+    /// (<c>RollOverCouldNotTellTests</c>). MUST FAIL with the dates moved.
+    /// </summary>
+    [Fact]
+    public void AnOlderWebsiteRecordBesideOneThatCannotBeReadStopsItWhole()
+    {
+        Lay(Older, LastYear);
+        Directory.CreateDirectory(Netlify);   // a folder in the record's place: there, and never readable
+        var before = Everything();
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, RollOver("new", planning: false).RollOverStoppedAt);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>An assistant's rollover goes on past an older record nobody may read, and so does the menu's that keeps the website.</summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow, "new")]
+    [InlineData(AssistSurface.Menu, "same")]
+    public void AnOlderWebsiteRecordNobodyMayReadStopsNoOtherRollover(AssistSurface surface, string website)
+    {
+        Lay(Older, LastYear);
+        AssistToolAnswer said;
+        using (RollOverRecordsTests.HeldOpen(Older, FileShare.None)) said = RollOver(website, planning: false, surface);
+        Assert.Null(said.RollOverStoppedAt);
+        Assert.False(File.Exists(Fragment), said.Summary);
+        Assert.Equal(LastYear, File.ReadAllText(Older));
     }
 
     /// <summary>An assistant's refusal carries no record: it has no sheet.</summary>

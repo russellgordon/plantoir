@@ -97,7 +97,7 @@ internal sealed class SectionVerbDialog
         _dialog.Content = _host;
         if (IsWide(item))
         {
-            // Wide enough for the plan table's three columns, and the SAME
+            // Wide enough for a plan table's columns (four in Re-date's), and the SAME
             // width at every stage: a dialog that widened at the plan would
             // jump (the mac rejected widening mid-flow for that, #524). Since
             // #634 (the mac's #621, the sheets resize) the width follows the
@@ -523,7 +523,7 @@ internal sealed class SectionVerbDialog
         view._rollOver = new RollOverSteps(website, DomainsNow(course, section));
         view._afterACustomDomainChanged = afterACustomDomainChanged;
 
-        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560 };
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         var remembered = TimetableMemory.Read(verbs.Folder, course.Code, section, today, recording: false);
         var dates = remembered?.Dates.OrderBy(day => day).ToList() ?? new List<DateOnly>();
         if (dates.Count > 0)
@@ -662,7 +662,7 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private StackPanel DomainStep(RollOverCustomDomain.Question asked)
     {
-        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560 };
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         var explanation = Words(AssistWording.RollOverDomainExplanation(asked.Service));
         AutomationProperties.SetAutomationId(explanation, "rollOverDomainExplanation");
         panel.Children.Add(explanation);
