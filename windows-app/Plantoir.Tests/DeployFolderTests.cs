@@ -303,7 +303,7 @@ public sealed class DeployFolderTests : IDisposable
     public void TheFolderChosenGoesToTheSettingsPageOnScreen()
     {
         Assert.Contains("_choice.Choose(slot, (chosenSlot, path) => _onScreen()?.Take(chosenSlot, path)", App("Views", "PublishingChoiceView.cs"));
-        Assert.Contains("onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice);", App("Views", "CourseSettingsView.xaml.cs"));
+        Assert.Contains("onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice,", App("Views", "CourseSettingsView.xaml.cs"));
         Assert.Contains("!IsClosed && DetailHost.Content is CourseSettingsView page\n        && string.Equals(page.Course.DirectoryPath, course.DirectoryPath",
                         App("MainWindow.xaml.cs"));
     }

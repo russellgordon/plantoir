@@ -75,8 +75,9 @@ public static class SectionButtons
     /// does one another program saves. Nor while a folder the course deploys to
     /// cannot be used (<paramref name="deployFoldersAreUsable"/>, #986), then an
     /// account or a token (<paramref name="accountNeed"/>, #1129), said last, in
-    /// the order of the mac's <c>deployHelp</c>. This app's own assistant is none of the programs the
-    /// contract's sentence names, so its work keeps the sentence Preview gives.
+    /// the order of the mac's <c>deployHelp</c>. This app's own
+    /// assistant is none of the programs the contract's sentence names, so its
+    /// work keeps the sentence Preview gives.
     /// </summary>
     public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true, DeployAccountNeed? accountNeed = null)
     {

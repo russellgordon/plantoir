@@ -167,10 +167,10 @@ public class DeployAccountWordingContractTests
             if (types.Contains("local_folder")) continue;   // an unchosen folder refuses first, on its own words
 
             Assert.Equal(need?.AsText, MultiDestinationDeployRunner.RefusalReason(destinations, id, tokens));
-            Assert.Equal(need is null, SectionButtons.Deploy(false, false, null, false, false, "ICS3U", accountNeed: need).Enabled);
+            Assert.Equal(need is null, SectionButtons.Deploy(false, DeployHold.Nothing, null, false, false, "ICS3U", accountNeed: need).Enabled);
             if (need is null) continue;
             refused++;
-            Assert.Equal(need.Title, SectionButtons.Deploy(false, false, null, false, false, "ICS3U", accountNeed: need).Tip);
+            Assert.Equal(need.Title, SectionButtons.Deploy(false, DeployHold.Nothing, null, false, false, "ICS3U", accountNeed: need).Tip);
             Assert.DoesNotContain("\n", need.AsText);
 
             string folder = Directory.CreateTempSubdirectory("plantoir-one-text").FullName;

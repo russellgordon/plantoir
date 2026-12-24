@@ -395,8 +395,14 @@ public sealed class UndoSettingsStepTests : IDisposable
         string whileTyping = pane[typing..typed];
         Assert.Contains("_settings.TypeCloudflareAccountId(", whileTyping);
         Assert.DoesNotContain("Commit", whileTyping);
-        Assert.Contains("if (args.Key == VirtualKey.Enter) _ = NoteTheChange();", pane);
-        Assert.Contains("_field.LostFocus += (_, _) => _ = NoteTheChange();", pane);
+        // Return and leaving the box both keep the change, each after its own look at the problem (#1129).
+        foreach (string handler in new[] { "_field.KeyDown += (_, args) =>", "_field.LostFocus += (_, _) =>" })
+        {
+            int begins = pane.IndexOf(handler, StringComparison.Ordinal);
+            Assert.True(begins >= 0, handler);
+            Assert.Contains("_ = NoteTheChange();", pane[begins..pane.IndexOf("};", begins, StringComparison.Ordinal)]);
+        }
+        Assert.Contains("if (args.Key != VirtualKey.Enter) return;", pane);
         Assert.Contains("await _settings.CommitCloudflareAccountIdAsync()", pane);
         Assert.DoesNotContain("ChangeCloudflareAccountId(", pane);
 
