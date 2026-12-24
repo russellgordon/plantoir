@@ -60,8 +60,8 @@ internal sealed class MyProgressSettingsView
     {
         _headings = headings;
 
-        int first = settings().SectionNumbers.FirstOrDefault(1);
-        _switch = new ToggleSwitch { IsOn = settings().IncludesMyProgress(first), OnContent = "", OffContent = "" };
+        // What the build reads for section 1, whatever sections there are (the contract's `switch`).
+        _switch = new ToggleSwitch { IsOn = settings().IncludesMyProgress(1), OnContent = "", OffContent = "" };
         AutomationProperties.SetAutomationId(_switch, "includeMyProgressToggle");
         _switch.Toggled += (_, _) =>
         {
@@ -436,13 +436,14 @@ internal sealed class MyProgressSettingsView
 
     private void ShowTheSentences(IReadOnlyList<string> repeated)
     {
+        // Before the sentences: one said in a panel put away is heard by no one.
+        _sentences.Visibility = repeated.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         while (_sentences.Children.Count > repeated.Count) _sentences.Children.RemoveAt(_sentences.Children.Count - 1);
         for (int at = 0; at < repeated.Count; at++)
         {
             if (at == _sentences.Children.Count) _sentences.Children.Add(RefusedEntry.NewSentence("successCriteriaHeadingRepeated"));
             RefusedEntry.Say((TextBlock)_sentences.Children[at], CourseSettingsWording.MyProgressHeadingRepeated(repeated[at]));
         }
-        _sentences.Visibility = repeated.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static Button IconButton(string glyph, string name, string automationId)

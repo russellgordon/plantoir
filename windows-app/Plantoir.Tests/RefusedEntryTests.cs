@@ -1,12 +1,12 @@
-using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
 
 /// <summary>
 /// #1154: every box that refuses what was typed in it wears the one mark
 /// (<c>shared-rules.json</c> → <c>savingSettings.refusedEntry</c>), and it is
-/// drawn in one place. What it looks like is <c>MyProgressSettingsUiTests</c>'
-/// and the clerk's.
+/// drawn in one place. That it is really there, and clear of what is typed, is
+/// <c>RefusedEntryUiTests</c>'.
 /// </summary>
 public sealed class RefusedEntryTests
 {
@@ -70,6 +70,26 @@ public sealed class RefusedEntryTests
         Assert.Contains("AutomationProperties.SetHelpText(Box, problem ?? \"\");", source);
         Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", source);
         Assert.Contains("AutomationProperties.SetAccessibilityView(drawn, AccessibilityView.Raw);", source);
-        Assert.Matches(new Regex(@"Padding\s*=\s*wanted"), source);   // the text is kept clear of the mark
+        Assert.Contains("AutomationProperties.SetHelpText(_typedIn, Problem ?? \"\");", source);
+    }
+
+    /// <summary>
+    /// A box refused before it is on the screen: its spacing is left alone
+    /// until its parts are found, taken once however often it is looked at
+    /// again while marked, and given back when the entry is put right.
+    /// </summary>
+    [Fact]
+    public void TheBoxsOwnSpacingIsTakenOnceAndComesBack()
+    {
+        var room = new RoomForTheMark(22);
+        Assert.Null(room.Wanted(isMarked: true));
+        Assert.Null(room.Wanted(isMarked: false));
+        room.PartsWereFound(6);
+        for (int time = 0; time < 3; time++)
+        {
+            Assert.Equal(28, room.Wanted(isMarked: true));
+            room.PartsWereFound(28);
+        }
+        Assert.Equal(6, room.Wanted(isMarked: false));
     }
 }

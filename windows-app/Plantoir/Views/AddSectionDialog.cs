@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
@@ -22,7 +23,9 @@ public sealed class AddSectionDialog : ContentDialog
     private readonly Course _course;
     private readonly NumberBox _numberBox = new()
     {
-        Width = 140,
+        // The − and +, the ✕ and the mark take about 135 of it between them;
+        // what is left holds the number typed.
+        Width = 200,
         Minimum = 1,
         SmallChange = 1,
         SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
@@ -55,6 +58,7 @@ public sealed class AddSectionDialog : ContentDialog
             _ => $"{course.Code} already has sections {JoinWithAnd(existing)}.",
         };
 
+        AutomationProperties.SetAutomationId(_numberBox, "addSectionNumber");
         _numberBox.Value = SectionAdder.SuggestedNumber(existing);
         _numberBox.ValueChanged += (_, _) => RefreshValidation();
 

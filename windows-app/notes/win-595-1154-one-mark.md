@@ -11,3 +11,13 @@ Started 22:01 on 2026-12-23; hard stop 01:21. From `origin/issue/595-my-progress
 - Unit word sheet: the box is greyed while the rename runs, so it cannot be marked meanwhile (the Mac review's L3).
 
 To look at on a machine: text beside the mark in a TextBox, the AutoSuggestBox and the NumberBox; the box inside its row (30 high in 32); light, dark and a contrast theme; a space typed in a heading.
+
+## Fix round after the review (written, not built)
+
+- `RoomForTheMark` (Core) takes a box's own trailing room once, when its inner parts are found; until then its spacing is left alone. A box made in code has no standard spacing before it is on the screen.
+- Add Section's number box is 200 wide: −, +, the ✕ and the mark take about 135.
+- The reason is the help text of the box inside an AutoSuggestBox or a NumberBox too, and the sentences' panel is shown before a sentence is announced.
+- A failed Rename Unit Word gives the keyboard back to the word. The My progress switch shows what section 1 has, as the contract says.
+- `RefusedEntryUiTests` looks for the drawn sign (raw view, id `refusedEntryMark`) and measures the words beside it.
+- Not built: the sign before a sentence no other entry would put right (`refusedEntry.notMarked`): both rename sheets, Keep a Copy, an Add Section that failed. No box is wrongly marked.
+- Not covered by a test: the form drawn again with a row open; a domain marked, then another section chosen.

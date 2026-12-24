@@ -907,6 +907,8 @@ public sealed partial class CourseSettingsView : UserControl
                 running = false;
                 field.IsEnabled = true;
                 DialogButtons.EnablePrimary(dialog, true);
+                // The sheet stays open: the field, greyed while it had the keyboard, takes it back.
+                if (args.Cancel) field.Focus(FocusState.Programmatic);
                 deferral.Complete();
             }
         };

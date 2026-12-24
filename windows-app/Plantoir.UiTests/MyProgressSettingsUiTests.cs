@@ -108,12 +108,64 @@ public class MyProgressSettingsUiTests
         FileHolds(app, """["A","B","C"]""", "with three");
         DoubleClick(app, "A");
         Type(app, "Z");
-        app.ClickMiddleOf(Row(app, "B"));
+        // Held: the box loses the keyboard while the button is down, and the
+        // rows must not move until it is let go. A click at once hides that.
+        app.BringToFront();
+        Mouse.MoveTo(DrivenApp.MiddleOf(Row(app, "B"), app.Window.BoundingRectangle));
+        Mouse.Down(MouseButton.Left);
+        try
+        {
+            Wait.UntilInputIsProcessed();
+            Retry.WhileTrue(() => app.FindOrNull(Field, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true, TimeSpan.FromSeconds(2));
+            Assert.Equal("Z", app.Find(Field, Field).AsTextBox().Text);
+            Assert.Equal("""["A","B","C"]""", InTheFile(app));
+        }
+        finally { Mouse.Up(MouseButton.Left); }
         FileHolds(app, """["B","C","Z"]""", "after the click");
         Assert.True(Retry.WhileFalse(() => Row(app, "B").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault, Patience).Result, "B is not selected");
         Assert.False(Row(app, "Z").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault);
         app.ClickMiddleOf(app.Find("removeSuccessCriteriaHeading", "Remove"));
         FileHolds(app, """["C","Z"]""", "after -");
+    }
+
+    /// <summary>Rename from a row's menu leaves the keyboard in the row's box once the menu has closed; Remove takes the row away.</summary>
+    [UiFact]
+    public void RenameAndRemoveFromARowsMenu()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(Code);
+        foreach (string heading in new[] { "A", "B" }) Add(app, heading);
+        FileHolds(app, """["A","B"]""", "with two");
+        FromTheMenuOf(app, "A", "renameSuccessCriteriaHeading");
+        Type(app, "Z");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        FileHolds(app, """["B","Z"]""", "after Rename");
+        FromTheMenuOf(app, "B", "removeSuccessCriteriaHeadingFromTheMenu");
+        FileHolds(app, """["Z"]""", "after Remove");
+    }
+
+    private static void FromTheMenuOf(DrivenApp app, string heading, string itemId)
+    {
+        app.RightClickMiddleOf(Row(app, heading));
+        DrivenApp.PressMenuItem(app.Find(itemId, itemId));
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull(itemId, TimeSpan.Zero) is null, Patience).Result, "the menu stayed open");
+    }
+
+    /// <summary>A marked row is still there, marked, after the switch was turned off and on again.</summary>
+    [UiFact]
+    public void AMarkedRowIsThereAgainWhenTheSwitchComesBackOn()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(Code);
+        Add(app, "A");
+        Add(app, "a");
+        SentenceIs(app, "A", "after Enter on a repeat");
+        app.Find("includeMyProgressToggle", "Include the My progress page").AsToggleButton().Toggle();
+        SentenceIs(app, null, "with the switch off");
+        app.Find("includeMyProgressToggle", "Include the My progress page").AsToggleButton().Toggle();
+        SentenceIs(app, "A", "with the switch on again");
+        Assert.Equal("a", app.Find(Field, Field).AsTextBox().Text);
+        FileHolds(app, """["A"]""", "with the switch on again");
     }
 
     /// <summary>− while a new row is typed in only takes the row away; Escape does too; the switch off keeps the headings, and greys the list.</summary>

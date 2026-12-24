@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Views;
 
@@ -51,7 +52,7 @@ public sealed class RefusedEntry : Grid
     private FrameworkElement? _border;
     private FrameworkElement? _content;
     private Control? _typedIn;
-    private Thickness _padding;
+    private readonly RoomForTheMark _room = new(MarkSize + MarkGap);
 
     // ---- Initializer -------------------------------------------------------------------
 
@@ -102,6 +103,7 @@ public sealed class RefusedEntry : Grid
         if (Problem == problem) return;
         Problem = problem;
         AutomationProperties.SetHelpText(Box, problem ?? "");
+        TellTheBoxTypedIn();
         _overTheBox.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         Place();
         if (Sentence is not null) Say(Sentence, problem);
@@ -160,21 +162,32 @@ public sealed class RefusedEntry : Grid
     private void FindTheParts()
     {
         if (_content is not null) return;
-        _typedIn = (Box is TextBox or PasswordBox) ? Box : Part<TextBox>(Box, null);
-        if (_typedIn is null) return;
-        _padding = _typedIn.Padding;
-        _border = Part<FrameworkElement>(_typedIn, "BorderElement");
-        _content = Part<FrameworkElement>(_typedIn, "ContentElement");
+        Control? typedIn = (Box is TextBox or PasswordBox) ? Box : Part<TextBox>(Box, null);
+        // Until they all exist nothing is touched: a box not yet on the screen
+        // has not been given its standard spacing.
+        if (typedIn is null || Part<FrameworkElement>(typedIn, "ContentElement") is not { } content) return;
+        _typedIn = typedIn;
+        _content = content;
+        _border = Part<FrameworkElement>(typedIn, "BorderElement");
+        _room.PartsWereFound(typedIn.Padding.Right);
+        TellTheBoxTypedIn();
         // The ✕ coming and going takes room from the text, not from the box.
-        if (_content is not null) _content.SizeChanged += (_, _) => Place();
+        content.SizeChanged += (_, _) => Place();
+    }
+
+    /// <summary>The box inside an AutoSuggestBox or a NumberBox is the one with the keyboard, and is not told what the outer one is.</summary>
+    private void TellTheBoxTypedIn()
+    {
+        if (_typedIn is not null && _typedIn != Box) AutomationProperties.SetHelpText(_typedIn, Problem ?? "");
     }
 
     private void KeepTheTextClear()
     {
-        if (_typedIn is null) return;
-        Thickness wanted = _padding;
-        if (Problem is not null) wanted.Right += MarkSize + MarkGap;
-        if (_typedIn.Padding != wanted) _typedIn.Padding = wanted;
+        if (_typedIn is null || _room.Wanted(isMarked: Problem is not null) is not { } room) return;
+        Thickness wanted = _typedIn.Padding;
+        if (wanted.Right == room) return;
+        wanted.Right = room;
+        _typedIn.Padding = wanted;
     }
 
     private static T? Part<T>(DependencyObject parent, string? name) where T : FrameworkElement
