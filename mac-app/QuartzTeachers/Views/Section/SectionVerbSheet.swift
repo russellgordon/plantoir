@@ -39,7 +39,7 @@ final class SectionVerbSheetModel: Identifiable {
         /// Add Class… (#897): how the class is added, then — for a copy —
         /// the class to copy and the plan.
         case addClass
-        /// Roll Over to a New Year… (#897 piece B): the dates, the website
+        /// Roll Over… (#897 piece B): the dates, the website
         /// question where there is a website (`RollOverFromTheMenu`), then
         /// the plan. Drawn by `rollOverChoosing`.
         case rollOver
@@ -153,7 +153,7 @@ final class SectionVerbSheetModel: Identifiable {
     var sourceRows: [SourceRow] = []
     var chosenSource: String?
 
-    /// Roll Over to a New Year…'s dates and website answer (#897 piece B).
+    /// Roll Over…'s dates and website answer (#897 piece B).
     var rollOver: RollOverFromTheMenu.Choice = RollOverFromTheMenu.Choice()
 
     /// #475: the classes asked about at Deploy, and the ones ticked to GO
@@ -360,7 +360,7 @@ final class SectionVerbSheetModel: Identifiable {
             case .rollOver:
                 // Nothing is sent until the website question, where it is
                 // asked, has an answer.
-                return rollOver.websiteSent != nil
+                return rollOver.goesOn
             default:
                 return true
             }
@@ -1188,6 +1188,9 @@ struct SectionVerbSheet: View {
     }
 
     var sheetTitle: String {
+        if model.stage == .choosing, let domain = rollOverDomainShowing {
+            return AssistWording.rollOverDomainTitle(domain: domain.domain)
+        }
         if model.stage == .askingAboutLaterClasses {
             return AssistWording.laterClassesTitle(noun: model.noun)
         }
@@ -1196,7 +1199,11 @@ struct SectionVerbSheet: View {
 
     var buttons: some View {
         HStack {
-            Spacer()
+            // Roll Over has steps: Cancel is at the leading edge on every
+            // one, apart from Back and Continue (#957).
+            if model.kind != .rollOver {
+                Spacer()
+            }
             if model.stage != .finished {
                 Button(AssistWording.menuCancelButton, role: .cancel) {
                     cancel()
@@ -1204,6 +1211,15 @@ struct SectionVerbSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.stage == .working)
                 .accessibilityIdentifier("sectionVerbSheetCancel")
+            }
+            if model.kind == .rollOver {
+                Spacer()
+            }
+            if model.stage == .choosing && rollOverDomainShowing != nil {
+                Button(AssistWording.rollOverDomainBack) {
+                    model.rollOver.goBack()
+                }
+                .accessibilityIdentifier("sectionVerbSheetBack")
             }
             defaultButton
         }

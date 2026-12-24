@@ -148,7 +148,7 @@ public class LaterClassesAtDeployUiTests
         Assert.NotEmpty(EndToEnd.FilesContaining(site, fixture.LaterB));
         Assert.NotEmpty(EndToEnd.FilesContaining(site, fixture.Today));
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1_shared-media.zip"));
         Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, 1 hidden, 1 kept published",
                         MenuBar.Trail(app));
         string kept = File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, ".publish_state", "section1.later-classes-kept.json"));

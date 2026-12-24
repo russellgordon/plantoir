@@ -2771,11 +2771,12 @@ public sealed partial class SidebarPane : UserControl
     public void ShowWhetherCoursesCanBeAdded(string? refusal)
     {
         AddCourseButton.IsEnabled = refusal is null;
+        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = refusal is null;
         ToolTipService.SetToolTip(AddCourseButton, refusal ?? "Add a course or club");
         AutomationProperties.SetHelpText(AddCourseButton, refusal ?? "");   // read aloud, unlike a tooltip
     }
 
-    public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null)
+    public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null, bool forReference = false)
     {
         // #473: every way in (the + button, the empty pane's "New Course…",
         // the automation hooks) — the button is greyed, this is what the
@@ -2788,7 +2789,7 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this confirmation belongs to, taken BEFORE it goes up.
         string? askedIn = Workspace.WorkspacePath;
         if (EffectiveXamlRoot is null) return;
-        var wizard = new NewCourseDialog(_window) { XamlRoot = EffectiveXamlRoot };
+        var wizard = new NewCourseDialog(_window, forReference) { XamlRoot = EffectiveXamlRoot };
         if (autoCreateCode is not null) wizard.AutoCreate(autoCreateCode, autoSections);
         try
         {

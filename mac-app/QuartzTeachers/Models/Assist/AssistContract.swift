@@ -180,17 +180,14 @@ enum AssistContract {
             "cancelled": AssistWording.cancelled,
             "deployWasCancelled": AssistWording.deployWasCancelled,
             "rolloverWebsiteQuestion": AssistWording.rolloverWebsiteQuestion,
+            "rolloverWebsiteQuestionForAMeeting": AssistWording.rolloverWebsiteQuestion(for: .meeting),
             "rolloverSayToStartANewWebsite": AssistCardCommand.rollOverOntoANewWebsite,
             "rolloverSayToKeepTheSameWebsite": AssistCardCommand.rollOverKeepingTheSameWebsite,
-            "rolloverCouldNotStartANewWebsite": AssistWording.rolloverCouldNotStartANewWebsite(
-                stillPinned: ".netlify_sites/section1.json"
-            ),
+            "rolloverCouldNotStartANewWebsite": AssistWording.rolloverCouldNotStartANewWebsite,
             "rolloverCouldNotTell": AssistWording.rolloverCouldNotTell,
             "rolloverCouldNotTurnOffTheScheduledPublish":
                 AssistWording.rolloverCouldNotTurnOffTheScheduledPublish,
-            "rolloverStartedANewWebsite": AssistWording.rolloverStartedANewWebsite(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"
-            ),
+            "rolloverStartedANewWebsite": AssistWording.rolloverStartedANewWebsite,
             "rolloverIsOnANewWebsite": AssistWording.rolloverIsOnANewWebsite,
             "rolloverHadNoWebsiteYet": AssistWording.rolloverHadNoWebsiteYet,
             "rolloverKeptTheSameWebsite": AssistWording.rolloverKeptTheSameWebsite,
@@ -933,7 +930,7 @@ enum AssistContract {
             "menuTheNextPageIsAlreadyThere": AssistWording.menuTheNextPageIsAlreadyThere(page: copyPlaceholder),
             "menuUnitWordRenameUnfinished": AssistWording.menuUnitWordRenameUnfinished(),
             "menuUnitWordRenameUnfinishedForAMeeting": AssistWording.menuUnitWordRenameUnfinished(noun: .meeting),
-            // #897 piece B: Classes ▸ Roll Over to a New Year….
+            // #897 piece B: Classes ▸ Roll Over….
             "menuRollOverTitle": AssistWording.menuRollOverTitle(course: course, section: section),
             "menuRollOverIntro": AssistWording.menuRollOverIntro(),
             "menuRollOverIntroForAMeeting": AssistWording.menuRollOverIntro(noun: .meeting),
@@ -945,23 +942,37 @@ enum AssistContract {
             "menuRollOverDatesAreOldForAMeeting": AssistWording.menuRollOverDatesAreOld(noun: .meeting),
             "menuRollOverKeepWebsite": AssistWording.menuRollOverKeepWebsite,
             "menuRollOverNewWebsite": AssistWording.menuRollOverNewWebsite,
+            "menuRollOverNewWebsiteLine": AssistWording.menuRollOverNewWebsiteLine,
+            "menuRollOverKeepWebsiteLine": AssistWording.menuRollOverKeepWebsiteLine(),
+            "menuRollOverKeepWebsiteLineForAMeeting": AssistWording.menuRollOverKeepWebsiteLine(noun: .meeting),
+            "rollOverDomainTitle": AssistWording.rollOverDomainTitle(domain: "{domain}"),
+            "rollOverDomainExplanation": AssistWording.rollOverDomainExplanation(service: "{service}"),
+            "rollOverDomainRemove": AssistWording.rollOverDomainRemove,
+            "rollOverDomainRemoveLine": AssistWording.rollOverDomainRemoveLine(address: "{address}"),
+            "rollOverDomainKeep": AssistWording.rollOverDomainKeep,
+            "rollOverDomainKeepLine": AssistWording.rollOverDomainKeepLine(service: "{service}"),
+            "rollOverDomainChange": AssistWording.rollOverDomainChange,
+            "rollOverDomainChangeLine": AssistWording.rollOverDomainChangeLine(service: "{service}"),
+            "rollOverDomainLabel": AssistWording.rollOverDomainLabel,
+            "rollOverDomainNotPossible": AssistWording.rollOverDomainNotPossible,
+            "rollOverDomainBack": AssistWording.rollOverDomainBack,
+            "rollOverDomainPlan": AssistWording.rollOverDomainPlan(domain: "{domain}", choice: "{choice}", line: "{line}"),
+            "rollOverDomainNeedsTheMenu": AssistWording.rollOverDomainNeedsTheMenu(),
+            "rollOverDomainNeedsTheMenuForAMeeting": AssistWording.rollOverDomainNeedsTheMenu(noun: .meeting),
             "menuRollOverNotDeployedYet": AssistWording.menuRollOverNotDeployedYet,
             "menuRollOverDeploysToAFolder": AssistWording.menuRollOverDeploysToAFolder,
             "menuRollOverANewWebsiteWouldReuseItsAddress": AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress,
             "menuRollOverButton": AssistWording.menuRollOverButton,
             "menuRollOverPlanKeepsTheWebsite": AssistWording.menuRollOverPlanKeepsTheWebsite,
             "menuRollOverPlanSetsTheRecordAside": AssistWording.menuRollOverPlanSetsTheRecordAside,
-            "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(
-                stillPinned: ".netlify_sites/section1.json"
-            ),
+            "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu,
             "rolloverCouldNotTellFromTheMenu": AssistWording.rolloverCouldNotTellFromTheMenu,
+            "rolloverCouldNotUpdateThePublishedPagesRecord": AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord,
             "rolloverDeploysToAFolderFromTheMenu": AssistWording.rolloverDeploysToAFolderFromTheMenu,
-            "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"
-            ),
+            "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(),
             "rolloverANewWebsiteIsMadeAtTheNextDeploy": AssistWording.rolloverANewWebsiteIsMadeAtTheNextDeploy,
             "rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json", deploysToAFolder: true
+                deploysToAFolder: true
             ),
             "publishingAndDeployingTitle": AssistWording.publishingAndDeployingTitle,
             "sectionIsChangingFromTheMenu": AssistWording.sectionIsChangingFromTheMenu(course: course, section: section, noun: .class),

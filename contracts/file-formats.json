@@ -475,7 +475,7 @@
   "releasedWhenASectionRollsOver": {
     "name": "section<N>.previous-yyyy-MM-dd_HHmmss.json, beside the marker it replaces (a rollover's step, #899 U3b, takes section<N>.previous-yyyy-MM-dd_HHmmss.2.json, .3 and on when that name is already on disk, never refusing)",
     "legacyName": ".netlify_site.previous-yyyy-MM-dd_HHmmss.json, for the older marker that deploy.py still reads and migrates back into the stable path — in the BUILT OUTPUT, never beside the teacher's pages. WHERE THE BUILT OUTPUT IS DIFFERS BY PLATFORM, and getting that wrong is the easy mistake in both directions: <CODE>/.merged_output/section<N>/ on macOS, but %LOCALAPPDATA%\\Plantoir\\builds\\<folder id>\\<CODE>\\section<N>\\ on Windows, because merged_output_root() returns PLANTOIR_BUILD_ROOT/<CODE> with no .merged_output level whenever that variable is set and deploy.ps1 sets it unconditionally. An app that releases only the OTHER platform's spelling releases a path that has never held a marker, so the release does nothing at all and the section goes on publishing over last year's site. Both are attempted on Windows, guarded by existence, so a folder carried across from a mac is covered too.",
-    "rule": "Cutting a section loose from last year's website RENAMES its marker aside, never deletes it, and does so for EVERY destination type rather than only the one the course is configured for now.",
+    "rule": "Cutting a section loose from last year's website RENAMES its marker aside, never deletes it, and does so for EVERY destination type rather than only the one the course is configured for now. A rollover that KEEPS the website renames aside only the markers of hosts the course no longer deploys to (#960; shared-rules.json -> subjectMenus.rollOverSheet.recordsThatCount).",
     "why": "Renamed rather than deleted because the file holds the site's id and its admin address, and a teacher who decides they wanted last year's website after all has no other way back to it. Every destination rather than the primary one because markers are keyed purely by destination TYPE and a course can carry additional targets, so releasing only the primary leaves an additional destination still overwriting last year's site. The name is frozen and shared so a teacher is told the same filename whichever app they are sitting at.",
     "windowsOwes": "✅ Done 2026-09-08 (GitHub issues #66 and #69, GUI-IMPROVEMENTS.md row 458). Both halves are fixed and both were real: AssistWorkspace.ReleaseSite returned INSIDE the first folder that held a marker, so a section pinned to both Netlify and Cloudflare kept publishing over last year's Cloudflare site; and it did not know the legacy path. It now walks every destination in one undo transaction, returns a record that keeps \"still pinned\" apart from \"there was nothing to release\", and releases the legacy marker at BOTH spellings above. Kept in place rather than deleted, so this block reads as the history of a fixed defect rather than as an outstanding one.",
     "safeBecause": "deploy.py and build_site.py build exact marker paths and never glob the folder, so a .previous-*.json sitting beside them is inert."
@@ -1865,12 +1865,48 @@
     "example": "{\n  \"version\": 1,\n  \"noYearGroupName\": \"Example courses\",\n  \"groups\": [{\"id\": \"g-3f9a1c2e\", \"name\": \"From colleagues\"}],\n  \"placements\": {\"ICS3U-2025\": \"g-3f9a1c2e\"}\n}",
     "writtenBy": "Both apps, only by the acts in shared-rules.json -> referenceCourses.groups (New, Rename and Remove Group, Move to Group) and by every door that lands or removes a reference course (groups.arrivals). Never by the build, the launchers or an assistant tool.",
     "writing": {
-      "rule": "Every change is read, decided and written under ONE exclusive lock on courses/.internal, with the file read FRESH inside it (referenceCourses.groups.twoAtOnce), and written atomically: a temporary file renamed over the old one. The mac writes a new file pretty-printed with sorted keys and no escaped slashes; a reader must not depend on the layout. A teacher's change (New Group, Rename Group, Move to Group, Remove Group) is ONE step with no course on the undo list (#899 U4c-3), planned and made through the undo door while the lock is still held, so the order is always this lock, then the list's: a file that is not there is made whole as new, and a file that is there changes only the members the change moves, one editJSON each (version, noYearGroupName, groups as one list, any other top-level key), except placements, which is one editJSON per FOLDER (keyPath [\"placements\", \"<FOLDER>\"]), so an Undo of one course's move never takes back another's; every other byte of the file stays as it was, and a file whose bytes the member rule cannot move (undo-json-cases.json -> editJSONCases) is written whole. A change that writes nothing makes no step. An arriving or removed course's placement is still written without a step. Unknown top-level keys, and entries of groups and placements this version could not read, are written back as they were. An UNREADABLE file, or one with a newer version, is never written: the change is refused with a sentence. On every write a placement is dropped when the group it names is not there (and no kept entry carries that id), or when its folder is not there - folderIsThere: courses/<FOLDER>, or courses/.plantoir-replacing-<FOLDER> or courses/.plantoir-importing-<FOLDER>, the hidden folders of a replace or an import of that name part way, so a change made in another window at that moment does not take the course out of its group. A folder with no file, and a change that leaves nothing to keep, writes no file.",
+      "rule": "Every change is read, decided and written under ONE exclusive lock on courses/.internal, with the file read FRESH inside it (referenceCourses.groups.twoAtOnce), and written atomically: a temporary file renamed over the old one. A new file is spelled as `newFile` says, on both platforms (#1143); a reader must not depend on the layout. A teacher's change (New Group, Rename Group, Move to Group, Remove Group) is ONE step with no course on the undo list (#899 U4c-3), planned and made through the undo door while the lock is still held, so the order is always this lock, then the list's: a file that is not there is made whole as new, and a file that is there changes only the members the change moves, one editJSON each (version, noYearGroupName, groups as one list, any other top-level key), except placements, which is one editJSON per FOLDER (keyPath [\"placements\", \"<FOLDER>\"]), so an Undo of one course's move never takes back another's; every other byte of the file stays as it was, and a file whose bytes the member rule cannot move (undo-json-cases.json -> editJSONCases) is written whole. A change that writes nothing makes no step. An arriving, removed or restored course's placement is planned the same way, member by member, into the step that lands or removes the course (shared-rules.json -> referenceCourses.groups.arrivals), so one Undo takes both back; with no file it plans nothing and makes none. Unknown top-level keys, and entries of groups and placements this version could not read, are written back as they were. An UNREADABLE file, or one with a newer version, is never written: the change is refused with a sentence. On every write a placement is dropped when the group it names is not there (and no kept entry carries that id), or when its folder is not there - folderIsThere: courses/<FOLDER>, or courses/.plantoir-replacing-<FOLDER> or courses/.plantoir-importing-<FOLDER>, the hidden folders of a replace or an import of that name part way, so a change made in another window at that moment does not take the course out of its group. A folder with no file, and a change that leaves nothing to keep, writes no file.",
       "folderIsThere": [
         "<FOLDER>",
         ".plantoir-replacing-<FOLDER>",
         ".plantoir-importing-<FOLDER>"
-      ]
+      ],
+      "newFile": {
+        "rule": "#1143: a file that is not there is planned whole as new (one writeFile), and its bytes are `start` with each member the change moves put in by the member rule itself (opKinds.editJSON's move, undo-json-cases.json -> editJSONCases), planned as over a file already holding `start`: groups replaced where it stands, a placement added inside placements, noYearGroupName last. Never a layout of the app's own JSON writer. Why: Undo takes a made file back only while its bytes are exactly the ones written, and the Undo of a later change puts a member back as the member rule spells it (compactly, and last when it had been taken out). Spelled any other way the file does not come back to those bytes, so the step that made it is refused and the whole list cleared. Spelled this way it always does: version, groups and placements are never taken out, so they keep their order; at most one other member and one placement can be there when the file is made, and each is last in its object. The check of a made file stays exact: a file somebody else changed since is still refused.",
+        "start": "{\n  \"version\": 1,\n  \"groups\": [],\n  \"placements\": {}\n}",
+        "howToRunACase": "In a working folder with no shelf file and the three reference courses of referenceCourses.groups.undoSequences, make the acts (written as there) through the app's own commands, and compare the file's bytes with expectText, {id} being the id the made group was given.",
+        "cases": [
+          {
+            "name": "New Group",
+            "acts": [
+              {
+                "newGroup": "From colleagues"
+              }
+            ],
+            "expectText": "{\n  \"version\": 1,\n  \"groups\": [{\"id\":\"{id}\",\"name\":\"From colleagues\"}],\n  \"placements\": {}\n}"
+          },
+          {
+            "name": "Rename Group on the group for courses with no school year",
+            "acts": [
+              {
+                "renameGroup": "Other",
+                "to": "Example courses"
+              }
+            ],
+            "expectText": "{\n  \"version\": 1,\n  \"groups\": [],\n  \"placements\": {},\n  \"noYearGroupName\": \"Example courses\"\n}"
+          },
+          {
+            "name": "New Group from inside a course's Move to Group submenu",
+            "acts": [
+              {
+                "newGroup": "From colleagues",
+                "thenMove": "ICS3U-2025"
+              }
+            ],
+            "expectText": "{\n  \"version\": 1,\n  \"groups\": [{\"id\":\"{id}\",\"name\":\"From colleagues\"}],\n  \"placements\": {\"ICS3U-2025\": \"{id}\"}\n}"
+          }
+        ]
+      }
     },
     "startingAgain": {
       "rule": "An arrangement that is there and cannot be read is not a dead end. Start the Groups Again (shared-rules.json -> referenceCourses.groups.whereItIsOffered) MOVES it, under the change lock, to reference-shelf.unreadable-<stamp>.json beside it in courses/.internal, <stamp> being course-management.json's yyyy-MM-dd_HHmmss in local Gregorian time; when that name is taken, -2, -3 and so on before .json. It is never deleted and never written over: an earlier copy kept aside stays as it was. The shelf then reads as having no file: the year layout, and every control works. A file written by a NEWER version is never moved by an older app: refused with arrangedByANewerPlantoir, byte-identical. A file that can be read, or no file, is left alone and nothing is moved. Whatever stands at the path is moved, a folder included. The move is ONE step with no course on the undo list (#899 U4c-3): one move op (a folder's carrying its listingSha), made through the undo door under the same lock.",

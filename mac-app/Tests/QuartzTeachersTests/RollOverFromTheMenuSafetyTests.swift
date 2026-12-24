@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// Classes ▸ Roll Over to a New Year… (#897 piece B), the two safety rules
+/// Classes ▸ Roll Over… (#897 piece B), the two safety rules
 /// the implementation review asked for, kept in a class of their own so
 /// each can be proven red on the code before the fixes:
 ///
@@ -93,7 +93,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         // FAILED before: the entry stayed and the dates were never reached.
         XCTAssertEqual(
             first.summary,
-            "The new website you deployed is still online, and this section still uses it. Last year's website was not changed."
+            "The new website you deployed is still online, and this section still uses it. The old website was not changed."
         )
         XCTAssertEqual(first.detail, first.summary, "nothing says the change is still on the list")
         XCTAssertEqual(made.runner.changeCount, changes - 1, "the website came off the list")

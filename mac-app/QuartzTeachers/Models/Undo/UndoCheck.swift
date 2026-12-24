@@ -485,6 +485,9 @@ nonisolated enum UndoCheck {
                 wholeTargets.append(target)
                 continue
             }
+            if groupStaysApart && op.goesWithTheWebsiteRecords {
+                continue
+            }
             guard let path = op.path else {
                 return .refused(.notReadable)
             }

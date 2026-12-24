@@ -121,7 +121,7 @@
       "howTheCasesRun": "The shape reachStopsAtAClassPage.cases uses, plus `publishedBefore`: the titles of pages the section's published-pages record lists. Run by the mac harness through the assistant's publish (AssistToolRunnerTests); owed by Windows."
     },
     "fromTheLinksChecklist": {
-      "rule": "When a teacher publishes pages from the links checklist (shared-rules.json -> linksChecklist), each page takes a date worked out by the BUILD and written into the offer (file-formats.json -> linksChecklistOffer). From every VISIBLE, DATED class page of the section, links are followed up to TWO steps - by the #333 finding's reader, path first then name, a name several pages share landing on a hidden one only when EVERY one is hidden. A link that lands on a class page is not entered (followingLinks.stopsAtAClassPage), a hidden class is not walked from (visibleClassesOnly), and the walk does not go THROUGH a folder's index or Key Links. (1) A hidden page reached at step 1 or 2 is 'used by a class' (group fromAClass), claimed by the earliest visible class that reaches it (date, then title - whenSeveralClassesShareAPage). (2) EXCEPT a page a visible, dated class links DIRECTLY in the way the build's own date pass reads links: the build has already given it the earliest direct linker's date (atBuildTime) and would rewrite any other on the next build, so the checklist writes no date for it (why datedByTheBuild). (3) Every other hidden page that a page students can see links to is 'linked from other pages' (group notReachedByAClass) and takes the date of the first class of the year (datingNonClassPages.dateInherited). (4) A hidden class such a link lands on is offered as a class (group class): never dated. (5) A page in the section's published-pages record keeps the date it has (publishedBeforeIsRecorded); a folder's index or Key Links is never given a date. (6) Only a page that a page students can SEE links is offered, in every group (#991, Russell 2026-12-23): a hidden page, or a hidden class, that only hidden pages link is left out, and joins the list once a page linking it is published. So `dependsOn` is [] on every row the build writes.",
+      "rule": "When a teacher publishes pages from the links checklist (shared-rules.json -> linksChecklist), each page takes a date worked out by the BUILD and written into the offer (file-formats.json -> linksChecklistOffer). From every VISIBLE, DATED class page of the section, links are followed up to TWO steps - by the #333 finding's reader, path first then name, a name several pages share landing on a hidden one only when EVERY one is hidden. A link that lands on a class page is not entered (followingLinks.stopsAtAClassPage), a hidden class is not walked from (visibleClassesOnly), and the walk does not go THROUGH a folder's index or Key Links. (1) A hidden page reached at step 1 or 2 is 'used by a class' (group fromAClass), claimed by the earliest visible class that reaches it (date, then title - whenSeveralClassesShareAPage). (2) EXCEPT a page a visible, dated class links DIRECTLY in the way the build's own date pass reads links: the build has already given it the earliest direct linker's date (atBuildTime) and would rewrite any other on the next build, so the checklist writes no date for it (why datedByTheBuild). A curriculum page reached only at step 2 takes the first class's date instead, why datedAsTheFirstClass, because that is the day its site shows (datingNonClassPages.curriculumPages, #1118). (3) Every other hidden page that a page students can see links to is 'linked from other pages' (group notReachedByAClass) and takes the date of the first class of the year (datingNonClassPages.dateInherited). (4) A hidden class such a link lands on is offered as a class (group class): never dated. (5) A page in the section's published-pages record keeps the date it has (publishedBeforeIsRecorded); a folder's index or Key Links is never given a date. (6) Only a page that a page students can SEE links is offered, in every group (#991, Russell 2026-12-23): a hidden page, or a hidden class, that only hidden pages link is left out, and joins the list once a page linking it is published. So `dependsOn` is [] on every row the build writes.",
       "reach": "two steps",
       "appliesWhen": "a page is published from the links checklist",
       "datesAreDays": "The offer carries a calendar day (YYYY-MM-DD, the day the class's own value names as written, never converted to another time zone), because that is what the apps write - the same CalendarDay the assistant's date moves carry. A page's date is therefore KEPT as that day, not copied character for character (director's ruling N9).",
@@ -129,7 +129,7 @@
       "ticking": "Every row in the two page groups starts TICKED, except a page that a HIDDEN class links directly while NO visible class does: that page is a later class's material, starts UNTICKED, and says which hidden class uses it first (firstUsedIn - the earliest by date, then title). Class rows always start unticked. Russell's decision 1 (2026-09-29) and the director's ruling on the plan's Q1 as narrowed by plan-review finding 5: measured over the 39 payloads, a default-ticked sheet straight after Get Ready (#96) would offer a median of 56 pages (16-82), e.g. SNC1W's Final Examination dated Unit 1, Day 1 through How Marks Work - one press would undo Get Ready and misdate the year. A page a VISIBLE class links directly stays ticked even when a hidden class links it too: it is material of a class students can already open. A row's tick is its OWN: a row with `dependsOn` keeps the tick this rule gives it, and is published only when one of those rows is (shared-rules.json -> linksChecklist.followingARow) - the build never copies a row's tick into the rows under it (#385).",
       "tickedAnyway": "A row that started unticked and is ticked by the teacher takes the date its group gives it (step 2: the claiming visible class's; the other group: the first class of the year) - the row shows that date, so the teacher sees what ticking it means.",
       "firstClassException": "Recorded so nobody 'fixes' it (plan-review N8): a page a visible class links DIRECTLY takes that class's date from the BUILD on every build, hidden or not, even when the page was published before and hidden again - so for those pages the build's rule (atBuildTime) wins over publishedBeforeIsRecorded. Decision 4 governs step-2 and other-group pages.",
-      "howTheCasesRun": "Each case lays out pages by their place in the course folder, the way test_links_into_hidden_pages.py does (a page in section1/ lands at the top of the merged content; every page is remembered against its source). A page is a class when its name is a class page's (section1/All Classes/Unit x, Day y). `visible` false writes `publish: false`; `created` is written as the page's date; `links` are [[...]] lines; `published` true puts the page in the section's published-pages record. `expect` maps a page's place to the row the offer must carry for it - only the keys given are compared (null means null); `expectAbsent` lists places that must not be offered at all; `expectNoOffer` true means the offer is empty and no file is written. `dependsOn` in `expect` is compared as an ordered list, and every case since #385 names `dependsOn` for every row it expects. Run by the build (scripts/test_links_checklist.py) in the image under verify.sh and on Windows by PythonToolchainTests.",
+      "howTheCasesRun": "Each case lays out pages by their place in the course folder, the way test_links_into_hidden_pages.py does (a page in section1/ lands at the top of the merged content; every page is remembered against its source). A page is a class when its name is a class page's (section1/All Classes/Unit x, Day y). `visible` false writes `publish: false`; `created` is written as the page's date; `links` are [[...]] lines; `published` true puts the page in the section's published-pages record; `curriculumFolders` are the folders the course declares. `expect` maps a page's place to the row the offer must carry for it - only the keys given are compared (null means null); `expectAbsent` lists places that must not be offered at all; `expectNoOffer` true means the offer is empty and no file is written. `dependsOn` in `expect` is compared as an ordered list, and every case since #385 names `dependsOn` for every row it expects. Run by the build (scripts/test_links_checklist.py) in the image under verify.sh and on Windows by PythonToolchainTests.",
       "cases": [
         {
           "name": "a. two steps away takes the class's date",
@@ -1090,11 +1090,121 @@
           "expectAbsent": [
             "Assessments/Formula Sheet"
           ]
+        },
+        {
+          "name": "a hidden curriculum page a class reaches through another page takes the first class's date",
+          "curriculumFolders": [
+            "Expectations"
+          ],
+          "pages": [
+            {
+              "path": "section1/All Classes/Unit 1, Day 1",
+              "visible": true,
+              "created": "2026-09-08T07:00:00.000+0000",
+              "links": []
+            },
+            {
+              "path": "section1/All Classes/Unit 1, Day 2",
+              "visible": true,
+              "created": "2026-09-10T07:00:00.000+0000",
+              "links": [
+                "Worksheet"
+              ]
+            },
+            {
+              "path": "Handouts/Worksheet",
+              "visible": true,
+              "links": [
+                "A1.1",
+                "B1.1",
+                "Answer Key"
+              ]
+            },
+            {
+              "path": "Ontario Curriculum/A1.1",
+              "visible": false
+            },
+            {
+              "path": "Expectations/B1.1",
+              "visible": false
+            },
+            {
+              "path": "Handouts/Answer Key",
+              "visible": false
+            }
+          ],
+          "expect": {
+            "Ontario Curriculum/A1.1": {
+              "group": "fromAClass",
+              "step": 2,
+              "why": "datedAsTheFirstClass",
+              "date": "2026-09-08",
+              "dependsOn": []
+            },
+            "Expectations/B1.1": {
+              "group": "fromAClass",
+              "step": 2,
+              "why": "datedAsTheFirstClass",
+              "date": "2026-09-08",
+              "dependsOn": []
+            },
+            "Handouts/Answer Key": {
+              "group": "fromAClass",
+              "step": 2,
+              "why": "dated",
+              "date": "2026-09-10",
+              "dependsOn": []
+            }
+          },
+          "why": "#1118, ruling 190. The website shows the first day of class for a curriculum page no visible, dated class links to directly (datingNonClassPages.curriculumPages), so the checklist promises, and Publish writes, that day and not the class's."
+        },
+        {
+          "name": "a hidden curriculum page only a hidden page links is not offered, whichever class uses that page",
+          "pages": [
+            {
+              "path": "section1/All Classes/Unit 1, Day 1",
+              "visible": true,
+              "created": "2026-09-08T07:00:00.000+0000",
+              "links": []
+            },
+            {
+              "path": "section1/All Classes/Unit 1, Day 2",
+              "visible": true,
+              "created": "2026-09-10T07:00:00.000+0000",
+              "links": [
+                "Worksheet"
+              ]
+            },
+            {
+              "path": "Handouts/Worksheet",
+              "visible": false,
+              "links": [
+                "A1.1"
+              ]
+            },
+            {
+              "path": "Ontario Curriculum/A1.1",
+              "visible": false
+            }
+          ],
+          "expect": {
+            "Handouts/Worksheet": {
+              "group": "fromAClass",
+              "step": 1,
+              "why": "datedByTheBuild",
+              "date": null,
+              "dependsOn": []
+            }
+          },
+          "expectAbsent": [
+            "Ontario Curriculum/A1.1"
+          ],
+          "why": "#991 and #1118 together: the curriculum rule says which day an offered page takes, never that a page is offered. Once the worksheet is published the next build offers A1.1, on the first class's date."
         }
       ]
     },
     "atBuildTime": {
-      "rule": "On every build of section N, a page a VISIBLE, dated class of section N links to DIRECTLY takes the date of the EARLIEST such class — even over a date of its own, typed or not — and the build REWRITES it into the teacher's own file, as well as into the site's copy. A page no visible class of section N links to directly keeps its own date and is not written — including a page reached only THROUGH another shared page: the class gives it no date; the build's copy takes the first class's (`datingNonClassPages`). A file is written only when the date the build would read for section N differs from the class's, so a second build changes no file at all.",
+      "rule": "On every build of section N, a page a VISIBLE, dated class of section N links to DIRECTLY takes the date of the EARLIEST such class — even over a date of its own, typed or not — and the build REWRITES it into the teacher's own file, as well as into the site's copy. A page no visible class of section N links to directly keeps its own date and is not written — including a page reached only THROUGH another shared page: the class gives it no date; the build's copy of one with no date, and of any curriculum page, takes the first class's (`datingNonClassPages`). A file is written only when the date the build would read for section N differs from the class's, so a second build changes no file at all.",
       "decidedBy": "Russell. Choice (A), 2026-09-24, of two the plan review put to him: (B), 'never earlier than the class', keeping a later date typed by hand, was the other; (A) was chosen because it has no judgement call inside it and a date on a site that orders pages by date is a statement about the course, not about the file. REWRITE THE FILES, 2026-09-25 07:40. PER SECTION, 07:45.",
       "whereTheDateIsWritten": {
         "coursePage": "A page outside every `section<N>/` folder is shared by all the sections, and they do not teach it on the same day. The build of section N writes `createdSection<N>` — section N's key and no other; a plain `created:` the page already carries is left where it is (it still dates the sections that have no key of their own), and so is every other section's `createdSection<M>`.",
@@ -1799,13 +1909,408 @@
     }
   },
   "datingNonClassPages": {
-    "note": "Pages that are not linked from a Unit x, Day y page, directly or through other pages (a page a class links DIRECTLY takes that class's date instead: `datingPagesAClassBrings.atBuildTime`; a page reached only through another shared page keeps its own date; with none it takes the first class's date too, #1085 F2; a page still undated after both passes takes the day the teacher last changed it, in the build's copy only), and are not themselves a Unit x, Day y page (such as sidebar pages, Curriculum pages, and Key Links pages not referenced in any class lesson), inherit the same date as the first class of the year (Unit 1, Day 1) when a site is previewed or deployed, and upon course setup. The same date is what the links checklist writes into a hidden page it offers in its second group, \"linked from other pages\" (datingPagesAClassBrings.fromTheLinksChecklist, #379).",
+    "note": "Pages that are not linked from a Unit x, Day y page, directly or through other pages (a page a class links DIRECTLY takes that class's date instead: `datingPagesAClassBrings.atBuildTime`; a page reached only through another shared page keeps its own date, unless it is a curriculum page: `curriculumPages` below; with none it takes the first class's date too, #1085 F2; a page still undated after both passes takes the day the teacher last changed it, in the build's copy only), and are not themselves a Unit x, Day y page (such as sidebar pages, Curriculum pages, and Key Links pages not referenced in any class lesson), inherit the same date as the first class of the year (Unit 1, Day 1) when a site is previewed or deployed, and upon course setup. The same date is what the links checklist writes into a hidden page it offers in its second group, \"linked from other pages\" (datingPagesAClassBrings.fromTheLinksChecklist, #379).",
     "appliesTo": [
       "sidebar pages (e.g., folder index.md files — but NOT the section's own front page, which carries the date of the class its embed names: `sectionIndexPointer.dateCases`)",
       "Key Links pages that are not linked from any Unit x, Day y class page",
-      "Curriculum pages (index, expectation notes, and unreferenced expectations)",
+      "Curriculum pages (index, expectation notes, and every expectation no visible, dated class links to directly: `curriculumPages`)",
       "standalone reference or utility pages not linked from any class page"
     ],
+    "curriculumPages": {
+      "rule": "On every build of section N, a curriculum page (shared-rules.json -> curriculumRules.isCurriculumPage: a folder the course declares in curriculum_folders, or any folder named for the curriculum) that no VISIBLE, dated class of section N links to DIRECTLY takes the first class's date, even over a date of its own. In the build's copy only: the teacher's file is never written. It holds for a page linked from nowhere, one reached only through another page, and one only a hidden or undated class links to. A curriculum page a visible, dated class links to directly takes that class's day, in the file too, as any other page does (datingPagesAClassBrings.atBuildTime). Pages in every other folder keep the rule of 2026-09-24: one reached only through another page keeps its own date.",
+      "decidedBy": "Russell, 2026-12-23 (ruling 190, #1118). A re-date and a Roll Over leave curriculum pages alone on both platforms and say Plantoir dates those itself every time it builds the site; until this, that was untrue of a page reached only through another page (2,268 of the 2,703 curriculum pages in the 39 ready-made courses, by a count of links), whose built page went on showing last year's date under its title and beside its name in the folder's list.",
+      "howTheCasesRun": "Laid out as datingPagesAClassBrings.atBuildTime.howTheCasesRun says, with the course's declared folders in `curriculumFolders` (absent: none declared) and every date pass but the last (pages still undated) run, for each of `sections` (default [1]). `expectSiteDates` maps a page's title to the `created` the site's copy must carry; it says nothing of the file. A case with `sections` maps each section's number to such a map. `expectUnchanged` lists pages whose file is left byte for byte as it was. `expectRewritten` lists every page the build rewrote. The case is built again, and the second build must rewrite nothing. Run by the build (scripts/test_dates_follow_the_class.py), which Windows runs too.",
+      "cases": [
+        {
+          "name": "a curriculum page linked from nowhere",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            }
+          ],
+          "pages": [
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "A1.1": "2026-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "A1.1"
+          ],
+          "expectRewritten": []
+        },
+        {
+          "name": "a curriculum page reached only through another page",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "A1.1"
+              ]
+            },
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "A1.2"
+              ]
+            },
+            {
+              "title": "A1.2",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "Worksheet": "2026-09-10T07:00:00.000-0400",
+            "A1.1": "2026-09-08T07:00:00.000-0400",
+            "A1.2": "2026-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "A1.1",
+            "A1.2"
+          ],
+          "expectRewritten": [
+            "Worksheet"
+          ],
+          "why": "The common one. The class dates its worksheet, not the expectation the worksheet names."
+        },
+        {
+          "name": "a curriculum page only a hidden class links to",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": false,
+              "links": [
+                "A1.1"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "A1.1": "2026-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "A1.1"
+          ],
+          "expectRewritten": []
+        },
+        {
+          "name": "a curriculum page a published class links to takes that class's day",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "A1.1"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "A1.1"
+              ]
+            },
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "Worksheet": "2026-09-08T07:00:00.000-0400",
+            "A1.1": "2026-09-10T07:00:00.000-0400"
+          },
+          "expectUnchanged": [],
+          "expectRewritten": [
+            "Worksheet",
+            "A1.1"
+          ],
+          "why": "Unchanged by ruling 190. The first day of class never replaces a class's day."
+        },
+        {
+          "name": "a folder the course declares is a curriculum folder whatever it is called",
+          "curriculumFolders": [
+            "Expectations"
+          ],
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "A1.1"
+              ]
+            },
+            {
+              "title": "A1.1",
+              "folder": "expectations/Strand A",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "A1.1": "2026-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "A1.1"
+          ],
+          "expectRewritten": [
+            "Worksheet"
+          ]
+        },
+        {
+          "name": "a page outside a curriculum folder, reached the same way, keeps its own date",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "Curriculum Notes",
+                "A1.1"
+              ]
+            },
+            {
+              "title": "Curriculum Notes",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            },
+            {
+              "title": "A1.1",
+              "folder": "Expectations",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "Curriculum Notes": "2025-09-08T07:00:00.000-0400",
+            "A1.1": "2025-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "Curriculum Notes",
+            "A1.1"
+          ],
+          "expectRewritten": [
+            "Worksheet"
+          ],
+          "why": "Russell, 2026-09-24, choice A, still holds everywhere else. A file name that says curriculum does not count, nor does an undeclared folder whose name does not."
+        },
+        {
+          "name": "a declared name counts only as the first folder",
+          "curriculumFolders": [
+            "Expectations"
+          ],
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n",
+              "links": [
+                "Lab Notes"
+              ]
+            },
+            {
+              "title": "Lab Notes",
+              "folder": "Handouts/Expectations",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "Lab Notes": "2025-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "Lab Notes"
+          ],
+          "expectRewritten": [
+            "Worksheet"
+          ],
+          "why": "A lesson subfolder that shares the declared name is not the curriculum folder (curriculumRules.isCurriculumPage), so its page keeps its own date."
+        },
+        {
+          "name": "two sections share the folder: each site takes its own section's first day",
+          "sections": [
+            1,
+            2
+          ],
+          "classes": [
+            {
+              "section": 1,
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-08T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            },
+            {
+              "section": 2,
+              "title": "Unit 1, Day 1",
+              "created": "2026-09-10T07:00:00.000-0400",
+              "visible": true,
+              "links": []
+            }
+          ],
+          "pages": [
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\ncreatedSection2: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\npublishForSection2: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "1": {
+              "A1.1": "2026-09-08T07:00:00.000-0400"
+            },
+            "2": {
+              "A1.1": "2026-09-10T07:00:00.000-0400"
+            }
+          },
+          "expectUnchanged": [
+            "A1.1"
+          ],
+          "expectRewritten": []
+        },
+        {
+          "name": "no class has a date: the only dated page, an expectation, keeps its own",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "visible": true,
+              "links": [
+                "Worksheet"
+              ]
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "folder": "Handouts",
+              "frontmatter": "publishForSection1: true\n",
+              "links": [
+                "A1.1"
+              ]
+            },
+            {
+              "title": "A1.1",
+              "folder": "Ontario Curriculum",
+              "frontmatter": "createdSection1: 2025-09-08T07:00:00.000-0400\npublishForSection1: true\n"
+            }
+          ],
+          "expectSiteDates": {
+            "A1.1": "2025-09-08T07:00:00.000-0400"
+          },
+          "expectUnchanged": [
+            "Worksheet",
+            "A1.1"
+          ],
+          "expectRewritten": [],
+          "why": "There is no first day of class to give it."
+        }
+      ]
+    },
     "dateInherited": "the date of Unit 1, Day 1 (or the earliest class of the year)",
     "why": "Pages that serve the course as a whole belong to the start of the semester rather than carrying arbitrary install timestamps, changing build timestamps, or file creation times."
   },
@@ -5805,7 +6310,7 @@
     "reportedCounts": {
       "rule": "The reply counts the classes whose date was written and the pages they use whose date was written, each from its own list. Neither count is ever the other subtracted from a total. A page left on its day, or one whose settings leave no room for a date (#186), is counted nowhere. When no class moved and pages they use did, the reply is wording.reDatedOnlyPagesTheyUse rather than 'Re-dated 0 classes'; when no date was written at all it is wording.everyPageIsAlreadyOnItsDay (or, when a page was declined, the declined sentence alone).",
       "why": "Issue #343: a teacher was told 'Re-dated 14 classes and -4 pages they use'. The reply computed pages as (pages whose date changes) - (every numbered class in the section), but a class already on its day is not among the pages whose date changes, so the subtraction understates and goes negative. Both platforms had the same arithmetic. The class figure was wrong in the same case: it counted every class, not the ones that moved.",
-      "shape": "classes[{title,date,links}] are numbered class pages in the section; pages[{title,visible,date}] are course-level pages; frontPage{date}, when given, is the section's own index.md (published) with that date; timetable is the list of class dates remembered before re-dating; expect gives the two counts and which wording key the reply begins with.",
+      "shape": "classes[{title,date,links}] are numbered class pages in the section; pages[{title,visible,date,folder}] are course-level pages, in Concepts unless folder names another; frontPage{date}, when given, is the section's own index.md (published) with that date; timetable is the list of class dates remembered before re-dating; expect gives the two counts and which wording key the reply begins with.",
       "cases": [
         {
           "name": "every class moves and brings one page",
@@ -5994,6 +6499,61 @@
             "sentence": "everyPageIsAlreadyOnItsDay"
           },
           "why": "Issue #1118: the front page carries the date of the newest published class, by its own rule, so on a live section it is almost never on the first day of class. Windows counted it among the year-round pages and moved it there, so every re-date of a section already right said one page had moved. A re-date never plans the front page; its rule dates it afterwards."
+        },
+        {
+          "name": "curriculum pages are in neither count",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "date": "2026-09-08",
+              "links": [
+                "A1.1",
+                "Worksheet"
+              ]
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "date": "2026-09-10"
+            }
+          ],
+          "pages": [
+            {
+              "title": "Worksheet",
+              "visible": true,
+              "date": "2026-09-08",
+              "links": [
+                "A1.2"
+              ]
+            },
+            {
+              "title": "A1.1",
+              "visible": true,
+              "date": "2025-09-08",
+              "folder": "Ontario Curriculum"
+            },
+            {
+              "title": "A1.2",
+              "visible": true,
+              "date": "2025-09-08",
+              "folder": "Ontario Curriculum"
+            },
+            {
+              "title": "A1.3",
+              "visible": true,
+              "date": "2025-09-08",
+              "folder": "Ontario Curriculum"
+            }
+          ],
+          "timetable": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "expect": {
+            "classesReDated": 0,
+            "pagesTheyUseReDated": 0,
+            "sentence": "everyPageIsAlreadyOnItsDay"
+          },
+          "why": "Ruling 190 (#1118): a re-date leaves curriculum pages alone, whether a class links to one, a page it uses does, or nothing does. The build dates them on the site (datingNonClassPages.curriculumPages). Windows moved every one of them to the first day of class and counted it."
         }
       ],
       "appliesOn": [

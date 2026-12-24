@@ -7964,7 +7964,7 @@ Course · **Section** · **Classes** · Window · Help.
 
 ```text wrap
 Section: Preview ⌘Y (⌥⌘Y alternate), Rebuild Preview ⇧⌘Y, Open in Browser, Stop Showing Deployed Folder | Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To…, Undo Last Change, Undo Getting Ready for the Start of the Year… | Deploy… ⇧⌘D, Schedule Deploy…, Remove Scheduled Deploy | Revise With ▸ | Open in Obsidian, Show in Finder, New Terminal at Folder | Remove Section
-Classes: Add Class… | Class Dates…, Re-date Classes…, Make Room for Classes… | Roll Over to a New Year…, Get Ready for the Start of the Year…
+Classes: Add Class… | Class Dates…, Re-date Classes…, Make Room for Classes… | Roll Over…, Get Ready for the Start of the Year…
 ```
 
 **Why.** HIG, Menus (read 2026-11-20): "If a menu is too long, consider
@@ -8358,7 +8358,7 @@ all. They are Section menu items now, in two groups after Open in Browser:
 | Re-date Classes… | the plan | `plan_re_date_classes`, then `re_date_classes` (never a `website` key: that makes it a rollover) |
 | Make Room for Classes… | the class a new one goes in front of, how many (1–10), then the plan | `plan_make_room_for_classes`, then `make_room_for_classes` |
 | Class Dates… | the class dates sheet (`SectionScheduleSheet`) | — |
-| Roll Over to a New Year… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over to a New Year…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
+| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
 
 Help ▸ Publishing and Deploying opens Help's page about the two words, with or
 without a window (an alert until #991; the assistant's own sentence is
@@ -8403,8 +8403,8 @@ change made from the menu in THIS window (Russell's decision 4); the
 assistant's window keeps its own list. Opening another folder in the window
 makes a new runner, and the old folder's undo list goes with it.
 
-**Class dates first.** Add Class…, Re-date Classes…, Roll Over to a New
-Year… and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
+**Class dates first.** Add Class…, Re-date Classes…, Roll Over…
+and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
 dates sheet with the reason line, and the item runs once they are written —
 never `SectionSchedulePrompt.shared`, whose offer only the assistant's window
 shows: an offer left there asked into nothing and then appeared, stale, the
@@ -8567,15 +8567,15 @@ behaviour is frozen); offering other sections' or course-level pages (ruled
 out); numbered sources only (the plan review's amendment 8: numbering was
 needed only for the insertion the ruling rejected).
 
-### Roll Over to a New Year…: the rollover's website question in a sheet (#897 piece B)
+### Roll Over…: the rollover's website question in a sheet (#897 piece B)
 
 The built-in assistant's window rolls a section over in words: it re-dates,
 then asks "Should this be a new website, or the same one students used last
 year?" and acts on one of two sentences the teacher says (the section of 10
 on `rollover`). Before #897 piece B that was the ONLY way to roll a section
 over with the website settled, so a teacher who declined the assistant could
-re-date but never cut a section loose from last year's site. **Section ▸ Roll
-Over to a New Year…** (Russell's ruling, 2026-11-13: the Section menu, above
+re-date but never cut a section loose from the old site. **Classes ▸ Roll
+Over…** (Russell's ruling, 2026-11-13: the Section menu, above
 Get Ready for the Start of the Year…, rolling the one section) runs the same
 call, `re_date_classes` with `rollover: "yes"` and `website`, after its plan
 twin. It is greyed exactly where Re-date Classes… is, with no situation key of
@@ -8657,12 +8657,36 @@ The marker test is `DeployCommand.sectionIsPinned`, over the same URLs
 sheet and the release cannot disagree. The call carries only "new" or "same",
 so the window's "say one of two sentences" answer never reaches a sheet.
 
+**Only a record of a host the course deploys to now counts** (#960; Russell,
+2026-11-20). A course that moved from Netlify to Cloudflare keeps last year's
+Netlify record, and the next deploy does not go to that website, so
+`sectionIsPinned` does not count it and the sheet does not offer to keep it.
+Such a record is **set aside on either answer**
+(`planSiteRelease(onlyHostsNotInUse:)` for "same"): left in its place, it would
+send a deploy to last year's website, unasked, once a teacher adds that host
+back. (On Cloudflare, within the same calendar year, the new website's name
+still leads back to the old one: #915.) One that cannot be read or brought in
+stays where it is, is not mentioned and does not stop the rollover. One that can
+be read and is locked, or whose folder is, stops it with nothing changed
+(`recordsThatCount.whenARecordCannotGo`). The assistant's window and an outside
+assistant follow the same rule: with no website to keep they do not ask, and
+say the menu's sentences rather than "This section still deploys to the old website"
+(`AssistToolRunner.noWebsiteToKeep`). Cases: `rollOverSheet.recordsThatCount`
+and `theAssistantsWindow`; tests: `RollOverRecordsTests`.
+
+**When the old website's record of published pages cannot be changed** (#958;
+Russell, 2026-12-23) the rollover stops with nothing changed, and the whole
+reply is `rolloverCouldNotUpdateThePublishedPagesRecord`, with no file's name
+(`PublishedPagesRecord.couldNotBeUpdated`; cases in
+`rollOverSheet.whenTheRecordCannotBeUpdated`).
+
 **What differs from the window, all on `.menu` only** (the plan review's
-amendment 1; the window and an outside assistant are unchanged, and
+amendment 1; the window and an outside assistant keep their own, apart from #960
+above, and
 `RolloverWebsiteTests` stays on `.local`):
 
-- **One undo entry, in both branches** ("rolled the section over to a new
-  year"): the re-date's files, the published-pages record set aside, and the
+- **One undo entry, in both branches** ("rolled the section over"):
+  the re-date's files, the published-pages record set aside, and the
   markers released, so Undo Last Change takes the whole year back at once. The
   window records two (the re-date with the record, then the website), so its
   Undo takes the website back and leaves the dates; with the dates already
@@ -8707,18 +8731,20 @@ amendment 1; the window and an outside assistant are unchanged, and
 - **Its own sentences** where the window's speak in the first person
   (`rolloverCouldNotStartANewWebsiteFromTheMenu`, amendment 13) or call a
   folder a website (`rolloverDeploysToAFolderFromTheMenu`, amendment 12, also
-  for "same" on a course that deploys only to a folder when an old host's
-  marker made the question appear, the review's M2).
+  for "same" on a course that deploys only to a folder with an old host's
+  marker, the review's M2; since #960 the assistant says this one too).
 - **A record that cannot be read is not one that could not be moved** (#899
   night-2). `DeployCommand.SiteRelease` keeps them in two lists:
   `couldNotRead` (the record exists and its bytes cannot be read, so whether
   the section is still tied to last year's website cannot be told) and
   `stillPinned` (read, and the move failed). The first says Russell's words of
   2026-12-12 (`rolloverCouldNotTellFromTheMenu`, and the assistant's
-  `rolloverCouldNotTell`), with no file's name; the second still says
-  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. With both, both are said,
-  "could not tell" first. Rejected: one sentence for both, which told a
-  teacher a record "could not be moved off" when nothing had been read.
+  `rolloverCouldNotTell`); the second says
+  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. Neither names a file, nor
+  does the finished line for a new website (ruling 189, 2026-12-23: "Plantoir
+  keeps the old website's details"); the trail line still names the kept one.
+  With both, both are said, "could not tell" first. Rejected: one sentence for both, which told a
+  teacher a record could not be moved when nothing had been read.
 - **The days are written as the re-date's plan writes them**,
   "2026-09-08 (Tuesday)", so the dates line and the card after it read alike
   (the review's M3).
@@ -8729,7 +8755,7 @@ sheet says it was turned off and to set it again. Re-registering it is an
 operation #899's journal does not have yet (amendment 15), so it is listed for
 #899 rather than built here.
 
-The trail line is `ran from a menu` with "Classes ▸ Roll Over to a New Year…" (Section ▸ until #990)
+The trail line is `ran from a menu` with "Classes ▸ Roll Over…" (Section ▸ until #990)
 and the website in its counts ("website: new", "website: kept", "website: not
 deployed yet", "website: deploys to a folder", "website: kept, a new one would
 have the same address"), read from what the call sent, so an unanswered
@@ -8753,6 +8779,15 @@ up at a time, and Cancel there would lose the answer, amendment 16); the Course
 menu, rolling every section at once (Russell); folding the window's two
 entries into one too (the window's behaviour is frozen); a default answer (the
 2026-09-08 decision: neither is guessed).
+
+**The custom domain is a step of its own (#957).** After "A new address", the
+sheet asks once for each host in use that holds a domain for the section
+(`RollOverCustomDomain.questions`), before the plan. The teacher's choice is
+the only thing that changes `custom_domains`: an `editJSON` in the rollover's
+one step. It goes with the website records: an Undo after a deploy leaves the
+records and the domain apart together (`UndoOp.goesWithTheWebsiteRecords`), and
+Delete Website puts both back. An assistant is refused rather than guessing.
+The contract is `subjectMenus.rollOverSheet.customDomain`.
 
 ### The plan as a table (#524)
 
@@ -10882,7 +10917,23 @@ lose to the detail pane; do not reach for it.
 
 The New Course wizard shows **This is a club** under Basics for every code. It
 starts ticked for a code `ClubCodeRule` calls a club (CODING yes, ICS3U and a
-BC code no) and follows the code until the teacher touches it. Ticking it:
+BC code no) and follows the code until the teacher touches it.
+
+**The tick is worked out, never a copy (#1146).** `isClubCourse` is
+`ClubCodeRule.isTicked`, from the code and the teacher's own choice
+(`teachersClubChoice`, nil until they touch the box); in New Reference Course…
+it never follows the code (#1144). It was a stored copy moved by
+`.onChange(of: courseCode)`, and SwiftUI drops that action when the text changes
+twice in one drawing ("tried to update multiple times per frame"): in 11 of 50
+runs typed letter by letter off screen, "chem" left the box off and the folder
+lists where they were. So everything that follows from a new code runs in
+`NewCourseWizardView.changeCourseCode(to:)`, the code box's binding and the
+popup's pick alike. Rejected: a wait or a retry; waiting for each key to be
+drawn did not cure it. `ReferencePanelTypingTests` holds it, with a source check
+that no `onChange` of the code or the tick comes back, since the fault showed
+only some of the time.
+
+Ticking it:
 
 - fills a club's words through `ClubFill.applying` (pure, `Models/ClubFill.swift`
   — a SwiftUI `@State` has no backing store off screen): class folder
@@ -12748,6 +12799,9 @@ Russell's ruling of 2026-11-12:
   the taken-code refusal, which turns the same toggle on.
 - **New Reference Course…** on the Reference Courses heading's menu, which
   opens the same wizard with the toggle already on.
+  Opened this way, typing never moves the toggle or "This is a club" (#1144):
+  "chem", typed to find SCH3U, reads as a club's code, and ticking the club box
+  turns the toggle off, so an ordinary course would be made.
 - **Import Courses for Reference…**, which now also takes a backup or an
   archive zip, a colleague's included. There is no separate "Restore as
   Reference Course…".
@@ -22943,7 +22997,7 @@ op in the rollover's step (seam 2, an `external` op).
 
 ### U3b: the rollover as one step (#899, #959)
 
-Roll Over to a New Year (Section ▸ Roll Over to a New Year…, the built-in
+Roll Over (Classes ▸ Roll Over…, the built-in
 window's rollover, an outside assistant's `re_date_classes` with
 `rollover`/`website`) is ONE step, key `rollOver`, made through the door
 that takes every kind (`JournaledWrite.perform(ops:)`, from
@@ -23036,8 +23090,8 @@ changed). Two exceptions are deliberate, each true:
   site (`null`, `{}`, `[]`, a string, an empty `id`) is not a website: a
   deploy starts a new one from it, so a rollover moves nothing of it and
   says the section was on no website (`menuRollOverNotDeployedYet`,
-  `rolloverHadNoWebsiteYet`), never "last year's details are kept at…" or
-  "deploying it will still replace last year's website" (round four,
+  `rolloverHadNoWebsiteYet`), never "Plantoir keeps the old website's details" or
+  "deploying it will still replace the old website" (round four,
   LOWs 2 and 3: a record that is not UTF-8 had been said to be still
   pinned, and `{}` to be last year's website). A record whose bytes cannot
   be read at all is still pinned: what it names cannot be told now.
@@ -24756,7 +24810,7 @@ A change to a file of the working folder that belongs to no course (today `cours
 
 ### U4c-3: the-shelf-changes-are-steps
 
-New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again each change `courses/.internal/reference-shelf.json` as ONE step with no course (U4c-2's planner), made by `menu` under the action keys `newReferenceGroup`, `renameReferenceGroup`, `moveToReferenceGroup`, `removeReferenceGroup` and `startReferenceGroupsAgain`. `ReferenceShelfStore.change(inCoursesDirectory:madeBy:_:)` still decides under the shelf's `flock` from the file read fresh, then plans the write (`planWrite`: a file not there is `writeNew`; otherwise one `editJSON` per top-level member moved, `groups` as one list, and `placements` by folder, `["placements", "<folder>"]`, so an Undo of one course's move never takes back another's; a file the member rule cannot move is written whole) and calls `make()` BEFORE the lock is let go (`HeldLock`): the order is always the shelf's lock, then the list's. Checked by grep: nothing reachable from a list lock calls `ReferenceShelfStore`, and the arrival and removal doors (`recordArrival`, `forgetRemoved`) still write plainly through `change` with no maker, so they take no list lock (rows 8 to 10 and U5 make them steps). Start the Groups Again's move aside is one `move` op (a folder at the path, its folder's move). New Group chosen from a course's Move to Group submenu makes the group and moves the course in ONE change and so one step (a teacher chose one command); its `didChange` is posted once, where it was posted once per half. A change that writes nothing makes no step. Every sentence, alert and trail line is unchanged. Proved by `UndoReferenceShelfStepTests` and the five recorded steps in `undo-action-steps.json` (their action traces made by `make_undo_traces.py`).
+New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again each change `courses/.internal/reference-shelf.json` as ONE step with no course (U4c-2's planner), made by `menu` under the action keys `newReferenceGroup`, `renameReferenceGroup`, `moveToReferenceGroup`, `removeReferenceGroup` and `startReferenceGroupsAgain`. `ReferenceShelfStore.change(inCoursesDirectory:madeBy:_:)` still decides under the shelf's `flock` from the file read fresh, then plans the write (`planWrite`: a file not there is `writeNew`, spelled as the member rule spells members (`newFileBytes`, #1143: a made file is undone only while its bytes are exactly those written, and the Undo of a later change puts members back in that spelling, so any other layout left the first change refused and the list cleared; judging the made file by its JSON values was rejected, since it would take away a file somebody else had changed); otherwise one `editJSON` per top-level member moved, `groups` as one list, and `placements` by folder, `["placements", "<folder>"]`, so an Undo of one course's move never takes back another's; a file the member rule cannot move is written whole) and calls `make()` BEFORE the lock is let go (`HeldLock`): the order is always the shelf's lock, then the list's. Checked by grep: nothing reachable from a list lock calls `ReferenceShelfStore`. The arrival and removal doors (`landAsOneStep`, `forgetRemoved`, `planArrival`, `planGroupRemoval`) plan their change with the same `planWrite` into the step that lands or removes the course, under the same shelf lock (U4c-9 and u7 made them steps; at U4c-3 they still wrote plainly). Start the Groups Again's move aside is one `move` op (a folder at the path, its folder's move). New Group chosen from a course's Move to Group submenu makes the group and moves the course in ONE change and so one step (a teacher chose one command); its `didChange` is posted once, where it was posted once per half. A change that writes nothing makes no step. Every sentence, alert and trail line is unchanged. Proved by `UndoReferenceShelfStepTests` and the five recorded steps in `undo-action-steps.json` (their action traces made by `make_undo_traces.py`).
 
 ### U4c-9: a-reference-course-lands-as-one-step
 

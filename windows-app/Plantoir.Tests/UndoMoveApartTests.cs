@@ -52,6 +52,56 @@ public sealed class UndoMoveApartTests
         Assert.Contains(kind, UndoOp.KindsThisVersionKnows);
     }
 
+    /// <summary>
+    /// A move refused because another program holds the file leaves no empty
+    /// folder it made for it (#958), at every depth, and leaves an empty folder
+    /// that was there before. MUST FAIL with the move's folder made and not noted.
+    /// </summary>
+    [Theory]
+    [InlineData("move", false)]
+    [InlineData("move", true)]
+    [InlineData("moveApart", false)]
+    [InlineData("setAside", false)]
+    public void ARefusedMoveLeavesNoFolderItMadeAndKeepsOneThatWasThere(string kind, bool theOuterFolderWasThere)
+    {
+        using UndoScribe scribe = AScribe();
+        byte[] bytes = Encoding.UTF8.GetBytes("held");
+        scribe.WritePage("A", "Before/held.md", bytes);
+        string outer = scribe.FullPath("A", "Made");
+        if (theOuterFolderWasThere) Directory.CreateDirectory(outer);
+        var ops = new JsonArray(UndoKindsForTheCases.MoveOfKind(kind, "Before/held.md", "Made/Inner/held.md", bytes));
+
+        UndoOutcome made;
+        using (new FileStream(scribe.FullPath("A", "Before/held.md"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            made = scribe.Door().Perform(scribe.OpsDraft("A", ops, []));
+
+        Assert.Equal(UndoOutcomeKind.Refused, made.Kind);
+        Assert.Equal(bytes, scribe.Page("A", "Before/held.md"));
+        Assert.False(Directory.Exists(Path.Combine(outer, "Inner")));
+        Assert.Equal(theOuterFolderWasThere, Directory.Exists(outer));
+    }
+
+    /// <summary>The same when an UNDO of a move is refused: the folder the file came from, gone since, is not left behind empty.</summary>
+    [Fact]
+    public void ARefusedUndoOfAMoveLeavesNoFolderItMade()
+    {
+        using UndoScribe scribe = AScribe();
+        byte[] bytes = Encoding.UTF8.GetBytes("held");
+        scribe.WritePage("A", "Before/held.md", bytes);
+        var ops = new JsonArray(UndoKindsForTheCases.MoveOfKind("move", "Before/held.md", "Made/held.md", bytes));
+        Assert.Equal(UndoOutcomeKind.Applied, scribe.Door().Perform(scribe.OpsDraft("A", ops, [])).Kind);
+        string before = scribe.FullPath("A", "Before");
+        if (Directory.Exists(before)) Directory.Delete(before);
+
+        UndoOutcome undone;
+        using (new FileStream(scribe.FullPath("A", "Made/held.md"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            undone = scribe.Door().Undo();
+
+        Assert.Equal(UndoOutcomeKind.Refused, undone.Kind);
+        Assert.False(Directory.Exists(before));
+        Assert.Equal(bytes, scribe.Page("A", "Made/held.md"));
+    }
+
     /// <summary>With nothing changed between, Undo and Redo move every record and the leftover with the rest, leaving nothing apart.</summary>
     [Fact]
     public void WithNothingChangedTheGroupAndTheLeftoverMoveWithTheRest()

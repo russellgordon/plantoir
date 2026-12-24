@@ -22,11 +22,15 @@ public sealed class UndoNewWebsiteQuestion
 
     internal Func<IUndoWebsiteHost> HostMaker { get; }
 
+    /// <summary>The Roll Over's step, whose change to the custom domains goes back with the old website's record (#957).</summary>
+    internal UndoStep Step { get; }
+
     // ---- Initializer -----------------------------------------------------------------
 
     internal UndoNewWebsiteQuestion(UndoNewWebsiteAfterRollOver.NewWebsite website, string root, string course, int section,
-                                    Func<IUndoWebsiteHost> hostMaker)
+                                    Func<IUndoWebsiteHost> hostMaker, UndoStep step)
     {
+        Step = step;
         Website = website;
         Root = root;
         Course = course;
@@ -76,7 +80,7 @@ public static class UndoNewWebsiteAfterRollOver
     /// outside assistant's undo that gives up on the website answers with
     /// these words alone (#959, Round 42 number 13).
     /// </summary>
-    public const string StillOnline = "The new website you deployed is still online, and this section still uses it. Last year's website was not changed.";
+    public const string StillOnline = "The new website you deployed is still online, and this section still uses it. The old website was not changed.";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its first paragraph.</summary>
     internal const string MessageFirst = "Section {section} of {course} is back as it was before Roll Over. " + StillOnline;
@@ -136,7 +140,7 @@ public static class UndoNewWebsiteAfterRollOver
         if (before is null || outcome.Kind != UndoOutcomeKind.Undone || outcome.LeftApart.Count == 0) return null;
         if (before.Step.ActionKey != RollOverActionKey || course is null || section is not { } number) return null;
         if (Find(before.Step, outcome.LeftApart, before.Root) is not { } website) return null;
-        return new UndoNewWebsiteQuestion(website, before.Root, course, (int)number, hostMaker);
+        return new UndoNewWebsiteQuestion(website, before.Root, course, (int)number, hostMaker, before.Step);
     }
 
     /// <summary>The new website the step's records name now, from the step's own <c>moveApart</c> ops; null when there is not exactly one.</summary>
@@ -191,14 +195,17 @@ public static class UndoNewWebsiteAfterRollOver
     /// their trail lines to the activity trail.
     /// </summary>
     public static Task AskThenOfferToDeploy(UndoNewWebsiteQuestion? question, UndoDeployDecision? offer, string? folder,
-                                            IWindowAskingAboutTheNewWebsite asking, IWindowOfferingToDeploy offering) =>
-        AskThenOfferToDeploy(question, offer, folder, asking, offering, UndoTrail.ToTheActivityTrail);
+                                            IWindowAskingAboutTheNewWebsite asking, IWindowOfferingToDeploy offering,
+                                            Action afterAWebsiteWasDeleted) =>
+        AskThenOfferToDeploy(question, offer, folder, asking, offering, UndoTrail.ToTheActivityTrail, afterAWebsiteWasDeleted);
 
     internal static async Task AskThenOfferToDeploy(UndoNewWebsiteQuestion? question, UndoDeployDecision? offer, string? folder,
                                                     IWindowAskingAboutTheNewWebsite asking, IWindowOfferingToDeploy offering,
-                                                    Action<UndoTrailLine> trail)
+                                                    Action<UndoTrailLine> trail, Action? afterAWebsiteWasDeleted = null)
     {
-        await AskAsync(question, asking, trail);
+        // The old website's custom domain may be back in the settings (#957).
+        Answer answer = await AskAsync(question, asking, trail);
+        if (answer == Answer.Deleted) afterAWebsiteWasDeleted?.Invoke();
         if (offer is not null) await UndoDeployOffer.OfferInTheChosenWindow(offer, folder, offering, trail);
     }
 
@@ -218,6 +225,7 @@ public static class UndoNewWebsiteAfterRollOver
             (Answer Answer, string? Why) deletion = await Task.Run(() => DeleteAsync(website, question.Root, chosenHost, trail, question.Course, question.Section));
             answer = deletion.Answer;
             why = deletion.Why;
+            if (answer == Answer.Deleted) await Task.Run(() => PutTheDomainBack(question, trail));
             if (answer != Answer.NotDeleted) break;
             // Try Again goes round once more; Keep Website ends it here.
             tryingToDelete = await window.TellNotDeleted(NotDeletedTitle, NotDeletedMessage(website.Destination, question.Section), TryAgainButton, KeepButton);
@@ -247,6 +255,25 @@ public static class UndoNewWebsiteAfterRollOver
         return (Answer.Deleted, null);
     }
 
+    /// <summary>
+    /// The section uses the old website again, so the custom domain it had
+    /// there goes back in the course's settings (#957; the mac's
+    /// <c>putTheDomainBack</c>).
+    /// </summary>
+    private static void PutTheDomainBack(UndoNewWebsiteQuestion question, Action<UndoTrailLine> trail)
+    {
+        try
+        {
+            RollOverCustomDomain.PutBack(question.Step, question.Website.Destination, question.Section, question.Root);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or Newtonsoft.Json.JsonException)
+        {
+            trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, question.Course, question.Section,
+                ActivityTrail.ActionMetAnErrorWords("Undo", "putting the old website's custom domain back", question.Website.Destination,
+                    ActivityTrail.ErrorKind(error), "The section's settings keep the domain chosen in Roll Over.")));
+        }
+    }
+
     /// <summary>"Undo Roll Over to a New Year: the new website offered, not deleted (no token)".</summary>
     internal static string TrailWords(Answer answer, string? why)
     {
@@ -257,7 +284,7 @@ public static class UndoNewWebsiteAfterRollOver
             Answer.NotDeleted => "offered, not deleted",
             _ => "not offered",
         };
-        string line = "Undo Roll Over to a New Year: the new website " + said;
+        string line = "Undo Roll Over: the new website " + said;
         if (why is not null) line += " (" + why + ")";
         return line;
     }

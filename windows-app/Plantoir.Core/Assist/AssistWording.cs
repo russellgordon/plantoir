@@ -601,7 +601,11 @@ public static partial class AssistWording
     /// to want, and the sentence says nothing about which is better.
     /// </remarks>
     public const string RolloverWebsiteQuestion =
-        "Should this be a new website, or the same one students used last year?";
+        "Which address should the new class use?";
+
+    /// <summary>The same question in a club (ruling 201): <see cref="RollOverWords.WebsiteQuestion"/> chooses.</summary>
+    public const string RolloverWebsiteQuestionForAMeeting =
+        "Which address should the new club use?";
 
     /// <summary>
     /// The sentence that means "roll over, and start a new website".
@@ -619,20 +623,16 @@ public static partial class AssistWording
     public const string RolloverSayToKeepTheSameWebsite =
         "roll this section over, keeping the same website";
 
-    /// <summary>The half of the new-website sentence with no filename in it.</summary>
+    /// <summary>The sentence every new-website reply begins with.</summary>
     /// <remarks>
-    /// Named so a contract case can assert it. The whole sentence carries the
-    /// kept file's name, which has a timestamp in it, so no fixed string can
-    /// ever match the whole thing — and a test that cannot name the sentence
-    /// ends up matching prose it typed itself, which is the copy that keeps
-    /// passing after the product's words change.
+    /// Named so a contract case can assert it whichever way the reply ends.
     /// </remarks>
     public const string RolloverIsOnANewWebsite =
-        "This section is no longer tied to last year's website.";
+        "This section is no longer tied to the old website.";
 
-    /// <summary>Confirming a new website, when the section had one to be cut loose from.</summary>
+    /// <summary>Confirming a new website, when the section had one to be cut loose from. It names no file (ruling 189), so <paramref name="keptAs"/> is not said.</summary>
     public static string RolloverStartedANewWebsite(string keptAs) =>
-        RolloverIsOnANewWebsite + " Last year's details are kept at " + keptAs +
+        RolloverIsOnANewWebsite + " Plantoir keeps the old website's details" +
         ", so you can go back to it. The next time you deploy this section, Plantoir will ask " +
         "what to call the new website.";
 
@@ -643,7 +643,7 @@ public static partial class AssistWording
 
     /// <summary>Confirming the same website.</summary>
     public const string RolloverKeptTheSameWebsite =
-        "This section still deploys to the same website as last year, so every link anybody " +
+        "This section still deploys to the old website, so every link anybody " +
         "saved keeps working. Nothing goes out until you deploy.";
 
     /// <summary>What a teacher is told when the question was never answered.</summary>
@@ -656,7 +656,7 @@ public static partial class AssistWording
     /// </remarks>
     public const string RolloverWebsiteNotDecided =
         "I have not changed which website this section deploys to — deploying it will still " +
-        "go to last year's website. Ask me to roll it over again if you would like to choose.";
+        "go to the old website. Ask me to roll it over again if you would like to choose.";
 
     /// <summary>A destination that could not be released, so the section is still pinned to it.</summary>
     /// <remarks>
@@ -665,12 +665,12 @@ public static partial class AssistWording
     /// as one that was never there, so a teacher was told "this section had
     /// not been deployed anywhere yet" about a section that is still
     /// deploying over last year's site — a lie about the one fact this whole
-    /// feature turns on.
+    /// feature turns on. It names no file (ruling 189), so
+    /// <paramref name="stillPinned"/> is not said.
     /// </remarks>
     public static string RolloverCouldNotStartANewWebsite(string stillPinned) =>
-        "I could not move this section off " + stillPinned + ", so deploying it will still " +
-        "replace last year's website there. Try again, or check whether that file is locked or " +
-        "open somewhere else.";
+        "I could not start a new website for this section, so deploying it will still " +
+        "replace the old website. Ask me to try again in a moment.";
 
     /// <summary>
     /// A website record that exists and could not be READ, so whether the
@@ -680,7 +680,7 @@ public static partial class AssistWording
     /// </summary>
     public const string RolloverCouldNotTell =
         "I could not read the file that records which website this section deploys to, so I could not tell " +
-        "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
+        "whether the section is still tied to the old website. Nothing about its website was changed.\n\n" +
         "Wait for the working folder to finish syncing, then ask me again to roll the section over and start a new website.";
 
     /// <summary>

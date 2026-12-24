@@ -138,7 +138,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Empty(host.AskedToDelete());
         Assert.Contains(NewSite, ReadRecord(Record));
         Assert.Contains(LastYearsSite, ReadRecord(Kept));
-        Assert.Equal(["Undo Roll Over to a New Year: the new website offered, kept"], TrailWords());
+        Assert.Equal(["Undo Roll Over: the new website offered, kept"], TrailWords());
         Assert.Empty(window.Told);
     }
 
@@ -151,7 +151,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal([("netlify", NewSite)], host.AskedToDelete());
         Assert.Contains(LastYearsSite, ReadRecord(Record));
         Assert.False(File.Exists(Path.Combine(_root, Kept)));
-        Assert.Equal(["Undo Roll Over to a New Year: the new website offered, deleted"], TrailWords());
+        Assert.Equal(["Undo Roll Over: the new website offered, deleted"], TrailWords());
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal([(UndoNewWebsiteAfterRollOver.NotDeletedTitle, UndoNewWebsiteAfterRollOver.NotDeletedMessage("netlify", 2))], window.Told);
         Assert.Contains(NewSite, ReadRecord(Record));
         Assert.Contains(LastYearsSite, ReadRecord(Kept));
-        Assert.Equal(["Undo Roll Over to a New Year: the new website offered, not deleted (did not answer)"], TrailWords());
+        Assert.Equal(["Undo Roll Over: the new website offered, not deleted (did not answer)"], TrailWords());
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         var host = new DeletingHost { FailuresFirst = int.MaxValue, Why = "no token" };
         await Ask(QuestionAfter(RollOverStep(), [Record], host), new AnsweringWindow(deletes: true));
         string line = Assert.Single(TrailWords());
-        Assert.Equal("Undo Roll Over to a New Year: the new website offered, not deleted (no token)", line);
+        Assert.Equal("Undo Roll Over: the new website offered, not deleted (no token)", line);
         Assert.DoesNotContain(NewSite, line);
         Assert.Equal(ActivityTrail.Event.UndidOrRedidAChange, _trail[0].Event);
     }

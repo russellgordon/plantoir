@@ -250,7 +250,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(
             asked.last,
             "Section 1 of ICS3U is back as it was before Roll Over. The new website you deployed is still online, "
-                + "and this section still uses it. Last year's website was not changed.\n\n"
+                + "and this section still uses it. The old website was not changed.\n\n"
                 + "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back."
         )
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.keepButton, "Keep Website")
@@ -346,11 +346,11 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     func testNotDeletedSaysWhy() {
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.notDeleted, why: "no token"),
-            "Undo Roll Over to a New Year: the new website offered, not deleted (no token)"
+            "Undo Roll Over: the new website offered, not deleted (no token)"
         )
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.kept, why: nil),
-            "Undo Roll Over to a New Year: the new website offered, kept"
+            "Undo Roll Over: the new website offered, kept"
         )
         XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: false, hasAddress: true, status: nil), "no token")
         XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: false, status: nil), "no account")

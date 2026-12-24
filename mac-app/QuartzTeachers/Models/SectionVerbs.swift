@@ -288,14 +288,21 @@ final class SectionVerbs {
                     ["course": course, "section": section])
     }
 
-    /// Roll Over to a New Year… (or its plan, #897 piece B): the window's
+    /// Roll Over… (or its plan, #897 piece B): the window's
     /// rollover call, `rollover: "yes"` with the website answer the sheet
     /// chose (`RollOverFromTheMenu.websiteSent`), always "new" or "same".
     /// Both are arguments the runner already read; the local schema shows
     /// neither, so nothing the built-in assistant is shown moves.
-    static func rollOver(course: String, section: Int, website: String, planning: Bool) -> AssistToolCall {
-        return call(planning ? "plan_re_date_classes" : "re_date_classes",
-                    ["course": course, "section": section, "rollover": "yes", "website": website])
+    /// `domains` is what was chosen for each custom domain (#957), which only
+    /// the menu's call carries: the runner ignores it from anywhere else.
+    static func rollOver(
+        course: String, section: Int, website: String, domains: [String: [String: String]] = [:], planning: Bool
+    ) -> AssistToolCall {
+        var arguments: [String: Any] = ["course": course, "section": section, "rollover": "yes", "website": website]
+        if !domains.isEmpty {
+            arguments[AssistToolRunner.menuCustomDomainsArgument] = domains
+        }
+        return call(planning ? "plan_re_date_classes" : "re_date_classes", arguments)
     }
 
     static func makeRoom(course: String, section: Int, unit: Int, atDay: Int, howMany: Int, planning: Bool) -> AssistToolCall {

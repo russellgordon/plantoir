@@ -139,7 +139,7 @@ public class CurriculumPredicateTests : IDisposable
     /// <summary>
     /// NTFS allows a lone surrogate in a folder name, and string.Normalize()
     /// throws on one. The rule must answer rather than throw, because
-    /// ProtectedFromHiding and ReferenceDates loop over a whole course with no
+    /// ProtectedFromHiding and ReferencePages loop over a whole course with no
     /// catch: the name is compared as it is.
     /// </summary>
     [Fact]

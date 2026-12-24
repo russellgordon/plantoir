@@ -36,6 +36,13 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     // hands out, so a wait ends the moment the run does instead of at its
     // next 100 ms look. A new one for every run, made before IsRunning is set.
     private TaskCompletionSource<bool> _runEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // Volatile: a wait may ask from another thread than the one finishing the
+    // run, and must see _endBeingTold once it has seen this go false.
+    private volatile bool _isRunning;
+    // The end of a run that is over but has not yet told everybody (#1142):
+    // set before IsRunning goes false, null again once all are told. A wait
+    // asked for in between is handed this, never "it is over".
+    private volatile Task<bool>? _endBeingTold;
     // Puts back the line breaks ConPTY draws as cursor jumps (#661). One per
     // PROCESS: what it holds back (half an escape, whether the line has text)
     // belongs to the output of the process that printed it. Initialised here
@@ -68,7 +75,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     public TranscriptBuilder Transcript { get; private set; } = new();
 
-    public bool IsRunning { get; private set; }
+    public bool IsRunning { get => _isRunning; private set => _isRunning = value; }
     public int? LastExitCode { get; private set; }
     public string? LaunchProblem { get; private set; }
 
@@ -279,6 +286,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (IsRunning) { preflightReport?.Finish(); return; }
         if (!keepTranscript) { Transcript = new TranscriptBuilder(); Notify(nameof(Transcript)); }
         LastExitCode = null;
+        // Started by a handler of the last run's end: a wait is about this
+        // run now, also when it cannot start (#1142).
+        _endBeingTold = null;
         LaunchProblem = null;
         LaunchProblemDetail = null;
         WasCancelled = false;
@@ -791,9 +801,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// as the toolchain's, not the app's. A bound belongs only where the
     /// caller has already asked the process to die: see
     /// <see cref="WaitUntilFinishedOrKill"/>.
+    /// Over means that everybody has been told, the window of a served
+    /// preview included: asked while a run is still telling its end, it waits
+    /// for that too (#1142).
     /// </summary>
     public Task<bool> WaitUntilFinished() =>
-        IsRunning ? _runEnded.Task : Task.FromResult(LastExitCode == 0);
+        IsRunning ? _runEnded.Task : _endBeingTold ?? Task.FromResult(LastExitCode == 0);
 
     /// <summary>
     /// Bounded wait for a process that has been TOLD to stop (StopByUser /
@@ -805,9 +818,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     public async Task<bool> WaitUntilFinishedOrKill(int timeoutMs)
     {
         int waitedOn = CurrentRunNumber;
-        if (IsRunning)
+        Task<bool> ended = WaitUntilFinished();
+        if (!ended.IsCompleted)
         {
-            Task<bool> ended = _runEnded.Task;
             using var deadline = new CancellationTokenSource();
             Task bound = Task.Delay(Math.Max(0, timeoutMs), deadline.Token);
             await Task.WhenAny(ended, bound);
@@ -826,6 +839,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // The reader (end of stream) or a bounded wait's force-finish can get
         // here first; only the first one finishes, and only while its run is current.
         if (runNumber == 0 || Interlocked.CompareExchange(ref _unfinishedRun, 0, runNumber) != runNumber) return;
+        // Nobody else will finish this run now, so it ends even when showing
+        // its last output goes wrong: a wait for it would never end.
+        try { TakeInTheLastOutput(exitCode); }
+        finally { EndTheRun(exitCode); }
+    }
+
+    private void TakeInTheLastOutput(int exitCode)
+    {
         _promptCheck?.Cancel();
         if (IsAwaitingInput) { IsAwaitingInput = false; Notify(nameof(IsAwaitingInput)); }
         FlushBufferedOutput();
@@ -858,24 +879,41 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             else
                 ActivityTrail.Note(ActivityTrail.Event.PreviewClosedForADeploy, line);
         }
+    }
+
+    private void EndTheRun(int exitCode)
+    {
         LastExitCode = exitCode;
-        IsRunning = false;
-        // A launcher ended outright could not remove its own lease files (#962).
-        // Before the handle goes: while it is open no other program has this id.
-        if (_process is { HasExited: true } ended) Plantoir.Core.Assist.MachineWork.SweepLeasesOf(ended.ProcessId, new[] { _runFolder });
-        _process?.Dispose();
-        _process = null;
-        NoteTaskFinished(exitCode);
-        // Taken BEFORE the notification: a handler that starts the next run
-        // synchronously replaces _runEnded, and completing the new one would
-        // strand everyone waiting on this run (#1016 review).
+        // Taken BEFORE the run is over for anybody: the next run may start from
+        // then on (a handler starts it synchronously) and replaces _runEnded,
+        // and completing the new one would strand everyone waiting on this run
+        // (#1016 review).
         TaskCompletionSource<bool> thisRunEnded = _runEnded;
-        // Taken before it for the same reason: a run a handler starts clears them.
+        // Taken before it for the same reason: the next run clears them.
         Action? tellTheWindow = HasBeenServing && !WasStoppedByUser ? WhenAServedRunEndsByItself : null;
         WhenAServedRunEndsByItself = null;
-        NotifyRunState();
-        tellTheWindow?.Invoke();
-        thisRunEnded.TrySetResult(exitCode == 0);
+        // Before IsRunning goes false (#1142): from here to the last line a
+        // wait is handed this run's end, not told that it is already over.
+        _endBeingTold = thisRunEnded.Task;
+        try
+        {
+            // A launcher ended outright could not remove its own lease files (#962).
+            // Before IsRunning goes false: the next run replaces both fields. Before
+            // the handle goes: while it is open no other program has this id.
+            if (_process is { HasExited: true } ended) Plantoir.Core.Assist.MachineWork.SweepLeasesOf(ended.ProcessId, new[] { _runFolder });
+            IsRunning = false;
+            _process?.Dispose();
+            _process = null;
+            NoteTaskFinished(exitCode);
+            NotifyRunState();
+            tellTheWindow?.Invoke();
+        }
+        finally
+        {
+            thisRunEnded.TrySetResult(exitCode == 0);
+            // Only its own: a run started by a handler may have ended by now.
+            Interlocked.CompareExchange(ref _endBeingTold, null, thisRunEnded.Task);
+        }
     }
 
     /// <summary>

@@ -270,6 +270,72 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
         Assert.True(runner.WaitUntilFinishedOrKill(60_000).IsCompleted);
     }
 
+    /// <summary>
+    /// #1142: a wait asked for after the run stopped running but before its
+    /// window was told ends only once the window has been told. The handler
+    /// asks from inside the finish, so the moment is always the same one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWaitAskedForWhileARunTellsItsEndEndsAfterTheWindowIsTold(bool bounded)
+    {
+        var runner = new ScriptRunner();
+        runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "serving\n");
+        runner.HasBeenServing = true;
+        bool windowTold = false;
+        runner.WhenAServedRunEndsByItself = () => windowTold = true;
+        Task<bool>? waiting = null;
+        bool wasOverTooEarly = false;
+        runner.PropertyChanged += (sender, change) =>
+        {
+            if (change.PropertyName != nameof(ScriptRunner.IsRunning) || runner.IsRunning || waiting is not null) return;
+            Assert.False(windowTold);
+            waiting = bounded ? runner.WaitUntilFinishedOrKill(60_000) : runner.WaitUntilFinished();
+            wasOverTooEarly = waiting.IsCompleted;
+        };
+
+        runner.FinishRunNumber(runner.CurrentRunNumber, 0);
+
+        Assert.NotNull(waiting);
+        Assert.False(wasOverTooEarly, "the wait was over before the window was told the run had ended");
+        Assert.True(await waiting);
+        Assert.True(windowTold);
+        Assert.True(runner.WaitUntilFinished().IsCompleted, "a run that ended long ago is still waited for");
+    }
+
+    /// <summary>A handler of one run's end starts a run that cannot start: its wait says so, not how the last one ended.</summary>
+    [Fact]
+    public async Task ARunThatCannotStartFromAHandlerIsNotAnsweredWithTheLastRunsEnd()
+    {
+        string emptyFolder = Path.Combine(Path.GetTempPath(), $"plantoir-1142-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(emptyFolder);
+        try
+        {
+            var runner = new ScriptRunner();
+            runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "building\n");
+            Task<bool>? waiting = null;
+            bool startedTheNext = false;
+            runner.PropertyChanged += (sender, change) =>
+            {
+                if (change.PropertyName != nameof(ScriptRunner.IsRunning) || runner.IsRunning || startedTheNext) return;
+                startedTheNext = true;
+                runner.Run("preview.ps1", new[] { "ICS3U", "1" }, emptyFolder);
+                waiting = runner.WaitUntilFinished();
+            };
+
+            runner.FinishRunNumber(runner.CurrentRunNumber, 0);
+
+            Assert.NotNull(waiting);
+            Assert.NotNull(runner.LaunchProblem);
+            Assert.False(await waiting, "the build's success was given as the answer for a run that never started");
+        }
+        finally
+        {
+            try { Directory.Delete(emptyFolder, true); } catch { }
+        }
+    }
+
     // ---- A finish that belongs to an earlier run (#1016 review) ---------
 
     /// <summary>

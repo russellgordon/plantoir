@@ -8,7 +8,7 @@ Started 13:28 on 2026-12-23; hard stop 16:48 (200 minutes). Base 7eb114a4c. VM A
 - Dates on file are taken by POSITION. Not in the issue's list; found by the premise check: with more dates than classes Windows spread the classes from the first date to the last, while the tool's own description and the Mac say "the first class takes the first date". So is a timetable an outside assistant hands over with the call (fix round).
 - What a class brings: followed through pages, stopping at a class, the earliest class first, each on its class's DAY; a page Key Links points at is settled before any class can claim it. The old rule (keep the page's distance from its class) and its two tests are gone: the contract's `datingPagesAClassBrings` and the Mac say the day.
 - Every date declined: the sentence naming the pages is the whole reply.
-- Left as it is, and different from the Mac: Windows writes the first day of class into curriculum pages (and counts them among "pages they use"), though the plan says "Curriculum pages are left alone". It waits for Russell's ruling. A test pins it; the reason it gave (the build only moves a curriculum date that is absent or older) was out of date and is corrected.
+- Left as it is, and different from the Mac: Windows writes the first day of class into curriculum pages (and counts them among "pages they use"), though the plan says "Curriculum pages are left alone". (Since settled by ruling 190: Windows leaves them alone too, `1118-curriculum-pages.md`.) A test pinned it; the reason it gave (the build only moves a curriculum date that is absent or older) was out of date and is corrected.
 
 ## #910, the handout checker's encoding (shared files)
 

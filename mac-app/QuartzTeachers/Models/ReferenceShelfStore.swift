@@ -299,9 +299,28 @@ nonisolated enum ReferenceShelfStore {
         return .write(newData: newData, over: oldData, arrangement: arrangement)
     }
 
+    /// The shelf file with nothing on it yet, which a new file is spelled from
+    /// (`file-formats.json` → `referenceShelf.writing.newFile`, #1143).
+    static let newFileStart: String = "{\n  \"version\": 1,\n  \"groups\": [],\n  \"placements\": {}\n}"
+
+    /// The bytes of a NEW shelf file that says what `newData` says (#1143):
+    /// `newFileStart` with each member put in by the member rule. Undo takes
+    /// a made file back only while its bytes are exactly these, and the Undo
+    /// of every later change puts members back in the member rule's own
+    /// spelling. A file spelled in any other way would not come back to its
+    /// bytes, so the Undo of the change that made it would be refused.
+    static func newFileBytes(saying newData: Data) -> Data {
+        let start: Data = Data(ReferenceShelfStore.newFileStart.utf8)
+        guard let members = ReferenceShelfStore.memberChanges(from: start, to: newData) else {
+            return newData
+        }
+        return members.bytes
+    }
+
     /// Plans the file's write into `step` (#899 U4c-3), as a Save of Course
     /// Settings plans `course_config.json` (`CourseConfiguration.planWrite`):
-    /// a file that is not there is planned whole as new; otherwise one
+    /// a file that is not there is planned whole as new, spelled by
+    /// `newFileBytes`; otherwise one
     /// `editJSON` per top-level member the change moves (`version`,
     /// `noYearGroupName`, `groups` as one list, and whatever else the top
     /// level keeps), except `placements`, which is planned by FOLDER
@@ -311,7 +330,7 @@ nonisolated enum ReferenceShelfStore {
     /// is planned whole.
     static func planWrite(_ newData: Data, over oldData: Data?, at fileURL: URL, into step: JournaledStep) {
         guard let oldData else {
-            step.writeNew(newData, to: fileURL)
+            step.writeNew(ReferenceShelfStore.newFileBytes(saying: newData), to: fileURL)
             return
         }
         guard let members = ReferenceShelfStore.memberChanges(from: oldData, to: newData), !members.changes.isEmpty else {

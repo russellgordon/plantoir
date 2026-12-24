@@ -179,6 +179,35 @@ final class ClubNounTests: XCTestCase {
         }
     }
 
+    /// Rolling a club over asks about the new club's address (ruling 201):
+    /// never a class or a year. The model's copy is the ordinary question
+    /// (#267). Asked by the change, by the change again with the dates
+    /// already right, and by its plan. MUST FAIL with any of the three asked
+    /// in the ordinary noun.
+    func testARolloverAsksAboutTheNewClub() async throws {
+        let club = try makeClub(noun: .meeting)
+        defer { try? FileManager.default.removeItem(at: club.root) }
+        let wording: [String: Any] = try XCTUnwrap(try wordingFile()["wording"] as? [String: Any])
+        let aboutTheClub: String = try XCTUnwrap(wording["rolloverWebsiteQuestionForAMeeting"] as? String)
+        let aboutAClass: String = try XCTUnwrap(wording["rolloverWebsiteQuestion"] as? String)
+
+        // A website to keep or leave, so the question is asked.
+        let sites: URL = club.course.directoryURL.appendingPathComponent(".netlify_sites", isDirectory: true)
+        try FileManager.default.createDirectory(at: sites, withIntermediateDirectories: true)
+        try Data(#"{"site_id": "abc", "site_name": "robotics-club"}"#.utf8).write(
+            to: sites.appendingPathComponent("section1.json")
+        )
+
+        let asked: [String: Any] = ["course": "ICS3U", "section": 1, "rollover": "yes"]
+        for tool in ["re_date_classes", "re_date_classes", "plan_re_date_classes"] {
+            let outcome: AssistToolOutcome = await run(club.runner, tool, asked)
+            XCTAssertTrue(outcome.summary.contains(aboutTheClub), "\(tool): \(outcome.summary)")
+            XCTAssertFalse(saysClass(outcome.summary), "\(tool): \(outcome.summary)")
+            XCTAssertTrue(outcome.detail.contains(aboutAClass), "\(tool): \(outcome.detail)")
+            XCTAssertFalse(outcome.detail.contains("club?"), "\(tool): \(outcome.detail)")
+        }
+    }
+
     /// "When are my next meetings?" — the answer the teacher reads is in the
     /// course's noun, and the copy the model keeps in its history is not.
     func testTheDatesAnswerIsInTheCoursesNounForTheTeacherOnly() async throws {
@@ -210,8 +239,15 @@ final class ClubNounTests: XCTestCase {
 
     // MARK: - The contract
 
-    /// Every `…ForAMeeting` key has its "class" twin, says "meeting", and
-    /// never says "class"; the twin says "class".
+    /// Whether `text` speaks of a club in the club's own words: a meeting,
+    /// the Meetings menu, or the club itself (ruling 201).
+    private func speaksOfAClub(_ text: String) -> Bool {
+        return text.range(of: #"\b([Mm]eetings?|club)\b"#, options: .regularExpression) != nil
+    }
+
+    /// Every `…ForAMeeting` key has its "class" twin, says "meeting" (or
+    /// names the Meetings menu, or the club), and never says "class"; the
+    /// twin says "class".
     func testEveryMeetingKeyHasItsClassTwin() throws {
         let wording: [String: Any] = try XCTUnwrap(AssistContract.wording()["wording"] as? [String: Any])
         var meetingKeys: [String] = []
@@ -223,7 +259,7 @@ final class ClubNounTests: XCTestCase {
             let twinKey: String = String(key.dropLast("ForAMeeting".count))
             let meeting: String = try XCTUnwrap(wording[key] as? String, key)
             let twin: String = try XCTUnwrap(wording[twinKey] as? String, "\(key) has no \(twinKey)")
-            XCTAssertTrue(meeting.contains("meeting"), "\(key): \(meeting)")
+            XCTAssertTrue(speaksOfAClub(meeting), "\(key): \(meeting)")
             XCTAssertFalse(saysClass(meeting), "\(key): \(meeting)")
             XCTAssertFalse(meeting.contains(", Day "), "\(key): \(meeting)")
             XCTAssertTrue(saysClass(twin), "\(twinKey): \(twin)")

@@ -141,6 +141,43 @@ public sealed class NewCourseDialog : ContentDialog
     private bool _includeCoverageNotes = true;
     private bool _useLcs;
 
+    // ---- "Keep this course for reference" (#823, the mac's #572) -------------
+    // A tick box, as "This is a club" is: it takes effect at Create. Which of
+    // its four shapes the choice takes is ReferenceCreation.Offered's answer.
+    private readonly CheckBox _referenceBox = new() { Content = ReferenceCreation.Wording["toggleLabel"] };
+    private readonly ComboBox _referenceYearBox;
+    private readonly StackPanel _referenceToggleRows = new() { Spacing = 4 };
+    private readonly StackPanel _referenceOfferRow = new() { Spacing = 6 };
+    private readonly TextBlock _referenceOffer = FormBuilders.ExampleCaption("");
+    private readonly TextBlock _noReadyMadePages = FormBuilders.ExampleCaption("");
+    /// <summary>Whether the wizard was opened from New Reference Course… on the shelf's heading.</summary>
+    private readonly bool _cameForReference;
+    /// <summary>The Deploying section: withheld for a course kept for reference, which is never deployed.</summary>
+    private readonly StackPanel _deployingArea = new() { Spacing = 6 };
+
+    private bool KeepsForReference => _referenceBox.IsChecked == true;
+
+    private int? ReferenceYear => (_referenceYearBox.SelectedItem as ComboBoxItem)?.Tag as int?;
+
+    private List<string> CourseFolderNamesHere => _window.Workspace.Courses.Select(course => course.Code).ToList();
+
+    private List<ReferenceCourse.Shelved> ShelvedHere =>
+        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now));
+
+    private ReferenceChoice OfferedChoice => ReferenceCreation.Offered(NormalizedCode,
+        hasReadyMadePages: ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode),
+        isClub: IsClub,
+        takenByACourseHere: ReferenceCreation.IsTakenByACourseHere(NormalizedCode, CourseFolderNamesHere),
+        keepsForReference: KeepsForReference,
+        cameForReference: _cameForReference);
+
+    /// <summary>
+    /// Whether Create makes a course for reference: the choice is on AND it is
+    /// offered for this code. A code changed to one without ready-made pages
+    /// makes an ordinary course, and the button says so.
+    /// </summary>
+    private bool MakesAReferenceCourse => KeepsForReference && OfferedChoice == ReferenceChoice.Toggle;
+
     // Publishing (rows 101–102). Cloudflare Pages unless the teacher picks
     // another (#739, the mac's #668), and ALWAYS written as deploy_target: an
     // absent key still means Netlify for every course made before
@@ -219,12 +256,17 @@ public sealed class NewCourseDialog : ContentDialog
     private bool TakingExampleContent =>
         NewCourseAnswers.TakesExampleContent(ExampleContentRoot, NormalizedCode, _prepopulate);
 
-    public NewCourseDialog(MainWindow window)
+    public NewCourseDialog(MainWindow window, bool forReference = false)
     {
         _window = window;
+        _cameForReference = forReference;
+        _referenceBox.IsChecked = forReference;
+        _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)));
         _creator = new NewCourseCreator(new ScriptRunner(System.Threading.SynchronizationContext.Current))
         {
             SkeletonsRoot = SkeletonsRoot,
+            // A reference course is then being locked and put in place: nothing is left to stop.
+            WhenSetupHasEnded = () => IsSecondaryButtonEnabled = false,
         };
         _nameCatalog = CourseNameCatalogs.Shared;
         _codeBox.ItemTemplate = BuildCodeSuggestionTemplate();
@@ -405,7 +447,8 @@ public sealed class NewCourseDialog : ContentDialog
         if (_started) return;   // once running, the affirmative button becomes "Close"
         bool codeOk = _codeBox.Text.Trim().Length > 0 && CourseCodeProblem() is null;
         bool sectionsOk = SectionNumbersProblem(_sectionsBox.Text) is null;
-        bool publishingOk = _publishingChoice?.Problem is null;   // a bad folder blocks Create (row 102)
+        // A bad folder blocks Create (row 102); a course kept for reference is not asked where it deploys.
+        bool publishingOk = MakesAReferenceCourse || _publishingChoice?.Problem is null;
         bool canCreate = codeOk && sectionsOk && publishingOk && UnitWordIsUsable && (!IsClub || ClubClassFolderProblem() is null);
         // The mac's formIsComplete: everything Create accepts, AND a name
         // typed or known from the code, AND a folder.
@@ -425,7 +468,7 @@ public sealed class NewCourseDialog : ContentDialog
     /// courseCode.problems).
     /// </summary>
     private string? CourseCodeProblem() =>
-        CourseCodeValidator.Problem(_codeBox.Text, _window.Workspace.Courses.Select(c => c.Code));
+        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere);
 
     /// <summary>
     /// Explain the blocker next to the field, so a greyed-out Create button is
@@ -487,6 +530,7 @@ public sealed class NewCourseDialog : ContentDialog
             "e.g. ICS3U — or a club name like CODING. Start typing to search known course codes and names."));
         codeRow.Children.Add(_codeWarning);
         form.Children.Add(codeRow);
+        form.Children.Add(BuildReferenceChoice());
 
         AutomationProperties.SetAutomationId(_clubBox, "clubToggle");
         var clubRow = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
@@ -498,7 +542,7 @@ public sealed class NewCourseDialog : ContentDialog
         _codeBox.TextChanged += (_, args) =>
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) RefreshCodeSuggestions();
-            FollowTheCodeInTheName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshCodeValidation(); RefreshCreateEnabled();
+            FollowTheCodeInTheName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshReferenceChoice(); RefreshCodeValidation(); RefreshCreateEnabled();
             RefreshStartingContent(); AdoptSkeletonStructure(); RefreshStructureArea(); RefreshFontSample();
         };
 
@@ -661,7 +705,8 @@ public sealed class NewCourseDialog : ContentDialog
         // -------- Publishing --------
         var deployingHeader = (StackPanel)FormBuilders.SectionHeaderWithCaption("Deploying", PublishingDestinations.WizardCaption);
         AutomationProperties.SetAutomationId(deployingHeader.Children[^1], "wizardDeployingCaption");
-        form.Children.Add(deployingHeader);
+        _deployingArea.Children.Add(deployingHeader);
+        form.Children.Add(_deployingArea);
         _publishingChoice = new PublishingChoiceView(_window,
             () => _deployTarget,
             v =>
@@ -692,7 +737,7 @@ public sealed class NewCourseDialog : ContentDialog
         _publishingChoice.AccountRefreshed += RefreshCreateEnabled;
         // And so does a deploy folder found gone, or back (#986).
         _publishingChoice.FoldersLookedAt += RefreshCreateEnabled;
-        form.Children.Add(_publishingChoice.Root);
+        _deployingArea.Children.Add(_publishingChoice.Root);
 
         // -------- Structure (long lists stay collapsed) --------
         var structureHeader = new StackPanel { Spacing = 2, Margin = new Thickness(0, 18, 0, 4) };
@@ -749,6 +794,81 @@ public sealed class NewCourseDialog : ContentDialog
         return form;
     }
 
+    // ---- Keeping the course for reference (#823) --------------------------
+
+    /// <summary>The choice under the course code: every shape it takes, one shown at a time (<see cref="RefreshReferenceChoice"/>).</summary>
+    private StackPanel BuildReferenceChoice()
+    {
+        AutomationProperties.SetAutomationId(_referenceBox, "referenceToggle");
+        AutomationProperties.SetAutomationId(_referenceYearBox, "referenceSchoolYearPicker");
+        AutomationProperties.SetAutomationId(_referenceOffer, "referenceOffer");
+        AutomationProperties.SetAutomationId(_noReadyMadePages, "noReadyMadePagesForReference");
+
+        _referenceToggleRows.Children.Add(_referenceBox);
+        _referenceToggleRows.Children.Add(FormBuilders.ExampleCaption(ReferenceCreation.Wording["toggleCaption"]));
+        _referenceToggleRows.Children.Add(_referenceYearBox);
+        _referenceBox.Checked += (_, _) => OnReferenceBoxChanged();
+        _referenceBox.Unchecked += (_, _) => OnReferenceBoxChanged();
+        _referenceYearBox.SelectionChanged += (_, _) => { RefreshCodeValidation(); RefreshCreateEnabled(); };
+
+        var keepForReference = new Button { Content = ReferenceCreation.Wording["offerButton"], HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetAutomationId(keepForReference, "keepForReferenceButton");
+        keepForReference.Click += (_, _) =>
+        {
+            _referenceBox.IsChecked = true;
+            _referenceBox.Focus(FocusState.Programmatic);   // the button has just gone; the choice it made is where it was
+        };
+        _referenceOfferRow.Children.Add(_referenceOffer);
+        _referenceOfferRow.Children.Add(keepForReference);
+
+        var choice = new StackPanel();
+        choice.Children.Add(_referenceToggleRows);
+        choice.Children.Add(_referenceOfferRow);
+        choice.Children.Add(_noReadyMadePages);
+        RefreshReferenceChoice();
+        return choice;
+    }
+
+    /// <summary>
+    /// The choice went on or off. On takes the ready-made pages, which are the
+    /// whole of a reference course, exactly as turning their own toggle on does.
+    /// </summary>
+    private void OnReferenceBoxChanged()
+    {
+        if (KeepsForReference && !_prepopulate)
+        {
+            _prepopulate = true;
+            RestoreGenericStructure();
+            RebuildStructureLists();
+        }
+        RefreshReferenceChoice();
+        RefreshCodeValidation();
+        RefreshStartingContent();
+        RefreshStructureArea();
+        RefreshCreateEnabled();
+    }
+
+    /// <summary>
+    /// Draws the choice for the code typed now, withholds the Deploying
+    /// section while it is on, and names the button for what it will make.
+    /// </summary>
+    private void RefreshReferenceChoice()
+    {
+        ReferenceChoice choice = OfferedChoice;
+        static Visibility ShownWhen(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        _referenceToggleRows.Visibility = ShownWhen(choice == ReferenceChoice.Toggle);
+        _referenceYearBox.Visibility = ShownWhen(KeepsForReference);
+        _referenceOfferRow.Visibility = ShownWhen(choice == ReferenceChoice.OfferUnderTheRefusal);
+        _referenceOffer.Text = ReferenceCreation.Say("offerUnderTheRefusal", NormalizedCode);
+        _noReadyMadePages.Visibility = ShownWhen(choice == ReferenceChoice.NoReadyMadePages);
+        _noReadyMadePages.Text = ReferenceCreation.Say("noReadyMadePages", NormalizedCode);
+        _deployingArea.Visibility = ShownWhen(!MakesAReferenceCourse);
+        if (!_started)
+            PrimaryButtonText = MakesAReferenceCourse
+                ? ReferenceCreation.Wording["createButton"]
+                : WizardWording.Panel(IsClub).CreateButton;
+    }
+
     // ---- Starting content and structure ----------------------------------
 
     /// <summary>
@@ -774,7 +894,8 @@ public sealed class NewCourseDialog : ContentDialog
             return;
         }
         bool hasContent = ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode);
-        if (hasContent)
+        // Not asked of a course kept for reference: the ready-made pages are the whole of it.
+        if (hasContent && !MakesAReferenceCourse)
         {
             var prepopToggle = new ToggleSwitch { IsOn = _prepopulate, OnContent = "", OffContent = "" };
             AutomationProperties.SetAutomationId(prepopToggle, "prepopulateToggle");
@@ -1326,8 +1447,8 @@ public sealed class NewCourseDialog : ContentDialog
     /// </summary>
     private void PreTickTheClubBox()
     {
-        if (_clubTouched) return;
-        bool club = IsClubCode(NormalizedCode);
+        // Never in New Reference Course… (#1144): the rule says why.
+        bool club = ClubCodeRule.ClubBoxAfterTyping(NormalizedCode, _nameCatalog, IsClub, _clubTouched, _cameForReference);
         if (IsClub == club) return;
         _settingClubInCode = true;
         try { _clubBox.IsChecked = club; }
@@ -1343,6 +1464,7 @@ public sealed class NewCourseDialog : ContentDialog
     private void OnClubBoxChanged()
     {
         if (!_settingClubInCode) _clubTouched = true;
+        if (IsClub) _referenceBox.IsChecked = false;   // a club takes no ready-made pages, so it is never kept for reference
         if (IsClub) RestoreGenericStructure();
 
         var filled = ClubFill.Applying(IsClub, new ClubFillFields(
@@ -1373,6 +1495,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         var words = WizardWording.Panel(IsClub);
         if (!_started) PrimaryButtonText = words.CreateButton;
+        RefreshReferenceChoice();
         if (_codeLabel is not null) _codeLabel.Text = words.CodeLabel;
         if (_nameLabel is not null) _nameLabel.Text = words.NameLabel;
         if (_markerCaption is not null) _markerCaption.Text = words.SectionMarkerCaption;
@@ -1547,6 +1670,18 @@ public sealed class NewCourseDialog : ContentDialog
         // Asked BEFORE the progress view replaces the form (#473): a refusal
         // shown under a progress bar reads like a creation that started.
         if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowValidation(notReady); return; }
+
+        if (MakesAReferenceCourse)
+        {
+            int? year = ReferenceYear;
+            var configuration = BuildConfiguration(code, TypedName);
+            BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
+            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere);
+            FinishProgress();   // made or not, only Close is left
+            if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
+            CreatedCourseCode = _creator.MadeReferenceFolderName;
+            return;
+        }
 
         BeginProgress(WizardWording.Panel(IsClub).CreatingTitle);
         await _creator.CreateCourse(BuildConfiguration(code, TypedName), workspacePath);

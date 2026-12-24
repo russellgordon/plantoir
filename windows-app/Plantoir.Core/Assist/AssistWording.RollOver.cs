@@ -3,7 +3,7 @@ using Plantoir.Core.Models;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// Classes ▸ Roll Over to a New Year…'s sentences (#954, the mac's #897 piece
+/// Classes ▸ Roll Over…'s sentences (#954, the mac's #897 piece
 /// B): the dialog's title, intro and dates lines, the website question's two
 /// answers and the lines said in place of it, the plan's lines and the
 /// finished lines. The mac's <c>AssistWording.menuRollOver…</c> and
@@ -16,13 +16,13 @@ public static partial class AssistWording
     // ---- The dialog -------------------------------------------------------------
 
     public static string MenuRollOverTitle(string course, string section) =>
-        $"Roll over {course} Section {section} to a new year";
+        $"Roll over {course} Section {section}";
 
     public const string MenuRollOverIntro =
-        "Rolling over puts this section's classes onto the class dates on file, and sets aside last year's record of which pages students could reach.";
+        "Rolling over puts this section's classes onto the class dates on file, and sets aside the old record of which pages students could reach.";
 
     public const string MenuRollOverIntroForAMeeting =
-        "Rolling over puts this section's meetings onto the meeting dates on file, and sets aside last year's record of which pages students could reach.";
+        "Rolling over puts this section's meetings onto the meeting dates on file, and sets aside the old record of which pages students could reach.";
 
     /// <summary>The dates the rollover will use, first to last, each as "2026-09-08 (Tuesday)".</summary>
     public static string MenuRollOverDates(string first, string last) => RollOverWords.Dates(first, last, ClassNoun.Class);
@@ -38,9 +38,18 @@ public static partial class AssistWording
     public static string MenuRollOverDatesAreOldForAMeeting => RollOverWords.DatesAreOld(ClassNoun.Meeting);
 
     /// <summary>The question's two answers, under <see cref="RolloverWebsiteQuestion"/>, in this order.</summary>
-    public const string MenuRollOverNewWebsite = "Start a new website, and leave last year's as it is";
+    public const string MenuRollOverNewWebsite = "A new address";
 
-    public const string MenuRollOverKeepWebsite = "Keep last year's website, so links students saved keep working";
+    /// <summary>The grey line under <see cref="MenuRollOverNewWebsite"/> (#957).</summary>
+    public const string MenuRollOverNewWebsiteLine = "The old website stays as it is, for the students who used it.";
+
+    public const string MenuRollOverKeepWebsite = "The same address";
+
+    /// <summary>The grey line under <see cref="MenuRollOverKeepWebsite"/> (#957).</summary>
+    public const string MenuRollOverKeepWebsiteLine = "The new class's pages replace the old ones there.";
+
+    /// <summary>The same line in a club (ruling 201).</summary>
+    public const string MenuRollOverKeepWebsiteLineForAMeeting = "The new club's pages replace the old ones there.";
 
     /// <summary>No question: no record ties the section to a website at the moment.</summary>
     public const string MenuRollOverNotDeployedYet =
@@ -62,26 +71,35 @@ public static partial class AssistWording
 
     /// <summary>The plan, for "same".</summary>
     public const string MenuRollOverPlanKeepsTheWebsite =
-        "It would keep deploying this section to the same website as last year.";
+        "It would keep deploying this section to the old website.";
 
     /// <summary>The plan, for either answer: what the rollover sets aside.</summary>
     public const string MenuRollOverPlanSetsTheRecordAside =
-        "It would also set aside last year's record of which pages students could reach, and the answers given about them last year, so the new year starts afresh.";
+        "It would also set aside the old record of which pages students could reach, and the answers given about them, so the section starts afresh.";
 
     // ---- The finished lines -------------------------------------------------------
 
     /// <summary><see cref="RolloverCouldNotStartANewWebsite"/> without the first person.</summary>
     public static string RolloverCouldNotStartANewWebsiteFromTheMenu(string stillPinned) =>
-        $"This section could not be moved off {stillPinned}, so deploying it will still replace last year's website there. " +
-        "Try again, or check whether that file is locked or open somewhere else.";
+        "Plantoir could not start a new website for this section, so deploying it will still replace the old website. " +
+        "Try again in a moment.";
 
     /// <summary><see cref="RolloverCouldNotTell"/> without the first person (Russell, 2026-12-12, round 2).</summary>
     public const string RolloverCouldNotTellFromTheMenu =
         "Plantoir could not read the file that records which website this section deploys to, so it could not tell " +
-        "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
-        "Wait for the working folder to finish syncing, then roll the section over again and choose Start a new website.";
+        "whether the section is still tied to the old website. Nothing about its website was changed.\n\n" +
+        "Wait for the working folder to finish syncing, then roll the section over again and choose A new address.";
 
-    /// <summary>The finished line for a section that deploys only to a folder.</summary>
+    /// <summary>
+    /// The whole reply when the old website's record of published pages cannot
+    /// be changed, so the rollover stopped (#958; Russell's words of
+    /// 2026-12-23), from the menu and from the assistant.
+    /// </summary>
+    public const string RolloverCouldNotUpdateThePublishedPagesRecord =
+        "Nothing was changed, because Plantoir could not update the old record of published pages. " +
+        "Try again in a moment.";
+
+    /// <summary>The finished line for a section that deploys only to a folder; the assistant says it too (#960).</summary>
     public const string RolloverDeploysToAFolderFromTheMenu =
         "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until you deploy.";
 
@@ -101,10 +119,49 @@ public static partial class AssistWording
     public static string RolloverStartedANewWebsiteFromTheMenuDeployingToAFolder(string keptAs) =>
         RollOverWords.StartedANewWebsite(keptAs, deploysToAFolder: true);
 
+    // ---- The custom domain's step (#957) -----------------------------------------
+
+    /// <summary>The second step's title: one domain, by name.</summary>
+    public static string RollOverDomainTitle(string domain) => $"What should happen to {domain}?";
+
+    /// <summary>What the domain does and does not do; only the service that holds it is named.</summary>
+    public static string RollOverDomainExplanation(string service) =>
+        $"Plantoir uses this domain only in the links it makes. Your settings in {service} decide which website it opens. " +
+        $"After you roll over, it still opens the old website until you change that in {service}.";
+
+    public const string RollOverDomainRemove = "Remove it";
+
+    public static string RollOverDomainRemoveLine(string address) => $"Links to the new website use its {address} address.";
+
+    public const string RollOverDomainKeep = "Keep it";
+
+    public static string RollOverDomainKeepLine(string service) =>
+        $"Links to the new website use this domain. After you deploy, point it at the new website in {service}.";
+
+    public const string RollOverDomainChange = "Change it";
+
+    public static string RollOverDomainChangeLine(string service) =>
+        $"Links to the new website use another domain, which you set up in {service}.";
+
+    /// <summary>The label of the box under Change it.</summary>
+    public const string RollOverDomainLabel = "Custom domain";
+
+    /// <summary>The red line under a box holding what cannot be a domain.</summary>
+    public const string RollOverDomainNotPossible = "A custom domain looks like ics3u.yourschool.ca, with no spaces.";
+
+    public const string RollOverDomainBack = "Back";
+
+    /// <summary>One domain's line in the list of what will change.</summary>
+    public static string RollOverDomainPlan(string domain, string choice, string line) => $"{domain}: {choice}. {line}";
+
+    /// <summary>A rollover whose custom domain nobody was asked about: nothing changed, and where to say it.</summary>
+    public static string RollOverDomainNeedsTheMenu => RollOverWords.DomainNeedsTheMenu(ClassNoun.Class);
+
+    public static string RollOverDomainNeedsTheMenuForAMeeting => RollOverWords.DomainNeedsTheMenu(ClassNoun.Meeting);
 }
 
 /// <summary>
-/// Roll Over to a New Year…'s sentences in a course's noun (#954): what the
+/// Roll Over…'s sentences in a course's noun (#954): what the
 /// dialog and the menu's runner call. The keyed forms on
 /// <see cref="AssistWording"/> are these with the contract's examples.
 /// </summary>
@@ -113,6 +170,18 @@ public static class RollOverWords
     /// <summary>The intro in the course's noun.</summary>
     public static string Intro(ClassNoun noun) =>
         noun == ClassNoun.Meeting ? AssistWording.MenuRollOverIntroForAMeeting : AssistWording.MenuRollOverIntro;
+
+    /// <summary>
+    /// The website question in the course's noun: a club's is about the new
+    /// club, never a class or a year (ruling 201). Only what the teacher reads
+    /// says it this way; the model's copy is the ordinary one (#1027).
+    /// </summary>
+    public static string WebsiteQuestion(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.RolloverWebsiteQuestionForAMeeting : AssistWording.RolloverWebsiteQuestion;
+
+    /// <summary>The grey line under "The same address" in the course's noun (ruling 201).</summary>
+    public static string KeepWebsiteLine(ClassNoun noun) =>
+        noun == ClassNoun.Meeting ? AssistWording.MenuRollOverKeepWebsiteLineForAMeeting : AssistWording.MenuRollOverKeepWebsiteLine;
 
     /// <summary>The dates line in the course's noun.</summary>
     public static string Dates(string first, string last, ClassNoun noun) =>
@@ -124,12 +193,21 @@ public static class RollOverWords
         var item = SubjectMenuRules.Item.ClassDates;
         string path = SubjectMenuLayout.Path(item, SubjectMenuLayout.TitleSayingTheNoun(item, noun)!, noun);
         string singular = noun == ClassNoun.Meeting ? "meeting" : "class";
-        return "The last of these dates has passed, so they may be last year's. To give this year's " +
+        return "The last of these dates has passed, so they may be the old ones. To give the new " +
                $"{singular} dates, cancel and choose {path} first.";
+    }
+
+    /// <summary>The refusal of a rollover whose custom domain has no answer, naming the menu by the course's noun (#957).</summary>
+    public static string DomainNeedsTheMenu(ClassNoun noun)
+    {
+        var item = SubjectMenuRules.Item.RollOverToANewYear;
+        string path = SubjectMenuLayout.Path(item, SubjectMenuLayout.TitleHere(item, noun)!, noun);
+        return "Nothing was changed. This section has its own custom domain, and only you can say what happens to it. " +
+               $"Choose {path} to roll the section over.";
     }
 
     /// <summary>The menu's new-website line, ending as the course deploys.</summary>
     public static string StartedANewWebsite(string keptAs, bool deploysToAFolder) =>
-        AssistWording.RolloverIsOnANewWebsite + $" Last year's details are kept at {keptAs}, so you can go back to it. " +
+        AssistWording.RolloverIsOnANewWebsite + " Plantoir keeps the old website's details, so you can go back to it. " +
         (deploysToAFolder ? AssistWording.MenuRollOverDeploysToAFolder : AssistWording.RolloverANewWebsiteIsMadeAtTheNextDeploy);
 }

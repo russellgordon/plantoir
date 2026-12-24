@@ -5,7 +5,7 @@ using Plantoir.Core.Models;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B): the one
+/// Classes ▸ Roll Over… (#954, the mac's #897 piece B): the one
 /// rule that decides what its dialog asks about the website, and what its call
 /// sends. The mac's <c>RollOverFromTheMenu</c>, rule for rule.
 /// </summary>
@@ -26,7 +26,7 @@ public static class RollOverFromTheMenu
     /// <summary>What the dialog says about the website (<c>rollOverSheet.websites</c>).</summary>
     public enum Website
     {
-        /// <summary>A marker the release walks is on disk: the question, nothing chosen.</summary>
+        /// <summary>A marker of a host the course deploys to now is on disk (#960): the question, nothing chosen.</summary>
         Asked,
         /// <summary>No marker, and a web host: no website yet. No question; "new".</summary>
         NotDeployedYet,
@@ -82,9 +82,9 @@ public static class RollOverFromTheMenu
     }
 
     /// <summary>
-    /// Whether any marker the release walks is on disk for the section, of any
-    /// destination type, the legacy one included, an unreadable one included
-    /// (<c>rollOverSheet.factKeys.sectionIsPinned</c>).
+    /// Whether a marker the release walks, of a host the course deploys to now
+    /// (#960), is on disk for the section, an unreadable one included; the
+    /// legacy one is Netlify's (<c>rollOverSheet.factKeys.sectionIsPinned</c>).
     /// </summary>
     public static bool SectionIsPinned(string workingFolder, Course course, int section) =>
         AssistWorkspace.SectionIsPinned(workingFolder, course, section);

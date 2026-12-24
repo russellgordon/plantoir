@@ -221,6 +221,9 @@ Sentences: launch problems name no file and carry no system text (`ScriptRunner.
 tools' own runs) and `WaitUntilFinishedOrKill` looked at `IsRunning` every
 100 ms; they now end on `FinishRun`, which completes a task made at the start
 of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
+A run is over for a wait only once everybody has been told, the window of a
+served preview included (`WhenAServedRunEndsByItself`): `IsRunning` goes false
+before that, so a wait asked for in between is handed the same task (#1142).
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
@@ -6895,33 +6898,42 @@ under "The HIG sweep, screen by screen, on Windows (#491 part B)".)
 Import Courses for Reference… is on the File menu, beside Restore from
 Archive…. The calm note is shown before Obsidian opens, once per course,
 remembered in the state folder.
-### Owed: a course made or imported straight onto the shelf (#572, first piece)
+### A course made straight onto the shelf (#823, the mac's #572, first piece)
 
-Not yet on Windows. The mac's write-up, with what was measured and rejected, is
-`09-mac-app.md` → "Making a reference course from nothing, or from a backup
-(#572)", and the `windows` issue for #572's first piece lists the work.
+The mac's write-up, with what was measured and rejected, is `09-mac-app.md` →
+"Making a reference course from nothing, or from a backup (#572)"; the rules
+are `shared-rules.json` → `referenceCourses.creating`.
 
-- **Inherited free:** `setup_course.py --reference-staging-folder`, which
-  `setup.ps1` already forwards after `--`, and
-  `scripts/test_setup_course_reference_staging.py`, which `PythonToolchainTests`
-  discovers. Its prefix check reads `ReferenceStaging.cs`'s `Prefix` when the
-  file is there.
-- **Owed:** the wizard choice and its year picker (`referenceCourses.creating`:
-  `whenOffered`, `codeCheck`, `settingsWritten`, `sequence`, `wording`), a
-  reference run in `NewCourseCreator.cs` that claims the staging folder,
-  writes the marked settings, runs setup inside it and finishes through
-  `MakeIntoAReferenceCourse`; New Reference Course… on the shelf heading;
-  zips in Import Courses for Reference… (`referenceCourses.importing.zips`,
-  with its new `importing.wording` sentences, the size check and its
-  ceilings, the folders made searchable before the second link check, and
-  Import for Reference… on backup and whole-course archive rows as a pointer
-  to the same sheet); the changed `importing.wording.explanation`; and the
-  three trail events. `makeIntoAReferenceCourse` also releases the markers
+- `ReferenceCreation.cs` holds the rule for what the wizard offers, the code
+  check, the words, and the act in two halves round the setup run: `Prepare`
+  (the shelf rule again, the claim, the settings already marked and
+  neutralised) and `Finish` (stopped, failed, no ready-made pages, or
+  `MakeIntoAReferenceCourse` and one rename). `NewCourseCreator`'s
+  `CreateReferenceCourse` runs `setup.ps1 -- --reference-staging-folder <name>`
+  between them. `Finish` runs off the UI thread.
+- The course lands as ONE Undo step, `newCourse`, holding its take-in. The
+  shelf arrangement's change in the same step (the contract's
+  `newCourseForReference`) comes with the groups file, #827.
+- The wizard's choice is a tick box, as "This is a club" is, because it takes
+  effect at Create (Microsoft's guidance keeps a switch for what takes effect
+  at once). While it is on, the pre-populate switch and the Deploying section
+  are withheld and nothing in Deploying can hold Create back.
+- New Reference Course… is on the Reference Courses heading's right-click
+  menu, greyed whenever Add a course is. The wizard's own tick box is the same
+  door in plain sight; the heading's button is #843's.
+
+### Owed: a backup or archive brought onto the shelf (#823, part 4)
+
+- **Owed:** zips in Import Courses for Reference…
+  (`referenceCourses.importing.zips`, with its new `importing.wording`
+  sentences, the size check and its ceilings, and Import for Reference… on
+  backup and whole-course archive rows as a pointer to the same sheet); the
+  changed `importing.wording.explanation`; and the trail event "zip could not
+  be read for reference". `MakeIntoAReferenceCourse` also releases the markers
   of sections the settings do not list (`ReferenceCopier.sectionsToRelease`).
 - **To measure on Windows rather than copy:** what the unzipper there does
-  with a `..` name, an absolute name and a link entry. The mac's ditto keeps
-  names inside and makes links as links; the contract's checks refuse all
-  three either way.
+  with a `..` name and an absolute name. The mac's ditto keeps names inside;
+  the contract's checks refuse both either way.
 
 ### Owed: replacing a reference course after a warning and a backup (#572, second piece)
 
@@ -6948,36 +6960,65 @@ issue for #572's second piece lists the work.
   tree does on APFS; the order depends on it.
 
 
-### Owed: groups on the reference shelf (#572, third piece)
+### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 
-Not yet on Windows. The mac's write-up, with what was measured and rejected,
-is `09-mac-app.md` → "Groups on the reference shelf (#572)"; the rules are
-`shared-rules.json` → `referenceCourses.groups`, the file is
-`file-formats.json` → `referenceShelf`, and the `windows` issue for #572's
-third piece lists the work.
+The rules are `shared-rules.json` → `referenceCourses.groups`, the file is
+`file-formats.json` → `referenceShelf`, and the mac's write-up is
+`09-mac-app.md` → "Groups on the reference shelf (#572)". On Windows
+`Core/Models/ReferenceShelf.cs` is the pure half (where a course sits, the
+order, the name rule, reading and encoding the file) and
+`ReferenceShelfStore.cs` the only thing that writes it.
 
-- **Inherited free:** nothing in the shared Python. Until Windows reads
-  `courses/.internal/reference-shelf.json`, a folder arranged on a Mac shows
-  the year layout there: harmless, but the two machines disagree about where
-  a course is.
-- **Owed:** reading and writing the file as `referenceShelf` says (an
-  unreadable or newer file is never written; unknown keys and entries are
-  kept; one lock and an atomic write per change); `SidebarPane.Reference.cs`
-  drawing year groups, made groups A to Z and the renamable no-year group;
-  New Group…, Rename Group…, Remove Group (its courses go to
-  Archived with it, in one step, #1002) and Move to Group ▸ on the row and in the Course menu; the Group
-  picker in the wizard's reference mode only; the shelf rule by group; the
-  placement every arriving door writes and Remove Course forgets
-  (`groups.arrivals`, plan review H2); the summary's group line; fold state
-  for made groups; Start the Groups Again for an arrangement that cannot
-  be read (`referenceShelf.startingAgain`: moved aside, never deleted; a newer
-  version's file never moved); the name cleaned by `courseNameCharacters`,
-  #780's rule, before it is checked (`char.IsControl` alone is not it); six
-  trail events.
-- **To decide on Windows rather than copy:** the lock. The mac takes an
-  exclusive `flock` on `courses/.internal`; Windows needs its own exclusive
-  open (a lock file opened with `FileShare.None`, say), and it must be one
-  every Windows process takes, the MCP server included.
+- **The lock is a file, `courses/.internal/reference-shelf.lock`.** The mac
+  takes `flock` on the folder `courses/.internal`; `LockFileEx` refuses a
+  folder (error 87, measured for the shared media store). So it is
+  `SharedMediaLock.RecordTurn` on a file of its own: exclusive, waiting, granted
+  by the system and never by a timer, let go when its process ends, and the
+  same for the app, a scheduled deploy and `plantoir-mcp.exe`. Rejected: an open
+  with `FileShare.None`, which cannot be waited for without polling. The
+  lock's file stays there, empty. Always this lock first, then the Undo list's.
+  A change that cannot have the lock is refused with `couldNotSaveGroups`; an
+  arrival or a removal goes ahead without touching the shelf, and the trail
+  says so.
+- **One step for each change, with no course**, one `editJSON` for each member
+  that changes, a placement and an archive's entry each its own. The bytes are
+  read once, inside the lock; a file changed since refuses the step.
+- **Remove Group is one step holding several courses**
+  (`CourseArchiver.Group.cs`): one `UndoActionStep` with no course takes a
+  `removeTree`, an archive's move and the turned-off deploys for each course,
+  then the shelf's change. Nothing new was needed in the step or its leases:
+  #1127 already holds every course such a step names. An archive made for a
+  removal that did not happen is deleted.
+- **Every door that lands or removes a course files it in the same step**:
+  Keep a Copy and Import (which became Undo steps with this, `LandAsOneStep`),
+  Remove Course, and Restore of a whole course from Archived.
+- **A new shelf file is spelled by the member rule** (#1143): `NewFileStart`
+  with each member put in as `editJSON` puts it (`NewFileBytes`), never by a
+  JSON writer's own layout. The step that made the file is undone only while its
+  bytes are the ones written, and a later step's Undo spells members that way.
+- **A to Z is `StrCmpLogicalW`**, File Explorer's own order, for the mac's
+  Finder order. Width is folded with NFKC on the full-width and half-width
+  forms only: NFKC on the whole name would also make "²" and "2" one name.
+
+### Owed: groups on the reference shelf
+
+- **What a teacher sees** (3c-4): the shelf drawn by group, New Group…, Rename
+  Group…, Remove Group, Move to Group ▸, Start the Groups Again, the wizard's
+  Group picker, the summary's group line, fold state. `ReferenceShelfStore.Changed`
+  is what a window listens to. `ReferenceCourse.Shelf` takes the arrangement:
+  every caller in `SidebarPane.Reference.cs` and
+  `ReferenceCourseUpkeep.SetSchoolYearJudged` must pass it once groups can be
+  made. The caller of `RemoveReferenceGroup` looks at what is busy, and holds
+  each course, before it starts (#1127).
+- **Restore from Backup when its course is gone** does not clear a placement
+  yet: `UndoRestoreBackupStep` writes its own journal lines, and the shelf's
+  change must join them. Remove Course clears it first, so only a course folder
+  deleted by hand and then restored can still come back in its old group. The
+  door is held in `NamedGapLedger` (`ShelfArrivalDoors`), beside the wizard's
+  and a replace's, and run by `EveryDoorALandingCourseComesThroughWritesItsPlacement`.
+- **New Reference Course…** (#823) lands through `NewCourseCreator`; once both
+  are merged it lands through `LandAsOneStep`, so its step is
+  `newCourseForReference` and it can take a made group.
 
 ## Copy a Page on Windows: exclusive creates, accent twins, and a Python oracle (#247, #384)
 
@@ -8539,7 +8580,7 @@ when they land.
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
 | Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
-| Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
+| Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
 | Help | Plantoir Help (F1, since #491) · Publishing and Deploying (Help's page, in the browser, since #991) · Report a Problem… · About Plantoir |
 
@@ -8794,7 +8835,7 @@ reads "Classes ▸ Re-date Classes… — carried out" now.
 
 **What Windows does not have yet** is left out by its named gap, and its
 neighbours keep their order: GitHub Copilot (#884). Stop Showing Deployed
-Folder (#889), Roll Over to a New Year… (#954) and Add Class… (#927, which
+Folder (#889), Roll Over… (#954) and Add Class… (#927, which
 replaced Add Next Class) were gaps here until each was built on 2026-11-21. `SubjectMenuLayoutContractTests` builds the expected
 menus from the contract less those gaps and compares them with
 `SubjectMenuLayout`; the day a gap closes, the item must be added to the
@@ -8848,7 +8889,9 @@ section row.
 
 Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuCopyUndoEntries`). Since #899 W7b2-3 (2026-11-26) the copy is the journal step U3a defines, `duplicateAsTheNextClass`: its one new page is written through the door, no longer by an exclusive create. Edit ▸ Undo offering that step is W11b's.
 
-**Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's three facts (`subjectMenus.rollOverSheet`), read when the dialog opens and again by the menu's server at the plan and at the write, so a deploy in between (a "new" that now would reuse a Cloudflare address) is answered as the mac answers it: kept, with the reason. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). Measured nothing; the dialog's width is 420 to 560 epx, not measured against the mac's sheet.
+**Classes ▸ Roll Over… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's three facts (`subjectMenus.rollOverSheet`), read when the dialog opens and again by the menu's server at the plan and at the write, so a deploy in between (a "new" that now would reuse a Cloudflare address) is answered as the mac answers it: kept, with the reason. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). Measured nothing; the dialog's width is 420 to 560 epx, not measured against the mac's sheet. In a club the website question and the line under The same address are about the new club (`RollOverWords.WebsiteQuestion`, `KeepWebsiteLine`), and an assistant's teacher reads that question too while the model's copy stays the class form (`PlantoirTools.ForTheTeacher`; `ClubNounTests.ARolloverAsksAboutTheNewClub`).
+
+**Which records a rollover counts and sets aside (#960), and a record of published pages it cannot update (#958).** Only a website record of a host the course deploys to now counts (`AssistWorkspace.SectionIsPinned`), and one of a host no longer used is set aside on either answer. The website rule is read once, before the step, and travels with the release (`WebsiteRelease.Rule`, `KeepsTheWebsite`): the step changes what is on disk, so asking again after it would answer another question. "Same" plans only the records of hosts not in use (`PlanSiteRelease(onlyHostsNotInUse:)`), leaves a deploy set for later on, and in the window's and an outside assistant's undo is the rollover's second change. One that cannot be read or brought in is left and not mentioned; one another program holds refuses the step, with nothing changed. When what cannot be changed is the old website's record of published pages, the whole reply is `rolloverCouldNotUpdateThePublishedPagesRecord` (`LinksChecklist.TheRecordCouldNotBeUpdated`, asked after an older record brought in is put back). Differs from the mac: a file of that record that cannot be READ stops the rollover here too, where the mac skips it, because on Windows that is usually another program holding it for a moment; where a copy of the course is made first, the copy meets that file first and the reply is the same sentence. Tests: `RollOverRecordsTests`.
 
 Seams left for W7: the rollover from the menu records the window's entries (see the #954 entry in `windows-app/PROGRESS.md`); `SettleTheWebsiteFromTheMenu` in `PlantoirTools.cs` is the one place the menu's website half is carried out, and `ApplyReDate(isARollover: true)` the dates half.
 
@@ -12432,9 +12475,8 @@ how a renamed folder lost its protection. The callers:
 |---|---|
 | `AssistWorkspace.ProtectedFromHiding` | pages a draft flag must never be set on |
 | `AssistWorkspace.IsCurriculumPage` (planned page) → `ReasonToKeep` and the #617 publish trim | the hide sweep keeps it; the publish plan leaves it out of "already visible" |
-| `AssistWorkspace.ReferencePages` | rolled-over reference pages dated to the first day |
+| `AssistWorkspace.ReferencePages`, `PagesTheClassesBring`, `ProblemsAfter` | a re-date and a Roll Over leave it alone, and do not call its date a problem (#1118) |
 | the Start of Year plan's `StartOfYearPages` (`StartOfYearKind.Curriculum`) | never drafted |
-| `PlanReDate`'s `CurriculumCount` (`ReDatePlan`, the mac's `SectionReDatePlanner`) | the curriculum pages a re-date counts on its card |
 | `AssistWorkspace.CurriculumExpectations` | the curriculum tools' list of expectations |
 | `LinkGraph.Unreferenced` → `IsExcludedFromSweep` | `check_section`'s "linked from nowhere" list (plantoir-mcp) |
 

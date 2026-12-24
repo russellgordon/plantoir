@@ -39,4 +39,14 @@ public static class ClubCodeRule
         if (trimmed.Length < 4) return false;
         return !char.IsDigit(trimmed[3]);
     }
+
+    /// <summary>
+    /// What "This is a club" holds once the code box holds <paramref name="code"/>
+    /// (<c>wizard.clubToggle.typingCases</c>): the code's own answer, until the
+    /// teacher touches the box. Never in the panel opened from New Reference
+    /// Course… (#1144): "chem", typed there to find SCH3U, reads as a club's
+    /// code, and a club is never kept for reference.
+    /// </summary>
+    public static bool ClubBoxAfterTyping(string code, CourseNameCatalog catalog, bool isTicked, bool teacherTouchedTheBox, bool cameForReference) =>
+        teacherTouchedTheBox || cameForReference ? isTicked : IsClub(code, catalog);
 }

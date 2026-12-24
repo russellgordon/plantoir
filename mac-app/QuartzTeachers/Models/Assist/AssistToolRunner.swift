@@ -5124,8 +5124,11 @@ final class AssistToolRunner {
             // exception below, and it is not a contradiction: it hands back
             // "already on the day it should be" WITH the question attached,
             // because there is nothing there to press Go on.
-            let websiteAnswer: String = text("website", in: arguments).lowercased()
+            if let refused = refusedForItsCustomDomain(arguments, asked.located) {
+                return refused
+            }
             let isRollover: Bool = isARollover(arguments)
+            let websiteAnswer: String = isRollover ? self.websiteAnswer(arguments, asked.located) : ""
             if asked.plan.changesNothing {
                 let already: String = AssistWording.everyPageIsAlreadyOnItsDay(
                     course: asked.located.course.code, section: asked.located.sectionNumber
@@ -5150,15 +5153,24 @@ final class AssistToolRunner {
                     // nothing here to say yes to. The dates need no change,
                     // and the website is settled by SAYING one of the two
                     // sentences, not by pressing Go.
-                    let said: String = already + "\n\n" + AssistToolRunner.askingWhichWebsite
-                    return AssistToolOutcome.wrote(said, detail: said)
+                    // The teacher's line takes the course's noun; the model's
+                    // copy says "class" whatever the course calls them (#267).
+                    let noun: ClassNoun = asked.located.course.configuration.classNoun
+                    return AssistToolOutcome.wrote(
+                        already + "\n\n" + AssistToolRunner.askingWhichWebsite(noun: noun),
+                        detail: already + "\n\n" + AssistToolRunner.askingWhichWebsite()
+                    )
                 }
-                let websitePlan: String = websiteAnswer == "new"
+                var websitePlan: String = websiteAnswer == "new"
                     ? "Start a new website for this section, so deploying it no longer replaces "
-                    + "last year's. Last year's details are kept, and any deploy set to happen "
+                    + "the old one. The old website's details are kept, and any deploy set to happen "
                     + "on its own is turned off."
-                    : "Keep deploying this section to the same website as last year."
-                // Classes ▸ Roll Over to a New Year… (#897 piece B): the card
+                    : "Keep deploying this section to the old website."
+                if websiteAnswer != "new", surface != .menu,
+                   let noWebsite = noWebsiteToKeep(asked.located.course, sectionNumber: asked.located.sectionNumber) {
+                    websitePlan = noWebsite.planned
+                }
+                // Classes ▸ Roll Over… (#897 piece B): the card
                 // also says the dates need nothing and what is set aside. What
                 // the model reads (`plan`) is the window's, byte for byte.
                 // On "new" the card says it as the other branch does ("It
@@ -5170,7 +5182,7 @@ final class AssistToolRunner {
                         plan: websitePlan,
                         card: already + "\n\n"
                             + menuRolloverPlanLines(
-                                websiteAnswer, asked.located, newWebsite: AssistToolRunner.menuRolloverStartsANewWebsite
+                                websiteAnswer, asked.located, arguments, newWebsite: AssistToolRunner.menuRolloverStartsANewWebsite
                             )
                     )
                 }
@@ -5183,7 +5195,7 @@ final class AssistToolRunner {
                 if surface == .menu {
                     card = asked.plan.describe(noun: asked.located.course.configuration.classNoun) + "\n\n"
                         + menuRolloverPlanLines(
-                            websiteAnswer, asked.located,
+                            websiteAnswer, asked.located, arguments,
                             newWebsite: newWebsite.trimmingCharacters(in: .whitespacesAndNewlines)
                         )
                 }
@@ -5201,7 +5213,7 @@ final class AssistToolRunner {
                     "Worked out what rolling that section over would do.",
                     plan: asked.plan.describe(),
                     card: asked.plan.describe(noun: asked.located.course.configuration.classNoun) + "\n\n"
-                        + menuRolloverPlanLines(websiteAnswer, asked.located, newWebsite: "")
+                        + menuRolloverPlanLines(websiteAnswer, asked.located, arguments, newWebsite: "")
                 )
             }
             return AssistToolOutcome.planned(
@@ -5212,11 +5224,114 @@ final class AssistToolRunner {
         }
     }
 
+    /// The key only the menu's sheet sends: what was chosen for each custom
+    /// domain, by destination type (#957). No schema shows it.
+    static let menuCustomDomainsArgument: String = "custom_domains"
+
+    /// What this rollover does with the section's custom domains (#957).
+    enum DomainsOfARollover {
+        /// None to ask about, or each one answered in the sheet.
+        case settled([RollOverCustomDomain.Question])
+        /// One has no answer: Plantoir never guesses it.
+        case needsTheMenu
+    }
+
+    /// The custom domains a rollover onto a new website asks about, with the
+    /// answers the menu's sheet sent. An assistant has no way to ask yet, so
+    /// from there one with a domain is never settled, whatever the website
+    /// rule offers the menu, and not before its first answer either: the
+    /// dates would move ahead of a choice it then refuses.
+    private func domainsOfTheRollover(_ arguments: [String: Any], _ located: Located) -> DomainsOfARollover {
+        guard isARollover(arguments) else {
+            return .settled([])
+        }
+        let answer: String = websiteAnswer(arguments, located)
+        if surface != .menu {
+            let needsTheMenu: Bool = RollOverCustomDomain.anAssistantNeedsTheMenu(
+                website: RollOverFromTheMenu.website(forSection: located.sectionNumber, in: located.course, today: today),
+                answer: answer,
+                hasADomain: !RollOverCustomDomain.questions(
+                    forSection: located.sectionNumber, in: located.course.configuration
+                ).isEmpty
+            )
+            return needsTheMenu ? .needsTheMenu : .settled([])
+        }
+        guard answer == "new" else {
+            return .settled([])
+        }
+        let asked: [RollOverCustomDomain.Question] = RollOverFromTheMenu.domainsAskedAbout(
+            RollOverFromTheMenu.website(forSection: located.sectionNumber, in: located.course, today: today),
+            answer: .startANewWebsite,
+            domains: RollOverCustomDomain.questions(forSection: located.sectionNumber, in: located.course.configuration)
+        )
+        if asked.isEmpty {
+            return .settled([])
+        }
+        guard let sent = arguments[AssistToolRunner.menuCustomDomainsArgument] as? [String: Any],
+              let answered = RollOverCustomDomain.answered(asked, with: sent) else {
+            return .needsTheMenu
+        }
+        return .settled(answered)
+    }
+
+    /// The refusal of a rollover whose custom domain has no answer, before
+    /// anything is planned or written; nil when there is nothing in the way.
+    private func refusedForItsCustomDomain(_ arguments: [String: Any], _ located: Located) -> AssistToolOutcome? {
+        guard case .needsTheMenu = domainsOfTheRollover(arguments, located) else {
+            return nil
+        }
+        return AssistToolOutcome.refused(
+            AssistWording.rollOverDomainNeedsTheMenu(),
+            showingTheTeacher: AssistWording.rollOverDomainNeedsTheMenu(noun: located.course.configuration.classNoun)
+        )
+    }
+
+    /// The website answer a rollover goes by: what the call says, or "same"
+    /// from the assistant's window or an outside assistant when the section
+    /// has no website to keep, since there is then nothing to ask (#960;
+    /// `rollOverSheet.theAssistantsWindow`).
+    private func websiteAnswer(_ arguments: [String: Any], _ located: Located) -> String {
+        let said: String = text("website", in: arguments).lowercased()
+        if said == "new" || said == "same" || surface == .menu {
+            return said
+        }
+        if noWebsiteToKeep(located.course, sectionNumber: located.sectionNumber) != nil {
+            return "same"
+        }
+        return said
+    }
+
+    /// What the assistant says of a section with no website to keep, once
+    /// the rollover is made and in its plan, or nil when it has one: the
+    /// menu's own sentences, which are true here too (#960). A record of a
+    /// host the course no longer deploys to is not a website to keep.
+    private func noWebsiteToKeep(
+        _ course: Course, sectionNumber: Int
+    ) -> (said: String, planned: String, event: ActivityTrail.Event, line: String)? {
+        switch RollOverFromTheMenu.website(forSection: sectionNumber, in: course, today: today) {
+        case .asked, .aNewWebsiteWouldReuseItsAddress:
+            return nil
+        case .notDeployedYet:
+            return (
+                AssistWording.menuRollOverNotDeployedYet, AssistWording.menuRollOverNotDeployedYet,
+                .sectionStartedANewWebsiteOnRollover,
+                "rolled the section over onto a new website — it was not on a website at the moment"
+            )
+        case .deploysToAFolder:
+            return (
+                AssistWording.rolloverDeploysToAFolderFromTheMenu, AssistWording.menuRollOverDeploysToAFolder,
+                .sectionKeptItsWebsiteOnRollover, "kept deploying the section to its folder when rolling it over"
+            )
+        }
+    }
+
     /// The menu's plan lines for a rollover (#897 piece B): what happens to
     /// the website, then what is set aside. For "new", `newWebsite` is the
     /// window's own line; for "same", the menu's, or the folder's line for a
     /// section that deploys only to a folder (`RollOverFromTheMenu.website`).
-    private func menuRolloverPlanLines(_ answer: String, _ located: Located, newWebsite: String) -> String {
+    private func menuRolloverPlanLines(
+        _ answer: String, _ located: Located, _ arguments: [String: Any], newWebsite: String
+    ) -> String {
         var website: String = newWebsite
         if answer == "same" {
             website = AssistWording.menuRollOverPlanKeepsTheWebsite
@@ -5241,6 +5356,11 @@ final class AssistToolRunner {
         case .aNewWebsiteWouldReuseItsAddress:
             website = AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress
         }
+        if case .settled(let domains) = domainsOfTheRollover(arguments, located) {
+            for domain in domains {
+                website += "\n\n" + domain.planLine
+            }
+        }
         return website + "\n\n" + AssistWording.menuRollOverPlanSetsTheRecordAside
     }
 
@@ -5260,16 +5380,16 @@ final class AssistToolRunner {
     /// imperative for that branch (the Fable sweep's T7).
     static let menuRolloverStartsANewWebsite: String =
         "It would also start a new website for this section, so deploying it "
-        + "no longer replaces last year's. Last year's details are kept, and any "
+        + "no longer replaces the old one. The old website's details are kept, and any "
         + "deploy set to happen on its own is turned off."
 
     /// The name of the ONE change a rollover from the menu records (#897
     /// piece B, the plan review's amendment 10): the re-date, the record set
     /// aside and the website's markers, so Undo Last Change takes back the
     /// whole year at once rather than the website and not the dates.
-    static let menuRolloverChange: String = "rolled the section over to a new year"
+    static let menuRolloverChange: String = "rolled the section over"
 
-    /// Classes ▸ Roll Over to a New Year… on a section whose dates are
+    /// Classes ▸ Roll Over… on a section whose dates are
     /// already right (#897 piece B). A copy of the course is saved first,
     /// which the window's path does not do here (the plan review's amendment
     /// 11: a teacher who ran Re-date Classes… first lands exactly here), and
@@ -5333,6 +5453,9 @@ final class AssistToolRunner {
                 showingTheTeacher: refusalForTheTeacher(problem, course: text("course", in: arguments))
             )
         case .success(let asked):
+            if let refused = refusedForItsCustomDomain(arguments, asked.located) {
+                return refused
+            }
             if asked.plan.changesNothing && surface == .menu && isARollover(arguments) {
                 return await menuRolloverWithTheDatesAlreadyRight(
                     arguments, located: asked.located,
@@ -5384,7 +5507,7 @@ final class AssistToolRunner {
                 if isARollover(arguments) {
                     if !released.isEmpty {
                         history.record(AssistChange(
-                            whatHappened: "set aside the record of pages published last year",
+                            whatHappened: "set aside the old record of published pages",
                             courseCode: asked.located.course.code,
                             sectionNumber: asked.located.sectionNumber,
                             rebuildsThePreview: false,
@@ -5401,10 +5524,14 @@ final class AssistToolRunner {
                 // outcome carries a `teacherDetail` — which `wrote` does not.
                 // Putting the question there made the whole feature invisible
                 // in the app and left it working over MCP alone.
+                var detail: String = already
                 if aboutTheWebsite.isEmpty == false {
-                    said += "\n\n" + aboutTheWebsite
+                    detail += "\n\n" + aboutTheWebsite
+                    said += "\n\n" + AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                    )
                 }
-                return AssistToolOutcome.wrote(said, detail: said)
+                return AssistToolOutcome.wrote(said, detail: detail)
             }
 
             let backedUp: Bool = await backUpOnceForThisConversation(
@@ -5594,7 +5721,9 @@ final class AssistToolRunner {
                 )
             }
             if aboutTheWebsite.isEmpty == false {
-                said += "\n\n" + aboutTheWebsite
+                said += "\n\n" + AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                    aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                )
                 detail += "\n\n" + aboutTheWebsite
             }
             return AssistToolOutcome.wrote(said, detail: detail)
@@ -5639,11 +5768,27 @@ final class AssistToolRunner {
     /// issue #120 — by the plan twin as well, on the turn where the dates are
     /// already right and there is nothing to propose. Windows keeps the same
     /// single home, `AskingWhichWebsite()`.
-    private static let askingWhichWebsite: String =
-        AssistWording.rolloverWebsiteQuestion + "\n\n"
-        + "Say “\(AssistCardCommand.rollOverOntoANewWebsite)” or "
-        + "“\(AssistCardCommand.rollOverKeepingTheSameWebsite)”.\n\n"
-        + AssistWording.rolloverWebsiteNotDecided
+    ///
+    /// A club's teacher is asked about the new club (ruling 201); the model's
+    /// copy is the ordinary one (#267).
+    private static func askingWhichWebsite(noun: ClassNoun = .class) -> String {
+        return AssistWording.rolloverWebsiteQuestion(for: noun) + "\n\n"
+            + "Say “\(AssistCardCommand.rollOverOntoANewWebsite)” or "
+            + "“\(AssistCardCommand.rollOverKeepingTheSameWebsite)”.\n\n"
+            + AssistWording.rolloverWebsiteNotDecided
+    }
+
+    /// What a rollover says about the website, as the teacher reads it. Only
+    /// the question takes the course's noun; every other sentence is the
+    /// model's too.
+    private static func aboutTheWebsiteForTheTeacher(
+        _ said: String, planned: PlannedWebsite, noun: ClassNoun
+    ) -> String {
+        if planned.asksWhichWebsite {
+            return askingWhichWebsite(noun: noun)
+        }
+        return said
+    }
 
     /// Whether this call is a rollover at all — the one definition, shared by
     /// the plan twin and the write so they cannot answer it differently.
@@ -5701,6 +5846,10 @@ final class AssistToolRunner {
         /// section that was not on one.
         var said: String = ""
 
+        /// Whether `said` is the question which website, which a club's
+        /// teacher reads in the club's words (ruling 201).
+        var asksWhichWebsite: Bool = false
+
         /// The trail line for that case, written once the step is made.
         var note: (event: ActivityTrail.Event, line: String)? = nil
 
@@ -5711,7 +5860,7 @@ final class AssistToolRunner {
         /// Why the rollover is refused before its step is made: the legacy
         /// Netlify marker could not be brought into the working folder
         /// (`DeployCommand.moveTheLegacyMarkerIn`), so nothing was changed.
-        var refusedBeforeTheStep: DeployCommand.LegacyMarkerNotMovedIn? = nil
+        var refusedBeforeTheStep: (any Error)? = nil
 
         /// The legacy marker brought in from the built output before the
         /// step, put back if the step is then refused.
@@ -5721,6 +5870,11 @@ final class AssistToolRunner {
         /// section was on no website (`release` is then nil): their halves,
         /// for today's undo.
         var leftoverFiles: [AssistSavedFile] = []
+
+        /// What was chosen for each custom domain, and the course's settings
+        /// as they are planned with it (#957); nil when nothing changes.
+        var domains: [RollOverCustomDomain.Question] = []
+        var settings: CourseConfiguration.PlannedWrite? = nil
 
         /// The deploys set for later planned to be removed, as targets.
         var schedules: [String] = []
@@ -5833,6 +5987,9 @@ final class AssistToolRunner {
         if error is RolloverStoppedAfterARecordMoved {
             return RolloverStoppedAfterARecordMoved.nothingElseWasChanged(error.localizedDescription)
         }
+        if PublishedPagesRecord.couldNotBeUpdated(error, section: sectionNumber) {
+            return AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord
+        }
         return saidWhenTheStepStopped(error, what: what, sectionNumber: sectionNumber)
     }
 
@@ -5904,7 +6061,7 @@ final class AssistToolRunner {
     /// both clients, and the reply always states which of the two happened, so
     /// a question nobody answers is visible rather than silent.
     ///
-    /// Section ▸ Roll Over to a New Year… reads its own sentences where the
+    /// Section ▸ Roll Over… reads its own sentences where the
     /// window's speak as a conversation or say "website" of a folder (the
     /// plan review's amendments 12 and 13).
     func planTheWebsite(
@@ -5914,7 +6071,6 @@ final class AssistToolRunner {
         into step: JournaledStep
     ) -> PlannedWebsite {
         var planned: PlannedWebsite = PlannedWebsite()
-        let answer: String = text("website", in: arguments).lowercased()
         let fromTheMenu: Bool = surface == .menu
         // Either the app's card phrasing said so, or a caller answered the
         // question outright. Over MCP there is no card, so `website` alone has
@@ -5924,6 +6080,7 @@ final class AssistToolRunner {
         guard isARollover(arguments) else {
             return planned
         }
+        let answer: String = websiteAnswer(arguments, Located(course: course, sectionNumber: sectionNumber))
         // From the menu: the website rule decides what a "same" is said as,
         // and a "new" that would take this website's own address is not
         // carried out (W1; the sheet never sends one, but a deploy between
@@ -5934,6 +6091,14 @@ final class AssistToolRunner {
         }
         let wouldReuseItsAddress: Bool = menuWebsite == .aNewWebsiteWouldReuseItsAddress
         if answer == "same" || (answer == "new" && wouldReuseItsAddress) {
+            // Read before the step sets any record aside.
+            let noWebsite = fromTheMenu ? nil : noWebsiteToKeep(course, sectionNumber: sectionNumber)
+            planTheHostsNotInUseAside(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
+            if let noWebsite {
+                planned.said = noWebsite.said
+                planned.note = (event: noWebsite.event, line: noWebsite.line)
+                return planned
+            }
             if fromTheMenu {
                 let kept: (said: String, line: String) = AssistToolRunner.menuSaysTheWebsiteIsKept(
                     course: course, wouldReuseItsAddress: wouldReuseItsAddress
@@ -5948,10 +6113,18 @@ final class AssistToolRunner {
         }
         guard answer == "new" else {
             // Asked, and NOT acted on.
-            planned.said = AssistToolRunner.askingWhichWebsite
+            planned.said = AssistToolRunner.askingWhichWebsite()
+            planned.asksWhichWebsite = true
             return planned
         }
 
+        // Worked out before the records are set aside: afterwards the section
+        // is on no website, and nothing would be asked about.
+        if case .settled(let domains) = domainsOfTheRollover(
+            arguments, Located(course: course, sectionNumber: sectionNumber)
+        ) {
+            planned.domains = domains
+        }
         let release: DeployCommand.SiteRelease
         do {
             let plannedRelease: DeployCommand.PlannedRelease = try DeployCommand.planSiteRelease(
@@ -5988,14 +6161,57 @@ final class AssistToolRunner {
             return planned
         }
         planned.release = release
+        planTheDomains(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
         planScheduledPublishesOff(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
         return planned
+    }
+
+    /// The teacher's choice for each custom domain, planned into the
+    /// rollover's step (#957). Settings that cannot be read stop the
+    /// rollover: the choice is never dropped in silence.
+    private func planTheDomains(
+        course: Course, sectionNumber: Int, into step: JournaledStep, planned: inout PlannedWebsite
+    ) {
+        var somethingChanges: Bool = false
+        for domain in planned.domains where domain.choice != .keep {
+            somethingChanges = true
+        }
+        if !somethingChanges {
+            return
+        }
+        let answers: [RollOverCustomDomain.Question] = planned.domains
+        do {
+            planned.settings = try course.configuration.planRecordOnDisk({ values in
+                return RollOverCustomDomain.carryingOut(answers, forSection: sectionNumber, in: values)
+            }, at: course.configFileURL, into: step)
+        } catch {
+            planned.refusedBeforeTheStep = error
+        }
+    }
+
+    /// A rollover that keeps the website still sets aside the section's
+    /// record of any host the course no longer deploys to (#960), so a
+    /// deploy to that host, added back, does not go on with last year's
+    /// website from its record.
+    /// Kept for today's undo as the leftovers no deploy reads are.
+    private func planTheHostsNotInUseAside(
+        course: Course, sectionNumber: Int, into step: JournaledStep, planned: inout PlannedWebsite
+    ) {
+        do {
+            let setAside: DeployCommand.PlannedRelease = try DeployCommand.planSiteRelease(
+                forSection: sectionNumber, in: course, onlyHostsNotInUse: true, into: step
+            )
+            planned.leftoverFiles = setAside.release.savedFiles
+            planned.broughtIn = setAside.broughtIn
+        } catch {
+            planned.refusedBeforeTheStep = error
+        }
     }
 
     /// Says, records and leaves on the trail what the website part of a
     /// rollover's step did, once the step is MADE. `recordsItsOwnChange` is
     /// true for the window and an outside assistant, exactly as before #897
-    /// (their second entry); Section ▸ Roll Over to a New Year… passes false
+    /// (their second entry); Section ▸ Roll Over… passes false
     /// and takes the moved markers' halves into the rollover's one change
     /// (the plan review's amendment 10).
     func finishTheWebsite(
@@ -6025,6 +6241,12 @@ final class AssistToolRunner {
             return (planned.said, movedAway)
         }
         let fromTheMenu: Bool = surface == .menu
+        if let settings = planned.settings {
+            // Every open copy of the settings follows the file.
+            course.configuration.finishRecord(settings) { values in
+                return RollOverCustomDomain.carryingOut(planned.domains, forSection: sectionNumber, in: values)
+            }
+        }
         let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles)
         if recordsItsOwnChange {
             history.record(
@@ -6042,12 +6264,9 @@ final class AssistToolRunner {
 
         // From the menu the last sentence is true on Cloudflare too, which
         // asks for no name (the Fable sweep's T1); the window's is as it was.
-        var said: String = AssistWording.rolloverStartedANewWebsite(
-            keptAs: release.keptFiles.joined(separator: ", ")
-        )
+        var said: String = AssistWording.rolloverStartedANewWebsite
         if fromTheMenu {
             said = AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: release.keptFiles.joined(separator: ", "),
                 deploysToAFolder: RollOverFromTheMenu.deploysOnlyToAFolder(course)
             )
         }
@@ -6067,10 +6286,20 @@ final class AssistToolRunner {
         ActivityTrail.note(
             .sectionStartedANewWebsiteOnRollover,
             "rolled the section over onto a new website — last year's details kept at "
-            + release.keptFiles.joined(separator: ", "),
+            + release.keptFiles.joined(separator: ", ") + AssistToolRunner.domainsForTheTrail(planned.domains),
             course: course.code, section: sectionNumber
         )
         return (said, movedAway)
+    }
+
+    /// What was chosen for each custom domain, for the trail: never the
+    /// domain itself.
+    private static func domainsForTheTrail(_ domains: [RollOverCustomDomain.Question]) -> String {
+        var line: String = ""
+        for domain in domains {
+            line += "; the \(domain.service) custom domain: \(domain.choice.rawValue)"
+        }
+        return line
     }
 
     /// A rollover's in-memory change records only the half of each marker's move that
@@ -6127,7 +6356,8 @@ final class AssistToolRunner {
     /// What a rollover says about the records it could not release (#899
     /// night-2): a record that exists but could not be read says it could
     /// not tell (`rolloverCouldNotTell`, Russell's words of 2026-12-12); a
-    /// record that was read and could not be moved says today's sentence.
+    /// record that was read and could not be moved says a new website could
+    /// not be started (`rolloverCouldNotStartANewWebsite`).
     /// When there are both, both are said, the unread one first.
     static func whatTheUnreleasedRecordsSay(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
         var paragraphs: [String] = []
@@ -6139,11 +6369,10 @@ final class AssistToolRunner {
             }
         }
         if release.somethingIsStillPinned {
-            let stillPinned: String = release.stillPinned.joined(separator: ", ")
             if fromTheMenu {
-                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: stillPinned))
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu)
             } else {
-                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: stillPinned))
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsite)
             }
         }
         return paragraphs.joined(separator: "\n\n")

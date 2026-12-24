@@ -1,6 +1,6 @@
 import Foundation
 
-/// Classes ▸ Roll Over to a New Year… (#897 piece B): the one rule that
+/// Classes ▸ Roll Over… (#897 piece B): the one rule that
 /// decides what its sheet asks about the website, and what its call sends.
 ///
 /// The built-in assistant asks the website question in words, and its
@@ -19,8 +19,8 @@ nonisolated enum RollOverFromTheMenu {
 
     /// What the sheet says about the website.
     enum Website: String, CaseIterable, Sendable {
-        /// A marker for the section is on disk (any destination type, the
-        /// legacy one included, an unreadable one included): the question,
+        /// A marker for the section, of a host the course deploys to now, is
+        /// on disk (an unreadable one included; #960): the question,
         /// with nothing chosen.
         case asked
         /// No marker, and the course deploys to a web host: there is no
@@ -62,15 +62,171 @@ nonisolated enum RollOverFromTheMenu {
         var datesLine: String = ""
         var datesAreOld: Bool = false
 
+        /// The section's custom domains, one step each (#957).
+        var domains: [RollOverCustomDomain.Question] = []
+
+        /// The service whose domain's step is showing; nil is the first step.
+        /// By service, never by place: the list can shrink under the sheet.
+        var domainShowing: String? = nil
+
         // MARK: - Computed properties
+
+        /// The domains this rollover asks about: none unless the question was
+        /// asked and answered with a new address.
+        var domainsAskedAbout: [RollOverCustomDomain.Question] {
+            return RollOverFromTheMenu.domainsAskedAbout(website, answer: answer, domains: domains)
+        }
+
+        /// The next service to ask about, in the list's order; nil when the
+        /// step showing is the last.
+        private var nextService: String? {
+            var isPast: Bool = domainShowing == nil
+            for question in domainsAskedAbout {
+                if isPast {
+                    return question.destination
+                }
+                if question.destination == domainShowing {
+                    isPast = true
+                }
+            }
+            return nil
+        }
+
+        /// Whether another domain's step follows the one showing.
+        var anotherDomainFollows: Bool {
+            return nextService != nil
+        }
+
+        /// Whether Continue can be pressed on the step showing.
+        @MainActor var goesOn: Bool {
+            if let domainShowing, let question = question(forService: domainShowing) {
+                return question.goesOn
+            }
+            return websiteSent != nil
+        }
+
+        /// The answers, as the call carries them.
+        @MainActor var domainsSent: [String: [String: String]] {
+            var sent: [String: [String: String]] = [:]
+            for question in domainsAskedAbout {
+                sent[question.destination] = question.sent
+            }
+            return sent
+        }
 
         /// What the call carries, or nil while it cannot be sent.
         var websiteSent: String? {
             return RollOverFromTheMenu.websiteSent(website, answer: answer)
         }
+
+        // MARK: - Functions
+
+        /// The question about one service's domain; nil when it has none now.
+        func question(forService service: String) -> RollOverCustomDomain.Question? {
+            for question in domains where question.destination == service {
+                return question
+            }
+            return nil
+        }
+
+        /// What was chosen or typed in a step. Dropped when that service's
+        /// domain has gone, or is another one, since the step was drawn.
+        mutating func take(_ changed: RollOverCustomDomain.Question) {
+            for index in domains.indices {
+                if domains[index].destination == changed.destination && domains[index].domain == changed.domain {
+                    domains[index] = changed
+                }
+            }
+        }
+
+        /// Continue, while another domain's step follows.
+        mutating func showTheNextDomain() {
+            theStepShowingIsAnswered()
+            domainShowing = nextService
+        }
+
+        private mutating func theStepShowingIsAnswered() {
+            for index in domains.indices where domains[index].destination == domainShowing {
+                domains[index].isAnswered = true
+            }
+        }
+
+        /// Whether the teacher must look at a domain's step again, because the
+        /// settings changed under the sheet: `now` is what they hold. A domain
+        /// whose step has not been shown is never passed over.
+        mutating func mustLookAgain(atThePlan: Bool, now: [RollOverCustomDomain.Question]) -> Bool {
+            theStepShowingIsAnswered()
+            let askedBefore: [RollOverCustomDomain.Question] = domainsAskedAbout
+            var asTheyAreNow: [RollOverCustomDomain.Question] = []
+            for question in now {
+                var kept: RollOverCustomDomain.Question = question
+                for earlier in domains where earlier.destination == question.destination && earlier.domain == question.domain {
+                    kept = earlier
+                }
+                asTheyAreNow.append(kept)
+            }
+            domains = asTheyAreNow
+            let asked: [RollOverCustomDomain.Question] = domainsAskedAbout
+            var firstNotAnswered: String? = nil
+            for question in asked where !question.isAnswered && firstNotAnswered == nil {
+                firstNotAnswered = question.destination
+            }
+            if atThePlan {
+                if asked == askedBefore {
+                    return false
+                }
+                domainShowing = firstNotAnswered
+                return true
+            }
+            guard let showing = domainShowing else {
+                return false
+            }
+            // The steps up to the one showing are past, unless one of them is
+            // new or it has gone itself; then every step not answered is due.
+            var isStillThere: Bool = false
+            for question in asked {
+                if question.destination == firstNotAnswered && !isStillThere {
+                    domainShowing = firstNotAnswered
+                    return true
+                }
+                if question.destination == showing {
+                    isStillThere = true
+                }
+            }
+            if !isStillThere {
+                domainShowing = asked.last?.destination
+            }
+            return false
+        }
+
+        /// Back: one step, every choice kept.
+        mutating func goBack() {
+            guard domainShowing != nil else {
+                return
+            }
+            var before: String? = nil
+            for question in domainsAskedAbout {
+                if question.destination == domainShowing {
+                    break
+                }
+                before = question.destination
+            }
+            domainShowing = before
+        }
     }
 
     // MARK: - Functions
+
+    /// The domains asked about: those the course's hosts hold, when the
+    /// question was asked and the answer is a new address.
+    static func domainsAskedAbout(
+        _ website: Website, answer: Answer?, domains: [RollOverCustomDomain.Question]
+    ) -> [RollOverCustomDomain.Question] {
+        if website == .asked && answer == .startANewWebsite {
+            return domains
+        }
+        return []
+    }
 
     /// The rule, over its three facts. A website that a new one would
     /// replace comes first: no answer to the question would be true then.
@@ -225,6 +381,7 @@ nonisolated enum RollOverFromTheMenu {
     static func choice(forSection sectionNumber: Int, in course: Course, today: CalendarDay) -> Choice {
         var choice: Choice = Choice()
         choice.website = website(forSection: sectionNumber, in: course, today: today)
+        choice.domains = RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
         let timetable: SectionTimetable? = try? SectionTimetableStore.read(forSection: sectionNumber, in: course, today: today)
         var dates: [CalendarDay] = timetable?.dates ?? []
         dates.sort()

@@ -325,7 +325,7 @@ struct SectionMenu: Commands {
         case .rollOverToANewYear:
             // #897 piece B: an ellipsis (a choice and a plan follow); no key;
             // not on the row's right-click menu, being once a year.
-            return "Roll Over to a New Year…"
+            return "Roll Over…"
         case .getReadyForTheStartOfTheYear:
             return StartOfYearWording.menuItem
         case .sectionReviseWithClaude, .sectionReviseWithCodex, .sectionReviseWithCopilot,

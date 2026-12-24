@@ -321,7 +321,7 @@ final class SubjectMenuLayoutTests: XCTestCase {
         XCTAssertEqual(SectionVerbs.menuPath(of: .classDates, noun: .class), "Classes ▸ Class Dates…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .reDateClasses, noun: .class), "Classes ▸ Re-date Classes…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .class), "Classes ▸ Make Room for Classes…")
-        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over to a New Year…")
+        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .publishPages, noun: .class), "Section ▸ Publish Pages…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rebuildPreview, noun: .class), "Section ▸ Rebuild Preview")
         // A club's trail names its menus as its menu bar does (#990, 2026-11-20 evening).
