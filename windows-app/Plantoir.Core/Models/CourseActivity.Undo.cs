@@ -94,7 +94,12 @@ public static partial class CourseActivity
     public static IDisposable BeginCopy(string folderPath, string courseCode)
     {
         var record = new PublishRecord(folderPath, courseCode, 0);
-        lock (_gate) _copies.Add(record);
+        // The one lock of every removal of a backup is outside: a course being
+        // copied holds its backups (#1145, BackupHolds).
+        lock (BackupHolds.Gate)
+        {
+            lock (_gate) _copies.Add(record);
+        }
         UndoHoldsChanged?.Invoke();
         return new Token(() =>
         {

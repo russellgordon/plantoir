@@ -7422,6 +7422,18 @@ and whether the course that came back is kept for reference, read from its
 restored settings. The line says what Windows did, never the mac's flow
 (plan review L5). `CourseBackupTests.AWholeCourseRestoreSaysWhatCameBackAndFromWhere`.
 
+**What Plantoir removes by itself (#1063 and #1145).** Two rules remove a
+backup: the five newest of each maker (`CourseArchiver.PruneBackups`), and the
+limit on the space one working folder's backups use (`BackupSpaceKeeper`, to
+the Recycle Bin). Both ask one question, `BackupHolds.HeldPaths`, and act on
+the answer inside one lock, `BackupHolds.Gate`. Anything that starts to need a
+backup must take its hold through `BackupHolds.Hold`, before it leaves the
+window's thread. When the question cannot be answered, nothing is removed.
+Only the app removes: `plantoir-mcp` saves copies and deletes none, so the app
+starts a pass when a call to its own server ends, and prunes every course when
+a window opens a folder. Settings ▸ Backups (`BackupsSettingsPane`) is the only
+place the space is shown, beside the one alert.
+
 **Small backups that keep each Media file once (#912, the Windows half of the
 mac's #785).** The mac's store, its format and its rules are 09 → "Small
 backups: each Media file kept once (#785)", `contracts/file-formats.json` →

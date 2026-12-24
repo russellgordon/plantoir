@@ -232,10 +232,6 @@ public static class SubjectMenuLayout
     public static string EitherMenu(ClassNoun noun) =>
         string.Join(" or ", Enum.GetValues<Menu>().Select(menu => Title(menu, noun)));
 
-    /// <summary>"Section and Classes" ("Section and Meetings" in a club), for the Backups list's sentence on what the two keep.</summary>
-    public static string BothMenus(ClassNoun noun) =>
-        string.Join(" and ", Enum.GetValues<Menu>().Select(menu => Title(menu, noun)));
-
     /// <summary>
     /// Where an item is, the way the trail says it: "Classes ▸ Class Dates…"
     /// ("Meetings ▸ Meeting Dates…" in a club, the title being the club's, #1027). The menu's title comes from the

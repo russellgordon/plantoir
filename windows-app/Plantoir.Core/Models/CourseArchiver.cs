@@ -111,23 +111,37 @@ public static class CourseArchiver
     {
         // A course being copied into a backup holds every Undo of it (#949 E2, the mac's u7-12b).
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(coursesDirectory)) ?? coursesDirectory;
-        using IDisposable copying = CourseActivity.BeginCopy(workingFolder, course.Code);
         string backupPath;
-        if (occasion.KeepsPicturesOnce)
+        IDisposable justMade;
+        using (CourseActivity.BeginCopy(workingFolder, course.Code))
         {
-            // Every copy Plantoir saves on its own keeps each Media file once (#912 W13a,
-            // the mac's 785b-5b). A copy the store refuses throws its SharedMediaProblem
-            // and nothing is published: there is no whole-zip fall-back.
-            string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture);
-            string name = BackupName(course.Code, stamp, occasion, BackupsDirectory(coursesDirectory, course.Code));
-            SharedMediaStore store = StoreForTesting.Value?.Invoke(coursesDirectory) ?? new SharedMediaStore(coursesDirectory);
-            backupPath = store.WriteSmallBackup(course.DirectoryPath, course.Code, name).ZipPath;
+            if (occasion.KeepsPicturesOnce)
+            {
+                // Every copy Plantoir saves on its own keeps each Media file once (#912 W13a,
+                // the mac's 785b-5b). A copy the store refuses throws its SharedMediaProblem
+                // and nothing is published: there is no whole-zip fall-back.
+                string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, CultureInfo.InvariantCulture);
+                string name = BackupName(course.Code, stamp, occasion, BackupsDirectory(coursesDirectory, course.Code));
+                SharedMediaStore store = StoreForTesting.Value?.Invoke(coursesDirectory) ?? new SharedMediaStore(coursesDirectory);
+                backupPath = store.WriteSmallBackup(course.DirectoryPath, course.Code, name).ZipPath;
+            }
+            else
+            {
+                backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+            }
+            // Held while the course still counts as being copied, so the backup
+            // just made is never free between the two (#1145).
+            justMade = BackupHolds.Hold(backupPath);
         }
-        else
+        using (justMade)
         {
-            backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+            // This copy's own record has ended: in force, the course would hold
+            // every backup it has, and nothing would ever be pruned.
+            PruneBackups(course.Code, coursesDirectory);
+            // The limit on what the folder's backups use (#1063), whose pass holds
+            // the backup until it is over. Not awaited: a saved copy never waits.
+            BackupSpaceKeeper.Start(backupPath, occasion, coursesDirectory);
         }
-        PruneBackups(course.Code, coursesDirectory);
         return backupPath;
     }
 
@@ -193,6 +207,13 @@ public static class CourseArchiver
     /// own calendar into the name parses cleanly as a year like 2569, sorts
     /// as the newest thing in the folder, and would take a real backup's
     /// place among the five that are kept.
+    ///
+    /// A backup something still needs is passed over (#1145,
+    /// <c>backups.pruneHolds</c>), by the question the limit on backup space
+    /// asks (<see cref="BackupHolds.HeldPaths"/>), and goes at a later pruning
+    /// once it is free. When that cannot be told, nothing is deleted. The
+    /// process an assistant talks to deletes nothing: it cannot see what the
+    /// app's windows hold. The app deletes for it (<see cref="PruneEveryCourse"/>).
     /// </summary>
     /// <param name="now">
     /// The clock the plausibility check measures against. Nothing in the app
@@ -209,33 +230,92 @@ public static class CourseArchiver
     /// <param name="undoJournal">The working folder's Undo list; by default the one it already has, never made here.</param>
     internal static void PruneBackups(string courseCode, string coursesDirectory, DateTime? now, Plantoir.Core.Undo.UndoJournal? undoJournal)
     {
-        string backupsDir = BackupsDirectory(coursesDirectory, courseCode);
-        if (!Directory.Exists(backupsDir)) return;
-        // #949 S1 (the mac's u7-2): a zip a step on the Undo list names holds
-        // that step's folder: never pruned while the step is on the list. A
-        // folder with no identifier has never had a step.
-        string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory))) ?? coursesDirectory;
-        HashSet<string> heldByTheList = new(StringComparer.OrdinalIgnoreCase);
-        Plantoir.Core.Undo.UndoJournal? list = undoJournal ?? Plantoir.Core.Undo.UndoLists.Current.ExistingJournalFor(root);
-        if (list is not null)
-        {
-            // A list not read fresh just now deletes nothing this time (S1's review, M1).
-            if (Plantoir.Core.Undo.UndoHeldByZip.ZipsNamedOnTheList(list, root) is not { } named) return;
-            heldByTheList = named;
-        }
+        if (!Directory.Exists(BackupsDirectory(coursesDirectory, courseCode))) return;
+        DeleteThosePastTheFive([courseCode], coursesDirectory, now, undoJournal);
+        // ONE sweep after each pruning, whether or not anything went (#912 W14,
+        // the mac's pruneBackups), and whatever kept the pruning from deleting:
+        // every saved copy prunes, so a picture only a pruned copy listed leaves
+        // through the sweep and nowhere else.
+        SharedMediaSweeping.Start(coursesDirectory);
+    }
 
-        var entries = Directory.GetFiles(backupsDir, "*.zip");
-        // Two groups of five, counted APART (#489, mac #457 batch B;
-        // course-management.json → backups.pruneCases): the Section menu saves
-        // a copy before EVERY change, and an afternoon of menu changes must
-        // never push the copy an open conversation's Restore button needs off
-        // the disk. The teacher's own are in neither group, and never pruned.
+    /// <summary>
+    /// The pruning for EVERY course of a working folder, answering how many
+    /// went (#1145, <c>backups.pruneHolds.appPrunes</c>): run when a window
+    /// opens the folder and at the start of each space pass, because the
+    /// processes assistants talk to delete nothing and may be the only ones
+    /// that ever save a copy of a course. Never on a window's thread. It starts
+    /// no sweep: its caller does, when something went.
+    /// </summary>
+    internal static int PruneEveryCourse(string coursesDirectory, DateTime? now = null, Plantoir.Core.Undo.UndoJournal? undoJournal = null)
+    {
+        if (BackupSpaceKeeper.ServesAnAssistant) return 0;
+        // Listed first without the lock, so an ordinary folder never takes it.
+        var crowded = new List<string>();
+        foreach (string courseFolder in BackupSpace.CourseFolders(coursesDirectory))
+        {
+            string courseCode = Path.GetFileName(courseFolder);
+            if (PastTheFive(courseCode, coursesDirectory, new HashSet<string>(), now).Count > 0) crowded.Add(courseCode);
+        }
+        return crowded.Count == 0 ? 0 : DeleteThosePastTheFive(crowded, coursesDirectory, now, undoJournal);
+    }
+
+    /// <summary>
+    /// Deletes the backups past the five of these courses that nothing holds,
+    /// and answers how many. Listed, asked and deleted inside the one lock
+    /// (<see cref="BackupHolds.Gate"/>), so nothing can take hold of one
+    /// between the asking and the deleting.
+    /// </summary>
+    private static int DeleteThosePastTheFive(IReadOnlyList<string> courseCodes, string coursesDirectory, DateTime? now,
+                                              Plantoir.Core.Undo.UndoJournal? undoJournal)
+    {
+        if (BackupSpaceKeeper.ServesAnAssistant) return 0;
+        int deleted = 0;
+        lock (BackupHolds.Gate)
+        {
+            // #949 S1 (the mac's u7-2): a zip a step on the Undo list names holds
+            // that step's folder: never pruned while the step is on the list, and
+            // not counted among the five.
+            string root = BackupHolds.WorkingFolderOf(coursesDirectory);
+            if (Plantoir.Core.Undo.UndoHeldByZip.ZipsTheListMayNeed(root, undoJournal) is not { } onTheUndoList) return 0;
+            var leaving = new List<BackupItem>();
+            foreach (string courseCode in courseCodes)
+                leaving.AddRange(PastTheFive(courseCode, coursesDirectory, onTheUndoList, now));
+            if (leaving.Count == 0) return 0;
+            if (BackupHolds.HeldPaths(leaving, coursesDirectory, undoJournal) is not { } held) return 0;
+            foreach (BackupItem backup in leaving)
+            {
+                if (held.Contains(BackupHolds.Comparable(backup.FilePath))) continue;
+                try
+                {
+                    File.Delete(backup.FilePath);
+                    deleted++;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // tried again at the next pruning
+            }
+        }
+        return deleted;
+    }
+
+    /// <summary>
+    /// The backups of one course past the five newest of their group. Two
+    /// groups of five, counted APART (#489, mac #457 batch B;
+    /// course-management.json → backups.pruneCases): the Section menu saves a
+    /// copy before EVERY change, and an afternoon of menu changes must never
+    /// push the copy an open conversation's Restore button needs off the disk.
+    /// The teacher's own are in neither group, and never pruned.
+    /// </summary>
+    private static List<BackupItem> PastTheFive(string courseCode, string coursesDirectory, IReadOnlySet<string> notCounting, DateTime? now)
+    {
+        string[] entries;
+        try { entries = Directory.GetFiles(BackupsDirectory(coursesDirectory, courseCode), "*.zip"); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
         var assistantBackups = new List<BackupItem>();
         var menuBackups = new List<BackupItem>();
         foreach (var file in entries)
         {
             if (BackupItem.From(file, courseCode) is not { } item) continue;
-            if (heldByTheList.Contains(Path.GetFullPath(file))) continue;
+            if (notCounting.Contains(Path.GetFullPath(file))) continue;
             var group = item.Maker switch
             {
                 BackupMaker.Assistant => assistantBackups,
@@ -252,20 +332,12 @@ public static class CourseArchiver
             if (!ArchiveStamp.CouldHaveBeenStamped(item.BackedUpAt, now)) continue;
             group.Add(item);
         }
-
-        KeepTheNewest(assistantBackups);
-        KeepTheNewest(menuBackups);
-        // ONE sweep after each pruning, whether or not anything went (#912 W14,
-        // the mac's pruneBackups): every saved copy prunes, so a picture only
-        // a pruned copy listed leaves through the sweep and nowhere else.
-        SharedMediaSweeping.Start(coursesDirectory);
+        return [.. AllButTheNewest(assistantBackups), .. AllButTheNewest(menuBackups)];
     }
 
-    /// <summary>Deletes all but the <see cref="MostBackupsKept"/> newest of one maker's backups.</summary>
-    private static void KeepTheNewest(List<BackupItem> backups)
+    /// <summary>All but the <see cref="MostBackupsKept"/> newest of one maker's backups.</summary>
+    private static IEnumerable<BackupItem> AllButTheNewest(List<BackupItem> backups)
     {
-        if (backups.Count <= MostBackupsKept) return;
-
         // Newest first. Two in the same second: the higher "-N" is the later
         // copy (the mac's same-second name), then by name.
         backups.Sort((first, second) =>
@@ -278,16 +350,7 @@ public static class CourseArchiver
             }
             return second.BackedUpAt.CompareTo(first.BackedUpAt);
         });
-
-        int kept = 0;
-        foreach (var backup in backups)
-        {
-            kept++;
-            if (kept > MostBackupsKept)
-            {
-                try { File.Delete(backup.FilePath); } catch { }
-            }
-        }
+        return backups.Skip(MostBackupsKept);
     }
 
     /// <summary>The "-N" after a backup's time (1 when there is none), for ordering copies of one second.</summary>

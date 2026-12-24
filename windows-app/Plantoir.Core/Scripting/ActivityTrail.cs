@@ -672,6 +672,16 @@ public static class ActivityTrail
         /// "my backups vanished".
         /// </summary>
         BackupsDeleted,
+
+        /// <summary>
+        /// The limit on what a working folder's backups use moved Plantoir's
+        /// own oldest ones to the Recycle Bin, or could not (#1063). Never a size.
+        /// </summary>
+        BackupsMovedForSpace,
+
+        /// <summary>The teacher chose another limit in File ▸ Settings ▸ Backups (#1063).</summary>
+        BackupSpaceLimitChosen,
+
         /// <summary>
         /// Delete Archive (#899 W9e, the mac's U5c): the archive sent to the
         /// Recycle Bin as one Undo step, or deleted for good after the
@@ -1142,6 +1152,8 @@ public static class ActivityTrail
         Event.CourseImportForReferenceStopped => "course import for reference stopped",
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
+        Event.BackupsMovedForSpace => "backups moved to the Trash for space",
+        Event.BackupSpaceLimitChosen => "backup space limit chosen in Settings",
         Event.ArchiveDeleted => "archive deleted",
         Event.ScheduledPublishNotification => "scheduled publish notification",
         Event.AppUpdated => "app updated",

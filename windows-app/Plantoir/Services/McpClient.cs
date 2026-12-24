@@ -30,10 +30,12 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     private readonly StreamWriter _to;
     private readonly StreamReader _from;
     private readonly IDisposable _registered;
+    private readonly string _coursesDirectory;
     private int _nextId = 1;
 
-    private McpClient(Process server, IDisposable registered)
+    private McpClient(Process server, IDisposable registered, string workspacePath)
     {
+        _coursesDirectory = Plantoir.Core.Models.Workspace.CoursesDirectory(workspacePath);
         _server = server;
         _registered = registered;
         _to = server.StandardInput;
@@ -131,7 +133,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         server.BeginErrorReadLine();
 
         var registered = register(server);
-        var client = new McpClient(server, registered);
+        var client = new McpClient(server, registered, info.WorkingDirectory);
         try
         {
             await client.Call("initialize", new JsonObject
@@ -212,6 +214,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // call, its copy included, so the last window's close waits for it and
         // asks nothing, as for the sheet's Go (#912 n9w, round 7 Q8).
         using IDisposable? assistantsRun = StartOfYearGoing.BeginForTool(name);
+        // The server saves its copies itself but removes none (#1145), so the
+        // app does that for it once the call has ended, however it ended.
+        var copies = await Task.Run(() => Plantoir.Core.Models.BackupSpaceKeeper.CopiesSavedByAServer.Before(_coursesDirectory));
         JsonNode? result;
         try
         {
@@ -221,6 +226,10 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         catch (Exception error)
         {
             return Plantoir.Core.Assist.AssistToolAnswer.Same($"That tool couldn’t be run: {error.Message}");
+        }
+        finally
+        {
+            _ = Task.Run(copies.StartTheirPasses);
         }
 
         if (result?["content"] is not JsonArray content)

@@ -1621,13 +1621,33 @@ public sealed partial class MainWindow : Window
         // And while a Rename folder of the course runs (#899 W8b-19b2b, the
         // mac's MainWindowView 214, restoreOfABackupWaits); no reason shown, as on the mac.
         bool enabled = BackupRestoreEnabled(backup);
-        ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title,
-            $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
-            "moment — the current version is archived first, and the backup is kept.",
+        ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title, "",
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
             BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
-            actionMade: made));
+            actionMade: made,
+            facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode))));
+    }
+
+    /// <summary>One backup as rows (ruling 200, page nine 6a): each label beside its value, the values lined up.</summary>
+    private static Grid FactRows(IReadOnlyList<(string Label, string Value)> facts)
+    {
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(grid, "backupFacts");
+        for (int row = 0; row < facts.Count; row++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = facts[row].Label, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Right };
+            var value = new TextBlock { Text = facts[row].Value, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(label, row);
+            Grid.SetRow(value, row);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(value);
+        }
+        return grid;
     }
 
     /// <summary>Whether a backup's pane draws its Restore… enabled: no question or zip, and no Rename folder of its course.</summary>
@@ -1721,7 +1741,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
-                                        bool actionEnabled = true, Action<Button>? actionMade = null)
+                                        bool actionEnabled = true, Action<Button>? actionMade = null,
+                                        IReadOnlyList<(string Label, string Value)>? facts = null)
     {
         var panel = new StackPanel
         {
@@ -1737,13 +1758,20 @@ public sealed partial class MainWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
-        panel.Children.Add(new TextBlock
+        if (facts is not null)
         {
-            Text = description,
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            Opacity = 0.7,
-        });
+            panel.Children.Add(FactRows(facts));
+        }
+        else
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = description,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                Opacity = 0.7,
+            });
+        }
         if (actionLabel is not null && action is not null)
         {
             var button = new Button

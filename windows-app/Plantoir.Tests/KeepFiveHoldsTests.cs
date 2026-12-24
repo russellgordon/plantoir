@@ -1,0 +1,122 @@
+using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Tests;
+
+/// <summary>#1145, the mac's <c>KeepFiveHoldsTests</c>: the five newest rule passes over a backup something still needs (<c>backups.pruneHolds</c>).</summary>
+[Collection(SharedActivityState.Name)]
+public sealed class KeepFiveHoldsTests : IDisposable
+{
+    private readonly BackupSpaceFixture _fixture = new();
+
+    public void Dispose() => _fixture.Dispose();
+
+    public static IEnumerable<object[]> CaseNames() =>
+        BackupSpaceFixture.Contract["pruneHolds"]!["cases"]!.AsArray().Select(each => new object[] { (string)each!["name"]! });
+
+    /// <summary>Every case: pruned with the hold in force, then let go of and pruned again. MUST FAIL with any one hold left out of the question.</summary>
+    [Theory]
+    [MemberData(nameof(CaseNames))]
+    public void EveryPruneHoldsCase(string name)
+    {
+        JsonNode row = BackupSpaceFixture.Contract["pruneHolds"]!["cases"]!.AsArray().Single(each => (string)each!["name"]! == name)!;
+        string[] existing = Strings(row["existing"]);
+        foreach (string backup in existing) _fixture.Make(backup);
+
+        IDisposable hold = _fixture.TakeHold((string)row["heldBy"]!, (string?)row["heldBackup"], (string?)row["sessionBegan"]);
+        Prune();
+        var gone = Strings(row["expectDeleted"]).ToList();
+        AssertGone(existing, gone, "with the hold in force");
+
+        hold.Dispose();
+        if (row["expectDeletedOnceFree"] is not { } onceFree) return;
+        Prune();
+        gone.AddRange(Strings(onceFree));
+        AssertGone(existing, gone, "once it was free");
+
+        void Prune() => CourseArchiver.PruneBackups((string)row["course"]!, _fixture.Courses, BackupSpaceFixture.Now, _fixture.Journal);
+    }
+
+    /// <summary>Copies an outside assistant made come back to five when a window opens the folder, in every course. MUST FAIL with the opening's pruning gone.</summary>
+    [Fact]
+    public async Task OpeningTheFolderBringsEveryCourseBackToFive()
+    {
+        for (int day = 1; day <= 7; day++)
+        {
+            _fixture.Make(BackupSpaceFixture.Assistants(day));
+            _fixture.Make(BackupSpaceFixture.Assistants(day).Replace("ICS3U", "MPM2D"));
+        }
+        _fixture.Make("ICS3U_backup_2026-08-01_090000.zip");
+        BackupSpaceKeeper.News? heard = null;
+        void Hear(BackupSpaceKeeper.News news) { if (news.CoursesDirectory == _fixture.Courses) heard = news; }
+        BackupSpaceKeeper.Ended += Hear;
+        try
+        {
+            BackupSpaceKeeper.Outcome outcome = await BackupSpaceKeeper.StartPruningAtOpening(_fixture.Courses);
+            Assert.Equal(4, outcome.PrunedByTheFives);
+        }
+        finally { BackupSpaceKeeper.Ended -= Hear; }
+        Assert.Equal(11, _fixture.Names().Length);
+        Assert.True(_fixture.IsThere("ICS3U_backup_2026-08-01_090000.zip"));
+        Assert.True(heard?.BackupsWent);
+    }
+
+    /// <summary>A space pass brings every course back to five, the one alert answered or not. MUST FAIL with the pass's pruning gone.</summary>
+    [Fact]
+    public void ASpacePassBringsEveryCourseBackToFive()
+    {
+        _fixture.Told = false;
+        for (int day = 1; day <= 7; day++) _fixture.Make(BackupSpaceFixture.Assistants(day).Replace("ICS3U", "MPM2D"));
+        string made = Path.GetFileName(_fixture.Make(BackupSpaceFixture.Assistants(9)));
+
+        Assert.Equal(2, _fixture.Pass(made).PrunedByTheFives);
+        Assert.Equal(6, _fixture.Names().Length);
+        Assert.Empty(_fixture.Bin.Took);
+    }
+
+    /// <summary>The copy just saved is kept, whatever later stamps five others carry, and its own record holds nothing by then. MUST FAIL with the pruning run while the course still counts as being copied.</summary>
+    [Fact]
+    public void ARealSavedCopyPrunesTheOldestAndKeepsItself()
+    {
+        string folder = Path.Combine(_fixture.Courses, "ICS3U");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "course_config.json"), """{"course_code":"ICS3U"}""");
+        for (int day = 1; day <= 6; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        _fixture.Watch.Now = null;   // the copy is stamped by the real clock
+        _fixture.Limit = BackupSpaceLimit.OneGigabyte;
+        Course course = Workspace.DiscoverCourses(_fixture.Folder).Single();
+
+        string made = CourseArchiver.BackUpCourse(course, _fixture.Courses, new BackupOccasion.Assistant(1));
+        _fixture.Watch.LastStarted!.GetAwaiter().GetResult();
+
+        Assert.True(File.Exists(made));
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(2)));
+        Assert.True(_fixture.IsThere(BackupSpaceFixture.Assistants(3)));
+        Assert.False(BackupHolds.IsHeldHere(made), "the pass ended and still holds the backup");
+    }
+
+    /// <summary>The process an assistant talks to starts no pass either; the app starts it once the call has ended. MUST FAIL with the after-the-call pass gone.</summary>
+    [Fact]
+    public async Task ACopyAServerSavedGetsItsPassFromTheApp()
+    {
+        for (int day = 1; day <= 5; day++) _fixture.Make(BackupSpaceFixture.Assistants(day));
+        var copies = BackupSpaceKeeper.CopiesSavedByAServer.Before(_fixture.Courses);
+        _fixture.Make(BackupSpaceFixture.Assistants(6));
+
+        Assert.Equal(1, copies.StartTheirPasses());
+        await _fixture.Watch.LastStarted!;
+        Assert.False(_fixture.IsThere(BackupSpaceFixture.Assistants(1)));
+        Assert.Equal(5, _fixture.Names().Length);
+
+        Assert.Equal(0, BackupSpaceKeeper.CopiesSavedByAServer.Before(_fixture.Courses).StartTheirPasses());
+    }
+
+    private void AssertGone(string[] existing, List<string> gone, string when)
+    {
+        foreach (string name in existing)
+            Assert.True(_fixture.IsThere(name) != gone.Contains(name), $"{name} should {(gone.Contains(name) ? "" : "not ")}have gone {when}");
+    }
+
+    private static string[] Strings(JsonNode? array) => array!.AsArray().Select(each => (string)each!).ToArray();
+}

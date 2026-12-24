@@ -7,10 +7,11 @@ namespace Plantoir.Core.SharedMedia;
 /// rule (<c>backups.sharedMedia.sweepRule</c>; when it runs is
 /// <c>backups.sharedMedia.sweepRunsWhen</c>).
 ///
-/// <para>Three doors, each starting exactly ONE sweep: <c>BackupDeleter.Delete</c> after
+/// <para>Four doors, each starting exactly ONE sweep: <c>BackupDeleter.Delete</c> after
 /// its removals (one backup or several: Delete Backup and the delete-several share it),
 /// <c>CourseArchiver.PruneBackups</c> after both groups are pruned (every saved copy, in
-/// the app, the assistant and the MCP server), and <c>WorkspaceViewModel.PointAtFolder</c>
+/// the app, the assistant and the MCP server), <c>BackupSpaceKeeper</c> when a pass, or the
+/// pruning at a folder's opening, removed something (#1063, #1145), and <c>WorkspaceViewModel.PointAtFolder</c>
 /// when a window opens a working folder (which catches a backup removed in File Explorer,
 /// and gives the later sweeps that the rule's day of waiting needs). Nothing else on
 /// Windows deletes anything under <c>_backups\.shared-media\</c>
