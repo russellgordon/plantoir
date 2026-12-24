@@ -250,9 +250,9 @@ public class QuestionDialogScanTests
 
     // ---- A message that reports a problem has no symbol (rulings 219.4 and 221.3) ----
 
-    /// <summary>Anything that draws a symbol or a picture.</summary>
+    /// <summary>Anything that draws a symbol or a picture; <c>FactsQuestionDialog.Make</c> draws Plantoir's icon beside a question.</summary>
     private static readonly Regex ASign = new(
-        @"\b(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|PlanShareNoticeView)\b|\bGlyphs\.|\bnew\s+Image\b");
+        @"\b(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|PlanShareNoticeView)\b|\bGlyphs\.|\bnew\s+Image\b|\bFactsQuestionDialog\.Make\b");
 
     private static string AppSource(string file) => File.ReadAllText(Path.Combine(AppFolder, file)).Replace("\r\n", "\n");
 
@@ -307,6 +307,7 @@ public class QuestionDialogScanTests
         ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
         ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["folderCouldNotBeOpened"] = ("MainWindow.Menus.cs", "private async Task OpenRecentChosen("),   // Open Recent; a folder outside the home folder is the mac's alone
         ["coursePagesAreLocked"] = ("Views/SidebarPane.Reference.cs", "private async Task OpenReferenceInObsidian("),
         ["obsidianAddOnsOffer"] = ("Views/ObsidianWorld.cs", "AskOfferAsync(ObsidianAddOnsRequest request)"),
         ["reopenObsidian"] = ("Views/ObsidianWorld.cs", "AskReopenAsync(ObsidianAddOnsRequest request)"),
@@ -338,13 +339,20 @@ public class QuestionDialogScanTests
     private static readonly Dictionary<string, string> NoDialogHere = new()
     {
         ["sectionNotAdded"] = "Add Section says it in its own dialog, in words alone",
-        ["folderCouldNotBeOpened"] = "no such message on Windows",
-        ["classDatesSavedAndAnEarlierFileKept"] = "no such message on Windows",
+        ["classDatesSavedAndAnEarlierFileKept"] = "Class Dates says it in its own dialog, which stays open, in words alone",
     };
 
     /// <summary>
-    /// A row for each message, placed or given its reason, and none drawn with
-    /// a symbol, critical or not. A dialog of Windows' own needs no row.
+    /// The one exception: with two or more kinds of work under way the quit
+    /// question lists them as a question with facts (#992, ruling 207), and
+    /// every such question keeps Plantoir's icon. It asks and reports no problem.
+    /// </summary>
+    private static readonly HashSet<string> TheQuitQuestion = new(StringComparer.Ordinal) { "quitWhileWorkIsUnderWay", "quitWhileAPasswordIsChanging" };
+
+    /// <summary>
+    /// A row for each message, placed or given its reason, and none but the
+    /// quit question drawn with a symbol or a picture, critical or not. A
+    /// dialog of Windows' own needs no row.
     /// </summary>
     [Fact]
     public void NoMessageOfTheContractsTableHasASymbol()
@@ -358,6 +366,11 @@ public class QuestionDialogScanTests
         {
             if (!DrawnBy.TryGetValue(id, out var place)) continue;
             string drawn = Drawn(place.File, place.Signature);
+            if (TheQuitQuestion.Contains(id))
+            {
+                Assert.Single(Regex.Matches(drawn, @"\bFactsQuestionDialog\.Make\b"));
+                drawn = drawn.Replace("FactsQuestionDialog.Make(", "");
+            }
             Assert.True(drawn.Contains("ContentDialog"), $"{id}: {place.Signature} makes no dialog");
             Assert.False(ASign.IsMatch(drawn), $"{id}: {place.File} draws \"{ASign.Match(drawn).Value}\" in {place.Signature}");
         }
