@@ -1170,9 +1170,11 @@ final class AssistToolRunner {
                 planned.plan,
                 forSection: planned.located.sectionNumber,
                 in: planned.located.course,
-                summary: { written in
-                    return AssistWording.publishedTheClassOn(
-                        planned.day.text, noun: planned.located.course.configuration.classNoun
+                countingOnlyThePagesNamed: true,
+                summary: { classesPublished in
+                    return AssistWording.publishedTheClassesOn(
+                        planned.day.text, count: classesPublished,
+                        noun: planned.located.course.configuration.classNoun
                     )
                 },
                 // The kept record goes in the publish's own step (#899, U3).
@@ -1429,17 +1431,19 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(already, detail: already)
         }
 
-        let word: String = moving.count == 1 ? "class" : "classes"
-        let becoming: String = publishing ? "visible" : "hidden"
         var lines: [String] = []
-        lines.append("\(located.course.code) Section \(located.sectionNumber): "
-                     + "\(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit).")
+        lines.append(AssistWording.planForAUnit(
+            course: located.course.code, section: String(located.sectionNumber),
+            unit: "\(unitWord) \(unit)", publishing: publishing
+        ))
         lines.append("")
-        lines.append("\(moving.count) \(word) would become \(becoming), "
-                     + "\(publishing ? "starting at" : "starting from") "
-                     + "“\(publishing ? moving[moving.count - 1] : moving[0])”.")
+        lines.append(AssistWording.planClassesInAUnit(
+            count: moving.count,
+            startingWith: publishing ? moving[moving.count - 1] : moving[0],
+            publishing: publishing
+        ))
         if publishing {
-            lines.append("Everything they link to becomes visible with them.")
+            lines.append(AssistWording.planLinkedPagesArePublishedToo)
         } else {
             lines.append("Pages only they use come down too; anything still needed stays.")
         }
@@ -2168,6 +2172,7 @@ final class AssistToolRunner {
         _ plan: AssistPublishPlan,
         forSection sectionNumber: Int,
         in course: Course,
+        countingOnlyThePagesNamed: Bool = false,
         summary: (Int) -> String,
         planningAlso: ((JournaledStep) -> Void)? = nil
     ) async -> AssistToolOutcome {
@@ -2301,7 +2306,8 @@ final class AssistToolRunner {
 
         return AssistToolOutcome.wrote(
             AssistToolRunner.whatWasDone(
-                plan, declinedNow: declinedNow, summary: summary, fromTheMenu: surface == .menu
+                plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
+                summary: summary, fromTheMenu: surface == .menu
             ),
             detail: detail
         )
@@ -2311,9 +2317,14 @@ final class AssistToolRunner {
     /// about what was WRITTEN, then every page the writer declined — on the
     /// card or at the write — named (#186). Built from the outcome, never
     /// from the plan's count, so a declined page cannot be reported as done.
+    ///
+    /// `countingOnlyThePagesNamed` is Publish Class for a Date's: its answer
+    /// counts the day's classes this published, never the pages they link to
+    /// or a class that was already published (ruling 223.13).
     static func whatWasDone(
         _ plan: AssistPublishPlan,
         declinedNow: [String],
+        countingOnlyThePagesNamed: Bool = false,
         summary: (Int) -> String,
         fromTheMenu: Bool = false
     ) -> String {
@@ -2328,13 +2339,21 @@ final class AssistToolRunner {
         for change in plan.changes where !declinedNow.contains(change.page.displayTitle) {
             written += 1
         }
+        var toCount: Int = written
+        if countingOnlyThePagesNamed {
+            toCount = 0
+            for change in plan.changes
+            where !change.becauseLinked && !declinedNow.contains(change.page.displayTitle) {
+                toCount += 1
+            }
+        }
         var everyNamedPageDeclined: Bool = !plan.namedPages.isEmpty
         for page in plan.namedPages where !declined.contains(page.displayTitle) {
             everyNamedPageDeclined = false
         }
         var said: String = ""
         if !everyNamedPageDeclined {
-            said = summary(written)
+            said = summary(toCount)
         } else if written > 0 {
             said = plan.publishes
                 ? "Published \(written) \(written == 1 ? "page" : "pages")."
@@ -3495,8 +3514,8 @@ final class AssistToolRunner {
         }
         var detail: String = said
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
-        detail += "\n\nundo_last_change takes this back while this session lasts. The course was backed up "
-                + "first, as “\(BackupItem.nameAsShown(backupURL.lastPathComponent))”, which is the way back after that."
+        detail += "\n\nundo_last_change takes this back while this session lasts. "
+                + AssistWording.backedUpFirstThenTheWayBack(backupURL.lastPathComponent)
         return (AssistToolOutcome.wrote(said, detail: detail), true)
     }
 

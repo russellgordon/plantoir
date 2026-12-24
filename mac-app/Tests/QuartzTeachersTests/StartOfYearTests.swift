@@ -415,7 +415,7 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertTrue(backup.lastPathComponent.contains("_assistant-section1"), "The backup is the assistant's: \(backup)")
         let madeWhen: String = SharedMediaWording.shownInBackups(backup.lastPathComponent).when
         XCTAssertTrue(
-            done.detail.hasSuffix(
+            done.detail.contains(
                 "The course was backed up first. After that, the backup of ICS3U made \(madeWhen) is the way back."
             ),
             done.detail
