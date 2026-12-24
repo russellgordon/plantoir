@@ -14695,11 +14695,15 @@ page's text is not.
   (Inno's own source, `Setup.WizardForm.pas`; its help: under `/SILENT` "the
   wizard and the background window are not displayed"). So Plantoir's own
   update, which runs the installer `/VERYSILENT /PLANTOIRUPDATE=1`, never
-  shows it. **A teacher already on 1.x is updated to 2.0.0 silently and is
-  not asked** (Russell, 2026-11-19, ruling 5): no page and no prompt on an
-  update, then or later. A newer installer downloaded and run by hand is a
-  visible install, so it shows the page again and asks again; only the
-  update path skips it.
+  shows it: a teacher already on 1.x is updated to 2.0.0 silently, and
+  Plantoir's own step asks them the next time they open it (#1018, below;
+  Russell's ruling 116 of 2026-12-23, in place of ruling 5 of 2026-11-19,
+  which left them unasked). A newer installer downloaded and run by hand is a
+  visible install, so it shows the page again and asks again.
+- `CurStepChanged` writes the record that this Windows account agreed
+  (`%LOCALAPPDATA%\Plantoir\licence-agreed.txt`, #1018) once the files are
+  copied, only when the page was shown (`not WizardSilent`) and "I accept the
+  agreement" is chosen, so Plantoir's own step never asks that teacher.
 - `InitializeWizard` sets `WizardForm.LicenseNotAcceptedRadio.Checked :=
   False` (and the accept radio too, for symmetry). Inno opens the page with
   "I do not accept the agreement" checked; Microsoft's Windows desktop UX
@@ -14949,8 +14953,52 @@ It inherits the root `LICENSE` (its Info.plist already says "MIT License").
 **The indemnity.** The Community terms also ask the distributor to
 "indemnify, defend, and hold harmless Microsoft" against claims about the
 program; that is Russell's own undertaking as the licence holder, recorded
-on #1010 to be confirmed with him before the v2.0.0 Windows release, and
+on #1010, accepted by him on 2026-12-23 (ruling 115 on #1018), and
 nothing in the installer or the app carries it.
+
+## The Licence Agreement step in the app (#1018)
+
+Written 2026-12-24 for [#1018](https://github.com/russellgordon/plantoir/issues/1018).
+The installer's page (above) cannot ask a teacher who unzips the portable
+copy, one whose Plantoir 1.x updated itself, or one whose Windows account is
+not the one that ran the installer. Russell ruled "Ask them to agree" (116)
+and accepted the drawings (127, prototype page four, section J). The words,
+the record and the cases are `contracts/toolchain.json` →
+`windowsNodeVcRuntime.agreeing`.
+
+**What a teacher sees.** Before any other window: the title, the installer's
+sentence with "before using Plantoir", the Microsoft part of the installer's
+page word for word, the two choices with neither made, Quit Plantoir, and
+Continue, greyed until "I accept the agreement" is chosen, and then the
+default button: Enter presses it, unless Quit Plantoir has the focus. Continue
+opens Plantoir as any launch does. Quit Plantoir, or closing the window, quits;
+nothing has been opened, and the step is there again next time.
+
+**How it is built.** `Plantoir.Core/Models/LicenceAgreement.cs` holds the
+rule, the words and the record; `Plantoir/Views/LicenceAgreementWindow.cs`
+the window. `App.OnLaunched` asks after the settings are read and before
+Undo's recovery, which may put a folder's files right; the rest of a launch
+is `App.OpenPlantoir`, which runs from Continue. The step stays open, hidden,
+until the first window is up, because the app ends with its last window.
+The notification's click handler is registered before the step, and a click
+(the one that started Plantoir included) is kept until the windows are open.
+The step's window hears the end of a session (`SessionEnding.Watch`), so a
+sign-out over it leaves the trail's "Plantoir closed" and is not read as a
+crash. The trail has one line, `licence agreement answered`.
+
+**What never waits on it.** A deploy set for later (`Program.Main` runs it
+and leaves before the app is made; drawing 42), `plantoir-mcp`, which has no
+window, and a marketing scene.
+
+**The record** is a file of its own, not a member of `settings.json`, because
+the installer writes it too. It holds the date of the terms agreed to, which
+is not compared: a later update never asks again.
+
+**Tests.** `LicenceAgreementTests` (the contract's cases and words, the
+order in `App.xaml.cs`), `InstallerLicencePageTests.AgreeingOnThePageIsRecordedForPlantoir`,
+and `LicenceAgreementUiTests` through the real window. `DrivenApp` writes the
+record for every other window test, whose state folder is a teacher who never
+agreed.
 
 ## Open in Obsidian opens the page the preview shows on Windows (#681, the mac's #518)
 
