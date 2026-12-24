@@ -331,11 +331,12 @@ final class SaveThatStoppedTests: XCTestCase {
 
     /// Both cases of the contract: the disk full at a page, met through
     /// Publish Pages, and at the Undo list, when there is no page to name.
-    /// MUST FAIL with the row kept.
+    /// MUST FAIL with the row kept, on the sheet or from an assistant.
     func testAFullDiskSaysSoInPlaceOfTheRow() async throws {
         let rule: [String: Any] = try XCTUnwrap(rules()["aFullDisk"] as? [String: Any])
         let sentences: [String: String] = try XCTUnwrap(rule["sentences"] as? [String: String])
         let sentence: String = try XCTUnwrap(sentences["mac"])
+        let forAnAssistant: String = try XCTUnwrap((rule["asAnAssistant"] as? [String: String])?["mac"])
         var casesRun: [String] = []
         for each in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
             let stoppedBy: String = try XCTUnwrap(each["stoppedBy"] as? String)
@@ -362,9 +363,10 @@ final class SaveThatStoppedTests: XCTestCase {
             XCTAssertEqual(stopped.howToPutItRight, sentence, stoppedBy)
             XCTAssertEqual(stopped.row != nil, each["row"] as? Bool, stoppedBy)
             XCTAssertFalse(stopped.isForAnotherChange, stoppedBy)
-            // An assistant's words are as they were: it has no Try Again.
-            XCTAssertFalse(stopped.asSentences.contains("disk"), stoppedBy)
-            XCTAssertTrue(stopped.asSentences.contains("Nothing was changed."), stoppedBy)
+            // An assistant has no Try Again: its own sentence, never the row.
+            XCTAssertEqual(
+                stopped.asSentences, "The pages you ticked were not published. Nothing was changed. " + forAnAssistant, stoppedBy
+            )
             XCTAssertEqual(pages(of: made.course), before, stoppedBy)
         }
         XCTAssertEqual(casesRun, ["page", "theList"])
@@ -459,6 +461,18 @@ final class SaveThatStoppedTests: XCTestCase {
         return try XCTUnwrap(wording[key] as? String, key).replacingOccurrences(of: "{page}", with: page)
     }
 
+    /// The contract's sentence for a Mac page that is `cause`: `says` is
+    /// `aPage` or `theFrontPage`, on the sheet or from an assistant.
+    private func sentence(for cause: String, of says: String, page: String, asAnAssistant: Bool) throws -> String {
+        if says == "aPage" && !asAnAssistant {
+            return try sentence(for: cause, page: page)
+        }
+        let rule: [String: Any] = try XCTUnwrap(rules()["aPageLockedOrReadOnly"] as? [String: Any])
+        let place: [String: Any] = asAnAssistant ? try XCTUnwrap(rule["asAnAssistant"] as? [String: Any]) : rule
+        let sentences: [String: [String: String]] = try XCTUnwrap(place[says] as? [String: [String: String]], says)
+        return try XCTUnwrap(sentences[cause]?["mac"], cause).replacingOccurrences(of: "{page}", with: page)
+    }
+
     /// Locks `page` as Get Info does, until the test ends.
     private func lock(_ page: URL) throws {
         lockedPages.append(page)
@@ -506,7 +520,8 @@ final class SaveThatStoppedTests: XCTestCase {
             XCTAssertEqual(stopped.howToPutItRight, try sentence(for: cause, page: "Unit 1, Day 2"), how)
             XCTAssertEqual(
                 outcome.summary,
-                "The pages you ticked were not published. Nothing was changed. Could not be saved: Unit 1, Day 2.", how
+                "The pages you ticked were not published. Nothing was changed. "
+                    + (try sentence(for: cause, of: "aPage", page: "Unit 1, Day 2", asAnAssistant: true)), how
             )
             XCTAssertEqual(pages(of: made.course), before, how)
 
@@ -520,6 +535,93 @@ final class SaveThatStoppedTests: XCTestCase {
             XCTAssertNotEqual(pages(of: made.course), before, how)
         }
         XCTAssertEqual(casesRun, 3)
+    }
+
+    /// Every case of the contract, on a page really made locked, then
+    /// read-only (rulings 221.6 and 221.7): the section's front page is named
+    /// as the Finder shows it, a page the teacher named Front page as itself,
+    /// and an assistant is told to ask again, never to choose Try Again.
+    /// MUST FAIL with the front page told by its words, with one ending said
+    /// in both places, or with the row kept for an assistant.
+    func testAPageIsNamedAsTheFinderShowsItAndAnAssistantSaysWhatToDo() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local)
+        keep(made)
+        let rule: [String: Any] = try XCTUnwrap(rules()["aPageLockedOrReadOnly"] as? [String: Any])
+        let cases: [[String: String]] = try XCTUnwrap(rule["cases"] as? [[String: String]])
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        var frontPages: Int = 0
+        for each in cases {
+            let why: String = try XCTUnwrap(each["why"])
+            let path: String = try XCTUnwrap(each["path"])
+            let says: String = try XCTUnwrap(each["says"])
+            if says == "theFrontPage" {
+                frontPages += 1
+            }
+            let page: URL = made.root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: page.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("Body.".utf8).write(to: page)
+            for cause in ["locked", "readOnly"] {
+                let problem: UndoWriteProblem
+                if cause == "locked" {
+                    problem = .locked
+                    try lock(page)
+                } else {
+                    problem = .readOnly
+                    lockedPages.append(page)
+                    try RollOverLastStepTests.setMyOwnAccess(to: page, "deny:write,delete")
+                }
+                let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
+                    JournaledStepError.refused(.couldNotWrite(path: path, problem: problem), fileName: page.lastPathComponent),
+                    change: .published(SaveThatStopped.WhatWasAsked(what: "Unit 3", isSeveral: false)),
+                    course: "ICS3U", workingFolder: made.root
+                ))
+                let name: String = each["page"] ?? ""
+                XCTAssertEqual(
+                    stopped.howToPutItRight, try sentence(for: cause, of: says, page: name, asAnAssistant: false),
+                    "\(why) \(cause)"
+                )
+                XCTAssertEqual(
+                    stopped.asSentences,
+                    "Unit 3 was not published. Nothing was changed. "
+                        + (try sentence(for: cause, of: says, page: name, asAnAssistant: true)),
+                    "\(why) \(cause)"
+                )
+                try RollOverLastStepTests.putRight(page)
+            }
+        }
+        XCTAssertGreaterThan(frontPages, 0)
+    }
+
+    /// The section's own index.md, really locked, met by making room, which
+    /// follows the class the front page shows to its new name: from the menu, from the assistant's window and from
+    /// an outside assistant, the model and the teacher told alike; and once
+    /// it is unlocked the same request goes in.
+    func testALockedFrontPageIsNamedAsItsFile() async throws {
+        let surfaces: [AssistToolRunner.Surface] = [.menu, .local, .mcp]
+        let room: [String: Any] = ["unit": 1, "atDay": 2]
+        for surface in surfaces {
+            let made: AssistFixture.Made = try aSection(surface: surface)
+            let frontPage: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+            try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n![[Unit 1, Day 3]]\n"
+                .write(to: frontPage, atomically: true, encoding: .utf8)
+            let before: [String: Data] = pages(of: made.course)
+            try lock(frontPage)
+            let outcome: AssistToolOutcome = await AssistFixture.run("make_room_for_classes", with: room, on: made.runner)
+            let stopped: SaveThatStopped = try XCTUnwrap(outcome.saveStopped, "\(surface): \(outcome.summary)")
+            XCTAssertEqual(
+                stopped.howToPutItRight, try sentence(for: "locked", of: "theFrontPage", page: "", asAnAssistant: false), "\(surface)"
+            )
+            let said: String = "Room was not made for classes. Nothing was changed. "
+                + (try sentence(for: "locked", of: "theFrontPage", page: "", asAnAssistant: true))
+            XCTAssertEqual(outcome.summary, said, "\(surface)")
+            XCTAssertEqual(outcome.detail, said, "\(surface)")
+            XCTAssertEqual(pages(of: made.course), before, "\(surface)")
+
+            try unlock(frontPage)
+            let again: AssistToolOutcome = await AssistFixture.run("make_room_for_classes", with: room, on: made.runner)
+            XCTAssertNil(again.saveStopped, "\(surface): \(again.summary)")
+            XCTAssertNotEqual(pages(of: made.course), before, "\(surface)")
+        }
     }
 
     /// Hide, Make Room and Re-date, each stopped by a locked page, and each
@@ -626,6 +728,9 @@ final class SaveThatStoppedTests: XCTestCase {
                 course: "ICS3U", workingFolder: made.root
             ))
             XCTAssertNil(stopped.howToPutItRight, "\(refusal)")
+            XCTAssertEqual(
+                stopped.asSentences, "The page was not duplicated. Nothing was changed. Could not be saved: Unit 1, Day 2."
+            )
             XCTAssertEqual(stopped.row, FactsQuestionRow(label: "Could not be saved", value: "Unit 1, Day 2"))
         }
     }

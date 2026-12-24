@@ -269,13 +269,14 @@ public sealed class SaveThatStoppedTests : IDisposable
     /// Both cases of the contract, through a real publish: the disk full at a
     /// page, and at the Undo list, which is written before any page, when
     /// there is no page to name. The sentence crosses to the window in both.
-    /// MUST FAIL with the row kept, and with the list's reason not carried.
+    /// MUST FAIL with the row kept, on the sheet or from an assistant, and with the list's reason not carried.
     /// </summary>
     [Fact]
     public async Task AFullDiskSaysSoInPlaceOfTheRow()
     {
         JsonNode rule = Rule["aFullDisk"]!;
         string sentence = rule["sentences"]!["windows"]!.ToString();
+        Assert.Equal(rule["asAnAssistant"]!["windows"]!.ToString(), SaveThatStopped.TheDiskIsFullAskAgain);
         var casesRun = new List<string>();
         foreach (JsonNode? each in rule["cases"]!.AsArray())
         {
@@ -300,9 +301,8 @@ public sealed class SaveThatStoppedTests : IDisposable
             Assert.Equal("Nothing was changed.\n\n" + sentence, said.AsQuestion.Message);
             Assert.Empty(said.AsQuestion.Rows);
             Assert.True(each["row"]!.GetValue<bool>() == said.Row is not null, stoppedBy);
-            // An assistant's words are as they were: it has no Try Again.
-            Assert.DoesNotContain("disk", refusal.Message, StringComparison.Ordinal);
-            Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", refusal.Message, StringComparison.Ordinal);
+            // An assistant has no Try Again: its own sentence, never the row.
+            Assert.Equal("The pages you ticked were not published. Nothing was changed. " + AskAgainWhenTheDiskIsFull, refusal.Message);
             Assert.Equal(said, SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
             Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
 
@@ -507,8 +507,8 @@ public sealed class SaveThatStoppedTests : IDisposable
 
     /// <summary>
     /// A page that is itself read-only (ruling 216), in every place: the sheet
-    /// says so and how to put it right in place of the row, an assistant's
-    /// words stay, and with the checkbox cleared Try Again goes in. MUST FAIL
+    /// says so and how to put it right in place of the row, an assistant says
+    /// the same ending "ask again", and with the checkbox cleared Try Again goes in. MUST FAIL
     /// with the cause not told.
     /// </summary>
     [Theory]
@@ -545,12 +545,103 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Equal(sentence, said.HowToPutItRight);
         Assert.Equal("Nothing was changed.\n\n" + sentence, said.AsQuestion.Message);
         Assert.Empty(said.AsQuestion.Rows);
-        Assert.Equal(said.Title + " Nothing was changed. Could not be saved: Unit 1, Day 2.", refusal.Message);
+        Assert.Equal(said.Title + " Nothing was changed. " + AskAgainWhenReadOnly("Unit 1, Day 2"), refusal.Message);
         Assert.Equal(said, SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
         Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
 
         await Change(workspace, change)();
         Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    /// <summary>
+    /// Every case of the contract, on a page really made read-only (rulings
+    /// 221.6 and 221.7), whole across to the window: the section's front page
+    /// is named as File Explorer shows it, a page the teacher named Front page
+    /// as itself, and an assistant is told to ask again, never to choose Try
+    /// Again. MUST FAIL with the front page told by its words, with the fact
+    /// left out of the JSON, or with one ending said in both places.
+    /// </summary>
+    [Fact]
+    public void APageIsNamedAsFileExplorerShowsItAndAnAssistantSaysWhatToDo()
+    {
+        JsonNode rule = Rule["aPageLockedOrReadOnly"]!;
+        JsonArray cases = rule["cases"]!.AsArray();
+        Assert.True(cases.Count >= 4, "the contract's cases are missing");
+        int frontPages = 0;
+        foreach (JsonNode? each in cases)
+        {
+            string path = each!["path"]!.ToString(), says = each["says"]!.ToString(), name = each["page"]?.ToString() ?? "";
+            if (says == "theFrontPage") frontPages++;
+            string page = Path.Combine(_folder, path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+            File.WriteAllText(page, "Body.");
+            File.SetAttributes(page, FileAttributes.ReadOnly);
+            SaveThatStopped said;
+            try
+            {
+                said = SaveThatStopped.For(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path), "refused"),
+                    new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked("Unit 3", false)), ClassNoun.Class, Code, _folder, new Says(null))!;
+            }
+            finally { File.SetAttributes(page, FileAttributes.Normal); }
+
+            string onTheSheet = says == "theFrontPage" ? rule["theFrontPage"]!["readOnly"]!["windows"]!.ToString()
+                : AssistWording.RollOverPageReadOnlyOnWindows(name);
+            string fromAnAssistant = "Unit 3 was not published. Nothing was changed. "
+                + rule["asAnAssistant"]![says]!["readOnly"]!["windows"]!.ToString().Replace("{page}", name);
+            Assert.Equal((onTheSheet, fromAnAssistant), (said.HowToPutItRight, said.AsSentences));
+            // What the window draws is what came through the JSON.
+            SaveThatStopped shown = Assert.IsType<SaveThatStopped>(SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
+            Assert.Equal(said, shown);
+            Assert.Equal((onTheSheet, fromAnAssistant), (shown.HowToPutItRight, shown.AsSentences));
+            Assert.Equal("Nothing was changed.\n\n" + onTheSheet, shown.AsQuestion.Message);
+        }
+        Assert.True(frontPages > 0, "no front page among the cases");
+    }
+
+    /// <summary>
+    /// The section's own index.md, really read-only, met by making room,
+    /// which follows the class the front page shows to its new name: from the menu and from the assistant's window,
+    /// the model and the teacher told alike; and with the checkbox cleared the
+    /// same request goes in.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.Menu)]
+    [InlineData(AssistSurface.LocalWindow)]
+    public async Task AReadOnlyFrontPageIsNamedAsItsFile(AssistSurface surface)
+    {
+        string index = Path.Combine(SectionFolder, "index.md");
+        File.WriteAllText(index, "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n![[Unit 1, Day 3]]\n");
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { Surface = surface, Patience = Brief, ProgramsOfATest = new Says(null) };
+        Func<Task> make = Change(workspace, "makeRoom");
+        var before = SectionSwapFixture.Snapshot(SectionFolder);
+
+        AssistRefusal refusal;
+        File.SetAttributes(index, File.GetAttributes(index) | FileAttributes.ReadOnly);
+        try { refusal = await Assert.ThrowsAsync<AssistRefusal>(make); }
+        finally { File.SetAttributes(index, File.GetAttributes(index) & ~FileAttributes.ReadOnly); }
+
+        SaveThatStopped said = Assert.IsType<SaveThatStopped>(refusal.SaveStopped);
+        JsonNode rule = Rule["aPageLockedOrReadOnly"]!;
+        Assert.Equal(rule["theFrontPage"]!["readOnly"]!["windows"]!.ToString(), said.HowToPutItRight);
+        string sentences = "Room was not made for classes. Nothing was changed. " + rule["asAnAssistant"]!["theFrontPage"]!["readOnly"]!["windows"]!;
+        Assert.Equal((sentences, sentences), (refusal.Message, said.AsSentences));
+        Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
+
+        await Change(workspace, "makeRoom")();
+        Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    /// <summary>
+    /// A change with no sheet of its own that Windows refuses for want of
+    /// permission says the contract's sentence (ruling 221.12), as every other
+    /// write does. MUST FAIL with "change one of them" back.
+    /// </summary>
+    [Fact]
+    public void NoPermissionSaysOneOfThisCoursesFiles()
+    {
+        string sentence = Rule["aFileWithNoPermission"]!["sentences"]!["windows"]!.ToString();
+        Assert.Equal(sentence, UndoActionStep.NoPermissionToChangeAFile);
+        Assert.Equal(sentence, AssistWorkspace.ReasonItStopped(new UnauthorizedAccessException("what Windows says")));
     }
 
     /// <summary>A file in use keeps the row, though the page is read-only too; so does access denied to one that is not. A full disk is said before Read-only.</summary>
@@ -562,6 +653,8 @@ public sealed class SaveThatStoppedTests : IDisposable
             new SaveThatStopped.Change.Duplicated(), ClassNoun.Class, Code, _folder, new Says(null))!;
         string page = Class("Unit 1, Day 2");
         Assert.Null(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).HowToPutItRight);
+        Assert.Equal("The page was not duplicated. Nothing was changed. Could not be saved: Unit 1, Day 2.",
+                     Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).AsSentences);
         File.SetAttributes(page, FileAttributes.ReadOnly);
         try
         {
@@ -632,6 +725,13 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
+
+    /// <summary>What an assistant says after "Nothing was changed." for a read-only page, from the contract (ruling 221.7).</summary>
+    internal static string AskAgainWhenReadOnly(string page) =>
+        Rule["aPageLockedOrReadOnly"]!["asAnAssistant"]!["aPage"]!["readOnly"]!["windows"]!.ToString().Replace("{page}", page);
+
+    /// <summary>The same for a full disk.</summary>
+    internal static string AskAgainWhenTheDiskIsFull => Rule["aFullDisk"]!["asAnAssistant"]!["windows"]!.ToString();
 
     private void PublishEveryClass()
     {

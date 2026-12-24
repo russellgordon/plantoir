@@ -1300,7 +1300,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             string answered = WindowsActionsOnTheMacFixture.Run("addCurriculumMentions", workspace);
 
             // Measured (review 1, LOW 4): a read-only page is said as a permission.
-            Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", answered);
+            Assert.Equal("Nothing was changed: " + ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["aFileWithNoPermission"]!["sentences"]!["windows"], answered);
             Assert.Equal(before, File.ReadAllBytes(page));
             // The door's refused step is begun and closed "failed": never applied, never offered.
             Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));

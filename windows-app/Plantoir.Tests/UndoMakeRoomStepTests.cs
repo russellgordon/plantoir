@@ -175,7 +175,7 @@ public sealed class UndoMakeRoomStepTests : IDisposable
 
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyInsertClasses(plan));
 
-            Assert.Equal("Room was not made for classes. Nothing was changed. Could not be saved: Unit 2, Day 1.", refused.Message);
+            Assert.Equal("Room was not made for classes. Nothing was changed. " + SaveThatStoppedTests.AskAgainWhenReadOnly("Unit 2, Day 1"), refused.Message);
             Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(section, ListFolder));
             Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
             Assert.False(workspace.TakeWhetherTheCallChangedAnything(workspace.TopOfTheUndoList));

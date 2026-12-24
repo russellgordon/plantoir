@@ -145,7 +145,7 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
 
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan));
 
-            Assert.Equal("The page was not duplicated. Nothing was changed. Could not be saved: Unit 2, Day 1.", refused.Message);
+            Assert.Equal("The page was not duplicated. Nothing was changed. " + SaveThatStoppedTests.AskAgainWhenReadOnly("Unit 2, Day 1"), refused.Message);
             Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(section, ListFolder));
             Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
             Assert.Empty(_history.Entries);
