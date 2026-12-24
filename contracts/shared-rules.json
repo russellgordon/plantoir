@@ -45502,10 +45502,11 @@
           "newVersionWasLive": "words.puttingBackMinute as well, from here only"
         },
         "outcomes": {
-          "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password]",
+          "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password] [cause:stillInUse]",
+          "causeStillInUse": "said with notPutBack, and only then, when the program of the stopped share would not end within patience, or what still runs could not be read: nothing was asked of Cloudflare, so notPutBackAdvice is neither printed nor shown",
           "putBack": "exit 0: as before, and seen to be",
           "nothingToPutBack": "exit 0: nothing had been sent, or nothing was left to do",
-          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow. On Windows, when what is in the way is a program of the run that Windows could not end, windowsWording.stillInUse says so instead"
+          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow. With cause:stillInUse the sheet leaves notPutBackAdvice out too, and on Windows windowsWording.stillInUse is said instead, as it is when the app itself saw a program of the run that would not end"
         },
         "otherPlanWork": {
           "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. Nothing is asked first (stopQuestions.planWork, ruling 209.13): the sheet says words.puttingBack with Cancel grey, and closes by itself.",
@@ -45570,7 +45571,7 @@
         ],
         "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes.",
         "windowsWording": {
-          "note": "Windows only (Russell, 2026-12-24, ruling 209.24I). When the run was stopped and a program of its own would not end, or Windows would not say that it had, nothing is put back beside it, and Cloudflare is not the cause. In the dialog stillInUse then takes the place of both words.notPutBackAdvice and words.notPutBackKeepsTrying, which it says itself. The share bar is as it was. The mac runs a share in its own website builder and never meets this.",
+          "note": "Windows only (Russell, 2026-12-24, ruling 209.24I). When the run was stopped and a program of its own would not end, or Windows would not say that it had, nothing is put back beside it, and Cloudflare is not the cause. A putting back that finds the same says outcomes.causeStillInUse, so Try Again never turns this into Cloudflare's advice. In the dialog stillInUse then takes the place of both words.notPutBackAdvice and words.notPutBackKeepsTrying, which it says itself. The share bar is as it was. The mac runs a share in its own website builder and never meets this.",
           "stillInUse": "Something on this PC is still using them. Restart the PC, then open Plantoir. It tries again by itself."
         },
         "laterTries": {
