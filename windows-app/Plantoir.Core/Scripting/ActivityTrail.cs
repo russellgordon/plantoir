@@ -1027,6 +1027,19 @@ public static class ActivityTrail
         /// </summary>
         UnitPlanOpenedInBrowser,
         /// <summary>
+        /// A section's Coverage tab appeared (#811, the mac's #793): counts and
+        /// states only (<see cref="Plantoir.Core.Models.CoverageTabTrail.LookedText"/>),
+        /// or that the map could not be shown.
+        /// </summary>
+        SectionCoverageLookedAt,
+        /// <summary>
+        /// Make the Map (Again) on a section's Coverage tab was pressed (#811, the
+        /// mac's #793): that it was, then, as a further line, how it came out
+        /// (<see cref="Plantoir.Core.Models.CoverageTabTrail"/>). Written by
+        /// <see cref="Plantoir.Core.Models.SectionCoverage"/>. Never anything on a page.
+        /// </summary>
+        AskedToMakeTheCoverageMapAgain,
+        /// <summary>
         /// A deploy BUILT the section's site first (#799, the mac's #768 and
         /// #748 part 2): the course and section and WHY, one of
         /// <c>buildFreshness.reuseTheLastBuild.reasons</c>, never a page, a
@@ -1314,6 +1327,8 @@ public static class ActivityTrail
         Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",
         Event.UnitPlanOpenedInBrowser => "opened a unit plan in the browser",
+        Event.SectionCoverageLookedAt => "looked at a section's curriculum coverage",
+        Event.AskedToMakeTheCoverageMapAgain => "asked to make a section's coverage map again",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",

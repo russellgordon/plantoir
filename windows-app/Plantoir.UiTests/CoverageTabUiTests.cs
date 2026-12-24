@@ -1,0 +1,260 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// A section's Coverage tab (#811, the mac's #793) through the real window, on a
+/// map SEEDED where a build would have written it: the bar, the lines and the
+/// map in the guarded view, that the website is out of the keyboard's reach
+/// under it, a click on a code, and the empty tab. The rules are
+/// <c>CoverageTabTests</c> and <c>SectionCoverageTests</c> in Plantoir.Tests.
+/// </summary>
+[Collection("drives the real app")]
+public class CoverageTabUiTests
+{
+    private const string Code = "MPM2D", BuildId = "20261112T190405Z-ab12cd34";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly UTF8Encoding Utf8 = new(false);
+
+    /// <summary>Section 1 of a course whose Curriculum folder holds one expectation.</summary>
+    private static void WithACurriculum(string courses)
+    {
+        string course = EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts", "Curriculum" });
+        Directory.CreateDirectory(Path.Combine(course, "Curriculum"));
+        File.WriteAllText(Path.Combine(course, "Curriculum", "A1.1.md"), "---\ntitle: A1.1\n---\nAn expectation.\n", Utf8);
+    }
+
+    /// <summary>Where the working folder's builds of section 1 go.</summary>
+    private static string SectionOutput(string workspace) => BuildOutputLocation.ForSection(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plantoir", "builds",
+                     FolderContainers.FolderIdentifier(workspace)), Code, 1);
+
+    /// <summary>An old map whose whole page is one link, to a code whose page has gone since.</summary>
+    private static void SeedAMap(string workspace)
+    {
+        string section = SectionOutput(workspace);
+        string folder = Path.Combine(section, CoverageTab.FolderName);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(section, CoverageTab.BuildIdName), BuildId, Utf8);
+        string page = $"map-{BuildId}.html";
+        File.WriteAllText(Path.Combine(folder, page),
+            "<!doctype html><title>Map</title><a style=\"position:fixed;top:0;left:0;right:0;bottom:0\" "
+            + $"href=\"plantoir-coverage:open/{BuildId}/0/A9.9\">A9.9</a>", Utf8);
+        File.WriteAllText(Path.Combine(folder, CoverageTab.RecordName), new JsonObject
+        {
+            ["version"] = 1, ["buildId"] = BuildId, ["page"] = page, ["startedNs"] = 1763000000000000000,
+            ["maps"] = new JsonArray(new JsonObject
+            {
+                ["title"] = "Curriculum Coverage", ["folder"] = "Curriculum", ["expectations"] = 2, ["notYetAddressed"] = 1,
+                ["pages"] = new JsonObject { ["A9.9"] = "Curriculum/A9.9.md" },
+            }),
+        }.ToJsonString(), Utf8);
+    }
+
+    private static bool Showing(DrivenApp app, string id)
+    {
+        try { return app.FindOrNull(id, TimeSpan.FromMilliseconds(200)) is { } found && !found.IsOffscreen; }
+        catch { return false; }
+    }
+
+    private static void WaitToShow(DrivenApp app, string id) =>
+        Assert.True(Retry.WhileFalse(() => Showing(app, id), Patience).Result, $"{id} never showed");
+
+    private static string TrailOf(DrivenApp app)
+    {
+        string path = Path.Combine(app.StateDirectory, "Logs", "activity.txt");
+        return File.Exists(path) ? File.ReadAllText(path) : "";
+    }
+
+    private static List<string> FocusedAndAbove(DrivenApp app)
+    {
+        var ids = new List<string>();
+        try
+        {
+            var walker = app.Window.Automation.TreeWalkerFactory.GetControlViewWalker();
+            for (var at = app.Window.Automation.FocusedElement(); at is not null && ids.Count < 40; at = walker.GetParent(at))
+                ids.Add(at.Properties.AutomationId.ValueOrDefault ?? "");
+        }
+        catch { }
+        return ids;
+    }
+
+    [UiFact]
+    public void TheMapShowsUnderItsLines_AndTheWebsiteIsOutOfReach()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        Assert.False(Showing(app, "sectionTabProblems"), "Problems is in the bar with nothing to list");
+        Assert.Equal(CoverageTabWording.Sentence("tabCoverage"), app.Find("sectionTabCoverage", "the Coverage tab").Name);
+
+        // From the keyboard; the choice follows the focus or waits for Space, as the Problems tab's test measured.
+        app.Find("sectionTabWebsite", "the Website tab").Focus();
+        Keyboard.Type(VirtualKeyShort.RIGHT);
+        Wait.UntilInputIsProcessed();
+        if (!Retry.WhileFalse(() => Showing(app, "coverageLine-asOf"), TimeSpan.FromSeconds(3)).Result) Keyboard.Type(VirtualKeyShort.SPACE);
+        WaitToShow(app, "coverageLine-asOf");
+        Assert.StartsWith("Made when this section was last built, ", app.Find("coverageLine-asOf", "the map's date").Name);
+        // Made in 2025, and the course's pages are new: a caution, said as one.
+        WaitToShow(app, "coverageCaution");
+        Assert.Equal(CoverageTabWording.Sentence("cautionLabel") + ": " + CoverageTabWording.Sentence("changedSince"),
+                     app.Find("coverageCaution", "the caution").Name);
+        string Loaded() => app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300))?.Properties.ItemStatus.ValueOrDefault ?? "";
+        Assert.True(Retry.WhileFalse(() => Loaded().StartsWith("loaded ", StringComparison.Ordinal), Patience).Result, "the map never loaded: " + Loaded());
+        Assert.Contains($"map-{BuildId}.html", Loaded());
+        Assert.Contains("looked at the Coverage tab: 1 map, 2 expectations, 1 not yet addressed", TrailOf(app));
+
+        Assert.False(Showing(app, "previewWebView"));
+        for (int press = 0; press < 25; press++)
+        {
+            Keyboard.Type(VirtualKeyShort.TAB);
+            Wait.UntilInputIsProcessed();
+            Assert.DoesNotContain("previewWebView", FocusedAndAbove(app));
+        }
+
+        app.ClickMiddleOf(app.Find("coverageWebView", "the map"));
+        Assert.True(Retry.WhileFalse(() => TrailOf(app).Contains("did not open A9.9 from the Coverage tab: ", StringComparison.Ordinal), Patience).Result,
+                    "the click was never told");
+        // On a PC without Obsidian the tab says so in a line of its own instead.
+        if (!Showing(app, "coverageLine-noObsidian"))
+        {
+            WaitToShow(app, "coverageClickLine");
+            Assert.Equal(CoverageTabWording.Sentence("pageGone", code: "A9.9"), app.Find("coverageClickLine", "why nothing opened").Name);
+        }
+
+        app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "coverageLine-asOf"), Patience).Result, "the map's lines stay over Website");
+    }
+
+    /// <summary>
+    /// #838, on a laid-out window: the bar, the map's lines and its button stay
+    /// inside the window with the map under them, at its smallest size and when
+    /// it is wide and short.
+    /// </summary>
+    [UiFact]
+    public void TheBarAndTheMapsLinesStayInTheWindowAtEverySize()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+        WaitToShow(app, "coverageWebView");
+
+        // Asked for less than the window's minimum (900 by 600 epx, #542), so it is given that.
+        foreach (var (width, height) in new[] { (400, 400), (1500, 400) })
+        {
+            app.Window.Patterns.Transform.Pattern.Resize(width, height);
+            WindowMinimumUiTests.Settle(app.Window);
+            var window = app.Window.BoundingRectangle;
+            System.Drawing.Rectangle Inside(string id)
+            {
+                WaitToShow(app, id);
+                var box = app.Find(id, id).BoundingRectangle;
+                Assert.True(box.Width > 0 && box.Height > 0, $"{id} has no size in {window}");
+                Assert.True(box.Left >= window.Left - 1 && box.Top >= window.Top - 1 && box.Right <= window.Right + 1 && box.Bottom <= window.Bottom + 1,
+                            $"{id} is outside the window: {box} in {window}");
+                return box;
+            }
+            int barEnds = Math.Max(Inside("sectionTabWebsite").Bottom, Inside("sectionTabCoverage").Bottom);
+            var date = Inside("coverageLine-asOf");
+            var button = Inside("coverageMakeAgainButton");
+            var map = Inside("coverageWebView");
+            Assert.True(barEnds <= Math.Min(date.Top, button.Top) + 1, $"the bar ends at {barEnds}, over the map's lines at {date} and {button}");
+            Assert.True(Math.Max(date.Bottom, button.Bottom) <= map.Top + 1, $"the map at {map} covers its lines at {date} and {button}");
+        }
+    }
+
+    [UiFact]
+    public void ACourseWithACurriculumAndNoMapShowsTheEmptyTab()
+    {
+        using var app = new DrivenApp(WithACurriculum);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageInsteadTitle");
+        Assert.Equal(CoverageTabWording.Sentence("emptyTitle"), app.Find("coverageInsteadTitle", "the empty tab's title").Name);
+        Assert.Equal(CoverageTabWording.Sentence("emptyDescription"), app.Find("coverageInsteadDescription", "the empty tab's words").Name);
+        Assert.Equal(CoverageTabWording.Sentence("makeTheMap"), app.Find("coverageMakeAgainButton", "Make the Map").Name);
+        Assert.False(Showing(app, "coverageWebView"));
+        Assert.Contains("looked at the Coverage tab: no map made yet", TrailOf(app));
+    }
+
+    private static void PressMakeAgain(DrivenApp app)
+    {
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300)) is { IsEnabled: true }, Patience).Result,
+                    "Make the Map Again is greyed");
+        app.Find("coverageMakeAgainButton", "Make the Map Again").AsButton().Invoke();
+    }
+
+    private static bool IsAlive(int processId)
+    {
+        try { using var process = System.Diagnostics.Process.GetProcessById(processId); return !process.HasExited; }
+        catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>
+    /// Make the Map Again, with a stand-in for the launcher: a start that
+    /// cannot go ahead is said in the tab and in no dialog; the next press runs
+    /// one build, whose map takes the old one's place with the teacher still on
+    /// the tab; and leaving the section ends that build.
+    /// </summary>
+    [UiFact]
+    public void MakeTheMapAgainRunsOneBuildInTheBackground_AndLeavingEndsIt()
+    {
+        const string NewId = "20261113T080000Z-ef56ab78";
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+
+        string launcher = Path.Combine(app.WorkspacePath, "preview.ps1");
+        File.Move(launcher, launcher + ".aside");
+        PressMakeAgain(app);
+        WaitToShow(app, "coverageLine-refusedReason");
+        Assert.Equal(CoverageTabWording.Sentence("refusedReason", reason: ScriptRunner.FolderIsMissingAPiece),
+                     app.Find("coverageLine-refusedReason", "why it could not").Name);
+        Assert.Null(app.OpenDialog());
+
+        // The new map is ready beside the old one; the stand-in puts its record in place, says so, and goes on running.
+        string section = SectionOutput(app.WorkspacePath), coverage = Path.Combine(section, CoverageTab.FolderName);
+        string scratch = app.Scratch("coverage-stand-in");
+        Directory.CreateDirectory(scratch);
+        string record = Path.Combine(coverage, CoverageTab.RecordName), next = Path.Combine(scratch, "about.json");
+        string runs = Path.Combine(scratch, "runs.txt");
+        File.WriteAllText(next, File.ReadAllText(record).Replace(BuildId, NewId), Utf8);
+        File.Copy(Path.Combine(coverage, $"map-{BuildId}.html"), Path.Combine(coverage, $"map-{NewId}.html"));
+        string Quoted(string path) => "'" + path.Replace("'", "''") + "'";
+        File.WriteAllText(launcher, string.Join("\r\n",
+            "if ($args -contains '--stop') { exit 0 }",
+            $"Add-Content -LiteralPath {Quoted(runs)} -Value $PID",
+            $"[IO.File]::WriteAllText({Quoted(Path.Combine(section, CoverageTab.BuildIdName))}, '{NewId}')",
+            $"Copy-Item -LiteralPath {Quoted(next)} -Destination {Quoted(record)} -Force",
+            $"Write-Host 'PLANTOIR_PROBLEMS: {{\"course\": \"{Code}\", \"section\": 1, \"buildId\": \"{NewId}\", \"rows\": 0}}'",
+            "Start-Sleep -Seconds 600"), Utf8);
+
+        PressMakeAgain(app);
+        Assert.True(Retry.WhileFalse(() => TrailOf(app).Contains(CoverageTabTrail.ByKey["madeAgain"], StringComparison.Ordinal), TimeSpan.FromSeconds(60)).Result,
+                    "the map was not made again: " + TrailOf(app));
+        Assert.True(Showing(app, "coverageLine-asOf"), "the teacher was taken off the Coverage tab");
+        Assert.False(Showing(app, "coverageLine-refusedReason"));
+        Assert.Null(app.OpenDialog());
+        Assert.False(app.Find("coverageMakeAgainButton", "Make the Map Again").IsEnabled, "a second build could be asked for while the first runs");
+        Assert.True(Retry.WhileFalse(() => (app.Find("coverageMakeAgainButton", "Make the Map Again").Properties.ItemStatus.ValueOrDefault ?? "")
+                        .Contains($"map-{NewId}.html", StringComparison.Ordinal), Patience).Result, "the new map never took the old one's place");
+        int build = int.Parse(Assert.Single(File.ReadAllLines(runs)));
+        Assert.True(IsAlive(build), "the stand-in ended by itself");
+
+        app.SelectCourse(Code);
+        Assert.True(Retry.WhileFalse(() => !IsAlive(build), TimeSpan.FromSeconds(60)).Result, "the build runs on after its section was left");
+        Assert.Single(File.ReadAllLines(runs));
+    }
+}

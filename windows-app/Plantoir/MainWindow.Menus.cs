@@ -573,6 +573,7 @@ public sealed partial class MainWindow
             PreviewButtonEnabled = detail?.PreviewButtonIsEnabled == true,
             DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,
             PreviewIsShowing = detail?.HasPreview == true,
+            PreviewTakesCommands = detail?.PreviewTakesCommands != false,
             PreviewIsRunning = detail?.PreviewIsRunning == true,
             // #489: whether the menu (any window's) or the assistant is
             // changing the section.
