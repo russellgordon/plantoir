@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""
+verify-deploy.sh's Stop Sharing leg (#1087), the REAL functions cut from it by
+their markers, against a stand-in launcher and a stand-in Cloudflare. Nothing
+is sent anywhere.
+
+A stop that cannot see every address closed says "unconfirmed", keeps the
+year's marker and is finished by Try Again. The leg used to call every such
+stop a failure and, two lines on, to pass "said stopped only once the address
+had stopped answering" though stopped was never said (2026-12-24).
+
+    python3 scripts/test_verify_deploy_stop.py
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+REPOSITORY = Path(__file__).resolve().parent.parent
+
+MAIN = "https://plans.example/"
+COPY = "https://copy.plans.example/"
+
+HARNESS = r'''
+set -u
+WORK="$1"; PLANS_MARKER="$WORK/marker.json"; PLANS_URL="@MAIN@"; PLANS_NAME=plans
+MEASURED=()
+ok() { echo "OK $1"; }
+no() { echo "NO $1"; }
+sleep() { command sleep 0.05; }
+plans_api() { printf '{"result": [{"url": "https://copy.plans.example"}]}'; }
+# What each address answers now is a file the stand-in launcher writes.
+plan_status() { case "$1" in "$PLANS_URL") cat "$WORK/main" ;; *) cat "$WORK/copy" ;; esac; }
+plans_share() {  # one line of $WORK/stops per press: exit, word, main, copy, stillOpen
+  local press code word main copy open
+  press=$(cat "$WORK/press"); echo $((press+1)) >"$WORK/press"
+  read -r code word main copy open <<<"$(sed -n "${press}p" "$WORK/stops")"
+  printf '%s' "$main" >"$WORK/main"; printf '%s' "$copy" >"$WORK/copy"
+  command sleep 0.4
+  echo "PLANTOIR_PLAN_STOPPED: ICS3U 2099 $PLANS_URL $word" >"$1"
+  if [ "$code" = 0 ]; then rm "$PLANS_MARKER"
+  elif [ "$open" = none ]; then echo '{"state": "stopping"}' >"$PLANS_MARKER"
+  else echo "{\"state\": \"stopping\", \"stillOpen\": [\"$open\"]}" >"$PLANS_MARKER"; fi
+  return "$code"
+}
+'''.replace("@MAIN@", MAIN)
+
+
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
+class StopLegTests(unittest.TestCase):
+
+    def run_leg(self, *stops, copy_before="200"):
+        source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        found = re.search(r"^# BEGIN plans_stop_leg$.*?^# END plans_stop_leg$", source, re.S | re.M)
+        self.assertIsNotNone(found, "the leg's markers moved")
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            (work / "stops").write_text("\n".join(stops) + "\n")
+            (work / "press").write_text("1")
+            (work / "main").write_text("200")
+            (work / "copy").write_text(copy_before)
+            (work / "marker.json").write_text(json.dumps({"state": "shared"}))
+            script = HARNESS + found.group(0) + '\nplans_stop_leg\nprintf "MEASURED %s\\n" "${MEASURED[@]}"\n'
+            done = subprocess.run(["bash", "-c", script, "leg", folder], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.stderr, "")
+            return done.stdout
+
+    def test_a_stop_that_closes_at_once_passes(self):
+        text = self.run_leg("0 deleted 522 404 none")
+        self.assertNotIn("NO ", text)
+        self.assertIn("OK Stop Sharing removed the year's marker", text)
+        self.assertIn("Try Agains needed: 0", text)
+
+    def test_an_unconfirmed_stop_that_was_true_passes_once_try_again_confirms_it(self):
+        text = self.run_leg(f"1 unconfirmed 522 200 {COPY}", "0 alreadyGone 522 522 none")
+        self.assertNotIn("NO ", text)
+        self.assertIn(f"they were: {COPY}", text)
+        self.assertNotIn("OK Stop Sharing said stopped", text, "it never said stopped")
+        self.assertIn("Try Agains needed: 1", text)
+        self.assertRegex(text, rf"MEASURED Stop Sharing, .*{re.escape(COPY)} last answered with the plans")
+
+    def test_still_opens_is_wrong_when_the_check_saw_the_address_closed(self):
+        text = self.run_leg(f"1 unconfirmed 522 522 {COPY}", copy_before="522")
+        self.assertIn(f"NO Stop Sharing said {COPY} still opens", text)
+
+    def test_could_not_check_is_a_failure_here(self):
+        self.assertIn("NO Stop Sharing could not check", self.run_leg("1 unconfirmed 522 522 none"))
+
+    def test_plans_that_never_close_fail(self):
+        still = f"1 unconfirmed 522 200 {COPY}"
+        self.assertIn("NO the plans were still open after Stop Sharing and 3 Try Agains",
+                      self.run_leg(still, still, still, still))
+
+    def test_a_refused_stop_fails(self):
+        self.assertIn("NO Stop Sharing failed", self.run_leg("1 failed 200 200 none"))
+
+    def test_stopped_while_a_copy_still_opens_fails(self):
+        text = self.run_leg("0 deleted 522 200 none")
+        self.assertIn(f"NO Stop Sharing said stopped while an address still answered with the plans: {COPY} (200)", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
