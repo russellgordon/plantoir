@@ -33,7 +33,7 @@ public static class FactsQuestionDialog
         var dialog = new ContentDialog
         {
             Title = question.Title,
-            Content = Body(question, identifier),
+            Content = Body(question, identifier, reportsAProblem: false),
             PrimaryButtonText = question.Action,
             CloseButtonText = question.Cancel,
         };
@@ -46,12 +46,17 @@ public static class FactsQuestionDialog
         return dialog;
     }
 
-    /// <summary>What is under the title: the one sentence, then the facts. For a dialog that shows the question as one of its steps.</summary>
-    internal static StackPanel Body(FactsQuestion question, string identifier)
+    /// <summary>
+    /// What is under the title: the one sentence, then the facts. For a dialog
+    /// that shows the question as one of its steps. A question has Plantoir's
+    /// icon beside its sentence; a message that reports a problem has no
+    /// picture at all (ruling 219.4), so every caller says which it is.
+    /// </summary>
+    internal static StackPanel Body(FactsQuestion question, string identifier, bool reportsAProblem)
     {
         var content = new StackPanel { Spacing = 18 };
         // No sentence: no line for it, and so no gap (#1163, a course that comes back beside the others).
-        if (question.Message.Length > 0) content.Children.Add(TheSentence(question.Message, identifier));
+        if (question.Message.Length > 0) content.Children.Add(reportsAProblem ? Words(question.Message, identifier) : BesideThePicture(question.Message, identifier));
         if (question.Rows.Count > 0) content.Children.Add(TheFacts(question.Rows, identifier));
         return content;
     }
@@ -60,7 +65,7 @@ public static class FactsQuestionDialog
     private const double Width = 560;
     private const double PictureSide = 40;
 
-    private static Grid TheSentence(string message, string identifier)
+    private static Grid BesideThePicture(string message, string identifier)
     {
         var line = new Grid { ColumnSpacing = 14 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -77,16 +82,18 @@ public static class FactsQuestionDialog
         AutomationProperties.SetAccessibilityView(picture, AccessibilityView.Raw);
         line.Children.Add(picture);
 
-        var sentence = new TextBlock
-        {
-            Text = message,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetAutomationId(sentence, identifier + "Message");
+        TextBlock sentence = Words(message, identifier);
+        sentence.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(sentence, 1);
         line.Children.Add(sentence);
         return line;
+    }
+
+    private static TextBlock Words(string message, string identifier)
+    {
+        var sentence = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(sentence, identifier + "Message");
+        return sentence;
     }
 
     /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own.</summary>
