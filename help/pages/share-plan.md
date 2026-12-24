@@ -98,7 +98,7 @@ The share bar says how the plans are shared: with a username and password, or op
 1. Press {{control:sharePlanChangePassword}} and type the new username and password when asked. Plantoir saves them.
 2. Answer the question that follows:
    {{say:shared-rules#unitPlanning.share.words.newPasswordSavedTitle}}
-3. Press {{control:sharePlanShareAgain}} to send the plans with the new password now. You see the two tables first, as before every share. Or press Not Now to leave it for later.
+3. Press {{control:sharePlanShareAgain}} to send the plans with the new password now. You see the two tables first, as before every share. Or press {{control:sharePlanNotNow}} to leave it for later.
 
 Until the plans are shared again, the share bar says:
 

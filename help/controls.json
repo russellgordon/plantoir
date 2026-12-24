@@ -2795,6 +2795,27 @@
    },
    "windows": null
   },
+  "sharePlanNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "say": "shared-rules#unitPlanning.share.words.later"
+   },
+   "windows": null
+  },
+  "settingNotChangedPutItBack": {
+   "label": "Put It Back",
+   "mac": {
+    "wording": "ReferenceWording.putItBackButton"
+   },
+   "windows": null
+  },
+  "settingNotChangedNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "wording": "ReferenceWording.notNowButton"
+   },
+   "windows": null
+  },
   "specialFoldersDone": {
    "label": "Done",
    "mac": {

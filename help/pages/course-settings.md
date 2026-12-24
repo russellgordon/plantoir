@@ -139,6 +139,6 @@ Renaming a folder and renaming the unit word each happen when you press the butt
 - **A deploy went out without a change you made.** A deploy uses the settings as they are when it starts. Deploy the section again.
 - **You changed a setting while the course was being deployed.** That deploy uses the settings from before the change:
   {{say:shared-rules#specialNames.settingsSavedWhilePublishing.message}}
-- **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose Put It Back to return to what the alert names. Not Now leaves it, and Plantoir settles it the next time it opens.
+- **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose {{control:settingNotChangedPutItBack}} to return to what the alert names. {{control:settingNotChangedNotNow}} leaves it, and Plantoir settles it the next time it opens.
 - **A heading in the {{control:myProgressHeadings}} list is marked.** The heading is already in the list, and a sentence under the list says so. The list is saved as it was before you typed. Type a different heading, or press Escape.
 - **A folder you removed here, and made again in Obsidian, is not on the site.** Anything removed in these settings stays off the site until you add it back here. Other new folders and files made in Obsidian are added to the site at the next preview.

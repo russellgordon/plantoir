@@ -299,9 +299,9 @@
   },
   "publish-pages-3": {
    "page": "publish-pages",
-   "shows": "The Section menu with Undo Last Change",
+   "shows": "The Edit menu open, with Undo naming the change just made",
    "labels": [
-    "Undo Last Change"
+    "Undo Publish Pages"
    ],
    "expectText": [],
    "awaiting_capture": true,
@@ -531,7 +531,7 @@
   },
   "make-room-2": {
    "page": "make-room",
-   "shows": "The plan for making room, with its sentence about Undo Last Change",
+   "shows": "The plan for making room, with its sentence about Undo",
    "labels": [
     "Make Room"
    ],
