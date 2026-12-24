@@ -2552,10 +2552,22 @@ Cloudflare will not list them it deletes nothing and says it failed.
 200 seen before it standing, so every Stop Sharing could end in "the address
 still opens". When stopping, a copy whose server refuses the secure handshake
 (the TLS alert `handshake_failure`: the project's certificate is gone) is
-therefore closed, while Cloudflare's API answers and once the project is 150 s
-old, because a new project's copies refuse in the same way before they open.
-That the missing answer is this alert is inferred; the check's watch files
-(`plans-stop*-watch.txt`) record curl's own code (35 a handshake, 6 no name).
+therefore closed, but only while Cloudflare's API answers 404 about the project
+(its record still there is not enough) and once the project is 150 s old,
+because a new project's copies refuse in the same way before they open. Stop
+Sharing writes when the project was made in the marker (`createdOn`) before the
+delete, for its Try Again and the app's own look; when Cloudflare gives no date
+that can be read it writes the moment the stop began, so an unknown age is
+never old enough.
+
+Seen in a second run the same day: `share_plan.py`, which accepts only that
+alert, accepted the copy. The check's watch files (`plans-stop*-watch.txt`)
+record curl's own code: 6 is no such name, and 35 is any secure connection that
+failed (a reset and a cut connection too), so 35 alone does not prove a refused
+handshake. In that run the main address gave the plans again at 18 s and 33 s,
+one look each, so `verify-deploy.sh` goes on watching every address for 60 s
+after "stopped" (`plans-stop*-after-watch.txt`) and fails if one answers with
+the plans.
 
 **Not measured** (it needs a real account and Russell's leave; ten runs or more
 of each, the main address and the copy's own asked twice a second for three

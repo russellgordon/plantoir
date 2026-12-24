@@ -149,6 +149,8 @@ class FakeCloudflare:
                 canonical = {"id": deployment["id"], "uses_functions": deployment["worker"]}
         return {"name": name, "subdomain": project["subdomain"],
                 "deployment_configs": json.loads(json.dumps(project["deployment_configs"])),
+                # Long settled; NewProjectTests gives its own.
+                "created_on": "2020-01-01T00:00:00.123456Z",
                 "canonical_deployment": canonical}
 
     def deploy(self, public, name, token, account, commit_message=""):
@@ -917,6 +919,67 @@ class NewProjectTests(ShareTestCase):
         self.assertEqual(status, 0, text)
         self.assertGreaterEqual(self.age(), 150)
 
+    def refuse_the_copy(self):
+        real = share_plan.fetch_address
+
+        def refusing(url, credential=None):
+            if url == self.copy:
+                return None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}
+            return real(url, credential)
+
+        share_plan.fetch_address = refusing
+
+    def test_an_age_that_cannot_be_read_is_not_old_enough(self):
+        dated = share_plan.cloudflare_api
+        for given in ("no record", None, "", "last week", "2026-12-01T12:00:00+05:00"):
+            with self.subTest(given=given):
+                self.setUp()
+                dated = share_plan.cloudflare_api
+
+                def undated(method, path, token, payload=None, timeout=None):
+                    answer = dated(method, path, token, payload, timeout)
+                    if isinstance(answer, dict) and "created_on" in answer:
+                        if given == "no record":
+                            raise RuntimeError("Cloudflare API error 500: internal")
+                        answer["created_on"] = given
+                    return answer
+
+                share_plan.cloudflare_api = undated
+                self.refuse_the_copy()
+                began = self.clock.seconds
+                status, text = self.run_share("--stop")
+                self.assertEqual(status, 0, text)
+                self.assertGreaterEqual(self.clock.seconds - began, 150)
+
+    def test_try_again_knows_the_projects_age_though_its_record_is_gone(self):
+        self.after = 200
+        self.silent_until_age = 0
+        refuse_from = self.clock.seconds + 90
+        real = share_plan.fetch_address
+
+        def open_then_refusing(url, credential=None):
+            if url == self.copy and self.clock.seconds >= refuse_from:
+                return None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}
+            return real(url, credential)
+
+        # The copy opens to the end, so the stop gives up on a young project.
+        self.project_age = -20
+        share_plan.fetch_address = open_then_refusing
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.marker()["createdOn"], "2026-12-01T12:00:00Z")
+        self.assertLess(self.age(), 85)
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 0, text)
+        self.assertGreaterEqual(self.age(), 150)
+        self.assertLess(self.age(), 160, "the age is the project's, not the Try Again's")
+
+    def test_an_open_share_keeps_a_copy_that_refuses_the_handshake_on_its_list(self):
+        # The project is still there, so its certificate has not gone.
+        self.refuse_the_copy()
+        self.assertEqual(self.run_share()[0], 0)
+        self.assertEqual(self.marker()["notSeenClosed"], [self.copy])
+
     def test_a_copy_still_silent_then_is_not_called_closed(self):
         self.silent_until_age = 10_000
         self.give_credential()
@@ -963,9 +1026,7 @@ class TheListStaysShortTests(ShareTestCase):
 
     def test_the_network_is_asked_about_once_a_turn(self):
         asked = []
-        original = share_plan.network_is_up
-        share_plan.network_is_up = lambda *arguments: asked.append(1) or True
-        self.addCleanup(setattr, share_plan, "network_is_up", original)
+        share_plan.cloudflare_api = lambda *arguments, **keywords: asked.append(1) or {}
         share_plan.fetch_address = lambda url, credential=None: (None, {share_plan.GONE_KEY: "nameNotFound"})
         watched = []
         for number in range(9):
@@ -1001,7 +1062,9 @@ class WhatAnAnswerMeansTests(ShareTestCase):
         no_name = socket.gaierror(socket.EAI_NONAME, "no such name")
         refused = ssl.SSLError(1, "handshake failure")
         refused.reason = "SSLV3_ALERT_HANDSHAKE_FAILURE"
-        errors = {"handshakeRefused": refused, "handshakeRefusedOffline": refused, "nameNotFound": no_name, "nameNotFoundOffline": no_name, "noAnswer": TimeoutError("timed out")}
+        errors = {"handshakeRefused": refused, "handshakeRefusedOffline": refused,
+                  "handshakeRefusedStillListed": refused, "handshakeRefusedTooYoung": refused,
+                  "nameNotFound": no_name, "nameNotFoundOffline": no_name, "noAnswer": TimeoutError("timed out")}
         kinds = {
             "mainWithAPassword": (share_plan.PASSWORD_CLOSED_MAIN, share_plan.PASSWORD_OPEN),
             "copyWithAPassword": (share_plan.PASSWORD_CLOSED_COPY, share_plan.PASSWORD_OPEN),
@@ -1014,8 +1077,11 @@ class WhatAnAnswerMeansTests(ShareTestCase):
                     word = case["answer"]
                     self.the_network_gives(errors[word] if word in errors else int(word))
                     share_plan.cloudflare_api = self.offline if word.endswith("Offline") else self.cloudflare.api
+                    if word.endswith("StillListed"):
+                        share_plan.cloudflare_api = lambda *arguments, **keywords: {"name": "gone-project"}
                     item = share_plan.Watched("https://c.x.pages.dev/", closed, opened)
-                    item.look(share_plan.Turn(TOKEN, ACCOUNT, "gone-project"), 0)
+                    item.look(share_plan.Turn(TOKEN, ACCOUNT, "gone-project"), 0,
+                              settled_after=150 if word.endswith("TooYoung") else 0)
                     found = "closed" if item.agreeing else "open" if item.seen_open else "unknown"
                     self.assertEqual(found, case[kind])
 
@@ -1238,7 +1304,7 @@ class MarkerTests(ShareTestCase):
         marker = self.marker()
         expected = []
         for key in share_plan.share_words()["markerFile"]["keys"]:
-            if key not in ("newPasswordWaiting", "stillOpen", "notSeenClosed", "provedProtected"):
+            if key not in ("newPasswordWaiting", "stillOpen", "notSeenClosed", "provedProtected", "createdOn"):
                 expected.append(key)
         self.assertEqual(sorted(marker), sorted(expected))
         self.assertNotIn("account_id", marker)
@@ -2401,11 +2467,29 @@ class VerifiedStopTests(ShareTestCase):
         "noAnswer": (None, {}), "nameNotFound": (None, {share_plan.GONE_KEY: "nameNotFound"}),
         "nameNotFoundOffline": (None, {share_plan.GONE_KEY: "nameNotFound"}),
         "handshakeRefused": (None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}),
+        "handshakeRefusedStillListed": (None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}),
     }
 
+    def after_the_delete_cloudflare(self, gives):
+        """What Cloudflare's API answers about the project once Stop Sharing
+        has asked for its delete: `gives` returns it, or raises."""
+        real = self.cloudflare.api
+        deletes = []
+
+        def api(method, path, token, payload=None, timeout=None):
+            is_the_project = len(path.split("/")) == 6
+            if method == "GET" and is_the_project and deletes:
+                return gives()
+            if method == "DELETE" and is_the_project:
+                deletes.append(path)
+            return real(method, path, token, payload, timeout)
+
+        share_plan.cloudflare_api = api
+
     def test_every_stop_case(self):
-        network_is_up = share_plan.network_is_up
-        self.addCleanup(setattr, share_plan, "network_is_up", network_is_up)
+        def no_network():
+            raise urllib.error.URLError("offline")
+
         for case in share_plan.share_words()["stopCases"]["cases"]:
             with self.subTest(case=case["name"]):
                 self.setUp()
@@ -2419,9 +2503,9 @@ class VerifiedStopTests(ShareTestCase):
                 copy_answers = list(case.get("copy", ["530"]))
                 fetches = []
                 if "nameNotFoundOffline" in answers:
-                    share_plan.network_is_up = lambda *arguments: False
-                else:
-                    share_plan.network_is_up = network_is_up
+                    self.after_the_delete_cloudflare(no_network)
+                if "handshakeRefusedStillListed" in copy_answers:
+                    self.after_the_delete_cloudflare(lambda: {"name": name})
                 cloudflare = self.cloudflare
 
                 def answering(url, credential=None):

@@ -1976,9 +1976,10 @@ plan in the browser" among them) and #709's three.
 On 2026-12-23 (#1087's fix round) `interruptionCases` is 11, `barCases` 16,
 `stopCases` 16, and `unitPlanning.share.watchedAddresses.cases` (11, run by
 `scripts/test_share_plan.py`) and its `mainAddress.cases` (5) are two more AUTHORED lists; `failureExplanations`
-has one more case (#723).
+has one more case (#723). Since 2026-12-24 (a copy that refuses the secure
+handshake) `stopCases` is 18 and `watchedAddresses.cases` 15.
 Ruling 187 (the same day) adds two AUTHORED lists, `unitPlanning.share.lookAgain.cases`
-(20) and `courseRowMark.cases` (7), run by `PlanAddressLookTests` and `PlanSharingTests`;
+(26 since 2026-12-24) and `courseRowMark.cases` (7), run by `PlanAddressLookTests` and `PlanSharingTests`;
 `watchedAddresses.cases` is now run by `PlanAddressLookTests` too.
 For #992 `barCases` is 19 (each may carry `before`), `interruptionCases` stays
 11 with `then` in every case, and `deployArguments.planPutBackCases` (3) and
