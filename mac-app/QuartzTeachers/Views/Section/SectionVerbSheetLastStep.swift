@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The plan of a re-date, of Make Room (#1151) and the last step of
-/// Roll Over… as rows (#1118, #957), and the sheet when a rollover could not be done (#958).
+/// Roll Over… as rows (#1118, #957), and what the sheet does when a change
+/// could not be made (#958, #1068).
 extension SectionVerbSheetModel {
 
     // MARK: - Computed properties
@@ -33,8 +34,7 @@ extension SectionVerbSheetModel {
         planTable = outcome.planTable
         reDateTable = outcome.reDateTable
         otherChanges = outcome.otherChanges
-        rollOverStoppedAt = nil
-        saveStopped = nil
+        letGoOfTheStop()
         // A new plan opens with its already-right pages folded (#622).
         showsAlreadyRight = false
         stage = .planned
@@ -68,16 +68,34 @@ extension SectionVerbSheetModel {
         stage = .choosing
     }
 
-    /// What the write said.
+    /// What the write said. When it was stopped with nothing changed, the
+    /// sheet goes back to what the teacher last read, the plan or the choice,
+    /// and the alert over it says so (ruling 219.1); the plan is also what
+    /// Try Again compares the next one with (`hasShown`).
     func show(finished outcome: AssistToolOutcome) {
-        // On the sheet that offers Try Again, the plan is kept to compare
-        // the next one with (`hasShown`).
-        rollOverStoppedAt = kind == .rollOver ? outcome.rollOverStoppedAt : nil
-        saveStopped = rollOverStoppedAt == nil ? outcome.saveStopped : nil
-        if rollOverStoppedAt == nil && saveStopped == nil {
-            body = outcome.summary
+        letGoOfTheStop()
+        if kind == .rollOver, let stop = outcome.rollOverStoppedAt {
+            rollOverStoppedAt = stop
+            stoppedChange = StoppedChange(rollOver: stop, course: courseName, section: sectionNumber, noun: noun)
+            stage = stageLastRead
+            return
         }
+        if let stopped = outcome.saveStopped {
+            saveStopped = stopped
+            stoppedChange = StoppedChange(stopped)
+            stage = stageLastRead
+            return
+        }
+        body = outcome.summary
         stage = .finished
+    }
+
+    /// Nothing is stopped: a change is tried again, or something else is
+    /// shown.
+    func letGoOfTheStop() {
+        rollOverStoppedAt = nil
+        saveStopped = nil
+        stoppedChange = nil
     }
 }
 
@@ -149,31 +167,6 @@ extension SectionVerbSheet {
         .flexibleTableHeight(reDateTableHeight(table))
         .accessibilityLabel(Text(AccessibilityNames.planTable))
         .accessibilityIdentifier("sectionVerbSheetReDateTable")
-    }
-
-    /// The failure with its cause and what to do. The symbol is the stop
-    /// sign a blocking line wears everywhere (#969: keep the stop sign); the
-    /// title is in the ordinary text colour, as drawn.
-    @ViewBuilder
-    var rollOverCouldNotFinish: some View {
-        if let stop = model.rollOverStoppedAt {
-            let title: String = AssistWording.rollOverStoppedTitle(
-                course: model.courseName, section: String(model.sectionNumber)
-            )
-            let symbol: Text = Text(Image(systemName: StatusColour.blocking.symbolName))
-                .foregroundStyle(StatusColour.blocking.style)
-            Text("\(symbol) \(title)")
-                .bold()
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(Text(title))
-                .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
-            let paragraphs: [String] = stop.paragraphs(noun: model.noun)
-            ForEach(0..<paragraphs.count, id: \.self) { (position: Int) in
-                Text(paragraphs[position])
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(position == 0 ? "sectionVerbSheetStoppedAt" : "sectionVerbSheetStoppedNext")
-            }
-        }
     }
 
     // MARK: - Functions

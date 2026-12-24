@@ -528,8 +528,9 @@ final class RollOverLastStepTests: XCTestCase {
         model.show(finished: AssistToolOutcome(
             summary: "Nothing was changed.", detail: "", shouldContinue: false, rollOverStoppedAt: RollOverLastStep.Stop(record: .publishedPages)
         ))
-        XCTAssertEqual(model.stage, .finished)
-        XCTAssertEqual(model.defaultButtonTitle, "Try Again")
+        XCTAssertEqual(model.stage, .planned)
+        XCTAssertEqual(model.stoppedChange?.tryAgainButton, "Try Again")
+        XCTAssertEqual(model.stoppedChange?.leaveButton, "Done")
         let unchanged: AssistToolOutcome = await made.runner.run(call: planCall)
         XCTAssertTrue(model.hasShown(unchanged), "nothing changed meanwhile")
 

@@ -375,8 +375,6 @@ extension SectionDetailView {
             answerAtDeploy(model)
         case .planned:
             goAhead(model)
-        case .finished where model.rollOverStoppedAt != nil || model.saveStopped != nil:
-            tryAgain(model)
         case .finished:
             verbSheet = nil
         case .working:
@@ -495,6 +493,7 @@ extension SectionDetailView {
     /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
         let theSaveStopped: Bool = model.saveStopped != nil
+        model.letGoOfTheStop()
         if theSaveStopped && model.planningCall == nil {
             goAhead(model, isTryingAgain: true)
             return
@@ -510,8 +509,6 @@ extension SectionDetailView {
                 goAhead(model, isTryingAgain: theSaveStopped)
                 return
             }
-            model.rollOverStoppedAt = nil
-            model.saveStopped = nil
             show(outcome, in: model)
         }
     }
@@ -568,7 +565,8 @@ extension SectionDetailView {
                 noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
             }
             model.answerAtDeploy?(.cancelled)
-        } else if model.stage == .planned, let item = model.item {
+        } else if model.stage == .planned, model.stoppedChange == nil, let item = model.item {
+            // After a stop the trail has said already that nothing changed.
             workspace.sectionVerbsIfMade?.noteCancelled(
                 item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model)
             )

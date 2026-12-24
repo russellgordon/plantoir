@@ -1237,6 +1237,7 @@ struct SectionDetailView: View {
                     model: model,
                     pressDefault: { pressDefault(in: model) },
                     cancel: { cancelVerbSheet(model) },
+                    tryAgain: { tryAgain(model) },
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
