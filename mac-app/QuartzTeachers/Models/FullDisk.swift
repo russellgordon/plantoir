@@ -56,12 +56,13 @@ nonisolated enum FullDisk {
     }
 }
 
-/// A course's one step could not be written down because the disk filled: the
-/// list keeps every file of a course it takes in, and where the disk cannot
-/// share a file's space that is a second whole copy. Nothing was changed.
+/// A step could not be written down because the disk filled: the list keeps
+/// what the pages held, and every file of a course it takes in, and where the
+/// disk cannot share a file's space that is a second whole copy. Nothing was
+/// changed.
 ///
-/// Says what `couldNotRecordTheStep` says, so every way of landing a course
-/// but the import, which asks `FullDisk`, keeps its own words.
+/// Says what `couldNotRecordTheStep` says, so everything but the import, which
+/// asks `FullDisk`, and `SaveThatStopped` (#1068) keeps its own words.
 nonisolated struct NoRoomToRecordTheStep: LocalizedError {
 
     // MARK: - Computed properties

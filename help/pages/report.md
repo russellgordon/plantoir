@@ -35,14 +35,30 @@ If you have typed to the local AI assistant, the alert also has a tick box, {{co
 {{/assistant}}
 
 3. Press {{control:problemReportSaveReportButton}}. A panel opens on the Desktop for you to save the file. The file's name begins with Plantoir problem report, followed by the date and the time.
+
+{{mac}}
 4. A second alert, titled {{control:problemReportSavedTitle}}, shows the support address as a link and the name of the file you saved. It stays open until you press {{control:problemReportDoneButton}}.
    - Press {{control:problemReportShowInFinderButton}} to see the file in the Finder. The alert stays open.
    - Open the file if you want to see what is in it. It carries a note that lists what is in the report and what is not.
+{{/mac}}
+
+{{windows}}
+4. A second alert, titled {{control:problemReportSavedTitle}}, shows the support address as a link and the name of the file you saved. It stays open until you press {{control:problemReportDoneButton}}.
+   - Press {{control:problemReportShowInFinderButton}} to see the file in File Explorer. The alert stays open.
+   - Open the file if you want to see what is in it. It carries a note that lists what is in the report and what is not.
+{{/windows}}
+
 5. Click the address. An email to support@plantoir.app starts. Attach the report, say in the email what you expected to happen, and send it. Then press {{control:problemReportDoneButton}}.
 
 ## After Plantoir quits unexpectedly
 
+{{mac}}
 If Plantoir quit unexpectedly, or you used Force Quit, it offers a report itself the next time it opens. An alert titled {{control:problemReportQuitUnexpectedlyTitle}} or {{control:problemReportForcedToQuitTitle}} says when it happened. Follow steps 3 to 5 above, or press {{control:problemReportNotNowButton}}.
+{{/mac}}
+
+{{windows}}
+If Plantoir quit unexpectedly, or you ended it from Task Manager, it offers a report itself the next time it opens. An alert titled {{control:problemReportQuitUnexpectedlyTitle}} or {{control:problemReportForcedToQuitTitle}} says when it happened. Follow steps 3 to 5 above, or press {{control:problemReportNotNowButton}}.
+{{/windows}}
 
 ## If it does not work
 

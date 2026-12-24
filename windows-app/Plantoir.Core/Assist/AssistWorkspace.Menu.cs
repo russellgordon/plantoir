@@ -272,7 +272,7 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// The refusal of a change of several pages whose ONE step did not go in
     /// (#1068; the mac's <c>refusedWhenTheSaveStopped</c>): what was not done,
-    /// that nothing was changed, and the page in the way, which the menu's
+    /// that nothing was changed, and the page in the way or why, which the menu's
     /// sheet shows with Try Again. The model reads the class form, the teacher
     /// the course's own word. Anything else keeps <see cref="RefusalForAStepThatStopped"/>'s.
     /// </summary>
@@ -287,9 +287,10 @@ public sealed partial class AssistWorkspace
     /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
     private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
     {
-        if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, _folder, ProgramsOfATest) is not { } stopped)
+        if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
             return null;
-        string forTheModel = (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
+        // Another change still being made says its own sentence, which has no class word.
+        string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
     }
 

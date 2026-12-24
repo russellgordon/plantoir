@@ -212,6 +212,41 @@ final class ReferenceImportDiskFullTests: XCTestCase {
         XCTAssertEqual(undo(), .nothingToUndo)
     }
 
+    /// The disk usually fills at the list, before any page of a change is
+    /// written: the sheet still says so, though there is no page to name
+    /// (#1068, ruling 220.1), and with room made Try Again goes in.
+    /// MUST FAIL with the list's reason not carried.
+    func testAClassNotAddedForWantOfRoomInTheListSaysTheDiskIsFull() async throws {
+        try mountASmallDisk()
+        UndoJournalLocation.folderOverride = diskURL.appendingPathComponent("list", isDirectory: true)
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", date: "2026-09-08", body: "Body.", in: made.course)
+        try DuplicateAsNextClassTests.rememberTimetable(
+            ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-16"], in: made.course
+        )
+        // The list is there already, as a teacher's is.
+        let first: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+        XCTAssertNil(first.saveStopped, first.summary)
+        let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+        let namesBefore: [String] = try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted()
+        let fillerURL: URL = diskURL.appendingPathComponent("holiday.mov")
+        ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+
+        let outcome: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+
+        let stopped: SaveThatStopped = try XCTUnwrap(outcome.saveStopped, outcome.summary)
+        XCTAssertEqual(stopped.title, "The class was not added.")
+        XCTAssertNil(stopped.row)
+        XCTAssertEqual(stopped.howToPutItRight, SaveThatStopped.Wording.diskIsFull)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
+
+        try FileManager.default.removeItem(at: fillerURL)
+        let again: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+        XCTAssertNil(again.saveStopped, again.summary)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).count, namesBefore.count + 1)
+    }
+
     /// A new file of the list that could not be made says why.
     func testANewFileOfTheListThatCouldNotBeMadeSaysWhetherTheDiskIsFull() {
         XCTAssertTrue(FullDisk.isTheReason(for: UndoJournalError.couldNotStartASegment("journal-000002.jsonl", systemError: ENOSPC)))

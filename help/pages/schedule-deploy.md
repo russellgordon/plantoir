@@ -43,10 +43,11 @@ A section that deploys to Netlify or Cloudflare Pages must have been deployed th
 
 1. In the sidebar, select the section.
 2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed in the menu bar when the section already has a deploy scheduled: see the part on changing the time, below.
+
+{{mac}}
 3. Set {{control:deployAt}} to the date and time. It starts at 6:30 tomorrow, and it cannot be set in the past.
 4. Read the plan under the time. It names the section, where it deploys to, and when. It says that anything you write before then goes out with the deploy. It also says what this {{machine}} needs at that moment.
 
-{{mac}}
 On a Mac, the plan says three things:
 
 - The Mac must be switched on and awake, with its lid open if closing the lid puts it to sleep.
@@ -54,10 +55,28 @@ On a Mac, the plan says three things:
 - Plantoir does not wake the Mac. If it is asleep or switched off at the time, the deploy runs when the Mac is next awake. That could be after the class it was for.
 {{/mac}}
 
+{{windows}}
+3. Read the words at the top of the dialog. They name the section and where it deploys to. They also say what this {{machine}} needs at the time you pick.
+
+On a PC, the dialog says three things:
+
+- The PC must be switched on and awake, with its lid open.
+- On battery, a PC goes to sleep sooner, so keep it awake until then.
+- Plantoir does not wake the PC.
+
+4. Pick the day and the time under those words. They start at 6:30 tomorrow morning. A time that has already passed cannot be scheduled.
+{{/windows}}
+
 {{picture:schedule-deploy-1}}
 alt: The Schedule a deploy sheet, with the Deploy at date and time, the plan under it, and the Schedule button.
 
+{{mac}}
 5. Press {{control:scheduleButton}}. The first time, macOS asks whether Plantoir may send notifications. Allow them, so that Plantoir can tell you how the deploy went.
+{{/mac}}
+
+{{windows}}
+5. Press {{control:scheduleButton}}.
+{{/windows}}
 
 A clock appears beside the section in the sidebar. Hold the pointer over it to read when the deploy will run. The text also says that this {{machine}} must be on and awake, and that a right-click cancels.
 
@@ -102,7 +121,15 @@ Plantoir also turns a scheduled deploy off when you remove the section or the co
 While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar.
 
 1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} sheet opens, set to the time the deploy has now.
+
+{{mac}}
 2. Set {{control:deployAt}} to the new date and time.
+{{/mac}}
+
+{{windows}}
+2. Pick the new day and time.
+{{/windows}}
+
 3. Press {{control:scheduleButton}}. The deploy now runs at the new time, and not at the old one.
 
 To go back to the old time, choose {{menu:editUndo}}.
@@ -113,8 +140,18 @@ The assistant can change the time in one step. Ask it to schedule a section that
 
 ## If it does not work
 
+{{mac}}
 - **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
 - **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
 - **No notification came.** Notifications for Plantoir are turned off in macOS. The section's window still says how the deploy went.
 - **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
 - **{{menu:scheduleDeploy}} is greyed and the section has no clock beside it.** The course is kept for reference. Such a course is never deployed, and the menu that opens on a right-click does not offer the command.
+{{/mac}}
+
+{{windows}}
+- **A sentence shows under the time, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
+- **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
+- **No notification came.** Notifications for Plantoir are turned off in Windows' own settings. The section's window still says how the deploy went.
+- **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
+- **{{menu:scheduleDeploy}} is greyed and the section has no clock beside it.** The course is kept for reference. Such a course is never deployed, and the menu that opens on a right-click does not offer the command.
+{{/windows}}

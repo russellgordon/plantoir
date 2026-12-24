@@ -55,7 +55,15 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 3. Press {{control:sharePlanShareUnitPlans}}.
 4. Read the sheet titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this sheet.
 5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
+
+{{mac}}
 6. Press {{control:sharePlanListsShareButton}}. Pressing Return chooses Cancel, not this button.
+{{/mac}}
+
+{{windows}}
+6. Press {{control:sharePlanListsShareButton}}. Pressing Enter chooses Cancel, not this button.
+{{/windows}}
+
 7. For a share with no password, read the warning that follows, titled {{control:sharePlanWarningTitle}}. Press {{control:sharePlanShareWithoutPassword}} to go on, or Cancel to go back to the tables.
 8. Wait while a sheet titled {{control:sharePlanConsoleTitle}} shows the progress, one step after another. When it is done, the share bar shows the address.
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.
@@ -120,10 +128,23 @@ Plantoir asks first: choose {{control:stopShare}} to stop it, or {{control:cance
 To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopShare}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}}, the Escape key and Command-Period stop a share at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingAShare}} under {{control:stopQuestionSection}}. The question about deploys has a setting of its own there.
 {{/mac}}
 
+{{windows}}
+Plantoir asks first: choose {{control:stopShare}} to stop it, or {{control:cancel}} to let it finish. The Escape key presses {{control:cancel}} in the sheet as well. In the question it chooses {{control:cancel}}, and the Enter key chooses {{control:stopShare}}.
+
+To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopShare}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}} and the Escape key stop a share at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingAShare}} under {{control:stopQuestionSection}}. The question about deploys has a setting of its own there.
+{{/windows}}
+
 ## Stop sharing
 
 1. Press {{control:sharePlanStopSharing}}. Plantoir asks first. The question names the school year, and gives the address when it is known.
+
+{{mac}}
 2. Press {{control:sharePlanStopSharing}} in the question, or {{control:cancel}} to go on sharing. The Return key presses neither.
+{{/mac}}
+
+{{windows}}
+2. Press {{control:sharePlanStopSharing}} in the question, or {{control:cancel}} to go on sharing. The question opens with {{control:cancel}} ready, so the Enter key goes on sharing.
+{{/windows}}
 
 > [!note]
 > This closes the plans of that school year only. An earlier year still being shared is listed on the share bar with its own {{control:sharePlanStopSharing}}.

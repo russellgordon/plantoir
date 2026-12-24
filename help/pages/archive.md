@@ -39,10 +39,30 @@ Right-click the archived course and choose {{control:sidebarRowImportForReferenc
 ## Delete an archive
 
 1. Select the row under {{control:sidebarArchived}}.
+
+{{mac}}
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
 3. To bring it back, choose {{menu:editUndo}} while it is still in the Trash.
 
 On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
+{{/mac}}
+
+{{windows}}
+2. Choose {{menu:courseDeleteArchive}}. Nothing is asked, except in the two cases below: the archive moves to the Recycle Bin.
+3. To bring it back, choose {{menu:editUndo}} while it is still in the Recycle Bin.
+
+On a drive with no Recycle Bin, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
+
+An archive that OneDrive keeps online only, with no copy on this {{machine}}, is asked about first too:
+
+{{say:course-management#deleteArchive.oneDriveOnlineOnlyQuestion}}
+
+For an archive that another service, such as Dropbox, keeps online only, the question says:
+
+{{say:course-management#deleteArchive.anotherServiceOnlineOnlyQuestion}}
+
+If you go ahead, the archive is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
+{{/windows}}
 
 ## What else is under Archived
 

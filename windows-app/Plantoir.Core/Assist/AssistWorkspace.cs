@@ -5957,7 +5957,7 @@ public sealed partial class AssistWorkspace
                     RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
                 throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
             }
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(), PartWayWhat.TheClassesYouAskedFor, course, section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), PartWayWhat.TheClassesYouAskedFor, course, section);
         }
         recording.Done();
 

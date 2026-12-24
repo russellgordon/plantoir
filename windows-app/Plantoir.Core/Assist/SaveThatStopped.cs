@@ -10,10 +10,11 @@ namespace Plantoir.Core.Assist;
 /// every page was put back (#1068; page four, drawings 25 and 26; the mac's
 /// <c>SaveThatStopped</c>): what was not done, that nothing was changed, and
 /// the page that stood in the way, with the one program using it when Windows
-/// names one. In the contract as <c>shared-rules.json</c> →
+/// names one, or why, whenever Plantoir knows: a read-only page, a full disk,
+/// or another change still being made (rulings 216, 220.1 and 220.2). In the contract as <c>shared-rules.json</c> →
 /// <c>undo.savesOfSeveralPages</c>. Never a hidden file, never the system's words.
 /// </summary>
-/// <param name="Title">What was not done.</param>
+/// <param name="Title">What was not done; with <see cref="IsForAnotherChange"/>, that change's own sentence, which says why as well.</param>
 /// <param name="Row">The page, or null when there is none a teacher can see.</param>
 public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 {
@@ -34,7 +35,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         public sealed record Duplicated : Change;
         public sealed record MadeRoom : Change;
         public sealed record ReDated : Change;
-        public sealed record Added : Change;
+        /// <param name="Count">How many classes were asked for.</param>
+        public sealed record Added(int Count) : Change;
         public sealed record MadeReady(string CourseCode, int Section) : Change;
 
         public string TitleFor(ClassNoun noun)
@@ -47,6 +49,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
                 Duplicated => NotDuplicated,
                 MadeRoom => RoomNotMade.Replace("{nouns}", meeting ? "meetings" : "classes", StringComparison.Ordinal),
                 ReDated => NotReDated.Replace("{nouns}", meeting ? "meetings" : "classes", StringComparison.Ordinal),
+                Added(> 1) => SeveralNotAdded.Replace("{nouns}", meeting ? "meetings" : "classes", StringComparison.Ordinal),
                 Added => NotAdded.Replace("{noun}", meeting ? "meeting" : "class", StringComparison.Ordinal),
                 MadeReady(var course, var section) => NotMadeReady
                     .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -54,6 +57,21 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
                 _ => throw new UnreachableException(),
             };
         }
+
+        /// <summary>
+        /// What is said in place of the title when another change is still
+        /// being made (ruling 220.2); null for the three whose callers say
+        /// their own sentence before they come here.
+        /// </summary>
+        /// <param name="course">The course's code as the sidebar shows it.</param>
+        public string? ForAnotherChange(string course, bool listIsBusy) => this switch
+        {
+            Published(var asked) => RefusedForAnotherChange.PublishPages(asked.What, course, listIsBusy),
+            Hidden(var asked) => RefusedForAnotherChange.HidePages(asked.What, course, listIsBusy),
+            Duplicated => RefusedForAnotherChange.DuplicatePage(course, listIsBusy),
+            MadeReady(var shownCourse, var section) => RefusedForAnotherChange.GetReadyForTheStartOfTheYear(section, shownCourse, listIsBusy),
+            _ => null,
+        };
     }
 
     // ---- The contract's words --------------------------------------------------------
@@ -68,12 +86,15 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string RoomNotMade = "Room was not made for {nouns}.";
     public const string NotReDated = "The {nouns} were not re-dated.";
     public const string NotAdded = "The {noun} was not added.";
+    public const string SeveralNotAdded = "The {nouns} were not added.";
     public const string NotMadeReady = "{course} Section {section} was not made ready for the start of the year.";
     public const string NothingChanged = "Nothing was changed.";
     public const string InUse = "In use";
     public const string InUseBy = "{page}, by {program}";
     public const string CouldNotBeSaved = "Could not be saved";
     public const string FrontPage = "Front page";
+    /// <summary><c>aFullDisk.sentences.windows</c> (ruling 220.1).</summary>
+    public const string TheDiskIsFull = "Your PC’s disk is full. Make some room, then choose Try Again.";
     public const string CancelButton = "Cancel";
     public const string TryAgainButton = "Try Again";
 
@@ -82,16 +103,30 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// <summary>The page itself has the Read-only attribute (ruling 216).</summary>
     public bool PageIsReadOnly { get; init; }
 
+    /// <summary>The disk was full, at the page or at the Undo list, which is written before any page: then there is no row (ruling 220.1).</summary>
+    public bool DiskIsFull { get; init; }
+
+    /// <summary>
+    /// Another change was still being made (ruling 220.2): <see cref="Title"/>
+    /// and <see cref="RefusedForAnotherChange.WaitAMoment"/> are then the
+    /// whole of it, and "Nothing was changed." is not said.
+    /// </summary>
+    public bool IsForAnotherChange { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
 
-    /// <summary>For a read-only page, that it is and how to put it right: the sheet says it in place of the row. Null otherwise.</summary>
-    public string? HowToPutItRight => PageIsReadOnly && Row is not null ? AssistWording.RollOverPageReadOnlyOnWindows(Row.Value) : null;
+    /// <summary>For a full disk, and for a read-only page, what it is and how to put it right: the sheet says it in place of the row. Null otherwise.</summary>
+    public string? HowToPutItRight => DiskIsFull ? TheDiskIsFull
+        : PageIsReadOnly && Row is not null ? AssistWording.RollOverPageReadOnlyOnWindows(Row.Value) : null;
 
     /// <summary>The same facts for an assistant, which has no sheet.</summary>
-    public string AsSentences => Row is null ? $"{Title} {NothingChanged}" : $"{Title} {NothingChanged} {Row.Label}: {Row.Value}.";
+    public string AsSentences => IsForAnotherChange ? RefusedForAnotherChange.Said(Title)
+        : Row is null ? $"{Title} {NothingChanged}" : $"{Title} {NothingChanged} {Row.Label}: {Row.Value}.";
 
     /// <summary>The same as the standard sheet.</summary>
-    public FactsQuestion AsQuestion => HowToPutItRight is { } howToPutItRight
+    public FactsQuestion AsQuestion => IsForAnotherChange
+        ? new(Title, RefusedForAnotherChange.WaitAMoment, [], TryAgainButton, CancelButton)
+        : HowToPutItRight is { } howToPutItRight
         ? new(Title, NothingChanged + "\n\n" + howToPutItRight, [], TryAgainButton, CancelButton)
         : new(Title, NothingChanged, Row is null ? [] : [Row], TryAgainButton, CancelButton);
 
@@ -102,11 +137,18 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// change whose every page was put back: a step left part way or not
     /// finished, and any error that is not the door's, keep their own sentences.
     /// </summary>
+    /// <param name="course">The course's code as the sidebar shows it.</param>
     /// <param name="folder">The working folder a step's path is counted from.</param>
     /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
-    internal static SaveThatStopped? For(Exception error, Change change, ClassNoun noun, string folder, IProgramUsingAFile? programs = null)
+    internal static SaveThatStopped? For(Exception error, Change change, ClassNoun noun, string course, string folder, IProgramUsingAFile? programs = null)
     {
-        if (error is UndoStepAnotherChangeException) return new SaveThatStopped(change.TitleFor(noun), null);
+        // Told by its type, never by its text: a busy list names no course.
+        if (error is UndoStepAnotherChangeException another)
+        {
+            return change.ForAnotherChange(course, another.ListIsBusy) is { } sentence
+                ? new SaveThatStopped(sentence, null) { IsForAnotherChange = true }
+                : new SaveThatStopped(change.TitleFor(noun), null);
+        }
         if (error is not UndoStepRefusedException refused) return null;
         string path = refused.Refusal.Path ?? "";
         string full = SavePatience.FullPath(folder, path);
@@ -120,6 +162,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         return new SaveThatStopped(change.TitleFor(noun), RowFor(path, program))
         {
             PageIsReadOnly = PageName(path) is not null && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, full),
+            DiskIsFull = refused.TheListHadNoRoom || refused.Refusal.DiskIsFull,
         };
     }
 
@@ -198,8 +241,11 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         {
             sent["label"] = Row.Label;
             sent["value"] = Row.Value;
-            if (PageIsReadOnly) sent["cause"] = ReadOnlyCause;
         }
+        // Beside the row or without one: a full disk usually has no page to name.
+        if (IsForAnotherChange) sent["cause"] = AnotherChangeCause;
+        else if (DiskIsFull) sent["cause"] = DiskIsFullCause;
+        else if (PageIsReadOnly) sent["cause"] = ReadOnlyCause;
         return sent;
     }
 
@@ -208,11 +254,23 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     {
         if (node is not JsonObject sent || TextOf(sent["title"]) is not { } title) return null;
         FactsQuestionRow? row = TextOf(sent["label"]) is { } label && TextOf(sent["value"]) is { } value ? new FactsQuestionRow(label, value) : null;
-        return new SaveThatStopped(title, row) { PageIsReadOnly = row is not null && TextOf(sent["cause"]) == ReadOnlyCause };
+        string? cause = TextOf(sent["cause"]);
+        return new SaveThatStopped(title, row)
+        {
+            PageIsReadOnly = row is not null && cause == ReadOnlyCause,
+            DiskIsFull = cause == DiskIsFullCause,
+            IsForAnotherChange = cause == AnotherChangeCause,
+        };
     }
 
     /// <summary><see cref="PageIsReadOnly"/> as <c>_meta</c> and the contract spell it.</summary>
     private const string ReadOnlyCause = "readOnly";
+
+    /// <summary><see cref="DiskIsFull"/> as <c>_meta</c> spells it.</summary>
+    private const string DiskIsFullCause = "diskIsFull";
+
+    /// <summary><see cref="IsForAnotherChange"/> as <c>_meta</c> spells it.</summary>
+    private const string AnotherChangeCause = "anotherChange";
 
     private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 }

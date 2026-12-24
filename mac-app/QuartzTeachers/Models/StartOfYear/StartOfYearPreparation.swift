@@ -275,7 +275,7 @@ enum StartOfYearPreparation {
             }
             if let stopped = SaveThatStopped.from(
                 error, change: .madeReady(course: course.displayCode, section: sectionNumber),
-                workingFolder: workspaceURL
+                course: course.displayCode, workingFolder: workspaceURL
             ) {
                 return .saveStopped(stopped, copy: backupURL)
             }

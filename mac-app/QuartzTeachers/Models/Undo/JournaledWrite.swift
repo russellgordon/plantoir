@@ -329,10 +329,13 @@ nonisolated enum JournaledWrite {
     ///
     /// `settlingARace`: a caller that can say so has a race on the step's
     /// one file settled at once (`undo.rule.aRaceOnOneFile`, #1068).
+    /// `whenItCannotBegin` is given the error of a list that cannot be
+    /// written, which refuses the step before anything changes.
     static func perform(
         _ draft: UndoStepDraft,
         in journal: UndoJournal,
-        settlingARace: Bool = false
+        settlingARace: Bool = false,
+        whenItCannotBegin: (Error) -> Void = { _ in }
     ) -> JournaledWriteOutcome {
         let ops: [UndoOp] = ops(for: draft)
         var hasContentOp: Bool = false
@@ -367,6 +370,7 @@ nonisolated enum JournaledWrite {
                 // made: the teacher is told so (#899 u7-22, Round 15).
                 return .theListIsBusy
             }
+            whenItCannotBegin(error)
             return .couldNotRecordTheStep
         }
 
