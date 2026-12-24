@@ -2521,7 +2521,11 @@ failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside
 (`plans-<year>.previous-<moment>.json`), as `releaseSite` does a section's,
-and nothing reads a name of that shape.
+and nothing reads a name of that shape. A `plans-<year>.before` or
+`.before-kept` is the live course's alone and is not in the copy
+(`stopPutsBack.beforeFile.inAReferenceCopy`), and no later try runs for a
+reference course, one copied before that rule included
+(`laterTries.referenceCourses`, #1181).
 
 ### Stop Sharing
 

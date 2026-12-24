@@ -570,6 +570,63 @@ final class PlanSharePutBackTests: XCTestCase {
         }
     }
 
+    /// A reference course is never shared, so nothing of one is due, whatever
+    /// a file in it says (#1181).
+    func testNoYearOfAReferenceCourseIsDue() throws {
+        let rules: [String: Any] = try XCTUnwrap(try PlanSharePutBackTests.stopPutsBack()["laterTries"] as? [String: Any])
+        let ofReferenceCourses: [String: Any] = try XCTUnwrap(rules["referenceCourses"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(ofReferenceCourses["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 6)
+        let course: Course = try course(launcher: "exit 1")
+        let before: URL = PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        for testCase in cases {
+            let phase: String = try XCTUnwrap(testCase["phase"] as? String)
+            let looksOnceMore: Bool = try XCTUnwrap(testCase["lookOnceMore"] as? Bool)
+            let isTheOpening: Bool = try XCTUnwrap(testCase["isTheOpening"] as? Bool)
+            let isDue: Bool = try XCTUnwrap(testCase["due"] as? Bool)
+            course.configuration.keptForReference = try XCTUnwrap(testCase["keptForReference"] as? Bool)
+            try Data("{\"phase\": \"\(phase)\", \"lookOnceMore\": \(looksOnceMore)}".utf8).write(to: before)
+            var expected: [Int] = []
+            if isDue {
+                expected.append(2026)
+            }
+            XCTAssertEqual(
+                PlanShareLaterTries.yearsDue(course, isTheOpening: isTheOpening), expected, "\(testCase)"
+            )
+        }
+    }
+
+    /// A copy made before #1181 still holds the file: no round runs anything
+    /// for it, and nothing is on the trail.
+    func testARoundRunsNothingForAReferenceCourse() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(putBack: "exit 1"))
+        course.configuration.keptForReference = true
+        let before: URL = PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        try Data(#"{"phase": "sending", "asked": "open"}"#.utf8).write(to: before)
+        let tries: PlanShareLaterTries = PlanShareLaterTries()
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: false)
+        XCTAssertEqual(asked(), [])
+        XCTAssertEqual(tries.triesEnded, 0)
+    }
+
+    /// The file and one waiting are not in a reference copy, for any year;
+    /// a name of another shape is left alone (#1181).
+    func testAReferenceCopyHasNoShareWaiting() throws {
+        let beforeFile: [String: Any] = try XCTUnwrap(try PlanSharePutBackTests.stopPutsBack()["beforeFile"] as? [String: Any])
+        let rule: [String: Any] = try XCTUnwrap(beforeFile["inAReferenceCopy"] as? [String: Any])
+        let found: [String] = try XCTUnwrap(rule["found"] as? [String])
+        let left: [String] = try XCTUnwrap(rule["left"] as? [String])
+        XCTAssertEqual(found.count, 5)
+        let markers: URL = folder.appendingPathComponent(PlanSharing.markerFolderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: markers, withIntermediateDirectories: true)
+        for name in found {
+            try Data(#"{"phase": "sending"}"#.utf8).write(to: markers.appendingPathComponent(name))
+        }
+        XCTAssertEqual(PlanSharing.releasePlanMarkers(courseDirectory: folder), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: markers.path).sorted(), left)
+    }
+
     /// As the folder opens, and again each round until it is put back, with
     /// no sheet; then nothing more is run.
     func testAStoppedShareIsPutBackByTheLaterTries() async throws {
