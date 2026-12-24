@@ -208,19 +208,21 @@ internal static class EndToEnd
     /// <summary>Open a top-level menu of the window's menu bar and press one of its items.</summary>
     public static void PressMenuBarItem(DrivenApp app, string menu, string itemAutomationId)
     {
+        string missed = "";
         for (int attempt = 1; attempt <= 3; attempt++)
         {
+            app.BringToFront();   // PressMenuItem cannot: it could close the menu
             var top = MenuBar.Menu(app, menu);
             if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
             else app.ClickMiddleOf(top);
-            var item = Retry.WhileNull(
-                () => DrivenApp.Once(itemAutomationId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId))),
-                TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
-            if (item is null) continue;
-            DrivenApp.PressMenuItem(item);
-            return;
+            var item = Retry.WhileNull(Item, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            if (item is null) { missed = ""; continue; }
+            if (app.PressOrCloseTheMenu(item, Item, out missed)) return;
         }
-        throw new Xunit.Sdk.XunitException($"the {menu} menu never offered {itemAutomationId}");
+        throw new Xunit.Sdk.XunitException($"the {menu} menu never offered {itemAutomationId} to a press.{missed}");
+
+        AutomationElement? Item() =>
+            DrivenApp.Once(itemAutomationId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)));
     }
 
     /// <summary>

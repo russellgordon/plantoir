@@ -86,15 +86,55 @@ public sealed class DrivenApp : IDisposable
     /// session: the pointer went to x=3839, the screen's edge, and y=1168 for a
     /// box whose middle was at y=584), so the click landed on whatever was
     /// behind the window and the typing followed it there. The bounding
-    /// rectangle is in real pixels at every scale.
+    /// rectangle and the pointer are counted alike at every scale (in 96-dpi
+    /// units: this process is not DPI-aware).
+    ///
+    /// <para>Before it is made (<see cref="RealPress"/>, #1139): the control is
+    /// enabled, is brought into view, its window is in front, and what a pointer
+    /// there would hit IS the control. If not, for five seconds, a
+    /// <see cref="ClickWouldMissException"/> names what is in the way.</para>
     /// </summary>
     /// <param name="inWindow">Another top-level window of this run's app that
     /// holds <paramref name="element"/> (File ▸ New Window, #899 W8b-19a4a);
     /// the main window by default.</param>
     public void ClickMiddleOf(AutomationElement element, AutomationElement? inWindow = null)
     {
-        BringToFront(inWindow);
-        FlaUI.Core.Input.Mouse.Click(MiddleOf(element, (inWindow ?? Window).BoundingRectangle));
+        System.Drawing.Point at = RealPress.WhenItWouldLand(OnScreen(element, inWindow), RealPress.Patience);
+        FlaUI.Core.Input.Mouse.Click(at);
+    }
+
+    private ControlOnScreen OnScreen(AutomationElement element, AutomationElement? inWindow) =>
+        new(element, () => BringToFront(inWindow), () => (inWindow ?? Window).BoundingRectangle,
+            () => inWindow is null ? Once("a dialog's title", () => OpenDialog()?.Name) : null);
+
+    /// <summary>
+    /// <see cref="ClickMiddleOf"/> for a test that TYPES next: the click has
+    /// arrived only when the control has the keyboard. The pointer and the
+    /// keyboard reach the window by different ways, so a key sent straight after
+    /// a click can get there first, and goes to whatever had the keyboard.
+    /// </summary>
+    public void ClickAndWaitForTheKeyboard(AutomationElement element, AutomationElement? inWindow = null)
+    {
+        ClickMiddleOf(element, inWindow);
+        string has = "nothing";
+        bool arrived = Retry.WhileFalse(() =>
+        {
+            try
+            {
+                AutomationElement? focused = element.Automation.FocusedElement();
+                if (focused is null) { has = "nothing"; return false; }
+                has = ControlOnScreen.Describe(focused);
+                return RealPress.IsOrIsInside(focused, element, ControlOnScreen.Above, ControlOnScreen.Same);
+            }
+            catch (Exception error) when (RealPress.IsNoAnswer(error))
+            {
+                has = $"unknown, because UI Automation did not answer ({error.Message}), what";
+                return false;
+            }
+        }, RealPress.Patience, TimeSpan.FromMilliseconds(100)).Result;
+        if (!arrived)
+            throw new InvalidOperationException(
+                $"{ControlOnScreen.NameOf(element)} was clicked, but {RealPress.Patience.TotalSeconds:0} s later {has} has the keyboard: keys typed now would go there.");
     }
 
     /// <summary>
@@ -107,6 +147,25 @@ public sealed class DrivenApp : IDisposable
     public AutomationElement ShowInCourseSettings(string automationId, string describedAs)
     {
         AutomationElement form = Find("courseSettingsForm", "the Course Settings form");
+        return ScrollUntilSeen(form, () => Find(automationId, describedAs))
+               ?? throw new InvalidOperationException($"Course Settings never scrolled to {describedAs} (automation id '{automationId}').");
+    }
+
+    /// <summary>
+    /// Scrolls <paramref name="form"/>, a page at a time and from its top once
+    /// it has been to its end, until what <paramref name="find"/> gives can be
+    /// seen in it and it stands still; null when it never can, or when
+    /// <paramref name="within"/> has passed (with none given, only the steps are limited).
+    /// </summary>
+    internal static AutomationElement? ScrollUntilSeen(AutomationElement form, Func<AutomationElement> find, TimeSpan? within = null)
+    {
+        var asked = Stopwatch.StartNew();
+        TimeSpan Up(TimeSpan to)
+        {
+            if (within is not { } limit) return to;
+            TimeSpan left = limit > asked.Elapsed ? limit - asked.Elapsed : TimeSpan.Zero;
+            return left < to ? left : to;
+        }
         var scroll = form.Patterns.Scroll.Pattern;
         double At() => scroll.VerticalScrollPercent.Value;
         // Taking the keyboard scrolls too, and slides: looked at only once it stands still.
@@ -119,21 +178,21 @@ public sealed class DrivenApp : IDisposable
                 bool still = now == last;
                 last = now;
                 return still;
-            }, Patience, TimeSpan.FromMilliseconds(150));
+            }, Up(Patience), TimeSpan.FromMilliseconds(150));
         }
         void Move(Action how)
         {
             double before = At();
             how();
-            Retry.WhileFalse(() => At() != before, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50));
+            Retry.WhileFalse(() => At() != before, Up(TimeSpan.FromSeconds(5)), TimeSpan.FromMilliseconds(50));
             StandsStill();
         }
 
         StandsStill();
         bool fromTheTop = false;
-        for (int step = 0; step < 100; step++)
+        for (int step = 0; step < 100 && Up(Patience) > TimeSpan.Zero; step++)
         {
-            AutomationElement element = Find(automationId, describedAs);
+            AutomationElement element = find();
             System.Drawing.Rectangle box = element.BoundingRectangle, view = form.BoundingRectangle;
             bool isSeen = !element.IsOffscreen && box.Width > 0 && box.Height > 0
                           && view.Contains(new System.Drawing.Point(box.Left + box.Width / 2, box.Top + box.Height / 2));
@@ -151,31 +210,31 @@ public sealed class DrivenApp : IDisposable
             var by = isCutOff ? FlaUI.Core.Definitions.ScrollAmount.SmallIncrement : FlaUI.Core.Definitions.ScrollAmount.LargeIncrement;
             Move(() => scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount, by));
         }
-        throw new InvalidOperationException($"Course Settings never scrolled to {describedAs} (automation id '{automationId}').");
+        return null;
     }
 
     /// <summary>The right-click twin of <see cref="ClickMiddleOf"/> (#428 item 4), for a row's menu.</summary>
-    public void RightClickMiddleOf(AutomationElement element)
+    public void RightClickMiddleOf(AutomationElement element, AutomationElement? inWindow = null)
     {
-        BringToFront();
-        FlaUI.Core.Input.Mouse.RightClick(MiddleOf(element, Window.BoundingRectangle));
+        System.Drawing.Point at = RealPress.WhenItWouldLand(OnScreen(element, inWindow), RealPress.Patience);
+        FlaUI.Core.Input.Mouse.RightClick(at);
     }
 
     /// <summary>
-    /// Presses an item of a menu that is OPEN (#428 item 4): through its Invoke
-    /// pattern when it has one, which is not real input and so cannot land
-    /// anywhere else; otherwise a real click in the middle of its box. Not
-    /// <see cref="ClickMiddleOf"/>: bringing the main window forward first can
-    /// dismiss the open menu, which is in front already.
+    /// Presses an item of a menu that is OPEN (#428 item 4) with the mouse, by
+    /// the rule of <see cref="ClickMiddleOf"/> less one step: the main window is
+    /// not brought forward, which can dismiss the open menu. So whatever opened
+    /// the menu had the window in front.
     /// </summary>
     public static void PressMenuItem(AutomationElement item)
     {
-        if (item.Patterns.Invoke.IsSupported) item.Patterns.Invoke.Pattern.Invoke();
-        else FlaUI.Core.Input.Mouse.Click(MiddleOf(item));
+        var control = new ControlOnScreen(item, () => { }, () => null, () => null);
+        System.Drawing.Point at = RealPress.WhenItWouldLand(control, RealPress.Patience);
+        FlaUI.Core.Input.Mouse.Click(at);
     }
 
     /// <summary>
-    /// The middle of an element's bounding rectangle, which is in real pixels
+    /// The middle of an element's bounding rectangle, counted as the pointer is
     /// at every scale — or a <see cref="ClickWouldMissException"/> when a click
     /// there would land on something else (#428 review, ruling 1).
     /// <paramref name="within"/>: the main window's box, for anything inside
@@ -654,18 +713,19 @@ public sealed class DrivenApp : IDisposable
     /// settings — there is no other way in.</summary>
     public void SelectCourse(string code)
     {
-        var node = Find("sidebar-" + code, $"the sidebar entry for {code}");
-
         // Clicked, and checked, and clicked again if it did not take. This has
         // to be a PHYSICAL click: the sidebar acts on TreeView.ItemInvoked,
         // which SelectionItem.Select does not raise — so the selection travels
         // by mouse, and a mouse click can land while the window is busy or
         // while something else briefly holds the foreground. One missed click
         // then fails a later assertion about the sheet, which is a lie about
-        // where the problem was.
+        // where the problem was. A press refused (a dialog still going, the
+        // row drawn again) is one of the three tries, on the row as it is then.
+        string missed = "";
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            ClickMiddleOf(node);
+            try { ClickMiddleOf(Find("sidebar-" + code, $"the sidebar entry for {code}")); missed = ""; }
+            catch (ClickWouldMissException miss) { missed = " " + miss.Message; continue; }
             var arrived = Retry.WhileNull(
                 () => FirstOrNullOnce("openFoldersHelpButton"),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
@@ -673,7 +733,7 @@ public sealed class DrivenApp : IDisposable
         }
 
         throw new InvalidOperationException(
-            $"Course Settings for {code} never opened after three clicks on its sidebar entry.");
+            $"Course Settings for {code} never opened after three tries at its sidebar entry.{missed}");
     }
 
     /// <summary>Every Text element under an element, in tree order, with the
@@ -726,36 +786,58 @@ public sealed class DrivenApp : IDisposable
     /// <summary>Right-click a sidebar row and press one item of its menu.</summary>
     public void PressRowMenuItem(string rowAutomationId, string itemName)
     {
-        var row = Find(rowAutomationId, $"the sidebar row {rowAutomationId}");
+        string missed = "";
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            // A dialog that is still closing covers the window with its
-            // smoke layer, and the row then has no clickable point
-            // (NoClickablePointException, run 8 of bundle 11): wait it out.
-            // Skipped and retried when the wait runs out, as before #428: the
-            // click must not go ahead whatever the wait found.
-            if (!Retry.WhileFalse(() => { try { return row.TryGetClickablePoint(out _); } catch { return false; } },
-                                  TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result)
-                continue;
-            try { RightClickMiddleOf(row); }
-            catch (ClickWouldMissException) { Thread.Sleep(1000); continue; }
+            // A dialog that is still closing covers the row: the press waits it out, and says so if it never goes.
+            try { RightClickMiddleOf(Find(rowAutomationId, $"the sidebar row {rowAutomationId}")); }
+            catch (ClickWouldMissException miss) { missed = " " + miss.Message; continue; }
             // The app's own window first — its menus are popups inside it, and
             // a whole-desktop query is the one that timed out (COMException
             // 0x80131505, run 5 of bundle 11); a timeout is "not yet".
-            var item = Retry.WhileNull(() =>
-            {
-                try
-                {
-                    return Window.FindFirstDescendant(cf => cf.ByName(itemName).And(cf.ByControlType(ControlType.MenuItem)))
-                           ?? Desktop.FindFirstDescendant(cf => cf.ByName(itemName).And(cf.ByControlType(ControlType.MenuItem)));
-                }
-                catch (System.Runtime.InteropServices.COMException) { return null; }
-            }, TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(250)).Result;
-            if (item is null) continue;
-            PressMenuItem(item);
-            return;
+            var item = Retry.WhileNull(Item, TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(250)).Result;
+            if (item is null) { missed = ""; continue; }
+            if (PressOrCloseTheMenu(item, Item, out missed)) return;
         }
-        throw new InvalidOperationException($"The menu of {rowAutomationId} never offered \"{itemName}\".");
+        throw new InvalidOperationException($"The menu of {rowAutomationId} never offered \"{itemName}\" to a press.{missed}");
+
+        AutomationElement? Item()
+        {
+            try
+            {
+                return Window.FindFirstDescendant(cf => cf.ByName(itemName).And(cf.ByControlType(ControlType.MenuItem)))
+                       ?? Desktop.FindFirstDescendant(cf => cf.ByName(itemName).And(cf.ByControlType(ControlType.MenuItem)));
+            }
+            catch (System.Runtime.InteropServices.COMException) { return null; }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="PressMenuItem"/> for a caller that can open the menu again:
+    /// true when the item was pressed. When it was refused (the menu closed, or
+    /// was drawn again), a menu that still shows is closed, and
+    /// <paramref name="missed"/> says why. A greyed item is refused for good:
+    /// that is an answer, not a miss.
+    /// </summary>
+    /// <param name="showing">The item as it shows now, or null.</param>
+    internal bool PressOrCloseTheMenu(AutomationElement item, Func<AutomationElement?> showing, out string missed)
+    {
+        missed = "";
+        try { PressMenuItem(item); return true; }
+        catch (ClickWouldMissException miss) when (!IsGreyed(item)) { missed = " " + miss.Message; }
+        // Escape only while the menu shows: with none open the key is the window's, or a dialog's.
+        if (IsInFront && showing() is not null)
+        {
+            FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            Retry.WhileFalse(() => showing() is null, RealPress.Patience, TimeSpan.FromMilliseconds(100));
+        }
+        return false;
+
+        static bool IsGreyed(AutomationElement one)
+        {
+            try { return !one.IsEnabled; }
+            catch (Exception error) when (RealPress.IsNoAnswer(error)) { return false; }
+        }
     }
 
     /// <summary>Click a section's row, and wait for its toolbar's title
@@ -763,17 +845,17 @@ public sealed class DrivenApp : IDisposable
     /// for a reference course whose folder is <c>CODE-2025</c>).</summary>
     public void SelectSection(string code, int section, string? shownCode = null)
     {
-        var node = Find($"sidebar-{code}-section{section}", $"the sidebar entry for {code} section {section}");
-        string title = $"{shownCode ?? code}-S{section}";
+        string title = $"{shownCode ?? code}-S{section}", missed = "";
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            ClickMiddleOf(node);
+            try { ClickMiddleOf(Find($"sidebar-{code}-section{section}", $"the sidebar entry for {code} section {section}")); missed = ""; }
+            catch (ClickWouldMissException miss) { missed = " " + miss.Message; continue; }
             var arrived = Retry.WhileFalse(
                 () => (Once("SectionTitle", () => Window.FindFirstDescendant(cf => cf.ByAutomationId("SectionTitle"))?.Name) ?? "").StartsWith(title, StringComparison.Ordinal),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
             if (arrived) return;
         }
-        throw new InvalidOperationException($"{code} section {section} never opened after three clicks on its sidebar entry.");
+        throw new InvalidOperationException($"{code} section {section} never opened after three tries at its sidebar entry.{missed}");
     }
 
     private static readonly string[] DialogButtonIds = { "PrimaryButton", "SecondaryButton", "CloseButton", "copyPagePrimary", "copyPageClose" };
@@ -821,11 +903,18 @@ public sealed class DrivenApp : IDisposable
                     && dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { } close
                     && close.IsEnabled)
                 {
-                    string said = string.Join(" | ", TextsUnder(dialog));
-                    Answered.Add($"{dialog.Name}: {said}");
-                    Console.WriteLine($"Answered a dialog with Close: {dialog.Name}: {said}");
-                    close.AsButton().Invoke();
+                    string title = dialog.Name, said = string.Join(" | ", TextsUnder(dialog));
+                    ClickMiddleOf(close);
+                    _lastNotAnswered = "";
+                    Answered.Add($"{title}: {said}");
+                    Console.WriteLine($"Answered a dialog with Close: {title}: {said}");
                 }
+            }
+            catch (InvalidOperationException error)
+            {
+                // Its Close cannot be pressed, or Plantoir cannot be brought in front: the likeliest reason a wait never ends.
+                _lastNotAnswered = error.Message;
+                Console.WriteLine($"A dialog could not be answered: {error.Message}");
             }
             catch { }
             Thread.Sleep(750);
@@ -833,8 +922,11 @@ public sealed class DrivenApp : IDisposable
         try { return done(); } catch { return false; }
     }
 
-    public string AnsweredSoFar => Answered.Count == 0 ? " No dialog was answered on the way."
-        : " Dialogs answered on the way: " + string.Join(" || ", Answered);
+    private string _lastNotAnswered = "";
+
+    public string AnsweredSoFar => (Answered.Count == 0 ? " No dialog was answered on the way."
+        : " Dialogs answered on the way: " + string.Join(" || ", Answered))
+        + (_lastNotAnswered.Length == 0 ? "" : " One could not be: " + _lastNotAnswered);
 
     /// <summary>
     /// Ends what a test that ran the launchers left running, and deletes the

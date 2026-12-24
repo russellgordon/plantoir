@@ -23,8 +23,8 @@ namespace Plantoir.UiTests;
 /// <para>"Starts nothing" is read off the trail: at most one build leg and
 /// exactly one "started deploy.ps1" line for the section, and no "already
 /// being deployed". A
-/// press on a greyed control cannot be made through UI Automation (Invoke on a
-/// disabled button throws), so the Deploy button is asserted unavailable, and
+/// press on a greyed control is refused by the harness (<see cref="RealPress"/>),
+/// so the Deploy button is asserted unavailable, and
 /// the press is tried through Section ▸ Deploy… and its key, Ctrl+Shift+D.</para>
 /// </remarks>
 [Collection("drives the real app")]

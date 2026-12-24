@@ -3605,8 +3605,9 @@ So: **a test that clicks and then TYPES calls
 (`BringToFront`, which joins the input queue of the window that is in front —
 Windows refuses a plain `SetForegroundWindow` from a process that is not —
 and throws, naming the window in the way, rather than typing into it), then
-clicks the middle of the element's bounding rectangle, which is in real
-pixels at every scale. Rejected: FlaUI's `Window.SetForeground()` and
+clicks the middle of the element's bounding rectangle, which is counted as the
+pointer is at every scale (in 96-dpi units: the test process is not
+DPI-aware). Rejected: FlaUI's `Window.SetForeground()` and
 `Focus()` (measured: the terminal stayed in front); minimising the terminal
 from the runner (the click still went to the doubled point).
 
@@ -3619,20 +3620,29 @@ the twenty-odd other `Click()` / `RightClick()` calls (the helpers in
 `CopyAPageDialogUiTests`) had passed 44 of 44 on the same 200% session, but
 nothing proved they could not meet the doubled point. Now: a row, the menu
 bar or anything else in the window → `ClickMiddleOf` / `RightClickMiddleOf`;
-an item of a menu that is already OPEN → `DrivenApp.PressMenuItem` (its
-Invoke pattern, else a click in the middle of its box WITHOUT `BringToFront`,
-which could dismiss the menu that is already in front); a dialog's button →
-`AsButton().Invoke()`. Every one of those real clicks goes through
-`DrivenApp.MiddleOf`, which REFUSES (`ClickWouldMissException`) an element
-that is off screen, has an empty box (whose middle is 0,0), or — for
-anything in the main window — whose middle lies outside the window's box:
-the old `element.Click()` threw `NoClickablePointException` in those cases,
-and FlaUI clamps neither a row scrolled out of view nor an empty box, so
-without the refusal the click would land on the taskbar, the desktop or
-another app (the stack review's finding; `ClickRefusalRuleTests`, plain
-facts). An open menu's item may lie outside the window, so only the first
-two refusals apply to it. `PressRowMenuItem` again skips and retries when
-the clickable-point wait runs out. The Ctrl+click in `AllBackupsUiTests` releases Ctrl
+an item of a menu that is already OPEN → `DrivenApp.PressMenuItem` (the same
+press WITHOUT `BringToFront`, which could dismiss the menu; whatever opens the
+menu brings the window forward first).
+
+**Since #1139 every one of those presses looks before it is made**
+(`RealPress.cs`). In order: the control is enabled; it is scrolled into view if
+it cannot be seen; its window is in front; its box is inside the window; the
+pointer is moved to its middle; what UI Automation finds under the pointer is
+the control, something inside it, or the row, button or tab whose label it is
+(for a link in a web page, the web view that shows the page is enough: UI
+Automation often finds nothing deeper there);
+and the box has not moved meanwhile. If any of these is not so for five
+seconds, `ClickWouldMissException` says which, and names what covers the
+control and the dialog that is up. A cover that closes while it is looked at is
+looked at again; only the control itself being gone ends the press sooner. A press is made once. `Invoke` presses a
+covered button as readily as a free one, so it is kept only for a test about a
+screen reader or the keyboard, or for a window that is not Plantoir's, with a
+line beside it saying so (the older tests that still press with it are being
+changed under #1139). A test that clicks and then TYPES can use
+`ClickAndWaitForTheKeyboard`: a key sent straight after a click can reach the
+window first. `RealPressRuleTests` pins the rule with no window,
+`RealPressUiTests` in the real one, and `HarnessSourceRuleTests` keeps
+`DrivenApp.cs` from pressing any other way. The Ctrl+click in `AllBackupsUiTests` releases Ctrl
 in a `finally`, so a failed click cannot leave the key down for the next
 test. `grep -n "\.Click()\|\.RightClick()" Plantoir.UiTests/*.cs` should
 find only the comment in `DrivenApp.cs` that explains why. Built, NOT run

@@ -21,13 +21,6 @@ public class DeployedFolderInBrowserUiTests
     private readonly ITestOutputHelper _output;
     public DeployedFolderInBrowserUiTests(ITestOutputHelper output) => _output = output;
 
-    private static void CaptureIfAsked(string fileName)
-    {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
-        Directory.CreateDirectory(folder);
-        FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
-    }
-
     private static string? LastLinkOpened(DrivenApp app)
     {
         string file = Path.Combine(app.StateDirectory, "links-opened.txt");
@@ -121,11 +114,11 @@ public class DeployedFolderInBrowserUiTests
             Assert.StartsWith("http://127.0.0.1:", address);
             using (var http = new HttpClient())
                 Assert.Contains(marker, http.GetStringAsync(address).GetAwaiter().GetResult());
-            CaptureIfAsked("windows-deployed-folder-notice.png");
+            WindowPicture.IfAsked(app.Window, "windows-deployed-folder-notice");
 
             var open = MenuBar.Open(app, "Section", "sectionStopShowingDeployedFolder");
             Assert.True(open["sectionStopShowingDeployedFolder"].IsEnabled, "Stop Showing Deployed Folder stayed dimmed while shown");
-            CaptureIfAsked("windows-section-menu-deployed-folder.png");
+            WindowPicture.IfAskedWithWhatIsOverIt(app.Window, "windows-section-menu-deployed-folder");
             MenuBar.Close();
             EndToEnd.PressMenuBarItem(app, "Section", "sectionStopShowingDeployedFolder");
             Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("deployedFolderNoticeButton")) is null,

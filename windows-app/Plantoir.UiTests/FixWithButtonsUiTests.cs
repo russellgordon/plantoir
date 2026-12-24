@@ -234,7 +234,7 @@ public class FixWithButtonsUiTests
     /// and polls UI Automation for 3 s for a ToolTip named
     /// <paramref name="tip"/> in the window or among the desktop's top-level
     /// windows; up to three rests, as a person moves off and back. With a
-    /// folder given, the whole screen in real pixels is saved there for each rest.
+    /// folder given, Plantoir's window in real pixels is saved there for each rest.
     /// </summary>
     internal static bool RestThePointerOn(DrivenApp app, AutomationElement element, string tip, string pictures, string name)
     {
@@ -247,7 +247,7 @@ public class FixWithButtonsUiTests
             Thread.Sleep(700);
             Glide(above, middle, 15);
             bool seen = Retry.WhileFalse(() => ToolTipShowing(app, tip), TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(250)).Result;
-            Picture(pictures, $"{name}-rest{rest}", element);
+            Picture(app, pictures, $"{name}-rest{rest}", element);
             if (pictures.Length > 0)
                 File.AppendAllText(Path.Combine(pictures, "measured.txt"), $"{DateTime.Now:o} {name} rest {rest}: tooltip seen by UIA: {seen}{Environment.NewLine}");
             if (seen)
@@ -283,24 +283,20 @@ public class FixWithButtonsUiTests
         }
     }
 
-    /// <summary>The whole screen in real pixels into <paramref name="pictures"/>, and where the cursor was.</summary>
-    private static void Picture(string pictures, string name, AutomationElement element)
+    /// <summary>Plantoir's window, and the tooltip over it, in real pixels into <paramref name="pictures"/>, and where the cursor was.</summary>
+    private static void Picture(DrivenApp app, string pictures, string name, AutomationElement element)
     {
         if (pictures.Length == 0) return;
         Directory.CreateDirectory(pictures);
         // Real pixels: this process is not DPI-aware, so the thread is made
-        // per-monitor aware for the capture alone (PageTablesUiTests).
+        // per-monitor aware for the capture alone.
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
         try
         {
-            int width = GetSystemMetrics(0), height = GetSystemMetrics(1);
             GetCursorPos(out var cursor);
-            using var bitmap = new System.Drawing.Bitmap(width, height);
-            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
-                graphics.CopyFromScreen(0, 0, 0, 0, new System.Drawing.Size(width, height));
-            bitmap.Save(Path.Combine(pictures, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+            var box = WindowPicture.SaveWithWhatIsOverIt(app.Window, Path.Combine(pictures, name + ".png"));
             File.AppendAllText(Path.Combine(pictures, "measured.txt"),
-                $"{DateTime.Now:o} {name}: cursor at {cursor.X},{cursor.Y} real pixels (element box {element.BoundingRectangle}); screen {width} x {height}{Environment.NewLine}");
+                $"{DateTime.Now:o} {name}: cursor at {cursor.X},{cursor.Y} real pixels (element box {element.BoundingRectangle}); window {box}{Environment.NewLine}");
         }
         catch (Exception error) { Console.WriteLine("no picture: " + error.Message); }
         finally { SetThreadDpiAwarenessContext(previous); }

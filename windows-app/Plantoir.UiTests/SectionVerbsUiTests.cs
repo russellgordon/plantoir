@@ -90,48 +90,6 @@ public class SectionVerbsUiTests
 
     }
 
-    /// <summary>With <c>PLANTOIR_UI_CAPTURE_DIR</c> set, a picture of the screen for the hand-back; otherwise nothing.</summary>
-    private static void CaptureIfAsked(string fileName)
-    {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
-        Directory.CreateDirectory(folder);
-        FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
-    }
-
-    /// <summary>
-    /// A picture of Plantoir's own window, drawn by the window itself
-    /// (<c>PrintWindow</c>), never of the screen: whatever else is open is not in it.
-    /// </summary>
-    private static void CaptureTheWindowIfAsked(DrivenApp app, string fileName)
-    {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
-        Directory.CreateDirectory(folder);
-        IntPtr window = app.Window.Properties.NativeWindowHandle.Value;
-        // Asked in the screen's own pixels: on a scaled display the window is larger than this process is told.
-        SetThreadDpiAwarenessContext(new IntPtr(-4));
-        Assert.True(GetWindowRect(window, out Edges edges));
-        using var picture = new System.Drawing.Bitmap(edges.Right - edges.Left, edges.Bottom - edges.Top);
-        using (var graphics = System.Drawing.Graphics.FromImage(picture))
-        {
-            IntPtr context = graphics.GetHdc();
-            const uint renderFullContent = 2;
-            try { PrintWindow(window, context, renderFullContent); }
-            finally { graphics.ReleaseHdc(context); }
-        }
-        picture.Save(Path.Combine(folder, fileName));
-    }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr window, out Edges edges);
-
-    private struct Edges { public int Left, Top, Right, Bottom; }
-
     /// <param name="more">Anything more in the course's own settings.</param>
     /// <param name="secondClassOn">The second class's date; the second date on file by default, so that nothing would move.</param>
     private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null,
@@ -173,7 +131,7 @@ public class SectionVerbsUiTests
         Assert.True(WaitFor(app, "sectionVerbAddClassWay-asACopyOfAClass", "the third way").IsEnabled);
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuAddButton,
                      MenuBar.Dialog(app, "Add Class…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
-        CaptureIfAsked("windows-add-class-dialog.png");
+        WindowPicture.IfAsked(app.Window, "windows-add-class-dialog");
         Press(app, "PrimaryButton", "Add Class… (Add)");
         var result = WaitFor(app, "sectionVerbResult", "what Add Class… did");
         _output.WriteLine("result: " + result.Name);
@@ -208,7 +166,7 @@ public class SectionVerbsUiTests
             Assert.StartsWith("In use, Unit 2 Handout.docx", WaitFor(app, "sectionVerbBackupStoppedRow0", "the file").Name);
             Assert.NotNull(MenuBar.Dialog(app, "the backup that stopped").FindFirstDescendant(cf => cf.ByName($"{Code} could not be backed up, so no pages were created.")));
             Assert.False(File.Exists(Page(app, "Unit 1, Day 3")), "a page was made with no copy saved");
-            CaptureTheWindowIfAsked(app, "windows-backup-stopped.png");
+            WindowPicture.IfAsked(app.Window, "windows-backup-stopped");
         }
         Press(app, "PrimaryButton", "Try Again");
         WaitFor(app, "sectionVerbResult", "what Add Class… did");
@@ -236,11 +194,11 @@ public class SectionVerbsUiTests
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuContinueButton,
                      MenuBar.Dialog(app, "Add Class…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
         source.AsListBoxItem().Select();
-        CaptureIfAsked("windows-add-class-copy.png");
+        WindowPicture.IfAsked(app.Window, "windows-add-class-copy");
         Press(app, "PrimaryButton", "Add Class… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the copy's plan");
         Assert.Contains("“Unit 1, Day 1” would be copied to “Unit 1, Day 3”, dated 2026-09-14.", plan.Name);
-        CaptureIfAsked("windows-add-class-copy-plan.png");
+        WindowPicture.IfAsked(app.Window, "windows-add-class-copy-plan");
         Press(app, "PrimaryButton", "Add Class… (Duplicate)");
         var result = WaitFor(app, "sectionVerbResult", "what the copy did");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.DuplicatedFromTheMenu("Unit 1, Day 1", "Unit 1, Day 3", "2026-09-14"), result.Name);
@@ -283,7 +241,7 @@ public class SectionVerbsUiTests
         var primary = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuContinueButton, primary?.Name);
         Assert.False(primary!.IsEnabled, "Continue was live before the website question had an answer");
-        CaptureIfAsked("windows-roll-over-dialog.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-dialog");
 
         keep.AsRadioButton().IsChecked = true;
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
@@ -300,7 +258,7 @@ public class SectionVerbsUiTests
         WaitFor(app, "sectionVerbPlan", "the rollover's plan again");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverButton,
                      MenuBar.Dialog(app, "Roll Over (plan)").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
-        CaptureIfAsked("windows-roll-over-plan.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-plan");
         Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
         var result = WaitFor(app, "sectionVerbResult", "what the rollover did");
         _output.WriteLine("result: " + result.Name);
@@ -342,7 +300,7 @@ public class SectionVerbsUiTests
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuMakeRoomButton,
                      dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
         Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbPlanNote0")));
-        CaptureTheWindowIfAsked(app, "windows-make-room-plan.png");
+        WindowPicture.IfAsked(app.Window, "windows-make-room-plan");
         Press(app, "PrimaryButton", "Make Room… (Make Room)");
         WaitFor(app, "sectionVerbResult", "what Make Room did");
         MenuBar.CloseDialog(app);
@@ -373,19 +331,19 @@ public class SectionVerbsUiTests
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
-        CaptureTheWindowIfAsked(app, "windows-roll-over-step-1.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-step-1");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var remove = WaitFor(app, "rollOverDomainChoice-remove", "the domain's step");
         Assert.True(remove.AsRadioButton().IsChecked, "Remove it was not chosen when the step came");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverDomainExplanation("Netlify"), WaitFor(app, "rollOverDomainExplanation", "the explanation").Name);
-        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-step-2");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
         Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
-        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2-marked.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-step-2-marked");
         // The one mark (#1154): the sentence is on the box too, what was typed
         // stays, and the mark with it until it can be a domain.
         string notPossible = Plantoir.Core.Assist.AssistWording.RollOverDomainNotPossible;
@@ -410,7 +368,7 @@ public class SectionVerbsUiTests
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         Assert.Equal("Custom domain: " + Plantoir.Core.Assist.AssistWording.MenuRollOverDomainChangedValue(another, "Netlify"),
                      WaitFor(app, "sectionVerbPlanChange1", "the custom domain's row").Name);
-        CaptureTheWindowIfAsked(app, "windows-roll-over-last-step.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-last-step");
         Assert.Equal(old, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
         WaitFor(app, "sectionVerbResult", "what the rollover did");
@@ -443,13 +401,13 @@ public class SectionVerbsUiTests
         Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
         Assert.False(GoesOn(), "Continue was live before there was a word");
-        CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-word-empty");
         box.AsTextBox().Text = "lastname";
         string used = Plantoir.Core.Assist.AssistWording.MenuRollOverWordUsed;
         Assert.Equal(used, WaitFor(app, "rollOverAddressWordUsed", "that the word is used").Name);
         Assert.Equal(used, box.Properties.HelpText.ValueOrDefault);
         Assert.False(GoesOn(), "Continue was live over a used word");
-        CaptureTheWindowIfAsked(app, "windows-roll-over-word-used.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-word-used");
         // Full: a letter typed after the third is refused there, the caret stays and the end is not
         // cut, so taking the third out and typing it again puts it between the second and the fourth.
         box.AsTextBox().Text = "abcdefghijkl";
@@ -466,7 +424,7 @@ public class SectionVerbsUiTests
         string willOpen = Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev");
         string Address() => WaitFor(app, "rollOverAddress", "the address it makes").Name;
         Assert.True(Retry.WhileFalse(() => Address() == willOpen, TimeSpan.FromSeconds(10), ignoreException: true).Result, $"the address reads \"{Address()}\", not \"{willOpen}\"");
-        CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
+        WindowPicture.IfAsked(app.Window, "windows-roll-over-word");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
@@ -504,7 +462,7 @@ public class SectionVerbsUiTests
             Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
             Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtTheOldWebsite, WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
             Assert.True(File.Exists(marker));
-            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped.png");
+            WindowPicture.IfAsked(app.Window, "windows-roll-over-stopped");
         }
         Press(app, "PrimaryButton", "Roll Over… (Try Again)");
         WaitFor(app, "sectionVerbResult", "what the rollover did");
@@ -531,7 +489,7 @@ public class SectionVerbsUiTests
             Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
             Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
             Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtAPage("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
-            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-page.png");
+            WindowPicture.IfAsked(app.Window, "windows-roll-over-stopped-at-a-page");
         }
         Press(app, "PrimaryButton", "Roll Over… (Try Again)");
         WaitFor(app, "sectionVerbResult", "what the rollover did");
