@@ -87,11 +87,13 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 
 Choose {{menu:editUndo}}, which names the deploy while it is the last thing you did. The website goes back to what it showed before that deploy. Your pages in the course do not change.
 
-- Undo needs the internet and your token, because the website is changed at the service. When either is missing, the command is greyed and a line under it says why.
+- On Cloudflare Pages or Netlify, Undo needs the internet and your token, because the website is changed at the service. When either is missing, the command is greyed and a line under it says why.
 - Netlify keeps an earlier website for a limited time. After that the command is greyed, with this reason:
   {{say:shared-rules#undo.deployStep.words.undoGreyedTooOld}}
 - If the website has been deployed again since, Plantoir changes nothing and says so.
-- A first deploy that is taken back leaves one page at the same address. It says the class website is not available.
+- On Cloudflare Pages or Netlify, a first deploy that is taken back leaves one page at the same address. It says the class website is not available.
+- On Cloudflare Pages, a page that Undo took away may still open at its own address for a while.
+- For a folder, Undo puts the folder back as it was before the deploy, and needs no internet. If you had uploaded the folder to your web space, upload it again.
 
 [Undo and redo](page:undo) says more, with what happens when the service does not answer.
 
@@ -106,7 +108,7 @@ A banner is a line above the website in the section's window, with a button that
 ## If it does not work
 
 - **{{control:deployButton}} is greyed, and a banner is above the website.** Something the deploy needs from Plantoir's settings is missing or was refused. The banner says what. Press {{control:openSettings}}.
-- **{{control:deployButton}} is greyed, with no banner.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. It is also greyed when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy). Hold the pointer over the button: the button's help says when the folder cannot be used. It also says when the course is being previewed or deployed somewhere else on this {{machine}}.
+- **{{control:deployButton}} is greyed, with no banner.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. It is greyed while the course is being renamed or restored from a backup, or while its word for a unit is being changed. It is also greyed when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy). Hold the pointer over the button: the button's help says when the folder cannot be used. It also says when the course is being previewed or deployed somewhere else on this {{machine}}.
 - **An alert titled {{control:cannotDeployYet}} appears.** The deploy could not start, and the alert says why. One example is a deploy folder that cannot be used.
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.

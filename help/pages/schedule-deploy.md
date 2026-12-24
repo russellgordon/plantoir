@@ -29,6 +29,8 @@ keywords:
 - notification
 - clock
 - asleep
+- switched off
+- shut down
 description: Schedule Deploy sets a section to deploy on its own at a date and time, as long as this {{machine}} is on and awake then.
 ---
 A scheduled deploy sends a section's website at a date and time you choose, without you pressing Deploy. This {{machine}} must be switched on and awake at that time.
@@ -49,7 +51,7 @@ On a Mac, the plan says three things:
 
 - The Mac must be switched on and awake, with its lid open if closing the lid puts it to sleep.
 - A Mac running on its battery goes to sleep sooner.
-- Plantoir does not wake the Mac. If it is asleep at the time, macOS runs the deploy when the Mac next wakes.
+- Plantoir does not wake the Mac. If it is asleep or switched off at the time, the deploy runs when the Mac is next awake. That could be after the class it was for.
 {{/mac}}
 
 {{picture:schedule-deploy-1}}
@@ -81,7 +83,7 @@ alt: The notification macOS shows after a scheduled deploy, which opens the sect
 
 ## How late a deploy may still run
 
-A {{machine}} that was asleep runs the deploy when it next wakes. You choose how long after the set time that is still worth doing.
+A {{machine}} that was asleep or switched off runs the deploy when it is next awake. You choose how long after the set time that is still worth doing.
 
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.
@@ -91,9 +93,9 @@ If the {{machine}} wakes later than that, Plantoir cancels the deploy, leaves th
 ## Remove a scheduled deploy
 
 1. Select the section and choose {{menu:removeScheduledDeploy}} from the menu bar. The command is also in the menu that opens when you right-click the section.
-2. The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}.
+2. The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}. Undo sets the deploy again only while its time is still ahead.
 
-Plantoir also turns a scheduled deploy off when you remove the section or the course, or rename the course. It does the same when you start the section on a new website for a new year. Making a copy of a course to keep for reference leaves the course's own scheduled deploys as they are.
+Plantoir also turns a scheduled deploy off when you remove the section or the course, or rename the course. It does the same when you roll the section over to a new address. Making a copy of a course to keep for reference leaves the course's own scheduled deploys as they are.
 
 ## Change the time of a scheduled deploy
 

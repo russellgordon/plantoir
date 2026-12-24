@@ -80,7 +80,7 @@ If your Cloudflare account already has a website with that name, because the sec
 
 ## After the first deploy
 
-- Plantoir remembers each section's website. Later deploys of the section ask nothing and go to the same address.
+- Plantoir remembers each section's website. Later deploys of the section ask nothing about the address, and go to the same one.
 - The year in the name is the year of the first deploy. Plantoir does not change it afterwards.
 - Changing a course's code does not change the address. See [Rename or remove a course](page:rename-remove).
 

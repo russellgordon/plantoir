@@ -1,4 +1,7 @@
 # Windows text for `schedule-deploy` (draft, not built)
 
-- Remove Scheduled Deploy still asks first on Windows, until its own piece lands (contract `shared-rules#scheduledDeployCancellation.removingOne.rule`, #1091). The question is "Remove the scheduled deploy?", with Cancel and Remove; neither is the default. When Windows catches up, the command removes the schedule at once, as on the other platform, and Edit ▸ Undo brings it back.
-- The steps in the plan about the lid and the battery are for a MacBook. Windows' own wording for what the PC needs at the scheduled time was not read for this draft.
+Read against `windows-app/Plantoir.Core/Assist/ScheduledDeploy.cs` and `windows-app/Plantoir/Views/SidebarPane.xaml.cs`.
+
+- Remove Scheduled Deploy removes the schedule at once on Windows too, as one Undo step. The page's own steps are right on Windows.
+- The plan says the same things on Windows, of a PC. The PC must be switched on and awake, not asleep, shut down or hibernating, with the lid open if closing it puts it to sleep. On battery a PC goes to sleep sooner. If the PC is asleep at the time, Windows runs the deploy when the PC next wakes, unless that is later than the limit you set.
+- The Windows plan does not mention a PC that was switched off. Do not carry the page's "or switched off" sentence into the Windows text until that is read in the code or ruled.

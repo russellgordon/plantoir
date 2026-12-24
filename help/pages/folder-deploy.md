@@ -55,7 +55,9 @@ alt: The chosen folder open in Finder after a deploy, with a folder named sectio
 
 Each section deploys into a folder of its own inside the one you chose, named `section1`, `section2` and so on. Each of those is one whole website.
 
-A later deploy copies only the files that have changed. Upload again after each deploy, or students keep seeing the website as it was.
+A later deploy copies only the files that have changed. It also takes a page you have hidden out of the folder on this {{machine}}. Upload again after each deploy, or students keep seeing the website as it was.
+
+Uploading does not remove a page you have hidden. Delete that page's file from the web space too, or replace the whole folder there.
 
 ## Things to know
 

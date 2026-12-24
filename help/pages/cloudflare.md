@@ -28,13 +28,16 @@ keywords:
 - web address
 description: Put a section's website on the web with Cloudflare Pages, from a new Cloudflare account to an address you can give your class.
 ---
-Cloudflare Pages is a free service that keeps a section's website on the web. A new course deploys there unless you choose another place. This page goes from no Cloudflare account to a website with an address.
+Cloudflare Pages is a service that keeps a section's website on the web. A new course deploys there unless you choose another place. The course's settings say of it:
+
+{{say:app-rules#publishingDestinations.sentences.cloudflareCaption}}
+ This page goes from no Cloudflare account to a website with an address.
 
 Cloudflare needs two things from you. Your Account ID says which account your websites go into. A token lets Plantoir deploy to that account. You add both once, in Plantoir's settings, and every course that deploys to Cloudflare Pages uses them.
 
 ## Copy your Account ID from Cloudflare
 
-1. Make a free account on Cloudflare's website, and sign in to [the Cloudflare dashboard](https://dash.cloudflare.com).
+1. Make an account on Cloudflare's website, and sign in to [the Cloudflare dashboard](https://dash.cloudflare.com).
 2. Find the Account ID and copy it. Plantoir's own sheet about the Account ID gives the way:
    {{say:app-rules#credentialRequests.requests[3].steps[1] ~ Choose “Workers & Pages” from}}
    {{say:app-rules#credentialRequests.requests[3].steps[2] ~ Find “Account ID” on the}}
@@ -89,13 +92,14 @@ alt: A finished deploy in the section's window, saying the website is live and s
 {{picture:cloudflare-5}}
 alt: The class website open in a browser, at an address that ends in pages.dev.
 
-Later deploys of this section ask nothing. [Deploy a section](page:deploy) describes an ordinary deploy.
+Later deploys of this section ask nothing about the address. [Deploy a section](page:deploy) describes an ordinary deploy.
 
 ## If it does not work
 
 - **{{control:deployButton}} is greyed.** A banner above the section's website says what Plantoir needs: your Account ID, your token, or both. Press {{control:openSettings}} on the banner, add what is missing, and go back to the section.
 - **The banner says the Account ID is not right.** What is saved cannot be an Account ID. Copy it from Cloudflare again and paste it in the {{control:plantoirSettingsDeployingPane}} pane.
 - **The banner says Cloudflare did not accept your token.** The token may have expired or been turned off. Make a new one and change it in the {{control:plantoirSettingsDeployingPane}} pane.
+- **The banner says Plantoir needs your Cloudflare token, though you added one.** Cloudflare refused the token during a deploy, and Plantoir removed it. Make a new one and add it in the {{control:plantoirSettingsDeployingPane}} pane.
 - **The banner says your token cannot deploy to your account.** The token lacks the permission, or names another account than the Account ID does. Make a token as the sheet's steps say, and change it in the pane.
 - **The token stops working months later.** A token made with an end date expires on that date. Plantoir shows the date in the {{control:plantoirSettingsDeployingPane}} pane of its settings. It also shows a warning above the section's website when the date is less than 30 days away, and after it. Make a new token, with an end date after the end of your school year or with none, and change it in that pane. See [See, change or remove a deploy token](page:deploy-tokens).
 - **One file is too large.** Cloudflare has a limit on the size of any one file:
