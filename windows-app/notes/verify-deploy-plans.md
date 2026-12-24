@@ -16,7 +16,7 @@ in it". It is found again, and both a `-SelfTest` case and `WindowsLegTests` in
 
 1. In a VM or on the PC, no network and no credentials needed:
    `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-deploy.ps1 -SelfTest`
-   Expect `0 failed` and 37 `[ok]` lines under "Self-test - sharing unit plans (#824)".
+   Expect `0 failed` and 40 `[ok]` lines under "Self-test - sharing unit plans (#824)".
    Do not go on to step 2 if one is red.
 2. On the physical PC, from the main Mac, in `/Users/russellgordon/plantoir/vm-tools`:
    `./pc-mute.sh` (see `muted=True`), then, in the background,
@@ -24,7 +24,9 @@ in it". It is found again, and both a `-SelfTest` case and `WindowsLegTests` in
    It runs `verify-deploy.ps1` and then `verify-deploy.ps1 -FirstPublish` from the logged-in
    desktop, not elevated (over SSH the saved accounts cannot be seen and the leg is skipped),
    and refuses unless both site records name a `-testing` site.
-   The result is `runs/<label>.vd.txt`; the whole logs are `C:\vm-setup\<label>\plain.log`
+   It ends with `PROVEN` (exit 0) only when both runs exited 0 and both say
+   `SHARING LEG: RAN`; otherwise `NOT PROVEN` and why (exit 4).
+   The result is `runs/<label>.vd.txt`, with every `[skip]` and `[FAIL]` line; the whole logs are `C:\vm-setup\<label>\plain.log`
    and `first.log`. The script waits at most three hours for both runs.
 
 The leg makes ONE new Cloudflare Pages project, `...plans-2099...`, and removes it again
@@ -44,6 +46,10 @@ the heading. In the Result block's measured lines:
   check itself is `[ok]`; copy these lines into #1173, whose cause is not known yet;
 - "unit plans, <what>: so at ask N, not the first" when robots.txt, `fail_open` or the count of
   deployments came late. Not a failure either; a high N is worth reporting.
+
+The LAST line of the Result block is `SHARING LEG: RAN`. If it is `SHARING LEG: DID NOT RUN (why),
+so this run is not a pass`, nothing was proven about sharing and the run exits 1, whatever else passed.
+A Credential Manager that did not answer is a `[FAIL]`, never "nothing kept" (review of 2026-12-24, L1).
 
 A skip saying the folder "already keeps a username and password" means the leg did NOT run:
 the `Plantoir unit plan/<folder id>/<course>` entry there is not this script's to remove.

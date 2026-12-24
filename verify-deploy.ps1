@@ -40,6 +40,10 @@
     a FAILURE. The distinction matters: a script that quietly passes because it
     ran nothing is the failure mode this whole file exists to prevent.
 
+    SHARING UNIT PLANS IS THE EXCEPTION. The last line of the Result block says
+    "SHARING LEG: RAN" or "SHARING LEG: DID NOT RUN" and why, and a run whose
+    sharing leg did not run exits 1, whatever else passed.
+
 .PARAMETER WorkingFolder
     A Plantoir working folder. Defaults to a copy made for testing, never a
     teacher's own.
@@ -105,6 +109,17 @@ $script:Quiet = $false
 function Ok([string]$text) { $script:Pass++; if (-not $script:Quiet) { Write-Host "  [ok]   $text" -ForegroundColor DarkGray } }
 function No([string]$text) { $script:Fail++; $script:Failures += $text; if (-not $script:Quiet) { Write-Host "  [FAIL] $text" -ForegroundColor Red } }
 function Skipped([string]$text) { $script:Skip++; Write-Host "  [skip] $text" -ForegroundColor Yellow }
+# Whether the unit plans were really shared, set by that leg itself: RAN only
+# once it has gone through to Stop Sharing. Printed as the LAST line of the
+# Result block, so that a tail of the log keeps it; $true only when it ran.
+# verify-deploy.sh's print_plans_leg is its twin, word for word, and
+# vm-tools' pc-verify-deploy.sh reads the line.
+$script:PlansLeg = 'DID NOT RUN (the run never reached it)'
+function Write-PlansLeg {
+    if ($script:PlansLeg -ceq 'RAN') { Write-Host "  SHARING LEG: RAN"; return $true }
+    Write-Host "  SHARING LEG: $($script:PlansLeg), so this run is not a pass" -ForegroundColor Red
+    return $false
+}
 
 # ------------------------------------- Cloudflare's production address (#680)
 # `wrangler pages deploy` returns when the upload is accepted, not when
@@ -934,11 +949,14 @@ function Initialize-Plans([string]$LauncherFile = (Join-Path $PSScriptRoot 'depl
     $script:PlansAccount = [CredApi]::ReadSecret('containerized-quartz-cloudflare-account')
     return $true
 }
-function Test-PlansCredential {  # whether one is kept, without reading it
-    $found = [IntPtr]::Zero
-    if (-not [CredApi]::CredRead($script:PlansTarget, 1, 0, [ref]$found)) { return $false }
-    [CredApi]::CredFree($found)
-    return $true
+# Whether one is kept, without reading it out: 'kept', 'none', or 'no answer'
+# when Credential Manager failed, which is never 'none' (#1129): the leg would
+# replace, then remove, a password it promised not to touch.
+function Get-PlansCredential([scriptblock]$Ask = { [CredApi]::HasSecret($script:PlansTarget) }) {
+    $answer = & $Ask
+    if ($answer -eq 1) { return 'kept' }
+    if ($null -ne $answer -and $answer -eq 0) { return 'none' }
+    return 'no answer'
 }
 
 # ----------------------------------------------------------------- self-test
@@ -952,7 +970,7 @@ function Test-PlansCredential {  # whether one is kept, without reading it
 # #743 a second stub (the mac's files.py, also copied byte for byte) proves
 # Get-CheckedResponse with the mac's five #740 cases, and since #877 a third
 # (its whole.py) the real page and link checks with its #869 cases, 25 in all.
-# The unit plans leg (#824) adds 37 of its own, with a stub of its own: 62.
+# The unit plans leg (#824) adds 40 of its own, with a stub of its own: 65.
 function Invoke-SelfTest {
     $st = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-deploy-selftest-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $script:CfPoll = 1
@@ -1596,6 +1614,22 @@ server.serve_forever()
             }
         }
         $script:PlansAccount = ''
+
+        # A Credential Manager that fails is not one that keeps nothing.
+        $words = @(foreach ($given in 0, 1, -1) { Get-PlansCredential { $given } }) -join ', '
+        if ($words -ceq 'none, kept, no answer') { Ok "Credential Manager's three answers: nothing kept, one kept, and no answer, which is never 'nothing kept'" }
+        else { No "Credential Manager's three answers were read as: $words" }
+
+        # The Result block's last line, and what it does to the exit code.
+        $legBefore = $script:PlansLeg
+        foreach ($leg in @(@{ Says = 'RAN'; Want = $true; Line = 'SHARING LEG: RAN' }, @{ Says = 'DID NOT RUN (a reason)'; Want = $false; Line = 'SHARING LEG: DID NOT RUN (a reason), so this run is not a pass' })) {
+            $script:PlansLeg = $leg.Says
+            $said = @(Write-PlansLeg 6>&1)
+            $line = ([string]$said[0]).Trim()
+            if ($said.Count -eq 2 -and $line -ceq $leg.Line -and $said[1] -eq $leg.Want) { Ok "the last line for a leg that $($leg.Says): '$line'" }
+            else { No "the last line for a leg that $($leg.Says): $($said -join ' | ')" }
+        }
+        $script:PlansLeg = $legBefore
 
         # One line of $script:Presses per press: exit, word, main, copy, stillOpen.
         function Invoke-PlansShare([string]$Log, [string[]]$Flags = @()) {
@@ -2793,13 +2827,21 @@ if ($haveCloudflare) {
 # the self-test). documentation/07-deployment.md -> "Sharing a unit plan (#709)"
 # says why each check is here.
 Hdr "Sharing unit plans - Cloudflare Pages (#709)"
+$plansKept = if ($haveCloudflare -and $plansReady) { Get-PlansCredential } else { '' }
 if (-not $haveCloudflare) {
+    $script:PlansLeg = 'DID NOT RUN (no Cloudflare credentials)'
     Skipped "unit plans (no Cloudflare credentials)"
 } elseif (-not $plansReady) {
+    $script:PlansLeg = 'DID NOT RUN (what it needs from deploy.ps1 was not found there)'
     No "unit plans: how deploy.ps1 names a folder or keeps a password was not found in it, so the leg could not run"
-} elseif (Test-PlansCredential) {
+} elseif ($plansKept -ceq 'no answer') {
+    $script:PlansLeg = 'DID NOT RUN (Credential Manager did not say whether a username and password are kept already)'
+    No "unit plans: Credential Manager did not say whether this folder already keeps a username and password for $Course's plans, so nothing was shared"
+} elseif ($plansKept -cne 'none') {
+    $script:PlansLeg = 'DID NOT RUN (this folder already keeps a username and password for the plans)'
     Skipped "unit plans: this folder already keeps a username and password for $Course's plans, which this run will not read or replace"
 } else {
+    $script:PlansLeg = 'DID NOT RUN to its end (its failures say why)'
     $hidden = $true
     try { Hide-PlansState } catch { $hidden = $false; No "unit plans: the course's own planning folder could not be set aside, so nothing was shared: $($_.Exception.Message)" }
     if ($hidden) {
@@ -2891,12 +2933,15 @@ if (-not $haveCloudflare) {
             if ($share.ExitCode -eq 0) { Ok "Remove Password exited 0" } else { No "Remove Password failed" }
             Expect-Plans "open again: the list of plans" 200 $url
             Expect-Plans "open again: the answer key colleagues opened with the password" 404 "$url$key"
-            if (Test-PlansCredential) { No "Remove Password left the Credential Manager item" }
+            $plansKept = Get-PlansCredential
+            if ($plansKept -ceq 'kept') { No "Remove Password left the Credential Manager item" }
+            elseif ($plansKept -cne 'none') { No "Credential Manager did not say whether Remove Password removed its item" }
             else { Ok "Remove Password removed the Credential Manager item"; $script:PlansState.stored = $false; Write-PlansSentinel }
             if ([string](@(Get-PlansMarkerValue 'address') | Select-Object -First 1) -ceq $url) { Ok "the address did not change" } else { No "the address changed" }
 
             # 6. Stop sharing. Gone already: nothing is left to delete.
             if ((Invoke-PlansStopLeg) -and -not (Test-Path -LiteralPath $script:PlansMarker)) { $script:PlansName = '' }
+            $script:PlansLeg = 'RAN'
         }
         $first = $null; $second = $null
     }
@@ -3009,8 +3054,9 @@ Write-Host "  logs: $work"
 if ($script:Fail -gt 0) {
     Write-Host "  Failures:" -ForegroundColor Red
     foreach ($f in $script:Failures) { Write-Host "    - $f" -ForegroundColor Red }
-    exit 1
 }
+$shared = Write-PlansLeg
+if ($script:Fail -gt 0 -or -not $shared) { exit 1 }
 exit 0
 
 }
@@ -3035,6 +3081,7 @@ finally {
         Write-Host ""
         Write-Host "THIS RUN DID NOT FINISH - it stopped before the Result block." -ForegroundColor Red
         Write-Host "Whatever it printed above, the publishing path is NOT verified." -ForegroundColor Red
+        [void](Write-PlansLeg)
         exit 1
     }
 }

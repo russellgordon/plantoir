@@ -11566,7 +11566,11 @@ a header (`X-Robots-Tag`, the share's id) by `Expect-PlansHeader` and
 `plans_expect_header`, which write each answer that missed into the Result
 block with its status (#1173); robots.txt, `fail_open` and the count of
 deployments by `Test-PlansFact` and `plans_fact`. Whether the old open copy is
-closed is asked once, because waiting there would hide a copy still open. Written on
+closed is asked once, because waiting there would hide a copy still open. The
+last line of the Result block, on both platforms, is `SHARING LEG: RAN` or
+`SHARING LEG: DID NOT RUN (why)`, set by the leg itself; a run whose leg did not
+run (no Cloudflare credentials, a password kept already, a credential store that
+did not answer, a share that gave no address) exits 1. Written on
 2026-12-24 and not yet run on Windows.
 
 **Since 1.9.3 (#749, #739)** every Netlify call names `--target netlify`

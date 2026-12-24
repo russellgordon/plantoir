@@ -622,9 +622,11 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > the course's plans shared for school year 2099 open, protected, again
    > with no flag, with a new password and open again, each fetched back
    > (the left-out answer key must answer 404), then Stop Sharing. It makes
-   > one Cloudflare project and deletes it, and it is skipped, not failed,
-   > when the test folder already keeps a username and password for that
-   > course's plans, which it never reads.
+   > one Cloudflare project and deletes it. It is skipped when the test
+   > folder already keeps a username and password for that course's plans,
+   > which it never reads. **A run that skipped it is not a pass**: the last
+   > line of the Result block must read `SHARING LEG: RAN`, and a run that
+   > ends `SHARING LEG: DID NOT RUN (why)` exits 1, on both platforms.
    >
    > **On Windows, run it from the checkout being released, and once with
    > `-FirstPublish`** (#630, #623). It mirrors that checkout's launchers and

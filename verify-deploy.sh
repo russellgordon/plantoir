@@ -71,6 +71,10 @@
 # may leave a deployed site's own host; what the site still asks today is
 # printed and counted as the expected failures #566 removes.
 #
+# The LAST line of the Result block says "SHARING LEG: RAN" or "SHARING LEG:
+# DID NOT RUN" and why; a run whose sharing leg did not run exits 1, whatever
+# else passed.
+#
 # It uses ONE course throughout, on purpose: a Netlify site and a Cloudflare
 # project are created once and reused, rather than littering the accounts with
 # one per case. The names are printed at the end so they can be deleted.
@@ -113,6 +117,19 @@ ok()   { echo "  ✅ $1"; PASS=$((PASS+1)); }
 no()   { echo "  ❌ $1"; FAIL=$((FAIL+1)); }
 skip() { echo "  ⏭️  $1"; SKIP=$((SKIP+1)); }
 hdr()  { echo; echo "──────── $1"; }
+# BEGIN plans_leg_line
+# Whether the unit plans were really shared, set by that leg itself: RAN only
+# once it has gone through to Stop Sharing. Printed as the LAST line of the
+# Result block, so that a tail of the log keeps it; 0 only when it ran.
+# verify-deploy.ps1's Write-PlansLeg is its twin, word for word, and vm-tools'
+# mac-verify-deploy.sh reads the line.
+PLANS_LEG="DID NOT RUN (the run never reached it)"
+print_plans_leg() {
+  if [ "$PLANS_LEG" = RAN ]; then echo "  SHARING LEG: RAN"; return 0; fi
+  echo "  SHARING LEG: $PLANS_LEG, so this run is not a pass"
+  return 1
+}
+# END plans_leg_line
 
 CONFIG="$WORKING_FOLDER/courses/$COURSE/course_config.json"
 PUBLIC_DIR="$WORKING_FOLDER/courses/$COURSE/.merged_output/section$SECTION/public"
@@ -3201,12 +3218,28 @@ plans_stop_leg() {
 # values are on no command line either (#922).
 eval "$(sed -n '/^# BEGIN keychain_save$/,/^# END keychain_save$/p' "$REPO/deploy.sh")"
 
+# BEGIN plans_leg
+# Whether one is kept, without reading it out: kept, none (44 is the store
+# tool's "could not be found"), or "no answer", which is never none: the leg
+# would replace, then remove, a password it promised not to touch.
+plans_credential() {
+  security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1
+  case $? in 0) echo "kept" ;; 44) echo "none" ;; *) echo "no answer" ;; esac
+}
 hdr "Sharing unit plans — Cloudflare Pages (#709)"
+PLANS_KEPT=""
+[ "$HAVE_CLOUDFLARE" = true ] && PLANS_KEPT=$(plans_credential)
 if [ "$HAVE_CLOUDFLARE" != true ]; then
+  PLANS_LEG="DID NOT RUN (no Cloudflare credentials)"
   skip "unit plans (no Cloudflare credentials)"
-elif security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1; then
+elif [ "$PLANS_KEPT" = "no answer" ]; then
+  PLANS_LEG="DID NOT RUN (the Keychain did not say whether a username and password are kept already)"
+  no "unit plans: the Keychain did not say whether this folder already keeps a username and password for $COURSE's plans, so nothing was shared"
+elif [ "$PLANS_KEPT" != none ]; then
+  PLANS_LEG="DID NOT RUN (this folder already keeps a username and password for the plans)"
   skip "unit plans: this folder already keeps a username and password for $COURSE's plans, which this run will not read or replace"
 else
+  PLANS_LEG="DID NOT RUN to its end (its failures say why)"
   # Borrowed and put back exactly: a fresh course has no .internal yet, a
   # taught one may hold a plan of the teacher's own, and either may have
   # sites already recorded.
@@ -3287,16 +3320,17 @@ else
     plans_share "$WORK/plans-open-again.log" --remove-password && ok "Remove Password exited 0" || no "Remove Password failed"
     plans_expect "open again: the list of plans" 200 "$PLANS_URL"
     plans_expect "open again: the answer key colleagues opened with the password" 404 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf"
-    if security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1; then
-      no "Remove Password left the Keychain item"
-    else
-      ok "Remove Password removed the Keychain item"; PLANS_STORED=false
-    fi
+    case "$(plans_credential)" in
+      kept) no "Remove Password left the Keychain item" ;;
+      none) ok "Remove Password removed the Keychain item"; PLANS_STORED=false ;;
+      *)    no "the Keychain did not say whether Remove Password removed its item" ;;
+    esac
     [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["address"])' "$PLANS_MARKER" 2>/dev/null)" = "$PLANS_URL" ] \
       && ok "the address did not change" || no "the address changed"
 
     # 6. Stop sharing.
     plans_stop_leg
+    PLANS_LEG=RAN
     if [ "$_stopped" = true ]; then
       # Gone already: only this leg's own entry leaves the list.
       _kept=()
@@ -3308,6 +3342,7 @@ else
   fi
   restore_the_plans_leg
 fi
+# END plans_leg
 
 # --------------------------------------------------------- the three pairings
 # Run as the app runs them: the primary first, then each additional, one
@@ -3489,4 +3524,6 @@ else
   echo "    Folder:     $FOLDER_TARGET"
 fi
 echo "  Logs: $WORK"
+# BEGIN the last line
+print_plans_leg || exit 1
 [ "$FAIL" -eq 0 ] || exit 1
