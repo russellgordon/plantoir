@@ -11688,6 +11688,10 @@ def folder_that_cannot_be_opened(course_dir: Path, section_number: int, excluded
         for name in sorted(folders):
             if _is_hidden(name) or name in left_out.get(place, ()):
                 continue
+            # Never on the website (#1068, ruling 218.1), except in Media,
+            # which the site shares whole.
+            if how_i_teach.is_a_folder_kept_by_undo(name) and not _is_media_name(place.split("/")[0]):
+                continue
             if place == "" and _is_section_folder(name) and name != section_name:
                 continue
             inside.append(f"{place}/{name}" if place else name)

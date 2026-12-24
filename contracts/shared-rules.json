@@ -42843,7 +42843,7 @@
     "note": "A course that holds a folder Plantoir cannot open (#870, rulings 209.23, 211.3 and 211.4 of 2026-12-24). AUTHORED. Until this the shared folders were copied by a walk that passed over such a folder without a word, so the next deploy took its pages off the website, and a preview opened without them.",
     "rule": "No deploy and no preview goes on without a folder Plantoir could not open, and it says which one. Before a build (build_site.py, serving a preview or --build-only) reads or changes anything in the course, it looks into every folder the website is made from; at the first one it cannot open it prints the reason, the advice for this computer when there is one, and the marker, and exits 1. Nothing is built, shown, mirrored or sent. A serving run says words.preview, a --build-only one the deploy's words.",
     "whichFolders": {
-      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot, and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
+      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot; a folder kept by Undo (keptByUndoOffTheWebsite), which is never on the website, except inside Media, which is shared whole; and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
       "cannotBeOpened": "The folder's names cannot be read, whatever error the computer gives, while the folder it is in still lists it. The error alone does not say: inside the mac's website builder a folder the teacher's account may not open answers \"No such file or directory\" as often as \"Permission denied\" (measured 2026-12-24). A folder that has gone by the time it is looked into is not one.",
       "caseShape": "folders are made in the course ICS3U, section 1; those in closed are then closed to this account; excluded is excluded_items. expect is the marker's folder, or null when the build goes on.",
       "cases": [
@@ -42986,6 +42986,42 @@
             "Handouts/.trash"
           ],
           "expect": null
+        },
+        {
+          "name": "a folder kept by Undo at the top of the course is never on the website",
+          "folders": [
+            "Handouts",
+            "Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "nor is one inside a shared folder or the section's own, with everything in it",
+          "folders": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "closed": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "one inside Media is shared with the website as Media is",
+          "folders": [
+            "Handouts",
+            "Media/Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Media/Labs (kept by Undo)"
+          ],
+          "expect": "Media/Labs (kept by Undo)"
         },
         {
           "name": "every folder opens",
