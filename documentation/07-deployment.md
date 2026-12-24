@@ -6615,6 +6615,25 @@ registered is not treated as missed. Two earlier simulations (before the fix)
 agreed. A start missed while the PC was ASLEEP is measured since 2026-10-31 —
 the next paragraph; one missed while it was switched OFF is still not.
 
+**A PC switched off across the moment (#1179): the trigger has an end.** Until
+v2.0.0 the task had `StartWhenAvailable` true and no `<EndBoundary>`. Microsoft
+says that setting does nothing for such a task: it "applies only to time-based
+tasks with an end boundary or time-based tasks that are set to repeat
+infinitely" ([StartWhenAvailable](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable)),
+and a task set to run once does not run after a reboot unless it has an expiry
+date ([KB 2437520](https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/scheduled-task-not-run-upon-reboot-machine-off)).
+So `TaskXml` now writes one, a year after the moment
+(`TaskScheduling.EndOfTheTrigger`). REJECTED: an end at the course's lateness
+window, or at the longest one offered (two weeks). The run itself is what
+cancels a deploy that is too late and tells the teacher; Windows never starts a
+trigger that has ended, so nobody would be told. A deploy set by v1.6.0 to
+v1.9.3 keeps its old task until it is set again. Pinned by
+`TaskDefinitionTests.SchedulingRegistersATaskThatIsStillStartedAfterThePcWasSwitchedOff`
+and, read back from the real Task Scheduler,
+`TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken`. Documented, not yet
+measured: the rehearsal and the trial are in
+`windows-app/notes/222-d-schedule-a-deploy-in-rows.md`.
+
 **A sleep across the moment, measured (#554).** The machine: Lenovo
 20QES70500, Intel i5-8365U, Windows 11 Pro 26200, on mains; `powercfg /a` lists
 Modern Standby (S0 Low Power Idle) and Hibernate, no S3. The installed
@@ -6674,7 +6693,10 @@ What this does and does not show:
   across the moment (screen off, no hibernation) was not isolated; the run
   did make progress during the 2 min 20 s of Modern Standby after the timer
   wake, so a task can run in it.
-- **Switched off** across the moment: not measured.
+- **Switched off** across the moment: not measured. By Microsoft's description
+  the task of that day would not have run (see "A PC switched off across the
+  moment" above). Here the task started the same second the PC woke, which looks
+  like the ordinary timer firing late, not a missed start being caught up.
 - **Woken OUTSIDE the window: not measurable here today.** The shortest window
   is a day, so the run's `tooLateToRun` path after a real sleep would need the
   PC asleep for over 24 hours. The decision itself is pure code
