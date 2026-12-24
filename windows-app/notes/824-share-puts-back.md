@@ -12,16 +12,15 @@ Written 2026-12-24 without a machine; its first build is below. The runner's par
 | #1153 item 4: the ledger | held | every block read; no 824 entry is left |
 | #992: put back after Cancel, at Quit Anyway, at the next opening, every three minutes | none | done |
 | #1087: the still-open notice, `lookAgain`, the course row's mark | none | done |
-| #824: the bar, the dialog, the tables, the questions, the trail | none | written; **the bar is not in the window until #801 is** |
+| #824: the bar, the dialog, the tables, the questions, the trail | none | written; the bar is on #801's Planning tab since `batch/win-planning-and-sharing` |
 
 ## Not written
 
-- **The one line that puts the bar in the window.** Every command of a share is on the bar at the foot of the course's Planning tab, as on the Mac, and in no menu. Windows' Planning tab is #801 (`issue/790b-planning-tab`), not on this branch. It keeps the place: `ShareBarSlot.Child = new PlanShareBarView(course, workingFolder);` in `PlanningTabView`. Until then nobody can start a share; the course row's mark, the later tries and the looks work without it.
 - `verify-deploy.ps1`'s plans leg (below); the marker a reference copy moves aside.
 
 ## What a teacher sees
 
-- `PlanShareBarView` draws the bar from the markers and records, never from memory, and again when a run ends, a later try ends or a look clears a notice.
+- `PlanShareBarView` draws the bar from the markers and records, never from memory, and again when a run ends, a later try ends or a look clears a notice; since slice 6 also at each look of the tab, and only when it says something else. Its rows wrap and its height is the tab's to say (`801-planning-tab.md`, slice 6, which also has the clerk's one list for both issues).
 - `PlanShareDialog` is ONE `ContentDialog` for a whole run, since a window shows one at a time. `PlanShareDialogFacts.Step` (Core, tested) works out the step afresh at every change: working, "Stop this share?", a credential, the two tables, "Share without a password?", not put back, still open, the new password, ended.
 - Cancel greys from the moment the run cannot be taken back, and an open "Stop this share?" goes with it.
 - The quit question: `MainWindow` calls `PlanShareDialog.GiveWay` before it asks and `ComeBack` when the teacher keeps working. The run goes on meanwhile.
@@ -75,7 +74,7 @@ Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeR
 - **L5.** A tree that did not end in ten seconds, or that Windows will not list, is not gone: nothing is put back beside it. A share is then not put back yet, and a later try does it.
 - **L6.** What goes wrong in one course's try, or in one look, ends neither the round nor the later ones; it is in the diagnostic log.
 - **L7.** What goes wrong in drawing the dialog is logged and never reaches the run.
-- **L9.** The three tests of the bar are skipped until #801; the skip goes with #801's line.
+- **L9.** The three tests of the bar run: the skip went with #801's slice 6, where they have a stub assistant and one unit.
 - **Left.** L8: choices that cannot be written still answer "n" in silence, as on the Mac; it is one change for both, and needs words. L10 is the contract's.
 
 ## Set aside

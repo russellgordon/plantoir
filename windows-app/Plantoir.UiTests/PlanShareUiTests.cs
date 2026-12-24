@@ -9,10 +9,8 @@ namespace Plantoir.UiTests;
 /// #824 and #1087 in the real window. Nothing here may reach a website: no
 /// marker has the plans' <c>name</c>, so a look skips it
 /// (<c>PlanAddressLook.PlansWithANotice</c>), and no share is started.
-/// The bar's tests need #801's Planning tab to hold it
-/// (<c>ShareBarSlot.Child = new PlanShareBarView(course, workingFolder);</c>);
-/// until then they are skipped (<see cref="ShowTheBar"/>). Take the skip out
-/// with #801's line, or a lost Planning tab would pass unseen.
+/// The bar is on the Planning tab, under a plan, so its tests have an assistant
+/// (a stub) and one unit. How it fits is <c>PlanningTabUiTests</c>'.
 /// </summary>
 [Collection("drives the real app")]
 public class PlanShareUiTests
@@ -27,7 +25,8 @@ public class PlanShareUiTests
 
     private static DrivenApp Launch(string marker) => new(courses =>
     {
-        EndToEnd.WriteCourse(courses, Code, "Grade 10 Science", new[] { "Concepts" });
+        string course = EndToEnd.WriteCourse(courses, Code, "Grade 10 Science", new[] { "Concepts" });
+        PlanningTabUiTests.WriteAPlan(course, "unit-1-cells", "Unit 1", "Cells", "2001-02-05", "2001-02-16");
         int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
         string path = PlanSharing.MarkerPath(Path.Combine(courses, Code), year);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -39,9 +38,7 @@ public class PlanShareUiTests
     private static AutomationElement ShowTheBar(DrivenApp app)
     {
         app.SelectCourse(Code);
-        AutomationElement? tab = app.FindOrNull("courseTabPlanning", Patience);
-        Skip.If(tab is null, "there is no Planning tab to hold the share bar: #801 is not here yet");
-        tab!.Patterns.SelectionItem.Pattern.Select();
+        app.Find("courseTabPlanning", "the Planning tab").Patterns.SelectionItem.Pattern.Select();
         return app.Find("planShareBar", "the share bar");
     }
 
@@ -56,8 +53,8 @@ public class PlanShareUiTests
         Assert.Contains(words, app.Find("sidebar-" + Code, "the course's row").HelpText);
     }
 
-    [UiSkippableFact]
-    public void TheBarShowsAnOpenShareAndStopSharingAsksWithNoDefault()
+    [UiFact]
+    public void TheBarShowsAnOpenShareAndStopSharingAsksWithNoDefault() => PlanningTabUiTests.WithAnAssistant(() =>
     {
         using var app = Launch(Marker("shared"));
         ShowTheBar(app);
@@ -72,10 +69,10 @@ public class PlanShareUiTests
         Assert.True(Retry.WhileFalse(() => cancel.Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the focus is not on Cancel");
         cancel.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not close the question");
-    }
+    });
 
-    [UiSkippableFact]
-    public void TheBarSaysThatAStopWasNotConfirmedAndOffersTryAgain()
+    [UiFact]
+    public void TheBarSaysThatAStopWasNotConfirmedAndOffersTryAgain() => PlanningTabUiTests.WithAnAssistant(() =>
     {
         using var app = Launch(Marker("stopping"));
         AutomationElement bar = ShowTheBar(app);
@@ -84,10 +81,10 @@ public class PlanShareUiTests
         Assert.Contains(PlanSharingWording.StopUnconfirmedTitle, texts);
         Assert.Contains(texts, text => text.Contains(PlanSharingWording.StopNotCheckedMessage, StringComparison.Ordinal));
         Assert.Equal(PlanSharingWording.TryAgain, app.Find("planShareTryAgain", "Try Again").Name);
-    }
+    });
 
-    [UiSkippableFact]
-    public void ProtectingThePlansTakesTheAnswerKeysTickAway()
+    [UiFact]
+    public void ProtectingThePlansTakesTheAnswerKeysTickAway() => PlanningTabUiTests.WithAnAssistant(() =>
     {
         using var app = Launch("{\"documents\": {}}");
         ShowTheBar(app);
@@ -95,5 +92,21 @@ public class PlanShareUiTests
         app.Find("planShareAnswerKeys", "Include Answer Keys");
         app.Find("planShareProtect", "Protect").AsCheckBox().Toggle();
         app.AssertAbsent("planShareAnswerKeys", "Include Answer Keys, with a password");
-    }
+    });
+
+    /// <summary>What the bar shows is read from the disk, so a share made elsewhere is there when the window comes back.</summary>
+    [UiFact]
+    public void AShareMadeElsewhereIsShownWhenTheWindowComesBack() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}");
+        ShowTheBar(app);
+        app.Find("planShareButton", "Share Unit Plans");
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
+        File.WriteAllText(PlanSharing.MarkerPath(Path.Combine(app.WorkspacePath, "courses", Code), year), Marker("shared"));
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+        app.BringToFront();
+        Assert.Equal(Address, app.Find("planShareAddress", "the address").Name);
+        app.AssertAbsent("planShareButton", "Share Unit Plans, once shared");
+    });
 }

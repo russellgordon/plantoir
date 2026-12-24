@@ -15042,9 +15042,7 @@ hidden key catcher. Initial focus moved to Cancel as #979's
 style on Stop Deploy: ruled plain. Leaving `Handled` false when the key is
 the box's: the button would then be invoked.
 
-**Not built here, and why.** Windows has no share of unit plans yet (#824),
-so no panel asks "Stop this share?"; the words, the setting and its
-Settings row are in place for it, as the mac shows both rows.
+**"Stop this share?"** came with #824: `PlanShareDialog` asks it.
 
 **The first review's fixes (2026-11-20).** *Every route asks.* The console's
 own "Stop" beside the answer box (`consoleStopButton`; the mac has no such
@@ -16150,12 +16148,24 @@ what was read and what is still to be measured on a Windows machine.
   reading the browser's command line and starting that program (a Store
   browser has none). In a run with `--state-dir` nothing is started: what
   would have opened is written to `browser-opened.txt` there.
+- **The share bar and the sizes (#824, #838):** `PlanShareBarView` is the tab's
+  last row, half the tab at most (`PlanningTab.ShareBarAtMost`), and scrolls
+  inside itself; `WrapRow` (arithmetic in Core, `WrappedRow`) takes a row's
+  controls on to more lines when a small window or large text leaves no room
+  for one. Rejected: horizontal StackPanels and Auto columns, which let what
+  does not fit run out of the window; VariableSizedWrapGrid, whose cells are
+  all as wide as the first. `WrappedRowTests`, `PlanningTabUiTests`.
 - **Plan a Unit:** `PlanAUnit.OpeningMessage` in place of the greeting, through
   the doors Revise With ▸ opens. It writes nothing in the course.
 - **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
   the click, to both Revise doors.
 
 ## Sharing unit plans (#709): what Windows owes
+
+**Written since (#824, 2026-12-24):** all of it but the plans leg of
+`verify-deploy.ps1` and the reference copy moving the markers aside;
+`windows-app/notes/824-share-puts-back.md` says how. What follows is the list
+it was built from.
 
 The mac shares a course's unit plans to Cloudflare Pages from the Planning
 tab (`documentation/07-deployment.md` → "Sharing a unit plan (#709)" says

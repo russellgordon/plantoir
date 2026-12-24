@@ -21,6 +21,8 @@ public class CoursePageTabsTests
 
     private static string Planning => Source("PlanningTabView.cs");
 
+    private static string ShareBar => Source("PlanShareBarView.cs");
+
     private static XElement Named(string name) =>
         XDocument.Parse(Source("CourseSettingsView.xaml")).Descendants().Single(e => (string?)e.Attribute(X + "Name") == name);
 
@@ -103,14 +105,60 @@ public class CoursePageTabsTests
         Assert.DoesNotContain("FileSystemWatcher", Planning);
     }
 
-    /// <summary>#824's bar has its row: the last, as tall as what is in it, and gone with the plan when none is shown.</summary>
+    /// <summary>#824's bar is in its row: the last, half the tab at most, and gone with the plan when none is shown.</summary>
     [Fact]
     public void TheShareBarHasItsPlace()
     {
         Assert.Contains("internal Border ShareBarSlot { get; }", Planning);
         Assert.Contains("public PlanningTabView(Course course, string workingFolder)", Planning);
         Assert.Contains("Grid.SetRow(ShareBarSlot, 2);", Planning);
+        Assert.Contains("        _shareBar = new PlanShareBarView(course, workingFolder);\n        ShareBarSlot.Child = _shareBar;\n", Planning);
+        Assert.Contains("SizeChanged += (_, args) => ShareBarSlot.MaxHeight = PlanningTab.ShareBarAtMost(args.NewSize.Height);", Planning);
         Assert.Contains("_bar.Visibility = PlanArea.Visibility = ShareBarSlot.Visibility =\n            hasPlans && !_couldNotShow ?", Planning);
+    }
+
+    /// <summary>
+    /// The bar reads the markers again at every look of the tab, goes on over a
+    /// page an Undo made anew with its ticks and its run, and lets go with the
+    /// tab, since WinUI need not raise Unloaded as a window closes.
+    /// </summary>
+    [Fact]
+    public void TheShareBarLivesAsTheTabDoes()
+    {
+        Assert.Contains("        ShowTheRightPart();\n        _shareBar.LookAgain();\n", Planning);
+        Assert.Contains("        _shareBar.TakeOverFrom(earlier._shareBar);\n", Planning);
+        int letGo = Planning.IndexOf("internal void LetGo()", StringComparison.Ordinal);
+        Assert.True(letGo > 0 && Planning.IndexOf("        _shareBar.LetGo();\n", letGo, StringComparison.Ordinal) is var there && there > letGo && there - letGo < 400);
+        Assert.Contains("        _share = earlier._share;\n        _protects = earlier._protects;\n        _includesAnswerKeys = earlier._includesAnswerKeys;\n", ShareBar);
+        Assert.Contains("Unloaded += (_, _) => { if (!IsLoaded) Follow(false); };", ShareBar);
+        // One place follows and one lets go, so neither is ever done twice.
+        Assert.Equal(1, ShareBar.Split("PlanShareWatcher.Shared.Changed += FilesChanged;").Length - 1);
+        Assert.Contains("        if (follows == _follows) return;\n", ShareBar);
+        // Drawn again only when it says something else: a redraw takes the keyboard from its buttons.
+        Assert.Contains("        if (says == _drawn) return;\n        _drawn = says;\n        Draw();\n", ShareBar);
+        Assert.Contains("_course.Configuration.DeployTarget", ShareBar);
+        Assert.Contains("            _drawn = null;   // its colours were taken from the other theme\n", ShareBar);
+    }
+
+    /// <summary>
+    /// Nothing in the bar or the empty tab is laid out by a panel that lets
+    /// what does not fit run out of it (#838): what a teacher sees is
+    /// <c>PlanningTabUiTests</c>', the arithmetic <see cref="WrappedRowTests"/>'.
+    /// </summary>
+    [Fact]
+    public void NoRowOfTheTabRunsOutOfTheWindow()
+    {
+        Assert.DoesNotContain("Orientation.Horizontal", ShareBar + Planning);
+        Assert.DoesNotContain("new Button { Content", ShareBar + Planning);
+        Assert.DoesNotContain("Content = PlanSharingWording", ShareBar);
+        Assert.Contains("private static WrapRow Row(", ShareBar);
+        Assert.DoesNotContain("HorizontalScrollBarVisibility = ScrollBarVisibility.Auto", ShareBar + Planning);
+        Assert.Contains("TextWrapping = TextWrapping.Wrap", Source("WrapRow.cs"));
+        // The empty tab's words and buttons scroll when a small window cannot hold them.
+        Assert.Contains("        instead.Children.Add(_empty);\n        instead.Children.Add(_cannotShow);\n        _instead.Content = instead;\n", Planning);
+        // The four icons stay as they are when the text grows; a trimmed name is whole in the tooltip.
+        Assert.Contains("FontSize = 14, IsTextScaleFactorEnabled = false }", Planning);
+        Assert.Contains("ToolTipService.SetToolTip(_unitButton, _unitTitle.IsTextTrimmed ? _unitTitle.Text : null);", Planning);
     }
 
     /// <summary>
@@ -216,7 +264,7 @@ public class CoursePageTabsTests
     [Fact]
     public void TheEmptyTabOffersADoorForEachAssistantInstalled()
     {
-        Assert.Contains("        doors.Children.Add(_planWithClaude);\n        doors.Children.Add(_planWithCodex);\n        _empty.Children.Add(doors);\n", Planning);
+        Assert.Contains("_empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)", Planning);
         Assert.Contains("_planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ?", Planning);
         Assert.Contains("_planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ?", Planning);
         Assert.Contains("        _planning?.ShowTheDoors();\n", Tabs);

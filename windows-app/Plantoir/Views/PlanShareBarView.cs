@@ -16,20 +16,25 @@ namespace Plantoir.Views;
 /// a share made from a terminal reads the same.
 /// </summary>
 /// <remarks>
-/// #801's tab gives it its last row: <c>ShareBarSlot.Child = new
-/// PlanShareBarView(course, workingFolder);</c>. It scrolls when a year's
-/// notices are taller than <see cref="Tallest"/>, so the plan above is never
-/// squeezed out of the window.
+/// <para>#801's tab holds it in its last row (<see cref="PlanningTabView.ShareBarSlot"/>),
+/// which says how tall it may be; what is taller scrolls here, so the plan
+/// above is never squeezed out of the window. Nothing in it is cut off at the
+/// side: words wrap, and a row's controls go on to more lines
+/// (<see cref="WrapRow"/>).</para>
+///
+/// <para>It is drawn again only when what it says has changed, since a redraw
+/// takes the keyboard from the button it is on: when a run or a later try
+/// begins or ends, when a look clears a notice, and at each of the tab's own
+/// looks (<see cref="LookAgain"/>), which is how a share made from a terminal,
+/// another destination chosen on Settings and a new school year reach it.</para>
 /// </remarks>
 public sealed class PlanShareBarView : UserControl
 {
     // MARK: - Stored properties
 
-    private const double Tallest = 280;
-
     private readonly Course _course;
     private readonly string _folder;
-    private readonly PlanShareRunner _share = new();
+    private PlanShareRunner _share = new();
     private readonly StackPanel _rows = new() { Spacing = 8 };
 
     private IReadOnlyList<PlanShareMarker> _markers = Array.Empty<PlanShareMarker>();
@@ -42,6 +47,14 @@ public sealed class PlanShareBarView : UserControl
     private bool _includesAnswerKeys;
 
     private bool _isAsking;
+
+    private readonly Border _frame;
+
+    /// <summary>Whether this bar is told of runs, later tries and looks.</summary>
+    private bool _follows;
+
+    /// <summary>What the bar was last drawn from.</summary>
+    private string? _drawn;
 
     // MARK: - Computed properties
 
@@ -60,32 +73,76 @@ public sealed class PlanShareBarView : UserControl
     {
         _course = course;
         _folder = workingFolder;
-        AutomationProperties.SetAutomationId(this, "planShareBar");
-        Content = new Border
+        // The scroll bar is laid 16 over the content's edge, so that much is left for it.
+        var scroller = new ScrollViewer
         {
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = Themed("DividerStrokeColorDefaultBrush"),
-            Child = new ScrollViewer
-            {
-                Content = _rows, MaxHeight = Tallest, Padding = new Thickness(12, 8, 12, 8), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            },
+            Content = _rows, Padding = new Thickness(16, 8, 16, 8),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
+        // On the scroller: a UserControl has no automation peer, so an id on it never reaches the tree.
+        AutomationProperties.SetAutomationId(scroller, "planShareBar");
+        _frame = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Themed("DividerStrokeColorDefaultBrush"), Child = scroller };
+        Content = _frame;
         Loaded += (_, _) =>
         {
-            _share.PropertyChanged += RunChanged;
-            PlanShareLaterTries.Shared.Changed += FilesChanged;
-            PlanShareWatcher.Shared.Changed += FilesChanged;
+            Follow(true);
             ReadTheFiles();
         };
-        Unloaded += (_, _) =>
+        Unloaded += (_, _) => { if (!IsLoaded) Follow(false); };   // WinUI can raise a late one for a view that is back
+        ActualThemeChanged += (_, _) =>
         {
-            _share.PropertyChanged -= RunChanged;
-            PlanShareLaterTries.Shared.Changed -= FilesChanged;
-            PlanShareWatcher.Shared.Changed -= FilesChanged;
+            _frame.BorderBrush = Themed("DividerStrokeColorDefaultBrush");
+            _drawn = null;   // its colours were taken from the other theme
+            ReadTheFiles();
         };
     }
 
     // MARK: - Functions
+
+    /// <summary>The tab is looking again (<c>PlanningTabView.LookAgain</c>).</summary>
+    internal void LookAgain() => ReadTheFiles();
+
+    /// <summary>
+    /// The course's page has left the window, or the window is closing, which
+    /// WinUI need not tell a view of. A run under way goes on: its dialog and
+    /// Plantoir's quitting look after it. Safe twice.
+    /// </summary>
+    internal void LetGo() => Follow(false);
+
+    /// <summary>
+    /// The page an Undo makes anew goes on with this one's ticks and its run:
+    /// a tick for a password must not come off by itself, and a run still under
+    /// way has to grey the new bar's buttons and tell it when it ends.
+    /// </summary>
+    internal void TakeOverFrom(PlanShareBarView earlier)
+    {
+        bool follows = _follows;
+        Follow(false);
+        _share = earlier._share;
+        _protects = earlier._protects;
+        _includesAnswerKeys = earlier._includesAnswerKeys;
+        _drawn = null;
+        Follow(follows);
+        if (follows) ReadTheFiles();
+    }
+
+    private void Follow(bool follows)
+    {
+        if (follows == _follows) return;
+        _follows = follows;
+        if (follows)
+        {
+            _share.PropertyChanged += RunChanged;
+            PlanShareLaterTries.Shared.Changed += FilesChanged;
+            PlanShareWatcher.Shared.Changed += FilesChanged;
+        }
+        else
+        {
+            _share.PropertyChanged -= RunChanged;
+            PlanShareLaterTries.Shared.Changed -= FilesChanged;
+            PlanShareWatcher.Shared.Changed -= FilesChanged;
+        }
+    }
 
     private void RunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
@@ -98,7 +155,22 @@ public sealed class PlanShareBarView : UserControl
     {
         _markers = PlanSharing.Markers(_course.DirectoryPath);
         _befores = PlanShareBefore.All(_course.DirectoryPath);
+        string says = WhatItSays();
+        if (says == _drawn) return;
+        _drawn = says;
         Draw();
+    }
+
+    /// <summary>Everything <see cref="Draw"/> reads but the two ticks, which their own boxes show.</summary>
+    private string WhatItSays()
+    {
+        var says = new System.Text.StringBuilder();
+        says.Append(ThisYear).Append('\n').Append(_course.Configuration.DeployTarget).Append('\n').Append(IsBusy);
+        foreach (PlanShareMarker marker in _markers)
+            says.Append('\n').Append(marker.Year).Append(' ').Append(IsStopping(marker)).Append(' ').Append(marker.Data.ToJsonString());
+        foreach (KeyValuePair<int, PlanShareBefore> before in _befores.OrderBy(before => before.Key))
+            says.Append('\n').Append(before.Key).Append(' ').Append(before.Value);
+        return says.ToString();
     }
 
     // ---- Drawing -----------------------------------------------------------
@@ -134,7 +206,7 @@ public sealed class PlanShareBarView : UserControl
         if (marker is not null) AddAddress(marker);
         AddNotice(PlanSharing.NotPutBackNotice(Before(year)?.AskedForProtection ?? false, inTheSheet: false),
                   () => Run(share => share.PutBack(Work(year)), warns: false));
-        if (marker is not null) _rows.Children.Add(Row(null, StopButton(marker)));
+        if (marker is not null) _rows.Children.Add(Row(Array.Empty<UIElement>(), StopButton(marker)));
     }
 
     /// <summary>Before the first share this school year.</summary>
@@ -143,9 +215,8 @@ public sealed class PlanShareBarView : UserControl
         AddLine(PlanSharingWording.SharedThroughCloudflare, isSecondary: true);
         if (_course.Configuration.DeployTarget == "netlify") AddLine(PlanSharingWording.NetlifyTeacher, isSecondary: true);
         AddPutBackLine(ThisYear);
-        var choices = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         CheckBox keys = AnswerKeysBox();
-        var protect = new CheckBox { Content = PlanSharingWording.Protect, IsChecked = _protects };
+        CheckBox protect = WrapRow.Saying(new CheckBox { IsChecked = _protects }, PlanSharingWording.Protect, TextAlignment.Left);
         AutomationProperties.SetAutomationId(protect, "planShareProtect");
         keys.Visibility = _protects ? Visibility.Collapsed : Visibility.Visible;
         protect.Click += (_, _) =>
@@ -153,9 +224,7 @@ public sealed class PlanShareBarView : UserControl
             _protects = protect.IsChecked == true;
             keys.Visibility = _protects ? Visibility.Collapsed : Visibility.Visible;
         };
-        choices.Children.Add(protect);
-        choices.Children.Add(keys);
-        _rows.Children.Add(Row(choices, ActionButton(PlanSharingWording.Share, "planShareButton",
+        _rows.Children.Add(Row(new UIElement[] { protect, keys }, ActionButton(PlanSharingWording.Share, "planShareButton",
             () => Choose(_protects ? PlanShareChoice.ShareProtected : PlanShareChoice.ShareOpen))));
     }
 
@@ -185,7 +254,7 @@ public sealed class PlanShareBarView : UserControl
             actions.Add(ActionButton(PlanSharingWording.AddPassword, "planShareAddPassword", () => Choose(PlanShareChoice.AddPassword)));
         }
         actions.Add(StopButton(marker));
-        _rows.Children.Add(Row(marker.AskedForProtection ? null : AnswerKeysBox(), actions.ToArray()));
+        _rows.Children.Add(Row(marker.AskedForProtection ? Array.Empty<UIElement>() : new UIElement[] { AnswerKeysBox() }, actions.ToArray()));
     }
 
     /// <summary>An earlier school year still shared.</summary>
@@ -193,7 +262,7 @@ public sealed class PlanShareBarView : UserControl
     {
         TextBlock line = Line(PlanSharingWording.EarlierYear.Replace("{year}", marker.YearLabel).Replace("{address}", marker.Address), isSecondary: true);
         line.IsTextSelectionEnabled = true;
-        _rows.Children.Add(Row(line, StopButton(marker)));
+        _rows.Children.Add(Row(new UIElement[] { line }, StopButton(marker)));
         if (NoticeFor(marker) is not null || marker.Bar == PlanShareBar.Unfinished || marker.NewPasswordWaiting || ShowsAnOldCopy(marker))
             AddStatus(marker);
         AddPutBackLine(marker.Year);
@@ -201,23 +270,22 @@ public sealed class PlanShareBarView : UserControl
 
     private void AddAddress(PlanShareMarker marker)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        FrameworkElement shown;
         if (Uri.TryCreate(marker.Address, UriKind.Absolute, out Uri? address) && address.Scheme == Uri.UriSchemeHttps)
         {
-            var link = new HyperlinkButton { Content = marker.Address, Padding = new Thickness(0) };
+            HyperlinkButton link = WrapRow.Saying(new HyperlinkButton { Padding = new Thickness(0) }, marker.Address, TextAlignment.Left);
             AutomationProperties.SetAutomationId(link, "planShareAddress");
             link.Click += (_, _) => ExternalLinks.Open(address);
-            line.Children.Add(link);
+            shown = link;
         }
         else
         {
-            line.Children.Add(Line(marker.Address, isSecondary: false));
+            shown = Line(marker.Address, isSecondary: false);
         }
-        var copy = new Button { Content = PlanSharingWording.CopyLink };
+        Button copy = WrapRow.Saying(new Button(), PlanSharingWording.CopyLink, TextAlignment.Center);
         AutomationProperties.SetAutomationId(copy, "planShareCopyLink");
         copy.Click += async (_, _) => await ClipboardCopy.CopyAsync(new PicturesMissingDialog.WindowsClipboard(), marker.Address);
-        line.Children.Add(copy);
-        _rows.Children.Add(line);
+        _rows.Children.Add(new WrapRow(new UIElement[] { shown, copy }, Array.Empty<UIElement>(), spacing: 8));
     }
 
     /// <summary>What the share is, never more than the site does (<c>barCases</c>).</summary>
@@ -260,7 +328,7 @@ public sealed class PlanShareBarView : UserControl
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var symbol = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, Foreground = Themed("SystemFillColorCautionBrush") };
+        var symbol = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false, Foreground = Themed("SystemFillColorCautionBrush") };
         AutomationProperties.SetAccessibilityView(symbol, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         TextBlock sentence = Line(words, isSecondary: false, identifier);
         Grid.SetColumn(sentence, 1);
@@ -281,7 +349,7 @@ public sealed class PlanShareBarView : UserControl
 
     private CheckBox AnswerKeysBox()
     {
-        var box = new CheckBox { Content = PlanSharingWording.IncludeAnswerKeys, IsChecked = _includesAnswerKeys };
+        CheckBox box = WrapRow.Saying(new CheckBox { IsChecked = _includesAnswerKeys }, PlanSharingWording.IncludeAnswerKeys, TextAlignment.Left);
         AutomationProperties.SetAutomationId(box, "planShareAnswerKeys");
         box.Click += (_, _) => _includesAnswerKeys = box.IsChecked == true;
         return box;
@@ -292,24 +360,14 @@ public sealed class PlanShareBarView : UserControl
 
     private Button ActionButton(string words, string identifier, Action press)
     {
-        var button = new Button { Content = words, IsEnabled = !IsBusy };
+        Button button = WrapRow.Saying(new Button { IsEnabled = !IsBusy }, words, TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, identifier);
         button.Click += (_, _) => press();
         return button;
     }
 
-    private static Grid Row(FrameworkElement? left, params Button[] actions)
-    {
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (left is not null) row.Children.Add(left);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (Button action in actions) buttons.Children.Add(action);
-        Grid.SetColumn(buttons, 1);
-        row.Children.Add(buttons);
-        return row;
-    }
+    /// <summary>The actions at the right, beside what the row says while there is room and under it when there is not.</summary>
+    private static WrapRow Row(IReadOnlyCollection<UIElement> left, params Button[] actions) => new(left, actions, spacing: 8);
 
     private static Brush Themed(string key) => (Brush)Application.Current.Resources[key];
 

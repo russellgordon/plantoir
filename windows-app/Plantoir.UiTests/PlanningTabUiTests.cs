@@ -25,11 +25,20 @@ public class PlanningTabUiTests
     private const string Code = "SNC2D", WithNone = "SPH3U";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
-    private static void WithAnAssistant(Action drive)
+    internal static void WithAnAssistant(Action drive) => WithAssistants(codexToo: false, drive);
+
+    private static void WithAssistants(bool codexToo, Action drive)
     {
         string stubs = Directory.CreateTempSubdirectory("plantoir-plan-stubs").FullName;
         string? path = Environment.GetEnvironmentVariable("PATH");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), Path.Combine(stubs, "claude.exe"));
+        string where = Path.Combine(Environment.SystemDirectory, "where.exe");
+        File.Copy(where, Path.Combine(stubs, "claude.exe"));
+        if (codexToo)
+        {
+            File.Copy(where, Path.Combine(stubs, "node.exe"));
+            File.WriteAllText(Path.Combine(stubs, "cli.js"), "");
+            File.WriteAllText(Path.Combine(stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
+        }
         Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + path);
         try { drive(); }
         finally
@@ -39,7 +48,7 @@ public class PlanningTabUiTests
         }
     }
 
-    private static void WriteAPlan(string course, string slug, string unit, string title, string first, string last)
+    internal static void WriteAPlan(string course, string slug, string unit, string title, string first, string last)
     {
         string folder = Path.Combine(UnitPlans.PlanningFolder(course), slug);
         Directory.CreateDirectory(folder);
@@ -304,6 +313,7 @@ public class PlanningTabUiTests
         InTheOpenList(app);
         DrivenApp.PressMenuItem(app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("planningUnit-unit:unit-2-forces"))!);
         WaitForPage(app, "unit-2-forces/index.html");
+        app.Find("planShareProtect", "Protect").AsCheckBox().Toggle();
 
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Settings(app)?.ToJsonString() is { } now && !now.Contains("class_number"), Patience).Result, "Undo never reached the file");
@@ -314,6 +324,7 @@ public class PlanningTabUiTests
         Assert.True(app.Find("courseTabPlanning", "the Planning tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "the tab changed");
         Assert.False(app.Find("courseTabSettings", "the Settings tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "two tabs are marked");
         Assert.False(Showing(app, "courseSettingsForm"), "Settings is drawn under Planning");
+        Assert.True(app.Find("planShareProtect", "Protect").AsCheckBox().IsChecked, "the tick for a password came off by itself");
         string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
         Assert.Single(trail.Split('\n'), line => line.Contains(Code + UnitPlans.TrailSeparator + "opened the Planning tab: "));
     });
@@ -426,6 +437,130 @@ public class PlanningTabUiTests
             Environment.SetEnvironmentVariable("PATH", path);
             Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", told);
             try { Directory.Delete(stubs, recursive: true); } catch { }
+        }
+    }
+
+    // ---- The sizes (slice 6, #838) -------------------------------------------
+
+    private const string Shared = "ENG2D";
+
+    /// <summary>A plan taller than any window, the bar at its longest before a share and after one, and a course with no plans.</summary>
+    private static void WriteTheTallCourses(string courses)
+    {
+        WriteTheCourses(courses);
+        string shared = EndToEnd.WriteCourse(courses, Shared, "English", new[] { "Concepts" });
+        WriteAPlan(shared, "unit-1-voices", "Unit 1", "Voices from many places and what each of them says about home", "2001-02-05", "2001-02-16");
+        foreach (string code in new[] { Code, Shared })
+            File.WriteAllText(Path.Combine(UnitPlans.PlanningFolder(Path.Combine(courses, code)), PlanningTab.PageName),
+                "<!doctype html><title>All</title>" + string.Concat(Enumerable.Range(1, 80).Select(row => $"<div style='height:44px'>Lesson {row}</div>")));
+        int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
+        foreach (int shownYear in new[] { year, year - 1 })
+        {
+            string marker = PlanSharing.MarkerPath(shared, shownYear);
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            // No "name", so nothing here is ever looked up on the web.
+            File.WriteAllText(marker, "{\"address\": \"https://english-unit-plans-with-a-long-name-" + PlanSharing.YearLabel(shownYear)
+                + ".invalid/\", \"state\": \"shared\", \"asked\": \"protected\", \"protected\": true, \"failClosed\": false}");
+        }
+    }
+
+    [UiFact]
+    public void InTheSmallestWindowNothingOnTheTabIsCutOff() => WithAssistants(codexToo: true, () => CheckTheSizes(percent: 100));
+
+    /// <summary>
+    /// Windows' "Text size" at its largest, 225%, for the length of the run and
+    /// put back after it. Run it where nobody is working: a run killed half way
+    /// leaves the setting, HKCU\Software\Microsoft\Accessibility, TextScaleFactor.
+    /// </summary>
+    [UiFact]
+    public void AtTheLargestTextNothingOnTheTabIsCutOff() => WithAssistants(codexToo: true, () => WithTextSize(225, () => CheckTheSizes(percent: 225)));
+
+    private static void WithTextSize(int percent, Action drive)
+    {
+        using var settings = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
+        object? before = settings.GetValue("TextScaleFactor");
+        settings.SetValue("TextScaleFactor", percent, Microsoft.Win32.RegistryValueKind.DWord);
+        try { drive(); }
+        finally
+        {
+            if (before is null) settings.DeleteValue("TextScaleFactor", throwOnMissingValue: false);
+            else settings.SetValue("TextScaleFactor", before, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+    }
+
+    private static void CheckTheSizes(int percent)
+    {
+        using var app = new DrivenApp(WriteTheTallCourses);
+        ShowPlanning(app, Code, "planShareBar");
+        // What makes the larger text a test of anything: the words grew, and the icons beside them did not.
+        double grown = app.Find("planShareButton", "Share Unit Plans").BoundingRectangle.Height
+                       / (double)app.Find("planningReload", "Reload").BoundingRectangle.Height;
+        Assert.True(percent > 100 ? grown > 1.35 : grown < 1.35, $"at {percent}% text the button is {grown:0.00} times as high as an icon's");
+
+        CheckTheTab(app, "planShareBar", "planShareProtect", "planShareAnswerKeys", "planShareButton");
+        ShowPlanning(app, Shared, "planShareAddress");
+        CheckTheTab(app, "planShareBar", "planShareAddress", "planShareCopyLink", "planShareAgain", "planShareChangePassword",
+                    "planShareRemovePassword", "planShareStop");
+        ShowPlanning(app, WithNone, "planningEmptyTitle");
+        CheckTheTab(app, "planningInstead", "planAUnitWithClaude", "planAUnitWithCodex");
+    }
+
+    private static void ShowPlanning(DrivenApp app, string code, string shows)
+    {
+        app.SelectCourse(code);
+        WaitToShow(app, "courseTabPlanning");
+        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        WaitToShow(app, shows);
+    }
+
+    /// <summary>
+    /// The window as large as the screen, then as small as it goes. In the small
+    /// one every control is inside its area, over no other, at its whole width
+    /// or with its words on more lines, and comes into sight when Tab reaches it.
+    /// </summary>
+    private static void CheckTheTab(DrivenApp app, string area, params string[] controls)
+    {
+        IntPtr handle = app.Window.Properties.NativeWindowHandle.Value;
+        WindowMinimumUiTests.ShowWindow(handle, 3 /* SW_MAXIMIZE */);
+        WindowMinimumUiTests.Settle(app.Window);
+        var wide = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        WindowMinimumUiTests.ShowWindow(handle, 9 /* SW_RESTORE */);
+        WindowMinimumUiTests.Settle(app.Window);
+        app.Window.Patterns.Transform.Pattern.Resize(400, 400);
+        WindowMinimumUiTests.Settle(app.Window);
+
+        var window = app.Window.BoundingRectangle;
+        var room = app.Find(area, area).BoundingRectangle;
+        var tab = app.Find("courseTabPlanning", "the Planning tab").BoundingRectangle;
+        Assert.True(window.Contains(tab), $"the tabs {tab} are outside the window {window}");
+        Assert.True(window.Contains(room) && room.Top >= tab.Bottom - 1, $"{area} {room} is not under the tabs {tab} and inside the window {window}");
+        if (area == "planShareBar")
+        {
+            var list = app.Find("planningUnitPopup", "the list").BoundingRectangle;
+            var plan = app.Find("planningWebView", "the plan").BoundingRectangle;
+            var last = app.Find("planningOpenInBrowser", "Open in Browser").BoundingRectangle;
+            Assert.True(list.Top >= tab.Bottom - 1 && list.Right <= app.Find("planningBack", "Back").BoundingRectangle.Left, $"the list {list} is over something");
+            Assert.True(last.Right <= room.Right + 1 && last.Width > 0, $"Open in Browser {last} runs out of {room}");
+            Assert.True(plan.Top >= list.Bottom - 1 && plan.Bottom <= room.Top + 1 && plan.Height >= 40, $"the plan {plan} is not between {list} and {room}");
+        }
+
+        var small = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        foreach (string id in controls)
+        {
+            Assert.True(small[id].Left >= room.Left && small[id].Right <= room.Right + 1, $"{id} {small[id]} runs out of {room}");
+            Assert.True(small[id].Width >= wide[id].Width - 2 || small[id].Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small[id]}");
+            foreach (string other in controls)
+                Assert.False(id != other && System.Drawing.Rectangle.Intersect(small[id], small[other]) is { Width: > 1, Height: > 1 },
+                             $"{id} {small[id]} is over {other} {small[other]}");
+        }
+        foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
+            Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
+        foreach (string id in controls)
+        {
+            app.Find(id, id).Focus();
+            Assert.True(Retry.WhileFalse(() => app.Find(id, id) is { IsOffscreen: false } found
+                                               && found.BoundingRectangle.Top >= room.Top - 1 && found.BoundingRectangle.Bottom <= room.Bottom + 1, Patience).Result,
+                        $"{id} does not come into sight when the keyboard is on it");
         }
     }
 

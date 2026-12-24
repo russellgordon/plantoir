@@ -18,11 +18,11 @@ Started 2026-12-24 01:37, hard stop 05:37. Branch `issue/801-planning-tab-win` f
 | "looked at a course's unit plans" | the event and its lines | slice 3 |
 | Open in Browser | `PlanInTheBrowser` | slice 4 |
 | Plan a Unit; the Revise greeting naming the plans | `PlanAUnit`, `UnitPlans.ToMention` | slice 5 |
-| The share bar | none on `dev` | `PlanShareBarView` on `issue/824-share-puts-back-win`; slice 1 keeps its place |
+| The share bar | none on `dev` | `PlanShareBarView`, slice 6 |
 
 ## The slices, in order
 
-No slice is a release on its own. Slices 1 to 5 go out together: the greeting names the tab, and the empty tab's sentence needs its buttons.
+No slice is a release on its own. Slices 1 to 6 go out together: the greeting names the tab, and the empty tab's sentence needs its buttons.
 
 ### 1. The tabs and the list (built on this branch)
 - **Invariant:** every unit plan the Mac's Planning tab lists for a course, Windows lists, by the same rule, and nothing on the Settings tab changed.
@@ -60,9 +60,9 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - **Work:** one button for each assistant installed, Claude's first, under the empty tab's sentence; `UnitPlans.ToMention` handed to the Revise doors in `SidebarPane`. `ShownCourseName`, not `CourseName`. GitHub Copilot's button and its presence come with #884: whoever is second joins them. Remove `Reason801`.
 - **Tests:** `PlanAUnitTests`, `UnitPlansGreetingTests`, `DialogTitleScanTests`; `PlanningTabUiTests` with stub assistants.
 
-### 6. The sizes, with the share bar in (#838's part here)
+### 6. The sizes, with the share bar in (#838's part here) (written, not built)
 - **Invariant:** the tabs and the plan's own bar stay inside the window whatever is under them.
-- **Work:** after #824 is merged, the one line below; then positions read from the laid-out window at its smallest size, with a tall page and a tall share bar.
+- **Work:** after #824 is merged, the bar in its place; then positions read from the laid-out window at its smallest size, with a tall page and a tall share bar.
 - **Tests:** `PlanningTabUiTests`, `WindowMinimumUiTests`.
 
 ## Slice 1 as built (written, not built)
@@ -104,7 +104,7 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - Microsoft's pages read 2026-12-24. Tooltips: "Toolbar controls and command buttons showing only icons need tooltips." Back: "Show the back button only when there's something in the back stack"; not followed, because the brief and the section page grey it, as Edge does. `AreBrowserAcceleratorKeysEnabled`: false turns off "Ctrl+P for Print", "Ctrl+R and F5 for Reload" and "Special keys for browser functions, such as Back, Forward, and Search". The WebView2 page under "controls" is gone (404).
 
 **The seams.**
-- Slice 6: `ShareBarSlot`, below. The web view has `MinHeight` 0 and takes the row that is left.
+- Slice 6: `ShareBarSlot`. The web view has `MinHeight` 0 and takes the row that is left.
 
 **A clerk runs** (slices 2 and 3): `GuardedSiteTests`, `LocalSiteGuardTests`, `PlanNavigationTests`, `PreviewBrowserPrivacySourceTests`, `PlanningTabTests`, `PlanningAssetsTests`, `CoursePageTabsTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `MachineWordContractTests`, and `ContractTests` for `SharedRules_ActivityTrailEvents_Exist`; window classes `PlanningTabUiTests`, `CourseSettingsAutosaveUiTests`, `WindowMinimumUiTests`, and one that shows a section preview, `PreviewStartPageUiTests`; rows 13 to 27 (27 needs the window). If `planningWebView` cannot be found by its id, say so: the control may give Chromium's own properties.
 
@@ -143,7 +143,6 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - Both Revise doors now hand the plans to the greeting (`SidebarPane.UnitPlansToMention`), for a course's row, a section's row and the menu bar, so the "assistant opened" line has its clause.
 - `ShownCourseName`, as the Mac. The holds under #801 and #820 are gone from `NamedGapLedger`.
 - Microsoft's pages read 2026-12-24. Buttons: "Use a concise, specific, self-explanatory text that clearly describes the action"; "Expose only one or two buttons to the user at a time"; the contract's two labels are 24 and 23 characters, inside its 26. Dialogs: "Clearly identify the issue"; "Ensure that your dialog has at least one button corresponding to a safe, nondestructive action".
-- For slice 6: the two buttons stand side by side and do not wrap; look at them at the smallest window and with Windows' larger text.
 
 **A clerk runs** (this round, with the lists above): `GuardedSiteTests`, `CoursePageTabsTests`, `PlanInTheBrowserPressTests`, `PlanInTheBrowserTests`, `PlanAUnitTests`, `UnitPlansGreetingTests`, `PlanningTabTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `MachineWordContractTests`, `DialogTitleScanTests`, `HarnessSourceRuleTests`; window classes `PlanningTabUiTests` (three new tests), `FixWithButtonsUiTests` (two helpers opened to the other class), `CourseSettingsAutosaveUiTests`; rows 28 to 44 (39 and 43 need the window).
 
@@ -151,13 +150,45 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 
 **Set aside, not built:** none new.
 
-## The share bar's place
+## The two branches together (2026-12-24, from 02:23, hard stop 04:53)
 
-`PlanningTabView` has `ShareBarSlot`, its last row. The branch for #824 fills it with one line in that view's constructor, where `course` and `workingFolder` are both in scope:
+Branch `batch/win-planning-and-sharing`: this one, with `issue/824-share-puts-back-win` (b1a941b1d) merged in. Three conflicts:
 
-    ShareBarSlot.Child = new PlanShareBarView(course, workingFolder);
+- `ScriptRunner.FinishRun`: #1142's order here, `ItsTreeHasGone` (#992) there. Both kept: whether the launcher's tree has gone is asked before the process is let go and before `IsRunning` goes false, so nobody told of the end reads an old answer.
+- `NamedGapLedger.cs`: #823's newer reason kept; the reasons for #801, #820 and #824 are all gone, since nothing is held under them.
+- `UndoWriterScanTests.cs`: `NewCourseCreator` stays at 5 (#823), and `PlanShareRunner` joins the list.
 
-It takes no height while it is empty, and it is there only while a plan is shown, as on the Mac.
+## Slice 6 as built (written, not built)
+
+- **The bar is in its place.** `ShareBarSlot` holds a `PlanShareBarView`, kept as `_shareBar` because the tab has more to tell it than the one line did:
+  - *Each look of the tab* (chosen, the window back in front, a unit chosen, Reload, an Undo) has it read the markers again. So a share made from a terminal, another website destination chosen on Settings, and a new school year reach it.
+  - *It is drawn again only when it says something else*, because a redraw takes the keyboard from its buttons. The end of a run, a later try and a cleared notice are heard as before.
+  - *A page made anew by an Undo* takes over its ticks and its run. Otherwise the tick for a password came off by itself, and the new bar never heard a run end.
+  - *It lets go with the tab* (`LetGo`), window closing included. A late Unloaded for a bar that is back on screen, which WinUI raises, no longer leaves it deaf.
+- **Its height:** half the tab at most, never over 280; the rest scrolls inside it. The Mac has no limit, and its web view gives way to nothing.
+- **Its rows** are `WrapRow`: on one line while they fit, the buttons at the right; otherwise on more lines, the buttons under what the row says. Words in buttons, tick boxes and the address wrap. The empty tab's two buttons are the same row, centred; its words and buttons scroll when a small window cannot hold them.
+- **Light and dark:** a change of Windows' colours while the tab is open draws the bar again.
+- The icons do not grow with the text. A unit's name too long for the list's button is whole in its tooltip.
+- `planShareBar` is the id of the bar's scroller: a `UserControl` has no automation peer, so the id it had was never in the tree.
+- **#838, the other lines:** the tab claims no height beyond the window's (the plan is the row that is left); "Stop sharing…?" and "Share without a password?" have no default button (#824). The older-map caution is Coverage's (#811), the two-lists sheet the reference shelf's (#827) and the course-code list the wizard's.
+- Microsoft's pages read 2026-12-24. Text scaling: "from 100% (the default size) up to 225%"; "enable text wrapping in any control that contains text"; "If you clip text, use a tooltip to provide the full text"; "When using font-based icons for emphasis or decoration, disable scaling on these characters." Buttons, for text that overflows: "Increase button height, and wrap text", or "stack buttons". Scroll viewer: "Whenever possible, design for vertical scrolling rather than horizontal"; "leave 16px of padding on the edge of the viewport to allow for the scrollbar."
+
+**The largest text in a test:** `AtTheLargestTextNothingOnTheTabIsCutOff` writes Windows' own setting (HKCU, `Software\Microsoft\Accessibility`, `TextScaleFactor`) and puts it back. That an app started afterwards takes it from there is from memory, not measured; the test fails first, saying so, if the words did not grow. If it does, set 225% by hand in Settings > Accessibility > Text size and run `InTheSmallestWindow…`'s check by eye.
+
+**Set aside, not built:** none new.
+
+## For the clerk: everything owed for #801 and #824 together
+
+This one list replaces those above. From a clean sync of `batch/win-planning-and-sharing`, in a VM.
+
+1. **Build** the app and both test projects. Check `Plantoir/obj/project.assets.json` for `Microsoft.Web.WebView2` 1.0.3179.45.
+2. **Unit classes:** `WrappedRowTests` (new), `CoursePageTabsTests`, `PlanningTabTests`, `PlanningAssetsTests`, `GuardedSiteTests`, `LocalSiteGuardTests`, `PlanNavigationTests`, `PreviewBrowserPrivacySourceTests`, `PlanInTheBrowserTests`, `PlanInTheBrowserPressTests`, `PlanAUnitTests`, `UnitPlansGreetingTests`, `PlanShareLauncherTests`, `PlanSharePutBackTests`, `PlanShareRunnerTests`, `PlanShareDialogStepTests`, `PlanShareWindowContractTests`, `PlanAddressLookTests`, `StoppedSharesOwedTests`, `QuitConfirmationTests`, `SectionProblemsSourceTests`, `StartOfYearCloseTests`, `PreviewWaitWakesOnTheRunTests`, `ContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `MachineWordContractTests`, `DialogTitleScanTests`, `QuestionDialogScanTests`, `UndoWriterScanTests`, `HarnessSourceRuleTests`, `SettingsAutosaveTests`, `CourseSettingsShapesTests`.
+3. **Window classes:** `PlanningTabUiTests`, `PlanShareUiTests` (nothing in it is skipped any more), `WindowMinimumUiTests`, `CourseSettingsAutosaveUiTests`, `SectionSettingsUiTests`, `ClubSettingsUiTests`, `FixWithButtonsUiTests`, `PreviewStartPageUiTests`. Afterwards look that `TextScaleFactor` is as it was. If `planningWebView` cannot be found by its id, say so.
+4. **Must-fail rows:** `801-win-mustfail.json` 1 to 58 (10 to 12, 27, 39, 43 and 54 to 58 need the window); `824-win-mustfail.json` 1 to 51.
+5. **Pictures,** each in light and in dark: Settings with the tabs; Planning with the list closed, and open; a unit's plan with the bar before a share; the bar after a share with a password, and with the notice that plans may still be open; the empty tab with both buttons, and with one; the bar with Open in Browser greyed and its tooltip. At the smallest window, with text at 100% and at 225%: the plan with the bar, and the empty tab. One of the tab with Windows' colours changed while it was open. A handout of several pages opened from a plan, scrolled, and the plan again after Back. The share's dialog after Quit Anyway.
+6. **Look and say:** how long `GuardedSiteTests` takes, that no `msedgewebview2.exe` is left, whether its listener raises a firewall prompt (cancel it). By hand, with Edge, Chrome and Firefox as the default (#820 item 6): Open in Browser on a plan, its fonts, a link and a PDF.
+
+Not the clerk's: a refused handshake (the 824 note), and `verify-deploy.ps1`'s plans leg, not yet written.
 
 ## Not settled by the contract or the Mac
 

@@ -23,6 +23,13 @@ namespace Plantoir.Core.Models;
 /// </remarks>
 public static class PlanningTab
 {
+    /// <summary>
+    /// How tall the bar that shares the plans may be in a tab this tall: half
+    /// of it, so that the plan and its own bar keep the other half whatever a
+    /// share has to say, and never more than 280. What is taller scrolls.
+    /// </summary>
+    public static double ShareBarAtMost(double tabHeight) => Math.Min(280, Math.Max(0, Math.Floor(tabHeight / 2)));
+
     /// <summary>One entry in the unit popup: All Plans (the planning folder's own <c>index.html</c>), or one unit by its folder.</summary>
     public sealed record Choice(string? Slug)
     {

@@ -122,11 +122,25 @@ public sealed class PlanningTabView : UserControl
     internal Grid PlanArea { get; } = new() { MinHeight = 0 };
 
     /// <summary>
-    /// Where the bar that shares the plans goes (#824): the tab's last row, as
-    /// tall as what is in it, so of no height while it is empty. There only
-    /// while a plan is shown, as on the mac.
+    /// Where the bar that shares the plans is (#824): the tab's last row, as
+    /// tall as what is in it and never more than
+    /// <see cref="PlanningTab.ShareBarAtMost"/>. There only while a plan is
+    /// shown, as on the mac.
     /// </summary>
     internal Border ShareBarSlot { get; } = new() { Visibility = Visibility.Collapsed };
+
+    private readonly PlanShareBarView _shareBar;
+
+    /// <summary>
+    /// What is shown in place of a plan, the empty tab or the sentence, in one
+    /// scroller: at Windows' largest text the words and buttons can be taller
+    /// than a small window.
+    /// </summary>
+    private readonly ScrollViewer _instead = new()
+    {
+        Padding = new Thickness(16), Visibility = Visibility.Collapsed,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
 
     /// <param name="course">The course whose plans these are.</param>
     /// <param name="workingFolder">The working folder, for the doors and the share bar.</param>
@@ -139,24 +153,29 @@ public sealed class PlanningTabView : UserControl
 
         BuildTheBar();
         BuildTheDoors();
-        AutomationProperties.SetAutomationId(ShareBarSlot, "planningShareBarSlot");
+        _shareBar = new PlanShareBarView(course, workingFolder);
+        ShareBarSlot.Child = _shareBar;
+        var instead = new Grid();
+        instead.Children.Add(_empty);
+        instead.Children.Add(_cannotShow);
+        _instead.Content = instead;
+        AutomationProperties.SetAutomationId(_instead, "planningInstead");
 
         var rows = new Grid();
         rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         rows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 0 });
         rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(PlanArea, 1);
-        Grid.SetRow(_empty, 1);
-        Grid.SetRow(_cannotShow, 1);
+        Grid.SetRow(_instead, 1);
         Grid.SetRow(ShareBarSlot, 2);
         rows.Children.Add(_bar);
         rows.Children.Add(PlanArea);
-        rows.Children.Add(_empty);
-        rows.Children.Add(_cannotShow);
+        rows.Children.Add(_instead);
         rows.Children.Add(ShareBarSlot);
         Content = rows;
 
         Loaded += (_, _) => IsInTheWindow();
+        SizeChanged += (_, args) => ShareBarSlot.MaxHeight = PlanningTab.ShareBarAtMost(args.NewSize.Height);
         ActualThemeChanged += (_, _) => FollowTheTheme();
     }
 
@@ -166,12 +185,13 @@ public sealed class PlanningTabView : UserControl
     {
         _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _bar.BorderBrush = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
+        FollowTheThemeInTheBar();
         _bar.BorderThickness = new Thickness(0, 0, 0, 1);
 
         var label = new TextBlock { Text = PlanningTabWording.UnitPopup, VerticalAlignment = VerticalAlignment.Center };
         _unitButton.Content = _unitTitle;
         _unitButton.Flyout = _unitMenu;
+        _unitTitle.IsTextTrimmedChanged += (_, _) => TellATrimmedTitle();
         AutomationProperties.SetAutomationId(_unitButton, "planningUnitPopup");
         AutomationProperties.SetName(_unitButton, PlanningTabWording.UnitPopup);
         Grid.SetColumn(_unitButton, 1);
@@ -199,7 +219,7 @@ public sealed class PlanningTabView : UserControl
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
             MinWidth = 34, MinHeight = 30, IsEnabled = false,
-            Content = new FontIcon { Glyph = glyph, FontSize = 14 },
+            Content = new FontIcon { Glyph = glyph, FontSize = 14, IsTextScaleFactorEnabled = false },
         };
         AutomationProperties.SetName(button, name);
         AutomationProperties.SetAutomationId(button, automationId);
@@ -207,25 +227,21 @@ public sealed class PlanningTabView : UserControl
         return button;
     }
 
-    /// <summary>Under the empty tab's sentence, side by side, Claude's first (<c>planAUnit.shownWhen</c>). GitHub Copilot's comes with its door (#884).</summary>
+    /// <summary>Under the empty tab's sentence, side by side while there is room and one under the other when there is not, Claude's first (<c>planAUnit.shownWhen</c>). GitHub Copilot's comes with its door (#884).</summary>
     private void BuildTheDoors()
     {
-        var doors = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0),
-        };
         _planWithClaude.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Claude);
         _planWithCodex.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Codex);
-        doors.Children.Add(_planWithClaude);
-        doors.Children.Add(_planWithCodex);
-        _empty.Children.Add(doors);
+        _empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)
+        {
+            Margin = new Thickness(0, 8, 0, 0),
+        });
         ShowTheDoors();
     }
 
     private static Button Door(FixWithAssistant.Assistant assistant, string automationId)
     {
-        var button = new Button { Content = PlanAUnit.ButtonTitle(assistant) };
+        Button button = WrapRow.Saying(new Button(), PlanAUnit.ButtonTitle(assistant), TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, automationId);
         return button;
     }
@@ -243,7 +259,7 @@ public sealed class PlanningTabView : UserControl
         var titleBlock = new TextBlock
         {
             Text = title, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
         };
         AutomationProperties.SetAutomationId(titleBlock, automationId + "Title");
         AutomationProperties.SetHeadingLevel(titleBlock, AutomationHeadingLevel.Level1);
@@ -268,6 +284,7 @@ public sealed class PlanningTabView : UserControl
         bool hasPlans = _look.Choices.Count > 0;
         _bar.Visibility = PlanArea.Visibility = ShareBarSlot.Visibility =
             hasPlans && !_couldNotShow ? Visibility.Visible : Visibility.Collapsed;
+        _instead.Visibility = hasPlans && !_couldNotShow ? Visibility.Collapsed : Visibility.Visible;
         _cannotShow.Visibility = hasPlans && _couldNotShow ? Visibility.Visible : Visibility.Collapsed;
         _empty.Visibility = hasPlans ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -310,6 +327,7 @@ public sealed class PlanningTabView : UserControl
         _chosen = showing.Choice;
         DrawTheList();
         ShowTheRightPart();
+        _shareBar.LookAgain();
         if (_chosen is null || _hasLetGo)
         {
             TellOfTheAppearance();
@@ -362,6 +380,7 @@ public sealed class PlanningTabView : UserControl
         _hasLetGo = true;
         if (_hasLooked) TellOfTheAppearance();
         _goOnWith = _pageOnScreen ?? _goOnWith;
+        _shareBar.LetGo();
         CloseTheView();
     }
 
@@ -376,6 +395,7 @@ public sealed class PlanningTabView : UserControl
         _chosen = earlier._chosen;
         _goOnWith = earlier._pageOnScreen ?? earlier._goOnWith;
         _goesOn = goesOn;
+        _shareBar.TakeOverFrom(earlier._shareBar);
     }
 
     // ---- The trail ("looked at a course's unit plans") ----------------------
@@ -605,8 +625,13 @@ public sealed class PlanningTabView : UserControl
         catch (Exception error) { App.LogDiagnostic($"Planning tab for {_course.Code}: an alert could not be shown: {error.Message}"); }
     }
 
-    private void FollowTheTheme() =>
+    private void FollowTheTheme()
+    {
+        FollowTheThemeInTheBar();
         _site?.FollowTheme(ActualTheme == ElementTheme.Dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light);
+    }
+
+    private void FollowTheThemeInTheBar() => _bar.BorderBrush = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
 
     // ---- The list -----------------------------------------------------------
 
@@ -635,7 +660,12 @@ public sealed class PlanningTabView : UserControl
         string title = _chosen is null ? "" : PlanningTab.TitleFor(_chosen, _look.Plans);
         _unitTitle.Text = title;
         AutomationProperties.SetItemStatus(_unitButton, title);
+        TellATrimmedTitle();
     }
+
+    /// <summary>A unit's name too long for the button is whole in its tooltip.</summary>
+    private void TellATrimmedTitle() =>
+        ToolTipService.SetToolTip(_unitButton, _unitTitle.IsTextTrimmed ? _unitTitle.Text : null);
 
     /// <summary>Always loads, even the entry the list already names: a link may have led elsewhere.</summary>
     private void Choose(PlanningTab.Choice choice)
