@@ -136,8 +136,8 @@ final class TypedValuesResolveTests: XCTestCase {
     }
 
     /// The page as it is, its Advanced opened and closed as the app does.
-    func window<Page: View>(showing page: Page) -> NSWindow {
-        let size: NSSize = NSSize(width: 900, height: 5000)
+    func window<Page: View>(showing page: Page, height: CGFloat = 5000) -> NSWindow {
+        let size: NSSize = NSSize(width: 900, height: height)
         let window: NSWindow = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
             backing: .buffered, defer: false
@@ -500,6 +500,73 @@ final class TypedValuesResolveTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(banner.contains("workspace.openCourseSettings(courseCode: course.code, section: sectionNumber)"))
+    }
+
+    /// Whether all of a real field is where the teacher can see it.
+    func isInView(_ field: NSTextField?, in window: NSWindow) -> Bool {
+        guard let field, let content = window.contentView else {
+            return false
+        }
+        let frame: NSRect = field.convert(field.bounds, to: content)
+        return field.visibleRect.height >= field.bounds.height && content.bounds.contains(frame)
+    }
+
+    func layOutAgain(_ window: NSWindow, height: CGFloat) {
+        window.setContentSize(NSSize(width: 900, height: height))
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+
+    /// The scroll view the settings form is in.
+    func formScroller(of field: NSTextField?) throws -> NSScrollView {
+        return try XCTUnwrap(field?.enclosingScrollView, "the form does not scroll")
+    }
+
+    /// Ruling 209.4, in a window of the ordinary height: opened by the banner,
+    /// the marked box is in view with nothing scrolled by the teacher; scrolled
+    /// away, it is never brought back. Opened from the sidebar, the page
+    /// starts at its top.
+    func testOnlyTheBannerBringsTheMarkedBoxIntoViewAndOnlyOnce() async throws {
+        for section in [1, 2] {
+            for isTheBanner in [true, false] {
+                startAfresh()
+                let what: String = "section \(section), by the " + (isTheBanner ? "banner" : "sidebar")
+                _ = try makeCourse(with: [
+                    "course_name": "Robotics", "deploy_target": "netlify", "section_numbers": [1, 2],
+                    "custom_domains": ["sections": ["section\(section)": ["netlify": "my-site"]]],
+                ])
+                try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+                let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+                model.workspaceURL = root
+                model.reloadCourses()
+                let course: Course = try XCTUnwrap(model.courses.first)
+                if isTheBanner {
+                    model.openCourseSettings(courseCode: course.code, section: section)
+                } else {
+                    model.selection = SidebarSelection.course(course.code)
+                }
+                let window: NSWindow = window(showing: CourseDetailView(course: course).environment(model), height: 720)
+                defer {
+                    window.orderOut(nil)
+                    window.close()
+                }
+                try await wait(what + ": the form is drawn", until: { return textField(holding: "Robotics", in: window) != nil })
+                if isTheBanner {
+                    try await wait(what + ": the marked box is in view", until: {
+                        return isInView(textField(holding: "my-site", in: window), in: window)
+                    })
+                    XCTAssertFalse(isInView(textField(holding: "Robotics", in: window), in: window), what + ": the premise, a page longer than the window")
+                    let scroller: NSScrollView = try formScroller(of: textField(holding: "my-site", in: window))
+                    scroller.contentView.scroll(to: .zero)
+                    scroller.reflectScrolledClipView(scroller.contentView)
+                }
+                // Laid out again, more than once, as a teacher at work would.
+                for height: CGFloat in [700, 740, 720] {
+                    layOutAgain(window, height: height)
+                }
+                XCTAssertTrue(isInView(textField(holding: "Robotics", in: window), in: window), what + ": the page was scrolled")
+            }
+        }
     }
 
     /// A found one changed, then another app chosen: the setting is emptied

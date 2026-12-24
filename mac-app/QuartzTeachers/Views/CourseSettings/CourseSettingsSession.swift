@@ -32,6 +32,17 @@ import Observation
 @Observable
 final class CourseSettingsSession {
 
+    // MARK: - Types
+
+    /// One section's custom domain for one website.
+    struct MarkedDomain: Equatable {
+
+        // MARK: - Stored properties
+
+        let sectionNumber: Int
+        let destinationType: String
+    }
+
     // MARK: - Stored properties
 
     var saveNotice: SettingsSaveNotice? = nil
@@ -69,7 +80,26 @@ final class CourseSettingsSession {
     /// closed stays closed when the form is drawn again.
     @ObservationIgnored private var sectionAskedAboutAdvanced: Int? = nil
 
+    /// The marked custom domain the banner sent the teacher to, until its box
+    /// has been in view once.
+    private(set) var domainToBringIntoView: MarkedDomain? = nil
+
     // MARK: - Functions
+
+    /// The custom domain banner opened the page (ruling 209.4): its section is
+    /// chosen, and its marked box comes into view once it is laid out.
+    func openOnTheMark(ofSection sectionNumber: Int, of configuration: CourseConfiguration) {
+        chosenSection = sectionNumber
+        if let destinationType = configuration.firstDestinationWithAnImpossibleDomain(forSection: sectionNumber) {
+            domainToBringIntoView = MarkedDomain(sectionNumber: sectionNumber, destinationType: destinationType)
+        }
+    }
+
+    /// The box has been in view, or the teacher chose a section: from here on
+    /// the page is never scrolled for them.
+    func nothingToBringIntoView() {
+        domainToBringIntoView = nil
+    }
 
     /// The bottom row of the form, with Try Again: `sentence` until the
     /// change it is about is written.

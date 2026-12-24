@@ -20,6 +20,9 @@ struct SectionSettingsView: View {
     /// Whether the Advanced part is open, kept for the whole group.
     @Binding var showsAdvanced: Bool
 
+    /// Says whether a marked custom domain is to be brought into view.
+    var session: CourseSettingsSession? = nil
+
     // MARK: - Computed properties
 
     var emojiBinding: Binding<String> {
@@ -134,6 +137,9 @@ struct SectionSettingsView: View {
                         )
                         ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
                     }
+                    .modifier(MarkedDomainPlace(
+                        session: session, sectionNumber: sectionNumber, destinationType: destination.type
+                    ))
                 }
             }
             .padding(.top, 4)

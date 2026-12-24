@@ -5292,7 +5292,9 @@ the file at once:
   such a section, once for each time the section is chosen
   (`CourseSettingsSession.sectionIsShown`; `advancedOpens`), and the custom
   domain banner's button chooses its own section
-  (`WorkspaceModel.openCourseSettings`). The rules are in
+  (`WorkspaceModel.openCourseSettings`) and brings the marked box into view,
+  once, as the layout reports it (`MarkedDomainPlace`). From the sidebar the
+  page starts at its top. The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 
 **Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
