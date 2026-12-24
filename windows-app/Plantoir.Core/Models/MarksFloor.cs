@@ -51,8 +51,8 @@ public static class MarksFloor
             .Where(folder => perSection || !string.Equals(folder, name, StringComparison.Ordinal));
         var perSectionFolders = context.PerSectionFolders
             .Where(folder => !perSection || !string.Equals(folder, name, StringComparison.Ordinal));
-        var offeredAfter = shared.Concat(perSectionFolders).Concat(GradedFolderChoices.NamesIn(walkAfter))
-            .Distinct(StringComparer.Ordinal).ToList();
+        // The checklist's own list, so a folder kept by Undo is left out here too.
+        var offeredAfter = GradedFolderChoices.For(shared, perSectionFolders, GradedFolderChoices.NamesIn(walkAfter));
 
         if (!context.PoolWasAsked) return (GradedFolderRule.InferredPool(offeredAfter), walkAfter);
         if (offeredAfter.Contains(name, StringComparer.OrdinalIgnoreCase)) return (pool, walkAfter);

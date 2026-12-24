@@ -28,7 +28,7 @@ public class MarksFloorContractTests : IDisposable
     public void EveryFloorCaseIsDecidedAsTheContractSays()
     {
         var cases = Graded["floor"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 17, $"gradedFolders.floor lost cases: {cases.Count} (17 when this was written)");
+        Assert.True(cases.Count >= 19, $"gradedFolders.floor lost cases: {cases.Count} (19 when this was written)");
 
         var failures = cases.Select(c => RunFloorCase(c!)).Where(problem => problem is not null).ToList();
         Assert.True(failures.Count == 0, string.Join("\n", failures));
