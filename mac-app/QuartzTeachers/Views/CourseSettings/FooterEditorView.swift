@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The footer HTML editor, with a prompt explaining what belongs here and
@@ -8,6 +9,24 @@ struct FooterEditorView: View {
 
     @Binding var footerHTML: String
 
+    /// The box itself, to tell its own typing from a footer set by code.
+    @State var box: FooterBox = FooterBox()
+
+    // MARK: - Computed properties
+
+    /// The footer as the box is given it, noting what the box gives back.
+    private var typedFooter: Binding<String> {
+        return Binding(
+            get: {
+                return footerHTML
+            },
+            set: { (typed: String) in
+                box.lastTyped = typed
+                footerHTML = typed
+            }
+        )
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -17,7 +36,7 @@ struct FooterEditorView: View {
                 .foregroundStyle(.secondary)
 
             ZStack(alignment: .topLeading) {
-                TextEditor(text: $footerHTML)
+                TextEditor(text: typedFooter)
                     .font(.body.monospaced())
                     .frame(minHeight: 60)
                     .overlay(
@@ -29,6 +48,14 @@ struct FooterEditorView: View {
                     .accessibilityLabel(Text("Footer"))
                     .accessibilityIdentifier("footerEditor")
                     .handsOverWhatUndoChanges(isATextEditor: true)
+                    .background(WindowAccessor { (window: NSWindow) in
+                        box.window = window
+                    })
+                    .onChange(of: footerHTML) { (_: String, footerNow: String) in
+                        if footerNow != box.lastTyped {
+                            box.wasSetByCode()
+                        }
+                    }
                     .writtenWhenTheEditEnds("footer_html", orAfterAPauseIn: footerHTML)
 
                 if footerHTML.isEmpty {
@@ -41,5 +68,30 @@ struct FooterEditorView: View {
                 }
             }
         }
+    }
+}
+
+/// The footer's text box, as `FooterEditorView` needs to know it (#1155).
+@MainActor
+final class FooterBox {
+
+    // MARK: - Stored properties
+
+    /// The window the box is in. Held weakly, so the box keeps no window.
+    weak var window: NSWindow?
+
+    /// The text the box last gave the form.
+    var lastTyped: String?
+
+    // MARK: - Functions
+
+    /// The footer was changed by something other than this box, such as an
+    /// Undo or the course's file read again: what was being typed in the box
+    /// is not in it any more, and cannot be undone.
+    func wasSetByCode() {
+        guard let textView = window?.firstResponder as? NSTextView, !textView.isFieldEditor else {
+            return
+        }
+        UndoListener.forgetTheTyping(in: textView)
     }
 }

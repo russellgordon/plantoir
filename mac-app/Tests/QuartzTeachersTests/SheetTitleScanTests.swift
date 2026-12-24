@@ -26,6 +26,7 @@ final class SheetTitleScanTests: XCTestCase {
         ("AddSectionSheet", "Wizard/AddSectionSheet.swift", true),
         ("CopyPageSheet", "CopyPage/CopyPageSheet.swift", false),
         ("LinksChecklistSheet", "Section/LinksChecklistSheet.swift", false),
+        ("CourseFolderNotOpenedSheet", "Section/CourseFolderNotOpenedSheet.swift", false),
         ("StartOfYearSheet", "Section/StartOfYearSheet.swift", false),
         ("ScheduleDeploySheet", "Section/ScheduleDeploySheet.swift", false),
         ("SectionScheduleSheet", "Section/SectionScheduleSheet.swift", true),
@@ -65,13 +66,13 @@ final class SheetTitleScanTests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Twenty-four sheets (#1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
+    /// Twenty-five sheets (#870's folder that could not be opened, #1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
     /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`
     /// (the facts sheet apart, `questionSheet`), in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 24)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 25)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

@@ -80,6 +80,15 @@ public sealed class BackupsShownTests
         Assert.DoesNotContain("_showAllBackups.Visibility", pane);
     }
 
+    /// <summary>Every section of the Settings window begins under its title, by the one measure.</summary>
+    [Fact]
+    public void EverySettingsSectionHasTheSameSpaceRoundIt()
+    {
+        foreach (string pane in new[] { "Assistant", "Preview", "Obsidian", "Deploying", "Backups" })
+            Assert.Contains("Padding = SettingsWindow.PanePadding,", Source(pane + "SettingsPane.cs"));
+        Assert.Contains("PanePadding = new(56, 0, 20, 0);", Source("SettingsWindow.cs"));
+    }
+
     private static BackupItem Item(string name) => BackupItem.From(Path.Combine("backups", name), "ICS3U")!;
 
     private static void AssertInOrder(string source, params string[] pieces)

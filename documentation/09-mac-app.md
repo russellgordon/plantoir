@@ -1673,7 +1673,7 @@ look, so AppKit draws its hover and pressed states, and Tab reaches it with
 keyboard navigation on; neither was measured in a unit test, which cannot
 hover or open a menu. `FactsQuestionTests` measures that the button is drawn
 inside the heading and enabled, and pins that both doors draw one list. A
-row's own group menu (Rename Group…, Remove Group) and Move to Group stay on
+row's own group menu (Rename Group…, Remove Group) and Move to Group are on
 the rows and in the Course menu: the heading's button is the door for the
 shelf as a whole.
 
@@ -4904,8 +4904,8 @@ the − button, the Delete key, the row menu's Remove — goes through
 `StringListEditorView.requestRemoval(of:)`, which asks the list's protection
 again: ordinary removes at once and asks nothing, since Edit > Undo takes it
 back (#986, `specialNames.neededItemsAreGreyed`). What the course needs is
-greyed from the protection as drawn: −, the row's Remove, and the tick; Delete
-does nothing there. Its ⓘ gives the reason and notes `removalBlocked`. A row
+greyed from the protection as drawn: − and the tick; Delete does nothing there,
+and the row's right-click menu leaves Remove out (ruling 209.24K, 2026-12-24). Its ⓘ gives the reason and notes `removalBlocked`. A row
 that became needed since the drawing (a folder deleted in the Finder) stays,
 nothing is said, and `neededSinceDrawn` has the page draw its lists again.
 Nothing new is recorded on the trail — what is written did not change, only
@@ -8703,7 +8703,7 @@ one date the class comes first, then Key Links and what it points at, then what
 the class brings; the plan's own `moves` are not reordered, since `describe()`
 and the contract's cases read them. Under it, a row for each other change
 (`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
-domain (one for each host), Scheduled deploy only when a new website turns one
+domain (one for each host; with two, each label names its service, #1160), Scheduled deploy only when a new website turns one
 off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
 would reuse its address is said as The same address: the first step has given
 the reason. Where no page would move, the sentence that says so stands in place
@@ -8721,10 +8721,14 @@ fewer (`mostRowsShownAboveOtherChanges`).
 which record, the likely cause, and Try Again. Locking each file in turn showed
 which ones can stop a rollover: the record of the old website, the record of
 published pages (a file or its folder), the answers to the links checklist and
-the list of classes kept published, each of which has its sentence
-(`RollOverLastStep.Record`), and also any page being re-dated, which has none
-and keeps the assistant's words with OK. The refusal carries the record as data
-(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+the list of classes kept published (`RollOverLastStep.Record`), and any page
+being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
+refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
+`AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
+(`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
+is never named; the sheet never reads the sentence. A full disk keeps the
+assistant's words with OK, since no other program caused it, and so does any
+other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing
@@ -13454,7 +13458,8 @@ it.
 **Where it is offered.** New Group… on the Reference Courses heading's menu
 and inside every Move to Group submenu (it makes the group and moves that
 course in). Rename Group… on a made group's row and the no-year group's.
-Remove Group on a made group's row. **Move to Group ▸** on a reference
+Remove Group on a made group's row. Both are in the Course menu too, on the
+selected group (below). **Move to Group ▸** on a reference
 course's row and in the Course menu after Set School Year…, so the keyboard
 reaches it through menu search (`subjectMenus` item `moveToGroup`, live where
 Set School Year is): the course's own year group (or the no-year group by its
@@ -13470,6 +13475,21 @@ Fold state of a made group is remembered by its id under a key of its own
 (`referenceGroups`), so a window remembered before groups restores as it did.
 Every menu item is a text label, so VoiceOver reads it, and the disclosure
 rows are the sidebar's own.
+
+**A group's row is selected like any other** (#1014, Russell's ruling 210,
+2026-12-24; `groups.theRow`). `SidebarSelection.referenceGroup(id)` is the
+tag on the group's label, so a click, the arrow keys and VoiceOver select it,
+the triangle only opens it, and the window remembers it as it does a course.
+Course ▸ Rename Group… and Remove Group act on that selected group
+(`WorkspaceModel.selectedReferenceGroup`), the Delete key runs Remove Group,
+and with a course selected both are grey, whatever group the course is in.
+Rejected, in Russell's words: acting on the selected course's group ("Having a
+right click menu that operates on the group that is activated by clicking on a
+child item does not make sense"). A group that is not drawn (removed, emptied,
+narrowed away by the filter, or under the folded heading) counts as nothing selected. The rest of the
+window shows what it shows with nothing selected, as Mail does for a mailbox
+with no message chosen. The − button stays grey on a group: its words name a
+course or a section.
 
 **The name rule** (`groups.nameRule`): cleaned first by the SAME rule as a
 course's name (#780's `CourseName.cleaned`, `courseNameCharacters`), so the
@@ -23436,13 +23456,12 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says what is still moved instead: "Nothing else was changed: … The
-  website record “…” is now at “…”, where a deploy reads it; it names the
-  same website." (for a leftover: "The old website record “…” is now at
-  “…”, where no deploy reads it."; for a current record moved out of the
-  way: "The website record “…”, which no deploy could read, is now at “…”,
-  where no deploy reads it either.") (`RolloverStoppedAfterARecordMoved`,
-  `saidWhenTheRolloverStopped`). A
+  says "Nothing else was changed:" and what stopped it, and names none of
+  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  Where each record is now goes to the activity record alone, in the words
+  of `rollOverSheet.activityRecord.aRecordStillMoved`
+  (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
+  Windows `RolloverStillMovedWording`). A
   step left part way, or a process that dies, leaves it where it is: the
   step's own `before` names it there, and recovery settles the step from
   that. Gone with the fix round's design: the move outside the step,
@@ -23768,8 +23787,9 @@ listing. The traces before them are unchanged byte for byte.
   is refused is said as nothing changed, never "a blank class page is
   waiting".
 - **`undo.wording`** (finding 5) holds the sentences that were in Swift
-  alone: a kept file named after a step refused part way, the Class Dates
-  alert, and the rollover's records still moved.
+  alone: a kept file named after a step refused part way, and the Class
+  Dates alert. (The rollover's records still moved are the activity record's
+  since ruling 211.26I.)
 - The two stack rows the merge added say and check what is true (the merge
   review's two lows; one row added that stops at the rollover's Undo).
 

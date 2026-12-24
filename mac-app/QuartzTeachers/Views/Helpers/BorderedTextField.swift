@@ -82,6 +82,9 @@ final class UndoListener: NSObject {
     /// window holds both.
     var hearsTextEditors: Bool = false
 
+    /// Watches which control has the keyboard (`aBoxIsEntered`).
+    private var watchOnTheKeyboard: NSKeyValueObservation?
+
     // MARK: - Initializer
 
     private init(window: NSWindow) {
@@ -96,6 +99,11 @@ final class UndoListener: NSObject {
         NotificationCenter.default.addObserver(
             self, selector: #selector(anEditHasEnded), name: NSText.didEndEditingNotification, object: nil
         )
+        watchOnTheKeyboard = window.observe(\.firstResponder) { [weak self] (_: NSWindow, _: NSKeyValueObservedChange<NSResponder?>) in
+            MainActor.assumeIsolated {
+                self?.aBoxIsEntered()
+            }
+        }
     }
 
     // MARK: - Functions
@@ -125,6 +133,37 @@ final class UndoListener: NSObject {
         }
     }
 
+    /// A field that is entered starts with nothing to undo (#1155).
+    ///
+    /// SwiftUI has ONE field editor for every field in every window, and
+    /// AppKit gives it a new undo manager for a field only if the edit before
+    /// was ended. A window that goes while a box in it is being typed in never
+    /// ends that edit, so the next field entered, in any window, was handed
+    /// the typing of the box that is gone. Undoing it asked for characters
+    /// that are not there, which raises, and quits Plantoir.
+    private func aBoxIsEntered() {
+        guard let window, let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else {
+            return
+        }
+        // The window's own holds other work, such as the footer's typing.
+        if let undoManager = editor.undoManager, undoManager !== window.undoManager {
+            editor.breakUndoCoalescing()
+            undoManager.removeAllActions()
+        }
+    }
+
+    /// Takes the typing in `box`, a text view of its own, out of the undo
+    /// manager it is in, and nothing else. Needed whenever its text is set by
+    /// code: AppKit does not forget the typing itself, and undoing it would
+    /// ask for characters that are not there, which raises (#1155).
+    static func forgetTheTyping(in box: NSTextView) {
+        guard let storage = box.textStorage else {
+            return
+        }
+        box.breakUndoCoalescing()
+        box.undoManager?.removeAllActions(withTarget: storage)
+    }
+
     /// A box of its own (the footer's `TextEditor`) is left: what was typed
     /// in it can no longer be undone letter by letter, as AppKit has it for
     /// a field. From here on it is one step on the working folder's list.
@@ -139,11 +178,7 @@ final class UndoListener: NSObject {
         guard let box = notification.object as? NSTextView, !box.isFieldEditor, box.window === window else {
             return
         }
-        guard let storage = box.textStorage else {
-            return
-        }
-        box.breakUndoCoalescing()
-        box.undoManager?.removeAllActions(withTarget: storage)
+        UndoListener.forgetTheTyping(in: box)
     }
 }
 

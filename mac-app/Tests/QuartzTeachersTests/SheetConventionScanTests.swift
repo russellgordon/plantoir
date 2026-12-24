@@ -456,9 +456,9 @@ extension SheetConventionScanTests {
         XCTAssertEqual(removing.count, 8, "Context menus that remove: \(removing)")
     }
 
-    /// The row menu's Remove in a Course Settings list is greyed with −, for
-    /// what the course needs (#986).
-    func testTheRowMenusRemoveIsGreyedForWhatTheCourseNeeds() throws {
+    /// The row menu's Remove in a Course Settings list is left out, with its
+    /// divider, for what the course needs, where − is greyed (ruling 209.24K).
+    func testTheRowMenusRemoveIsLeftOutForWhatTheCourseNeeds() throws {
         let fileURL: URL = TextFieldStyleScanTests.viewsURL()
             .appendingPathComponent("CourseSettings/StringListEditorView.swift")
         let text: String = try String(contentsOf: fileURL, encoding: .utf8)
@@ -468,10 +468,10 @@ extension SheetConventionScanTests {
         XCTAssertEqual(menus.count, 1)
         let code: String = TextFieldStyleScanTests.codeWithoutComments(try XCTUnwrap(menus.first).text)
         let remove: Range<String.Index> = try XCTUnwrap(code.range(of: "Button(\"Remove\""))
-        XCTAssertTrue(
-            code[remove.lowerBound...].contains(".disabled(!canRemove(item, protections: protections))"),
-            "The row menu's Remove is not greyed for what the course needs"
-        )
+        let asks: Range<String.Index> = try XCTUnwrap(code.range(of: "if canRemove(item, protections: protections) {"))
+        let divider: Range<String.Index> = try XCTUnwrap(code.range(of: "Divider()"))
+        XCTAssertTrue(asks.lowerBound < divider.lowerBound && divider.lowerBound < remove.lowerBound, code)
+        XCTAssertFalse(code.contains(".disabled("), code)
     }
 
     /// A `.contextMenu` body that calls `xxxMenu(…)` is read as that

@@ -447,6 +447,8 @@ public class ContractTests
         Assert.Equal(wording["rollOverStoppedTitle"]!.ToString(), AssistWording.RollOverStoppedTitle("{course}", "{section}"));
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
+        Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
         Assert.Equal(wording["rollOverDomainRemoveLine"]!.ToString(), AssistWording.RollOverDomainRemoveLine("{address}"));

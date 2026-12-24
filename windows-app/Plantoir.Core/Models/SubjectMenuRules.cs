@@ -33,7 +33,10 @@ namespace Plantoir.Core.Models;
 public static class SubjectMenuRules
 {
     /// <summary>What kind of sidebar row is selected.</summary>
-    public enum Row { None, Course, Section, Backup, Archived, AllBackups }
+    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup }
+
+    /// <summary>What kind of group a selected group's row is (<see cref="Row.ReferenceGroup"/>): a school year's, the one for no school year, or one the teacher made.</summary>
+    public enum GroupKind { None, Year, NoYear, Made }
 
     /// <summary>The outside assistants and the local one, for the Revise With items.</summary>
     public enum ReviseTarget { Claude, Codex, LocalAssistant }
@@ -55,6 +58,9 @@ public static class SubjectMenuRules
         SetSchoolYear,
         MoveToGroup,
         KeepACopyForReference,
+        /// <summary>Course ▸ Rename Group… and Remove Group (rulings 209.17 and 210): they act on the group whose own row is selected, never on a selected course's.</summary>
+        RenameGroup,
+        RemoveGroup,
         BackUpNow,
         RestoreFromBackup,
         CourseReviseWithClaude,
@@ -134,9 +140,11 @@ public static class SubjectMenuRules
         public bool Busy { get; init; }
         /// <summary>A copy of the course is being zipped (#351).</summary>
         public bool Copying { get; init; }
-        /// <summary>A deploy of the course is running.</summary>
+        /// <summary>A deploy of the course is running, any section of it, by this app or another program (#1152): Rename and Add Section wait for it too (ruling 209.19).</summary>
         public bool Deploying { get; init; }
-        /// <summary>A Rename folder holds the selected course, or the selected section's course (#1067): Get Ready, Publish Pages That Links Lead To and Copy a Page wait for it.</summary>
+        /// <summary>A deploy stands in the way of the selected section's own preview (<see cref="CourseActivity.SectionIsBeingDeployed"/>): Rebuild Preview waits.</summary>
+        public bool SectionDeploying { get; init; }
+        /// <summary>A Rename folder, or another long change, holds the selected course, or the selected section's course (#1067): Get Ready, Publish Pages That Links Lead To, Copy a Page and the assistant's eight functions (ruling 209.18) wait for it.</summary>
         public bool FolderRenameUnderWay { get; init; }
         /// <summary>The selected section has a deploy scheduled.</summary>
         public bool HasSchedule { get; init; }
@@ -161,6 +169,12 @@ public static class SubjectMenuRules
         public bool DeployedFolderShown { get; init; }
         public bool CanGoBack { get; init; }
         public bool CanGoForward { get; init; }
+        /// <summary>The selected group's kind; none on every other row.</summary>
+        public GroupKind GroupKind { get; init; }
+        /// <summary>The groups cannot be changed now (their file cannot be read, or a newer Plantoir wrote it).</summary>
+        public bool GroupsCannotChange { get; init; }
+        /// <summary>Something holds the selected made group: a course of it is busy or open in Obsidian, or it is being removed.</summary>
+        public bool GroupHeld { get; init; }
     }
 
     /// <summary>
@@ -238,7 +252,7 @@ public static class SubjectMenuRules
             // A Rename folder of the course holds Copy a Page (#1067); a
             // preview or an open assistant (StructuralHold) does not.
             if (!situation.FolderRenameUnderWay) enabled.Add(Item.CopyAPage);
-            if (isLive && !situation.StructuralHold)
+            if (isLive && !situation.StructuralHold && !situation.Deploying)
             {
                 enabled.Add(Item.AddSection);
                 enabled.Add(Item.Rename);
@@ -250,6 +264,13 @@ public static class SubjectMenuRules
             }
             if (isLive && !situation.Busy) enabled.Add(Item.KeepACopyForReference);
             if (!situation.Copying) enabled.Add(Item.BackUpNow);
+        }
+        // A group of the shelf, its own row selected (ruling 210): a year's
+        // name is its year, and only a group the teacher made can be removed.
+        if (situation.Row == Row.ReferenceGroup && !situation.GroupsCannotChange)
+        {
+            if (situation.GroupKind is GroupKind.NoYear or GroupKind.Made) enabled.Add(Item.RenameGroup);
+            if (situation.GroupKind == GroupKind.Made && !situation.GroupHeld) enabled.Add(Item.RemoveGroup);
         }
         if (situation.Row == Row.Backup && !situation.Copying && !situation.StructuralHold) enabled.Add(Item.RestoreFromBackup);
         // The Revise and folder group acts on the course ROW only: with a
@@ -301,10 +322,13 @@ public static class SubjectMenuRules
                 if (!situation.ReviseBlocked.Contains(ReviseTarget.LocalAssistant)) enabled.Add(Item.SectionReviseWithLocalAssistant);
             }
             // The assistant's functions: each writes to the section, so none on
-            // a course kept for reference, none while it deploys or a copy is
-            // being zipped, and one at a time. Rebuild Preview writes only the
-            // built site, so it is live on a reference course.
-            bool verbsMayRun = isLive && !situation.Deploying && !situation.Copying && !situation.VerbIsRunning;
+            // a course kept for reference, none while it deploys, a copy is
+            // being zipped or a folder rename runs (ruling 209.18), and one at
+            // a time. Rebuild Preview writes only the built site, so it is live
+            // on a reference course; it waits for a copy, a folder rename, and
+            // a deploy in its own section's way (ruling 209.19).
+            bool verbsMayRun = isLive && !situation.Deploying && !situation.Copying && !situation.VerbIsRunning
+                               && !situation.FolderRenameUnderWay;
             if (verbsMayRun)
             {
                 enabled.Add(Item.PublishPages);
@@ -318,7 +342,8 @@ public static class SubjectMenuRules
                 enabled.Add(Item.MakeRoomForClasses);
                 enabled.Add(Item.ClassDates);
             }
-            if (situation.PreviewIsRunning && situation.PreviewButtonEnabled && !situation.VerbIsRunning)
+            if (situation.PreviewIsRunning && situation.PreviewButtonEnabled && !situation.VerbIsRunning
+                && !situation.SectionDeploying && !situation.Copying && !situation.FolderRenameUnderWay)
                 enabled.Add(Item.RebuildPreview);
             if (situation.ObsidianInstalled) enabled.Add(Item.SectionOpenInObsidian);
             enabled.Add(Item.SectionShowInFinder);
@@ -465,6 +490,9 @@ public static class SubjectMenuRules
 
     /// <summary>The contract's name for a row (<c>none</c>, <c>allBackups</c>, …).</summary>
     public static string ContractName(Row row) => Camel(row.ToString());
+
+    /// <summary>The contract's name for a group's kind (<c>none</c>, <c>year</c>, <c>noYear</c>, <c>made</c>).</summary>
+    public static string ContractName(GroupKind kind) => Camel(kind.ToString());
 
     /// <summary>The contract's name for a Revise target (<c>claude</c>, <c>codex</c>, <c>localAssistant</c>).</summary>
     public static string ContractName(ReviseTarget target) => Camel(target.ToString());

@@ -329,6 +329,9 @@ public sealed partial class SectionDetailView : UserControl
                 ReadTheProblems();
                 ReadTheHiddenPages();
             }
+            // #870: a preview that stopped at a folder it could not open says which.
+            if (args.PropertyName == nameof(_previewRunner.IsRunning) && !_previewRunner.IsRunning)
+                _ = SayAFolderThatCouldNotBeOpenedAsync();
         };
         // The section's deploy run is SHARED (#728), so it is hooked on Loaded
         // and let go on Unloaded (OnLoaded / OnUnloaded): a view taken off
@@ -451,6 +454,7 @@ public sealed partial class SectionDetailView : UserControl
         ReadTheProblems();
         RefreshChrome();
         TakeAnythingTheScheduledDeployFound();
+        _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: a deploy that ended with nobody here
         ReadTheHiddenPages();
     }
 
@@ -605,6 +609,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             TakeWhatTheDeployLeft();
             ReadTheOfferAgain();   // #889 offeredWhen: a deploy ends
+            _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870
         }
         RefreshChrome();
     }
@@ -626,6 +631,58 @@ public sealed partial class SectionDetailView : UserControl
         ReadTheHiddenPages();
         ReadTheProblems();
         _deployRun.NoteEndingShown();
+    }
+
+    // ---- A folder of the course that could not be opened (#870) -----------
+
+    /// <summary>The start of the preview whose folder this view has put in front of the teacher.</summary>
+    private DateTime? _previewWhoseFolderWasSaid;
+
+    /// <summary>True while this view waits for the window's one dialog slot, or has the folder's dialog up in it.</summary>
+    private bool _isSayingAFolder;
+
+    /// <summary>The folder this view's last preview stopped at, until its dialog has been shown.</summary>
+    private CourseFolderNotOpened? ThePreviewsFolderToShow() =>
+        _previewRunner.StartedAt == _previewWhoseFolderWasSaid ? null : CourseFolderNotOpened.Reading(_previewRunner);
+
+    /// <summary>
+    /// Says which of the course's folders a preview or a deploy stopped at
+    /// (<c>folderNotOpened.sheet</c>): once each, when no other dialog holds
+    /// the window's one slot. A deploy's is kept by the section's run and
+    /// marked before it is shown, so of two windows on the section one says
+    /// it; a preview's is this view's own, as its runner is.
+    /// </summary>
+    private async Task SayAFolderThatCouldNotBeOpenedAsync()
+    {
+        if (_isSayingAFolder) return;
+        _isSayingAFolder = true;
+        try
+        {
+            while (!_isTornDown && (ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not null)
+            {
+                await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
+                if (_isTornDown || !IsLoaded) return;
+                // Read again: another window may have said it, or a new run begun, while this one waited.
+                bool isThePreviews = ThePreviewsFolderToShow() is not null;
+                if ((ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not { } found) return;
+                DateTime? saidBefore = _previewWhoseFolderWasSaid;
+                if (isThePreviews) _previewWhoseFolderWasSaid = _previewRunner.StartedAt;
+                else _deployRun.NoteFolderNotOpenedShown();
+
+                if (await ShowDialogSafelyAsync(CourseFolderNotOpenedDialog.Make(
+                        found, ReferenceCourse.ShownCode(_course), _course.DirectoryPath)) is not null) continue;
+
+                // Another dialog took the slot first: it waits its turn again,
+                // or, with nothing up, for the next time this page is asked.
+                if (isThePreviews) _previewWhoseFolderWasSaid = saidBefore;
+                else _deployRun.NoteFolderNotOpenedShown(shown: false);
+                if (!DialogGate.IsOpen(EffectiveXamlRoot)) return;
+            }
+        }
+        finally
+        {
+            _isSayingAFolder = false;
+        }
     }
 
     // ---- The " — Edited" marker -------------------------------------------
@@ -650,6 +707,7 @@ public sealed partial class SectionDetailView : UserControl
         // process is deploying the course (LeaseWatcher looks again too).
         ReadTheHiddenPages();
         RefreshReview();
+        _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: one that could not be shown before
     }
 
     /// <summary>

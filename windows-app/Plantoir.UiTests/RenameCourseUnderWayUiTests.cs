@@ -15,9 +15,8 @@ namespace Plantoir.UiTests;
 /// test's release file exists. While it is held: the course's row shows a
 /// spinner named <c>undo.wording.renameCourseUnderWaySidebarRow</c> and says
 /// it as its help text; the window keeps answering (the row's menu opens),
-/// and that menu's Rename is disabled with
-/// <c>undo.wording.renameCourseUnderWayMenuReason</c> beneath; another
-/// course's Rename stays enabled. Once released, the course shows under its
+/// and that menu leaves Rename out, with no line saying why (#1014,
+/// ruling 209.19); another course's menu still offers it. Once released, the course shows under its
 /// new code with no spinner. Every wait is on an element's state, never a
 /// fixed delay; the release file is created however the test ends.
 /// </summary>
@@ -92,9 +91,9 @@ public sealed class RenameCourseUnderWayUiTests : IDisposable
     }
 
     /// <summary>
-    /// Opens a course row's menu and answers whether Rename is enabled and
-    /// whether a disabled item reads <paramref name="reason"/>; the menu is
-    /// closed again with Escape.
+    /// Opens a course row's menu and answers whether Rename is in it and live,
+    /// and whether any line reads <paramref name="reason"/> (none ever does,
+    /// #1014); the menu is closed again with Escape.
     /// </summary>
     private (bool RenameEnabled, bool ReasonShown) CourseMenuOf(string code, string reason)
     {
@@ -107,12 +106,12 @@ public sealed class RenameCourseUnderWayUiTests : IDisposable
             try { return desktop.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem))); }
             catch (System.Runtime.InteropServices.COMException) { return null; }
         }
-        var rename = Retry.WhileNull(() => Item("Rename"), Patience).Result;
-        Assert.True(rename is not null, $"the menu of {code}'s row did not open: the window stopped answering");
-        bool renameEnabled = EnabledOrFalse(rename!);
-        bool reasonShown = Item(reason) is { } note && !EnabledOrFalse(note);
+        // Always in the menu, so it says the menu is open.
+        Assert.True(Retry.WhileNull(() => Item("Show in File Explorer"), Patience).Result is not null, $"the menu of {code}'s row did not open: the window stopped answering");
+        bool renameEnabled = Item("Rename") is { } rename && EnabledOrFalse(rename);
+        bool reasonShown = Item(reason) is not null;
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => Item("Rename") is null, Patience).Result,
+        Assert.True(Retry.WhileFalse(() => Item("Show in File Explorer") is null, Patience).Result,
                     $"the menu of {code}'s row did not close on Escape");
         return (renameEnabled, reasonShown);
     }
@@ -157,10 +156,10 @@ public sealed class RenameCourseUnderWayUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => HelpTextOf(app.Find("sidebar-" + Code, "the course's row")).Contains(rowWord), Patience).Result,
                     "the course row's help text does not say the rename under way");
 
-        // The window answers while the step is held: the row's menu opens, Rename greyed with its reason.
+        // The window answers while the step is held: the row's menu opens, without Rename and with no reason line.
         var during = CourseMenuOf(Code, reason);
         Assert.False(during.RenameEnabled, "Rename is enabled while the course renames");
-        Assert.True(during.ReasonShown, $"the menu does not show \"{reason}\" while the course renames");
+        Assert.False(during.ReasonShown, $"the menu still shows \"{reason}\" while the course renames");
         // Nothing else stops working: another course's Rename stays enabled.
         var other = CourseMenuOf(OtherCode, reason);
         Assert.True(other.RenameEnabled, "another course's Rename is disabled while this one renames");

@@ -21,3 +21,9 @@ To look at on a machine: text beside the mark in a TextBox, the AutoSuggestBox a
 - `RefusedEntryUiTests` looks for the drawn sign (raw view, id `refusedEntryMark`) and measures the words beside it.
 - Not built: the sign before a sentence no other entry would put right (`refusedEntry.notMarked`): both rename sheets, Keep a Copy, an Add Section that failed. No box is wrongly marked.
 - Not covered by a test: the form drawn again with a row open; a domain marked, then another section chosen.
+
+## The window reds of 2026-12-24 (written, not built)
+
+- Add Section's number box emptied (its ✕) is no entry: no mark, no sentence, Add Section greyed (`entryProblems`, ""). It said “0” isn't a section number.
+- A window test must not wait with `WaitAnsweringDialogs` while the sheet it is about is up: that closes the sheet.
+- A click in Course Settings goes through `DrivenApp.ShowInCourseSettings`, which scrolls to it first.

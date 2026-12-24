@@ -1577,6 +1577,10 @@ public sealed partial class MainWindow : Window
                 when Workspace.BackupItems.Any(b => b.Id == id):
                 Workspace.Selection = new SidebarSelection.BackupEntry(id);
                 break;
+            case SidebarSelection.ReferenceGroup group
+                when Sidebar.ReferenceGroupNamed(group) is not null:
+                Workspace.Selection = group;
+                break;
         }
     }
 
@@ -1717,7 +1721,9 @@ public sealed partial class MainWindow : Window
     public void ShowDetailForSelection()
     {
         if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
-        switch (Workspace.Selection)
+        // A group of the shelf has no page of its own (ruling 210): what
+        // nothing selected shows, never "Course Not Found".
+        switch ((Workspace.Selection is SidebarSelection.ReferenceGroup) ? null : Workspace.Selection)
         {
             case SidebarSelection.SectionItem(var code, var number)
                 when Workspace.Courses.FirstOrDefault(c => c.Code == code) is { } course:

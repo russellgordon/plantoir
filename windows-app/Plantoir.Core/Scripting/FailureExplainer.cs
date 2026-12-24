@@ -10,6 +10,7 @@ public static class FailureExplainer
     public static string? Explanation(string output) =>
         PlansPutBackExplanation(output)
         ?? ReferenceCourseExplanation(output)
+        ?? Plantoir.Core.Models.CourseFolderNotOpened.ExplanationIn(output)
         ?? KeptDownloadsStopExplanation(output)
         ?? FollowLimitStopExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
@@ -132,7 +133,7 @@ public static class FailureExplainer
     }
 
     /// <summary>A printed line as a sentence: everything before its first ASCII letter or digit taken off (the mac's <c>liftedSentence</c>).</summary>
-    private static string LiftedLine(string line)
+    internal static string LiftedLine(string line)
     {
         int start = 0;
         while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;

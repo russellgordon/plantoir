@@ -99,68 +99,7 @@ public sealed class FolderRenameGreysTests : IDisposable
         Assert.Null(CourseActivity.BusyReason(_folder, "ICS3U"));
     }
 
-    // 1b. The section menu's start-of-the-year group (#1067 W3, the mac's
-    // SidebarView.whyTheStartOfYearGroupWaits, M2): the rename first, then a
-    // deploy of the course; nothing else greys it.
-
-    [Fact]
-    public void TheStartOfYearGroupWaitsWithTheRenameReasonWhileAClaimHolds()
-    {
-        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
-        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "MPM2D"));
-        claim!.Dispose();
-        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-    }
-
-    [Fact]
-    public void TheStartOfYearGroupSaysTheRenameBeforeADeploy()
-    {
-        using var publish = CourseActivity.BeginPublish(_folder, "ICS3U", 1);
-        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
-        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-        claim!.Dispose();
-        Assert.Equal(CourseActivity.AvailableOnceDeployCompleted, CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-    }
-
-    [Fact]
-    public void TheStartOfYearGroupWaitsForADeployOfTheCourse()
-    {
-        using (CourseActivity.BeginPublish(_folder, "ICS3U", 2))
-        {
-            Assert.Equal(CourseActivity.AvailableOnceDeployCompleted, CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-            Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "MPM2D"));
-        }
-        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-    }
-
-    [Fact]
-    public void TheStartOfYearGroupIsFreeWhenNeitherHolds_APreviewIncluded()
-    {
-        Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-        var lease = PreviewLeases.Take(_folder, "ICS3U", 1);
-        try
-        {
-            Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
-        }
-        finally
-        {
-            PreviewLeases.Release(lease);
-        }
-    }
-
-    // #1067 W4: the course menu's Copy a Page waits for a Rename folder of
-    // the course only (Russell, 2026-12-11: greyed, its own line under it).
-
-    [Fact]
-    public void CopyAPageWaitsWithTheRenameReasonWhileAClaimHolds()
-    {
-        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
-        Assert.Equal(Wording("renameFolderUnderWayMenuReason"), CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
-        Assert.Null(CourseActivity.CopyAPageWaits(_folder, "MPM2D"));
-        claim!.Dispose();
-        Assert.Null(CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
-    }
+    // 1b. Copy a Page only reads the course: a preview and a deploy leave it live (#1067 W4).
 
     [Fact]
     public void CopyAPageIsFreeDuringAPreviewOrADeploy()
@@ -169,7 +108,7 @@ public sealed class FolderRenameGreysTests : IDisposable
         try
         {
             using (CourseActivity.BeginPublish(_folder, "ICS3U", 2))
-                Assert.Null(CourseActivity.CopyAPageWaits(_folder, "ICS3U"));
+                Assert.Contains(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
         }
         finally
         {
@@ -177,24 +116,25 @@ public sealed class FolderRenameGreysTests : IDisposable
         }
     }
 
+    /// <summary>The course row's own menu is the menu bar's rule for that row, Copy a Page among its items (rulings 209.18 and 209.19; no reason line since #1014).</summary>
     [Fact]
-    public void TheCourseMenuGreysCopyAPageWithItsOwnLineDirectlyUnderIt()
+    public void TheCourseRowsMenuReadsTheMenuBarsRule()
+    {
+        string courseMenu = MenuNamed("private MenuFlyout CourseMenu(Course course)");
+        foreach (string item in new[] { "Rename", "AddSection", "BackUpNow", "KeepACopyForReference", "CopyAPage" })
+            Assert.Contains("Ruled(ruled, SubjectMenuRules.Item." + item + ", ", courseMenu);
+        Assert.Contains("ReadsTheRuleWhileOpen(menu, row, ruled);", courseMenu);
+        Assert.DoesNotContain("IsEnabled = false", courseMenu);
+    }
+
+    private static string MenuNamed(string signature)
     {
         string sidebar = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
-        int menuStart = sidebar.IndexOf("private MenuFlyout CourseMenu(Course course)", StringComparison.Ordinal);
-        Assert.True(menuStart >= 0, "the course menu is gone");
-        int menuEnd = sidebar.IndexOf("return menu;", menuStart, StringComparison.Ordinal);
-        Assert.True(menuEnd > menuStart, "the course menu's end was not found");
-        string courseMenu = sidebar.Substring(menuStart, menuEnd - menuStart);
-
-        Assert.Contains("menu.Items.Add(copyPageItem); menu.Items.Add(copyPageNote);", courseMenu);
-
-        int opening = courseMenu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal);
-        Assert.True(opening >= 0, "the course menu no longer reads its state when it opens");
-        string whenItOpens = courseMenu.Substring(opening);
-        Assert.Contains("CourseActivity.CopyAPageWaits(folder, course.Code)", whenItOpens);
-        Assert.Contains("copyPageItem.IsEnabled = copyWaits is null;", whenItOpens);
-        Assert.Contains("copyPageNote.Visibility = copyWaits is null ? Visibility.Collapsed : Visibility.Visible;", whenItOpens);
+        int start = sidebar.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " is gone");
+        int end = sidebar.IndexOf("return menu;", start, StringComparison.Ordinal);
+        Assert.True(end > start, signature + ": its end was not found");
+        return sidebar.Substring(start, end - start);
     }
 
     // 2. The items the mac greys, and only those.
@@ -355,32 +295,33 @@ public sealed class FolderRenameGreysTests : IDisposable
     }
 
     /// <summary>
-    /// #1067 W3 (review, MEDIUM 1): a section's right-click menu puts the
-    /// links checklist and Get Ready in the one group (Get Ready's own Undo left the menu, #949 E10), and the
-    /// group's Opening greys every item in it on the one decision. The UI
-    /// test's course has no links offer, so it sees only Get
-    /// Ready; this pins the other. A guard: green at W3's head; its
-    /// must-fail rows drop each of the two from the group.
+    /// #1067 W3 (review, MEDIUM 1), and ruling 209.18: a section's right-click
+    /// menu takes the links checklist, Get Ready and the assistant's functions
+    /// from the menu bar's one rule. The UI test's course has no links offer,
+    /// so it sees only Get Ready; this pins the other.
     /// </summary>
     [Fact]
-    public void TheSectionMenuGreysTheLinksChecklistAndGetReadyOnOneDecision()
+    public void TheSectionRowsMenuReadsTheMenuBarsRule()
     {
-        string sidebar = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
-        int groupStart = sidebar.IndexOf("var startOfYearGroup = new List<MenuFlyoutItem>();", StringComparison.Ordinal);
-        Assert.True(groupStart >= 0, "the section menu's start-of-year group is gone");
-        int groupEnd = sidebar.IndexOf("return menu;", groupStart, StringComparison.Ordinal);
-        Assert.True(groupEnd > groupStart, "the section menu's end was not found after its group");
-        string sectionMenu = sidebar.Substring(groupStart, groupEnd - groupStart);
-
-        Assert.Contains("startOfYearGroup.Add(linksItem);", sectionMenu);
-        Assert.Contains("startOfYearGroup.Add(getReadyItem);", sectionMenu);
+        string sectionMenu = MenuNamed("private MenuFlyout SectionMenu(Course course, int number)");
+        Assert.Contains("Ruled(ruled, SubjectMenuRules.Item.PublishPagesLinksLeadTo, linksItem)", sectionMenu);
+        Assert.Contains("Ruled(ruled, SubjectMenuRules.Item.GetReadyForTheStartOfTheYear, getReadyItem)", sectionMenu);
+        Assert.Contains("ReadsTheRuleWhileOpen(menu, row, ruled);", sectionMenu);
         Assert.DoesNotContain("undoItem", sectionMenu);
+        Assert.DoesNotContain("IsEnabled = false", sectionMenu);
+    }
 
-        int opening = sectionMenu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal);
-        Assert.True(opening >= 0, "the section menu no longer reads the group when it opens");
-        string whenItOpens = sectionMenu.Substring(opening);
-        Assert.Contains("CourseActivity.StartOfYearGroupWaits(folder, course.Code)", whenItOpens);
-        Assert.Contains("foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;", whenItOpens);
+    /// <summary>Ruling 209.18: the eight functions wait for a folder rename of the course, and are live again when it ends.</summary>
+    [Fact]
+    public void TheEightFunctionsWaitForTheRename()
+    {
+        Item[] eight = [Item.PublishPages, Item.HidePages, Item.PublishClassForADate, Item.AddClass, Item.MakeRoomForClasses, Item.ReDateClasses, Item.ClassDates, Item.RollOverToANewYear];
+        var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
+        var during = EnabledOn(Row.Section);
+        foreach (Item one in eight) Assert.DoesNotContain(one, during);
+        claim!.Dispose();
+        var after = EnabledOn(Row.Section);
+        foreach (Item one in eight) Assert.Contains(one, after);
     }
 
     /// <summary>The text with every run of white space made one space.</summary>

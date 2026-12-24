@@ -57,7 +57,7 @@ public sealed class AssistantSettingsPane
             // should never occlude the content beneath it; the extra 20px
             // is the gutter it needs. Same convention as
             // SectionDetailView's own ScrollViewer padding.
-            Padding = new Thickness(0, 0, 20, 0)
+            Padding = SettingsWindow.PanePadding,
         };
 
         // The "opened Settings" line is the window's (SettingsWindow), written

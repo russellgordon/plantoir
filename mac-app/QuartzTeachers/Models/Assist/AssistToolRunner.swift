@@ -5325,8 +5325,8 @@ final class AssistToolRunner {
                 + AssistWording.rolloverUntilAWordIsChosen
         case .used:
             return AssistWording.menuRollOverWordUsed + "\n\n"
-                + "Say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”.\n\n"
-                + AssistWording.rolloverWebsiteNotDecided
+                + AssistWording.rolloverSayTheWord(example: example) + "\n\n"
+                + AssistWording.rolloverUntilAWordIsChosen
         }
     }
 
@@ -5472,7 +5472,7 @@ final class AssistToolRunner {
             schedule = try await makeTheRolloverStep(step, planned)
         } catch {
             return refusedWhenTheRolloverStopped(
-                error, what: "the section's record and website", sectionNumber: located.sectionNumber
+                error, what: "the section's record and website", sectionNumber: located.sectionNumber, pages: []
             )
         }
         let settled: (said: String, files: [AssistSavedFile]) = finishTheWebsite(
@@ -5682,7 +5682,8 @@ final class AssistToolRunner {
                     ))
                 }
                 return refusedWhenTheRolloverStopped(
-                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber,
+                    pages: asked.plan.moves
                 )
             }
             if rolling {
@@ -5960,8 +5961,10 @@ final class AssistToolRunner {
     }
 
     /// A rollover's step refused after the legacy marker was brought in
-    /// from the built output, and the bring-in could not wholly be put back:
-    /// what is still moved, said after "Nothing else was changed:".
+    /// from the built output, and the bring-in could not wholly be put back.
+    /// What stopped it is said after "Nothing else was changed:"; where each
+    /// record is now is Plantoir's own business, so it goes to the activity
+    /// record alone (`lineForTheActivityRecord`, ruling 211.26I).
     struct RolloverStoppedAfterARecordMoved: Error, LocalizedError {
 
         // MARK: - Stored properties
@@ -5987,34 +5990,47 @@ final class AssistToolRunner {
         // MARK: - Computed properties
 
         var errorDescription: String? {
-            var said: String = underlyingSaid
+            return underlyingSaid
+        }
+
+        /// `rollOverSheet.activityRecord.aRecordStillMoved`: where each
+        /// record that could not be put back is now.
+        var lineForTheActivityRecord: String {
+            var moved: [String] = []
             if let placeName {
                 if isTheCurrentRecord {
-                    said += " " + RolloverStoppedAfterARecordMoved.recordStillMoved(legacy: legacyName, place: placeName)
+                    moved.append(RolloverStoppedAfterARecordMoved.recordStillMoved(legacy: legacyName, place: placeName))
                 } else {
-                    said += " " + RolloverStoppedAfterARecordMoved.leftoverStillMoved(legacy: legacyName, place: placeName)
+                    moved.append(RolloverStoppedAfterARecordMoved.leftoverStillMoved(legacy: legacyName, place: placeName))
                 }
             }
             if let unreadable {
-                said += " " + RolloverStoppedAfterARecordMoved.unreadableStillMoved(current: unreadable.currentName, aside: unreadable.asideName)
+                moved.append(RolloverStoppedAfterARecordMoved.unreadableStillMoved(current: unreadable.currentName, aside: unreadable.asideName))
             }
-            return said
+            return RolloverStoppedAfterARecordMoved.activityRecordLine(moved: moved.joined(separator: " "))
         }
 
         // MARK: - Functions
 
-        /// `shared-rules.json` → `undo.wording` (the U3 sweep, finding 5):
-        /// `rolloverRecordStillMoved`.
+        /// `rollOverSheet.activityRecord.aRecordStillMoved.line`.
+        static func activityRecordLine(moved: String) -> String {
+            return ActivityTrail.actionMetAnErrorLine(
+                action: "Roll Over", step: RollOverLastStep.TrailWords.puttingTheRecordBack,
+                about: nil, errorKind: nil, next: moved
+            )
+        }
+
+        /// `aRecordStillMoved.record`.
         static func recordStillMoved(legacy: String, place: String) -> String {
             return "The website record “\(legacy)” is now at “\(place)”, where a deploy reads it; it names the same website."
         }
 
-        /// `undo.wording.rolloverLeftoverStillMoved`.
+        /// `aRecordStillMoved.leftover`.
         static func leftoverStillMoved(legacy: String, place: String) -> String {
             return "The old website record “\(legacy)” is now at “\(place)”, where no deploy reads it."
         }
 
-        /// `undo.wording.rolloverUnreadableStillMoved`.
+        /// `aRecordStillMoved.unreadable`.
         static func unreadableStillMoved(current: String, aside: String) -> String {
             return "The website record “\(current)”, which no deploy could read, is now at “\(aside)”, where no deploy reads it either."
         }
@@ -6049,7 +6065,8 @@ final class AssistToolRunner {
 
     /// What is said when a rollover's step did not go in: as any action's
     /// (`saidWhenTheStepStopped`), except when a record brought in from the
-    /// built output could not be put back, which is then said.
+    /// built output could not be put back: "Nothing was changed" would not be
+    /// true of it.
     private func saidWhenTheRolloverStopped(_ error: Error, what: String, sectionNumber: Int) -> String {
         if error is RolloverStoppedAfterARecordMoved {
             return RolloverStoppedAfterARecordMoved.nothingElseWasChanged(error.localizedDescription)
@@ -6061,13 +6078,16 @@ final class AssistToolRunner {
     }
 
     /// The refusal of a rollover whose step did not go in: the sentence as
-    /// any surface says it, and, for the menu's sheet, which record stopped
-    /// it (`RollOverLastStep.Record`).
-    private func refusedWhenTheRolloverStopped(_ error: Error, what: String, sectionNumber: Int) -> AssistToolOutcome {
+    /// any surface says it, and, for the menu's sheet, what stopped it
+    /// (`RollOverLastStep.Stop`). `pages` are those it would have given a new
+    /// date, none where no date changes.
+    private func refusedWhenTheRolloverStopped(
+        _ error: Error, what: String, sectionNumber: Int, pages: [ReDatedPage]
+    ) -> AssistToolOutcome {
         let said: String = saidWhenTheRolloverStopped(error, what: what, sectionNumber: sectionNumber)
         return AssistToolOutcome(
             summary: said, detail: said, shouldContinue: false,
-            rollOverStoppedAt: RollOverLastStep.record(thatStopped: error, section: sectionNumber)
+            rollOverStoppedAt: RollOverLastStep.whatStopped(error, section: sectionNumber, pages: pages)
         )
     }
 
@@ -6080,8 +6100,8 @@ final class AssistToolRunner {
     /// to say as part way (`saidWhenTheStepStopped`). A legacy marker that
     /// could not be brought in refuses before anything is made. One that
     /// WAS brought in is put back when the step is then refused, so
-    /// "Nothing was changed" is true; when it cannot be, the error says what
-    /// moved (`RolloverStoppedAfterARecordMoved`). A step left part way or
+    /// "Nothing was changed" is true; when it cannot be, the activity record
+    /// keeps what moved (`RolloverStoppedAfterARecordMoved`). A step left part way or
     /// stopped by a kill leaves it where it is: the step's own `before`
     /// names it there, and recovery settles the step from that.
     func makeTheRolloverStep(_ step: JournaledStep, _ planned: PlannedWebsite) async throws -> ScheduledPublishOutcome {
@@ -6116,7 +6136,14 @@ final class AssistToolRunner {
                 guard let stillMoved = broughtIn.putBack() else {
                     throw error
                 }
-                throw RolloverStoppedAfterARecordMoved(underlying: error, broughtIn: broughtIn, stillMoved: stillMoved)
+                let stopped: RolloverStoppedAfterARecordMoved = RolloverStoppedAfterARecordMoved(
+                    underlying: error, broughtIn: broughtIn, stillMoved: stillMoved
+                )
+                ActivityTrail.note(
+                    .actionMetAnError, stopped.lineForTheActivityRecord,
+                    course: step.courseCode ?? "", section: step.section ?? 0
+                )
+                throw stopped
             }
         }
     }
@@ -6180,7 +6207,7 @@ final class AssistToolRunner {
                 return planned
             }
             planned.said = AssistWording.rolloverKeptTheSameWebsite
-            planned.note = (event: .sectionKeptItsWebsiteOnRollover, line: "kept last year's website when rolling the section over")
+            planned.note = (event: .sectionKeptItsWebsiteOnRollover, line: RollOverLastStep.TrailWords.keptTheWebsite)
             return planned
         }
         guard answer == "new" else {
@@ -6431,8 +6458,7 @@ final class AssistToolRunner {
         }
         ActivityTrail.note(
             .sectionStartedANewWebsiteOnRollover,
-            "rolled the section over onto a new website — last year's details kept at "
-            + release.keptFiles.joined(separator: ", ") + AssistToolRunner.wordForTheTrail(planned)
+            RollOverLastStep.TrailWords.startedANewWebsite(keptAt: release.keptFiles) + AssistToolRunner.wordForTheTrail(planned)
             + AssistToolRunner.domainsForTheTrail(planned.domains),
             course: course.code, section: sectionNumber
         )
@@ -6489,7 +6515,7 @@ final class AssistToolRunner {
                 "kept deploying the section to its folder when rolling it over"
             )
         }
-        return (AssistWording.rolloverKeptTheSameWebsite, "kept last year's website when rolling the section over")
+        return (AssistWording.rolloverKeptTheSameWebsite, RollOverLastStep.TrailWords.keptTheWebsite)
     }
 
     /// The sentence for a marker that could not be read or moved: the

@@ -150,7 +150,7 @@ extension SectionVerbSheet {
     /// title is in the ordinary text colour, as drawn.
     @ViewBuilder
     var rollOverCouldNotFinish: some View {
-        if let record = model.rollOverStoppedAt {
+        if let stop = model.rollOverStoppedAt {
             let title: String = AssistWording.rollOverStoppedTitle(
                 course: model.courseName, section: String(model.sectionNumber)
             )
@@ -161,7 +161,7 @@ extension SectionVerbSheet {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
-            Text(record.sentence(noun: model.noun) + " " + record.likelyCause)
+            Text(stop.sentence(noun: model.noun) + " " + stop.likelyCause)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sectionVerbSheetStoppedAt")
             Text(AssistWording.rollOverWaitAndTryAgain)

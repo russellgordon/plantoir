@@ -206,12 +206,11 @@ internal static class EndToEnd
     {
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            var top = app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))
-                      ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
+            var top = MenuBar.Menu(app, menu);
             if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
             else app.ClickMiddleOf(top);
             var item = Retry.WhileNull(
-                () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)),
+                () => DrivenApp.Once(itemAutomationId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId))),
                 TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
             if (item is null) continue;
             DrivenApp.PressMenuItem(item);

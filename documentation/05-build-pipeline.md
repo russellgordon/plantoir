@@ -151,6 +151,42 @@ with it, the folder just shows up on the next preview. Reserved names
 (`Media`, `.obsidian`, `.merged_output`, `node_modules`, `course_config.json`,
 OS junk files) are excluded from discovery.
 
+### A folder that cannot be opened stops the build (#870)
+
+Every build, for a deploy or a preview, looks into every folder its website is
+made from, right after it reads the settings and before preflight changes
+anything (`folder_that_cannot_be_opened`). At the first one it cannot open it says which,
+what to do, prints `PLANTOIR_FOLDER_NOT_OPENED:` for the apps and exits 1. Until
+this the shared folders were copied by an `os.walk` with no `onerror`: a folder
+without permission (one copied from another computer, say) was passed over
+without a word, the next deploy took its pages off the website, and a preview
+opened without them.
+
+- **The parent's list decides, not the error.** Measured 2026-12-24 in the
+  website builder on Colima, with folders closed on the Mac: a closed folder
+  answered "Permission denied" when asked for by name and "No such file or
+  directory" when met in a walk. So a folder whose parent still lists it cannot
+  be opened, whatever the error; one its parent no longer lists has gone.
+- **The course folder is walked, not the settings' lists.** A folder just copied
+  in is in no list, and preflight cannot discover one it may not look at.
+- **A section's own folder is asked for after this**, because a closed one can
+  answer as "not found", which ended the build with exit 0.
+- **A serving run says a preview's words, every `--build-only` run a deploy's**,
+  not only `--for-deploy`: the scheduled deploy's build, `deploy.sh`'s rebuild
+  and `deploy.py`'s carry no mark. An assistant's rebuild of a preview is a
+  `--build-only` run too, so the app that started it says the preview's words.
+- **A deploy set for later names the folder** in the notification and in the
+  section's window: the run reads the marker in its own log and keeps the
+  folder as a third line of its record (`folderNotOpened.scheduled`). On
+  Windows the wrapper copies the marker's own line into the record as its fifth
+  (docs 12, "A course folder that cannot be opened").
+- **A site built earlier is not a way round it**: a folder that cannot be listed
+  counts as changed (`buildFreshness.reuseTheLastBuild`), so the deploy builds,
+  and stops here.
+
+Contract: `shared-rules.json` → `folderNotOpened`. Tests:
+`scripts/test_folder_not_opened.py`, and `CourseFolderNotOpenedTests` on each platform.
+
 <a name="how-i-teach"></a>
 
 ### The teacher's How I Teach page never reaches a site (#209)
