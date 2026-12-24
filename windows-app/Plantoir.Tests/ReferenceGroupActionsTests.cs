@@ -115,15 +115,15 @@ public sealed class ReferenceGroupActionsTests
     {
         Course course = Shelved("ICS3U-2025", "ICS3U", 2025);
         ReferenceShelf.Reading readable = new(ReferenceShelf.ReadingKind.Read, Arrangement());
-        bool May(ReferenceShelf.Reading? reading = null, bool removing = false, bool busy = false, params string[] vaults) =>
-            ReferenceGroupActions.MayRemove(reading ?? readable, removing, [course], _ => busy, vaults);
+        bool May(ReferenceShelf.Reading? reading = null, bool removing = false, bool busy = false, string? vault = null) =>
+            ReferenceGroupActions.MayRemove(reading ?? readable, removing, [course], _ => busy, vault is null ? [] : [vault]);
 
         Assert.True(May());
-        Assert.True(May(vaults: Path.Combine(Path.GetTempPath(), "another")));
+        Assert.True(May(vault: Path.Combine(Path.GetTempPath(), "another")));
         Assert.False(May(busy: true));
         Assert.False(May(removing: true));
-        Assert.False(May(vaults: course.DirectoryPath));
-        Assert.False(May(vaults: Path.Combine(course.DirectoryPath, "section1")));
+        Assert.False(May(vault: course.DirectoryPath));
+        Assert.False(May(vault: Path.Combine(course.DirectoryPath, "section1")));
         Assert.False(May(new ReferenceShelf.Reading(ReferenceShelf.ReadingKind.Newer, Arrangement())));
         Assert.True(ReferenceGroupActions.MayRemove(readable, false, [], _ => true, []));   // an empty group just goes
     }

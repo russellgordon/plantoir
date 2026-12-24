@@ -2972,10 +2972,10 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   Media step and no call to the store. The marker `.plantoir-backup.json` at
   the zip's root is neither a section, nor the settings, nor the course
   folder (W10).
-- **785b-6d** (`backups.sharedMedia.restoreRule`): nothing to build yet.
-  Windows imports no zip for reference (#823) and replaces no reference
-  course (#826); those pieces read a small backup by this rule when they
-  come (W10).
+- **785b-6d** (`backups.sharedMedia.restoreRule`): a zip imported for
+  reference (#823, `ReferenceZipSource`) puts a small backup's pictures back
+  by this rule. Windows replaces no reference course yet (#826); that piece
+  reads one the same way when it comes (W10).
 - **785b-7** (`importing.wording.courseSectionsAndPages`;
   `replacing.wording.beingReplacedValue`): built on Windows by its piece
   `2026-12-07-windows-no-backup-shows-a-size` (notes
@@ -6911,9 +6911,10 @@ are `shared-rules.json` → `referenceCourses.creating`.
   `MakeIntoAReferenceCourse` and one rename). `NewCourseCreator`'s
   `CreateReferenceCourse` runs `setup.ps1 -- --reference-staging-folder <name>`
   between them. `Finish` runs off the UI thread.
-- The course lands as ONE Undo step, `newCourse`, holding its take-in. The
-  shelf arrangement's change in the same step (the contract's
-  `newCourseForReference`) comes with the groups file, #827.
+- The course lands as ONE Undo step, `newCourse`, holding its take-in and its
+  place on the shelf (`ReferenceShelfStore.LandAsOneStep`, #827). The group
+  the wizard's picker chose is looked up again in `Prepare`: one removed in
+  another window since is no choice, and the school year places the course.
 - The wizard's choice is a tick box, as "This is a club" is, because it takes
   effect at Create (Microsoft's guidance keeps a switch for what takes effect
   at once). While it is on, the pre-populate switch and the Deploying section
@@ -6922,18 +6923,28 @@ are `shared-rules.json` → `referenceCourses.creating`.
   menu, greyed whenever Add a course is. The wizard's own tick box is the same
   door in plain sight; the heading's button is #843's.
 
-### Owed: a backup or archive brought onto the shelf (#823, part 4)
+### A backup or archive brought onto the shelf (#823, part 4)
 
-- **Owed:** zips in Import Courses for Reference…
-  (`referenceCourses.importing.zips`, with its new `importing.wording`
-  sentences, the size check and its ceilings, and Import for Reference… on
-  backup and whole-course archive rows as a pointer to the same sheet); the
-  changed `importing.wording.explanation`; and the trail event "zip could not
-  be read for reference". `MakeIntoAReferenceCourse` also releases the markers
-  of sections the settings do not list (`ReferenceCopier.sectionsToRelease`).
-- **To measure on Windows rather than copy:** what the unzipper there does
-  with a `..` name and an absolute name. The mac's ditto keeps names inside;
-  the contract's checks refuse both either way.
+The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
+**Written, not built** on 2026-12-24.
+
+- **`ReferenceZipSource.cs`** checks a zip, opens it into a folder of its own
+  in the system's temporary folder, and hands the one course in it to the same
+  sheet a folder goes to. The number of files, what they unpack to, the room,
+  the names and any link are read from the zip's own listing before anything
+  is written. The opened folder is removed when the sheet closes; the zip is
+  only ever read.
+- **Two buttons, not one picker.** Windows has a picker for folders and another
+  for files, and neither offers both, so Import Courses for Reference… first
+  shows the contract's `chooserMessage` with a button for each. Rejected: two
+  menu items, because the contract has one.
+- **Import for Reference…** on a backup's row and on a whole course's Archived
+  row goes straight to the sheet, that course ticked.
+- **A link is told by the entry's own attributes** (the high sixteen bits are
+  the Unix mode, whichever system the entry says made it), so the mac's
+  "fat" listing case needs no case of its own here.
+- `zipNeedsMoreRoom` says "this PC" where the contract's sentence says "this
+  Mac", by `specialNames.platformWording.machine`.
 
 ### Owed: replacing a reference course after a warning and a backup (#572, second piece)
 
@@ -7000,25 +7011,30 @@ order, the name rule, reading and encoding the file) and
   Finder order. Width is folded with NFKC on the full-width and half-width
   forms only: NFKC on the whole name would also make "²" and "2" one name.
 
-### Owed: groups on the reference shelf
+### Groups on the reference shelf: what a teacher sees (#827)
 
-- **What a teacher sees** (3c-4): the shelf drawn by group, New Group…, Rename
-  Group…, Remove Group, Move to Group ▸, Start the Groups Again, the wizard's
-  Group picker, the summary's group line, fold state. `ReferenceShelfStore.Changed`
-  is what a window listens to. `ReferenceCourse.Shelf` takes the arrangement:
-  every caller in `SidebarPane.Reference.cs` and
-  `ReferenceCourseUpkeep.SetSchoolYearJudged` must pass it once groups can be
-  made. The caller of `RemoveReferenceGroup` looks at what is busy, and holds
-  each course, before it starts (#1127).
-- **Restore from Backup when its course is gone** does not clear a placement
-  yet: `UndoRestoreBackupStep` writes its own journal lines, and the shelf's
-  change must join them. Remove Course clears it first, so only a course folder
-  deleted by hand and then restored can still come back in its old group. The
-  door is held in `NamedGapLedger` (`ShelfArrivalDoors`), beside the wizard's
-  and a replace's, and run by `EveryDoorALandingCourseComesThroughWritesItsPlacement`.
-- **New Reference Course…** (#823) lands through `NewCourseCreator`; once both
-  are merged it lands through `LandAsOneStep`, so its step is
-  `newCourseForReference` and it can take a made group.
+**Written, not built** on 2026-12-24. What is decided is in
+`Core/Models/ReferenceGroupActions.cs` (the groups drawn, Move to Group's
+choices, whether a year may be set, whether a group may be removed), so it is
+tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
+
+- **The heading has a button** ("More", E712) with New Reference Course… and
+  New Group…, and the same items on a right click. When the groups cannot be
+  read, New Group… is greyed, the contract's sentence stands under it, and
+  Start the Groups Again is offered where the contract allows it.
+- **Move to Group ▸ is on a course's row and in the Course menu.** Its items
+  are `ToggleMenuFlyoutItem`: a `RadioMenuFlyoutItem`'s `GroupName` is shared by
+  the whole app, so the row's menu and the Course menu would clear each other.
+- **Fold state** keeps the keys a year had before groups (`|reference|2025`);
+  a made group's is by its id, so a rename keeps it.
+- **Remove Group asks nothing**, because Undo brings it back. It is greyed while
+  one of its courses is busy or open in Obsidian, and Redo Remove Group is
+  greyed the same way. A deploy it turned off gets its band per course
+  (`RemovalBannerMove.After` answers a list).
+- **Every window redraws on `ReferenceShelfStore.Changed`.**
+- **Restore from Backup when its course is gone** clears a placement left
+  behind in the same step (`UndoRestoreBackupStep.PlanTheShelf`).
+- **Still owed:** the replacing doors, #826.
 
 ## Copy a Page on Windows: exclusive creates, accent twins, and a Python oracle (#247, #384)
 

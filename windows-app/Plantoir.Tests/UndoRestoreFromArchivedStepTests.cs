@@ -14,8 +14,8 @@ namespace Plantoir.Tests;
 /// <c>restoreFromArchive</c>: a <c>createTree</c> held by the archive and the
 /// archive MOVED into the held place, all or none. Undo takes the folder out
 /// and puts the archive back in Archived; Redo restores it again, reading the
-/// archive at the move's <c>from</c>. The mac's shelf assertions are dropped
-/// (Windows has no reference shelf, #823).
+/// archive at the move's <c>from</c>. The shelf's part of the
+/// step is pinned by <c>ReferenceShelfTests</c>.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoRestoreFromArchivedStepTests : IDisposable

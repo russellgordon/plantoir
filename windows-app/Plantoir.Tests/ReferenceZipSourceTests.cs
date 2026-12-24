@@ -198,10 +198,10 @@ public sealed class ReferenceZipSourceTests : IDisposable
         Assert.Contains(zipName, File.ReadAllText(TrailPath), StringComparison.Ordinal);
         foreach (string key in new[] { "addOnsLeftBehind", "markersGone" })
         {
-            foreach (JsonNode? gone in one[key]?.AsArray() ?? [])
+            foreach (JsonNode? gone in one[key]?.AsArray() ?? new JsonArray())
                 Assert.False(Path.Exists(Path.Combine(made, gone!.ToString())), $"{name}: {gone} came in");
         }
-        foreach (JsonNode? kept in one["kept"]?.AsArray() ?? [])
+        foreach (JsonNode? kept in one["kept"]?.AsArray() ?? new JsonArray())
             Assert.True(File.Exists(Path.Combine(made, kept!.ToString())), $"{name}: {kept} did not come");
     }
 
