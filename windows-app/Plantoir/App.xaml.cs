@@ -408,6 +408,45 @@ public partial class App : Application
             return;
         }
 
+        // The scheduled-publish toast (#324): a click while Plantoir runs
+        // arrives on a background thread and is carried to this one; a click
+        // that STARTED Plantoir is routed once its windows are open. Before the
+        // Licence Agreement step: Windows waits only so long for the program a
+        // click started to say it is there, and a teacher may read for longer.
+        var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        _uiThread = dispatcher;
+        Services.ScheduledPublishNotifier.Register(argument =>
+            dispatcher.TryEnqueue(() => RouteAToastsClick(argument)));
+        if (Services.ScheduledPublishNotifier.LaunchedFromAToast() is { } launchedBy) _clickWaitingForWindows = launchedBy;
+
+        // #1018: a teacher who has not agreed to the Licence Agreement, in the
+        // installer or here, answers it before anything is opened: before
+        // Undo's recovery below, which may put a folder's files right. A
+        // deploy set for later never gets this far (Program.Main), so it never
+        // waits for the answer; nor does a marketing scene (above).
+        if (LicenceAgreement.MustAsk(LicenceAgreement.Opening.Window, LicenceAgreement.HasAgreed(AppDataRoot.Current)))
+        {
+            LogDiagnostic("Asking the teacher to agree to the Licence Agreement");
+            Views.LicenceAgreementWindow.Ask(agreed: OpenPlantoir, closedWithoutAgreeing: QuitTime);
+            return;
+        }
+        OpenPlantoir();
+    }
+
+    /// <summary>A click on a deploy's notification that came before any window was open (UI thread only).</summary>
+    private static string? _clickWaitingForWindows;
+    private static bool _windowsAreOpen;
+
+    /// <summary>On the UI thread: shows the section of the notification clicked, or keeps the click until the windows are open.</summary>
+    private static void RouteAToastsClick(string? argument)
+    {
+        if (_windowsAreOpen) Services.ScheduledPublishNotifier.Route(argument);
+        else _clickWaitingForWindows = argument;
+    }
+
+    /// <summary>The rest of a launch, once the teacher has agreed (#1018): Undo's recovery, then the windows.</summary>
+    private static void OpenPlantoir()
+    {
         // Undo's list (#899 W4): recovery at launch, on a thread of its own so
         // the window never waits on the list's lock. Once per process, here,
         // after --state-dir is applied and after the marketing scenes (which
@@ -431,11 +470,7 @@ public partial class App : Application
         var folders = LastWorkingFolder.FoldersToOpen(
             Settings.RestoreWindowsOnLaunch, remembered.Select(entry => entry.Path).ToList(), Settings.WorkspacePath);
 
-        // The scheduled-publish toast (#324): a click while Plantoir runs
-        // arrives on a background thread and is carried to this one; a click
-        // that STARTED Plantoir is routed once its windows are open.
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        _uiThread = dispatcher;
         // #889 (the mac's #850): a deployed folder shown in the browser. Its
         // ports are remembered in the settings, written on this thread only;
         // its trail lines come from the registry's Happened event (counts
@@ -450,10 +485,6 @@ public partial class App : Application
                 Plantoir.Core.Models.DeployedFolderHappening.Stopped => Plantoir.Core.Scripting.ActivityTrail.Event.DeployedFolderNoLongerShown,
                 _ => Plantoir.Core.Scripting.ActivityTrail.Event.DeployedFolderCouldNotBeOpened,
             }, happening.TrailLine, happening.CourseCode, happening.SectionNumber);
-        Services.ScheduledPublishNotifier.Register(argument =>
-            dispatcher.TryEnqueue(() => Services.ScheduledPublishNotifier.Route(argument)));
-        string? launchedBy = Services.ScheduledPublishNotifier.LaunchedFromAToast();
-
         if (remembered.Count == 0)
             OpenWindow(folders[0], null);
         else
@@ -473,8 +504,12 @@ public partial class App : Application
         // plantoir-mcp never construct an updater at all.
         Updater?.Start();
 
-        if (launchedBy is not null)
-            dispatcher.TryEnqueue(() => Services.ScheduledPublishNotifier.Route(launchedBy));
+        _windowsAreOpen = true;
+        if (_clickWaitingForWindows is { } click)
+        {
+            _clickWaitingForWindows = null;
+            dispatcher.TryEnqueue(() => Services.ScheduledPublishNotifier.Route(click));
+        }
     }
 
     /// <summary>

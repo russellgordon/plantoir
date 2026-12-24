@@ -785,6 +785,16 @@
         "appliesOnWhy": "PERMANENT: macOS allows every one of these names, so a restore on the Mac renames nothing."
       },
       {
+        "event": "licence agreement answered",
+        "carries": "which of the two it was: agreed to, so Plantoir opened, or Plantoir closed before anything was opened. Nothing else",
+        "line": "agreed to the Licence Agreement | closed at the Licence Agreement without agreeing",
+        "why": "#1018. A teacher whose Plantoir 1.x updated itself meets this step before any window; 'Plantoir opens and there are no courses' and 'it closed itself' are both answered by it. An agreement given in the installer leaves no line: Plantoir is not running then.",
+        "appliesOn": [
+          "windows"
+        ],
+        "appliesOnWhy": "PERMANENT: the terms are for a Microsoft file only the Windows app carries (toolchain.json → windowsNodeVcRuntime.agreeing)."
+      },
+      {
         "event": "preview closed for a deploy",
         "carries": "the course and section of the preview that ended - never anything on a page",
         "why": "Added with #433's stack review (2026-10-04). A deploy run by ANOTHER program - an outside assistant's deploy_section, or a deploy set for later - stops the serving preview of the section it builds (build_site.stop_preview_serving). The window shows that end as 'Closed for a deploy', not as a failure, only when ALL hold: the preview had been serving; its output shows the server killed the way that stop kills it; and another program holds a build lease on the course. This line is what says the end was read that way, so 'my preview closed by itself' is answered, and a misread can be found. Residual: a lease that names no section (Windows, an older Plantoir) holds the whole course, so a coinciding deploy of another section could mask a section's own serving failure of that exact shape; accepted, and the output stays one click away. Since #835 a lease that names its sections counts only for those."
@@ -26428,7 +26438,7 @@
       ]
     },
     "trailLine": "the build left {count} page(s) kept by Undo off the website",
-    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, as ruled on 2026-11-19. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
+    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, so its pages are published. No ruling says so: Russell's ruling of 2026-11-19 (#899) gave the folder its name, and publishing its pages is a consequence of that, told to him on 2026-11-20. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
   },
   "howITeachPage": {
     "note": "GitHub #209, decided by Russell 2026-09-26: each course may have ONE page, in plain Markdown in the course folder, that says how the course is taught - written by the teacher, or drafted by an outside assistant from the course's own pages and saved only once the teacher agrees. Both outside doors (Claude, Codex; outsideAgents in app-rules.json) ask the session to read it and keep to it. It is NEVER on the website. Rejected by Russell: a Course Settings field in course_config.json. The build's half of this is shared Python (scripts/how_i_teach.py), so Windows inherits it; the rest is each app's.",
@@ -49098,9 +49108,10 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
+      "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -49616,9 +49627,198 @@
             "label": "The \"big\" reveal & more"
           }
         }
+      },
+      {
+        "name": "a sound file is named by the words typed (#1168)",
+        "page": "![[Media/market-dialogue.mp3|Dialogue at the market]]",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market"
+          }
+        }
+      },
+      {
+        "name": "a sound file with no words typed is named by the file's name",
+        "page": "![[Media/market-dialogue.mp3]]",
+        "expect": {
+          "sound": {
+            "label": "market-dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a PDF is named by the words typed (#1168)",
+        "page": "![[Unit 1 Handout.pdf|The handout for Unit 1]]",
+        "expect": {
+          "pdf": {
+            "label": "The handout for Unit 1"
+          }
+        }
+      },
+      {
+        "name": "a PDF with no words typed is named by the file's name, without its folder",
+        "page": "![[Media/Unit 1 Handout.pdf]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1 Handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a file's ending in capitals makes no difference",
+        "page": "![[Media/Unit 1 Handout.PDF]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1 Handout.PDF"
+          }
+        }
+      },
+      {
+        "name": "the same for a sound file",
+        "page": "![[Media/DIALOGUE.MP3]]",
+        "expect": {
+          "sound": {
+            "label": "DIALOGUE.MP3"
+          }
+        }
+      },
+      {
+        "name": "marks HTML keeps for itself are heard as typed for a sound file",
+        "page": "![[dialogue.mp3|The \"big\" sale: 3 < 5 & more]]",
+        "expect": {
+          "sound": {
+            "label": "The \"big\" sale: 3 < 5 & more"
+          }
+        }
+      },
+      {
+        "name": "the same marks for a PDF",
+        "page": "![[handout.pdf|The \"big\" sale: 3 < 5 & more]]",
+        "expect": {
+          "pdf": {
+            "label": "The \"big\" sale: 3 < 5 & more"
+          }
+        }
+      },
+      {
+        "name": "an \"&\" in a sound file's own name is heard as it is",
+        "page": "![[Media/Questions & Answers.mp3]]",
+        "expect": {
+          "sound": {
+            "label": "Questions & Answers.mp3"
+          }
+        }
+      },
+      {
+        "name": "words in another alphabet are heard as typed",
+        "page": "![[dialogue.mp3|市場での会話]]",
+        "expect": {
+          "sound": {
+            "label": "市場での会話"
+          }
+        }
+      },
+      {
+        "name": "a PDF's own name in another alphabet is heard as it is",
+        "page": "![[Media/Упражнение 1.pdf]]",
+        "expect": {
+          "pdf": {
+            "label": "Упражнение 1.pdf"
+          }
+        }
+      },
+      {
+        "name": "a number that ends a PDF's words is one of the words",
+        "page": "![[handout.pdf|Unit 1, Day 4]]",
+        "expect": {
+          "pdf": {
+            "label": "Unit 1, Day 4"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a PDF is not part of its name, so the file's name is heard",
+        "page": "![[handout.pdf|300]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a PDF's words is not part of its name",
+        "page": "![[handout.pdf|The handout|400x300]]",
+        "expect": {
+          "pdf": {
+            "label": "The handout"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a sound file is not part of its name",
+        "page": "![[dialogue.mp3|300]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a sound file's words is not part of its name",
+        "page": "![[dialogue.mp3|At the market|300]]",
+        "expect": {
+          "sound": {
+            "label": "At the market"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page, with no words typed, is named by the file's name",
+        "page": "![[Media/handout.pdf#page=3]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page is named by the words typed",
+        "page": "![[handout.pdf#page=3|The third page]]",
+        "expect": {
+          "pdf": {
+            "label": "The third page"
+          }
+        }
+      },
+      {
+        "name": "the same in a table, with no words typed",
+        "page": "| Cell |\n|---|\n| ![[handout.pdf#page=3]] |\n",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a sound file started part way, with no words typed, is named by the file's name",
+        "page": "![[Media/dialogue.mp3#t=30]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a video started part way, with no words typed, is named by the file's name",
+        "page": "![[clip.mp4#t=30]]",
+        "expect": {
+          "video": {
+            "label": "clip.mp4"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",

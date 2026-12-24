@@ -337,6 +337,34 @@ public class SectionProblemsContractTests
         Assert.Contains("50% & more Section 1", SectionProblemsWording.IntroFor("50% & more", 1));
     }
 
+    /// <summary>
+    /// #777, as ruled: a row's spoken name is the kind, the page's title, what
+    /// is wrong, and the page's path LAST and once.
+    /// </summary>
+    [Theory]
+    [InlineData("Unit 1/Graphs", "“Unit 1/Graphs”", "Graphs, Unit 1/Graphs")]
+    [InlineData("Unit 1/Graphs", "“Unit 1/Graphs” (line 14)", "Graphs, “Graphs” (line 14), Unit 1/Graphs")]
+    [InlineData("Graphs", "“Graphs” (line 14)", "Graphs, “Graphs” (line 14)")]
+    [InlineData("Graphs", "“Graphs”", "Graphs")]
+    public void ARowsSpokenNameHasItsPathLast(string page, string item, string expected)
+    {
+        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = page, Item = item };
+        string kind = SectionProblemsWording.LabelOfKind(row.Kind);
+        Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current));
+    }
+
+    /// <summary>#777: a row fixed in the source says so before its path, and a row with no page says what it is about.</summary>
+    [Fact]
+    public void ASpokenNameSaysFixedInTheSource_AndWholeCourse()
+    {
+        var page = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "Unit 1/Graphs", Item = "“Unit 1/Graphs”" };
+        Assert.Equal($"{SectionProblemsWording.LabelOfKind(page.Kind)}, Graphs, {SectionProblemsWording.FixedInTheSource}, Unit 1/Graphs",
+                     SectionProblemsWording.SpokenName(page, SectionProblemsRules.RowState.FixedInTheSource));
+        var course = new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing", Sentence = "The Media folder is missing." };
+        Assert.Equal($"{SectionProblemsWording.LabelOfKind(course.Kind)}, {SectionProblemsWording.WholeCourse}, The Media folder is missing.",
+                     SectionProblemsWording.SpokenName(course, SectionProblemsRules.RowState.Current));
+    }
+
     internal const string RecordJson = """
     {"version": 1, "course": "MPM2D", "section": 1, "buildId": "B2", "builtAt": "2026-11-01T13:00:00Z",
      "occasion": "preview", "pagesShown": ["Unit 1/Graphs"], "before": ["quizzesNotReady|Unit 1/Quiz|"],

@@ -151,6 +151,32 @@ public sealed class SectionProblemsSourceTests
     }
 
     /// <summary>
+    /// #777: a row with a tick is itself a toggle, on the Problems tab and in
+    /// every <c>TickTable</c>, and tells UI Automation when its box changes, so
+    /// Narrator speaks the change with the focus on the row. It is one event of
+    /// the row's own, with no announcement beside it (that would speak twice).
+    /// </summary>
+    [Fact]
+    public void ARowWithATickIsAToggleAndTellsOfItsChange()
+    {
+        foreach (string file in new[] { "SectionProblemsView.cs", "TickTable.cs" })
+        {
+            string table = Source("Views", file);
+            Assert.Equal(1, Times(table, "var item = new TickRow(box)"));
+            Assert.DoesNotContain("new ListViewItem", table);
+            Assert.DoesNotContain("RaiseNotificationEvent", table);
+        }
+        string row = Source("Views", "TickRow.cs");
+        Assert.Contains("box.Checked += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.On);", row);
+        Assert.Contains("box.Unchecked += (_, _) => TellOfTheChange(ToggleState.On, ToggleState.Off);", row);
+        Assert.Equal(1, Times(row, "RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, before, now)"));
+        Assert.Contains("patternInterface == PatternInterface.Toggle ? this : base.GetPatternCore(patternInterface)", row);
+        Assert.Contains("protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);", row);
+        Assert.DoesNotContain("RaiseNotificationEvent", row);
+        Assert.DoesNotContain("LiveRegion", row);
+    }
+
+    /// <summary>
     /// #1017: a dimmed Fix with button's tooltip is its frame's, never the
     /// button's own (a disabled WinUI control opens no tooltip; measured on the
     /// PC, documentation 12), and the reason stays on the button as HelpText.

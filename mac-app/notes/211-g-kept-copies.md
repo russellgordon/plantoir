@@ -8,7 +8,7 @@
 |---|---|---|
 | A page or other file kept by Undo, `<name> (kept by Undo)[ N].<ext>` (`UndoSwap.visibleName`, `isAPage: true`) | beside its page: top of the course or section, or inside any folder | NEVER, from this piece |
 | How I Teach's kept version | top of the course | never, already; same rule now |
-| A FOLDER kept by Undo, `<name> (kept by Undo)` (recovery only) | beside its folder | STILL BUILT: ruling of 2026-11-19, and set aside in the 211 work file |
+| A FOLDER kept by Undo, `<name> (kept by Undo)` (recovery only) | beside its folder | STILL BUILT: a consequence of the ruling of 2026-11-19, which only gave it its name; set aside in the 211 work file |
 | What a restore keeps: "… before a restore", "… as it was before restoring again", "… not in the archive", "… made while a restore was unfinished", "Files a restore set aside" | `courses/_backups/` | never: outside every course; pinned |
 | Hidden staged files (`.….plantoir-undo-…`, `.plantoir-replacing-`, `.plantoir-importing-`) | beside the page, or in `courses/` | never, already: hidden files are not site files |
 | `course_config.backup.json` | top of the course | never, already (`_IGNORED_SHARED_FILES`) |

@@ -160,6 +160,27 @@ public static class SectionProblemsWording
         : row.Item.Length > 0 ? row.Item
         : row.Sentence;
 
+    /// <summary>
+    /// A row's name as Narrator reads it, in the order ruled on #777: the kind
+    /// of problem, the page's title, what is wrong, and the page's path LAST,
+    /// kept because two pages can share a title. The record holds the page's
+    /// place and no title, so the title here is the last part of the place.
+    /// The item's own words name the page by its whole path; here they name it
+    /// by its title, and are left out when they say nothing else.
+    /// </summary>
+    public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state)
+    {
+        string kind = LabelOfKind(row.Kind);
+        string said = ProblemColumn(row, state);
+        if (row.Page.Length == 0) return $"{kind}, {PageColumn(row)}, {said}";
+        string title = row.Page[(row.Page.LastIndexOf('/') + 1)..];
+        string wrong = said.Replace(row.Page, title, StringComparison.Ordinal);
+        var parts = new List<string> { kind, title };
+        if (wrong != title && wrong != $"“{title}”") parts.Add(wrong);
+        if (title != row.Page) parts.Add(row.Page);
+        return string.Join(", ", parts);
+    }
+
     /// <summary>The whole of what the folder problem says — the row's tooltip and its help text.</summary>
     public static string Help(SectionProblemRow row) =>
         row.Detail.Length == 0 ? row.Sentence : row.Sentence + "\n\n" + row.Detail;
