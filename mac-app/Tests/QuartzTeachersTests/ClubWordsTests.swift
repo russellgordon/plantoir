@@ -52,6 +52,7 @@ final class ClubWordsTests: XCTestCase {
         let links: [String: Any] = try object("wording", in: SharedRulesContractTests.section("linksChecklist"))
         let settings: [String: Any] = try SharedRulesContractTests.section("courseSettingsWording")
         let names: [String: Any] = try SharedRulesContractTests.section("specialNames")
+        let printed: [String: Any] = try object("words", in: SharedRulesContractTests.section("printablePages"))
         let wizard: [String: Any] = try SharedRulesContractTests.section("wizard")
         let trail: [String: Any] = ["activityTrail": try SharedRulesContractTests.section("activityTrail")]
         let folders: [[String: Any]] = try XCTUnwrap(
@@ -84,6 +85,9 @@ final class ClubWordsTests: XCTestCase {
             Said(place: links, key: "classRow") { noun in
                 LinksChecklistWording.classRow(noun: noun)
             },
+            Said(place: links, key: "datedAsTheFirstClass") { noun in
+                LinksChecklistWording.datedAsTheFirstClass(name: "{name}", noun: noun)
+            },
             Said(place: links, key: "comesWithAClass") { noun in
                 LinksChecklistWording.comesWithAClass(name: "{name}", noun: noun)
             },
@@ -95,6 +99,15 @@ final class ClubWordsTests: XCTestCase {
             },
             Said(place: settings, key: "sectionPreviewWelcomeLink") { noun in
                 CourseSettingsWording.sectionPreviewWelcomeLink(noun: noun)
+            },
+            Said(place: settings, key: "printingBlankClassNumber") { noun in
+                CourseSettingsWording.printingBlank("class_number", noun: noun)
+            },
+            Said(place: printed, key: "blankClassNumber") { noun in
+                CourseSettingsWording.printingBlank("class_number", noun: noun)
+            },
+            Said(place: try object("classFolderBlocked", in: names), key: "reason") { noun in
+                SpecialNames.classFolderBlocked(folder: "{folder}", noun: noun)
             },
             Said(place: try object("lastPerSectionFolderBlocked", in: names), key: "reason") { noun in
                 SpecialNames.lastPerSectionFolderBlocked(noun: noun)
@@ -138,6 +151,28 @@ final class ClubWordsTests: XCTestCase {
             CourseSettingsWording.sectionPreviewSidebar(noun: .meeting),
             settings["sectionPreviewSidebarForAMeeting"] as? [String]
         )
+    }
+
+    /// The links sheet's own row, not only its sentence: the first meeting's
+    /// date in a club, the first class's in a course (#1031, ruling 221.14).
+    /// MUST FAIL with the sheet passing the class word.
+    func testTheLinksSheetsRowSaysTheClubsFirstMeeting() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let offer: LinksChecklistOffer = try LinksChecklistTests.offer(from: [
+            ["place": "Concepts/Loops", "group": "notReachedByAClass", "ticked": true,
+             "why": "datedAsTheFirstClass", "date": "2026-09-08"]
+        ])
+        let row: LinksChecklistOffer.Row = try XCTUnwrap(offer.rows.first)
+        for noun in [ClassNoun.class, ClassNoun.meeting] {
+            made.course.configuration.classNoun = noun
+            let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+                course: made.course, sectionNumber: 1, workspaceURL: made.root,
+                offer: offer, answered: nil, occasion: .fromTheBand
+            )
+            let line: String = model.dateLine(for: row)
+            XCTAssertTrue(line.hasSuffix(noun == .meeting ? ", the club’s first meeting" : ", the first class of the year"), line)
+        }
     }
 
     /// The activity lines with counts in them, against the contract's lines

@@ -5433,7 +5433,8 @@ that does not answer until the test lets it.
 ### Course Settings → Printing
 
 A section between Footer and Content Structure (`PrintSettingsView`): the
-school name, three switches for the blanks (Name, Date, Class #), where the
+school name, three switches for the blanks (Name, Date, Class #; in a club
+Meeting #, which its paper prints too, #1031), where the
 school name and the course code print (top left, bottom left, not printed),
 and a sketch of a page's corners that follows the build's rule. Course-wide.
 The four accessors on `CourseConfiguration` NEVER write when read: an unknown

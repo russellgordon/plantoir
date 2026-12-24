@@ -93,14 +93,14 @@ final class PrintablePagesTests: XCTestCase {
         let lines: [String: Int] = try XCTUnwrap(corners["blankLines"] as? [String: Int])
         let join: String = try XCTUnwrap(corners["blankJoin"] as? String)
         let cases: [[String: Any]] = try XCTUnwrap(corners["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 13, "the contract holds thirteen cases since #496")
+        XCTAssertGreaterThanOrEqual(cases.count, 14, "the contract holds fourteen cases since #1031")
 
         var wordFor: [String: String] = [:]
         wordFor["name"] = try XCTUnwrap(words["blankName"] as? String)
         wordFor["date"] = try XCTUnwrap(words["blankDate"] as? String)
         wordFor["class_number"] = try XCTUnwrap(words["blankClassNumber"] as? String)
         for blank in CourseConfiguration.printBlankOrder {
-            XCTAssertEqual(CourseSettingsWording.printingBlank(blank), wordFor[blank],
+            XCTAssertEqual(CourseSettingsWording.printingBlank(blank, noun: .class), wordFor[blank],
                            "the settings' word for \(blank) is not the paper's")
         }
 
@@ -115,10 +115,12 @@ final class PrintablePagesTests: XCTestCase {
                 configuration: configuration(settings)
             )
 
+            // The words the sketch says, a club's Meeting # included (#1031).
+            let said: [String] = PrintSettingsView.wordsOfTheBlanks(configuration: course.configuration)
             var blanks: [String] = []
-            for blank in course.configuration.printBlanks {
+            for (index, blank) in course.configuration.printBlanks.enumerated() {
                 let line: String = String(repeating: "_", count: lines[blank] ?? 0)
-                blanks.append((wordFor[blank] ?? blank) + " " + line)
+                blanks.append(said[index] + " " + line)
             }
             let topRight: String = blanks.joined(separator: join)
             let topLeft: String = PrintSettingsView.placed(
@@ -145,10 +147,10 @@ final class PrintablePagesTests: XCTestCase {
 
     private func snapshot(
         _ name: String = "", _ blanks: [String] = ["name", "date"],
-        _ schoolAt: String = "header_left", _ codeAt: String = "footer_left"
+        _ schoolAt: String = "header_left", _ codeAt: String = "footer_left", noun: ClassNoun = .class
     ) -> SettingsSaveNotice.PrintingSnapshot {
         return SettingsSaveNotice.PrintingSnapshot(
-            schoolName: name, blanks: blanks, schoolNameAt: schoolAt, courseCodeAt: codeAt
+            schoolName: name, blanks: blanks, schoolNameAt: schoolAt, courseCodeAt: codeAt, noun: noun
         )
     }
 
@@ -185,6 +187,18 @@ final class PrintablePagesTests: XCTestCase {
             SettingsSaveNotice.printingClause(before: snapshot(), after: snapshot("", [])),
             "blanks Name, Date → none"
         )
+    }
+
+    /// #1031: a club's line says the word its settings and its paper say.
+    func testAClubsLineSaysMeeting() {
+        let all: [String] = ["name", "date", "class_number"]
+        XCTAssertEqual(
+            SettingsSaveNotice.printingClause(before: nil, after: snapshot("", all, noun: .meeting)),
+            "blanks Name, Date → Name, Date, Meeting #"
+        )
+        let club: CourseConfiguration = configuration(["class_noun": "meeting", "print_blanks": all])
+        XCTAssertEqual(SettingsSaveNotice.PrintingSnapshot(club).noun, .meeting)
+        XCTAssertEqual(SettingsSaveNotice.PrintingSnapshot(configuration(["print_blanks": all])).noun, .class)
     }
 
     func testTheSettingsSavedLineCarriesThePrintingClause() {

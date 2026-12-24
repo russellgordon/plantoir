@@ -496,14 +496,17 @@ struct SettingsSaveNotice: Equatable {
         let blanks: [String]
         let schoolNameAt: String
         let courseCodeAt: String
+        /// The course's own noun, for the word of the third blank (#1031).
+        let noun: ClassNoun
 
         // MARK: - Initializer
 
-        init(schoolName: String, blanks: [String], schoolNameAt: String, courseCodeAt: String) {
+        init(schoolName: String, blanks: [String], schoolNameAt: String, courseCodeAt: String, noun: ClassNoun) {
             self.schoolName = schoolName.trimmingCharacters(in: .whitespacesAndNewlines)
             self.blanks = blanks
             self.schoolNameAt = schoolNameAt
             self.courseCodeAt = courseCodeAt
+            self.noun = noun
         }
 
         @MainActor
@@ -512,7 +515,8 @@ struct SettingsSaveNotice: Equatable {
                 schoolName: configuration.printSchoolName,
                 blanks: configuration.printBlanks,
                 schoolNameAt: configuration.printSchoolNameAt,
-                courseCodeAt: configuration.printCourseCodeAt
+                courseCodeAt: configuration.printCourseCodeAt,
+                noun: configuration.classNoun
             )
         }
     }
@@ -520,10 +524,12 @@ struct SettingsSaveNotice: Equatable {
     /// What a Save changed about printing, or nil when it changed nothing.
     /// Only the parts that changed: "school name set; blanks Name, Date →
     /// Name, Date, Class #; course code bottom left → top left". A course
-    /// whose file had no settings yet compares with the defaults.
+    /// whose file had no settings yet compares with the defaults. A club says
+    /// Meeting #, as its settings and its paper do (#1031).
     nonisolated static func printingClause(before: PrintingSnapshot?, after: PrintingSnapshot) -> String? {
         let earlier: PrintingSnapshot = before ?? PrintingSnapshot(
-            schoolName: "", blanks: ["name", "date"], schoolNameAt: "header_left", courseCodeAt: "footer_left"
+            schoolName: "", blanks: ["name", "date"], schoolNameAt: "header_left", courseCodeAt: "footer_left",
+            noun: after.noun
         )
         var parts: [String] = []
         if earlier.schoolName != after.schoolName {
@@ -536,7 +542,7 @@ struct SettingsSaveNotice: Equatable {
             }
         }
         if earlier.blanks != after.blanks {
-            parts.append("blanks " + blankWords(earlier.blanks) + " → " + blankWords(after.blanks))
+            parts.append("blanks " + blankWords(earlier.blanks, noun: after.noun) + " → " + blankWords(after.blanks, noun: after.noun))
         }
         if earlier.schoolNameAt != after.schoolNameAt {
             parts.append("school name " + placeWords(earlier.schoolNameAt) + " → " + placeWords(after.schoolNameAt))
@@ -550,13 +556,13 @@ struct SettingsSaveNotice: Equatable {
         return parts.joined(separator: "; ")
     }
 
-    nonisolated private static func blankWords(_ blanks: [String]) -> String {
+    nonisolated private static func blankWords(_ blanks: [String], noun: ClassNoun) -> String {
         if blanks.isEmpty {
             return "none"
         }
         var words: [String] = []
         for blank in blanks {
-            words.append(CourseSettingsWording.printingBlank(blank))
+            words.append(CourseSettingsWording.printingBlank(blank, noun: noun))
         }
         return words.joined(separator: ", ")
     }

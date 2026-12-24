@@ -44,7 +44,7 @@ final class NameTableTests: XCTestCase {
             items: box.binding,
             protection: { folder in
                 if folder == "All Classes" {
-                    return .blocked(reason: SpecialNames.classFolderBlocked)
+                    return .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class))
                 }
                 return .ordinary
             }

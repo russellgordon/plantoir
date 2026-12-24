@@ -3135,7 +3135,9 @@ section picks them up on its next build:
    when it is zero (one plain line: "This site carries the print layout for 2
    pages.").
 4. **`print_settings.write`** writes `quartz/plantoir_print.json` (the corners
-   from the course's `print_*` settings, the words, the rules), then
+   from the course's `print_*` settings, the words, the rules; a club's file
+   says Meeting # where another course's says Class #, under the same key, and
+   the contract's `ForAMeeting` keys are never written into it, #1031), then
    **`wire_quartz_additions`** makes its two marker edits — after every other
    edit to `quartz.layout.ts`, so nothing rewrites the wrapped line. A stale
    contract makes step 4 print a warning, never stop the build.

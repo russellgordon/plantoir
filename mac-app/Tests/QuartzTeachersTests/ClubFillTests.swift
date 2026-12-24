@@ -262,10 +262,11 @@ final class ClubFillTests: XCTestCase {
 
         // The protection follows the chosen folder: "All Meetings" is the
         // class folder and cannot be removed.
-        if case .blocked = wizard.wizardPerSectionFolderProtection(for: "All Meetings") {
-        } else {
-            XCTFail("a club's class folder must not be removable")
-        }
+        // It says so in the club's words, by the folder's name (#1031).
+        XCTAssertEqual(
+            wizard.wizardPerSectionFolderProtection(for: "All Meetings"),
+            .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Meetings", noun: .meeting))
+        )
     }
 
     /// The same wizard, NOT a club, writes none of the three keys — and takes

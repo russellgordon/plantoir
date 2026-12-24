@@ -4103,7 +4103,8 @@ and every mac measurement:
 (#496, batch 5B of the catch-up to 1.7.1, 2026-10-15):
 
 **Course Settings → Printing**, between Footer and Content Structure, as on
-the mac: the school name, three switches (Name, Date, Class #), two pickers
+the mac: the school name, three switches (Name, Date, Class #; in a club
+Meeting #, #1031), two pickers
 (top left / bottom left / not printed) and a sketch of the corners
 (`PrintCorners.Sketch`, the bottom-left corner led by
 `courseSettingsWording.printingSampleTitle` since #499). The four keys are
