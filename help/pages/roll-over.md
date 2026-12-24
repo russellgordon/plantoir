@@ -167,7 +167,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 ## If it does not work
 
 - **The class dates sheet opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
-- **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files, and the sheet ends:
+- **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The sheet then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
 - **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.
