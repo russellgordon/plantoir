@@ -88,6 +88,7 @@ enum WholeCourseRestore {
         case anotherRestore = "refused: another restore of the course has not finished"
         case earlierRestore = "refused: an earlier restore of the course on this computer did not finish"
         case buildingElsewhere = "refused: another program is building the course"
+        case folderInTheWay = "refused: a folder with the course's name is there, and it is not a listed course"
         case notEnoughSpace = "not enough free space on its disk"
         case ranOutOfSpace = "the disk filled while the backup was being opened"
         case unreadable = "the backup could not be read"

@@ -2610,12 +2610,32 @@ public sealed partial class SidebarPane : UserControl
                 await RestoreFromTheArchive(item);
             return;
         }
+        catch (CourseRestorer.FolderInTheWayException inTheWay)
+        {
+            await ShowError(RestoreWholeCourseWording.FolderInTheWayTitle(item.CourseCode), inTheWay.Message, waitForTheSlot: true, setAsideFolders: new List<string> { inTheWay.Folder });
+            return;
+        }
         catch (Exception error)
         {
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
             return;
         }
         if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
+        if (item.SectionNumber is int section && back.LeftOutOfTheSection is { } leftOut)
+            await SayWhatArchivedLeftOut(leftOut, section, back.CourseCode, askedIn);
+    }
+
+    /// <summary>
+    /// Says where the folders Archived leaves out went, when the section that
+    /// was replaced held one, with Show in File Explorer beside OK (#1162,
+    /// ruling 217 number 2). Nothing when there was none.
+    /// </summary>
+    private async Task SayWhatArchivedLeftOut(CourseRestorer.LeftOutFoldersKept leftOut, int section, string courseCode, string workingFolder)
+    {
+        if (leftOut.KeptAt is not { } keptAt) return;
+        if (OneSectionRestoreWording.FromArchivedLeftOutKept(section, leftOut.InsideTheSection, keptAt) is not { } kept) return;
+        await ShowError(OneSectionRestoreWording.FromArchivedTitle(section, courseCode), kept, waitForTheSlot: true,
+            setAsideFolders: new List<string> { Path.Combine(workingFolder, keptAt) });
     }
 
     /// <summary>

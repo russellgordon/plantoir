@@ -325,7 +325,7 @@
         "why": "Added for #897 C (implementation review, INCOMPLETE 2). A one-section restore, from Restore from Backup… or the assistant window, moved a file and then could not move every file back, so the section may hold some files from the backup and some as they were. It is the one restore outcome that leaves a section CHANGED without being restored, so it is the one where silence misleads most: section restored is not written (the restore did not happen) and a refusal writes nothing. Measured by the review on the branch's own swap: 91 double-failure cases kept every original file, 12 left the section a mix. Windows writes it since #911."
       },
       {
-        "carries": "which course, the backup's file name, why it did not go ahead as a fixed phrase (which of the refusals, and whether it was asked before the archive, after it, or once the backup was opened; not enough free space, with about how much more is needed; the disk filled; the backup could not be read; the backup's pictures could not be put back; a file could not be moved and every file went back; refused because another change to the course was still being made, which writes the whole line \"Restore of {CODE} not started: another change to this course was still being made.\" (Round 15 ruling 3), and for a one-section restore \"Restore of {CODE} Section {N} not started: another change to this course was still being made.\" with the section (Round 18; undo.wording.refusedForAnotherChange, or, when the list was busy with a change Plantoir cannot tie to the course, the same lines ending \"another change was still being made.\" (whenTheListIsBusy)); an item at the top of the course, by its name, or the course folder itself, locked or unchangeable), and where files made in the course meanwhile were kept - never a page",
+        "carries": "which course, the backup's file name, why it did not go ahead as a fixed phrase (which of the refusals, and whether it was asked before the archive, after it, or once the backup was opened; not enough free space, with about how much more is needed; the disk filled; the backup could not be read; the backup's pictures could not be put back; a file could not be moved and every file went back; refused because a folder with the course's name is there and is not a listed course (Restore in Archived, #1162); refused because another change to the course was still being made, which writes the whole line \"Restore of {CODE} not started: another change to this course was still being made.\" (Round 15 ruling 3), and for a one-section restore \"Restore of {CODE} Section {N} not started: another change to this course was still being made.\" with the section (Round 18; undo.wording.refusedForAnotherChange, or, when the list was busy with a change Plantoir cannot tie to the course, the same lines ending \"another change was still being made.\" (whenTheListIsBusy)); an item at the top of the course, by its name, or the course folder itself, locked or unchangeable), and where files made in the course meanwhile were kept - never a page",
         "event": "course restore left as it was",
         "why": "#909, the implementation review's I4. A WHOLE-course restore did not go ahead and the teacher was shown why in the backup alert (backups.restoreWholeCourse.wording), with the course left as it was. Rule 5: whatever a teacher sees leaves a line, so \"my restore didn't work\" next week shows which of a dozen reasons it was rather than a course restored from a backup that never appears. One event for every way a restore is left as it was, rather than one per reason, because the reasons are a list that grows and a reader wants them together. A stop part way writes course restore stopped part way instead. Windows writes it since #873."
       },
@@ -347,7 +347,7 @@
       {
         "carries": "which course and section, how many folders backups leave out were kept from inside the section, and where, as a path inside the working folder (courses/_backups/<CODE>/<CODE> not in the archive <stamp>) - never a page, and never which folders",
         "event": "section restore kept files",
-        "why": "#909, Russell's ruling of 2026-11-25 on #909 and #911 (\"kept beside the backups under #909's name, and the teacher is told\"). A one-section restore that worked, from Restore from Backup…'s Restore Section N or the assistant window's Restore Section N…, kept the folders backups leave out (.git, node_modules, build, out, dist) that were inside the section beside the backups rather than removing them with the copy it set aside (course-management.json -> backups.restoreOneSection.leftOutFolders). Written after section restored, on both routes, only when one was kept. Restore in Archived over a section that was there writes it too (#1162), after its own section restored; there the teacher is shown nothing, because wording.leftOutKeptOne and leftOutKeptMany name a backup as the cause. Its own event beside course restore kept files, which a reader of a section report would take for the whole course. The teacher is told where once (wording.leftOutKeptOne and leftOutKeptMany); this line is how a folder in Backups that nobody remembers making, and a .git missing from a section, are explained next week. Windows writes it since #873."
+        "why": "#909, Russell's ruling of 2026-11-25 on #909 and #911 (\"kept beside the backups under #909's name, and the teacher is told\"). A one-section restore that worked, from Restore from Backup…'s Restore Section N or the assistant window's Restore Section N…, kept the folders backups leave out (.git, node_modules, build, out, dist) that were inside the section beside the backups rather than removing them with the copy it set aside (course-management.json -> backups.restoreOneSection.leftOutFolders). Written after section restored, on both routes, only when one was kept. Restore in Archived over a section that was there writes it too (#1162), after its own section restored; there the teacher is told in words of its own, wording.fromArchivedLeftOutKeptOne or fromArchivedLeftOutKeptMany (ruling 217 number 2), because leftOutKeptOne and leftOutKeptMany name a backup as the cause. Its own event beside course restore kept files, which a reader of a section report would take for the whole course. The teacher is told where once (wording.leftOutKeptOne and leftOutKeptMany); this line is how a folder in Backups that nobody remembers making, and a .git missing from a section, are explained next week. Windows writes it since #873."
       },
       {
         "carries": "which course and section, WHAT was being done (putting a section back from an assistant conversation's backup, since #182; publishing or hiding pages, re-dating classes, making room for a class, since #186; publishing pages that links lead to, from the links checklist's Publish, since #421 - getting a section ready for the start of the year carries its declined count in its own line instead), and HOW MANY pages kept their settings as they were - never which pages, which are the teacher's own names",
@@ -1092,9 +1092,9 @@
         "line": "howITeachPage.keptOffTrailLine"
       },
       {
-        "carries": "the course and section built, and how many files kept by Undo the build left off its site. Never a name.",
+        "carries": "the course and section built, and how many files and folders kept by Undo the build left off its site. Never a name.",
         "event": "pages kept by Undo left off the website",
-        "why": "#1068, ruling 211.11. A teacher who finds a page in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
+        "why": "#1068, rulings 211.11 and 218.1. A teacher who finds a page or a folder in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
         "line": "keptByUndoOffTheWebsite.trailLine"
       },
       {
@@ -26405,13 +26405,15 @@
   }
 ,
   "keptByUndoOffTheWebsite": {
-    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not.",
+    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not. Ruling 218.1 (2026-12-24) takes in a FOLDER kept by Undo: “Keep the folder off the website too, with everything in it.” Ruling 218.2 is `line`.",
     "appliesOn": [
       "mac",
       "windows"
     ],
-    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees it. The file in the course folder is never changed or removed. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
-    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course.",
+    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. A FOLDER whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>` is never copied either, with everything in it, whatever the names inside: not at the top of the course, the top of a section, inside a shared folder or inside a section's own folder, at any depth. One the course's settings list (shared_folders, per_section_folders, expandable) is taken off the list, as a listed page is; `hidden` is the teacher's and is left as it is. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees the file or the folder. The site's content is made afresh by every build, so a kept folder an earlier build copied goes at the next one. The file or folder in the course folder is never changed or removed: the build does not even keep its note about excluded folders in a kept folder's index.md. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
+    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course. A folder has no extension, so its words and number are at the very end of its name.",
+    "editedMark": "Nothing kept by Undo makes a section say “— Edited” (ruling 218.4): app-rules.json → publishedFreshness.fingerprintRules, rule 3. Each app asks the two name questions with one predicate for a file and one for a folder, and runs nameCases over them.",
+    "nameCasesRule": "One name each, never a path. `isAFolder` true: the name of a folder; without it, of a file. What is inside a kept folder is off the website whatever its own name says.",
     "nameCases": [
       {"name": "index (kept by Undo).md", "keptOffTheWebsite": true},
       {"name": "Unit 1, Day 3 (kept by Undo).md", "keptOffTheWebsite": true},
@@ -26426,20 +26428,33 @@
       {"name": "Unit 1, Day 3 (kept by Undo) and more.md", "keptOffTheWebsite": false},
       {"name": "Unit 1, Day 3 kept by Undo.md", "keptOffTheWebsite": false},
       {"name": "(kept by Undo).md", "keptOffTheWebsite": false},
-      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false}
+      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 2", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 12", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "UNIT 1 (KEPT BY UNDO)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Résumés (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Version 1.5 (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 1", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo) 02", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo).old", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo) and more", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "(kept by Undo) notes", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "(kept by Undo)", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1", "isAFolder": true, "keptOffTheWebsite": false}
     ],
-    "line": "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
-    "lineWhen": "Once per build that left at least one such file out, in the build's own output, without the page's name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
+    "line": "🔒 A page or folder whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
+    "lineWhen": "Once per build that left at least one such file or folder out, in the build's own output, without its name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
     "marker": {
       "prefix": "PLANTOIR_KEPT_BY_UNDO:",
-      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files were left out). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
+      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files and folders were left out: a kept folder counts as one, and what is inside it is not counted). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
       "examples": [
         "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 1, \"count\": 1}",
         "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 2, \"count\": 3}"
       ]
     },
-    "trailLine": "the build left {count} page(s) kept by Undo off the website",
-    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, so its pages are published. No ruling says so: Russell's ruling of 2026-11-19 (#899) gave the folder its name, and publishing its pages is a consequence of that, told to him on 2026-11-20. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
+    "trailLine": "the build left {count} page(s) or folder(s) kept by Undo off the website",
+    "leftAlone": "What is kept inside `Media` is not looked for: the site shares the teacher's own Media folder instead of copying it."
   },
   "howITeachPage": {
     "note": "GitHub #209, decided by Russell 2026-09-26: each course may have ONE page, in plain Markdown in the course folder, that says how the course is taught - written by the teacher, or drafted by an outside assistant from the course's own pages and saved only once the teacher agrees. Both outside doors (Claude, Codex; outsideAgents in app-rules.json) ask the session to read it and keep to it. It is NEVER on the website. Rejected by Russell: a Course Settings field in course_config.json. The build's half of this is shared Python (scripts/how_i_teach.py), so Windows inherits it; the rest is each app's.",
@@ -27436,11 +27451,11 @@
         "why": "#614. Curriculum pages are never drafted (the never set, as for kind curriculum), and a folder the course declares in curriculum_folders is a curriculum folder whatever it is called (curriculumRules.isCurriculumPage). Before #614 a curriculum folder renamed 'Expectations' lost that protection, so getting ready for the year drafted every expectation page first linked after Day 1, and every visible class that embeds one."
       }
     ],
-    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `writeFailed` (nothing written: wording.writeFailed and Done, as before). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
+    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `saveStopped` (nothing written: undo.savesOfSeveralPages with wording.madeReady, and Cancel and Try Again; #1068, drawing 26). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
     "stoppedPartWayCases": [
       {"name": "the second page is held open and the first cannot be put back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "leaveAsItIs", "why": "The ruling's case: one page went into draft and stays there, the other is as it was. The teacher is offered the backup and may decline it; it stays in Backups."},
       {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
-      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "writeFailed", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer, and the sentence it always was."}
+      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
     ],
     "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {backup} (a backup's file name) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
@@ -32205,7 +32220,7 @@
         "startedANewWebsite": "rolled the section over onto a new website — the old website's details kept at {places}",
         "puttingTheRecordBack": "putting the old website's record back",
         "aRecordStillMoved": {
-          "note": "Ruling 211.26I: when a rollover is refused after an older website record was brought in, and a record cannot be put back, the reply is undo.wording.rolloverNothingElseWasChanged with what stopped it, and never names one of Plantoir's own files. The activity record keeps where each one is: one 'action met an error' line, which is line with {moved} the sentences below that apply, a space between them.",
+          "note": "Ruling 211.26I: when a rollover is refused after an older website record was brought in, and a record cannot be put back, the reply is undo.wording.rolloverDidNotHappen (ruling 217.6), whose {said} is what stopped it, and never says that a record moved or where one is. {said} is the refused step's own reason and may name the file it stopped at. The activity record keeps where each one is: one 'action met an error' line, which is line with {moved} the sentences below that apply, a space between them.",
           "line": "Roll Over met an error putting the old website's record back. {moved}",
           "record": "The website record “{legacy}” is now at “{place}”, where a deploy reads it; it names the same website.",
           "leftover": "The old website record “{legacy}” is now at “{place}”, where no deploy reads it.",
@@ -42914,7 +42929,7 @@
     "note": "A course that holds a folder Plantoir cannot open (#870, rulings 209.23, 211.3 and 211.4 of 2026-12-24). AUTHORED. Until this the shared folders were copied by a walk that passed over such a folder without a word, so the next deploy took its pages off the website, and a preview opened without them.",
     "rule": "No deploy and no preview goes on without a folder Plantoir could not open, and it says which one. Before a build (build_site.py, serving a preview or --build-only) reads or changes anything in the course, it looks into every folder the website is made from; at the first one it cannot open it prints the reason, the advice for this computer when there is one, and the marker, and exits 1. Nothing is built, shown, mirrored or sent. A serving run says words.preview, a --build-only one the deploy's words.",
     "whichFolders": {
-      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot, and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
+      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot; a folder kept by Undo (keptByUndoOffTheWebsite), which is never on the website, except inside Media, which is shared whole; and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
       "cannotBeOpened": "The folder's names cannot be read, whatever error the computer gives, while the folder it is in still lists it. The error alone does not say: inside the mac's website builder a folder the teacher's account may not open answers \"No such file or directory\" as often as \"Permission denied\" (measured 2026-12-24). A folder that has gone by the time it is looked into is not one.",
       "caseShape": "folders are made in the course ICS3U, section 1; those in closed are then closed to this account; excluded is excluded_items. expect is the marker's folder, or null when the build goes on.",
       "cases": [
@@ -43057,6 +43072,42 @@
             "Handouts/.trash"
           ],
           "expect": null
+        },
+        {
+          "name": "a folder kept by Undo at the top of the course is never on the website",
+          "folders": [
+            "Handouts",
+            "Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "nor is one inside a shared folder or the section's own, with everything in it",
+          "folders": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "closed": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "one inside Media is shared with the website as Media is",
+          "folders": [
+            "Handouts",
+            "Media/Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Media/Labs (kept by Undo)"
+          ],
+          "expect": "Media/Labs (kept by Undo)"
         },
         {
           "name": "every folder opens",
@@ -56569,6 +56620,237 @@
         "reads": "cannotTell"
       }
     ],
+    "savesOfSeveralPages": {
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change under way when a sheet has one, a page changed since the links checklist was checked, a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "retry": {
+        "forSeconds": 3,
+        "everyMilliseconds": 250,
+        "note": "The whole step, never one page: a refused step has put everything back, so each try begins from the teacher's own files. Only a refusal that can pass by itself is tried again. The wait is off the window's thread, which goes on answering.",
+        "cases": [
+          {
+            "refusal": "fileIsInUse",
+            "triedAgain": true
+          },
+          {
+            "refusal": "cannotTellNow",
+            "triedAgain": true
+          },
+          {
+            "refusal": "couldNotWrite",
+            "triedAgain": true
+          },
+          {
+            "refusal": "couldNotWrite",
+            "diskIsFull": true,
+            "triedAgain": false
+          },
+          {
+            "refusal": "couldNotWrite",
+            "because": "readOnly",
+            "triedAgain": false,
+            "why": "it stays so until the teacher changes it"
+          },
+          {
+            "refusal": "couldNotWrite",
+            "because": "locked",
+            "onlyOn": "macOS",
+            "triedAgain": false,
+            "why": "locked in the Finder: it stays so until the teacher unlocks it"
+          },
+          {
+            "refusal": "anotherChange",
+            "triedAgain": false,
+            "why": "the Undo list is held by another change, which was waited for already"
+          },
+          {
+            "refusal": "changedSince",
+            "triedAgain": false,
+            "why": "the page is not what was planned from: Try Again plans again"
+          },
+          {
+            "refusal": "contentMissing",
+            "triedAgain": false
+          }
+        ]
+      },
+      "aPageLockedOrReadOnly": {
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause, a full disk among them, keeps the row.",
+        "sheet": ["title", "nothingChanged", "sentence"]
+      },
+      "theCopyOfTheCourse": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever.",
+      "wording": {
+        "onePublished": "{what} was not published.",
+        "severalPublished": "{what} were not published.",
+        "oneHidden": "{what} was not hidden.",
+        "severalHidden": "{what} were not hidden.",
+        "pagesYouTicked": "The pages you ticked",
+        "pagesYouNamed": "The pages you named",
+        "duplicated": "The page was not duplicated.",
+        "madeRoom": "Room was not made for {nouns}.",
+        "reDated": "The {nouns} were not re-dated.",
+        "added": "The {noun} was not added.",
+        "madeReady": "{course} Section {section} was not made ready for the start of the year.",
+        "nothingChanged": "Nothing was changed.",
+        "inUse": "In use",
+        "inUseBy": "{page}, by {program}",
+        "couldNotBeSaved": "Could not be saved",
+        "frontPage": "Front page",
+        "cancelButton": "Cancel",
+        "tryAgainButton": "Try Again",
+        "asSentences": "{title} {nothingChanged} {label}: {value}."
+      },
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "whatCases": [
+        {
+          "name": "every page of a numbered course, which has no units",
+          "numbered": true,
+          "pages": [
+            "Meeting 1",
+            "Meeting 2",
+            "Meeting 3"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "every class of the unit",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3"
+          ],
+          "from": "sheet",
+          "expect": "Unit 3",
+          "several": false
+        },
+        {
+          "name": "some classes of the unit",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "a whole unit and another page",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3",
+            "Watt"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "the classes of two units",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3",
+            "Unit 4, Day 1"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "one class, the only one of its unit",
+          "pages": [
+            "Unit 4, Day 1"
+          ],
+          "from": "sheet",
+          "expect": "Unit 4, Day 1",
+          "several": false
+        },
+        {
+          "name": "one page",
+          "pages": [
+            "Watt"
+          ],
+          "from": "sheet",
+          "expect": "Watt",
+          "several": false
+        },
+        {
+          "name": "two pages an assistant named",
+          "pages": [
+            "Unit 3, Day 1",
+            "Watt"
+          ],
+          "from": "assistant",
+          "expect": "The pages you named",
+          "several": true
+        }
+      ],
+      "whatCasesHow": "With numbered true the section's classes are Meeting 1 to Meeting 3, in a course whose pages carry one number. Otherwise: The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
+      "rowCases": [
+        {
+          "name": "no program known",
+          "path": "courses/ICS3U/section1/Unit 3/Unit 3, Day 2.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "Unit 3, Day 2"
+          }
+        },
+        {
+          "name": "the program is known",
+          "path": "courses/ICS3U/section1/Unit 3/Unit 3, Day 2.md",
+          "program": "Microsoft OneDrive",
+          "expect": {
+            "label": "In use",
+            "value": "Unit 3, Day 2, by Microsoft OneDrive"
+          }
+        },
+        {
+          "name": "the front page",
+          "path": "courses/ICS3U/section1/index.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "Front page"
+          }
+        },
+        {
+          "name": "a unit's own index is not the front page",
+          "path": "courses/ICS3U/section1/Unit 3/index.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "index"
+          }
+        },
+        {
+          "name": "one of Plantoir's own records",
+          "path": "courses/ICS3U/.internal/section1.later-classes-kept.json",
+          "expect": null
+        },
+        {
+          "name": "a page in a hidden folder",
+          "path": "courses/ICS3U/.internal/Unit 3, Day 2.md",
+          "expect": null
+        },
+        {
+          "name": "nothing named",
+          "path": "",
+          "expect": null
+        }
+      ],
+      "sentenceCases": [
+        {
+          "title": "Unit 3 was not published.",
+          "label": "Could not be saved",
+          "value": "Unit 3, Day 2",
+          "expect": "Unit 3 was not published. Nothing was changed. Could not be saved: Unit 3, Day 2."
+        },
+        {
+          "title": "The class was not added.",
+          "expect": "The class was not added. Nothing was changed."
+        }
+      ]
+    },
     "stackCases": [
       {
         "name": "three steps: the newest is the head",
@@ -60348,7 +60630,7 @@
       {"name": "an action key Round 20 named: Add Folder, enabled", "direction": "undo", "situation": "ready", "action": "addFolder", "front": "sameCourse", "enabled": true, "title": "Undo Add Folder"}
     ],
     "wording": {
-      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace, archive and removal, every restore (#909), the built-in assistant (a rebuild of the preview it is asked for included, never that the preview did not build), and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); an outside assistant is a separate program that cannot see a rename under way, so it does not say this sentence, and its rebuild may end as one that did not build; renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). While Rename Course is under way (#899 pm-5, Russell's words of 2026-12-12): renameCourseUnderWay is said by anything that still reaches the course under its old code or its new one ({course} the code it is asked under), renameCourseUnderWayMenuReason under every item the rename greys (and restoreCourseUnderWayMenuReason under each of the same items while the course is being restored from a backup, #899 u7-23, Round 17; and unitWordRenameUnderWayMenuReason under each of them, Restore Whole Course, Rename Course and the assistant's Put Back among them, while the course's Unit word is being renamed, #899 u7-19c, Round 19 number 1; no Windows code or test reads either yet), and renameCourseUnderWaySidebarRow is the spoken name and hover tip of the small wheel after the typed code, greyed, on the course's sidebar line from Return until the course appears under its new code; the Mac's UndoSweepFindingsTests pins them; Windows's CourseRenameUnderWayTests reads the three renameCourseUnderWay sentences by name (Win-27). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet. The Obsidian questions (#899 U4d-6b, Russell's final words of 2026-12-12): undoRenameCourseObsidianQuestion, undoNewCourseObsidianQuestion, undoInstallExampleCourseObsidianQuestion, undoImportForReferenceObsidianQuestion and undoKeepACopyForReferenceObsidianQuestion are what an Undo asks before it closes Obsidian, when Obsidian has open the course folder that Undo moves back or takes away (the same in every case, whatever the number of vaults open; two paragraphs, split at the blank line); Redo Rename Course asks the forward rename's own existing question, word for word, and Redo New Course and the other three ask nothing; undoRestoreFromArchiveObsidianQuestion is the same question for an Undo of Restore from Archive of a whole course (Round 41 number 2 of 2026-12-12-RULINGS-pm, 2026-12-19), whose Redo asks nothing, and undoRestoreFromArchiveObsidianDidNotClose what is said when Obsidian is still open after a yes; undoRestoreFromBackupObsidianQuestion and undoRestoreFromBackupObsidianDidNotClose are the same two for an Undo of Restore from Backup that takes the course's folder away, the course having been restored when it was no longer there (Round 42 number 14, 2026-12-22); undoObsidianHoldTitle is the alert's title, {course} the course folder's name now; undoObsidianHoldUndoButton and undoObsidianHoldRedoButton the button that closes Obsidian and takes the step, beside Cancel on Escape. With Obsidian closed, or holding only other folders, nothing is asked. The Mac's UndoObsidianHoldTests reads them; no Windows code or test reads them yet.",
+      "note": "Sentences the Mac says on the undo line's failure paths that were in Swift alone (the U3 sweep, finding 5; fixed in #899 U4a). Placeholders: {place} is the page a kept file stands beside, already quoted (“Unit 1, Day 2.md”); {kept} its hidden name; {code} and {number} the course and section; {legacy}, {place}, {current} and {aside} website records as a teacher would find them; {said} the refusal's own sentence; in rolloverDidNotHappen, {course} and {section} the course and section that were to be rolled over; {old} a folder's name before a rename and {new} after it, {places} the folders a rename stopped part way left at the new name, each quoted and inside the course (U4b, W8), or, in renameFolderMayBeRenamedInPart (U4b2-6), the places it could not read or cannot tell are this rename's, said when no folder is known to be at the new name, never 'was not renamed'; {course} the course a Rename folder is under way in (renameFolderUnderWay: the refusal at the click of the sheet, Save, Replace, archive and removal, every restore (#909), the built-in assistant (a rebuild of the preview it is asked for included, never that the preview did not build), and Copy a Page into the course, Rename Unit Word, the Links checklist offer, Get Ready's Go and Get Ready's Undo (#899 ruling of 2026-12-06; #1065 on the Mac, W8b-19a4b and 19a4c on Windows); an outside assistant is a separate program that cannot see a rename under way, so it does not say this sentence, and its rebuild may end as one that did not build; renameFolderUnderWayMenuReason: the reason under every item it greys, Get Ready for the Start of the Year…, its Undo, the Links checklist offer (Publish Pages That Links Lead To…) and Copy a Page… among them (#1067); renameFolderUnderWaySidebarRow: the course's row in the sidebar; U4b2-6; renameFolderUnderWaySpinner: what VoiceOver says for the Rename sheet's spinner while the rename runs, U4b2-9). While Rename Course is under way (#899 pm-5, Russell's words of 2026-12-12): renameCourseUnderWay is said by anything that still reaches the course under its old code or its new one ({course} the code it is asked under), renameCourseUnderWayMenuReason under every item the rename greys (and restoreCourseUnderWayMenuReason under each of the same items while the course is being restored from a backup, #899 u7-23, Round 17; and unitWordRenameUnderWayMenuReason under each of them, Restore Whole Course, Rename Course and the assistant's Put Back among them, while the course's Unit word is being renamed, #899 u7-19c, Round 19 number 1; no Windows code or test reads either yet), and renameCourseUnderWaySidebarRow is the spoken name and hover tip of the small wheel after the typed code, greyed, on the course's sidebar line from Return until the course appears under its new code; the Mac's UndoSweepFindingsTests pins them; Windows's CourseRenameUnderWayTests reads the three renameCourseUnderWay sentences by name (Win-27). Windows owes the same sentences where it builds the same failure (W4c for the kept files, W7 for the rollover's records, W8 for Rename folder); its tests read keptBesideIt (UndoActionStepTests) and classDatesKeptLead and classDatesKeptBesideIt (UndoClassDatesStepTests) by name, SpecialFolderRenamerTests pins the rename's sentences (renameFolderNothingWasChanged, renameFolderStoppedPartWay, renameFolderRenamedOnlyInPart, renameFolderMayBeRenamedInPart and the four renameFolderUnderWay sentences) by key in one place; FolderRenameClaimTests, FolderRenameRefusalTests and AssistantRefusesDuringARenameTests read renameFolderUnderWay, FolderRenameGreysTests and FolderRenameButtonsTests renameFolderUnderWayMenuReason, and FolderRenameShownTests renameFolderUnderWaySidebarRow and renameFolderUnderWaySpinner, where Windows says them (W8b-19a1 to 19b3); no Windows code or test reads classDatesRememberedTitle or the four rollover sentences yet. The Obsidian questions (#899 U4d-6b, Russell's final words of 2026-12-12): undoRenameCourseObsidianQuestion, undoNewCourseObsidianQuestion, undoInstallExampleCourseObsidianQuestion, undoImportForReferenceObsidianQuestion and undoKeepACopyForReferenceObsidianQuestion are what an Undo asks before it closes Obsidian, when Obsidian has open the course folder that Undo moves back or takes away (the same in every case, whatever the number of vaults open; two paragraphs, split at the blank line); Redo Rename Course asks the forward rename's own existing question, word for word, and Redo New Course and the other three ask nothing; undoRestoreFromArchiveObsidianQuestion is the same question for an Undo of Restore from Archive of a whole course (Round 41 number 2 of 2026-12-12-RULINGS-pm, 2026-12-19), whose Redo asks nothing, and undoRestoreFromArchiveObsidianDidNotClose what is said when Obsidian is still open after a yes; undoRestoreFromBackupObsidianQuestion and undoRestoreFromBackupObsidianDidNotClose are the same two for an Undo of Restore from Backup that takes the course's folder away, the course having been restored when it was no longer there (Round 42 number 14, 2026-12-22); undoObsidianHoldTitle is the alert's title, {course} the course folder's name now; undoObsidianHoldUndoButton and undoObsidianHoldRedoButton the button that closes Obsidian and takes the step, beside Cancel on Escape. With Obsidian closed, or holding only other folders, nothing is asked. The Mac's UndoObsidianHoldTests reads them; no Windows code or test reads them yet.",
       "refusedForAnotherChange": {
         "note": "#899 u7-22, Round 15 rulings 2 and 3 (Russell, 2026-12-13) and Round 18 (2026-12-15). An action a teacher started from a sheet, alert or menu that was refused because the Undo list is held by another change (the list's lock held, or a step left part way to settle first) says its own first paragraph, names filled in, then waitAMoment as a second short paragraph, a blank line between them; never the door's bare clause and never \"The file couldn’t be saved.\". {N} is the section number, {page} the page's name as the copy list shows it, {CODE} the course code the teacher chose the command on, as the sidebar shows it. Round 27 item 2 (Russell, 2026-12-16): {folder} the special folder's name as the sidebar shows it before the rename; {nouns} the course's own class word, plural and lower case (\"classes\", or \"meetings\" in a club). Ruling 57 (Russell, 2026-12-23): Remove Group says Remove Course's sentence with {group}, the group's name as the shelf shows it, never one of its courses; it is said too when another program is building or deploying a course of the group, which is known only at the press. Delete Backup and Delete Archive keep their own round 11 words (course-management.json → deleteBackup.notMoved). The two trail lines are the support log's (activityTrail.mustRecord → course restore left as it was), never on screen.",
         "waitAMoment": "Wait a moment for it to finish, then try again.",
@@ -60383,7 +60665,7 @@
       "classDatesRememberedTitle": "The class dates for {code} Section {number} are remembered.",
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
       "classDatesKeptBesideIt": "What {place} held just before is kept beside it as the hidden file “{kept}”.",
-      "rolloverNothingElseWasChanged": "Nothing else was changed: {said}",
+      "rolloverDidNotHappen": "{course} Section {section} was not rolled over, and your pages are as they were. {said}",
       "renameFolderNothingWasChanged": "“{old}” was not renamed, and nothing was changed: {said}",
       "renameFolderStoppedPartWay": "“{old}” was not renamed, and Plantoir could not put everything back as it was: {said}",
       "renameFolderRenamedOnlyInPart": "“{old}” was renamed only in part, and Plantoir could not put everything back as it was. Still called “{new}”: {places}. {said}",

@@ -65,7 +65,7 @@ public partial class StartOfYearTests
     /// shares reading and writing but not delete, so the rename is refused)
     /// and <c>putBackFailsAt</c>'s put-back refused.
     /// </summary>
-    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupOccasion occasion)
+    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupOccasion occasion, string? copyAlreadySaved = null)
     {
         string listFolder = Path.Combine(_folder, "state", "undo");
         Directory.CreateDirectory(listFolder);
@@ -87,12 +87,29 @@ public partial class StartOfYearTests
         try
         {
             return workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code,
-                StartOfYearAskedFrom.TheApp, occasion);
+                StartOfYearAskedFrom.TheApp, occasion, copyAlreadySaved);
         }
         finally
         {
             holder?.Dispose();
         }
+    }
+
+    /// <summary>Get Ready stopped by a page that is itself read-only says so and how to put it right (ruling 216).</summary>
+    [Fact]
+    public void AReadOnlyPageSaysHowToPutItRight()
+    {
+        LayOut(ThePlainYear);
+        string page = PlannedPagesVisibleNow().First();
+        if (!Path.IsPathRooted(page)) page = Path.Combine(_folder, page);
+        File.SetAttributes(page, File.GetAttributes(page) | FileAttributes.ReadOnly);
+        StartOfYearOutcome outcome;
+        try { outcome = GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction()); }
+        finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
+
+        SaveThatStopped notSaved = Assert.IsType<SaveThatStopped>(outcome.SaveStopped);
+        Assert.Equal(AssistWording.RollOverPageReadOnlyOnWindows(Path.GetFileNameWithoutExtension(page)), notSaved.HowToPutItRight);
+        Assert.True(GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain).Changed);
     }
 
     private static JsonNode ThePlainYear =>
@@ -156,12 +173,22 @@ public partial class StartOfYearTests
                     Assert.DoesNotContain("nothing was changed", trail, StringComparison.Ordinal);
                     AnswerAsTheCaseSays(name, stopCase["then"]!.ToString(), stop);
                     break;
-                case "writeFailed":
+                case "saveStopped":
                     Assert.Null(outcome.StoppedPartWay);
-                    Assert.StartsWith("Nothing was changed", outcome.Message, StringComparison.Ordinal);
+                    SaveThatStopped notSaved = outcome.SaveStopped ?? throw new Xunit.Sdk.XunitException($"{name}: not its own outcome: {outcome.Message}");
+                    Assert.Equal($"{Code} Section 1 was not made ready for the start of the year.", notSaved.Title);
+                    Assert.Equal(notSaved.AsSentences, outcome.Message);
                     Assert.Contains("did not get ready for the start of the year from the app — nothing was changed (writeFailed)", trail, StringComparison.Ordinal);
                     Assert.DoesNotContain("stopped part way", trail, StringComparison.Ordinal);
                     Assert.Null(stopCase["then"]);
+                    // Try Again, the page let go: made ready, with the copy the stopped Go saved.
+                    string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+                    int copies = Directory.GetFiles(backups, "*.zip").Length;
+                    Assert.True(File.Exists(outcome.CopyForTryAgain), name);
+                    StartOfYearOutcome again = GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain);
+                    Assert.True(again.Changed, $"{name}: {again.Message}");
+                    Assert.Equal(outcome.CopyForTryAgain, again.BackupPath);
+                    Assert.Equal(copies, Directory.GetFiles(backups, "*.zip").Length);
                     break;
                 default:
                     Assert.Fail($"{name}: an expect this replay does not know");

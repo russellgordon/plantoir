@@ -79,13 +79,15 @@ public class SectionFingerprintPythonParityTests
     }
 
     /// <summary>
-    /// #358: both rules, with the How I Teach page at the two reserved places
-    /// and inside a folder (where it counts), C# against the wrapper's Python.
+    /// #358 and #1068: every rule, with the How I Teach page at the two reserved
+    /// places and inside a folder (where it counts), and with a page and a folder
+    /// kept by Undo, C# against the wrapper's Python.
     /// </summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void TheHowITeachPage_MatchesAcrossImplementationsUnderEachRule(int rule)
+    [InlineData(3)]
+    public void WhatARuleLeavesOut_MatchesAcrossImplementationsUnderEachRule(int rule)
     {
         if (PythonAndScript() is not { } found) return;
         var (pythonExe, script) = found;
@@ -96,6 +98,11 @@ public class SectionFingerprintPythonParityTests
         File.WriteAllText(Path.Combine(courseDir, "section1", "how i teach.md"), "# how");
         File.WriteAllText(Path.Combine(courseDir, "Unit 1", "How I Teach.md"), "# an ordinary page");
         File.WriteAllText(Path.Combine(courseDir, "section1", "class1.md"), "# Class 1");
+        File.WriteAllText(Path.Combine(courseDir, "section1", "class1 (kept by Undo).md"), "# kept");
+        Directory.CreateDirectory(Path.Combine(courseDir, "Unit 1 (kept by Undo)"));
+        File.WriteAllText(Path.Combine(courseDir, "Unit 1 (kept by Undo)", "Lesson.md"), "# in a kept folder");
+        Directory.CreateDirectory(Path.Combine(courseDir, "Unit 1 (kept by Undo).old"));
+        File.WriteAllText(Path.Combine(courseDir, "Unit 1 (kept by Undo).old", "Lesson.md"), "# an ordinary folder's");
 
         string csharp = SectionPublishState.Fingerprint(courseDir, 1, rule: rule);
         Assert.Equal(csharp, RunPython(pythonExe, script, courseDir, 1, Array.Empty<string>(), rule));

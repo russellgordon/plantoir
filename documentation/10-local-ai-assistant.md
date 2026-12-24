@@ -8766,8 +8766,7 @@ bundle C). REJECTED: leaving an empty page counted as written.
   Teach page, written or not, so starting one never marks a section edited
   once the section's stamp is rule 2. A section last published before #330
   (its stamp still rule 1, which counts every file) IS marked "— Edited" once
-  by the first Create and Open, as #330's own `why` says of any first edit —
-  and on Windows, until it implements rule 2, every time.
+  by the first Create and Open, as #330's own `why` says of any first edit.
 - No starter page from the wizard, `setup_course.py` or a payload: a template is
   text an agent would read as the teacher's approach.
 - The local assistant neither reads nor drafts it.

@@ -221,7 +221,7 @@ public class SectionVerbsTests : IDisposable
         // Since #899 W7a the publish is ONE step, all of it or none: the page
         // in use stops it with nothing written, so the true sentence is
         // "Nothing was changed" and Day 1 is untouched.
-        Assert.StartsWith("Nothing was changed: “Unit 1, Day 2.md” is in use by another program.", answer.Summary);
+        Assert.StartsWith("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day 2.", answer.Summary);
         Assert.DoesNotContain("publish: true", File.ReadAllText(Page("Unit 1, Day 1")));
         Assert.DoesNotContain("Section ▸ Publish Pages… — carried out", File.ReadAllText(_trail));
     }
@@ -236,7 +236,7 @@ public class SectionVerbsTests : IDisposable
             answer = await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, new[] { "Unit 1" }, plan: false),
                                          "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "1 unit");
 
-        Assert.StartsWith("Nothing was changed: ", answer.Summary);
+        Assert.StartsWith("Unit 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day 2.", answer.Summary);
         Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 1")));
         Assert.Contains("ICS3U/1 · Section ▸ Publish Pages… — changed nothing, 1 unit", File.ReadAllText(_trail));
     }
@@ -255,7 +255,7 @@ public class SectionVerbsTests : IDisposable
             answer = await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, new[] { BothPages[0] }, plan: false),
                                          "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "1 page ticked");
 
-        Assert.StartsWith("Nothing was changed: ", answer.Summary);
+        Assert.StartsWith("Unit 1, Day 1 was not published. Nothing was changed. Could not be saved: Unit 1, Day 1.", answer.Summary);
         Assert.DoesNotContain("Only part of", answer.Summary);
         Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 1")));
         Assert.Contains("ICS3U/1 · Section ▸ Publish Pages… — changed nothing, 1 page ticked", File.ReadAllText(_trail));
@@ -281,7 +281,7 @@ public class SectionVerbsTests : IDisposable
                                          "Classes ▸ Re-date Classes…", "ICS3U", 1, SubjectMenuLayout.Menu.Classes);
 
         string said = answer.Summary + "\n" + answer.Detail;
-        Assert.StartsWith("Nothing was changed: ", answer.Summary);
+        Assert.StartsWith("The classes were not re-dated. Nothing was changed. Could not be saved: Unit 1, Day 2.", answer.Summary);
         Assert.DoesNotContain("The pages already re-dated", said);
         Assert.DoesNotContain("couldn’t be read", said);
         Assert.Equal(dayOneBefore, File.ReadAllText(Page("Unit 1, Day 1")));
@@ -303,7 +303,7 @@ public class SectionVerbsTests : IDisposable
             answer = await verbs.Perform(SectionVerbs.ReDateClasses("ICS3U", 1, plan: false),
                                          "Classes ▸ Re-date Classes…", "ICS3U", 1, SubjectMenuLayout.Menu.Classes);
 
-        Assert.StartsWith("Nothing was changed: ", answer.Summary);
+        Assert.StartsWith("The classes were not re-dated. Nothing was changed. Could not be saved: Unit 1, Day 1.", answer.Summary);
         Assert.DoesNotContain("couldn’t be read", answer.Summary);
         Assert.Contains("ICS3U/1 · Classes ▸ Re-date Classes… — changed nothing", File.ReadAllText(_trail));
     }

@@ -857,10 +857,12 @@ final class UndoRolloverStepTests: XCTestCase {
     /// A refused step whose brought-in record cannot be put back (its old
     /// folder will no longer take it) never says "Nothing was changed", and
     /// names none of Plantoir's own files: the activity record alone keeps
-    /// what moved, and that it names the same website (ruling 211.26I). MUST
-    /// FAIL with the plain "Nothing was changed", with the record named in
-    /// the reply, or with nothing written.
+    /// what moved, and that it names the same website (ruling 211.26I). It says
+    /// which section was not rolled over, that the pages are as they were,
+    /// and the reason (ruling 217.6). MUST FAIL with the plain "Nothing was
+    /// changed", with the record named in the reply, or with nothing written.
     func testARefusedStepThatCannotPutTheRecordBackKeepsWhatMovedInTheActivityRecord() async throws {
+        let opening: String = "ICS3U Section 1 was not rolled over, and your pages are as they were. "
         let made: AssistFixture.Made = try sectionWithOnlyTheLegacyRecord()
         ActivityTrail.store = ProblemReportStore(folderURL: listFolder.appendingPathComponent("trail", isDirectory: true))
         let folder: URL = legacyURL(made).deletingLastPathComponent()
@@ -874,7 +876,8 @@ final class UndoRolloverStepTests: XCTestCase {
         let said: AssistToolOutcome = await rollOver(made, surface: .menu)
         UndoKillPoints.fileInUseAtSwap = nil
         XCTAssertFalse(said.summary.hasPrefix("Nothing was changed"), said.summary)
-        XCTAssertTrue(said.summary.hasPrefix("Nothing else was changed"), said.summary)
+        XCTAssertTrue(said.summary.hasPrefix(opening), said.summary)
+        XCTAssertGreaterThan(said.summary.count, opening.count, "the reason is not said")
         XCTAssertFalse(said.summary.contains("website record"), said.summary)
         XCTAssertFalse(said.summary.contains("a deploy"), said.summary)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
@@ -894,7 +897,7 @@ final class UndoRolloverStepTests: XCTestCase {
         }
         let saidDifferent: AssistToolOutcome = await rollOver(different, surface: .menu)
         UndoKillPoints.fileInUseAtSwap = nil
-        XCTAssertTrue(saidDifferent.summary.hasPrefix("Nothing else was changed"), saidDifferent.summary)
+        XCTAssertTrue(saidDifferent.summary.hasPrefix(opening), saidDifferent.summary)
         XCTAssertFalse(saidDifferent.summary.contains("website record"), saidDifferent.summary)
         XCTAssertFalse(saidDifferent.summary.contains("no deploy"), saidDifferent.summary)
         let trailOfTheLeftover: String = ActivityTrail.store.activityText(includingPrompts: false)

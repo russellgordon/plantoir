@@ -18,24 +18,24 @@ the mac calls this file — its launchd agent launches the app binary itself,
 so it fingerprints in Swift, in-process, and never needed a Python copy.
 
 Usage:
-    python.exe section_fingerprint.py [--rule 2] <course_directory> <section_number> [exclude ...]
+    python.exe section_fingerprint.py [--rule 1|2|3] <course_directory> <section_number> [exclude ...]
 
 `--rule` names the fingerprint rule (#330; `contracts/app-rules.json` ->
 `publishedFreshness.fingerprintRules`). Rule 1 is every counted file; rule 2
 is rule 1 less the teacher's How I Teach page at a reserved place (the top of
-the course, or the top of `section<N>/`), which never reaches the site, so
-editing it must not mark a section "— Edited". The stamp records the rule its
-fingerprint was taken under, and a stamp without one means rule 1.
+the course, or the top of `section<N>/`); rule 3 is rule 2 less everything
+kept by Undo, a file by its own name and a folder with all that is in it
+(#1068, ruling 218.4). None of these ever reaches the site, so changing one
+must not mark a section "— Edited". The stamp records the rule its fingerprint
+was taken under, and a stamp without one means rule 1.
 
-**The default stays rule 1, on purpose.** This file's ONLY caller is Windows'
-scheduled wrapper, whose value the C# app records and later compares under
-ITS rule — rule 1 until the Windows half of #330 lands. A rule-2 value
-compared under rule 1 is a false "— Edited" for every scheduled teacher whose
-course has the page, which is exactly what #330 exists to remove. Windows
-flips the C#, the wrapper (`--rule 2`) and the stamp's `fingerprintRule` in
-one change. `--rule` is read only BEFORE the positional arguments, so an
-exclude path is never mistaken for a flag. For a course with no How I Teach
-page at a reserved place the two rules hash identically.
+**The default is rule 1**, what a stamp naming no rule means. This file's ONLY
+caller is Windows' scheduled wrapper, which always passes the rule the C# app
+records (`SectionPublishState.CurrentRule`); the C#, this file and the stamp
+move to a new rule together, or a scheduled deploy leaves a false "— Edited".
+`--rule` is read only BEFORE the positional arguments, so an exclude path is
+never mistaken for a flag. A course with nothing a newer rule leaves out hashes
+identically under both.
 
 Excludes are course-relative, forward-slash paths (self-publishing
 destinations that land inside the course's own folder) — see
@@ -61,7 +61,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import how_i_teach  # noqa: E402
 
 # The rules this file can compute, and the one it computes when not told.
-KNOWN_RULES = (1, 2)
+KNOWN_RULES = (1, 2, 3)
 DEFAULT_RULE = 1
 
 IGNORED_FILE_NAMES = {".DS_Store", "Thumbs.db", "course_config.backup.json"}
@@ -88,6 +88,8 @@ def is_excluded(relative_path, excluded):
 
 def counts_toward_fingerprint(relative_path, section_number, rule=DEFAULT_RULE):
     if rule >= 2 and how_i_teach.is_reserved_place(relative_path):
+        return False
+    if rule >= 3 and how_i_teach.is_in_what_undo_keeps(relative_path):
         return False
     parts = relative_path.split("/")
     if any(part.startswith(".") for part in parts):
@@ -263,7 +265,7 @@ def main(argv):
             return 2
         arguments = arguments[2:]
     if len(arguments) < 2:
-        sys.stderr.write("usage: section_fingerprint.py [--rule 2] <course_directory> <section_number> [exclude ...]\n")
+        sys.stderr.write("usage: section_fingerprint.py [--rule 1|2|3] <course_directory> <section_number> [exclude ...]\n")
         return 2
     course_directory = arguments[0]
     try:

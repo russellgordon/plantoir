@@ -15,6 +15,7 @@ keywords:
 - linked pages
 - hidden
 - reference course
+windowsNeedsNoRun: The result on a PC has no button that shows the copied pages, so there is nothing to say in its place.
 description: Copy a Page copies one page, and the pages it links to if you wish, from one course into another course you teach. The copies arrive hidden.
 ---
 Copy a Page copies one page from a course into another course you teach. The pages it links to can come with it. The copies arrive hidden, so no website changes until you publish them and deploy.
@@ -32,10 +33,14 @@ Copy a Page copies one page from a course into another course you teach. The pag
 alt: The Copy a Page sheet, with the page, the course it goes to, and the checklist of pages it links to.
 
 7. Press {{control:copyAPageSheetCopyButton}}. Plantoir first saves a copy of the course you are copying into, and says so. That copy is listed under {{control:sidebarBackupsGroup}} in the sidebar.
-8. Read the result. It says how many pages were copied, and into which course and folder. {{control:showInFinder}} shows them to you.
+8. Read the result. It says how many pages were copied, and into which course and folder.
+
+{{mac}}
+{{control:showInFinder}} shows them to you.
+{{/mac}}
 
 {{picture:copy-a-page-2}}
-alt: The result of Copy a Page, saying how many pages were copied and where, with a Show in Finder button.
+alt: The result of Copy a Page, saying how many pages were copied and where.
 
 9. Press {{control:copyAPageSheetCopyAnotherButton}} to copy another page, or {{control:copyAPageSheetDoneButton}} to close the sheet.
 

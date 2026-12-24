@@ -96,8 +96,8 @@ final class CourseRestorerTests: XCTestCase {
         XCTAssertEqual(survived, "# new work", "Newer work must not be overwritten")
     }
 
-    /// A folder of that name that is no course in the sidebar: refused in
-    /// words that are true of it, never "already in Courses & Clubs".
+    /// A folder of that name that is no course in the sidebar: refused by
+    /// name, saying what to do (ruling 217.3), never the system's own reason.
     @MainActor
     func testACourseWillNotRestoreOverAFolderThatIsNotListed() async throws {
         let (coursesURL, course) = try makeWorkspace()
@@ -109,9 +109,7 @@ final class CourseRestorerTests: XCTestCase {
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
         XCTAssertThrowsError(try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])) { error in
             let message: String = (error as? LocalizedError)?.errorDescription ?? ""
-            XCTAssertEqual(message, RestoreWholeCourseWording.leftAsItWas(
-                course: "IZN2O", reason: CocoaError(.fileWriteFileExists).localizedDescription
-            ))
+            XCTAssertEqual(message, RestoreWholeCourseWording.folderInTheWay(course: "IZN2O"))
         }
     }
 

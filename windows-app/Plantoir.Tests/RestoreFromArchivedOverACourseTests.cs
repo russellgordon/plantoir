@@ -117,9 +117,23 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
     {
         var row = Whole["fromArchivedCases"]!.AsArray().Single(one => one!["name"]!.GetValue<string>() == name)!;
         bool listed = row["listed"]!.GetValue<bool>();
-        Assert.Equal(listed, row["folderThere"]!.GetValue<bool>());
-        ArchivedItem item = ArchiveIt(andMakeItAgain: listed);
+        bool folderThere = row["folderThere"]!.GetValue<bool>();
+        ArchivedItem item = ArchiveIt(andMakeItAgain: folderThere);
         string archiveName = Path.GetFileName(item.FilePath);
+        if (row["does"]!.GetValue<string>() == "refusesAFolderInTheWay")
+        {
+            Assert.False(listed);
+            var refused = Assert.Throws<CourseRestorer.FolderInTheWayException>(() => CourseRestorer.Restore(item, Courses, [], List()));
+            string says = row["says"]!.GetValue<string>();
+            Assert.Equal(Whole["wording"]![says]!.GetValue<string>().Replace("{CODE}", Code), refused.Message);
+            Assert.Equal(Path.GetFullPath(Place), Path.GetFullPath(refused.Folder), ignoreCase: true);
+            Assert.Equal(Now, Contents());
+            Assert.Equal(archiveName, Assert.Single(InArchived()));
+            Assert.Single(TrailLines(), line => line.Contains(
+                "refused: a folder with the course's name is there, and it is not a listed course", StringComparison.Ordinal));
+            return;
+        }
+        Assert.Equal(listed, folderThere);
         Restore(item, List());
 
         Assert.Equal(Archived, Contents());
@@ -273,6 +287,51 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         else Assert.Fail("a does this replay does not know: " + does);
     }
 
+    /// <summary>
+    /// What the teacher is told after a section came back over the one that
+    /// was there (ruling 217 number 2): the message the row's <c>tells</c>
+    /// names when that section held folders archives leave out
+    /// (<c>leftOutThere</c>), and nothing otherwise.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SectionNames))]
+    public async Task EveryCaseOfWhatIsToldOfTheFoldersArchivesLeaveOut(string name)
+    {
+        var row = Whole["fromArchivedSectionCases"]!.AsArray().Single(one => one!["name"]!.GetValue<string>() == name)!;
+        if (!row["canBePressed"]!.GetValue<bool>()) return;
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: row["sectionThere"]!.GetValue<bool>());
+        List<string> leftOut = row["leftOutThere"]!.AsArray().Select(path => path!.GetValue<string>()).ToList();
+        foreach (string path in leftOut)
+        {
+            string folder = Path.Combine(Place, "section1", path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "HEAD"), "mine");
+        }
+
+        CourseRestorer.FromArchived back = await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+
+        string? told = back.LeftOutOfTheSection is { } found
+            ? OneSectionRestoreWording.FromArchivedLeftOutKept(1, found.InsideTheSection, found.KeptAt)
+            : null;
+        string[] keptFolders = Directory.GetDirectories(Path.Combine(Courses, "_backups", Code), "ICS3U not in the archive *");
+        if (row["tells"]?.GetValue<string>() is not { } key)
+        {
+            Assert.Null(told);
+            Assert.Empty(keptFolders);
+            return;
+        }
+        string kept = Assert.Single(keptFolders);
+        Assert.Equal(Path.GetFullPath(kept), Path.GetFullPath(Path.Combine(Folder, back.LeftOutOfTheSection!.KeptAt!)), ignoreCase: true);
+        JsonNode words = ContractLoader.LoadJson("course-management.json")["backups"]!["restoreOneSection"]!["wording"]!;
+        string Filled(string template) => words[template]!.GetValue<string>()
+            .Replace("{N}", "1").Replace("{CODE}", Code).Replace("{NAME}", leftOut[0])
+            .Replace("{COUNT}", leftOut.Count.ToString()).Replace("{KEPT}", Path.GetFileName(kept));
+        Assert.Equal(Filled(key), told);
+        Assert.Equal(Filled("fromArchivedTitle"), OneSectionRestoreWording.FromArchivedTitle(1, Code));
+        foreach (string path in leftOut)
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(kept, "section1", path.Replace('/', Path.DirectorySeparatorChar), "HEAD")));
+    }
+
     [Fact]
     public void UndoPutsBackTheSectionAndItsArchiveAndRedoDoesItAgain()
     {
@@ -299,7 +358,7 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
     private List<string> TrailLines() =>
         File.Exists(Path.Combine(_root, "activity.txt")) ? File.ReadAllLines(Path.Combine(_root, "activity.txt")).ToList() : [];
 
-    /// <summary>A folder archives leave out in the section that is replaced is kept beside the backups, and the trail says so after the line naming the copy made of the section; nothing is handed back to be shown.</summary>
+    /// <summary>A folder archives leave out in the section that is replaced is kept beside the backups, and the trail says so after the line naming the copy made of the section. What is told is EveryCaseOfWhatIsToldOfTheFoldersArchivesLeaveOut's.</summary>
     [Fact]
     public async Task AFolderArchivesLeaveOutInTheReplacedSectionIsKeptAndOnTheTrail()
     {
@@ -345,16 +404,6 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         Assert.Equal(Now, Contents());
         Assert.Equal(Path.GetFileName(item.FilePath), Assert.Single(InArchived()));
         Assert.Single(TrailLines(), line => line.Contains("asked before the archive", StringComparison.Ordinal));
-    }
-
-    /// <summary>A folder of that name that is no course in the sidebar: refused in words that are true of it, never "already in Courses &amp; Clubs".</summary>
-    [Fact]
-    public void AFolderThatIsNotAListedCourseIsRefusedInWordsThatAreTrue()
-    {
-        ArchivedItem item = ArchiveIt();
-        var refused = Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.Restore(item, Courses, [], List()));
-        Assert.Equal(RestoreWholeCourseWording.LeftAsItWas(Code, new System.ComponentModel.Win32Exception(183).Message), refused.Message);
-        Assert.Equal(Now, Contents());
     }
 
     // ---- A course kept for reference (ruling 213 number 2) ----------------------------
@@ -528,5 +577,17 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         Assert.Contains("kept, waitForTheSlot: true, setAsideFolders: folders);", sidebar);
         Assert.Contains("await SayWhatARestoreKept(restored, item.CourseCode, askedIn);", sidebar);
         Assert.Contains("if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);", sidebar);
+    }
+
+    /// <summary>Ruling 217 numbers 2 and 3: each alert has its own title, waits for the window's one slot, and carries the folder its Show in File Explorer shows.</summary>
+    [Fact]
+    public void TheTwoMessagesOfARestoreFromArchivedCarryTheirFolder()
+    {
+        string sidebar = Sidebar();
+        Assert.Contains("await SayWhatArchivedLeftOut(leftOut, section, back.CourseCode, askedIn);", sidebar);
+        Assert.Matches(@"ShowError\(OneSectionRestoreWording\.FromArchivedTitle\(section, courseCode\), kept, waitForTheSlot: true,\s*setAsideFolders: new List<string> \{ Path\.Combine\(workingFolder, keptAt\) \}\);", sidebar);
+        Assert.Contains("ShowError(RestoreWholeCourseWording.FolderInTheWayTitle(item.CourseCode), inTheWay.Message, waitForTheSlot: true, setAsideFolders: new List<string> { inTheWay.Folder });", sidebar);
+        Assert.True(sidebar.IndexOf("catch (CourseRestorer.FolderInTheWayException inTheWay)", StringComparison.Ordinal)
+            < sidebar.IndexOf("await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);", StringComparison.Ordinal));
     }
 }

@@ -147,7 +147,7 @@ public static partial class AssistWording
         "Choose the meeting a new one goes in front of, and how many to make room for. That meeting and every later one move along to make room.";
 
     // The cells of Make Room's table under "What changes", and the line under it (#1151).
-    public const string MenuMakeRoomNewPage = "new, and unpublished until you write it";
+    public const string MenuMakeRoomNewPage = "new, and hidden until you publish it";
     public static string MenuMakeRoomBecomes(string page) => $"becomes {page}";
     public static string MenuMakeRoomLinks(int count) =>
         count == 1 ? MenuMakeRoomLinksOneLink : $"{count} links to the renamed pages would be updated to match.";

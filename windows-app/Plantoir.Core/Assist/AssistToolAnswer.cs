@@ -138,6 +138,15 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="BackupStoppedKey"/> carried, or null.</summary>
     public BackupStopped? BackupStopped { get; init; }
 
+    /// <summary>
+    /// The <c>_meta</c> key for a change from the menu that could not be saved,
+    /// every page put back (#1068): <see cref="SaveThatStopped.ToJson"/>.
+    /// </summary>
+    public const string SaveStoppedKey = "plantoir.app/saveStopped";
+
+    /// <summary>What <see cref="SaveStoppedKey"/> carried, or null.</summary>
+    public SaveThatStopped? SaveStopped { get; init; }
+
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
 
@@ -181,6 +190,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             OtherChanges = RollOverLastStep.RowsFromJson(meta?[OtherChangesKey]),
             RollOverStoppedAt = RollOverLastStep.StopFromJson(meta?[RollOverStoppedAtKey]),
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
+            SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
         };
     }
 }

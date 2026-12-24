@@ -8,7 +8,7 @@
 |---|---|---|
 | A page or other file kept by Undo, `<name> (kept by Undo)[ N].<ext>` (`UndoSwap.visibleName`, `isAPage: true`) | beside its page: top of the course or section, or inside any folder | NEVER, from this piece |
 | How I Teach's kept version | top of the course | never, already; same rule now |
-| A FOLDER kept by Undo, `<name> (kept by Undo)` (recovery only) | beside its folder | STILL BUILT: a consequence of the ruling of 2026-11-19, which only gave it its name; set aside in the 211 work file |
+| A FOLDER kept by Undo, `<name> (kept by Undo)` (recovery only) | beside its folder | NEVER, since ruling 218.1 (`218-a-kept-folder.md`) |
 | What a restore keeps: "… before a restore", "… as it was before restoring again", "… not in the archive", "… made while a restore was unfinished", "Files a restore set aside" | `courses/_backups/` | never: outside every course; pinned |
 | Hidden staged files (`.….plantoir-undo-…`, `.plantoir-replacing-`, `.plantoir-importing-`) | beside the page, or in `courses/` | never, already: hidden files are not site files |
 | `course_config.backup.json` | top of the course | never, already (`_IGNORED_SHARED_FILES`) |
@@ -35,7 +35,6 @@ The build's output says "🔒 A page whose name ends in “(kept by Undo)” is 
 
 ## Set aside
 
-- A FOLDER kept by Undo: its pages are published. Reached only when recovery finds something else in the folder's place.
 - A page kept by Undo directly inside Media: Media is linked, not copied, so it is not filtered. Plantoir's Undo writes no page there.
 - A kept page can mark a section Edited though its website would not change (the fingerprint counts it). It errs towards building again.
 - The unit plan site (colleagues, not a class website) does not ask this rule.

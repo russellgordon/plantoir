@@ -88,6 +88,14 @@ public static class RestoreWholeCourseWording
         + "\n\n"
         + "Another program, such as one that syncs your files, may be using those files.";
 
+    /// <summary><c>folderInTheWayTitle</c>: a restore from Archived stopped by a folder with the course's name that is not a listed course (#1162, ruling 217 number 3). The earlier restore's sheet has the same title.</summary>
+    public static string FolderInTheWayTitle(string course) => EarlierRestoreNotTidiedTitle(course);
+
+    /// <summary><c>folderInTheWay</c>: that alert's message, Show in File Explorer beside its OK.</summary>
+    public static string FolderInTheWay(string course) =>
+        $"There is already a folder named \u201c{course}\u201d in the courses folder of your working folder, but it is not a course you teach. "
+        + "Rename that folder or move it somewhere else, then restore again.";
+
     /// <summary>What the Archived page says of a section whose course is not in the sidebar, its Restore grey (<c>wording.sectionNeedsItsCourse</c>, ruling 213 number 1).</summary>
     public static string SectionNeedsItsCourse(string courseCode) =>
         $"{courseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.";

@@ -192,7 +192,9 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   the stamp moved together. Found on the way: `section_fingerprint.py` could not
   import `how_i_teach` under the bundled EMBEDDABLE Python (its `._pth` replaces
   `sys.path`), so every scheduled publish recorded no fingerprint; it now adds
-  its own folder, as `build_site.py` does.
+  its own folder, as `build_site.py` does. Rule 3 (#1068, ruling 218.4) leaves
+  out what Undo keeps too, by `KeptByUndoName`; the wrapper names
+  `SectionPublishState.CurrentRule`, so it moved with it.
 - **One folder, one id (#307).** A case variant gives the same id (`3566e628`
   both ways) and compares equal; NTFS does not normalise Unicode, so an NFD
   spelling of an NFC-named folder is another (nonexistent) folder — ids
@@ -9205,7 +9207,7 @@ Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuC
 
 **The last step of Roll Over…, and Re-date's table (#957, #1118, ruling 200).** The menu's server builds the re-date table from the plan (`ReDatePlan.Tabulate`, `ReDateTable`) and a rollover's other changes from what is on disk now (`AssistWorkspace.FactsOfTheLastStep`, `RollOverLastStep.Rows`), and sends both in the answer's `_meta` beside the card, as #548's page plan does; the window never reads them out of the card's text, and an assistant's answer carries neither. `SectionVerbDialog.ShowEveryChange` draws them. A step too tall for the window scrolls whole, so no change is out of reach. Back lets the plan go and shows the step last shown. The Scheduled deploy row asks what the step itself asks (is there a website's record to set aside?), never the schedule alone.
 
-**Make Room for Classes… as a table (#1151, rulings 200, 209.9 and 209.10).** The same table (`ReDateTable` with `SaysWhatChanges`, so its last column is headed What changes, and is wide enough at the smallest window for "new, and unpublished until you write it": `PageTableLayout.ReDateColumns`), built by `InsertPlan.Tabulate` and sent and drawn the same way, from the menu only. One row for each page that would be added, renamed or given another day, under the name it has now; a renamed page that also moves is one row, joined by the name it will have (`DateMove.Title` is `Rename.To`). The sentences above are the plan's own, the line about links is under it, and there is none when no link would change. `Rename` carries the page's date for a page that is renamed and keeps its day. `DateMove.From` is null for a page with no date; it held the new date before, so the card said such a page moved from the day it was moving to. Pinned by `MakeRoomTableTests` on `class-planning.json` → `insertion.table`.
+**Make Room for Classes… as a table (#1151, rulings 200, 209.9 and 209.10).** The same table (`ReDateTable` with `SaysWhatChanges`, so its last column is headed What changes, and is wide enough at the smallest window for "new, and hidden until you publish it": `PageTableLayout.ReDateColumns`), built by `InsertPlan.Tabulate` and sent and drawn the same way, from the menu only. One row for each page that would be added, renamed or given another day, under the name it has now; a renamed page that also moves is one row, joined by the name it will have (`DateMove.Title` is `Rename.To`). The sentences above are the plan's own, the line about links is under it, and there is none when no link would change. `Rename` carries the page's date for a page that is renamed and keeps its day. `DateMove.From` is null for a page with no date; it held the new date before, so the card said such a page moved from the day it was moving to. Pinned by `MakeRoomTableTests` on `class-planning.json` → `insertion.table`.
 
 **A rollover that cannot finish (#958, choice 10a).** The refusal carries what it stopped at (`AssistRefusal.RollOverStoppedAt`, a `RollOverLastStep.Stop`, from `RollOverLastStep.WhatStopped`), read from the path the step or the copy of the course names, never from words, and a page's title from the plan (#1160, ruling 209.7), so a page the rollover would not have changed is never named; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The settings and the remembered class dates have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
 
@@ -18998,7 +19000,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
 - **The likely cause** in that alert is `keptOnWindows.likelyCauseValue`, which names OneDrive; the mac's `wording.likelyCauseValue` names iCloud Drive (ruling 213.5).
 - **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
-- **Every other kept page** is too, since ruling 211.11 (`keptByUndoOffTheWebsite`, [05](05-build-pipeline.md)). The app's part is `KeptByUndoLeftOffReport`, read through `BuildMachineLines.Record`: the trail says how many the build left off, never which.
+- **Every other kept page, and a kept folder with everything in it,** is too, since rulings 211.11 and 218.1 (`keptByUndoOffTheWebsite`, [05](05-build-pipeline.md)). The app's part is `KeptByUndoLeftOffReport`, read through `BuildMachineLines.Record`: the trail says how many the build left off, never which.
 
 ### What Windows has built: the front page that could not be changed (#1068, ruling 213.6)
 
@@ -19553,7 +19555,10 @@ The account and the reasons are `09-mac-app.md`, "Restoring over what is
 there". Here `CourseRestorer.RestoreFromArchived` is the one door: it answers
 with the folder the course came back in and what was kept, and its callers
 select that and say it. `CourseActivity.ASectionWithoutItsCourse` and
-`RestoreFromArchivedWaits` grey Restore at every door.
+`RestoreFromArchivedWaits` grey Restore at every door. The folders Archived
+leaves out that were in a replaced section are `FromArchived.LeftOutOfTheSection`,
+said by `SidebarPane.SayWhatArchivedLeftOut` (ruling 217 number 2); a folder with
+the course's name is `CourseRestorer.FolderInTheWayException` (number 3).
 
 ## Removing and restoring ask nothing (#1002 a, the mac's)
 

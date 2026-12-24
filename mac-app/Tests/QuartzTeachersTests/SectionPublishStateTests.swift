@@ -320,8 +320,28 @@ final class SectionPublishStateTests: XCTestCase {
     /// `filesCounted` is: the How I Teach page at a reserved place is left
     /// out, and anything else still counts.
     func testRule2LeavesTheHowITeachPageOut() throws {
+        try checkTheFilesCounted(under: 2, key: "filesCountedUnderRule2")
+    }
+
+    /// `filesCountedUnderRule3` (#1068, ruling 218.4), the same way: a file
+    /// kept by Undo, and everything inside a folder kept by Undo, is left out.
+    func testRule3LeavesOutWhatUndoKeeps() throws {
+        try checkTheFilesCounted(under: 3, key: "filesCountedUnderRule3")
+        for testCase in try XCTUnwrap(
+            (try SectionPublishStateTests.rules()["filesCountedUnderRule2"] as? [String: Any])?["cases"] as? [[String: Any]]
+        ) {
+            let path: String = try XCTUnwrap(testCase["path"] as? String)
+            XCTAssertEqual(
+                SectionPublishState.countsTowardFingerprint(relativePath: path, sectionNumber: 1, rule: 3),
+                try XCTUnwrap(testCase["counts"] as? Bool),
+                "\(path): rule 2's cases hold under rule 3"
+            )
+        }
+    }
+
+    private func checkTheFilesCounted(under rule: Int, key: String) throws {
         let section: [String: Any] = try XCTUnwrap(
-            try SectionPublishStateTests.rules()["filesCountedUnderRule2"] as? [String: Any]
+            try SectionPublishStateTests.rules()[key] as? [String: Any]
         )
         let sectionNumber: Int = try XCTUnwrap(section["sectionNumber"] as? Int)
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
@@ -332,15 +352,15 @@ final class SectionPublishStateTests: XCTestCase {
             let why: String = testCase["why"] as? String ?? ""
             try write("first", to: path)
             let before: String = SectionPublishState.fingerprint(
-                courseDirectory: courseDirectory, sectionNumber: sectionNumber, rule: 2
+                courseDirectory: courseDirectory, sectionNumber: sectionNumber, rule: rule
             )
             try write("second, and longer", to: path)
             let after: String = SectionPublishState.fingerprint(
-                courseDirectory: courseDirectory, sectionNumber: sectionNumber, rule: 2
+                courseDirectory: courseDirectory, sectionNumber: sectionNumber, rule: rule
             )
-            XCTAssertEqual(before != after, counts, "\(path) — the WALK, under rule 2. \(why)")
+            XCTAssertEqual(before != after, counts, "\(path) — the WALK, under rule \(rule). \(why)")
             XCTAssertEqual(
-                SectionPublishState.countsTowardFingerprint(relativePath: path, sectionNumber: sectionNumber, rule: 2),
+                SectionPublishState.countsTowardFingerprint(relativePath: path, sectionNumber: sectionNumber, rule: rule),
                 counts,
                 "\(path): \(why)"
             )
@@ -356,23 +376,33 @@ final class SectionPublishStateTests: XCTestCase {
         )
         for testCase in try XCTUnwrap(section["cases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
-            try? FileManager.default.removeItem(at: courseDirectory.appendingPathComponent("How I Teach.md"))
-            try? FileManager.default.removeItem(at: SectionPublishState.stampURL(
-                courseDirectory: courseDirectory, sectionNumber: 1
-            ))
-            if testCase["sameUnderBothRules"] as? Bool == true {
+            try? FileManager.default.removeItem(at: courseDirectory)
+            try write("# A shared lesson", to: "Unit 1/Lesson.md")
+            if testCase["withoutTheHowITeachPage"] as? Bool != true {
+                try write("# How I teach", to: "How I Teach.md")
+            }
+            if testCase["withoutAnythingKeptByUndo"] as? Bool != true {
+                try write("# Kept", to: "Unit 1/Lesson (kept by Undo).md")
+                try write("# In a kept folder", to: "Unit 1 (kept by Undo)/Lesson.md")
+            }
+            if let sameUnder = testCase["sameUnderRules"] as? [Int] {
+                XCTAssertEqual(sameUnder.count, 2, name)
                 XCTAssertEqual(
-                    SectionPublishState.fingerprint(courseDirectory: courseDirectory, sectionNumber: 1, rule: 1),
-                    SectionPublishState.fingerprint(courseDirectory: courseDirectory, sectionNumber: 1, rule: 2),
+                    SectionPublishState.fingerprint(courseDirectory: courseDirectory, sectionNumber: 1, rule: sameUnder[0]),
+                    SectionPublishState.fingerprint(courseDirectory: courseDirectory, sectionNumber: 1, rule: sameUnder[1]),
                     name
                 )
                 continue
             }
-            try write("# How I teach", to: "How I Teach.md")
             let stampRule: Int? = testCase["stampRule"] as? Int
+            // An unknown rule is given the current rule's fingerprint, so
+            // only the refusal can make it edited.
+            var takenUnder: Int = stampRule ?? 1
+            if !SectionPublishState.knownFingerprintRules.contains(takenUnder) {
+                takenUnder = SectionPublishState.currentFingerprintRule
+            }
             let taken: String = SectionPublishState.fingerprint(
-                courseDirectory: courseDirectory, sectionNumber: 1,
-                rule: SectionPublishState.knownFingerprintRules.contains(stampRule ?? 1) ? (stampRule ?? 1) : 2
+                courseDirectory: courseDirectory, sectionNumber: 1, rule: takenUnder
             )
             let stamp: SectionPublishState.Stamp = SectionPublishState.Stamp(
                 fingerprint: taken, publishedAt: Date(), destinations: ["netlify"],
@@ -387,17 +417,39 @@ final class SectionPublishStateTests: XCTestCase {
             try encoder.encode(stamp).write(to: url)
 
             let change: String = try XCTUnwrap(testCase["change"] as? String, name)
-            if change == "howITeachPage" {
-                try write("# How I teach, rewritten at length", to: "How I Teach.md")
-            } else if change == "lesson" {
-                try write("# A shared lesson, rewritten at length", to: "Unit 1/Lesson.md")
-            }
+            try make(change: change, name: name)
             let expected: Bool = try XCTUnwrap(testCase["expectEdited"] as? Bool, name)
             XCTAssertEqual(
                 SectionPublishState.hasUnpublishedEdits(courseDirectory: courseDirectory, sectionNumber: 1),
                 expected, name
             )
-            try write("# A shared lesson", to: "Unit 1/Lesson.md")
+        }
+    }
+
+    /// One `change` of `stampRuleCases`.
+    private func make(change: String, name: String) throws {
+        let rewritten: String = "# Rewritten, and a good deal longer than it was"
+        switch change {
+        case "nothing":
+            break
+        case "howITeachPage":
+            try write(rewritten, to: "How I Teach.md")
+        case "lesson":
+            try write(rewritten, to: "Unit 1/Lesson.md")
+        case "keptPage":
+            try write(rewritten, to: "Unit 1/Lesson (kept by Undo).md")
+        case "pageInAKeptFolder":
+            try write(rewritten, to: "Unit 1 (kept by Undo)/Lesson.md")
+        case "keptPageDeleted":
+            try FileManager.default.removeItem(
+                at: courseDirectory.appendingPathComponent("Unit 1/Lesson (kept by Undo).md")
+            )
+        case "keptFolderDeleted":
+            try FileManager.default.removeItem(
+                at: courseDirectory.appendingPathComponent("Unit 1 (kept by Undo)")
+            )
+        default:
+            XCTFail("\(name): a change this test does not know, \(change)")
         }
     }
 
@@ -408,7 +460,12 @@ final class SectionPublishStateTests: XCTestCase {
             SectionPublishState.stamp(courseDirectory: courseDirectory, sectionNumber: 1)
         )
         XCTAssertEqual(stamp.fingerprintRule, SectionPublishState.currentFingerprintRule)
-        XCTAssertEqual(SectionPublishState.currentFingerprintRule, 2)
+        let rules: [String: Any] = try XCTUnwrap(
+            try SectionPublishStateTests.rules()["fingerprintRules"] as? [String: Any]
+        )
+        XCTAssertEqual(SectionPublishState.currentFingerprintRule, rules["current"] as? Int)
+        let named: [String: Any] = try XCTUnwrap(rules["rules"] as? [String: Any])
+        XCTAssertEqual(SectionPublishState.knownFingerprintRules.count, named.count)
     }
 
     private func publishNow(destinations: [String] = ["netlify"]) {

@@ -244,7 +244,6 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
-| `make-room` | Steps | the table's words for a new page, "new, and unpublished until you write it": writing a page does not publish it (the review of 2026-12-24, "Point for Russell"); Help does not quote them |
 
 ## Named by the reviews, with no paragraph flagged
 

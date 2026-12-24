@@ -663,5 +663,9 @@ public sealed class RollOverLastStepTests : IDisposable
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "another")));
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one", "another card")));
         Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one") with { IsPlan = false }));
+        // Publish and Hide's table (#1068), read by its own Equals.
+        var one = read with { PlanTable = new PlanTable("one page", [], []) };
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(one, read with { PlanTable = new PlanTable("one page", [], []) }));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(one, read with { PlanTable = new PlanTable("two pages", [], []) }));
     }
 }
