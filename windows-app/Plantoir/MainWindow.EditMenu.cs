@@ -165,6 +165,9 @@ public sealed partial class MainWindow
         {
             App.LogDiagnostic($"Edit menu could not be judged: {ex.Message}");
         }
+        // Closing the window begins this too (it leaves the front), and the
+        // answer can land once it has closed: nothing of it is asked then.
+        if (IsClosed) return;
         ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
     }
 
@@ -236,11 +239,12 @@ public sealed partial class MainWindow
     /// <summary>
     /// The text box an item acts on now: the one the menus took, with the
     /// keyboard in them, else the one with the keyboard; and only while it is
-    /// still loaded and in this window.
+    /// still loaded and in this window. None once the window has closed: a
+    /// closed window's content is not asked for.
     /// </summary>
     private Control? TheBoxToActOn()
     {
-        if (Content?.XamlRoot is not { } root) return null;
+        if (IsClosed || Content?.XamlRoot is not { } root) return null;
         Control? focused = AsTextBox(FocusManager.GetFocusedElement(root) as DependencyObject);
         return _boxTheMenusTook.ToActOn(FocusIsInTheMenus(), focused,
                                         box => box.IsLoaded && box.XamlRoot == Content?.XamlRoot);
@@ -696,7 +700,7 @@ public sealed partial class MainWindow
     /// <summary>Whether focus is in the menu bar or an open menu (an item clicked, a title reached by the keyboard).</summary>
     private bool FocusIsInTheMenus()
     {
-        if (Content?.XamlRoot is not { } root) return false;
+        if (IsClosed || Content?.XamlRoot is not { } root) return false;
         return IsInTheMenus(FocusManager.GetFocusedElement(root) as DependencyObject);
     }
 

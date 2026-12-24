@@ -72,6 +72,91 @@ public class ScheduleRulesContractTests
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    /// <summary>#1177: a sheet and a .csv file are read alike, the first filled cell of each row.</summary>
+    [Fact]
+    public void RowsWithSeveralColumns_MatchTheContract()
+    {
+        var cases = ContractLoader.LoadJson("schedule-rules.json")["rowsWithSeveralColumns"]!["cases"]!.AsArray();
+        Assert.Equal(4, cases.Count);
+        foreach (var one in cases)
+        {
+            string table = string.Join("\r\n", one!["rows"]!.AsArray().Select(row => row!.ToString()));
+            var expected = one["expectDates"]!.AsArray().Select(day => day!.ToString());
+            var sheet = Assert.IsType<ScheduleOutcome.Dates>(SectionScheduleSource.ReadGoogleSheet(table));
+            Assert.Equal(expected, sheet.Reading.DatesText);
+            WithAFile("timetable.csv", table, path =>
+                Assert.Equal(expected, Assert.IsType<ScheduleOutcome.Dates>(SectionScheduleSource.ReadFromFile(path)).Reading.DatesText));
+        }
+    }
+
+    /// <summary>#1177: Google's sign-in page is said to be one, and never read as dates.</summary>
+    [Fact]
+    public void ASheetThatIsNotShared_MatchesTheContract()
+    {
+        var rules = ContractLoader.LoadJson("schedule-rules.json");
+        var cases = rules["sheetsNotShared"]!["cases"]!.AsArray();
+        Assert.Equal(3, cases.Count);
+        foreach (var one in cases)
+        {
+            string sent = one!["sent"]!.ToString();
+            if (one["expectNotShared"]!.GetValue<bool>())
+                Assert.Equal(rules["problems"]!["sheetIsNotShared"]!.ToString(),
+                             Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadGoogleSheet(sent)).Message);
+            else
+                Assert.IsType<ScheduleOutcome.Dates>(SectionScheduleSource.ReadGoogleSheet(sent));
+        }
+    }
+
+    /// <summary>#1177: what is offered, what is refused, and every sentence said about it.</summary>
+    [Fact]
+    public void TheFilesReadAndTheProblemsSaid_MatchTheContract()
+    {
+        var rules = ContractLoader.LoadJson("schedule-rules.json");
+        JsonNode files = rules["files"]!, problems = rules["problems"]!;
+        Assert.Equal(files["caption"]!.ToString(), SectionScheduleSource.FileCaption);
+        Assert.Equal(files["read"]!.AsArray().Select(kind => "." + kind), SectionScheduleSource.FileEndings);
+        foreach (var refused in files["refused"]!.AsArray())
+        {
+            string name = refused!.ToString();
+            WithAFile(name, "2026-09-08", path =>
+                Assert.Equal(problems["unsupportedFile"]!.ToString().Replace("{name}", name),
+                             Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadFromFile(path)).Message));
+        }
+        WithAFile("empty.ics", "BEGIN:VCALENDAR\r\nEND:VCALENDAR", path =>
+            Assert.Equal(problems["noStartDatesInCalendar"]!.ToString().Replace("{name}", "empty.ics"),
+                         Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadFromFile(path)).Message));
+        Assert.Equal(problems["couldNotReadFile"]!.ToString().Replace("{name}", "a.csv").Replace("{reason}", "no"),
+                     SectionScheduleSource.CouldNotReadFile("a.csv", "no"));
+        Assert.Equal(problems["couldNotFetch"]!.ToString().Replace("{reason}", "no"), SectionScheduleSource.CouldNotFetch("no"));
+        foreach (var form in rules["refusedForms"]!["inputs"]!.AsArray())
+            Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadTypedText(form!.ToString()));
+    }
+
+    /// <summary>The dialog's half, by its source, since no picker or fetch can be run here.</summary>
+    [Fact]
+    public void TheClassDatesDialogOffersAndFetchesByTheSameRules()
+    {
+        string dialog = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs"));
+        Assert.Contains("foreach (string ending in SectionScheduleSource.FileEndings) picker.FileTypeFilter.Add(ending);", dialog);
+        Assert.Equal(2, dialog.Split("FileTypeFilter").Length);   // named once: nothing else is offered
+        Assert.Contains("Text = SectionScheduleSource.FileCaption,", dialog);
+        Assert.DoesNotContain("GetStringAsync", dialog);   // it throws away a refusal's page
+        Assert.Contains("throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(", dialog);
+    }
+
+    private static void WithAFile(string name, string holding, Action<string> check)
+    {
+        string folder = Directory.CreateTempSubdirectory("schedule-rules").FullName;
+        try
+        {
+            string path = Path.Combine(folder, name);
+            File.WriteAllText(path, holding);
+            check(path);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public void RelativeDays_MatchesContract()
     {

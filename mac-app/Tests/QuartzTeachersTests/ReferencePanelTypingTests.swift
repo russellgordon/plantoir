@@ -214,6 +214,48 @@ final class ReferencePanelTypingTests: XCTestCase {
         XCTAssertEqual(checked, count, "cases for \(panel)")
     }
 
+    // MARK: - What is below the code
+
+    /// #1176: `wizard.belowTheCode.cases`, in the real panel, read at the
+    /// name box and at "This is a club", the first two parts below the code.
+    /// MUST FAIL with `.disabled(!hasChosenCourse)` taken off Basics' group.
+    func testWhatIsBelowTheCodeIsGreyedUntilACodeIsTyped() throws {
+        let rules: [String: Any] = try UndoReferenceGroupsTests.contract("shared-rules.json")
+        let wizard: [String: Any] = try XCTUnwrap(rules["wizard"] as? [String: Any])
+        let belowTheCode: [String: Any] = try XCTUnwrap(wizard["belowTheCode"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(belowTheCode["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 6, "a case was added or lost; the README census counts them")
+        for testCase in cases {
+            let typed: [String] = try XCTUnwrap(testCase["typed"] as? [String])
+            let expectGreyed: Bool = try XCTUnwrap(testCase["expectGreyed"] as? Bool)
+            let window: NSWindow = shown(startsForReference: false)
+            defer {
+                window.orderOut(nil)
+                window.contentView = nil
+                window.close()
+            }
+            wait("\(typed): the boxes are drawn", until: { return textBoxes(in: window).count >= 2 })
+            XCTAssertTrue(window.makeFirstResponder(textBoxes(in: window).first))
+            let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+            for text in typed {
+                if text.isEmpty {
+                    editor.selectAll(nil)
+                    editor.insertText("", replacementRange: editor.selectedRange())
+                } else {
+                    type(text, into: editor, in: window)
+                }
+            }
+            wait("\(typed): below the code is greyed: \(expectGreyed)", until: {
+                let boxes: [NSTextField] = textBoxes(in: window)
+                guard boxes.count >= 2, let club = clubBox(in: window) else {
+                    return false
+                }
+                return boxes[1].isEnabled == !expectGreyed && club.isEnabled == !expectGreyed
+            })
+            XCTAssertEqual(textBoxes(in: window).first?.isEnabled, true, "\(typed): the code box is never greyed")
+        }
+    }
+
     // MARK: - The teacher's own tick
 
     /// A teacher who ticks "This is a club" clears the reference box, in

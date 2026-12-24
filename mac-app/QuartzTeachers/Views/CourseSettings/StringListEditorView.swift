@@ -491,7 +491,7 @@ struct StringListEditorView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let sentence = renameFailure ?? problem {
-                (nameProblem == nil ? StatusColour.blocking.sentence(sentence) : RefusedEntry.sentence(sentence))
+                RefusedEntry.sentence(sentence)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("renameProblem")

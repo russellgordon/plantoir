@@ -20,7 +20,7 @@ namespace Plantoir.Views;
 ///
 /// Supports three routes:
 /// 1. Type or paste (column of dates or comma-separated dates)
-/// 2. A file (.csv, .ics, .txt, .xlsx)
+/// 2. A file (.csv, .ics)
 /// 3. A Google Sheet (shared link)
 ///
 /// Parses dates safely via SectionScheduleSource and saves to TimetableMemory.
@@ -331,7 +331,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         // 2. File Panel
         _filePanel.Children.Add(new TextBlock
         {
-            Text = "A .csv, .txt, or .xlsx file with one column of dates, or a .ics calendar export.",
+            Text = SectionScheduleSource.FileCaption,
             FontSize = 12,
             Opacity = 0.7,
         });
@@ -448,11 +448,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         {
             WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
         }
-        picker.FileTypeFilter.Add(".csv");
-        picker.FileTypeFilter.Add(".ics");
-        picker.FileTypeFilter.Add(".txt");
-        picker.FileTypeFilter.Add(".xlsx");
-        picker.FileTypeFilter.Add("*");
+        foreach (string ending in SectionScheduleSource.FileEndings) picker.FileTypeFilter.Add(ending);
 
         var file = await picker.PickSingleFileAsync();
         if (file is not null)
@@ -658,8 +654,18 @@ public sealed class SectionScheduleDialog : ContentDialog
             return await File.ReadAllTextAsync(answer);
         }
 #endif
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        return await http.GetStringAsync(csvUri);
+        // Read whatever the status: a sheet that is not shared may come back
+        // as a refusal with Google's sign-in page in it, which is what says so.
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            using HttpResponseMessage response = await http.GetAsync(csvUri);
+            return SectionScheduleSource.DecodedText(await response.Content.ReadAsByteArrayAsync());
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException)
+        {
+            throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error.Message.TrimEnd('.')));
+        }
     }
 
     private async void AnswerOrdering(ColumnOrdering ordering)

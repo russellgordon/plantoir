@@ -8,8 +8,9 @@ import SwiftUI
 ///
 /// This is the only place it is drawn. A box asks for it with
 /// `.refusedEntry(sentence)`, and its sentence is `RefusedEntry.sentence`.
-/// Trouble with no box to correct (a task that failed) keeps
-/// `StatusColour.blocking.sentence` and its stop sign.
+/// Every other problem said in a sheet still being filled in is that sentence
+/// too, and marks no box (ruling 221.2). A row of a list or a status line
+/// wears the same mark before its words (`StatusColour.blocking`).
 struct RefusedEntry: ViewModifier {
 
     // MARK: - Stored properties
@@ -59,7 +60,8 @@ struct RefusedEntry: ViewModifier {
 
     // MARK: - Functions
 
-    /// The sentence under a marked box.
+    /// The sentence under a marked box, and any other problem that stops a
+    /// sheet still being filled in: red, with no sign.
     static func sentence(_ words: String) -> Text {
         return Text(words)
             .foregroundStyle(StatusColour.blocking.style)

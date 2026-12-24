@@ -581,8 +581,20 @@ public class CourseSettingsAutosaveUiTests
         app.Find(Domain, "the section's web address");
     }
 
-    internal static void Reads(DrivenApp app, string field, string text, string when) =>
-        Assert.True(Retry.WhileFalse(() => Shown(app, field) == text, Patience).Result, $"{when}, {field} reads \"{Shown(app, field)}\", not \"{text}\"");
+    internal static void Reads(DrivenApp app, string field, string text, string when)
+    {
+        if (Retry.WhileFalse(() => Shown(app, field) == text, Patience).Result) return;
+        // Where the keys went, and what Plantoir was doing: a key lost and a box drawn again look alike without them.
+        Assert.Fail($"{when}, {field} reads \"{Shown(app, field)}\", not \"{text}\"; the keyboard is in "
+                    + $"\"{DrivenApp.Once("the keyboard", () => app.Window.Automation.FocusedElement())?.Properties.AutomationId.ValueOrDefault}\"; {LogEnd(app)}");
+    }
+
+    /// <summary>The last lines of this run's own startup log.</summary>
+    private static string LogEnd(DrivenApp app)
+    {
+        try { return "its log ends: " + string.Join(" | ", File.ReadAllLines(Path.Combine(app.StateDirectory, "startup.log")).TakeLast(12)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return "its log could not be read: " + error.Message; }
+    }
 
     internal static void Control(VirtualKeyShort key)
     {
@@ -750,8 +762,11 @@ public class CourseSettingsAutosaveUiTests
         Control(VirtualKeyShort.KEY_Z);
         Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
         app.Window.Close();
-        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
-                    $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
+        bool written = Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result;
+        // Told apart: Plantoir ended with the window, or it went on and the change was not written.
+        Assert.False(app.HasExited, $"closing one of two windows quit Plantoir; {LogEnd(app)}");
+        Assert.True(written,
+                    $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"; {LogEnd(app)}");
         Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
     }
 

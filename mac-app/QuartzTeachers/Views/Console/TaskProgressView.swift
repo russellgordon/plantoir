@@ -777,8 +777,8 @@ struct TaskProgressView: View {
 }
 
 /// What a share's sheet says when it ended with the plans' address still open
-/// (#1087, ruling 187): the notice's title in bold beside the caution symbol,
-/// then its sentences, a paragraph each.
+/// (#1087, ruling 187): the notice's title in bold with no sign (ruling
+/// 221.3), then its sentences, a paragraph each.
 struct PlanStillOpenSummary: View {
 
     // MARK: - Stored properties
@@ -789,14 +789,8 @@ struct PlanStillOpenSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: StatusColour.warning.symbolName)
-                    .foregroundStyle(StatusColour.warning.style)
-                    // Decorative: the words beside it say it all (#993, D20).
-                    .accessibilityHidden(true)
-                Text(notice.title)
-                    .bold()
-            }
+            Text(notice.title)
+                .bold()
             ForEach(notice.lines, id: \.self) { (line: String) in
                 Text(line)
             }
