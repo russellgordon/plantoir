@@ -229,9 +229,10 @@ nonisolated extension PlanSharing {
     /// What is said while Plantoir could not put the plans back: the sheet
     /// gives the cause and the advice, the Planning tab only what may be open.
     /// When a program of the share is still in the way, the one sentence for
-    /// that says that Plantoir tries again as well (ruling 217.9).
+    /// that says that Plantoir tries again as well (ruling 217.9). `cause` has
+    /// no default, so that no caller blames Cloudflare by leaving it out.
     static func notPutBackNotice(
-        askedForProtection: Bool, inTheSheet: Bool, cause: NotPutBackCause = .cloudflare
+        askedForProtection: Bool, inTheSheet: Bool, cause: NotPutBackCause
     ) -> Notice {
         var lines: [String] = []
         if askedForProtection {

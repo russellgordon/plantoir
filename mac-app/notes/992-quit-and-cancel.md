@@ -13,7 +13,7 @@ HIG, read 2026-12-24. Alerts: "Use alerts sparingly"; "Always use "Cancel" to ti
 - **A later try** carries a mark from its start (`isALaterTry`), so a quit does not ask about it, list it, wait for it or record it. Only `Kinds.now()` leaves it out: `UpdateGate` reads all the publishes, so an update still waits for it, as before.
 - **Try Again** is the teacher's own press, and is asked about as a share.
 - **Cancel** asks by the choice the sheet shows now (`stopQuestions.planWork`). The panel sets the question as Cancel is pressed, because the sheet can go on from a Change Password to Share Again without closing.
-- **Windows only**: a program of the run that would not end has its own sentence in the dialog (`stopPutsBack.windowsWording.stillInUse`). It says "It tries again by itself", so `notPutBackKeepsTrying` is not said after it. The share bar is unchanged.
+- **A program of the run that would not end** has its own sentence: in the dialog on Windows (`stopPutsBack.windowsWording.stillInUse`), and since ruling 217.9 in the sheet on a Mac (`macWording.stillInUse`, `217-d-still-in-use.md`). It says "It tries again by itself", so `notPutBackKeepsTrying` is not said after it. The share bar is unchanged.
 
 ## Windows
 

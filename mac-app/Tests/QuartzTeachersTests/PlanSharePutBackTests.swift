@@ -201,14 +201,18 @@ final class PlanSharePutBackTests: XCTestCase {
     }
 
     func testWhatMayBeOpenIsSaidByWhatWasShared() {
-        let open: PlanSharing.Notice = PlanSharing.notPutBackNotice(askedForProtection: false, inTheSheet: true)
+        let open: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+            askedForProtection: false, inTheSheet: true, cause: .cloudflare
+        )
         XCTAssertEqual(open.title, "Plantoir could not put the unit plans back as they were.")
         XCTAssertEqual(open.lines, [
             "The new version may be open to anyone with the address.",
             "Plantoir could not reach Cloudflare. Check that this computer is online, then choose Try Again.",
             "Plantoir also tries again every few minutes while it is open.",
         ])
-        let protected: PlanSharing.Notice = PlanSharing.notPutBackNotice(askedForProtection: true, inTheSheet: false)
+        let protected: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+            askedForProtection: true, inTheSheet: false, cause: .cloudflare
+        )
         XCTAssertEqual(protected.lines, [
             "Anyone who has the password may see the new version.",
             "Plantoir tries again every few minutes while it is open. To try now, choose Try Again.",
@@ -305,7 +309,10 @@ final class PlanSharePutBackTests: XCTestCase {
         planRunner.finished()
         XCTAssertEqual(planRunner.stopping, .notPutBack)
         XCTAssertTrue(planRunner.isShowingSheet)
-        XCTAssertEqual(planRunner.notPutBackNotice, PlanSharing.notPutBackNotice(askedForProtection: false, inTheSheet: true))
+        XCTAssertEqual(
+            planRunner.notPutBackNotice,
+            PlanSharing.notPutBackNotice(askedForProtection: false, inTheSheet: true, cause: .cloudflare)
+        )
 
         try Data().write(to: folder.appendingPathComponent("online"))
         planRunner.tryPuttingBackAgain()
