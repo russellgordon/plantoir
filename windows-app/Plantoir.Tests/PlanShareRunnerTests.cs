@@ -502,9 +502,10 @@ public sealed class PlanShareRunnerTests : IDisposable
         WriteTheLauncher(StaysAtWork);
         await OnTheWindow(async runner =>
         {
-            // Another program's deploy of it.
+            // Another program's deploy of it: nobody's child, since a program this
+            // one started holds what this one is doing (workLeases.ownDescendants).
             Directory.CreateDirectory(_leases);
-            using (Process other = Process.Start(new ProcessStartInfo("ping.exe", "-n 600 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })!)
+            using (Process other = StrangerProcess.Start())
             {
                 string lease = Path.Combine(_leases, $"{Code}.publish.{other.Id}.lease");
                 try
