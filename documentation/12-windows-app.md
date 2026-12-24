@@ -3017,14 +3017,13 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   folder (W10).
 - **785b-6d** (`backups.sharedMedia.restoreRule`): a zip imported for
   reference (#823, `ReferenceZipSource`) puts a small backup's pictures back
-  by this rule. Windows replaces no reference course yet (#826); that piece
-  reads one the same way when it comes (W10).
+  by this rule. A replace on Windows (#826) reads its own backup with the same reader.
 - **785b-7** (`importing.wording.courseSectionsAndPages`;
-  `replacing.wording.beingReplacedValue`): built on Windows by its piece
+  `replacing.wording.alreadyThereValue`): built on Windows by its piece
   `2026-12-07-windows-no-backup-shows-a-size` (notes
   `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
   size anywhere ("Backups: no size shown, and deleting several" below).
-  `replacing.wording.beingReplacedValue` ("{sections}, {pages}") reaches
+  `replacing.wording.alreadyThereValue` ("{sections}, {pages}") came to
   Windows with #826.
 - **785b-8** (`backups.sharedMedia.sweepRunsWhen`): a picture leaves
   `courses\_backups\.shared-media\` only by `SharedMediaStore.Sweep()`, the
@@ -3564,7 +3563,8 @@ classes run the real launchers (five at the time; more have joined since,
 |---|---|---|
 | `WizardToPreviewUiTests` | the wizard's Create, a line added to the front page, Preview, Stop | the SERVED front page over HTTP (the marker line), the address the window's preview pane LOADED (equal to it, status 200), the build in the real builds root, the address going quiet after Stop; the pane's page text is reported, not asserted |
 | `ImportForReferenceUiTests` | File › Import Courses for Reference…, the Windows folder picker, the sheet, Import; the open folder and an empty folder | the done screen's contract sentences, the row under Reference Courses › 2025–26, the copied config's marker and year, the page LOCKED on disk, `.merged_output` left behind, the source untouched |
-| `ReferenceCourseUiTests` | the summary, a reference section, Keep a Copy for Reference… twice, Copy a Page from both kinds of row | the contract sentences, Deploy absent/present, pages locked on disk, `codeAlreadyInThatYear` beside a greyed button, `thereIsNoCourseToCopyInto` |
+| `ReferenceCourseUiTests` | the summary, a reference section, Keep a Copy for Reference…, Copy a Page from both kinds of row | the contract sentences, Deploy absent/present, pages locked on disk, `thereIsNoCourseToCopyInto` |
+| `ReferenceNameTakenUiTests` | New Course, Import for Reference… from a backup's row, Keep a Copy for Reference…, each on a taken name | Stop, Keep Both and Replace pressed at each; the folders, the backup and the selected row after each; New Course twice round Undo and Redo |
 | `CopyAPageEndToEndUiTests` | Copy a Page through its checklist, then Deploy of the destination to a folder; the three refusals | both copies `publishForSection1: false` + `publish: false`, the backup zip, the PUBLISHED folder without either copy, each refusal's contract sentence (the deploying one with a real publishing lease held by the test process) |
 | `PublishToFolderUiTests` | Deploy to a folder | the published folder: front page and visible page in, the hidden page nowhere (pages or search index) |
 | `ReturningToASectionMidDeployUiTests` (#728) | Deploy of a two-section course to a folder, padded with 1,200 plain pages so the deploy outlasts leaving and coming back; section 2 and back mid-deploy; Section ▸ Deploy… and Ctrl+Shift+D tried while greyed; away while it ends, back twice | the "Deploying …-S1" progress and Cancel on return, Deploy and the menu item unavailable (asserted, since Invoke on a greyed button throws), "Done" once and then the ordinary state, and the trail: ONE "started deploy.ps1 UIBACK 1", no "already being deployed" |
@@ -6995,7 +6995,7 @@ The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
 - `zipNeedsMoreRoom` says "this PC" where the contract's sentence says "this
   Mac", by `specialNames.platformWording.machine`.
 
-### Replacing a reference course (#826, the act; its doors are owed)
+### Replacing a reference course (#826, #1002)
 
 The rules are `shared-rules.json` → `referenceCourses.replacing`, and the
 mac's write-up is `09-mac-app.md` → "Replacing a reference course (#572)".
@@ -7017,10 +7017,27 @@ Replace. It takes the new course already staged and claimed.
 - **`ReferenceReplacer.SettleLeftovers` runs before the courses are listed**, so
   a course it puts back is in the list. Windows never makes a
   `.plantoir-replacing-<FOLDER>`; an older Plantoir on a Mac could have left one.
-- **Owed: the question.** Since the ruling of 2026-12-23 New Course, Import for
-  Reference and Keep a Copy for Reference ask Keep Both, Stop or Replace when
-  their own button is pressed, and "Replace It…" is not built anywhere. The
-  question's words come with the mac's contract of it (#1002, part e).
+- **The question is one dialog at three doors.** New Course, Import for
+  Reference (a sheet of one course) and Keep a Copy for Reference say nothing of
+  a name that is taken until their own button is pressed, then ask Keep Both,
+  Stop or Replace (`replacing.question`) with `FactsQuestionDialog`: Replace,
+  Keep Both, Stop, no default, the focus on Stop, so Enter and Escape are both
+  Stop. What is asked is `ReferenceCourse.NameTaken` and
+  `ReferenceReplacer.QuestionAbout`; the answer is a `ReferenceReplacer.Answer`
+  each door hands to its act.
+- **The dialog that asks steps aside.** WinUI shows one dialog at a time, so the
+  door's own dialog closes, the question is shown, and after Stop, or a Replace
+  that is refused, the same dialog is shown again with every choice kept. The
+  wizard hides itself and `OpenNewCourseWizard` carries the answer back
+  (`TakeTheQuestion`, `GoOnWith`). Rejected: a new dialog filled in again.
+- **A course gone from the disk is not in the way** (`StillOnTheShelf`), so
+  nothing is asked about it. The mac says "Only a course kept for reference can
+  be replaced" there, to a teacher who asked to replace nothing.
+- **A Replace whose course is no longer the one in the way makes nothing**, at
+  all three doors (`notTheCourseInTheWay`). The mac's wizard and import then
+  make an ordinary new course; the contract's `twoAtOnce` says nothing is made.
+- **The import's summary names the group the question named**, a teacher's own
+  name for the group with no school year included. The mac says "Other" there.
 
 ### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 

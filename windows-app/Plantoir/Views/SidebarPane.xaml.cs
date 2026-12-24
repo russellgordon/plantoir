@@ -2857,16 +2857,26 @@ public sealed partial class SidebarPane : UserControl
         if (EffectiveXamlRoot is null) return;
         var wizard = new NewCourseDialog(_window, forReference) { XamlRoot = EffectiveXamlRoot };
         if (autoCreateCode is not null) wizard.AutoCreate(autoCreateCode, autoSections);
-        try
+        while (true)
         {
-            await wizard.ShowAsync();
+            try
+            {
+                await wizard.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"OpenNewCourseWizard exception: {ex.Message}");
+                return;
+            }
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            // The wizard steps aside for Keep Both, Stop or Replace (#1002),
+            // since one dialog shows at a time, and comes back with every
+            // choice kept: to go on with the answer, or after Stop as it was.
+            if (wizard.TakeTheQuestion() is not { } taken) break;
+            wizard.GoOnWith(await AskAboutTheTakenName(taken));
+            await TheSlotIsFree();
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         }
-        catch (Exception ex)
-        {
-            App.LogDiagnostic($"OpenNewCourseWizard exception: {ex.Message}");
-            return;
-        }
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         Workspace.Reload();
         _window.ApplyState();
         if (wizard.CreatedCourseCode is { } code)

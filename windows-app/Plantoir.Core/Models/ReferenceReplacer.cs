@@ -37,6 +37,19 @@ public static class ReferenceReplacer
     /// <summary>What was replaced: the folder, the code a teacher reads, its group and the old course's backup by file name.</summary>
     public sealed record Replaced(string FolderName, string ShownCode, string Group, string BackupFileName);
 
+    /// <summary>The two answers that bring a course in when its name is taken (#1002). The third, Stop, makes nothing, so no act is ever given it.</summary>
+    public abstract record Answer
+    {
+        /// <summary>It arrives beside the one already there, as "ICS3U 2".</summary>
+        public sealed record KeepBoth : Answer;
+
+        /// <summary>It takes the place of the course in that folder.</summary>
+        public sealed record Replace(string FolderName) : Answer;
+    }
+
+    /// <summary>The question a door asks before anything is made, and the folder of the course it is about.</summary>
+    public sealed record NameIsTaken(string FolderName, FactsQuestion Question);
+
     /// <summary>A replace that did not happen: its message is the sentence the teacher reads, <see cref="WordingKey"/> its key in the contract.</summary>
     public sealed class NotReplaced(string wordingKey, string course, string sentence) : Exception(sentence)
     {
@@ -64,13 +77,17 @@ public static class ReferenceReplacer
     public sealed record SweepOutcome(SweepKind Kind, string FolderName, string? BackupFileName = null);
 
     /// <summary>Everything the act asks of the world outside it, each replaceable by a test.</summary>
-    internal sealed class World
+    public sealed class World
     {
+        /// <summary>The app's own: what Obsidian has open is read each time it is asked.</summary>
+        public static World OfThisPc(Func<bool> obsidianIsRunning, Func<string?> registryText) =>
+            new() { ObsidianHoldsIt = path => ReferenceReplacer.ObsidianHoldsIt(path, obsidianIsRunning(), registryText()) };
+
         /// <summary>Whether the course is in use; copies counted only the first time, since the act holds a copy record of its own.</summary>
         internal Func<string, string, bool, bool> IsBusy { get; init; } = CourseIsBusy;
 
         /// <summary>Whether Obsidian holds the course folder.</summary>
-        internal required Func<string, bool> ObsidianHoldsIt { get; init; }
+        public required Func<string, bool> ObsidianHoldsIt { get; init; }
 
         internal Func<Course, string, BackupOccasion, string> BackUp { get; init; } = CourseArchiver.BackUpCourse;
 
@@ -123,6 +140,10 @@ public static class ReferenceReplacer
     public static NotReplaced? Refusal(string folderName, string coursesDirectory, bool obsidianRunning, string? registryText) =>
         Refusal(folderName, coursesDirectory, new World { ObsidianHoldsIt = path => ObsidianHoldsIt(path, obsidianRunning, registryText) }, countingCopies: true);
 
+    /// <summary>The same, asked of <paramref name="world"/>.</summary>
+    public static NotReplaced? Refusal(string folderName, string coursesDirectory, World world) =>
+        Refusal(folderName, coursesDirectory, world, countingCopies: true);
+
     private static NotReplaced? Refusal(string folderName, string coursesDirectory, World world, bool countingCopies, string? knownAs = null)
     {
         if (CourseOnTheShelf(folderName, coursesDirectory) is not { } old) return NotOnTheShelf(knownAs ?? folderName);
@@ -160,6 +181,46 @@ public static class ReferenceReplacer
     public static bool ObsidianHoldsIt(string coursePath, bool obsidianRunning, string? registryText) =>
         ObsidianFigureAddOnsOffer.CourseIsOpen(coursePath, obsidianRunning, registryText)
         || UndoObsidianHold.WouldBeStranded(coursePath, ObsidianFigureAddOnsOffer.VaultsOpen(obsidianRunning, registryText));
+
+    // ---- Functions: the question ---------------------------------------------------
+
+    /// <summary>
+    /// The shelf as a door reads it when its button is pressed: without a
+    /// course the window still lists but that is no longer on disk, or no
+    /// longer kept for reference. It has no name to take, so nothing is asked
+    /// about it and the new course simply arrives.
+    /// </summary>
+    public static List<ReferenceCourse.Shelved> StillOnTheShelf(IEnumerable<ReferenceCourse.Shelved> shelf, string coursesDirectory) =>
+        shelf.Where(one => CourseOnTheShelf(one.FolderName, coursesDirectory) is not null).ToList();
+
+    /// <summary>
+    /// The question about a course whose name one being brought in would take
+    /// (<c>replacing.question</c>). Asked whatever that course is doing: only
+    /// Replace is refused while it is in use (<see cref="Refusal(string, string, World)"/>),
+    /// once it is chosen. Null when that course has gone since the shelf was
+    /// read: it is not in the way, and there is nothing to ask. Counts the course's pages, so run it off the
+    /// window's thread.
+    /// </summary>
+    public static NameIsTaken? QuestionAbout(ReferenceCourse.TakenName taken, string coursesDirectory)
+    {
+        if (CourseOnTheShelf(taken.FolderName, coursesDirectory) is not { } there) return null;
+        int pages = Compare(null, there.DirectoryPath, taken.FolderName, []) is BackupCheck.HoldsTheCourse holds ? holds.Pages : 0;
+        return new NameIsTaken(taken.FolderName, ReferenceReplaceWording.Question(
+            ReferenceCourse.ShownCode(there), GroupLabelOf(there, coursesDirectory), there.SectionNumbers.Count, pages,
+            DayItWasMade(there.DirectoryPath), taken.FolderName, taken.KeepBothAdds));
+    }
+
+    /// <summary>The day a folder was made, long style, or null when it cannot be read: Windows then answers 1601.</summary>
+    private static string? DayItWasMade(string folder)
+    {
+        try
+        {
+            DateTime made = Directory.GetCreationTime(folder);
+            // Shown to the teacher and never read back, so in this PC's own language, as a backup's day is.
+            return made.Year <= 1601 ? null : made.ToString("d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
 
     // ---- Functions: the act --------------------------------------------------------
 
@@ -406,11 +467,12 @@ public static class ReferenceReplacer
     /// the TOP only, and <paramref name="mayBeMissing"/>. Nothing else the
     /// archiver leaves out is: <c>build</c> can be a teacher's own folder.
     /// </summary>
+    /// <param name="zipNames">Null: nothing to compare with, the course only counted.</param>
     /// <param name="inTheZipAs">The folder name the zip's entries begin with: the settle checks an aside folder against a backup made under the course's own name.</param>
-    internal static BackupCheck Compare(IEnumerable<string> zipNames, string courseDirectory, string inTheZipAs, IReadOnlyCollection<string> mayBeMissing)
+    internal static BackupCheck Compare(IEnumerable<string>? zipNames, string courseDirectory, string inTheZipAs, IReadOnlyCollection<string> mayBeMissing)
     {
         var inTheZip = new HashSet<string>(StringComparer.Ordinal);
-        foreach (string name in zipNames) inTheZip.Add(OneForm(name.TrimEnd('/')));
+        foreach (string name in zipNames ?? []) inTheZip.Add(OneForm(name.TrimEnd('/')));
         int files = 0, pages = 0, missing = 0;
         var pending = new Stack<(string Folder, string Relative)>();
         pending.Push((courseDirectory, ""));
@@ -430,7 +492,7 @@ public static class ReferenceReplacer
                     }
                     files++;
                     if (entry.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase)) pages++;
-                    if (!inTheZip.Contains(OneForm(inTheZipAs + "/" + relative))) missing++;
+                    if (zipNames is not null && !inTheZip.Contains(OneForm(inTheZipAs + "/" + relative))) missing++;
                 }
             }
         }

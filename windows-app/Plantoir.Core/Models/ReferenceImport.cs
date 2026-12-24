@@ -297,11 +297,11 @@ public static class ReferenceImport
 
     // ---- Importing ---------------------------------------------------------------
 
-    /// <summary>One ticked course and the year it goes under.</summary>
-    public sealed record Request(FoundCourse Course, int? SchoolYear);
+    /// <summary>One ticked course and the year it goes under. <paramref name="Answer"/> is what the teacher answered when a one-course import found its name taken (#1002), or null when nothing was asked.</summary>
+    public sealed record Request(FoundCourse Course, int? SchoolYear, ReferenceReplacer.Answer? Answer = null);
 
-    /// <summary>What became of one course. Exactly one of the three.</summary>
-    public sealed record Outcome(string Course, ReferenceCopier.Made? Made, string? NotImportedBecause, bool WasStopped);
+    /// <summary>What became of one course. Exactly one of the first three; <paramref name="Replaced"/> besides, when it took another's place.</summary>
+    public sealed record Outcome(string Course, ReferenceCopier.Made? Made, string? NotImportedBecause, bool WasStopped, ReferenceReplacer.Replaced? Replaced = null);
 
     /// <summary>How far a run has got: the course in hand, which of how many, and BYTES.</summary>
     public readonly record struct Progress(string Course, int CourseNumber, int CourseCount, long Copied, long Total);
@@ -318,13 +318,14 @@ public static class ReferenceImport
     /// </summary>
     public static List<Outcome> ImportCourses(IReadOnlyList<Request> requests, string coursesDirectory,
         IEnumerable<string> existingFolderNames, IEnumerable<ReferenceCourse.Shelved> alreadyShelved,
-        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop) =>
-        ImportCourses(requests, coursesDirectory, existingFolderNames, alreadyShelved, sourceFolderName, progress, stop, undo: null);
+        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop, ReferenceReplacer.World? replaceWorld = null) =>
+        ImportCourses(requests, coursesDirectory, existingFolderNames, alreadyShelved, sourceFolderName, progress, stop, undo: null, replaceWorld: replaceWorld);
 
     /// <summary>The same on a given Undo list and door: a test's.</summary>
     internal static List<Outcome> ImportCourses(IReadOnlyList<Request> requests, string coursesDirectory,
         IEnumerable<string> existingFolderNames, IEnumerable<ReferenceCourse.Shelved> alreadyShelved,
-        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null)
+        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null,
+        ReferenceReplacer.World? replaceWorld = null)
     {
         var folderNames = existingFolderNames.ToList();
         var shelf = alreadyShelved.ToList();
@@ -343,11 +344,27 @@ public static class ReferenceImport
 
             if (stop.IsCancellationRequested) break;
             if (request.Course.Problem is { } problem) { outcomes.Add(NotImported(problem)); continue; }
-            if (ReferenceCourse.ShelfTrouble(shown, request.SchoolYear, shelf) is { } trouble) { outcomes.Add(NotImported(trouble)); continue; }
+            // The shelf rule, and the teacher's answer, which is what lets a
+            // course in past it (#1002): Keep Both, with a number of its own,
+            // or a replace, and only of the course the question was about.
+            int? copyNumber = null;
+            string? replacing = (request.Answer as ReferenceReplacer.Answer.Replace)?.FolderName;
+            if (request.Answer is ReferenceReplacer.Answer.KeepBoth)
+                copyNumber = ReferenceCourse.CopyNumberForAnArrival(shown, request.SchoolYear, shelf);
+            else if (replacing is not null)
+            {
+                if (ReferenceCourse.CourseInTheWay(shown, ReferenceShelf.Place.ForYear(request.SchoolYear), shelf)?.FolderName != replacing)
+                {
+                    outcomes.Add(NotImported(ReferenceReplaceWording.NotTheCourseInTheWay(replacing)));
+                    continue;
+                }
+            }
+            else if (ReferenceCourse.ShelfTrouble(shown, request.SchoolYear, shelf) is { } trouble) { outcomes.Add(NotImported(trouble)); continue; }
 
-            string folderName = ReferenceCourse.ProposedFolderName(shown, request.SchoolYear, folderNames);
+            // A replacement takes the replaced course's folder name.
+            string folderName = replacing ?? ReferenceCourse.ProposedFolderName(shown, request.SchoolYear, folderNames);
             string destination = Path.Combine(coursesDirectory, folderName);
-            if (Directory.Exists(destination) || File.Exists(destination))
+            if (replacing is null && (Directory.Exists(destination) || File.Exists(destination)))
             {
                 outcomes.Add(NotImported(ReferenceCourse.FolderAlreadyThere(folderName)));
                 continue;
@@ -360,11 +377,11 @@ public static class ReferenceImport
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 // The byte count ImportOne returns is not written: no line names a size (785b-7).
-                var (made, _) = ImportOne(request, folderName, staging, coursesDirectory, index + 1, requests.Count, progress, stop, undo, door);
+                var (made, _, replaced) = ImportOne(request, folderName, copyNumber, staging, coursesDirectory, sourceFolderName, index + 1, requests.Count, progress, stop, undo, door, replaceWorld);
                 ActivityTrail.Note(ActivityTrail.Event.CourseImportedForReference,
                     TrailLine(made, sourceFolderName, request.Course.AddOns)
                     + $" ({clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)");
-                outcomes.Add(new Outcome(shown, made, null, false));
+                outcomes.Add(new Outcome(shown, made, null, false, replaced));
                 folderNames.Add(folderName);
                 shelf.Add(new ReferenceCourse.Shelved(made.ShownCode, made.SchoolYear, made.FolderName));
             }
@@ -379,7 +396,7 @@ public static class ReferenceImport
             catch (Exception failure)
             {
                 ReferenceStaging.Remove(staging);
-                outcomes.Add(NotImported(failure is ReferenceCopier.NotMade ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message)));
+                outcomes.Add(NotImported(failure is ReferenceCopier.NotMade or ReferenceReplacer.NotReplaced ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message)));
             }
             finally
             {
@@ -394,10 +411,13 @@ public static class ReferenceImport
     /// source) → CLEAR any lock or read-only bit → remove copied leases →
     /// release the site markers aside → write the settings → lock LAST →
     /// reading view → one Undo step: the shelf's record, then the folder
-    /// taken in at its place by one rename within <c>courses/</c>.
+    /// taken in at its place by one rename within <c>courses/</c>. One the
+    /// teacher chose Replace for goes in by <see cref="ReferenceReplacer.Replace"/>,
+    /// one step too, asked of <paramref name="replaceWorld"/>.
     /// </summary>
-    private static (ReferenceCopier.Made Made, long Bytes) ImportOne(Request request, string folderName, string staging, string coursesDirectory,
-        int courseNumber, int courseCount, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door)
+    private static (ReferenceCopier.Made Made, long Bytes, ReferenceReplacer.Replaced? Replaced) ImportOne(Request request, string folderName, int? copyNumber,
+        string staging, string coursesDirectory, string sourceFolderName, int courseNumber, int courseCount, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door,
+        ReferenceReplacer.World? replaceWorld)
     {
         string shown = CourseCodeValidator.Normalize(request.Course.CourseCode);
         var survey = ReferenceTreeCopier.Walk(request.Course.DirectoryPath, LeftBehindNames, ObsidianAddOns.LeftBehindFromTheCourse);
@@ -408,11 +428,18 @@ public static class ReferenceImport
         ReferenceTreeCopier.Copy(survey, request.Course.DirectoryPath, staging, bytes, stop);
         stop.ThrowIfCancellationRequested();
         ReferenceCopier.FinishTheCopy(staging);
-        var staged = ReferenceCopier.MakeIntoAReferenceCourse(staging, request.SchoolYear);
+        var staged = ReferenceCopier.MakeIntoAReferenceCourse(staging, request.SchoolYear, copyNumber);
+        if (request.Answer is ReferenceReplacer.Answer.Replace)
+        {
+            stop.ThrowIfCancellationRequested();   // nothing of the old course is touched before here
+            var replaced = ReferenceReplacer.Replace(new ReferenceReplacer.Asked(folderName, $"a course imported from {sourceFolderName}"), staging, coursesDirectory,
+                replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"));
+            return (staged with { FolderName = folderName }, survey.Bytes, replaced);
+        }
         // Filed by its school year, in the same step as the course (#827).
         ReferenceShelfStore.LandAsOneStep(staging, folderName, madeGroupId: null, coursesDirectory,
             new UndoStepMaker("sheet", "importForReference"), undo, door);
-        return (staged with { FolderName = folderName }, survey.Bytes);
+        return (staged with { FolderName = folderName }, survey.Bytes, null);
     }
 
     /// <summary>A synchronous IProgress — the caller's own marshals to the window.</summary>

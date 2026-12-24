@@ -9,9 +9,9 @@ namespace Plantoir.Tests;
 
 /// <summary>
 /// #826: what replaces a course on the Reference Courses shelf, against
-/// <c>shared-rules.json</c> → <c>referenceCourses.replacing</c>. The doors
-/// that ask Keep Both, Stop or Replace are not here yet
-/// (<see cref="NamedGapLedger"/>); everything after the answer is.
+/// <c>shared-rules.json</c> → <c>referenceCourses.replacing</c>. The question
+/// (Keep Both, Stop or Replace) and the three doors that ask it are
+/// <see cref="ReferenceNameTakenTests"/>'.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class ReferenceReplacerTests : IDisposable
@@ -25,7 +25,7 @@ public sealed class ReferenceReplacerTests : IDisposable
     private int _folders;
     private string _folder = "";
 
-    /// <summary>The wording the act itself says; every other key is a door's.</summary>
+    /// <summary>Every sentence of the question, of the act and of the three doors.</summary>
     private static readonly Dictionary<string, string> Said = new(StringComparer.Ordinal)
     {
         ["replaceWhileBusy"] = ReferenceReplaceWording.ReplaceWhileBusy("{course}"),
@@ -34,6 +34,20 @@ public sealed class ReferenceReplacerTests : IDisposable
         ["couldNotBackUp"] = ReferenceReplaceWording.CouldNotBackUp("{course}"),
         ["backupIsIncomplete"] = ReferenceReplaceWording.BackupIsIncomplete("{course}", "{folder}"),
         ["couldNotReplace"] = ReferenceReplaceWording.CouldNotReplace("{course}"),
+        ["title"] = ReferenceReplaceWording.Title("{course}", "{group}"),
+        ["message"] = ReferenceReplaceWording.Message,
+        ["alreadyThereLabel"] = ReferenceReplaceWording.AlreadyThereLabel,
+        ["alreadyThereValue"] = ReferenceReplaceWording.AlreadyThereValue("{sections}", "{pages}"),
+        ["keptOnLabel"] = ReferenceReplaceWording.KeptOnLabel,
+        ["backedUpLabel"] = ReferenceReplaceWording.BackedUpLabel,
+        ["backedUpValue"] = ReferenceReplaceWording.BackedUpValue("{folder}"),
+        ["keepBothAddsLabel"] = ReferenceReplaceWording.KeepBothAddsLabel,
+        ["keepBothButton"] = ReferenceReplaceWording.KeepBothButton,
+        ["stopButton"] = ReferenceReplaceWording.StopButton,
+        ["confirmButton"] = ReferenceReplaceWording.ConfirmButton,
+        ["notTheCourseInTheWay"] = ReferenceReplaceWording.NotTheCourseInTheWay("{folder}"),
+        ["alreadyBeingReplaced"] = ReferenceReplaceWording.AlreadyBeingReplaced("{folder}"),
+        ["replacedNote"] = ReferenceReplaceWording.ReplacedNote("{course}", "{group}", "{folder}"),
         ["couldNotPutBackYet"] = ReferenceReplaceWording.CouldNotPutBackYet("{course}"),
     };
 
@@ -122,9 +136,11 @@ public sealed class ReferenceReplacerTests : IDisposable
     // ---- Functions: the words ------------------------------------------------------
 
     [Fact]
-    public void EverySentenceTheActSaysIsTheContracts()
+    public void EverySentenceIsTheContracts()
     {
         JsonObject wording = Replacing["wording"]!.AsObject();
+        Assert.Equal(wording.Select(pair => pair.Key).Where(key => key is not ("rule" or "machineryCheck")).Order(StringComparer.Ordinal),
+            Said.Keys.Order(StringComparer.Ordinal));
         foreach ((string key, string sentence) in Said)
             Assert.True(wording[key]!.ToString() == sentence, $"{key}: {sentence}");
     }

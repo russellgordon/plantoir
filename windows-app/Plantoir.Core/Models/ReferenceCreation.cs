@@ -50,6 +50,12 @@ public static class ReferenceCreation
 
         /// <summary>The group the Group picker chose, still there when the course was begun (#827); null: its school year.</summary>
         public ReferenceShelf.MadeGroup? MadeGroup { get; init; }
+
+        /// <summary>Whether it takes the place of the course already in <c>FolderName</c> (Replace, #826), rather than arriving in a folder of its own.</summary>
+        public bool TakesAnothersPlace { get; init; }
+
+        /// <summary>The number it is given when it is kept beside another of its code (Keep Both, #1002), or null.</summary>
+        public int? CopyNumber { get; init; }
     }
 
     /// <summary>A course that was not made, with the sentence the teacher reads.</summary>
@@ -99,21 +105,16 @@ public static class ReferenceCreation
     /// (<c>creating.codeCheck</c>): for an ordinary course the code rule
     /// against every course folder here; for one kept for reference the code
     /// rule with NO existing codes, because a live course of that code is the
-    /// point, and then the shelf rule for the chosen year.
+    /// point, and nothing of one of that code already on the shelf: the wizard
+    /// asks Keep Both, Stop or Replace once its button is pressed (Russell,
+    /// 2026-12-23, ruling 82).
     /// </summary>
-    public static string? CourseCodeProblem(string typed, IEnumerable<string> existingFolderNames,
-        bool keepsForReference, int? schoolYear, IEnumerable<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup = null)
-    {
-        if (!keepsForReference) return CourseCodeValidator.Problem(typed, existingFolderNames);
-        return CourseCodeValidator.Problem(typed, Array.Empty<string>())
-            ?? ShelfTrouble(typed, schoolYear, shelved, madeGroup);
-    }
+    public static string? CourseCodeProblem(string typed, IEnumerable<string> existingFolderNames, bool keepsForReference) =>
+        CourseCodeValidator.Problem(typed, keepsForReference ? Array.Empty<string>() : existingFolderNames);
 
-    /// <summary>The shelf rule for the group the Group picker chose (#827), or for the school year when it chose none.</summary>
-    private static string? ShelfTrouble(string code, int? schoolYear, IEnumerable<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup) =>
-        madeGroup is null
-            ? ReferenceCourse.ShelfTrouble(code, schoolYear, shelved)
-            : ReferenceCourse.ShelfTrouble(code, new ReferenceShelf.Place.Made(madeGroup.Id), madeGroup.Name, shelved);
+    /// <summary>Where the course would go: the group the Group picker chose (#827), or its school year's when it chose none.</summary>
+    public static ReferenceShelf.Place PlaceFor(int? schoolYear, ReferenceShelf.MadeGroup? madeGroup) =>
+        madeGroup is null ? ReferenceShelf.Place.ForYear(schoolYear) : new ReferenceShelf.Place.Made(madeGroup.Id);
 
     /// <summary>Whether a course folder here has this code: the refusal the offer sits under.</summary>
     public static bool IsTakenByACourseHere(string typed, IEnumerable<string> existingFolderNames)
@@ -144,10 +145,13 @@ public static class ReferenceCreation
     /// <summary>
     /// Claims the hidden folder and writes the settings into it. Throws
     /// <see cref="NotMade"/>, having written its failure line and left nothing
-    /// behind.
+    /// behind. <paramref name="answer"/> is what the teacher answered when its
+    /// name was taken: what lets it past the shelf rule, or null when nothing
+    /// was asked, and then a clash is refused.
     /// </summary>
     public static Prepared Prepare(JObject configuration, int? schoolYear, string coursesDirectory,
-        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null)
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null,
+        ReferenceReplacer.Answer? answer = null)
     {
         string code = CourseCodeValidator.Normalize(configuration["course_code"]?.ToString() ?? "");
         if (code.Length == 0) throw new NotMade(Wording["noCode"]);
@@ -158,8 +162,16 @@ public static class ReferenceCreation
         ReferenceShelf.MadeGroup? madeGroup = madeGroupId is null
             ? null : ReferenceShelfStore.Read(coursesDirectory).Arrangement.GroupWithId(madeGroupId);
 
-        // The shelf rule again, at the act, so the caption and the act agree.
-        if (ShelfTrouble(code, schoolYear, shelved, madeGroup) is { } trouble)
+        ReferenceShelf.Place place = PlaceFor(schoolYear, madeGroup);
+        if (answer is ReferenceReplacer.Answer.Replace replace)
+            return PrepareToReplace(replace.FolderName, configuration, code, schoolYear, coursesDirectory, shelved, madeGroup);
+
+        // The shelf rule again, at the act: Keep Both is the answer that lets
+        // the course in past it, with a number of its own.
+        int? copyNumber = null;
+        if (answer is ReferenceReplacer.Answer.KeepBoth)
+            copyNumber = ReferenceCourse.CopyNumberForAnArrival(code, place, shelved);
+        else if (ReferenceCourse.ShelfTrouble(code, place, madeGroup?.Name ?? "", shelved) is { } trouble)
             throw Refused(code, null, trouble);
 
         string folderName = ReferenceCourse.ProposedFolderName(code, schoolYear, existingFolderNames);
@@ -173,18 +185,40 @@ public static class ReferenceCreation
         if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
             throw Refused(code, folderName, Say("couldNotBeMade", code));
 
-        var prepared = new Prepared(claimedName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup };
+        return WithItsSettings(new Prepared(claimedName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup, CopyNumber = copyNumber }, configuration);
+    }
+
+    /// <summary>
+    /// The same for a course that takes another's place (#826): claimed under
+    /// THAT course's staging name or not at all, and only while it is still
+    /// the course in the way (<c>replacing.twoAtOnce</c>).
+    /// </summary>
+    private static Prepared PrepareToReplace(string folderName, JObject configuration, string code, int? schoolYear, string coursesDirectory,
+        IReadOnlyCollection<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup)
+    {
+        if (ReferenceCourse.CourseInTheWay(code, PlaceFor(schoolYear, madeGroup), shelved)?.FolderName != folderName)
+            throw Refused(code, folderName, ReferenceReplaceWording.NotTheCourseInTheWay(folderName));
+        var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, ReferenceReplaceWording.AlreadyBeingReplaced(folderName));
+        if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw Refused(code, folderName, claim.Reason ?? "");
+        if (claim.Outcome != ReferenceStaging.Outcome.Claimed) throw Refused(code, folderName, Say("couldNotBeMade", code));
+        return WithItsSettings(new Prepared(folderName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup, TakesAnothersPlace = true }, configuration);
+    }
+
+    /// <summary>The settings written into the claimed folder; when they cannot be, the claim is given back and the course refused.</summary>
+    private static Prepared WithItsSettings(Prepared prepared, JObject configuration)
+    {
+        string code = prepared.ShownCode;
         try
         {
             var withTheCode = (JObject)configuration.DeepClone();
             withTheCode["course_code"] = code;
-            SettingsFor(withTheCode, schoolYear).Write(Path.Combine(prepared.Staging, "course_config.json"));
+            SettingsFor(withTheCode, prepared.SchoolYear).Write(Path.Combine(prepared.Staging, "course_config.json"));
             return prepared;
         }
         catch (Exception)
         {
             TakeAway(prepared);
-            throw Refused(code, claimedName, Say("couldNotBeMade", code));
+            throw Refused(code, prepared.FolderName, Say("couldNotBeMade", code));
         }
     }
 
@@ -194,9 +228,13 @@ public static class ReferenceCreation
     /// is thousands of access rules. <paramref name="stopWasAsked"/> is asked
     /// again just before the course is put in place, so a Cancel pressed while
     /// it was being locked still adds nothing (<c>creating.rule</c> 7).
+    /// A course that takes another's place is put there by
+    /// <see cref="ReferenceReplacer.Replace"/>, asked of
+    /// <paramref name="replaceWorld"/>, which carries its own Undo list.
     /// </summary>
     internal static ReferenceCopier.Made Finish(Prepared prepared, bool setupSucceeded, bool wasStopped, string transcript,
-        UndoForThisProcess? undo = null, UndoDoor? door = null, Func<bool>? stopWasAsked = null)
+        UndoForThisProcess? undo = null, UndoDoor? door = null, Func<bool>? stopWasAsked = null,
+        ReferenceReplacer.World? replaceWorld = null)
     {
         try
         {
@@ -211,9 +249,9 @@ public static class ReferenceCreation
             bool stoppedBeforeItLanded = false;
             try
             {
-                var staged = ReferenceCopier.MakeIntoAReferenceCourse(prepared.Staging, prepared.SchoolYear);
+                var staged = ReferenceCopier.MakeIntoAReferenceCourse(prepared.Staging, prepared.SchoolYear, prepared.CopyNumber);
                 stoppedBeforeItLanded = stopWasAsked?.Invoke() == true;
-                if (!stoppedBeforeItLanded)
+                if (!stoppedBeforeItLanded && !prepared.TakesAnothersPlace)
                 {
                     // With its place on the shelf, in the one step (#827).
                     ReferenceShelfStore.LandAsOneStep(prepared.Staging, prepared.FolderName, prepared.MadeGroup?.Id, prepared.CoursesDirectory,
@@ -226,6 +264,20 @@ public static class ReferenceCreation
                 throw Refused(prepared.ShownCode, prepared.FolderName, Say("couldNotBeMade", prepared.ShownCode));
             }
             if (stoppedBeforeItLanded) throw Refused(prepared.ShownCode, prepared.FolderName, Wording["stopped"]);
+            if (prepared.TakesAnothersPlace)
+            {
+                try
+                {
+                    ReferenceReplacer.Replace(new ReferenceReplacer.Asked(prepared.FolderName, ReplacementSource, MadeBy: "wizard"),
+                        prepared.Staging, prepared.CoursesDirectory,
+                        replaceWorld ?? throw new InvalidOperationException("a replace needs to know what Obsidian has open"));
+                }
+                catch (ReferenceReplacer.NotReplaced not)
+                {
+                    // Its own line is written; this one says no course was made, in the same sentence.
+                    throw Refused(prepared.ShownCode, prepared.FolderName, not.Message);
+                }
+            }
             ActivityTrail.Note(ActivityTrail.Event.CourseCreatedForReference, TrailLine(made, prepared.MadeGroup?.Name));
             return made;
         }
@@ -242,6 +294,9 @@ public static class ReferenceCreation
         ReferenceStaging.Remove(prepared.Staging);
         ReferenceStaging.GiveBack(prepared.CoursesDirectory, prepared.FolderName);
     }
+
+    /// <summary>Where a course made from the wizard came from, as the replace's trail line says it (the mac's <c>replacementSource</c>).</summary>
+    internal const string ReplacementSource = "a new course made from the ready-made pages";
 
     /// <summary>What setup prints once the ready-made pages are in (<c>setup_course.py</c>'s own line).</summary>
     public const string PagesInstalledMarker = "Example content installed";

@@ -199,9 +199,6 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
-    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.replacing.wording</c>, by key: a sentence only a door that replaces says, which Windows does not have yet (<c>ContractTests.SharedRules_AlreadyBeingReplaced_IsHeldForReplace</c>).</summary>
-    internal const string ReplaceWording = "shared-rules.json → referenceCourses.replacing.wording";
-
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
@@ -595,7 +592,6 @@ internal static class NamedGapLedger
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
-    private const string Reason826 = "what replaces a course on the shelf is here (ReferenceReplacer.cs); the three doors that ask Keep Both, Stop or Replace (ruling of 2026-12-23, 06:25) are #826's last piece and wait for the mac's contract of that question (#1002 e)";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -689,14 +685,6 @@ internal static class NamedGapLedger
         // launcherCases rows, its two "already being built" sentences and
         // their rows, and #854's two "later" sentences, their rows and the
         // "later" trail line all landed with 828a (2026-11-13).
-
-        // ---- step 0: the reference shelf (#823, #827)
-        Owed(ShelfArrivalDoors, 826, V200, Reason826,
-             "the New Course wizard replacing a course", "Import Courses for Reference... replacing a course",
-             "Keep a Copy for Reference... replacing a course"),
-        // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
-        // sentence; only a door says it, and Windows has none yet.
-        Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
 
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,

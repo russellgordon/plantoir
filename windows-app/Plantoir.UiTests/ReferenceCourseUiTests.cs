@@ -12,8 +12,8 @@ namespace Plantoir.UiTests;
 /// A course kept for reference, through the real window (#241): what is
 /// WITHHELD is absent (not disabled), the summary replaces the settings form,
 /// the calm note comes before Obsidian, the pages are LOCKED on disk, Keep a
-/// Copy for Reference… makes one and refuses a second for the same year in the
-/// contract's words, and a reference course is never a place Copy a Page puts
+/// Copy for Reference… makes one (a second for the same year is
+/// <see cref="ReferenceNameTakenUiTests"/>'), and a reference course is never a place Copy a Page puts
 /// anything. The marked course is made by writing its settings; the app locks
 /// it when it reads the folder, as it does every reference course.
 /// </summary>
@@ -98,7 +98,7 @@ public class ReferenceCourseUiTests
     }
 
     [UiFact]
-    public void KeepACopyMakesALockedReferenceCourseAndRefusesASecondForTheSameYear()
+    public void KeepACopyMakesALockedReferenceCourse()
     {
         using var app = new DrivenApp(WriteCourses);
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -122,16 +122,6 @@ public class ReferenceCourseUiTests
                     "the copy's pages are not locked");
         Assert.False(EndToEnd.WritingIsRefused(Path.Combine(app.WorkspacePath, "courses", "ICS3U", "Concepts", "Recursion.md")),
                      "keeping a copy locked the course being taught");
-
-        // A second copy for the same school year: the sentence beside the field, and no button to press.
-        app.PressRowMenuItem("sidebar-ICS3U", EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString());
-        string refusal = EndToEnd.Say(EndToEnd.ReferenceWording["codeAlreadyInThatYear"]!,
-                                      ("code", "ICS3U"), ("year", SchoolYear.Label(SchoolYear.StartingYear(today))));
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(refusal),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(300)).Result,
-                    $"the second Keep a Copy never said \"{refusal}\"");
-        Assert.False(app.Find("PrimaryButton", "Keep a Copy").IsEnabled, "a second copy for the same year could be made");
-        app.Find("CloseButton", "Cancel").AsButton().Invoke();
     }
 
     [UiFact]

@@ -44,13 +44,14 @@ public static class ReferenceCopier
     /// Throws <see cref="NotMade"/> with the sentence for the teacher; whatever
     /// was half-made is unlocked and removed first. Run it OFF the UI thread.
     /// </summary>
+    /// <param name="copyNumber">The number a copy kept beside another of its code is given, when the teacher chose Keep Both (#1002); null otherwise.</param>
     public static Made KeepACopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default) =>
-        KeepACopy(course, folderName, schoolYear, coursesDirectory, progress, stop, undo: null);
+        IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default, int? copyNumber = null) =>
+        KeepACopy(course, folderName, schoolYear, coursesDirectory, progress, stop, undo: null, copyNumber: copyNumber);
 
     /// <summary>The same on a given Undo list and door: a test's.</summary>
     internal static Made KeepACopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null)
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null, int? copyNumber = null)
     {
         string shownFrom = ReferenceCourse.ShownCode(course);
         // The folder this copy claimed, "ICS3U-2025 2" when another window
@@ -58,14 +59,64 @@ public static class ReferenceCopier
         string claimedName = folderName;
         try
         {
-            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName, undo, door);
+            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName, undo, door, copyNumber);
         }
         catch (Exception problem)
         {
-            string sentence = problem is NotMade ? problem.Message : ReferenceCourse.CopyCouldNotBeMade(problem.Message);
-            ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeKeptForReference,
-                FailureTrailLine(shownFrom, claimedName, sentence));
-            throw problem is NotMade ? problem : new NotMade(sentence);
+            throw GivenUp(problem, shownFrom, claimedName);
+        }
+    }
+
+    /// <summary>The one failure line of both ways to keep a copy, and what they then throw.</summary>
+    private static Exception GivenUp(Exception problem, string shownFrom, string folderName)
+    {
+        string sentence = problem is NotMade or ReferenceReplacer.NotReplaced ? problem.Message : ReferenceCourse.CopyCouldNotBeMade(problem.Message);
+        ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeKeptForReference, FailureTrailLine(shownFrom, folderName, sentence));
+        return problem is NotMade ? problem : new NotMade(sentence);
+    }
+
+    /// <summary>
+    /// Keeps a copy in the place of the course in <paramref name="replacing"/>,
+    /// once the teacher chose Replace (#826, #1002): made first under that
+    /// course's staging name, then put in its place by
+    /// <see cref="ReferenceReplacer.Replace"/>, as one Undo step. The shelf
+    /// rule is asked again: the course in the way must still be the one the
+    /// question was about, or nothing is made. Throws <see cref="NotMade"/>.
+    /// Run it OFF the UI thread.
+    /// </summary>
+    public static Made KeepACopyReplacing(Course course, string replacing, int? schoolYear, string coursesDirectory,
+        IReadOnlyCollection<ReferenceCourse.Shelved> shelved, ReferenceReplacer.World world,
+        IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default)
+    {
+        string shownFrom = ReferenceCourse.ShownCode(course);
+        try
+        {
+            if (ReferenceCourse.CourseInTheWay(shownFrom, ReferenceShelf.Place.ForYear(schoolYear), shelved)?.FolderName != replacing)
+                throw new NotMade(ReferenceReplaceWording.NotTheCourseInTheWay(replacing));
+            var claim = ReferenceStaging.TryClaim(coursesDirectory, replacing, ReferenceReplaceWording.AlreadyBeingReplaced(replacing));
+            if (claim.Outcome == ReferenceStaging.Outcome.Refused) throw new NotMade(claim.Reason ?? "");
+            if (claim.Outcome != ReferenceStaging.Outcome.Claimed) throw new NotMade(ReferenceCourse.CopyCouldNotBeMade(claim.Reason ?? ""));
+            string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(replacing));
+            try
+            {
+                var (staged, addOns) = StageTheCopy(course, staging, schoolYear, copyNumber: null, progress, stop);
+                ReferenceReplacer.Replace(new ReferenceReplacer.Asked(replacing, $"a copy of {shownFrom}"), staging, coursesDirectory, world);
+                var made = staged with { FolderName = replacing };
+                ActivityTrail.Note(ActivityTrail.Event.CourseKeptForReference, TrailLine(made, shownFrom, addOns));
+                return made;
+            }
+            finally
+            {
+                ReferenceStaging.GiveBack(coursesDirectory, replacing);
+            }
+        }
+        catch (UndoStepStoppedByATestException)
+        {
+            throw;   // a test stood in for a process that died here
+        }
+        catch (Exception problem)
+        {
+            throw GivenUp(problem, shownFrom, replacing);
         }
     }
 
@@ -75,7 +126,7 @@ public static class ReferenceCopier
 
     private static Made MakeTheCopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
         IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, ref string claimedName,
-        UndoForThisProcess? undo, UndoDoor? door)
+        UndoForThisProcess? undo, UndoDoor? door, int? copyNumber)
     {
         string destination = Path.Combine(coursesDirectory, folderName);
         if (Directory.Exists(destination) || File.Exists(destination))
@@ -91,15 +142,9 @@ public static class ReferenceCopier
         string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
         try
         {
-            var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
+            var (staged, addOns) = StageTheCopy(course, staging, schoolYear, copyNumber, progress, stop);
             try
             {
-                var survey = ReferenceTreeCopier.Walk(course.DirectoryPath, LeftBehindNames, ObsidianAddOns.LeftBehindFromTheCourse);
-                if (survey.UnreadableFolders.Count > 0)
-                    throw new NotMade(ReferenceImport.CouldNotReadFolder(survey.UnreadableFolders[0]));
-                ReferenceTreeCopier.Copy(survey, course.DirectoryPath, staging, progress, stop);
-                FinishTheCopy(staging);
-                var staged = MakeIntoAReferenceCourse(staging, schoolYear);
                 // Filed by its school year, in the same step as the course (#827).
                 ReferenceShelfStore.LandAsOneStep(staging, folderName, madeGroupId: null, coursesDirectory,
                     new UndoStepMaker("sheet", "keepACopyForReference"), undo, door);
@@ -116,6 +161,27 @@ public static class ReferenceCopier
         finally
         {
             ReferenceStaging.GiveBack(coursesDirectory, folderName);
+        }
+    }
+
+    /// <summary>The copy made in its claimed staging folder, marked and locked there; the folder is removed when it cannot be.</summary>
+    private static (Made Staged, ObsidianAddOns.Found AddOns) StageTheCopy(Course course, string staging, int? schoolYear, int? copyNumber,
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop)
+    {
+        var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
+        try
+        {
+            var survey = ReferenceTreeCopier.Walk(course.DirectoryPath, LeftBehindNames, ObsidianAddOns.LeftBehindFromTheCourse);
+            if (survey.UnreadableFolders.Count > 0)
+                throw new NotMade(ReferenceImport.CouldNotReadFolder(survey.UnreadableFolders[0]));
+            ReferenceTreeCopier.Copy(survey, course.DirectoryPath, staging, progress, stop);
+            FinishTheCopy(staging);
+            return (MakeIntoAReferenceCourse(staging, schoolYear, copyNumber), addOns);
+        }
+        catch
+        {
+            ReferenceStaging.Remove(staging);   // only the claimer removes, and this is the claimer
+            throw;
         }
     }
 
