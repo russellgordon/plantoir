@@ -423,52 +423,26 @@ struct SidebarView: View {
         } message: { offer in
             Text(offer.message)
         }
-        .alert(
-            OneSectionRestoreWording.title(course: workspace.backupRestoreRequest?.courseCode ?? ""),
-            isPresented: backupRestoreRequestIsPresented,
-            presenting: workspace.backupRestoreRequest
-        ) { item in
-            // A backup made for ONE section offers that section first
-            // (#897 C, Russell's ruling: "Restore Section N" is the
-            // default), and the whole course beside it.
-            if let sectionNumber = workspace.backupRestoreOfferedSection {
-                Button(OneSectionRestoreWording.restoreSectionButton(section: sectionNumber)) {
-                    workspace.startRestoring(item, section: sectionNumber)
+        // A backup made for ONE section offers that section and the whole
+        // course (#897 C); no button is the default (R43-83).
+        .factsQuestionSheet(item: backupRestoreQuestionShown) { (asked: BackupRestoreQuestion) in
+            FactsQuestionSheet(
+                question: asked.question,
+                identifier: "restoreBackup",
+                // The restore starts BEFORE the request is cleared, so the
+                // backup is never out of use between the two (#1063).
+                otherGoAhead: {
+                    workspace.startRestoring(asked.item, section: nil)
+                    workspace.backupRestoreRequest = nil
+                },
+                goAhead: {
+                    workspace.startRestoring(asked.item, section: asked.section)
+                    workspace.backupRestoreRequest = nil
+                },
+                cancel: {
+                    workspace.backupRestoreRequest = nil
                 }
-                .keyboardShortcut(.defaultAction)
-                Button(OneSectionRestoreWording.restoreWholeCourseButton) {
-                    workspace.startRestoring(item, section: nil)
-                }
-                Button("Cancel", role: .cancel) {
-                }
-                .keyboardShortcut(.cancelAction)
-            } else {
-                Button("Restore") {
-                    workspace.startRestoring(item, section: nil)
-                }
-                Button("Cancel", role: .cancel) {
-                }
-                .keyboardShortcut(.cancelAction)
-            }
-        } message: { item in
-            if let sectionNumber = workspace.backupRestoreOfferedSection {
-                Text(OneSectionRestoreWording.message(
-                    section: sectionNumber, madeBy: item.maker.description(noun: workspace.classNoun(ofCourse: item.courseCode)),
-                    when: item.whenDescription
-                ))
-            } else {
-                Text("""
-                \(item.courseCode) goes back to how it was when this backup was made:
-
-                \(item.whenDescription)
-
-                Anything added since then isn’t in the backup.
-
-                \(workspace.wholeCourseRestoreConfirmation(for: item))
-
-                This backup is kept.
-                """)
-            }
+            )
         }
         // Delete Backup asks nothing: the backup goes to the Trash as one
         // Undo step (#899 U5b). Only a drive with no Trash asks, in the
@@ -907,11 +881,13 @@ struct SidebarView: View {
         )
     }
 
-    var backupRestoreRequestIsPresented: Binding<Bool> {
+    /// The question about the backup waiting to be restored; closing it
+    /// clears the request.
+    var backupRestoreQuestionShown: Binding<BackupRestoreQuestion?> {
         return Binding(
-            get: { workspace.backupRestoreRequest != nil },
-            set: { isPresented in
-                if !isPresented {
+            get: { workspace.backupRestoreQuestion },
+            set: { (shown: BackupRestoreQuestion?) in
+                if shown == nil {
                     workspace.backupRestoreRequest = nil
                 }
             }

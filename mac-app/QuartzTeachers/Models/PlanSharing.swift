@@ -88,11 +88,11 @@ nonisolated enum PlanSharing {
     }
 
     /// One school year's marker, as `share_plan.py` wrote it.
-    struct Marker: Equatable {
+    struct Marker: Equatable, Identifiable {
 
         // MARK: - Stored properties
 
-        /// The year the school year began in.
+        /// The year the school year began in; a course has one marker a year.
         var year: Int
         var address: String
         /// sending, shared or stopping; empty in a marker written before
@@ -122,6 +122,10 @@ nonisolated enum PlanSharing {
         var stillOpen: [String] = []
 
         // MARK: - Computed properties
+
+        var id: Int {
+            return year
+        }
 
         /// The school year as a teacher writes it: 2026-27.
         var yearLabel: String {
@@ -589,9 +593,23 @@ nonisolated enum PlanSharing {
         }
     }
 
-    /// The Stop Sharing alert's message for one year's address.
-    static func stopMessage(address: String) -> String {
-        return PlanSharingWording.stopMessage.replacingOccurrences(of: "{address}", with: address)
+    /// Stop Sharing's question about one school year's plans (#1002, R43-86):
+    /// its facts are the contract's `stopSharing.questionRows`. An address
+    /// that is not known is no row.
+    static func stopQuestion(year: Int, address: String) -> FactsQuestion {
+        var rows: [FactsQuestionRow] = []
+        if !address.isEmpty {
+            rows.append(FactsQuestionRow(label: "Address", value: address))
+        }
+        rows.append(FactsQuestionRow(label: "Stops working", value: "Within a minute"))
+        rows.append(FactsQuestionRow(label: "Your plans", value: "Stay on this Mac"))
+        return FactsQuestion(
+            title: PlanSharingWording.stopTitle.replacingOccurrences(of: "{year}", with: yearLabel(year)),
+            message: PlanSharingWording.stopMessage,
+            rows: rows,
+            action: PlanSharingWording.stopSharing,
+            cancel: "Cancel"
+        )
     }
 
     /// The moment as both apps spell it in a kept file's name, as
@@ -812,7 +830,7 @@ nonisolated enum PlanSharingWording {
     static let floodClosed: String = "If someone floods this address with requests, Cloudflare closes the plans until midnight UTC rather than opening them."
     static let floodOpen: String = "Cloudflare did not accept the setting that keeps the plans closed if this address is flooded with requests. If that happened, anyone with the address could open the plans until midnight UTC. The address ends in random letters, so it is hard to guess."
     static let stopTitle: String = "Stop sharing the {year} unit plans?"
-    static let stopMessage: String = "The address {address} stops working within a minute, and anyone you gave it to can no longer open the plans. Your plans stay on this Mac."
+    static let stopMessage: String = "Anyone you gave the address to can no longer open the plans."
     static let stopFailed: String = "Plantoir could not stop sharing these plans, so the address still works. Try Stop Sharing again in a few minutes."
     static let notSharedHere: String = "This page is not shared at this address."
     static let earlierYear: String = "{year}: {address}"

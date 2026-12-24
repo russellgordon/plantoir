@@ -367,4 +367,17 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
         }
         return found
     }
+
+    /// The sidebar's question restores only through `startRestoring`, which
+    /// holds the backup from the press, and before the request is cleared
+    /// (clearing it drops the question's own hold). The tests above call the
+    /// model, so nothing else here would notice.
+    func testTheSidebarRestoresOnlyThroughStartRestoring() throws {
+        let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
+        XCTAssertFalse(sidebar.contains("workspace.restoreBackup("), "a whole course restored without the hold")
+        XCTAssertFalse(sidebar.contains("workspace.restoreOneSection("), "a section restored without the hold")
+        let clearing: String = "\n                    workspace.backupRestoreRequest = nil"
+        XCTAssertTrue(sidebar.contains("workspace.startRestoring(asked.item, section: nil)" + clearing))
+        XCTAssertTrue(sidebar.contains("workspace.startRestoring(asked.item, section: asked.section)" + clearing))
+    }
 }

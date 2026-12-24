@@ -642,9 +642,12 @@ class WorkspaceModel {
     var backupRestoreRequest: BackupItem? {
         didSet {
             if let request = backupRestoreRequest {
-                backupRestoreOfferedSection = oneSectionRestoreOffer(for: request)
+                let offeredSection: Int? = oneSectionRestoreOffer(for: request)
+                backupRestoreOfferedSection = offeredSection
+                backupRestoreQuestion = backupRestoreQuestion(for: request, offering: offeredSection)
             } else {
                 backupRestoreOfferedSection = nil
+                backupRestoreQuestion = nil
             }
         }
     }
@@ -652,6 +655,9 @@ class WorkspaceModel {
     /// The section the restore confirmation offers to put back on its own,
     /// or nil for the whole-course question. Set with `backupRestoreRequest`.
     private(set) var backupRestoreOfferedSection: Int?
+
+    /// The question the sheet asks about `backupRestoreRequest`, set with it.
+    private(set) var backupRestoreQuestion: BackupRestoreQuestion?
 
     /// What each backup zip holds that Restore from Backup… needs to offer
     /// one section (#897 C), by the zip's path. Read once per backup, off
@@ -3535,23 +3541,55 @@ class WorkspaceModel {
         selection = SidebarSelection.course(item.courseCode)
     }
 
-    /// The confirmation's last paragraph for a whole-course restore of
-    /// `item`, saying what truly happens to the course as it is: archived
-    /// when it is a course the sidebar lists (the same test the restore
-    /// makes before it archives); kept with its backups when the folder is
-    /// there but is not one (the fix review's I-b); nothing replaced when
-    /// there is no folder.
-    func wholeCourseRestoreConfirmation(for item: BackupItem) -> String {
+    /// What stands where `item`'s course goes, so the question says what
+    /// truly happens to it: a course the sidebar lists is archived (the same
+    /// test the restore makes before it archives); a folder that is there but
+    /// is not one is kept with its backups (the fix review's I-b); with no
+    /// folder nothing is replaced.
+    func courseBeforeARestore(of item: BackupItem) -> CourseBeforeARestore {
         for course in courses {
             if course.code == item.courseCode {
-                return RestoreWholeCourseWording.confirmArchived
+                return .listed
             }
         }
         if let coursesDirectoryURL,
            RestoreSwap.itemExists(at: coursesDirectoryURL.appendingPathComponent(item.courseCode)) {
-            return RestoreWholeCourseWording.confirmKeptWithItsBackups(course: item.courseCode)
+            return .folderNotListed
         }
-        return RestoreWholeCourseWording.confirmNoCourseFolder(course: item.courseCode)
+        return .noFolder
+    }
+
+    /// Restore from Backup…'s question about `item` (#1002, R43-83 and
+    /// R43-86): three answers for a backup made for `section`, two for the
+    /// whole course.
+    func backupRestoreQuestion(for item: BackupItem, offering section: Int?) -> BackupRestoreQuestion {
+        let noun: ClassNoun = classNoun(ofCourse: item.courseCode)
+        let title: String = OneSectionRestoreWording.title(course: item.courseCode)
+        if let section {
+            let question: FactsQuestion = FactsQuestion(
+                title: title,
+                message: OneSectionRestoreWording.message(section: section),
+                rows: OneSectionRestoreWording.rows(
+                    course: item.courseCode, section: section,
+                    madeBy: item.maker.description(noun: noun), when: item.whenDescription
+                ),
+                action: OneSectionRestoreWording.restoreSectionButton(section: section),
+                cancel: "Cancel",
+                otherAction: OneSectionRestoreWording.restoreWholeCourseButton
+            )
+            return BackupRestoreQuestion(item: item, section: section, question: question)
+        }
+        let question: FactsQuestion = FactsQuestion(
+            title: title,
+            message: RestoreWholeCourseWording.confirmMessage(course: item.courseCode),
+            rows: RestoreWholeCourseWording.confirmRows(
+                course: item.courseCode, maker: item.maker, noun: noun,
+                when: item.whenDescription, courseNow: courseBeforeARestore(of: item)
+            ),
+            action: RestoreWholeCourseWording.restoreButton,
+            cancel: "Cancel"
+        )
+        return BackupRestoreQuestion(item: item, section: nil, question: question)
     }
 
     /// Why a whole-course restore of this course may not go on now, as the

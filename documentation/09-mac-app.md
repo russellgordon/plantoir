@@ -1508,8 +1508,19 @@ carries at most one key and the cancelling button leads, the action trails:
 
 | layout | cancelling button | action | Return | Escape |
 |---|---|---|---|---|
-| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
+| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
 | going ahead is the default (`goAheadIsTheDefault` true): after Change Password | `role: .cancel`, `.keyboardShortcut(.cancelAction)` (Later) | `.defaultButton(isEnabled: true)`, Return (Share Again) | the action | the cancelling button |
+
+**Three buttons, for one question only** (R43-83, 2026-12-23): Restore from
+Backup… for a backup made for one section draws Cancel, Restore Whole Course,
+Restore Section N, all plain, none the default (`FactsQuestion.otherAction`
+with `FactsQuestionSheet.otherGoAhead`). The two that go ahead are as wide as
+their words need and Cancel takes the rest of the row, because three equal
+buttons cut "Restore Whole Course" off. The rows of the questions that moved
+in #1002 are contract data (`questionRows`, `removeQuestionRows`), compared by
+`QuestionRowsContractTests`; the colon after a label is drawn in
+`FactsQuestionFacts` alone; and `QuestionWiringTests.swift` presses each
+button on the app's own screens.
 
 Before #973 the risky layout put the action first and Cancel second, on the
 trailing side, with Cancel the default; the order now follows the Alerts page.
@@ -2144,9 +2155,8 @@ presses Escape, Command-Period and Return on the real alert shown as a sheet.
 Group, Start the Groups Again, Share Without a Password) is a plain button
 now, still with no key. Alerts: "Use the destructive style to identify a
 button that performs a destructive action people didn't deliberately
-choose." **The SwiftUI alerts were left red, a known open point: the question
-sheet is redesigned (#1000), and which of these questions remain to move to it
-is settled with #1002; until then the alerts stay exactly as they are here.** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
+choose." **The SwiftUI alerts were left red until each moved to the question
+sheet or stopped asking (#1000, #1002).** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
 button beside a Cancel takes Return whatever is written on it
 (`.keyboardShortcut(nil)` does not take it away, nor a `.cancelAction` on the
 Cancel); only the destructive role leaves the go-ahead with no key. So an alert
@@ -2154,10 +2164,10 @@ cannot be both "not red" and "no default", and Q1 asks for both. The HIG itself
 points two ways: Alerts' Empty Trash sentence says the deliberately chosen
 action is not red and "the convenience of pressing Return to confirm" it
 outweighs the warning, while Buttons ▸ Role says not to make a destructive
-action primary. The alerts concerned: Remove (course or section), Delete
-(backup, backups, archive), Remove (a scheduled deploy), Remove (a token,
-an assistant, a Course Settings list entry), Stop Sharing, the assistant's
-put-back (D1) and the new Remove for a downloaded model (D22).
+action primary. Stop Sharing, Remove (an assistant Plantoir set up) and Remove
+(a downloaded model, D22) are on the question sheet since #1002, plain and with
+no default; those that still ask in an alert, such as Remove (a token), keep
+their red there.
 
 **Ruled since, by the director on 2026-11-18:** the quit question keeps no
 default button, as built; the Plan Share tables (D4) keep no default; the
@@ -14751,11 +14761,13 @@ pruner" above for why.
 ### Restoring one section from a backup (#897 C)
 
 **Russell's ruling, 2026-11-13: Restore from Backup…, for a backup made for
-one section, offers "Restore Section N" as the default button, with "Restore
-Whole Course" beside it.** Every route to a restore (Course ▸ Restore from
+one section, offers "Restore Section N", with "Restore Whole Course" beside
+it.** Since R43-83 (2026-12-23) neither is the default: the question is on the
+question sheet, with its facts as rows and three plain buttons. Every route to a restore (Course ▸ Restore from
 Backup…, a backup's row, All Backups' Restore…) sets
-`workspace.backupRestoreRequest`, and the one alert in `SidebarView` asks
-`WorkspaceModel.oneSectionRestoreOffer(for:)` which section to offer, or none.
+`workspace.backupRestoreRequest`; setting it asks
+`WorkspaceModel.oneSectionRestoreOffer(for:)` which section to offer, or none,
+and works out `backupRestoreQuestion` once, which `SidebarView` shows.
 The rule is `OneSectionRestore.offeredSection`; the cases, the file list and
 every sentence are `contracts/course-management.json` →
 `backups.restoreOneSection`, run by `OneSectionRestoreContractTests`.
@@ -15260,12 +15272,12 @@ the final file that puts db38ed112's behaviour back (`909/round3/mustfail/`).
   out every hidden file, for Obsidian's layout file; round four keeps them
   and judges every file by the archive's listing, below.)
 - **I-b: the way out said "moves to Archived", and the kept folder could not
-  be found.** The confirmation's paragraph on the course as it is now is
-  chosen by what will truly happen, with the test the door uses before it
-  archives (`WorkspaceModel.wholeCourseRestoreConfirmation`):
-  `confirmArchived` (the paragraph it always had), `confirmKeptWithItsBackups`
-  for a folder that is not a course the sidebar lists, `confirmNoCourseFolder`
-  when there is no folder. A restore that kept files says where, once, in
+  be found.** The question's row on the course as it is now is chosen by what
+  will truly happen, with the test the door uses before it archives
+  (`WorkspaceModel.courseBeforeARestore`, since #1002): "Moves to Archived, at
+  the bottom of the sidebar" for a course the sidebar lists, "Kept in a folder
+  of its own with its backups" for a folder that is not one, and no row when
+  there is no folder. A restore that kept files says where, once, in
   the backup alert titled `restoredTitle` (`keptWhatWasInTheFolder`,
   `keptWhatTheArchiveMayNotHold`), and writes `course restore kept files`.
   The kept folder's name differs from a stop's. It follows the rule the
@@ -15391,7 +15403,7 @@ file that puts 66f645649's behaviour back (`909/round4/mustfail/`).
 - **A settle that keeps files now says where**, once
   (`RestoreSettleRule.Saying.keptWhatWasInTheFolder`,
   `.keptWhatTheArchiveMayNotHold`), and writes `course restore kept files`:
-  `confirmKeptWithItsBackups` promises the teacher is told where, and after
+  the teacher is to be told where, and after
   a crash between `done` and the keep nobody was. Behind M11's rule,
   `tellsTheTeacherOnceAfterPuttingRight` (held question M15).
 - **Russell's ruling of 2026-11-14 supersedes this piece's `.git` rules:**
@@ -20853,7 +20865,7 @@ this is the app's half.
   answer-key row only when a key sits in Shared): Cancel answers Return and
   Escape and goes back to the tables. The one-
   paragraph `crawlerWarning` and `answerKeysClause` are retired. Cancel at
-  the Stop Sharing alert writes nothing and runs nothing.
+  the Stop Sharing question writes nothing and runs nothing.
 - **Change Password** (#833, `changePasswordCases`) runs `--change-password
   --password-only`: the console asks for the new password, nothing is
   shared, and when the run printed `PLANTOIR_PLAN_PASSWORD_SAVED: … waiting`

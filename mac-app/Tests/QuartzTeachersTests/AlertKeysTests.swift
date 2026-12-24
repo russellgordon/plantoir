@@ -11,11 +11,9 @@ import XCTest
 ///   whatever is written on it.** `.keyboardShortcut(nil)` does not take it
 ///   away, nor does `.keyboardShortcut(.cancelAction)` on the Cancel. Only
 ///   the destructive role leaves the go-ahead with no key. So an alert cannot
-///   have both "not red" and "no default button", which is why the alerts
-///   for deliberately chosen actions (Remove, Delete, Remove for a
-///   scheduled deploy, Stop Sharing) keep their red until
-///   #1002 settles which of them remain, while `FactsQuestionSheet`, a
-///   sheet, has both.
+///   have both "not red" and "no default button", which is why the
+///   questions before a deliberately chosen action moved to
+///   `FactsQuestionSheet` (#1002), a sheet, which has both.
 ///
 /// Whether a picker field's open list still gets the first Escape once its
 /// sheet's Cancel carries `.cancelAction` cannot be measured here: a window
@@ -139,6 +137,21 @@ final class AlertKeysTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    /// None of the five questions that moved to the question sheet (#1002)
+    /// has a red button left where it was asked.
+    func testTheFilesTheFiveQuestionsLeftHaveNoRedButton() throws {
+        let app: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views")
+        let files: [String] = [
+            "Planning/PlanShareBar.swift", "Settings/AssistantSettingsView.swift", "Settings/OtherAssistantsSettingsView.swift",
+        ]
+        for file in files {
+            let text: String = try String(contentsOf: app.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(TextFieldStyleScanTests.codeWithoutComments(text).contains(".destructive"), file)
+        }
+    }
 
     func testInASwiftUIAlertOnlyTheDestructiveRoleKeepsReturnOffTheAction() {
         for layout in Layout.allCases {

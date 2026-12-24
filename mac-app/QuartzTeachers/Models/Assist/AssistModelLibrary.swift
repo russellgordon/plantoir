@@ -233,10 +233,20 @@ final class AssistModelLibrary {
         return "Remove \(tier.displayName)?"
     }
 
-    /// The sentence under it: what goes, and how to have it back.
-    static func removeMessage(for tier: AssistModelTier) -> String {
+    /// The whole question (#1002, R43-86): what goes in one sentence, its
+    /// size and how to have it back as facts (`removal.questionRows`).
+    static func removalQuestion(for tier: AssistModelTier) -> FactsQuestion {
         let size: String = ByteCountFormatter.string(fromByteCount: tier.downloadBytes, countStyle: .file)
-        return "Its \(size) download is deleted from this Mac. To use it again, download it again here."
+        return FactsQuestion(
+            title: removeQuestion(for: tier),
+            message: "Its download is deleted from this Mac.",
+            rows: [
+                FactsQuestionRow(label: "Size", value: size),
+                FactsQuestionRow(label: "To use it again", value: "Download it again here"),
+            ],
+            action: removeButton,
+            cancel: "Cancel"
+        )
     }
 
     /// The button that removes it.

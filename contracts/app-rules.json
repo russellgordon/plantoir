@@ -5661,6 +5661,21 @@
       ],
       "menuItem" : "Set Up an Assistant…",
       "helpAnchor" : "set-up-assistant",
+      "removeQuestionRowsWhy" : "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. The sentence is wording.removeBody, the title wording.removeTitle.",
+      "removeQuestionRows" : [
+        {
+          "label" : "Your sign-in",
+          "value" : "Kept"
+        },
+        {
+          "label" : "Your {tool} settings",
+          "value" : "Kept"
+        },
+        {
+          "label" : "To use it again",
+          "value" : "Set it up here, and pick up where you left off"
+        }
+      ],
       "wording" : {
         "cancelButton" : "Cancel",
         "checkAgainButton" : "Check Again",
@@ -5684,7 +5699,7 @@
         "paneTitle" : "Other Assistants",
         "readySignInFinished" : "{tool} is set up and its sign-in finished. Choose Revise With ▸ {menuItem} on a course to start. If {maker} turns you away there, your account may not include {tool} yet.",
         "readySignedIn" : "{tool} is set up and you’re signed in. Choose Revise With ▸ {menuItem} on a course to start. If {maker} turns you away there, check which accounts include {tool}.",
-        "removeBody" : "Plantoir takes away the copy of {tool} it set up, and only that. Your sign-in and your {tool} settings are kept, so setting it up again later picks up where you left off.",
+        "removeBody" : "Plantoir takes away the copy of {tool} it set up, and only that.",
         "removeButton" : "Remove…",
         "removeConfirmButton" : "Remove",
         "removeIncomplete" : "Plantoir couldn’t take away everything it set up for {tool}. Try again, or ask for help.",
