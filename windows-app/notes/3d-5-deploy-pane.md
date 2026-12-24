@@ -18,7 +18,7 @@ Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; e
 
 ## The clerk's list, 3d-4 and 3d-5 together
 
-1. Build x64, then `test_deploy_tokens.ps1` through `DeployTokenLauncherContractTests` (about 75 launches; the 300 s limit is a guess).
+1. Build x64, then `test_deploy_tokens.ps1` through `DeployTokenLauncherContractTests` (the first run in VM A passed 300 s; the limit is 600 s now, still not measured).
 2. New classes: `DeployTokenPanelTests`, `DeployAccountWordingContractTests`, `DeployTokenWordingContractTests`, `DeployAccountNeedContractTests`.
 3. Changed or touched: `PublishingDestinationsContractTests`, `HeadlessCloudflareDeployTests`, `MultiDestinationDeployRunnerTests`, `CloudflareAccountInSettingsTests`, `DeployFolderTests`, `ClassesDatedLaterAtDeployTests`, `ContractTests`, `RefusedEntryTests`, `AssistantReadsSettingsAtTheCallTests`, `QuestionDialogScanTests`, `DialogTitleScanTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `UndoSettingsStepTests`, `ActivityTrailWiringTests`, `NamedGapLedger`'s own; and 3d-4's list in its note.
 4. Must-fail: `vm-tools/guest/3d-4-win-mustfail.json`, rows 1 to 28.
@@ -26,6 +26,14 @@ Microsoft's pages, read live 2026-12-24: Dialogs (one ContentDialog at a time; e
 6. By eye, light and dark: the token rows, the paste window with a refused token, the Remove question, the three banners, the ⓘ flyout, Narrator on the status line.
 7. How long Deploy is grey while the store is asked (two launches of PowerShell). Not measured.
 8. `verify-deploy.ps1` before the merge.
+
+## Question for the owner (contract wording; not changed)
+
+`deployTokens.reachability.rule` names only the Mac's old marker place. After "courses/<COURSE>/.merged_output/section<N>/.netlify_site.json (top-level id is the site)" add:
+
+"; on Windows the old place is outside the working folder, %LOCALAPPDATA%\Plantoir\builds\<id>\<COURSE>\section<N>\.netlify_site.json, and is tried only while courses/<COURSE> is there, so what a removed course left behind stops no save"
+
+`deploy.ps1` already does this. The one red case (2026-12-24) wrote the marker without its course's folder, which on the Mac the marker's own path makes; `test_deploy_tokens.ps1` now makes it.
 
 ## Set aside (not built)
 

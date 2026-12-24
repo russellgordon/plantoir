@@ -188,6 +188,9 @@ function Write-Marker([string]$Service, [string]$Place, [string]$Value, [string]
 # (file-formats.json -> firstDeployMarkers.releasedWhenASectionRollsOver).
 function Write-OldPlaceMarker([string]$Place, [string]$Value) {
     $course, $section = $Place -split '/'
+    # On the Mac the old place is inside the course's folder; here it is not, so
+    # the course is made too. What a REMOVED course left behind is never tried.
+    $null = [IO.Directory]::CreateDirectory((Join-Path $folder "courses\$course"))
     Write-Inside "home\Plantoir\builds\testwork\$course\section$section\.netlify_site.json" "{`n  `"id`": `"$Value`"`n}"
 }
 function Write-PlanMarker($Marker, [string]$Course) {

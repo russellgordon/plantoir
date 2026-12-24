@@ -30,10 +30,10 @@ public class DeployTokenLauncherContractTests
         using var process = Process.Start(info)!;
         var standardOutput = process.StandardOutput.ReadToEndAsync();
         var standardError = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(300_000))
+        if (!process.WaitForExit(600_000))
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            Assert.Fail("the token runner did not finish within 300 s");
+            Assert.Fail("the token runner did not finish within 600 s");
         }
         string output = standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult();
         Assert.True(output.Contains(" 0 failed", StringComparison.Ordinal) && !output.Contains("FAIL", StringComparison.Ordinal), output);

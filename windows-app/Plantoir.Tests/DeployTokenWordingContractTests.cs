@@ -194,16 +194,20 @@ public class DeployTokenWordingContractTests : IDisposable
 
     /// <summary>Both of the app's readers keep it: the console of a deploy it runs, and the record of one that ran by itself.</summary>
     [Fact]
-    public void ADeployAndAScheduledDeployBothTeachTheAppTheDate()
+    public async Task ADeployAndAScheduledDeployBothTeachTheAppTheDate()
     {
         AppSettings before = AppSettings.Current;
         string records = Path.Combine(Path.GetTempPath(), "plantoir-token-records-" + Guid.NewGuid().ToString("N"));
         try
         {
             AppSettings.Current = new AppSettings();
-            var runner = new ScriptRunner();
+            // The runner posts to its window's thread, so what was posted is
+            // waited for: the test's own thread is not that one.
+            using var window = new OneThreadContext();
+            var runner = new ScriptRunner(window);
             runner.ReceiveOutput("Deploying.\nPLANTOIR_TOKEN_ENDS: cloudflare 2027-");
             runner.ReceiveOutput("07-01T00:00:00Z\nDone.\n");
+            await window.Start(() => Task.FromResult(true));
             Assert.Equal("2027-07-01T00:00:00Z", AppSettings.Current.CloudflareTokenEndsOn);
 
             Directory.CreateDirectory(records);
