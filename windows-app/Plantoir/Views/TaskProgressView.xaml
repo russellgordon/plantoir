@@ -22,9 +22,6 @@
                 <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="15" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                     <FontIcon x:Name="OutcomeIcon" FontSize="14" Visibility="Collapsed" />
-                    <!-- The red mark of an outcome that went wrong (ruling 221.16),
-                         drawn by RefusedEntry.Mark in the constructor. -->
-                    <Grid x:Name="OutcomeMark" Visibility="Collapsed" />
                     <TextBlock x:Name="PhaseText" Opacity="0.7"
                                AutomationProperties.AutomationId="taskPhaseLabel" />
                 </StackPanel>

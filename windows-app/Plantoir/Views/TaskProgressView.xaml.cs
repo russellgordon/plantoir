@@ -60,7 +60,6 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
-        OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
         // #889: the note under a finished folder deploy (renderNote), and the
         // button beside the folder button, in the contract's words.
         FolderResultRenderNote.Text = DeployedFolderWording.RenderNote;
@@ -257,7 +256,6 @@ public sealed partial class TaskProgressView : UserControl
         TitleText.Text = title;
         DestinationChecklist.Visibility = Visibility.Collapsed;
         OutcomeIcon.Visibility = Visibility.Collapsed;
-        OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = "Preparing to deploy…";
         PhaseText.Foreground = Secondary();
         Bar.IsIndeterminate = true;
@@ -334,7 +332,6 @@ public sealed partial class TaskProgressView : UserControl
         if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner))
         {
             OutcomeIcon.Visibility = Visibility.Collapsed;
-            OutcomeMark.Visibility = Visibility.Collapsed;
             PhaseText.Text = hasMilestones ? _runner.StepDescription : "Working…";
             Bar.IsIndeterminate = !hasMilestones;
             if (hasMilestones) Bar.Value = _runner.ProgressFraction * 100;
@@ -379,10 +376,10 @@ public sealed partial class TaskProgressView : UserControl
                 else if (outcome.AnySucceeded)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
-                    OutcomeWentWrong("Some destinations failed",
+                    Outcome("Some destinations failed", Glyphs.Cancel, Critical(),
                         $"Deployed to some destinations, but not {MultiDestinationDeployRunner.JoinedWithAnd(failedNames)}.");
                 }
-                else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
+                else Outcome("Something went wrong", Glyphs.Cancel, Critical(), _runner.FailureExplanation);
 
                 LiveLink.Visibility = Visibility.Collapsed;
                 FolderResult.Visibility = Visibility.Collapsed;
@@ -397,7 +394,7 @@ public sealed partial class TaskProgressView : UserControl
                 // teacher asked for that deploy, so it is not a fault.
                 else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary(), null);
                 else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success(), null);
-                else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
+                else Outcome("Something went wrong", Glyphs.Cancel, Critical(), _runner.FailureExplanation);
 
                 DestinationLinks.Visibility = Visibility.Collapsed;
 
@@ -566,19 +563,10 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeIcon.Glyph = glyph;
         OutcomeIcon.Foreground = brush;
         OutcomeIcon.Visibility = Visibility.Visible;
-        OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = label;
         PhaseText.Foreground = brush;
         OutcomeDetail.Text = detail ?? "";
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 221.16).</summary>
-    private void OutcomeWentWrong(string label, string? detail)
-    {
-        Outcome(label, "", Critical(), detail);
-        OutcomeIcon.Visibility = Visibility.Collapsed;
-        OutcomeMark.Visibility = Visibility.Visible;
     }
 
     private Brush Caution() => (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];

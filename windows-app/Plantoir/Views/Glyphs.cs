@@ -30,7 +30,7 @@ public static class Glyphs
     public const string ChevronLeft = "\uE76B";
     public const string ChevronRight = "\uE76C";
     public const string CheckMark = "\uE73E";   // Done
-    public const string Cancel = "\uE711";   // cancelled
+    public const string Cancel = "\uE711";   // cancelled / failed
     public const string Search = "\uE721";
 
     /// <summary>

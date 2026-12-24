@@ -72,26 +72,6 @@ public sealed class RefusedEntryTests
     }
 
     /// <summary>
-    /// Ruling 221.16: a task's outcome that went wrong wears the mark a refused
-    /// box wears, at each of the four places, and no plain cross in red. A
-    /// cancelled task is no problem and keeps its own cross.
-    /// </summary>
-    [Fact]
-    public void AnOutcomeThatWentWrongWearsTheSameMark()
-    {
-        string panel = Source("TaskProgressView.xaml.cs"), share = Source("PlanShareDialog.cs");
-        Assert.Contains("OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));", panel);
-        Assert.Contains("OutcomeWentWrong(\"Some destinations failed\",", panel);
-        Assert.Equal(2, panel.Split("OutcomeWentWrong(\"Something went wrong\", _runner.FailureExplanation);").Length - 1);
-        Assert.Contains("else line.Children.Add(RefusedEntry.Mark(14));", share);
-        // The mark goes wherever the glyph is put away or changed: three places.
-        Assert.Equal(3, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
-        Assert.DoesNotContain("Glyphs.Cancel, Critical()", panel);
-        Assert.DoesNotContain("Glyphs.Cancel", share);
-        Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Caution(),").Length - 1);
-    }
-
-    /// <summary>
     /// A custom domain half typed when another app comes to the front is not
     /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
     /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.
