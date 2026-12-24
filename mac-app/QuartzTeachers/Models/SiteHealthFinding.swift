@@ -141,7 +141,7 @@ struct SiteHealthFinding: Equatable, Identifiable {
     static func sentenceWhenTheChecklistIsOffered(
         for finding: SiteHealthFinding, from runner: ScriptRunner, courseDirectory: URL?
     ) -> String? {
-        guard finding.name == LinksChecklistRouting.findingName, let courseDirectory else {
+        guard finding.name == LinksChecklistGate.findingName, let courseDirectory else {
             return nil
         }
         var marker: LinksChecklistMarker?

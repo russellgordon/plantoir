@@ -536,8 +536,9 @@ final class ScheduledDeployFolderProblemTests: XCTestCase {
         let said: String = SiteHealthFinding.appending(to: "Done.", from: withOffer, courseDirectory: course)
         XCTAssertTrue(said.contains(AssistWording.linksIntoHiddenPagesWillBeOffered(course: "ICS4U", section: "1")), said)
         XCTAssertFalse(said.contains("pairs"), said)
+        XCTAssertTrue(said.contains("A line on ICS4U Section 1's page offers to publish them."), said)
 
-        // Answered already (Not Now on the same set): no promise of a sheet.
+        // Answered already (Dismiss on the same set): no promise of a sheet.
         try LinksChecklistAnswered(offered: ["Concepts/Worksheet"], leftUnticked: ["Concepts/Worksheet"])
             .write(courseDirectory: course, section: 1)
         let afterNotNow: String = SiteHealthFinding.appending(to: "Done.", from: withOffer, courseDirectory: course)

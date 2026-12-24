@@ -15,7 +15,7 @@ final class LinksChecklistComingWithTests: XCTestCase {
         return LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
-            answered: nil, occasion: .afterAPreview
+            answered: nil, occasion: .fromTheBand
         )
     }
 
@@ -251,7 +251,7 @@ final class LinksChecklistComingWithTests: XCTestCase {
         let started: Date = Date()
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: try LinksChecklistTests.offer(from: offer), answered: nil, occasion: .afterAPreview
+            offer: try LinksChecklistTests.offer(from: offer), answered: nil, occasion: .fromTheBand
         )
         let seconds: TimeInterval = Date().timeIntervalSince(started)
         print("LinksChecklistComingWithTests: \(pages.count) pages, \(model.rows.count) rows, "

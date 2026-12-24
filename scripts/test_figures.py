@@ -207,6 +207,16 @@ class FenceTests(unittest.TestCase):
             if "body" in case:
                 self.assertEqual(figures.figures_on_page(case["page"])[0]["body"], case["body"], case["name"])
 
+    def test_a_figure_the_site_does_not_open_is_not_drawn(self):
+        # #937. Not in the contract's cases: the apps' own scan counts them.
+        block = "```tikz\n\\begin{document}\n\\end{document}\n```\n"
+        indented = "    " + block.rstrip("\n").replace("\n", "\n    ") + "\n"
+        for name, text in (("commented out", "<!--\n" + block + "-->\n"),
+                           ("inside a <div>", "<div>\n" + block + "</div>\n"),
+                           ("carrying a paragraph on", "Some words.\n" + indented)):
+            with self.subTest(page=name):
+                self.assertEqual(figures.figures_on_page(text), [])
+
     def test_every_tidy_case(self):
         cases = rules("tidy", "cases")
         self.assertGreaterEqual(len(cases), 8)

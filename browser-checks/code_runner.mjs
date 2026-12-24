@@ -67,6 +67,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder, pagePath, secondPath, autorunPath] = process.argv.slice(2)
 if (!chromePath || !siteFolder || !pagePath || !secondPath) {
@@ -199,10 +200,6 @@ window.__runner = {
     editor.value = code
     editor.dispatchEvent(new Event("input", { bubbles: true }))
   },
-  setInput: (index, text) => {
-    window.__runner.block(index).querySelector(".plantoir-runner-input-lines").value = text
-  },
-  press: (index, name) => window.__runner.block(index).querySelector(".plantoir-runner-" + name).click(),
   // #585: the editor's frame - its coloured copy, its gutter, the textarea.
   frame: (index) => {
     const block = window.__runner.block(index)
@@ -286,6 +283,17 @@ async function connect(chunk) {
     if (answer?.exceptionDetails) throw new Error(JSON.stringify(answer.exceptionDetails).slice(0, 400))
     return answer?.result?.value
   }
+  // A runner's buttons and its input box, reached by a real pointer (#761:
+  // a scripted .click() presses a button nobody could reach).
+  const pointer = realPointer({ send, evaluate })
+  const pieceOf = (index, name) => `window.__runner.block(${index}).querySelector(".plantoir-runner-${name}")`
+  const pressIn = (index, name) => pointer.press(pieceOf(index, name), `block ${index}'s ${name}`)
+  const typeInput = async (index, text) => {
+    await pressIn(index, "input-lines")
+    await evaluate(`(() => { ${pieceOf(index, "input-lines")}.select(); return 1 })()`)
+    if (text === "") await evaluate(`(() => { document.execCommand("delete"); return 1 })()`)
+    else await send("Input.insertText", { text })
+  }
   const open = async (url) => {
     await send("Page.navigate", { url })
     for (let tries = 0; tries < 80; tries += 1) {
@@ -306,7 +314,7 @@ async function connect(chunk) {
     said("engineMissing"), said("outputTooLong"), said("needsWebAddress")]
   const runBlock = async (index, code, seconds = 60) => {
     if (code !== null) await evaluate(`window.__runner.setCode(${index}, ${JSON.stringify(code)})`)
-    await evaluate(`window.__runner.press(${index}, "run")`)
+    await pressIn(index, "run")
     await evaluate(`window.__runner.settled(${index}, ${JSON.stringify(ENDED)}, ${seconds})`)
     await pause(150)
     return evaluate(`window.__runner.state(${index})`)
@@ -346,23 +354,23 @@ async function connect(chunk) {
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify('name = input("Name? ")\nprint("Hello,", name)\nprint(input("More? "))')})`)
       const inputShown = (await evaluate("window.__runner.state(0)")).inputShown
       expect("the input box shows for code that calls input()", inputShown)
-      await evaluate(`window.__runner.setInput(0, "Ada")`)
+      await typeInput(0, "Ada")
       state = await runBlock(0, null)
       expect("input() reads the box, echoes after the prompt, and raises EOFError past the last line",
         state.output.startsWith("Name? Ada\nHello, Ada\nMore? ") && /EOFError/.test(state.errText), state)
       // Stop a program that never ends; then Run again.
       await evaluate(`window.__runner.setCode(0, "while True:\\n    pass\\n")`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await evaluate(`window.__runner.settled(0, ${JSON.stringify([said("running")])}, 30)`)
       await pause(1500)
-      await evaluate(`window.__runner.press(0, "stop")`)
+      await pressIn(0, "stop")
       state = await evaluate("window.__runner.state(0)")
       expect("Stop stops a program that never ends", state.status === said("stopped") && !state.runDisabled, state)
       state = await runBlock(0, 'print("after stop")')
       expect("Run works again after Stop", state.output === "after stop\n" && state.status === said("finished"), state)
       // One program at a time.
       await evaluate(`window.__runner.setCode(0, "while True:\\n    pass\\n")`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await evaluate(`window.__runner.settled(0, ${JSON.stringify([said("running")])}, 30)`)
       state = await runBlock(1, 'print("second block")')
       const stoppedFirst = await evaluate("window.__runner.state(0)")
@@ -395,7 +403,7 @@ async function connect(chunk) {
       await open(base + pagePath)
       state = await evaluate("window.__runner.state(2)")
       expect("a saved edit is there after a reload", state.code === "print('my edit')\n", state)
-      await evaluate(`window.__runner.press(2, "reset")`)
+      await pressIn(2, "reset")
       await pause(200)
       const keyAfterReset = await evaluate(`localStorage.getItem(${JSON.stringify(key)})`)
       state = await evaluate("window.__runner.state(2)")
@@ -413,7 +421,9 @@ async function connect(chunk) {
 
       // Keyboard: Tab indents, Shift-Tab takes it off, Escape then Tab leaves
       // the editor - and not for the search button (Quartz's own Escape).
-      await evaluate(`(() => { const e = window.__runner.block(0).querySelector("textarea.plantoir-runner-editor"); e.value = "print(1)\\n"; e.dispatchEvent(new Event("input", { bubbles: true })); e.focus(); e.setSelectionRange(0, 0); return 1 })()`)
+      await evaluate(`(() => { const e = window.__runner.block(0).querySelector("textarea.plantoir-runner-editor"); e.value = "print(1)\\n"; e.dispatchEvent(new Event("input", { bubbles: true })); return 1 })()`)
+      await pressIn(0, "editor")
+      await evaluate(`(() => { ${pieceOf(0, "editor")}.setSelectionRange(0, 0); return 1 })()`)
       const press = async (key, keyCode, modifiers = 0) => {
         await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: keyCode, modifiers })
         await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: keyCode, modifiers })
@@ -448,7 +458,8 @@ async function connect(chunk) {
         && frame.tokenizerSpans === 0, frame)
       expect("the gutter numbers every line of the editor from 1", JSON.stringify(frame.numbers) === JSON.stringify(frame.value.split("\n").map((line, at) => String(at + 1))), frame)
       // Typing: the line typed is the tokenizer's, the line above Shiki's own.
-      await evaluate(`(() => { const area = window.__runner.block(0).querySelector("textarea.plantoir-runner-editor"); area.focus(); area.setSelectionRange(area.value.length, area.value.length); return 1 })()`)
+      await pressIn(0, "editor")
+      await evaluate(`(() => { const area = window.__runner.block(0).querySelector("textarea.plantoir-runner-editor"); area.setSelectionRange(area.value.length, area.value.length); return 1 })()`)
       const shikiFirst = (await frameOf(0)).shikiLines[0]
       await send("Input.insertText", { text: "\nfor n in range(3):\n" })
       await press("Tab", 9)
@@ -476,7 +487,7 @@ async function connect(chunk) {
       frame = await frameOf(0)
       expect("a saved edit loads coloured and numbered", frame.value.includes("かな") && frame.copyText === frame.value
         && frame.numbers.length === frame.value.split("\n").length, frame)
-      await evaluate(`window.__runner.press(0, "reset")`)
+      await pressIn(0, "reset")
       await settle()
       frame = await frameOf(0)
       expect("Reset: the copy is the highlighted copy's own lines again", frame.copyText === frame.value
@@ -571,7 +582,7 @@ async function connect(chunk) {
       expect("an edited block prints its lines coloured and numbered as a static block's, a long one wrapped whole (⌘P)",
         JSON.stringify(state.printLines) === JSON.stringify(['print("edited-585-a")', WRAPPED]) && printedSpans > 0
         && /\b1\s+print\("edited-585-a"\)/.test(printedText) && /\b2\s+print\("edited-585-b:/.test(printedText) && printedText.includes("WRAPTAIL-585"), { lines: state.printLines, printedSpans, printed: printedText.slice(0, 600) })
-      await evaluate(`window.__runner.press(0, "reset")`)
+      await pressIn(0, "reset")
 
       // 4. Page changes leave at most one thread.
       await runBlock(0, 'print("warm")')
@@ -620,7 +631,7 @@ async function connect(chunk) {
           // Still waiting at the press, or the case proves nothing.
           const stillWaiting = await evaluate(`window.__runner.block(${waiting}).querySelector(".plantoir-runner-status").textContent === ""`)
           expect("the waiting autorun is still waiting when Run is pressed", stillWaiting)
-          await evaluate(`window.__runner.press(${waiting}, "run")`)
+          await pressIn(waiting, "run")
           await pause(12000)
           const finishes = await evaluate("window.__finishes")
           const log = await evaluate("window.__log")
@@ -637,7 +648,7 @@ async function connect(chunk) {
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify(ASKING)})`)
       state = await evaluate("window.__runner.state(0)")
       expect("where the page cannot stop to ask, the box shows with its words.inputAhead line", state.inputShown && state.ahead === said("inputAhead"), state)
-      await evaluate(`window.__runner.setInput(0, ${JSON.stringify(ANSWERS.join("\n"))})`)
+      await typeInput(0, ANSWERS.join("\n"))
       const boxRun = await runBlock(0, null)
       expect("the box's run of the asking program finishes", boxRun.status === said("finished") && boxRun.output === "Name? Zoë\nHello Zoë\nAge? 15\n16\n", boxRun)
 
@@ -655,7 +666,7 @@ async function connect(chunk) {
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify(ASKING)})`)
       state = await evaluate("window.__runner.state(0)")
       expect("on a live page the box never shows", !state.inputShown, state)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       state = await evaluate("window.__runner.state(0)")
       expect("Run on code that reads input makes the answer field and focuses it at once", state.answerShown && state.answerFocused && state.endShown, state)
       let asked = await waitFor(0, WAITING)
@@ -690,25 +701,27 @@ async function connect(chunk) {
       // The end of input: Ctrl-D, and the button; sticky.
       const TWO = 'print(input("A? "))\nprint(input("B? "))\n'
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify(TWO)})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
       await answerWith("x")
       await waitFor(0, WAITING)
       await press("d", 68, 2)
       await waitFor(0, [said("finished"), said("finishedWithError")])
       state = await evaluate("window.__runner.state(0)")
-      await evaluate(`window.__runner.setInput(0, "x")`)
+      // Left in the box by the check itself: on a page that asks as it runs
+      // the box is not shown, so nobody can press it or type there.
+      await evaluate(`(() => { ${pieceOf(0, "input-lines")}.value = "x"; return 1 })()`)
       expect("Ctrl-D ends the input: EOFError, after the transcript so far", state.output.startsWith("A? x\nx\nB? ") && /EOFError/.test(state.errText)
         && state.status === said("finishedWithError"), state)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
-      await evaluate(`window.__runner.press(0, "end")`)
+      await pressIn(0, "end")
       await waitFor(0, [said("finished"), said("finishedWithError")])
       state = await evaluate("window.__runner.state(0)")
       expect("the words.endInput button ends the input too", state.output.startsWith("A? ") && /EOFError/.test(state.errText), state)
       const EVERY = 'import sys\nfor line in sys.stdin:\n    print(line.strip().upper())\nprint("done")\n'
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify(EVERY)})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
       await answerWith("a")
       await waitFor(0, WAITING)
@@ -721,7 +734,7 @@ async function connect(chunk) {
 
       // A paste of two lines answers two input() calls (S2).
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify(ASKING)})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
       await evaluate(`window.__runner.paste(0, ${JSON.stringify("Ada\n15\n")})`)
       await waitFor(0, [said("finished"), said("finishedWithError")])
@@ -730,15 +743,15 @@ async function connect(chunk) {
 
       // Stop while it waits; another block's Run while it waits.
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify('input("Wait? ")\n')})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
-      await evaluate(`window.__runner.press(0, "stop")`)
+      await pressIn(0, "stop")
       state = await evaluate("window.__runner.state(0)")
       expect("Stop ends a program that waits, and the field goes", state.status === said("stopped") && !state.answerShown && !state.endShown, state)
       state = await runBlock(0, 'print("after a stop")')
       expect("Run works again after stopping a program that waited", state.output === "after a stop\n", state)
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify('input("Wait? ")\n')})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
       state = await runBlock(1, 'print("the other block")')
       const stoppedWaiting = await evaluate("window.__runner.state(0)")
@@ -747,7 +760,7 @@ async function connect(chunk) {
 
       // The echoes count toward the cap.
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify("while True:\n    input()\n")})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
       await evaluate(`window.__runner.paste(0, ${JSON.stringify(("x".repeat(4000) + "\n").repeat(26))})`)
       const capped = await waitFor(0, [said("outputTooLong"), said("finished"), said("finishedWithError")])
@@ -763,7 +776,7 @@ async function connect(chunk) {
       const queuedBlock = await evaluate("window.__runner.state(1)")
       expect("an autorun that asks waits, takes no focus, and the next autorun waits its turn", autorunWaits === said("waitingForInput")
         && state.answerShown && !state.answerFocused && queuedBlock.status === "", { first: state, second: queuedBlock.status })
-      await evaluate("window.__runner.answer(0).focus()")
+      await pointer.press("window.__runner.answer(0)", "the field a program waits at")
       await answerWith("Ada")
       await waitFor(1, [said("finished")])
       state = await evaluate("window.__runner.state(0)")
@@ -775,7 +788,7 @@ async function connect(chunk) {
         await open(liveBase + fromPath)
         await evaluate("(() => { window.__plantoirSamePage = true; return 1 })()")
         const before = await evaluate("self.crossOriginIsolated === true")
-        await evaluate(`(() => { const link = Array.from(document.querySelectorAll("article a, .center a")).find((a) => decodeURIComponent(a.getAttribute("href") || "").includes(${JSON.stringify(linkPart)})); link.click(); return 1 })()`)
+        await pointer.press(`Array.from(document.querySelectorAll("article a, .center a")).find((a) => decodeURIComponent(a.getAttribute("href") || "").includes(${JSON.stringify(linkPart)}))`, `the link to ${linkPart}`)
         for (let tries = 0; tries < 80; tries += 1) {
           await pause(250)
           const here = await evaluate(`decodeURIComponent(location.pathname).includes(${JSON.stringify(linkPart)}) && document.readyState === "complete"`)
@@ -788,7 +801,7 @@ async function connect(chunk) {
       expect("a link from a plain page to a runner page loads it whole, isolated", !crossing.before && crossing.after && crossing.whole, crossing)
       await evaluate(PAGE_HELPERS)
       await evaluate(`window.__runner.setCode(0, ${JSON.stringify('print(input("Name? "))\n')})`)
-      await evaluate(`window.__runner.press(0, "run")`)
+      await pressIn(0, "run")
       expect("reached by a link, the runner page asks live", (await waitFor(0, WAITING)) === said("waitingForInput"))
       crossing = await follow(LIVE_AUTORUN, "Live-Framed")
       const frameLoaded = await evaluate(`(() => { const frame = document.querySelector("iframe.plantoir-live-frame"); try { return !!frame && !!frame.contentDocument && frame.contentDocument.body.textContent.length > 0 } catch { return false } })()`)
@@ -853,7 +866,7 @@ async function connect(chunk) {
         servers.push(bad)
         await open(`http://127.0.0.1:${bad.port}${pagePath}`)
         const begun = Date.now()
-        await evaluate(`window.__runner.press(0, "run")`)
+        await pressIn(0, "run")
         const status = await evaluate(`window.__runner.settled(0, ${JSON.stringify(ENDED)}, ${RULES.loading.watchdogSeconds + 10})`)
         wrong[mode] = { status, seconds: Math.round((Date.now() - begun) / 100) / 10 }
         expect(`a server that ${mode === "missing" ? "lacks the worker" : mode === "wasm-type" ? "sends .wasm as octet-stream" : "allows no wasm"} ends in the contract's words`, status === word, wrong[mode])

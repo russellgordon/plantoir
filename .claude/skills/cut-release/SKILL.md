@@ -42,6 +42,9 @@ picture cannot show.
    the expected-failure count (what #566 removes), the "A second deploy
    with nothing changed, per host" lines (#892) and any "answered on
    retry" lines into the release's record, beside the gate's totals.
+2d. **A Mac cut: `StateDirectoryUITests`, run alone (#985)**, at the commit
+   being released, with no other Plantoir open and nothing building on that
+   Mac. It must read passed, not skipped; no gate runs it.
 3. The bundle(s) to attach:
    - `mac-app/dist/Plantoir-macOS.dmg` (freshly built & notarized by `DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer mac-app/publish.sh -Sign`
      — name the Xcode: `xcode-select` points at 27.0 here, and releases are built with 26.6.
@@ -245,7 +248,7 @@ Style rules, in order of importance:
   "Publish a section to…". (This skill's own "publish a release" is about
   GitHub releases, a third sense, and stays.)
 - Cover BOTH platforms when the release carries both assets; label
-  platform-specific items "(Windows)" / "(macOS)" only when they truly
+  platform-specific items "(Windows)" / "(Mac)" only when they truly
   apply to one side.
 - **When only one platform ships, say so in the first line, plainly** —
   "macOS: no changes", or the reverse, and where the other platform's
@@ -500,6 +503,25 @@ it from the SAME DMG. Three places carry the notes; change all three:
    `website/updates/macos-notes.html` and `site/` by path on `main`, push,
    `python3 website/build.py --deploy`, then `--verify-deploy` ✅; merge
    `main` back into `dev`.
+
+**Rewording MORE than the newest release (#841, 2026-11-13: 23 items at
+once).** Do not use step 2: it would need every release's DMG and would remake
+and re-upload every delta, only to change text that sits outside each
+download's own signature. Instead, on `main`:
+
+- Each item's `<description>` is the cumulative notes page as of that release.
+  Render each release's approved notes with `update_feed.notes_section` (its
+  version, build number and required warning as the item has them), and rebuild
+  every item's description and `macos-notes.html` from those sections.
+- First prove the rebuild: rendering the OLD notes must give the old feed back
+  byte for byte. Then check that nothing but the notes changed: enclosures,
+  deltas, lengths, download signatures and `criticalUpdate`.
+- Sign the feed again as a whole with `sign_update`, and verify it against the
+  app's `SUPublicEDKey`. Then steps 1 and 3 above, for every release reworded.
+- Read the live feed back and compare every item with the approved text.
+
+The Windows feed's signature covers its notes and its key is on the Windows
+PC, so that feed is signed there (#857).
 
 Check with a sentence from the OLD text, not a word count: `grep -c "<old
 phrase>" website/updates/macos.xml` must be 0 and the new phrase 1 (an

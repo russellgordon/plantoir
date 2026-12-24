@@ -53,6 +53,27 @@ public class ClubSettingsUiTests
     }
 
     /// <summary>
+    /// The unit word's sheet is closed by the rename itself once it has ended
+    /// (#1064): the press never closes it, and holds no deferral meanwhile.
+    /// </summary>
+    [UiFact]
+    public void TheUnitWordsSheetClosesOnceTheRenameHasEnded()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
+        app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Chapter";
+        var rename = app.Find("PrimaryButton", "the sheet's Rename");
+        Assert.True(Retry.WhileFalse(() => rename.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Rename never became available");
+        rename.AsButton().Invoke();
+
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameUnitWordField", TimeSpan.Zero) is null, TimeSpan.FromSeconds(60)).Result,
+                    "the sheet stayed up after the rename");
+        string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
+        Assert.Equal("Chapter", (string?)JsonNode.Parse(File.ReadAllText(path))!["unit_word"]);
+    }
+
+    /// <summary>
     /// The short label's box takes no 13th character (Round 43 ruling 74).
     /// What only WinUI's own box can show: where the caret is told to be, and
     /// an emoji counted as one.

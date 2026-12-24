@@ -78,21 +78,22 @@ public class SectionProblemsContractTests
     }
 
     /// <summary>
-    /// <c>alert.cases</c>, through the answers FILE: "answered" is read back
+    /// <c>band.cases</c>, through the answers FILE: "answered" is read back
     /// from disk, as a relaunch (or a second marker of the same build) reads it.
     /// </summary>
     [Fact]
-    public void AlertCases()
+    public void BandCases()
     {
         string workingFolder = Path.Combine(Path.GetTempPath(), "plantoir-alert-cases-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(workingFolder);
         try
         {
-            foreach (var testCase in Section()["alert"]!["cases"]!.AsArray())
+            foreach (var testCase in Section()["band"]!["cases"]!.AsArray())
             {
                 string name = testCase!["name"]!.ToString();
                 int newCount = testCase["new"]!.GetValue<int>(), goneCount = testCase["gone"]!.GetValue<int>();
-                var made = Made("2026-11-01T09:00:00Z", Array.Empty<SectionProblemRow>(),
+                var made = Made("2026-11-01T09:00:00Z",
+                    Enumerable.Range(0, newCount).Select(i => new SectionProblemRow { Id = $"figuresCouldNotBeDrawn|p|tikz|k{i}", Kind = "figuresCouldNotBeDrawn" }).ToList(),
                     newIds: Enumerable.Range(0, newCount).Select(i => $"figuresCouldNotBeDrawn|p|tikz|k{i}").ToList(),
                     goneIds: Enumerable.Range(0, goneCount).Select(i => $"quizzesNotReady|p|{i}").ToList(),
                     alertKey: "key-" + name);
@@ -104,7 +105,7 @@ public class SectionProblemsContractTests
                     kept.Write(workingFolder);
                     answered = ProblemsAcknowledgements.Read(workingFolder).Answered("mpm2d", 1);
                 }
-                Assert.True(SectionProblemsRules.AlertIsDue(made, answered) == testCase["expect"]!.GetValue<bool>(), name);
+                Assert.True(SectionProblemsRules.UnansweredIds(made, answered, new HashSet<string>()).Count > 0 == testCase["expect"]!.GetValue<bool>(), name);
             }
         }
         finally { try { File.Delete(ProblemsAcknowledgements.PathFor(workingFolder)); Directory.Delete(workingFolder, true); } catch { } }
@@ -135,7 +136,7 @@ public class SectionProblemsContractTests
             Assert.False(SectionProblemsRules.NotAboutThePage.ContainsKey(kind), $"{kind} is held as no kind here, and SectionProblemsRules.NotAboutThePage names it");
         }
         Assert.Equal(problems["marker"]!["prefix"]!.ToString(), SectionProblemsMarker.Prefix);
-        Assert.Equal(problems["alert"]!["acknowledgedKept"]!.GetValue<int>(), ProblemsAcknowledgements.Kept);
+        Assert.Equal(problems["band"]!["acknowledgedKept"]!.GetValue<int>(), ProblemsAcknowledgements.Kept);
         Assert.Equal(problems["file"]!["name"]!.ToString(), SectionProblemsRecord.FileName);
         Assert.Equal(problems["file"]!["version"]!.GetValue<int>(), SectionProblemsRecord.Version);
     }
@@ -176,7 +177,7 @@ public class SectionProblemsContractTests
         var members = typeof(SectionProblemsWording).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .ToDictionary(f => f.Name, f => (string)f.GetValue(null)!);
-        Assert.Equal(19, words.Count);
+        Assert.Equal(17, words.Count);
         foreach (var (key, value) in words)
         {
             string name = char.ToUpperInvariant(key[0]) + key[1..];
@@ -191,56 +192,15 @@ public class SectionProblemsContractTests
     public void TheFillersSayTheContractsWords()
     {
         var words = Section()["words"]!;
-        Assert.Equal(words["alertTitleOne"]!.ToString().Replace("{course}", "MPM2D").Replace("{section}", "1"),
-                     SectionProblemsWording.AlertTitle(1, "MPM2D", 1));
-        Assert.Equal(words["alertTitleSeveral"]!.ToString().Replace("{count}", "3").Replace("{course}", "MPM2D").Replace("{section}", "2"),
-                     SectionProblemsWording.AlertTitle(3, "MPM2D", 2));
+        Assert.Null(SectionProblemsWording.BandLine(0, "MPM2D", 1));
+        Assert.Equal(words["bandOne"]!.ToString().Replace("{course}", "MPM2D").Replace("{section}", "1"),
+                     SectionProblemsWording.BandLine(1, "MPM2D", 1));
+        Assert.Equal(words["bandSeveral"]!.ToString().Replace("{count}", "3").Replace("{course}", "MPM2D").Replace("{section}", "2"),
+                     SectionProblemsWording.BandLine(3, "MPM2D", 2));
         // One pass: a brace inside a VALUE is never read as a placeholder.
         Assert.Equal(words["intro"]!.ToString().Replace("{section}", "4").Replace("{course}", "A{section}B"),
                      SectionProblemsWording.IntroFor("A{section}B", 4));
-        var one = new SectionProblemRow { Id = "x", Kind = "mediaFolderMissing", Sentence = "The Media folder is missing." };
-        Assert.Equal(new[] { "The Media folder is missing.", SectionProblemsWording.AlertMessage, SectionProblemsWording.AlertAlsoGoneOne },
-                     SectionProblemsWording.AlertParagraphs(new[] { one }, 1));
-        Assert.Equal(new[] { SectionProblemsWording.AlertMessage, words["alertAlsoGoneSeveral"]!.ToString().Replace("{count}", "2") },
-                     SectionProblemsWording.AlertParagraphs(new[] { one, one }, 2));
     }
-
-    /// <summary>
-    /// The order a teacher sees (today's class, the alert, the checklist) and
-    /// the bound that keeps the checklist from waiting for ever on an alert
-    /// that is due but not up here (#734 review, finding 1).
-    /// </summary>
-    [Theory]
-    [InlineData(false, false, false, 0, false)]   // nothing in front: shown
-    [InlineData(true, false, false, 0, true)]     // the alert (or a repair's outcome) on screen here
-    [InlineData(true, false, true, 600, true)]    // ... however long the teacher reads it
-    [InlineData(false, true, false, 0, true)]     // today's-class question first
-    [InlineData(false, false, true, 0, true)]     // the alert is due: it comes first
-    [InlineData(false, false, true, 9, true)]
-    [InlineData(false, false, true, 10, false)]   // due but never up here: not for ever
-    [InlineData(false, false, true, 3600, false)]
-    public void TheChecklistFollowsTheAlert_ButNeverWaitsForEver(bool dialogUp, bool todaysClassUp, bool alertDue, int seconds, bool waits) =>
-        Assert.Equal(waits, SectionProblemsRules.TheChecklistWaits(dialogUp, todaysClassUp, alertDue, TimeSpan.FromSeconds(seconds)));
-
-    /// <summary>
-    /// Nothing in front and nothing due: the checklist goes up at once, in the
-    /// turn that offered it, as in 1.9.0 (third review on #734).
-    /// </summary>
-    [Theory]
-    [InlineData(false, false, false, true)]
-    [InlineData(true, false, false, false)]
-    [InlineData(false, true, false, false)]
-    [InlineData(false, false, true, false)]
-    public void WithNothingDueTheChecklistGoesAtOnce(bool dialogUp, bool todaysClassUp, bool alertDue, bool atOnce) =>
-        Assert.Equal(atOnce, SectionProblemsRules.TheChecklistGoesAtOnce(dialogUp, todaysClassUp, alertDue));
-
-    /// <summary>
-    /// The contract says the checklist FOLLOWS the alert; the rule's order is
-    /// that sentence, not a choice of this app's.
-    /// </summary>
-    [Fact]
-    public void TheContractPutsTheChecklistAfterTheAlert() =>
-        Assert.Contains("The links checklist (#379) follows it.", Section()["alert"]!["rule"]!.ToString());
 
     /// <summary>
     /// The app's read stands in a launcher's way as little as Windows allows
@@ -300,12 +260,27 @@ public class SectionProblemsContractTests
         Assert.Equal("figuresCouldNotBeDrawn, quizzesNotReady",
                      SectionProblemsRules.KindsNamed(new[] { "figuresCouldNotBeDrawn|a", "quizzesNotReady|b|#2", "figuresCouldNotBeDrawn|c" }));
         Assert.Equal("none", SectionProblemsRules.KindsNamed(Array.Empty<string>()));
-        Assert.Equal("answered the alert about new problems: Not Now", SectionProblemsRules.AnswerLine(SectionProblemsRules.AnsweredNotNow));
+        Assert.Equal("answered the line about new problems: Dismiss", SectionProblemsRules.AnswerLine(SectionProblemsRules.AnsweredDismiss));
         // The contract's line template, with its {course}/{section} · front
         // that ActivityTrail.Note writes on every line here.
         string template = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
             .Single(e => e!["event"]!.ToString() == ActivityTrail.KeyFor(ActivityTrail.Event.ProblemsChanged))!["line"]!.ToString();
         Assert.StartsWith("{course}/{section} · the {occasion} found {new} new and {gone} fewer problems (new: {kinds}; gone: {kinds})", template);
+    }
+
+    /// <summary>Each line's Dismiss is named with the button's own word first, then its line (#991): two can show at once.</summary>
+    [Fact]
+    public void EachDismissSaysWhichLineItAnswers()
+    {
+        string problems = SectionProblemsWording.BandLine(2, "MPM2D", 1)!;
+        string hiddenPages = Plantoir.Core.Assist.LinksChecklistWording.BandLine(2)!;
+        string word = Section()["words"]!["dismiss"]!.ToString();
+        Assert.Equal($"{word}: {problems}", SectionProblemsWording.DismissNamed(problems));
+        Assert.Equal($"{word}: {hiddenPages}", SectionProblemsWording.DismissNamed(hiddenPages));
+        string view = System.IO.File.ReadAllText(System.IO.Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionDetailView.xaml.cs"));
+        Assert.Contains("AutomationProperties.SetName(dismiss, SectionProblemsWording.DismissNamed(sentence));", view);
+        Assert.Contains("ShowALine(NewProblemsLine, NewProblemsText, NewProblemsDismiss, problems,", view);
+        Assert.Contains("ShowALine(HiddenPagesLine, HiddenPagesText, HiddenPagesDismiss, hiddenPages,", view);
     }
 
     /// <summary>The marker the contract's example prints, read from its prefix onward — glued behind half a line too — and kept out of the console.</summary>

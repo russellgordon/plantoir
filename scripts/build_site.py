@@ -2726,7 +2726,7 @@ def _count_runner_pages(content_root: Path) -> dict:
             post = frontmatter.loads(page["text"])
         except Exception:
             continue
-        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), post.content):
+        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), page["text"]):
             counts[engine] = counts.get(engine, 0) + 1
     return counts
 
@@ -2757,7 +2757,7 @@ def _prepare_runnable_swift(content_root: Path, output_dir: Path, course_dir: Pa
             except Exception:
                 continue
             pages.append({"place": page["place"], "codeRunner": post.get("codeRunner"),
-                          "body": post.content, "source": page["source"]})
+                          "text": page["text"], "source": page["source"]})
         cache_root = toolchain_paths.merged_output_root(course_dir) / swift_blocks.CACHE_FOLDER
         return swift_blocks.prepare(pages, output_dir, cache_root)
     except Exception as error:
@@ -3530,18 +3530,14 @@ def _links_checklist_offer(content_root: Path, section_number: int,
        the earliest visible class reaching it (date, then title) — except a
        page a class links DIRECTLY in the way the build's own date pass reads
        links, which the build has already dated (`datedByTheBuild`).
-    3. `notReachedByAClass`: every other hidden non-class page a visible page,
-       or an offered page, links to — closed transitively, stopping at class
-       pages — dated as the first class of the year.
-    4. `class`: every hidden class page such a link lands on. Never walked
-       through, never dated, never ticked by default.
+    3. `notReachedByAClass`: every other hidden non-class page — dated as the
+       first class of the year.
+    4. `class`: every hidden class page. Never dated, never ticked by default.
     5. A page in the published-pages record keeps its date; a folder index or
        Key Links is never dated.
-    6. `dependsOn` (#385): for a non-class row no VISIBLE page links, the
-       offered non-class rows that do link it — nearest to a visible page
-       first (fewest offered pages between), then by place, never truncated.
-       The apps publish such a row only with one of them, and list it under
-       the first. A class row is never a parent and never depends on one.
+    6. Only a page that a page students can SEE links is offered, in any group
+       (#991): one that only hidden pages link is left out, so `dependsOn`
+       is always empty.
     Ticked by default: every non-class row, except one that a HIDDEN class
     links directly while no visible class does (director's ruling on Q1 and
     plan-review finding 5): that page is the later class's material and
@@ -3652,45 +3648,30 @@ def _links_checklist_offer(content_root: Path, section_number: int,
                     continue
                 step_two_claim.setdefault(second, class_page)
 
-    from_a_class = []
+    # Every hidden page a page students can see links (#991): these and no
+    # others are offered. A page only another hidden page links is no dead
+    # link for a student; it joins the list once the page linking it shows.
+    linked_from_a_visible_page = set()
     for page in text_by_page:
-        if not hidden[page] or is_class[page]:
+        if hidden[page]:
             continue
-        if page in direct_claim or page in step_two_claim:
-            from_a_class.append(page)
-    from_a_class_set = set(from_a_class)
-
-    # 3: every other hidden page a visible or offered page links to, closed
-    # transitively; 4: the hidden classes those links land on.
-    not_reached = []
-    not_reached_set = set()
-    class_rows = []
-    class_rows_set = set()
-    queue = []
-    for page in sorted(text_by_page, key=lambda each: each.relative_to(content_root).as_posix()):
-        if not hidden[page]:
-            queue.append(page)
-    for page in from_a_class:
-        queue.append(page)
-    walked = set()
-    while queue:
-        page = queue.pop(0)
-        if page in walked:
-            continue
-        walked.add(page)
         for landed in links_of(page):
-            if not hidden[landed]:
-                continue
-            if is_class[landed]:
-                if landed not in class_rows_set:
-                    class_rows_set.add(landed)
-                    class_rows.append(landed)
-                continue
-            if landed in from_a_class_set or landed in not_reached_set:
-                continue
-            not_reached_set.add(landed)
-            not_reached.append(landed)
-            queue.append(landed)
+            if hidden[landed]:
+                linked_from_a_visible_page.add(landed)
+
+    # 2: used by a class; 3: every other one; 4: the hidden classes.
+    from_a_class = []
+    not_reached = []
+    class_rows = []
+    for page in text_by_page:
+        if page not in linked_from_a_visible_page:
+            continue
+        if is_class[page]:
+            class_rows.append(page)
+        elif page in direct_claim or page in step_two_claim:
+            from_a_class.append(page)
+        else:
+            not_reached.append(page)
 
     # Which classes link each page directly — for "first used in" and the
     # ticking rule.
@@ -3704,7 +3685,7 @@ def _links_checklist_offer(content_root: Path, section_number: int,
             first_hidden_class_linking.setdefault(landed, class_page)
 
     # Who links each offered page, visible pages first.
-    offered = from_a_class_set | not_reached_set | class_rows_set
+    offered = linked_from_a_visible_page
     linked_from = {}
     for page in sorted(text_by_page, key=lambda each: (hidden[each], _place_in_the_course(each, content_root))):
         if hidden[page] and page not in offered:
@@ -3712,44 +3693,6 @@ def _links_checklist_offer(content_root: Path, section_number: int,
         for landed in links_of(page):
             if landed in offered:
                 linked_from.setdefault(landed, []).append(_place_in_the_course(page, content_root))
-
-    # #385: which offered pages students could reach ONLY through another
-    # offered page. A page no visible page links is published only with a
-    # row that links it. A class row is never a parent (the walk never goes
-    # through a class) and never depends on one (a class is a row of its own).
-    def place_of(page: Path) -> str:
-        return _place_in_the_course(page, content_root)
-
-    has_a_visible_linker = set()
-    offered_linkers = {}
-    for page in sorted(text_by_page, key=place_of):
-        for landed in links_of(page):
-            if landed not in offered or is_class[landed]:
-                continue
-            if not hidden[page]:
-                has_a_visible_linker.add(landed)
-            elif page in offered and not is_class[page]:
-                offered_linkers.setdefault(landed, []).append(page)
-    nearness = {}
-    frontier = []
-    for page in sorted(offered, key=place_of):
-        if not is_class[page] and page in has_a_visible_linker:
-            nearness[page] = 0
-            frontier.append(page)
-    while frontier:
-        page = frontier.pop(0)
-        for landed in links_of(page):
-            if landed in offered and not is_class[landed] and landed not in nearness:
-                nearness[landed] = nearness[page] + 1
-                frontier.append(landed)
-    depends_on = {}
-    for page in offered:
-        if is_class[page] or page in has_a_visible_linker:
-            depends_on[page] = []
-            continue
-        parents = sorted(offered_linkers.get(page, []),
-                         key=lambda each: (nearness.get(each, 1 << 30), place_of(each)))
-        depends_on[page] = [place_of(each) for each in parents]
 
     # The first class of the year, the way `_find_first_class_created` finds
     # it: the first-class pattern if it is dated, else the earliest class.
@@ -3777,7 +3720,7 @@ def _links_checklist_offer(content_root: Path, section_number: int,
         entry = {"place": place, "title": title_of(page), "group": group, "ticked": True,
                  "step": None, "claimedBy": None, "date": None, "why": None,
                  "firstUsedIn": None, "linkedFrom": (linked_from.get(page) or [])[:10],
-                 "dependsOn": depends_on.get(page, [])}
+                 "dependsOn": []}
         if group == "class":
             entry["ticked"] = False
             entry["why"] = "classNeverDated"
@@ -3856,7 +3799,7 @@ def _offer_the_links_checklist(content_root: Path, course_dir: Path, course_code
     — so a dead link fixed in Obsidian stops being offered — and prints one
     marker line the app matches to the build it watched. A course kept for
     reference (or one whose settings cannot say) gets no offer: last year's
-    course is frozen, and the finding's alert stays exactly as it was.
+    course is frozen, and the finding is a row on the Problems tab alone.
     Never fails a build: the offer is a convenience on top of a finding that
     has already been announced.
     """
@@ -8089,6 +8032,9 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     style as well as an attribute because Quartz's `video { width: 100% }`
     beats the attribute, and it never passes the column's own width. A video with no size after
     the bar keeps the full width, exactly as before.
+
+    #1128: `![words|400](Media/clip.mp4)` the same way. Quartz turns that
+    picture into a video in a step of its own, with the words in its `alt`.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
@@ -8110,8 +8056,48 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                       type: "html",
                       value: `<video src="${url}"${sized} controls></video>`,
                     }
+'''),
+         ('''                const newNode: Html = {
+                  type: "html",
+                  value: `<video controls src="${node.url}"></video>`,
+                }
+''',
+          r'''                // #1128: ![words|400](clip.mp4), read the same way.
+                const size = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(node.alt ?? "")?.groups
+                const height = size?.height ? ` height="${size.height}"` : ""
+                const sized = size?.width
+                  ? ` width="${size.width}"${height} style="width: ${size.width}px; max-width: 100%"`
+                  : ""
+                const newNode: Html = {
+                  type: "html",
+                  value: `<video controls src="${node.url}"${sized}></video>`,
+                }
+''')),
+        "a video of the teacher's own keeps the full width whatever size is typed")
+
+
+YOUTUBE_ADDRESSES_MARKER = "PLANTOIR-YOUTUBE-ADDRESSES"
+
+
+def patch_youtube_addresses(ofm_ts_path: Path) -> bool:
+    """
+    #940: Quartz's own YouTube step takes any picture's address holding "v/"
+    and then eleven characters for a video, so `![[Media/Dev/diagram.png]]`
+    became an empty player. It now looks only at an address of YouTube's own,
+    by the test videoRules.js makes before it. Turning the step off instead
+    would lose the player an `<img>` typed as HTML gets from it.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, YOUTUBE_ADDRESSES_MARKER,
+        (('''              if (node.tagName === "img" && typeof node.properties.src === "string") {
+                const match = node.properties.src.match(ytLinkRegex)
+''',
+          f"              // {YOUTUBE_ADDRESSES_MARKER} (#940): an address of YouTube's own, never a picture's.\n"
+          r'''              if (node.tagName === "img" && typeof node.properties.src === "string"
+                && /^(?:(?:https?:)?\/\/)?(?:[a-z0-9-]+\.)*(?:youtube(?:-nocookie|kids|education)?\.com|youtube\.googleapis\.com|youtu\.be)\//i.test(node.properties.src)) {
+                const match = node.properties.src.match(ytLinkRegex)
 '''),),
-        "a video shown with ![[...]] keeps the full width whatever size is typed")
+        "a picture in a folder whose name ends in v may be shown as an empty video player")
 
 
 WATCHER_PATHS_MARKER = "PLANTOIR-WATCHER-PATHS"
@@ -11754,8 +11740,10 @@ def build_section_site(
     emit_done_wired = patch_quartz_build_done_marker(output_dir / "quartz" / "build.ts")
     # #1058, ALWAYS: a list shown from another page keeps its own indent.
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
-    # #1081, ALWAYS: a video's size after the bar, as a picture's.
+    # #1081 and #1128, ALWAYS: a video's size after the bar, as a picture's.
     patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #940, ALWAYS: only an address of YouTube's own is a YouTube video.
+    patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #703, ALWAYS: the preview server's watcher reads Windows' paths.
     patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")
 

@@ -1,6 +1,6 @@
 ---
 name: plantoir-handouts
-description: Use when a teacher asks for help making something to print and hand out - a worksheet, warmup, review sheet, practice set, quiz, test, answer key or solutions - or asks for one to be made, in any course. Offers the house style (a LaTeX source compiled to a PDF, with its answer key from the same file), says where the files go (and remembers the folder for the course), how the page looks, how tables are bordered, aligned and turned, how far a graph is drawn and when it has arrowheads, how the answer key keeps the question copy's layout, worked examples with substituted values and side notes, a hints sheet from the same source, the finite-difference scaffold, task cards, lesson materials (warmups, task cards, summaries, exercises with hints) and plain wording, how quizzes and tests differ, and how every answer is checked, every page rendered and looked at, and the checker run before handing over.
+description: Use when a teacher asks for help making something to print and hand out - a worksheet, warmup, review sheet, practice set, quiz, test, answer key or solutions - or asks for one to be made, in any course. Offers the house style (a LaTeX source compiled to a PDF, with its answer key from the same file), says where the files go (and remembers the folder for the course), how the page looks, how tables are bordered, aligned and turned, how far a graph is drawn and when it has arrowheads, how the answer key keeps the question copy's layout, worked examples with substituted values and side notes, a hints sheet from the same source, the finite-difference scaffold, task cards, lesson materials (warmups, task cards, summaries, exercises with hints) and plain wording, how working is set out in a key, what each colour means, a package for a student working alone, how quizzes and tests differ, and how every answer is checked, every page rendered and looked at, and the checker run before handing over.
 ---
 
 # Making a printed handout in the house style
@@ -243,6 +243,7 @@ look the same:
   example from the sheet: "Final answers only. Equivalent forms are fine
   (for example, $(0, 3)$ or "the $y$-intercept is 3")." The starter's key
   says it.
+- **How working is set out**, in a key or in solutions, is in section 15.
 
 ## 4. The look
 
@@ -347,6 +348,7 @@ blanks, that is:
   version from `starters/Quiz.tex` in this house style.
 - In the solutions, working is dark blue and balancing steps (what is done
   to both sides) light red, so they stay distinct when printed in greyscale.
+  Each step is on its own line (section 15).
 - **A lettered part hangs under its first word.** When a part a), b), c)
   runs to more than one line, every line after the first starts under the
   part's first word, and the letter stands alone to the left, as a numbered
@@ -518,6 +520,9 @@ Go through every line, on the rendered pages of every copy:
   is one the topic needs. The hints give no answer away (section 13).
 - Every worked example teaches its method in full, with the value put in
   marked and a note beside the step that needs one (section 4).
+- All working is vertical, one step per line, with an equals sign starting
+  its first line (section 15). Every colour that means something means one
+  thing, and every tinted part has its label (section 16).
 - No page is less than a third full except the last, nothing is clipped,
   no box is split across pages, no question is parted from its parts.
 - The corners come from the course's settings, with no placeholder left
@@ -823,19 +828,72 @@ five parts, and a short "check it" line is the most it may add. Core cards
 come first, then extension cards, marked as extensions. Section 11 has the
 rules for graphs and tables on cards.
 
+- **When a card asks students to search, it shows what the search must
+  satisfy.** Where students could stop at the first pair that multiplies
+  correctly, print that attempt as an imagined student's, to be tested
+  ("Would the whole area be right with Delia's numbers?"). The next card
+  asks the same thing without help, with numbers whose most tempting pair
+  fails.
+- **Choose numbers that make students decide**: with $10x^2$ and $30x$, the
+  greatest common factor is not the only common factor.
+- **A hint on a card is labelled "HINT:"**, in bold, and comes after the
+  questions. It never gives the key idea away.
+- **A card may print a small empty table for students to copy**: its
+  headings, the first row done if that helps, empty rows, and "Add
+  rows until you find a pair of integers that fits." Print a few rows,
+  never the exact number of rows the answer needs. Nobody writes on a card.
+- **A notation or a layout is taught directly** (the cross method, for
+  example), never worked out backwards from a finished example. Explain each
+  trial in a paragraph of its own, and keep one question that ties the
+  layout to an earlier idea.
+- **Where an answer ties one figure to another, the picture shows the
+  link**: the two drawn side by side with matching marks, not only
+  described in words.
+- **Partly fill the first part** of a layout students have not met. Two
+  short parts may sit side by side, so a question stays whole on its page.
+  A shape drawn inside another is clipped to it.
+
+### Warmup
+
+When a lesson has a warmup, its last question may lead to the day's cards:
+expand four products, then ask how the constant term and the coefficient of
+the first degree term are linked to the constant terms of the binomials.
+No number on a warmup repeats a card's question that day; check the earlier
+days too before choosing numbers.
+
 ### Summary
 
 When a lesson has a summary, it states what the lesson built (its core
 cards, when it has them): accurately, completely, and nothing the lesson
 did not reach. Where a picture explains better than algebra, use the
 picture: for example, why the steps of $y = x^2$ go 1, 3, 5, shown as a
-staircase on the graph beside squares that grow by L-shaped layers.
+staircase on the graph beside squares that grow by L-shaped layers. A layout
+that was taught gets a worked example or two. Never write "(Card 5)" or any
+other card number in a summary, and never split one section's explanation
+across two pages.
 
 ### Exercise
 
 Unless the teacher asks for something else (a review across several
 lessons, say), an exercise stays on the topic of the lesson it belongs to
 and needs nothing from a later lesson.
+
+- **An exercise is sized by its work, never by its pages.** This holds for a
+  practice set, homework or an opportunity to learn. What counts is how
+  much work is on it and how difficult the work is, not how the layout
+  falls.
+- When you plan one, or brief another agent to write one, give no page
+  target. Say how much routine practice of the day's idea is wanted, and
+  that the questions then climb to demanding ones (application, thinking
+  and inquiry, communication), all following from that day's lesson.
+- When you tell the teacher about one, describe its questions, their kinds
+  and their difficulty, not its number of pages.
+- Graphs, tables and writing room add pages without adding work. A sheet
+  that gains a page for them is fine; say that it grew.
+- A page limit belongs only where the page itself is the point: a one-page
+  warmup, a poster, a test with a time limit.
+- A single skill question (a simple expanding or factoring item) may match
+  a textbook's; never copy a whole run of questions.
 
 ### Hints
 
@@ -947,7 +1005,8 @@ topic, and other topics keep their answers from the start.
 ### When the length is not given, go shorter
 
 When the teacher has not said how long a piece should be, drop what is not
-essential rather than fill the class.
+essential rather than fill the class. (An exercise is sized by its work, as
+"Exercise" above says.)
 
 ### The offered template
 
@@ -1001,3 +1060,132 @@ Write so that a student who is still learning English can follow.
 - Contexts you invent never involve firearms or ammunition: a dice game, a
   race or a treasure hunt will do. A teacher's own material, and a course
   whose subject requires the topic, are the teacher's.
+- **Use the exact mathematical words**: "the constant term of each
+  binomial", "the coefficient of the first degree term", "two integers that
+  multiply to 18 and add to 11", "the simplified expression". Never "the two
+  numbers", "the number in the bracket" or "the answer". "Brackets" means
+  only the symbols. A factor in front is "a constant factor in front".
+- **A value is stated, never described by its sign.** Write "the constant
+  terms of the binomials are $-3$ and $7$", never "the 3 is negative". In a
+  sentence, a positive value has no plus sign in front: "The product, 18, is
+  positive."
+- **A convention is stated as a convention**, not as an instruction for one
+  part: "By convention, the first term inside the brackets of a factored
+  expression is positive."
+- **No sentence that reads as a rule to memorise** where the working already
+  shows the idea.
+- **No "harder" or "easier" labels** on sets or questions. Write "Mixed
+  practice", or name what the set holds.
+- Use plain words, not a made-up name ("the products along the arms", never
+  "arm products"), and keep the name the unit already uses for a figure
+  ("area drawing").
+
+## 15. How working is set out, in keys and solutions
+
+These hold wherever working is shown: a worked example, an answer key,
+solutions to a quiz or a test, and an answer on a page of the class website.
+
+- **Working is always vertical, one step per line.** Never
+  $5(x + 2) = 5x + 10$ along one line. A line that is itself an equation or
+  a formula is the only exception.
+- **An equals sign starts the first line of the working** written under the
+  question's expression, even when there is only one line: $= 2x + 7$, never
+  a bare $2x + 7$.
+- **The equals sign hangs to the left.** When working sits directly under
+  the question's own expression, every line starts at the same left edge as
+  that expression, and the equals sign sticks out to the left of it. The
+  starter's `\eqout` does it:
+
+  ```latex
+  $\begin{aligned}
+    & 2(x + 3) - (x - 4) \\
+    & \eqout 2x + 6 - x + 4 \\
+    & \eqout x + 10
+  \end{aligned}$
+  ```
+
+  Working with a left side of its own ($y = \ldots$) stays aligned on its
+  equals signs.
+- **Where a formula starts the work, state it first**: $A = lw$, then
+  $= 5(x + 2)$, then $= 5x + 10$, each on its own line.
+- **Show the substitution.** When an answer comes from putting values into a
+  general form (the zeros into $y = a(x - r)(x - s)$, a vertex into vertex
+  form, numbers into a formula), show the general form, then the values put
+  in, with brackets round the negatives ($y = 2(x - 4)(x - (-1))$), then the
+  result.
+- **The part letters a), b), c) sit at the left** of their part, never
+  centred above a drawing, a table or a grid.
+- **Every mark that carries meaning is explained** in a short note where it
+  appears: a dashed frame round the negative parts of an area drawing, for
+  example.
+- **A key with answers in sentences carries this note, word for word**:
+  "Answers in sentence form are exemplars; your wording may vary so long as the meaning is equivalent."
+- **A key adds no closing remark that only repeats its working.** Separate
+  claims at the end of an answer each start on a line of their own.
+- **Division notes on a factoring answer come after the answer**, set apart,
+  in the grey of the instructions line (`why` in the starter).
+- **An answer that lists trial pairs uses the table of pairs** (the two
+  integers, their product, their sum), and it includes the pairs that fail
+  for the reason the words give, such as positive pairs with the right
+  product and the wrong sum.
+- **The cross method**: an implied 1 is in red, the middle term is circled,
+  and a failed trial has a line under it. In the trial that works, each row
+  has a band of one colour behind it and its binomial has the matching tint,
+  with no underlines. The entries of the right column share a left edge; two
+  entries with the same number of digits and one minus sign are
+  right-aligned instead, so the digits line up.
+
+## 16. Colour that means something
+
+Colour helps a student match a term to its part of a picture. It is never
+the only thing that says so.
+
+- **Three colours are reserved, and each means one thing.** They hold across
+  all of a unit's cards, keys, summaries and pages, and nothing else uses
+  them. Both starters, `Handout.tex` and `Quiz.tex`, define them:
+  - pale blue (`squaredtint`, `#BED7F5`): the squared term and its part of
+    an area drawing;
+  - pale orange (`firsttint`, `#FFDDB2`): the first degree term and the
+    parts that make it;
+  - pale green (`constanttint`, `#DEF5D6`): the constant term and its part.
+
+  The shade behind a table's heading row (`tablehead`, a fainter grey-blue)
+  is not one of the three: it never marks a term.
+- **Anything else that needs marking takes a tint with no other meaning**,
+  the same one wherever that thing is shown: the rows of a table of values
+  and the matching points on the graph (a ring round the point and a tinted
+  label), or the two rows of a cross and the two binomials they give. Never
+  mark a vertex or a zero in one of the three.
+- **A term is tinted to match its part of the drawing** wherever a drawing
+  sits beside the expression, in the question as well as in the answer. In a
+  table of pairs, the row that fits is tinted the same way: the product in
+  the constant term's colour, the integers and the sum in the first degree
+  term's.
+- **A negative term keeps its sign inside the tint**, as one piece. The
+  starter's `\tint` does it: `\:\tint{firsttint}{-\:11x}`. A plus sign
+  stays outside.
+- **In the text, name a part by its colour**: "the blue region", "the orange
+  parts", never "the part 20". Every part still carries its label, so a
+  black and white copy can be followed.
+- **Marks that tie two figures together are letters** (white, on dark
+  circles), never colour alone.
+- The three tints differ in lightness, so they can be told apart in
+  greyscale; a tint you add should differ from its neighbours too. The page
+  of the class website that goes with a sheet uses the same colours.
+
+## 17. A package for working alone
+
+When a teacher asks for something a student can work through alone, for a day
+they missed, make one PDF from the day's pieces, in this order: a cover
+page, the warmup, the warmup's answers, the summary, the exercise, its
+hints, its answers, then, if there is any, extra practice and its solutions.
+Task cards are left out, because they need discussion.
+
+The cover page has:
+
+- a peach box: "Print in colour if you can";
+- one paragraph saying that the summary takes the place of the discussion;
+- a table of three columns, Step, Part and What to do, with no page numbers.
+
+Join the pieces as section 3 says. The package holds answers, so before a
+page's Print button hands it out, say so, as section 2 does.

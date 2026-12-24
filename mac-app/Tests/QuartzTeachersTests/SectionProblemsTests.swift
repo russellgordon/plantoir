@@ -91,25 +91,28 @@ final class SectionProblemsTests: XCTestCase {
         }
     }
 
-    /// `sectionProblems.alert.cases`, through the store and its answers file:
+    /// `sectionProblems.band.cases`, through the store and its answers file:
     /// a relaunch is a fresh read of the same file.
-    func testAlertCases() throws {
-        let rule: [String: Any] = try XCTUnwrap(try section()["alert"] as? [String: Any])
+    func testBandCases() throws {
+        let rule: [String: Any] = try XCTUnwrap(try section()["band"] as? [String: Any])
         let workingFolder: URL = try makeFolder("working")
         for testCase in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let newCount: Int = try XCTUnwrap(testCase["new"] as? Int)
             let goneCount: Int = try XCTUnwrap(testCase["gone"] as? Int)
             var newIDs: [String] = []
+            var rows: [SectionProblemRow] = []
             for index in 0..<newCount {
-                newIDs.append("figuresCouldNotBeDrawn|p|tikz|k\(index)")
+                let id: String = "figuresCouldNotBeDrawn|p|tikz|k\(index)"
+                newIDs.append(id)
+                rows.append(SectionProblemRow(id: id, kind: "figuresCouldNotBeDrawn", page: "p"))
             }
             var goneIDs: [String] = []
             for index in 0..<goneCount {
                 goneIDs.append("quizzesNotReady|p|\(index)")
             }
             let made: SectionProblemsRecord = record(
-                builtAt: "2026-11-01T09:00:00Z", rows: [], newIDs: newIDs, goneIDs: goneIDs, alertKey: "key-\(name)"
+                builtAt: "2026-11-01T09:00:00Z", rows: rows, newIDs: newIDs, goneIDs: goneIDs, alertKey: "key-\(name)"
             )
             var answered: Set<String> = []
             if testCase["answered"] as? Bool == true {
@@ -121,8 +124,64 @@ final class SectionProblemsTests: XCTestCase {
                 answered = ProblemsAcknowledgements.read(in: answers, forWorkingFolder: workingFolder)
                     .answered(courseCode: "mpm2d", sectionNumber: 1)
             }
-            XCTAssertEqual(SectionProblemsRules.alertIsDue(made, answered: answered), testCase["expect"] as? Bool, name)
+            let waiting: [String] = SectionProblemsRules.unansweredIDs(made, answered: answered, seen: [])
+            XCTAssertEqual(!waiting.isEmpty, testCase["expect"] as? Bool, name)
         }
+    }
+
+    /// `sectionProblems.band.sequences`, through the store, the record on
+    /// disk and the answers file: a line nobody answered stays, whichever
+    /// build found the problems (Russell, R43-60), and only Show, Dismiss or
+    /// a build without them takes it away.
+    func testBandSequences() throws {
+        let rule: [String: Any] = try XCTUnwrap(try section()["band"] as? [String: Any])
+        let sequences: [[String: Any]] = try XCTUnwrap(rule["sequences"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(sequences.count, 8)
+        let store: SectionProblems = SectionProblems.shared
+        for sequence in sequences {
+            let name: String = try XCTUnwrap(sequence["name"] as? String)
+            let (workingFolder, course) = try makeCourse(sections: [1])
+            var stepNumber: Int = 0
+            for step in try XCTUnwrap(sequence["steps"] as? [[String: Any]]) {
+                stepNumber += 1
+                if let build = step["build"] as? String {
+                    var rows: [[String: Any]] = []
+                    for id in try XCTUnwrap(step["rows"] as? [String]) {
+                        rows.append(["id": id, "kind": "figuresCouldNotBeDrawn", "page": "p"])
+                    }
+                    let object: [String: Any] = [
+                        "version": 1, "course": "MPM2D", "section": 1, "buildId": build, "alertKey": build,
+                        "rows": rows, "changed": ["new": try XCTUnwrap(step["new"] as? [String]), "gone": [String]()]
+                    ]
+                    let data: Data = try JSONSerialization.data(withJSONObject: object)
+                    try writeRecord(try XCTUnwrap(String(data: data, encoding: .utf8)), course: course, section: 1)
+                    store.reload(folder: workingFolder, course: course)
+                } else if let press = step["press"] as? String {
+                    store.answer(with: press, folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1)
+                } else {
+                    XCTAssertEqual(step["relaunch"] as? Bool, true, name)
+                    store.reset()
+                    store.reload(folder: workingFolder, course: course)
+                }
+                XCTAssertEqual(
+                    store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1),
+                    step["shows"] as? Int, "\(name), step \(stepNumber)"
+                )
+            }
+        }
+    }
+
+    /// VoiceOver hears a line once: not again when the section is shown
+    /// again, but again when its words change or it comes back.
+    func testVoiceOverHearsALineOnce() throws {
+        let folder: URL = try makeFolder("voiceover")
+        let store: SectionProblems = SectionProblems.shared
+        var told: [Bool] = []
+        for sentence in ["Two.", "Two.", "Three.", nil, "Three."] as [String?] {
+            told.append(store.isNewToVoiceOver(sentence, line: "problems", folder: folder, courseCode: "MPM2D", sectionNumber: 1))
+        }
+        XCTAssertEqual(told, [true, false, true, false, true])
+        XCTAssertTrue(store.isNewToVoiceOver("Three.", line: "hidden pages", folder: folder, courseCode: "MPM2D", sectionNumber: 1))
     }
 
     // MARK: - Pinned to the contract
@@ -154,8 +213,8 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertEqual(scopes, SectionProblemsWording.kindScopes)
         let marker: [String: Any] = try XCTUnwrap(problems["marker"] as? [String: Any])
         XCTAssertEqual(marker["prefix"] as? String, SectionProblemsMarker.prefix)
-        let alert: [String: Any] = try XCTUnwrap(problems["alert"] as? [String: Any])
-        XCTAssertEqual(alert["acknowledgedKept"] as? Int, ProblemsAcknowledgements.kept)
+        let band: [String: Any] = try XCTUnwrap(problems["band"] as? [String: Any])
+        XCTAssertEqual(band["acknowledgedKept"] as? Int, ProblemsAcknowledgements.kept)
         let file: [String: Any] = try XCTUnwrap(problems["file"] as? [String: Any])
         XCTAssertEqual(file["name"] as? String, SectionProblemsRecord.fileName)
         XCTAssertEqual(file["version"] as? Int, SectionProblemsRecord.version)
@@ -177,12 +236,10 @@ final class SectionProblemsTests: XCTestCase {
             "wholeCourse": SectionProblemsWording.wholeCourse,
             "intro": SectionProblemsWording.intro(course: "{course}", section: "{section}"),
             "fixedInTheSource": SectionProblemsWording.fixedInTheSource,
-            "alertTitleOne": SectionProblemsWording.alertTitleOne(course: "{course}", section: "{section}"),
-            "alertTitleSeveral": SectionProblemsWording.alertTitleSeveral(count: "{count}", course: "{course}", section: "{section}"),
-            "alertMessage": SectionProblemsWording.alertMessage,
-            "alertAlsoGoneOne": SectionProblemsWording.alertAlsoGoneOne,
-            "alertAlsoGoneSeveral": SectionProblemsWording.alertAlsoGoneSeveral(count: "{count}"),
+            "bandOne": SectionProblemsWording.bandOne(course: "{course}", section: "{section}"),
+            "bandSeveral": SectionProblemsWording.bandSeveral(count: "{count}", course: "{course}", section: "{section}"),
             "show": SectionProblemsWording.show,
+            "dismiss": SectionProblemsWording.dismiss,
             "markerHelp": SectionProblemsWording.markerHelp,
         ]
         XCTAssertEqual(Set(said.keys), Set(words.keys), "every word in the contract has a Swift home, and no more")
@@ -251,7 +308,7 @@ final class SectionProblemsTests: XCTestCase {
     // MARK: - The store
 
     /// Read through the course's `.merged_output` link, under `SectionRuns`'
-    /// key; one alert per alert key, still answered after a relaunch; ticks
+    /// key; one line until it is answered, still answered after a relaunch; ticks
     /// start included; the tab falls back to Website without problems.
     func testTheStoreReadsAnswersAndRemembers() throws {
         let (workingFolder, course) = try makeCourse(sections: [1, 2])
@@ -267,13 +324,15 @@ final class SectionProblemsTests: XCTestCase {
                        SectionRuns.key(folderPath: workingFolder.path, courseCode: "MPM2D", sectionNumber: 1),
                        "one spelling of the key, #706's")
 
-        let due: SectionProblemsRecord = try XCTUnwrap(store.recordWithAnAlertDue(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1))
-        store.answer(due, with: "Show", folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1)
-        XCTAssertNil(store.recordWithAnAlertDue(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1))
+        XCTAssertGreaterThan(store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1), 0)
+        store.answer(with: "Show", folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1)
+        XCTAssertEqual(store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1), 0)
+        XCTAssertTrue(store.hasProblems(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1),
+                      "the sidebar's warning stays until the problems are fixed")
         store.reset()
         store.reload(folder: workingFolder, course: course)
-        XCTAssertNil(store.recordWithAnAlertDue(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1),
-                     "answered, then the app opened again: not raised again (plan review, HIGH 2)")
+        XCTAssertEqual(store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1), 0,
+                       "answered, then the app opened again: no line (plan review, HIGH 2)")
 
         let rowID: String = "figuresCouldNotBeDrawn|Unit 1/Graphs|tikz|k1"
         XCTAssertTrue(store.isTicked(rowID, folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1), "ticked means included")
@@ -321,23 +380,50 @@ final class SectionProblemsTests: XCTestCase {
 
     // MARK: - The view
 
-    /// The view's half, read from its source: the alert is raised from the
-    /// record's marker and the store, never from a run's findings; the old
-    /// per-build dialog's queue is gone; no `TabView` (since #793 the Problems
-    /// tab is drawn instead of the site, not over it, and
-    /// `SectionDetailStructureTests` proves the site keeps its page); and the
-    /// sidebar shows ONE warning.
-    func testTheViewRaisesOneAlertFromTheRecord() throws {
+    /// The view's half, read from its source (#991): the band is in the one
+    /// stack of notices, above the tabs; nothing a build, a deploy or an
+    /// opened section does puts up an alert or the list of hidden pages; no
+    /// `TabView` (since #793 the Problems tab is drawn instead of the site,
+    /// not over it, and `SectionDetailStructureTests` proves the site keeps
+    /// its page); and the sidebar shows ONE warning.
+    func testNothingABuildFindsOpensByItself() throws {
         let view: String = try readSource("QuartzTeachers/Views/Section/SectionDetailView.swift")
-        XCTAssertFalse(view.contains("heldHealthFindings"), "the per-build dialog's queue is gone")
         XCTAssertTrue(view.contains(".onChange(of: previewRunner.problemsMarkers.count)"))
-        let showing: String = try body(of: "func showHealthFindings(", in: view)
-        XCTAssertFalse(showing.contains("healthDialog = .findings"), "a run's findings never raise a dialog of their own")
-        let raising: String = try body(of: "func raiseTheProblemsAlertIfDue()", in: view)
-        XCTAssertTrue(raising.contains("recordWithAnAlertDue("))
-        XCTAssertTrue(raising.contains("if healthDialog != nil || previewAlertIsUp {"))
+        let token: Range<String.Index> = try XCTUnwrap(view.range(of: "            deployTokenEndNotice\n"))
+        let band: Range<String.Index> = try XCTUnwrap(view.range(of: "            findingsBand\n"))
+        let tabs: Range<String.Index> = try XCTUnwrap(view.range(of: "                DetailTabs("))
+        XCTAssertLessThan(token.lowerBound, band.lowerBound)
+        XCTAssertLessThan(band.lowerBound, tabs.lowerBound)
+
+        // The list is put up in one place, the press of Review….
+        let findings: String = try readSource("QuartzTeachers/Views/Section/SectionDetailFindings.swift")
+        XCTAssertFalse(view.contains("linksChecklist = "), "something but a press opens the list")
+        XCTAssertEqual(findings.components(separatedBy: "linksChecklist = ").count - 1, 1)
+        XCTAssertTrue(try body(of: "func reviewTheHiddenPages(", in: findings).contains("linksChecklist = "))
+        XCTAssertFalse(findings.contains("OutcomeIsUp"), "what a build found puts up an alert")
+        // And only the band's button is given that press: nothing that reads
+        // what a build found, or shows the section, may name it.
+        var named: [String] = []
+        for file in try everyViewSource() {
+            for line in file.components(separatedBy: "\n") where line.contains("reviewTheHiddenPages") {
+                named.append(line.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        XCTAssertEqual(
+            named.sorted(), ["func reviewTheHiddenPages() {", "reviewHiddenPages: reviewTheHiddenPages,"],
+            "something but the press of Review… opens the list"
+        )
+
+        // The one alert left is a repair's outcome, after a press.
+        XCTAssertEqual(view.components(separatedBy: "repairOutcomeIsUp = true").count - 1, 2)
+        XCTAssertTrue(try body(of: "func repairFromTheProblemsTab(", in: view).contains("repairOutcomeIsUp = true"))
+        XCTAssertTrue(try body(of: "func showAnythingWaiting(", in: view).contains("repairOutcomeIsUp = true"))
+
+        // What waited under the list is asked for when it closes.
+        XCTAssertTrue(try body(of: "func presentingTheSheets(", in: view).contains("showAnythingWaiting()"))
+
         let deploy: String = try body(of: "func takeWhatTheDeployLeft(", in: view)
-        XCTAssertTrue(deploy.contains("raiseTheProblemsAlertIfDue()"), "#706's findings come to the one alert")
+        XCTAssertTrue(deploy.contains("reloadTheFindings()"), "a deploy's findings come to the band")
         XCTAssertFalse(view.contains("TabView"), "the site's web view never leaves its container")
         let sidebar: String = try readSource("QuartzTeachers/Views/SidebarView.swift")
         let label: String = try body(of: "func sectionRowLabel(", in: sidebar)
@@ -489,6 +575,22 @@ final class SectionProblemsTests: XCTestCase {
         let url: URL = SectionProblemsRecord.url(courseFolder: course.directoryURL, sectionNumber: section)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url)
+    }
+
+    /// The source of every file under the app's `Views`.
+    func everyViewSource() throws -> [String] {
+        let views: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views")
+        let walk: FileManager.DirectoryEnumerator = try XCTUnwrap(
+            FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil)
+        )
+        var sources: [String] = []
+        for case let url as URL in walk where url.pathExtension == "swift" {
+            sources.append(try String(contentsOf: url, encoding: .utf8))
+        }
+        XCTAssertGreaterThan(sources.count, 50)
+        return sources
     }
 
     func readSource(_ relativePath: String) throws -> String {

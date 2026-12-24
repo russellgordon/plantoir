@@ -233,6 +233,60 @@ public class CopyAPageDialogUiTests
             try { Directory.Delete(releaseFolder, recursive: true); } catch { }
         }
     }
+
+    // MARK: - #1064: the dialog stays while it copies
+
+    /// <summary>
+    /// The copy is held by <c>--copy-a-page-holds-for-tests</c> (DEBUG only):
+    /// Cancel is greyed and Escape leaves the dialog up. Let go, the copy ends and what happened is shown, with
+    /// Done to close it.
+    /// </summary>
+    [UiFact]
+    public void WhileAPageIsCopiedTheDialogStays_AndThenSaysWhatHappened()
+    {
+        TimeSpan patience = TimeSpan.FromSeconds(15);
+        string releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-copy-held-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(releaseFolder);
+        string releaseFile = Path.Combine(releaseFolder, "release");
+        try
+        {
+            using var app = new DrivenApp(WriteCourses, extraArguments: new[] { "--copy-a-page-holds-for-tests", releaseFile });
+            string copied = Path.Combine(app.WorkspacePath, "courses", Destination, "Concepts", "Linked 3.md");
+            app.PressRowMenuItem("sidebar-" + Source, "Copy a Page from This Course…");
+            var picker = app.Find("copyPagePicker", "the page picker");
+            app.ClickMiddleOf(picker);
+            Keyboard.Type("Linked 3");
+            Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), patience, TimeSpan.FromMilliseconds(200)).Result,
+                        "typing in the page picker drew no list");
+            Keyboard.Type(VirtualKeyShort.DOWN);
+            Keyboard.Type(VirtualKeyShort.RETURN);
+            AutomationElement? Button(string id) => FirstIn(app.Window, cf => cf.ByAutomationId(id));
+            Assert.True(Retry.WhileFalse(() => EnabledOrFalse(Button(CopyAPageDialogIds.Primary)), patience).Result, "Copy is offered once a page is chosen");
+            Button(CopyAPageDialogIds.Primary)!.AsButton().Invoke();   // it links to nothing, so there is no checklist
+
+            // Held: both buttons greyed, and neither key closes the dialog.
+            Assert.True(Retry.WhileFalse(() => Button(CopyAPageDialogIds.Close) is { } close && !EnabledOrFalse(close), patience).Result,
+                        "Cancel stayed live while the page was being copied");
+            Assert.False(EnabledOrFalse(Button(CopyAPageDialogIds.Primary)), "Copy stayed live while the page was being copied");
+            CopyAPageEscapeUiTests.PressEscape(app);
+            Assert.True(app.OpenDialog() is not null, "Escape closed Copy a Page while it was copying");
+            Assert.False(File.Exists(copied), "the copy was not held");
+
+            // Let go: the copy ends, and the dialog says so.
+            File.WriteAllText(releaseFile, "");
+            Assert.True(Retry.WhileFalse(() => Button(CopyAPageDialogIds.Close) is { } close && EnabledOrFalse(close) && close.Properties.Name.ValueOrDefault == "Done",
+                                         TimeSpan.FromSeconds(60)).Result,
+                        "the dialog never said what the copy did");
+            Assert.True(File.Exists(copied), "nothing was copied");
+            Button(CopyAPageDialogIds.Close)!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, patience).Result, "Done did not close Copy a Page");
+        }
+        finally
+        {
+            if (!File.Exists(releaseFile)) File.WriteAllText(releaseFile, "");
+            try { Directory.Delete(releaseFolder, recursive: true); } catch { }
+        }
+    }
 }
 
 /// <summary>The dialog's automation ids, spelled once for the tests.</summary>

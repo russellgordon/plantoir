@@ -54,6 +54,8 @@ final class SheetTitleScanTests: XCTestCase {
         // #785 pm-3: the pictures a restore could not find, in the plan
         // sheet's shape.
         ("PicturesMissingSheet", "Backups/PicturesMissingSheet.swift", false),
+        // #1008: waiting for Obsidian to close, before a course opens in it.
+        ("ObsidianWaitingSheet", "ObsidianWaitingSheet.swift", false),
     ]
 
     /// The one sheet titled another way: a question, laid out like a Mac
@@ -63,13 +65,13 @@ final class SheetTitleScanTests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Twenty-three sheets (#785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
+    /// Twenty-four sheets (#1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
     /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`
     /// (the facts sheet apart, `questionSheet`), in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 23)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 24)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

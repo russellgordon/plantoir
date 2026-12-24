@@ -2220,11 +2220,11 @@ nonisolated enum AssistWording {
 
     /// The one sentence an assistant says for the #333 finding when the
     /// build has written a links checklist offer the teacher has not yet
-    /// answered (#379): the section window will offer to publish the pages,
+    /// answered (#379): a line on the section's page offers to publish them (#991),
     /// so the list of pairs is not read out.
     static func linksIntoHiddenPagesWillBeOffered(course: String, section: String) -> String {
         return "Some links on pages students can see lead to pages that are still hidden. "
-             + "Plantoir will offer to publish them when you next open \(course) Section \(section)."
+             + "A line on \(course) Section \(section)'s page offers to publish them."
     }
 
     /// (T) Asked to publish or hide the page by name. The local window can
@@ -2826,15 +2826,8 @@ nonisolated enum AssistWording {
     static let rolloverANewWebsiteIsMadeAtTheNextDeploy: String =
         "A new website is made the next time this section is deployed."
 
-    /// Help ▸ Publishing and Deploying…: the difference, said to the teacher
-    /// — `whatPublishingMeans` is the assistant's, and says "the teacher".
+    /// Help ▸ Publishing and Deploying, which opens Help's own page (#991).
     static let publishingAndDeployingTitle: String = "Publishing and Deploying"
-
-    static let publishingAndDeployingExplained: String =
-        "Publishing a page decides whether students can see it in this section's website. Deploying "
-        + "sends the whole website out to the web. They are different acts: a page can be published for "
-        + "days and still not be online, and deploying puts everything already published in front of "
-        + "students straight away. Preview after a change to look it over first, which is the safer order."
 
     // MARK: - Classes dated after the next class (#475)
     //

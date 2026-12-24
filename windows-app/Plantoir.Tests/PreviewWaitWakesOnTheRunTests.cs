@@ -273,9 +273,9 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
     // ---- A finish that belongs to an earlier run (#1016 review) ---------
 
     /// <summary>
-    /// The build-then-deploy case: the build's reader and exit watcher each
-    /// post a finish; the first ends the build and the deploy leg starts on
-    /// the same runner; the second, arriving late, must not end the deploy.
+    /// The build-then-deploy case: a bounded wait finishes the build and the
+    /// deploy leg starts on the same runner; the build's reader then comes to
+    /// its end and posts its own finish, which must not end the deploy.
     /// </summary>
     [Fact]
     public void AFinishFromAnEarlierRunDoesNotEndTheNextOne()
@@ -283,12 +283,12 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
         var runner = new ScriptRunner();
         runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "building\n");
         int buildRun = runner.CurrentRunNumber;
-        runner.FinishRunNumber(buildRun, 0);        // the reader's finish
+        runner.FinishRunNumber(buildRun, 0);        // the bounded wait's finish
         Assert.False(runner.IsRunning);
 
         runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "deploying\n");
         Task<bool> deployFinished = runner.WaitUntilFinished();
-        runner.FinishRunNumber(buildRun, 0);        // the exit watcher's, late
+        runner.FinishRunNumber(buildRun, 0);        // the reader's, late
 
         Assert.True(runner.IsRunning, "a finish posted by the build ended the deploy");
         Assert.False(deployFinished.IsCompleted, "the deploy's wait ended on the build's finish");
@@ -363,21 +363,29 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
     }
 
     /// <summary>
-    /// The reader and the exit watcher need a real process, so how they post
-    /// is pinned by the source: each carries its run's number, and the exit
-    /// watcher joins its own run's reader, not whatever the field holds.
+    /// How a run ends needs a real process (<see cref="ScriptRunnerLastLineTests"/>),
+    /// so this is pinned by the source: the reader posts the finish, with its own
+    /// run's number, and nothing joins it for a time (#1100). The exit watcher
+    /// finishes a run only as the last resort, once the output has stayed open
+    /// with nothing in it.
     /// </summary>
     [Fact]
-    public void TheReaderAndTheExitWatcherPostTheirOwnRunsFinish()
+    public void TheReaderFinishesARunAndTheExitWatcherOnlyAsTheLastResort()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs"));
         int start = source.IndexOf("private void ReadLoop(", StringComparison.Ordinal);
+        int watch = source.IndexOf("private void ExitWatch(", start, StringComparison.Ordinal);
         int end = source.IndexOf("private int BeginRunNumber()", start, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, "ReadLoop and ExitWatch were not found");
+        Assert.True(start >= 0 && watch > start && end > watch, "ReadLoop and ExitWatch were not found");
+        Assert.Equal(1, CountOf(source[start..watch], "Post(() => FinishRunNumber(runNumber, exitCode))"));
+        string watcher = source[watch..end];
+        Assert.Equal(1, CountOf(watcher, "FinishRunNumber(runNumber, exitCode);"));
+        Assert.True(watcher.IndexOf("if (!TheOutputStaysOpenWithNothingInIt(runNumber, reading)) return;", StringComparison.Ordinal)
+                    is var resort and >= 0 && resort < watcher.IndexOf("FinishRunNumber(", StringComparison.Ordinal),
+                    "the exit watcher finishes a run without looking whether its output has gone quiet");
         string body = source[start..end];
-        Assert.Equal(2, CountOf(body, "Post(() => FinishRunNumber(runNumber, exitCode))"));
-        Assert.DoesNotContain("Post(() => FinishRun(", body);
-        Assert.DoesNotContain("_readerThread", body);
+        Assert.DoesNotContain("FinishRun(", body);
+        Assert.DoesNotContain(".Join(", body);
     }
 
     private static int CountOf(string text, string part)

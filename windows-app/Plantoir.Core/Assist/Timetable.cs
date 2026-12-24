@@ -271,32 +271,6 @@ public sealed class Timetable
     }
 
     /// <summary>
-    /// An even spread of <paramref name="count"/> classes across the
-    /// meetings — the STARTING POINT, not the answer.
-    ///
-    /// Which lesson belongs on which day is a judgement about content: a
-    /// double period, a lesson that must follow an investigation, a class that
-    /// would be left holding nothing but a warm-up if it were split. The tool
-    /// cannot see any of that, so it offers a sensible spread and expects to
-    /// be overruled by whoever can read the agendas.
-    /// </summary>
-    public List<Meeting> EvenSpread(int count)
-    {
-        if (count <= 0) return new List<Meeting>();
-        if (count >= Meetings.Count) return Meetings.Take(count).ToList();
-
-        var chosen = new List<Meeting>(count);
-        for (int i = 0; i < count; i++)
-        {
-            // Anchors the first class on the first meeting and the last on the
-            // last, so a re-dated course spans the year it was given.
-            int index = count == 1 ? 0 : (int)Math.Round(i * (Meetings.Count - 1.0) / (count - 1));
-            chosen.Add(Meetings[index]);
-        }
-        return chosen;
-    }
-
-    /// <summary>
     /// The same block, from a given first day of class onwards.
     ///
     /// A block runs the whole year, but a section of a course does not span

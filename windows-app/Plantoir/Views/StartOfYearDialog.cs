@@ -84,14 +84,17 @@ public static class StartOfYearDialog
             if (offer is null)
             {
                 if (folderMovedMeanwhile()) return;
-                // Go runs off the UI thread under the press's deferral (#912
-                // W13b, the mac's copy off the main actor): its copy can take
-                // a while, and the sheet stays as it is meanwhile, Go greyed
+                // Go runs off the UI thread with the sheet still up (#912
+                // W13b, the mac's copy off the main actor), closed by Hide when
+                // Go ends whole: no deferral is held across it (#1064, as the
+                // Rename folder sheet). Its copy can take a while, and the sheet
+                // stays as it is meanwhile, Go greyed
                 // so a second press cannot start a second Go. Safe, because
                 // 2a turns every IO or permission error of Go into an outcome
                 // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
                 // the handler (2b's review, LOW 3).
-                var deferral = args.GetDeferral();
+                args.Cancel = true;
+                if (goIsRunning) return;
                 DialogButtons.EnablePrimary(dialog, false);
                 goIsRunning = true;
                 CancelIsEnabled(dialog, false);
@@ -107,7 +110,6 @@ public static class StartOfYearDialog
                     if (gone.Stop is not null)
                     {
                         offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsPublishing(folder, course.Code), folder);
-                        args.Cancel = true;
                         ShowTheOffer(dialog, offer);
                     }
                 }
@@ -117,8 +119,8 @@ public static class StartOfYearDialog
                     goIsRunning = false;
                     CancelIsEnabled(dialog, true);
                     if (offer is null) DialogButtons.EnablePrimary(dialog, true);
-                    deferral.Complete();
                 }
+                if (offer is null) dialog.Hide();
                 return;
             }
             // Answered in the press's own turn (the mac's restoreCourseIsPressed).

@@ -121,7 +121,7 @@
       "howTheCasesRun": "The shape reachStopsAtAClassPage.cases uses, plus `publishedBefore`: the titles of pages the section's published-pages record lists. Run by the mac harness through the assistant's publish (AssistToolRunnerTests); owed by Windows."
     },
     "fromTheLinksChecklist": {
-      "rule": "When a teacher publishes pages from the links checklist (shared-rules.json -> linksChecklist), each page takes a date worked out by the BUILD and written into the offer (file-formats.json -> linksChecklistOffer). From every VISIBLE, DATED class page of the section, links are followed up to TWO steps - by the #333 finding's reader, path first then name, a name several pages share landing on a hidden one only when EVERY one is hidden. A link that lands on a class page is not entered (followingLinks.stopsAtAClassPage), a hidden class is not walked from (visibleClassesOnly), and the walk does not go THROUGH a folder's index or Key Links. (1) A hidden page reached at step 1 or 2 is 'used by a class' (group fromAClass), claimed by the earliest visible class that reaches it (date, then title - whenSeveralClassesShareAPage). (2) EXCEPT a page a visible, dated class links DIRECTLY in the way the build's own date pass reads links: the build has already given it the earliest direct linker's date (atBuildTime) and would rewrite any other on the next build, so the checklist writes no date for it (why datedByTheBuild). (3) Every other hidden page that a visible page, or an offered page, links to - closed transitively, stopping at class pages - is 'linked from other pages' (group notReachedByAClass) and takes the date of the first class of the year (datingNonClassPages.dateInherited). (4) A hidden class such a link lands on is offered as a class (group class): never walked through, never dated. (5) A page in the section's published-pages record keeps the date it has (publishedBeforeIsRecorded); a folder's index or Key Links is never given a date. (6) A page no page students can see links, reached only through OTHER offered pages, names those pages in `dependsOn` (file-formats.json -> linksChecklistOffer.rowKeys.dependsOn): the offered, non-class rows linking it, nearest to a page students can see first (fewest offered pages between), then by place. It is published only with one of them (shared-rules.json -> linksChecklist.followingARow). A class row never depends on a row and is never one a row depends on (#385).",
+      "rule": "When a teacher publishes pages from the links checklist (shared-rules.json -> linksChecklist), each page takes a date worked out by the BUILD and written into the offer (file-formats.json -> linksChecklistOffer). From every VISIBLE, DATED class page of the section, links are followed up to TWO steps - by the #333 finding's reader, path first then name, a name several pages share landing on a hidden one only when EVERY one is hidden. A link that lands on a class page is not entered (followingLinks.stopsAtAClassPage), a hidden class is not walked from (visibleClassesOnly), and the walk does not go THROUGH a folder's index or Key Links. (1) A hidden page reached at step 1 or 2 is 'used by a class' (group fromAClass), claimed by the earliest visible class that reaches it (date, then title - whenSeveralClassesShareAPage). (2) EXCEPT a page a visible, dated class links DIRECTLY in the way the build's own date pass reads links: the build has already given it the earliest direct linker's date (atBuildTime) and would rewrite any other on the next build, so the checklist writes no date for it (why datedByTheBuild). (3) Every other hidden page that a page students can see links to is 'linked from other pages' (group notReachedByAClass) and takes the date of the first class of the year (datingNonClassPages.dateInherited). (4) A hidden class such a link lands on is offered as a class (group class): never dated. (5) A page in the section's published-pages record keeps the date it has (publishedBeforeIsRecorded); a folder's index or Key Links is never given a date. (6) Only a page that a page students can SEE links is offered, in every group (#991, Russell 2026-12-23): a hidden page, or a hidden class, that only hidden pages link is left out, and joins the list once a page linking it is published. So `dependsOn` is [] on every row the build writes.",
       "reach": "two steps",
       "appliesWhen": "a page is published from the links checklist",
       "datesAreDays": "The offer carries a calendar day (YYYY-MM-DD, the day the class's own value names as written, never converted to another time zone), because that is what the apps write - the same CalendarDay the assistant's date moves carry. A page's date is therefore KEPT as that day, not copied character for character (director's ruling N9).",
@@ -637,7 +637,7 @@
           }
         },
         {
-          "name": "the other group stops at a class page too",
+          "name": "a hidden class that only a hidden page links is not offered (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -677,14 +677,11 @@
             "Resources/Hidden Hub": {
               "group": "notReachedByAClass",
               "ticked": true
-            },
-            "section1/All Classes/Unit 3, Day 1": {
-              "group": "class",
-              "ticked": false
             }
           },
           "expectAbsent": [
-            "Exercises/Deep"
+            "Exercises/Deep",
+            "section1/All Classes/Unit 3, Day 1"
           ]
         },
         {
@@ -728,7 +725,7 @@
           }
         },
         {
-          "name": "the other group follows links out of its own pages: a hidden page behind a hidden page no class reaches is offered too",
+          "name": "a hidden page that only another hidden page links is not offered (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -760,14 +757,11 @@
             "Resources/Hidden A": {
               "group": "notReachedByAClass",
               "ticked": true
-            },
-            "Resources/Hidden B": {
-              "group": "notReachedByAClass",
-              "ticked": true,
-              "date": "2026-09-08",
-              "why": "datedAsTheFirstClass"
             }
-          }
+          },
+          "expectAbsent": [
+            "Resources/Hidden B"
+          ]
         },
         {
           "name": "nothing to offer when every link leads somewhere students can see",
@@ -789,7 +783,7 @@
           "expectNoOffer": true
         },
         {
-          "name": "l. a page reached only through an offered page is listed under it, one row at a time down a chain",
+          "name": "l. down a chain of hidden pages only the first, which a page students can see links, is offered (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -829,25 +823,15 @@
               "group": "notReachedByAClass",
               "ticked": true,
               "dependsOn": []
-            },
-            "Resources/Hidden B": {
-              "group": "notReachedByAClass",
-              "ticked": true,
-              "dependsOn": [
-                "Resources/Hidden A"
-              ]
-            },
-            "Resources/Hidden C": {
-              "group": "notReachedByAClass",
-              "ticked": true,
-              "dependsOn": [
-                "Resources/Hidden B"
-              ]
             }
-          }
+          },
+          "expectAbsent": [
+            "Resources/Hidden B",
+            "Resources/Hidden C"
+          ]
         },
         {
-          "name": "m. a page two offered pages link, and no visible page, depends on both, the nearer first; a visible page's link frees it",
+          "name": "m. a page two hidden pages link, and no visible page, is not offered; one a visible page links too is (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -898,22 +882,19 @@
             }
           ],
           "expect": {
-            "Resources/Shared": {
-              "dependsOn": [
-                "Resources/Hub",
-                "Resources/Hidden B"
-              ]
-            },
             "Resources/Also Linked": {
               "dependsOn": []
             },
             "Resources/Hub": {
               "dependsOn": []
             }
-          }
+          },
+          "expectAbsent": [
+            "Resources/Shared"
+          ]
         },
         {
-          "name": "n. pages that link only each other depend on each other and on the row that reaches them",
+          "name": "n. pages that link only each other are not offered with the row that reaches them (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -953,22 +934,15 @@
           "expect": {
             "Resources/Hub": {
               "dependsOn": []
-            },
-            "Resources/A": {
-              "dependsOn": [
-                "Resources/Hub",
-                "Resources/B"
-              ]
-            },
-            "Resources/B": {
-              "dependsOn": [
-                "Resources/A"
-              ]
             }
-          }
+          },
+          "expectAbsent": [
+            "Resources/A",
+            "Resources/B"
+          ]
         },
         {
-          "name": "o. a step-two page behind a hidden step-one page depends on it, and a page behind that one does too, from the other group",
+          "name": "o. a page behind a hidden page a class links is not offered, nor is the page behind that one (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -1003,28 +977,15 @@
               "group": "fromAClass",
               "step": 1,
               "dependsOn": []
-            },
-            "Exercises/Worksheet": {
-              "group": "fromAClass",
-              "step": 2,
-              "date": "2026-09-08",
-              "why": "dated",
-              "dependsOn": [
-                "Concepts/Hub"
-              ]
-            },
-            "Exercises/Deep": {
-              "group": "notReachedByAClass",
-              "date": "2026-09-08",
-              "why": "datedAsTheFirstClass",
-              "dependsOn": [
-                "Exercises/Worksheet"
-              ]
             }
-          }
+          },
+          "expectAbsent": [
+            "Exercises/Worksheet",
+            "Exercises/Deep"
+          ]
         },
         {
-          "name": "p. a hidden class is never a row's parent, and never listed under another row",
+          "name": "p. a hidden class is offered only when a page students can see links it (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -1069,26 +1030,18 @@
             }
           ],
           "expect": {
-            "Exercises/Worksheet": {
-              "group": "notReachedByAClass",
-              "ticked": false,
-              "firstUsedIn": "section1/All Classes/Unit 3, Day 1",
-              "dependsOn": [
-                "Resources/Hub"
-              ]
-            },
             "section1/All Classes/Unit 3, Day 1": {
               "group": "class",
               "dependsOn": []
-            },
-            "section1/All Classes/Unit 4, Day 1": {
-              "group": "class",
-              "dependsOn": []
             }
-          }
+          },
+          "expectAbsent": [
+            "Exercises/Worksheet",
+            "section1/All Classes/Unit 4, Day 1"
+          ]
         },
         {
-          "name": "q. a page under a page that starts unticked keeps its own tick",
+          "name": "q. a page behind a page that starts unticked is not offered (#991)",
           "pages": [
             {
               "path": "section1/All Classes/Unit 1, Day 1",
@@ -1132,16 +1085,11 @@
               "step": 2,
               "ticked": false,
               "dependsOn": []
-            },
-            "Assessments/Formula Sheet": {
-              "group": "notReachedByAClass",
-              "ticked": true,
-              "firstUsedIn": null,
-              "dependsOn": [
-                "Assessments/Final Examination"
-              ]
             }
-          }
+          },
+          "expectAbsent": [
+            "Assessments/Formula Sheet"
+          ]
         }
       ]
     },
@@ -5857,7 +5805,7 @@
     "reportedCounts": {
       "rule": "The reply counts the classes whose date was written and the pages they use whose date was written, each from its own list. Neither count is ever the other subtracted from a total. A page left on its day, or one whose settings leave no room for a date (#186), is counted nowhere. When no class moved and pages they use did, the reply is wording.reDatedOnlyPagesTheyUse rather than 'Re-dated 0 classes'; when no date was written at all it is wording.everyPageIsAlreadyOnItsDay (or, when a page was declined, the declined sentence alone).",
       "why": "Issue #343: a teacher was told 'Re-dated 14 classes and -4 pages they use'. The reply computed pages as (pages whose date changes) - (every numbered class in the section), but a class already on its day is not among the pages whose date changes, so the subtraction understates and goes negative. Both platforms had the same arithmetic. The class figure was wrong in the same case: it counted every class, not the ones that moved.",
-      "shape": "classes[{title,date,links}] are numbered class pages in the section; pages[{title,visible,date}] are course-level pages; timetable is the list of class dates remembered before re-dating; expect gives the two counts and which wording key the reply begins with.",
+      "shape": "classes[{title,date,links}] are numbered class pages in the section; pages[{title,visible,date}] are course-level pages; frontPage{date}, when given, is the section's own index.md (published) with that date; timetable is the list of class dates remembered before re-dating; expect gives the two counts and which wording key the reply begins with.",
       "cases": [
         {
           "name": "every class moves and brings one page",
@@ -6019,6 +5967,33 @@
             "sentence": "everyPageIsAlreadyOnItsDay"
           },
           "why": "The plan is not empty (the second class runs out of days and is hidden), but no date is written. The first fix said 'Every class was already on its day, so only the 0 pages they use were re-dated.' (the implementation review's F4); the reply is the no-change sentence instead, wording.everyPageIsAlreadyOnItsDay, rendered for ICS3U section 1. When every move was DECLINED (#186) the reply is the declined sentence alone, because a declined page is not on its day."
+        },
+        {
+          "name": "the section's front page is in neither count",
+          "classes": [
+            {
+              "title": "Unit 1, Day 1",
+              "date": "2026-09-08"
+            },
+            {
+              "title": "Unit 1, Day 2",
+              "date": "2026-09-10"
+            }
+          ],
+          "pages": [],
+          "frontPage": {
+            "date": "2026-09-10"
+          },
+          "timetable": [
+            "2026-09-08",
+            "2026-09-10"
+          ],
+          "expect": {
+            "classesReDated": 0,
+            "pagesTheyUseReDated": 0,
+            "sentence": "everyPageIsAlreadyOnItsDay"
+          },
+          "why": "Issue #1118: the front page carries the date of the newest published class, by its own rule, so on a live section it is almost never on the first day of class. Windows counted it among the year-round pages and moved it there, so every re-date of a section already right said one page had moved. A re-date never plans the front page; its rule dates it afterwards."
         }
       ],
       "appliesOn": [

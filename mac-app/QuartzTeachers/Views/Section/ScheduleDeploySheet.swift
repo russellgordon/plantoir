@@ -18,7 +18,13 @@ struct ScheduleDeploySheet: View {
     /// with its clock.
     let onScheduled: () -> Void
 
-    @State var when: Date = ScheduleDeploySheet.defaultMoment()
+    /// Which command opened the sheet, which is what Edit > Undo names
+    /// (#525, ruling 143).
+    let actionKey: String
+
+    /// The time picked: tomorrow morning at first, or the time already set
+    /// when the sheet was opened by Change Deploy Time… (#525).
+    @State var when: Date
 
     /// Why scheduling failed, when it did. Refusals are shown live under
     /// the picker; this is for the rarer case of launchd itself saying no.
@@ -49,6 +55,17 @@ struct ScheduleDeploySheet: View {
             return nil
         }
         return ScheduleDeploySheet.netlifyNote(for: saved.configuration)
+    }
+
+    // MARK: - Initializer
+
+    init(request: ScheduledDeployRequest, workspaceURL: URL, onScheduled: @escaping () -> Void) {
+        self.course = request.course
+        self.sectionNumber = request.sectionNumber
+        self.workspaceURL = workspaceURL
+        self.onScheduled = onScheduled
+        self.actionKey = request.actionKey
+        self._when = State(initialValue: request.startingMoment)
     }
 
     // MARK: - Body
@@ -202,7 +219,8 @@ struct ScheduleDeploySheet: View {
             sectionNumber: sectionNumber,
             when: when,
             workspaceURL: workspaceURL,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            actionKey: actionKey
         ) {
             failure = problem
             return
@@ -232,6 +250,7 @@ struct ScheduleDeploySheet: View {
         when: Date,
         workspaceURL: URL,
         cloudflareAccountID: String,
+        actionKey: String,
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
         let saved: Course
@@ -263,7 +282,7 @@ struct ScheduleDeploySheet: View {
             when: when,
             workspaceURL: workspaceURL,
             cloudflareAccountID: cloudflareAccountID,
-            maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey),
+            maker: UndoStepMaker.sheet(actionKey),
             runner: runner
         ) {
             return problem

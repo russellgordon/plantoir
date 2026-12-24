@@ -5,7 +5,7 @@
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
  "pageCount": 102,
- "sceneCount": 194,
+ "sceneCount": 193,
  "pictureFilesMac": 388,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
@@ -24,7 +24,7 @@
      "question": "How do I get from nothing to a class website, without any account?",
      "about": "From an empty folder to a first class website deployed to a folder on this Mac and opened in the browser, with no account.",
      "steps": [
-      "What you need: a Mac with Apple silicon and macOS 15; no account for the first site; an assistant is optional (link github-education, inside an {{assistant}} run)",
+      "What you need: a Mac with Apple silicon and macOS 15.7.7 or later; no account for the first site; an assistant is optional (link github-education, inside an {{assistant}} run)",
       "Download Plantoir from plantoir.app and drag it into Applications",
       "Open it and choose an empty folder as your working folder (Choose Folder…, then Set Up This Folder)",
       "New Course or Club opens by itself once the folder is set up. The first time, a line at the foot of the sidebar says Plantoir is getting this Mac ready; carry on, nothing needs waiting for",
@@ -105,7 +105,7 @@
      "id": "quick-start",
      "section": "Start here",
      "status": "amended",
-     "amendment": "Revision 3: a short 'What you need' part first (a Mac with Apple silicon and macOS 15; no account for the first site; optional, an assistant, linking github-education). Step 8 becomes: press Open in Browser; the site opens in the browser, served from the folder (#850). Picture 7 is the finished folder deploy with Open in Browser labelled; picture 8 is the browser showing the folder's site. The CONFLICT note is gone (ruled 2026-11-13 14:27). Last line links cloudflare.",
+     "amendment": "Revision 3: a short 'What you need' part first (a Mac with Apple silicon and macOS 15.7.7 or later; no account for the first site; optional, an assistant, linking github-education). Step 8 becomes: press Open in Browser; the site opens in the browser, served from the folder (#850). Picture 7 is the finished folder deploy with Open in Browser labelled; picture 8 is the browser showing the folder's site. The CONFLICT note is gone (ruled 2026-11-13 14:27). Last line links cloudflare.",
      "v4": "Steps 4, 5, 6 and 8 corrected (FS-1 corrections 1, 2, 5; FS-3 corrections 1, 2); picture 2 and 6 re-described; ending unchanged (ruled), still waits on #850.",
      "factSheets": [
       "FS-1-start-here.md",
@@ -279,20 +279,12 @@
       "Publishing marks a page so a section's students may see it; nothing leaves your Mac",
       "Deploying sends a section's whole website to where students read it",
       "A page you publish appears for students at the section's next deploy",
-      "Help ▸ Publishing and Deploying… says the same in the app"
+      "Help ▸ Publishing and Deploying opens this page"
      ],
-     "pictures": [
-      {
-       "shows": "The Publishing and Deploying… dialog from the Help menu",
-       "labels": [
-        "Help ▸ Publishing and Deploying…"
-       ],
-       "scene": "publish-and-deploy-1"
-      }
-     ],
-     "scenes": 1,
+     "pictures": [],
+     "scenes": 0,
      "readMinutes": 2,
-     "notes": "The dialog's own sentences are quoted from the contract by key (assist-wording publishingAndDeployingExplained), never retyped.",
+     "notes": "Opened by Help > Publishing and Deploying (#991).",
      "id": "publish-and-deploy",
      "section": "Start here",
      "status": "kept",
@@ -304,13 +296,11 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "alert: Help > Publishing and Deploying... (NSAlert, ProblemReportCommands.explain)"
+      "menu: Help > Publishing and Deploying (PublishingAndDeployingCommand)"
      ],
      "assistant": false,
-     "needsPictures": true,
-     "sceneIds": [
-      "publish-and-deploy-1"
-     ],
+     "needsPictures": false,
+     "sceneIds": [],
      "indexed": true
     },
     {
@@ -924,12 +914,12 @@
      "anchor": "links-checklist",
      "title": "Publish the pages a class page links to",
      "question": "A class page links to pages students cannot see: how do I publish them?",
-     "about": "The checklist of hidden pages a class page links to: when it is offered and what Publish writes.",
+     "about": "The checklist of hidden pages a class page links to: when Plantoir tells you about them and what Publish writes.",
      "steps": [
-      "Section > Publish Pages That Links Lead To... (or the offer at Preview or Deploy)",
+      "Section > Publish Pages That Links Lead To... (or Review... in the band at the top of the section's page)",
       "Tick the pages to publish; a ticked box always means included",
       "Publish",
-      "When it is offered by itself and when it is not"
+      "When the band has a line about these pages and when it does not"
      ],
      "scenes": 2,
      "readMinutes": 2,
@@ -1466,7 +1456,7 @@
       "Appearance (applied to every section, changed later per section: link section-look) and Behaviour",
       "Units: What do you call a unit?",
       "Deploying: where the sections deploy (link destinations)",
-      "Structure: the folder and file lists (link course-folders), and Folders whose work counts for marks",
+      "Structure: the folder and file lists (link course-folders), Folders whose work counts for marks, and one school's terminology option, named for what it is",
       "Footer, and Advanced: Language and region",
       "Create Course; it appears in the sidebar"
      ],
@@ -4224,9 +4214,9 @@
      "anchor": "problems",
      "title": "The Problems tab",
      "question": "What does the warning on a section mean, and what do I do about it?",
-     "about": "The section's warning marker, the new-problem alert, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
+     "about": "The section's warning marker, the band's line about new problems, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
      "steps": [
-      "A warning symbol beside the section says its last preview or deploy found problems; a short alert names new ones, with Show",
+      "A warning symbol beside the section says its last preview or deploy found problems; a line at the top of the section's page counts new ones, with Show",
       "The section's Problems tab: columns Include, Kind, Page, Problem, First found, Last found",
       "A problem that can be repaired from here carries its repair button in its row (FS-12)",
       "Fix the rest in Obsidian, then preview or deploy the section again: a row leaves the list when a build no longer finds it",

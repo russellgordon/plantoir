@@ -1399,9 +1399,13 @@ enum ScheduledDeploy {
     /// `keepingFolderLegsIn` is given only by the run (#1071 D6b): it names
     /// a new held folder for each folder leg (given the destination's path),
     /// where the leg keeps what it replaces, as an app deploy's leg does.
+    /// So is `buildReportFile`, the run's one report file, which a rebuild a
+    /// leg makes for itself writes in the build's place (#1097): the run's
+    /// newest line is read against the file as it was last written.
     static func deployPlan(
         course: Course, sectionNumber: Int, cloudflareAccountID: String,
-        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil
+        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil,
+        buildReportFile: URL? = nil
     ) -> DeployPlan {
         var argumentsList: [[String]] = []
         var types: [String] = []
@@ -1422,7 +1426,8 @@ enum ScheduledDeploy {
                 // launcher must refuse a question rather than wait for an
                 // answer or pick one.
                 unattended: true,
-                keepReplacedIn: keepReplacedIn
+                keepReplacedIn: keepReplacedIn,
+                reportFile: buildReportFile
             ))
         }
         return DeployPlan(argumentsList: argumentsList, types: types, descriptions: descriptions)
@@ -1449,7 +1454,7 @@ enum ScheduledDeploy {
         when: Date,
         workspaceURL: URL,
         cloudflareAccountID: String,
-        maker: UndoStepMaker = UndoStepMaker.sheet("scheduleDeploy"),
+        maker: UndoStepMaker = UndoStepMaker.sheet(ScheduledDeploy.setActionKey),
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
         // The BACKSTOP on the act, not on the advice. `problem()` is
@@ -1494,7 +1499,7 @@ enum ScheduledDeploy {
         // refuses, so the refusal is said in its own words.
         let launchd: LaunchdRefusalNoting = LaunchdRefusalNoting(runner: runner)
         let step: JournaledStep = JournaledStep(
-            course: course, section: sectionNumber, maker: maker.making(ScheduledDeploy.setActionKey)
+            course: course, section: sectionNumber, maker: maker
         )
         step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd))
         let target: String = UndoScheduledDeploys.target(label: label)
@@ -2417,7 +2422,7 @@ enum ScheduledDeploy {
         let course: Course = Course(code: folderName, directoryURL: courseDirectory, configuration: configuration)
         let deploying: DeployPlan = deployPlan(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID,
-            keepingFolderLegsIn: keptPlace
+            keepingFolderLegsIn: keptPlace, buildReportFile: buildReportFile
         )
         if let refusal = destinationRefusal(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID
@@ -3408,8 +3413,12 @@ enum ScheduledDeploy {
         return nil
     }
 
-    /// The action keys of the two steps (#899 u7-9, ruling 23).
+    /// The action keys of the steps (#899 u7-9, ruling 23). The teacher's
+    /// Change Deploy Time… has a key of its own, since Edit > Undo names the
+    /// command that was chosen (#525, ruling 143).
     static let setActionKey: String = "scheduleDeploy"
+
+    static let changeActionKey: String = "changeDeployTime"
 
     static let cancelActionKey: String = "cancelScheduledDeploy"
 

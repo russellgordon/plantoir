@@ -11,8 +11,8 @@ using Plantoir.Core.Models;
 namespace Plantoir.UiTests;
 
 /// <summary>
-/// A section's Problems tab, its marker and its alert (#734, the mac's #717),
-/// driven through the real window: what no unit test can see — that the alert
+/// A section's Problems tab, its marker and its line in the band (#734, the mac's #717),
+/// driven through the real window: what no unit test can see — that the line
 /// reaches the screen mid-build with the contract's words, that Show opens the
 /// tab and puts the keyboard in the table, that every box, header and button
 /// has a name a screen reader can say, that the covered page leaves the Tab
@@ -127,16 +127,16 @@ public class ProblemsTabUiTests
     // ---- 1. A real preview, a missing Media folder --------------------------
 
     /// <summary>
-    /// The alert comes up MID-build with the contract's title and buttons;
+    /// The band's line comes up MID-build with the contract's words, and no dialog;
     /// Show opens the Problems tab with the keyboard on the row; the row, its
     /// box, its repair and the sort headers are named; Space ticks it; the
     /// sidebar's warning and the row's help say why; the covered page leaves
     /// the Tab order and is the same page when Website comes back; the repair
     /// in the row puts the folder back, Preview Again builds clean, and the
-    /// tab, its bar and the warning go — with no second alert.
+    /// tab, its bar and the warning go — with no line left.
     /// </summary>
     [UiFact]
-    public void APreviewThatFindsAProblemRaisesTheAlert_ShowOpensTheTab_AndACleanBuildTakesItAway()
+    public void APreviewThatFindsAProblemShowsALine_ShowOpensTheTab_AndACleanBuildTakesItAway()
     {
         string front = EndToEnd.Marker("Front");
         using var app = new DrivenApp(courses =>
@@ -147,21 +147,20 @@ public class ProblemsTabUiTests
         });
         app.SelectSection(Code, 1);
         app.WillServe(Code, 1);
-        string title = Word("alertTitleOne", ("course", Code), ("section", "1"));
+        string title = Word("bandOne", ("course", Code), ("section", "1"));
 
         var clock = Stopwatch.StartNew();
         StartThePreview(app);
-        var alert = WaitForDialog(app, title, LongEnough);
-        Measured($"the alert was on screen {clock.Elapsed.TotalSeconds:0.0} s after Preview was pressed.");
-        Assert.Contains(Word("alertMessage"), DrivenApp.TextsUnder(alert));
-        Assert.Equal(Word("show"), Button(alert, "PrimaryButton").Name);
+        Assert.Equal(title, app.FindOrNull("newProblemsLine", LongEnough)?.Name);
+        Measured($"the line was on screen {clock.Elapsed.TotalSeconds:0.0} s after Preview was pressed.");
+        Assert.Null(app.OpenDialog());
+        Assert.Equal(Word("show"), app.Find("newProblemsShow", "Show").Name);
+        Assert.Equal(SectionProblemsWording.DismissNamed(title), app.Find("newProblemsDismiss", "Dismiss").Name);
         string repairTitle = SiteHealthRepair.ButtonTitle(new[] { new SiteHealthFinding("mediaFolderMissing", "", "", true, Code, 1) })!;
-        Assert.Equal(repairTitle, Button(alert, "SecondaryButton").Name);
-        Assert.Equal(SiteHealthRepair.CloseTitle(besideAnotherButton: true, isARepair: false), Button(alert, "CloseButton").Name);
-        Assert.Null(alert.FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox)));
 
-        Button(alert, "PrimaryButton").AsButton().Invoke();
+        app.Find("newProblemsShow", "Show").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), TimeSpan.FromSeconds(10)).Result, "Show did not select the Problems tab");
+        Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(1)));
         const string RowId = "problemRow-mediaFolderMissing";
         var row = app.Find(RowId, "the Media folder's row");
         Assert.Contains(SectionProblemsWording.LabelOfKind("mediaFolderMissing"), row.Name);
@@ -247,13 +246,13 @@ public class ProblemsTabUiTests
         Button(outcome, "PrimaryButton").AsButton().Invoke();   // Preview Again
         Assert.True(app.WaitAnsweringDialogs(() => !Showing(app, "sectionTabWebsite"), LongEnough),
                     "a clean build took the tab bar away" + app.AnsweredSoFar);
-        Assert.DoesNotContain(app.Answered, said => said.StartsWith(title, StringComparison.Ordinal));
+        Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(1)));
         Assert.True(Retry.WhileFalse(() => !Showing(app, $"problemsBadge-{Code}-section1"), TimeSpan.FromSeconds(10)).Result,
                     "the section's warning went with the clean build");
 
         string trail = TrailOf(app);
         Assert.Contains($"{Code}/1 · the preview found 1 new and 0 fewer problems (new: mediaFolderMissing; gone: none)", trail);
-        Assert.Contains($"{Code}/1 · answered the alert about new problems: Show", trail);
+        Assert.Contains($"{Code}/1 · answered the line about new problems: Show", trail);
         Assert.Contains($"{Code}/1 · the preview found 0 new and 1 fewer problems (new: none; gone: mediaFolderMissing)", trail);
     }
 
@@ -342,8 +341,7 @@ public class ProblemsTabUiTests
         Assert.True(app.WaitAnsweringDialogs(() => app.FindOrNull($"problemsBadge-{Code}-section1", TimeSpan.FromMilliseconds(300)) is not null, LongEnough),
                     "Section 1's build never marked the section" + app.AnsweredSoFar + NewCourseWizardUiTests.ConsoleTail(app));
         string recordOne = Path.Combine(app.RealBuildsRoot, Code, "section1", SectionProblemsRecord.FileName);
-        // The alert came with the warning: answered (Not Now) before going on.
-        Assert.True(app.WaitAnsweringDialogs(() => app.Answered.Count > 0 && app.OpenDialog() is null, TimeSpan.FromSeconds(60)), "the alert was not raised and answered" + app.AnsweredSoFar);
+        Assert.NotNull(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(60)));
         var first = SectionProblemsRecord.Read(recordOne) ?? throw new Xunit.Sdk.XunitException("no record for Section 1");
         var row = first.Rows.Single(r => r.Kind == "pageSettingsUnreadable");
 
@@ -360,6 +358,9 @@ public class ProblemsTabUiTests
 
         app.SelectSection(Code, 1);
         Assert.NotNull(app.FindOrNull($"problemsBadge-{Code}-section1", TimeSpan.FromSeconds(5)));
+        // The page has just been made: its tab is in the tree before it is laid out.
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
+                                     TimeSpan.FromSeconds(10)).Result, "the Problems tab was never laid out");
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
         var fixedText = app.FindOrNull("problemFixedInTheSource-" + row.Id, TimeSpan.FromSeconds(10))
                         ?? throw new Xunit.Sdk.XunitException("Section 1's row does not read fixed in the source");
@@ -419,21 +420,21 @@ public class ProblemsTabUiTests
         });
 
     /// <summary>
-    /// Opening a section onto a record nobody has answered raises the alert;
+    /// Opening a section onto a record nobody has answered shows the line and no dialog;
     /// one already answered (in the answers file a relaunch reads) does not —
     /// though its tab and warning are there. And the keyboard: the bar's arrow
     /// keys change the tab, Tab reaches the table, Space ticks; awkward page
     /// names are shown as written.
     /// </summary>
     [UiFact]
-    public void OpeningOntoAnUnansweredRecordRaisesTheAlert_AndAnAnsweredOneDoesNot()
+    public void OpeningOntoAnUnansweredRecordShowsTheLine_AndAnAnsweredOneDoesNot()
     {
         using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
         {
             var now = DateTime.UtcNow;
             Seed(workspace, Code, 1, SeededRecord(Code, 1, "ALERT-ONE", 2, now));
             Seed(workspace, Code, 2, SeededRecord(Code, 2, "ALERT-TWO", 1, now));
-            // Section 2's alert was answered yesterday: the file a relaunch reads.
+            // Section 2's line was answered yesterday: the file a relaunch reads.
             // (The harness has already pointed this process at the run's state folder.)
             var kept = ProblemsAcknowledgements.Read(workspace);
             kept.RememberAnswered("ALERT-TWO", Code, 2);
@@ -442,23 +443,23 @@ public class ProblemsTabUiTests
         app.SelectSection(Code, 2);
         Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabWebsite"), TimeSpan.FromSeconds(10)).Result, "the tab bar shows");
         Assert.NotNull(app.FindOrNull($"problemsBadge-{Code}-section2", TimeSpan.FromSeconds(5)));
-        Thread.Sleep(3000);
+        Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(3)));
         Assert.Null(app.OpenDialog());
 
         app.SelectSection(Code, 1);
-        string several = Word("alertTitleSeveral", ("count", "2"), ("course", Code), ("section", "1"));
-        var alert = WaitForDialog(app, several, TimeSpan.FromSeconds(20));
-        Assert.Null(alert.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton")));   // nothing new has a repair
-        Button(alert, "CloseButton").AsButton().Invoke();                                      // Not Now
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5)).Result);
-        Assert.True(IsSelected(app, "sectionTabWebsite"), "Not Now leaves the Website tab");
+        string several = Word("bandSeveral", ("count", "2"), ("course", Code), ("section", "1"));
+        Assert.Equal(several, app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(20))?.Name);
+        Assert.Null(app.OpenDialog());
+        app.Find("newProblemsDismiss", "Dismiss").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "newProblemsLine"), TimeSpan.FromSeconds(5)).Result, "Dismiss took the line away");
+        Assert.True(IsSelected(app, "sectionTabWebsite"), "Dismiss leaves the Website tab");
 
-        // Answered now: away and back raises nothing.
+        // Answered now: away and back shows nothing.
         app.SelectSection(Code, 2);
         app.SelectSection(Code, 1);
-        Thread.Sleep(3000);
+        Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(3)));
         Assert.Null(app.OpenDialog());
-        Assert.Contains($"{Code}/1 · answered the alert about new problems: Not Now", TrailOf(app));
+        Assert.Contains($"{Code}/1 · answered the line about new problems: Dismiss", TrailOf(app));
 
         // The keyboard: Right on the bar chooses Problems; Tab reaches the table; Space ticks.
         app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
@@ -495,14 +496,14 @@ public class ProblemsTabUiTests
     }
 
     /// <summary>
-    /// The order a teacher sees on opening a section whose last build — one
-    /// this window did not watch — found a link into a hidden page and left a
-    /// links checklist waiting: the alert FIRST, then the checklist (#734
-    /// review, finding 1: the two once waited on each other for ever, and
-    /// neither appeared).
+    /// Opening a section whose last build — one this window did not watch —
+    /// found a new problem and left an offer of hidden pages (#991): two
+    /// lines, the problems first, and nothing opens by itself. Review… opens
+    /// the list; Not Now leaves the line; Dismiss takes its own line only, and
+    /// Edit ▸ Undo brings it back on this page.
     /// </summary>
     [UiFact]
-    public void TheAlertComesFirstAndTheLinksChecklistFollowsIt()
+    public void OpeningTheSectionShowsTwoLinesAndOpensNothing()
     {
         const string Course = LinksChecklistUiTests.Code;
         using var app = new DrivenApp(courses =>
@@ -527,16 +528,35 @@ public class ProblemsTabUiTests
             };
             Seed(workspace, Course, 1, record.ToJsonString());
         });
-        string title = Word("alertTitleOne", ("course", Course), ("section", "1"));
         app.SelectSection(Course, 1);
-        var alert = WaitForDialog(app, title, TimeSpan.FromSeconds(30));
-        Assert.Null(app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(1)));
-        Button(alert, "CloseButton").AsButton().Invoke();   // Not Now
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace),
-                                                          TimeSpan.FromMilliseconds(300)) is not null,
-                                     TimeSpan.FromSeconds(30)).Result,
-                    "the links checklist followed the alert");
-        // Nothing is published: the run's teardown closes the app with the checklist up.
+        Assert.Equal(Word("bandOne", ("course", Course), ("section", "1")), app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(30))?.Name);
+        string two = Plantoir.Core.Assist.LinksChecklistWording.BandLine(2)!;
+        var hidden = app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(10));
+        Assert.Equal(two, hidden?.Name);
+        Assert.True(app.Find("newProblemsLine", "the problems line").BoundingRectangle.Top < hidden!.BoundingRectangle.Top, "the problems line is first");
+        // Two buttons that both read Dismiss, told apart by ear.
+        Assert.Equal(SectionProblemsWording.DismissNamed(two), app.Find("hiddenPagesDismiss", "Dismiss").Name);
+        Assert.NotEqual(app.Find("newProblemsDismiss", "Dismiss").Name, app.Find("hiddenPagesDismiss", "Dismiss").Name);
+        string row1 = LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace);
+        Assert.Null(app.FindOrNull(row1, TimeSpan.FromSeconds(3)));
+        Assert.Null(app.OpenDialog());
+
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        Assert.NotNull(app.FindOrNull(row1, TimeSpan.FromSeconds(10)));
+        app.Find("linksChecklistNotNow", "Not Now").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5)).Result);
+        Assert.True(Showing(app, "hiddenPagesLine"), "Not Now leaves the line");
+        string answered = Path.Combine(app.WorkspacePath, "courses", Course, ".publish_state", "section1.links-checklist-answered.json");
+        Assert.False(File.Exists(answered), "Not Now answers nothing");
+
+        app.Find("hiddenPagesDismiss", "Dismiss").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(5)).Result, "Dismiss took the line away");
+        Assert.True(File.Exists(answered));
+        Assert.True(Showing(app, "newProblemsLine"), "and only that line");
+
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(20)).Result, "Undo Dismiss brings the line back on this page");
+        Assert.False(File.Exists(answered));
     }
 
     /// <summary>

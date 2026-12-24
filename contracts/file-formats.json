@@ -500,10 +500,10 @@
       "version": "1",
       "answeredAt": "UTC, yyyy-MM-ddTHH:mm:ssZ",
       "offered": "every place the checklist showed when the teacher answered",
-      "leftUnticked": "the places that were unticked when the teacher answered, whether they pressed Publish or Not Now - so a page they unticked starts unticked when the checklist comes back, and Not Now alone unticks nothing"
+      "leftUnticked": "the places that were unticked when the teacher answered, whether they pressed Publish or the band's Dismiss - so a page they unticked starts unticked when the list comes back, and Dismiss alone unticks nothing"
     },
-    "writtenBy": "the app only, after Publish or Not Now - never the build (two writers never share a file). Removed on rollover.",
-    "rule": "shared-rules.json -> linksChecklist.offeredWhen.onlyWhenSomethingNew: an offer whose every page is in `offered` is not shown again on its own; a new page brings it back, and a page in `leftUnticked` starts unticked."
+    "writtenBy": "the app only, after Publish or the band's Dismiss (#991) - never the build (two writers never share a file). Removed on rollover.",
+    "rule": "shared-rules.json -> linksChecklist.offeredWhen.onlyWhenSomethingNew: an offer whose every page is in `offered` shows no line in the band; a new page brings it back, and a page in `leftUnticked` starts unticked."
   },
   "laterClassesKept": {
     "path": "courses/<CODE>/.publish_state/section<N>.later-classes-kept.json",
@@ -541,7 +541,7 @@
       "why": "one of whyValues",
       "firstUsedIn": "the place of the earliest hidden class linking it directly, when no visible class does (it then starts unticked), else null",
       "linkedFrom": "places of pages linking it, visible pages first, at most 10",
-      "dependsOn": "places of the OFFERED, non-class rows that link this page, when no page students can see links it (#385): it is published only with one of them (shared-rules.json -> linksChecklist.followingARow). Nearest to a page students can see first (fewest offered pages between), then by place; the first is the row it is listed under. [] when a page students can see links it, and always [] for a class row. Never truncated. An app reading an offer without this key reads [] for every row, which is #379's behaviour."
+      "dependsOn": "always [] since #991: only a page that a page students can see links is offered, so no row waits for another. An app still reads the key, and one that is absent as []"
     },
     "groups": [
       "fromAClass",
@@ -1613,7 +1613,7 @@
       "import": "A reference course's staging folder is being made (the mac's import and Keep a Copy for Reference...). Written by the mac since #206; four lines since #245. Held for the whole making of the folder, released when it is renamed into place or tidied away.",
       "build": "Somebody is BUILDING the course - the one thing that cannot happen twice at once. Windows: its window for a preview's build and a whole deploy, its plantoir-mcp while it builds. The mac since #156: while any preview of the course is being built or any section of it is publishing, in the app, the in-app assistant, the --mcp-stdio process and a publish set for later. Since #829 also deploy.sh, for a deploy typed in Terminal (or a deploy.sh of a leftover deploy set for later that started after its app had gone), naming its one section (shared-rules.json -> workLeases.launcherLeases).",
       "preview": "A section of the course has a preview up in a window, for the preview's whole life. Windows and, since #156, the mac. The mac declines a build while ANOTHER program holds one (shared-rules workLeases.declining) - from its window and in-app assistant; an outside assistant is not held back by one since #433 (workLeases.declining.outsideChanges). Windows reads it only to choose a sentence.",
-      "publish": "A section of the course is being deployed, for the whole deploy (build included - both apps hold build beside it). Windows' window; the mac since #156 in the app, the in-app assistant, the --mcp-stdio process and a publish set for later; deploy.sh since #829 for a deploy typed in Terminal, beside its build lease (workLeases.launcherLeases). Windows' scheduled publish writes none today.",
+      "publish": "A section of the course is being deployed, for the whole deploy (build included - both apps hold build beside it). Windows' window, its scheduled publish, and since #991 the assistant's deploy (inside plantoir-mcp); the mac since #156 in the app, the in-app assistant, the --mcp-stdio process and a publish set for later; deploy.sh since #829 for a deploy typed in Terminal, beside its build lease (workLeases.launcherLeases).",
       "assist": "A session opened from Plantoir through an outside door (Claude, Codex or GitHub Copilot) is revising the course: held for the session's whole life on the course its door named in PLANTOIR_DOOR_COURSE (app-rules outsideAgents.doorCourseVariable), never a lock - Windows' plantoir-mcp since #430 (and its own assistant window's server, on the course it is locked to), the mac's Plantoir --mcp-stdio since #458 (both doors; Windows' Codex door since #468). Read by the other programs to keep that session's held-backup records, grey the Revise items and hold structural work (shared-rules doorCourseHold). Never declines a build (workLeases.declining).",
       "copy": "Windows only: a copy of the course is being zipped (WorkLease.Copying, held inside plantoir-mcp around every assistant backup). Windows declines a build and holds a deploy set for later while another program holds one (shared-rules workLeases.declining, #413). The mac writes none and reads none: it marks a course being zipped inside the program doing it (CourseActivity.courseIsBeingCopied, #351) - the cases there say so in onTheMac."
     },

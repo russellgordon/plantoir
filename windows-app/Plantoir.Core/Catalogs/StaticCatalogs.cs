@@ -53,6 +53,25 @@ public static class FontCatalog
 
     /// <summary>Family display name → bundled file base name (strip spaces).</summary>
     public static string FileBaseName(string familyName) => familyName.Replace(" ", "");
+
+    /// <summary>
+    /// The bundled file a font previews from, or null for the system font: only
+    /// for a font Plantoir offers, exactly as written once the spaces at either
+    /// end are off (<c>shared-rules.json</c>, <c>socialCardFonts</c>; #809). A
+    /// course's settings are not always the teacher's own, and any other name
+    /// (a path, a <c>..</c>) could hand the font reader any file on the computer.
+    /// </summary>
+    public static string? BundledFile(string? familyName)
+    {
+        string name = (familyName ?? "").Trim();
+        if (name == SystemFonts) return null;
+        bool offered = CodeFonts.Contains(name)
+                       || Pairings.Any(pairing => pairing.Header == name || pairing.Body == name);
+        return offered ? FileBaseName(name) + ".ttf" : null;
+    }
+
+    /// <summary>How the system choice is stored: it has no file.</summary>
+    private const string SystemFonts = "Helvetica, Arial";
 }
 
 /// <summary>The 27 Quartz locales in wizard order (nb-NO deliberately first).</summary>

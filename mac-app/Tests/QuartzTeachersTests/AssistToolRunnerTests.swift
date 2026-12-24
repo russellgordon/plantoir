@@ -3650,6 +3650,16 @@ final class AssistToolRunnerTests: XCTestCase {
                     dated: try XCTUnwrap(entry["date"] as? String), in: made.course
                 )
             }
+            // The section's front page, dated by its own rule and never by a
+            // re-date (#1118): written so the counts below are judged with it.
+            if let frontPage: [String: Any] = testCase["frontPage"] as? [String: Any] {
+                let frontPageDate: String = try XCTUnwrap(frontPage["date"] as? String)
+                let frontPageText: String = "---\npublish: true\ncreated: \(frontPageDate)T07:00:00.000-0400\n---\n# Most Recent Class\n"
+                try frontPageText.write(
+                    to: SectionIndexPointer.indexURL(forSection: 1, in: made.course),
+                    atomically: true, encoding: .utf8
+                )
+            }
             let timetable: [String] = try XCTUnwrap(testCase["timetable"] as? [String])
             _ = await made.runner.run(call: call(
                 "remember_timetable",

@@ -611,7 +611,13 @@ nonisolated enum UndoReplaceContents {
     /// u7-5c), by `RestoreSettle` alone, before the step is judged.
     /// Run inside the list's lock: `writer` is handed to the settle, so a
     /// restore it finishes sets aside through it (#899 u7-10b).
-    static func settleTheCourses(of step: UndoStep, root: URL, writer: UndoJournalWriter) {
+    ///
+    /// Returns the place of a course that another settle of this process is
+    /// working on now, or nil: that settle was left to it, so the course may
+    /// be half moved and the step must not be judged yet (#1082).
+    @discardableResult
+    static func settleTheCourses(of step: UndoStep, root: URL, writer: UndoJournalWriter) -> String? {
+        var stillBeingSettled: String? = nil
         let coursesDirectoryURL: URL = root.appendingPathComponent("courses", isDirectory: true)
         let isAnArrival: Bool = UndoRestoreBackupStep.isAnArrival(step)
         for op in step.ops where op.knownKind == .replaceContents || (isAnArrival && op.knownKind == .createTree) {
@@ -625,7 +631,11 @@ nonisolated enum UndoReplaceContents {
                 context: context
             )
             noteWhatTheSettleKept(settled)
+            if RestoreSettle.isBeingSettledHere(course: courseCode(ofPlace: path), coursesDirectoryURL: coursesDirectoryURL) {
+                stillBeingSettled = path
+            }
         }
+        return stillBeingSettled
     }
 
     /// The two lines `WholeCourseRestore.settleUnfinishedRestoresTelling`

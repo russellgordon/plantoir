@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Plantoir.Core.Scripting;
 using Xunit;
 
@@ -189,6 +190,29 @@ public class FailureExplainerTests
     {
         Assert.Contains("isn't connected yet", FailureExplainer.Explanation("❌ Netlify token missing."));
         Assert.Contains("didn't accept your access token", FailureExplainer.Explanation("Netlify API error 401: unauthorized"));
+    }
+
+    /// <summary>
+    /// #723: a full Cloudflare account, in the shapes Windows can print it:
+    /// Windows line endings, a cross that arrived as '?', Cloudflare's own
+    /// words on the line above holding another matcher's phrase, and a line
+    /// after the three that is not the teacher's to read.
+    /// </summary>
+    [Fact]
+    public void AFullCloudflareAccountIsExplainedInItsOwnThreeParagraphs()
+    {
+        var full = ContractLoader.LoadJson("app-rules.json")["failureExplanations"]!["cases"]!.AsArray()
+            .Single(c => c?["why"]?.ToString().StartsWith("GitHub #723:", StringComparison.Ordinal) == true)!;
+        string printed = full["output"]!.ToString();
+        string expected = full["expect"]!.ToString();
+        Assert.Equal(expected, FailureExplainer.Explanation(printed));
+
+        string onWindows = printed.Replace("(Cloudflare's own words)", "a rate limit")
+            .Replace('❌', '?').Replace("\n", "\r\n") + "\r\n\r\nThe deploy ended with exit code 1.\r\n";
+        Assert.Contains("rate limit", onWindows);
+        Assert.Equal(expected, FailureExplainer.Explanation(onWindows));
+
+        Assert.Null(FailureExplainer.Explanation(" Cloudflare said: Cloudflare API error 400: (Cloudflare's own words)"));
     }
 
     [Fact]

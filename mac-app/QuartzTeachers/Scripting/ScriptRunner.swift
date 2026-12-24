@@ -106,6 +106,9 @@ class ScriptRunner {
     /// Set by a deploy's caller (#1071 D3b): the line is handed over as a
     /// preview's is, but its step is made only when the legs finish, so
     /// the activity lines held for it wait until `answerTheHeldPreflight`.
+    /// Every such line of the run is handed over, not the first alone: a
+    /// deploy may build again, and the newest report stands (#1097). The
+    /// caller answers nil for a report it could not read.
     var answersThePreflightLater: Bool = false
 
     /// The report file this run's caller named for the build (#899 U4d-P2),
@@ -126,6 +129,10 @@ class ScriptRunner {
     /// they name are in the preview's step, so their activity lines wait
     /// for it, in the order printed, and are dropped when no step is made.
     private var heldStepTrailLines: [String] = []
+
+    /// The lines among them that belong to the newest report a deploy's
+    /// caller took (`answersThePreflightLater`, #1097).
+    private var reportedStepTrailLines: [String] = []
 
     /// Set by the section window once its preview has finished building and
     /// answers — the moment it shows the site. A preview that ends BEFORE
@@ -985,6 +992,7 @@ class ScriptRunner {
         deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
+        reportedStepTrailLines = []
         sentencesAfterTheStep = []
         pendingLine = ""
     }
@@ -1059,6 +1067,9 @@ class ScriptRunner {
         }
         for marker in LinksChecklistMarker.markers(in: text) {
             linksChecklistMarkers.append(marker)
+            // The build has written what the band's line about hidden pages
+            // reads, after its problems line (#991).
+            SectionProblems.shared.noteAMarkerArrived()
         }
         for marker in SectionProblemsMarker.markers(in: text) {
             problemsMarkers.append(marker)
@@ -1140,11 +1151,16 @@ class ScriptRunner {
         for line in lines {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
-                hasHandedPreflightReport = true
                 if answersThePreflightLater {
-                    _ = whenPreflightReports?(trimmed)
-                    return
+                    // The lines held so far are this build's: they go with
+                    // its report, in place of an earlier build's.
+                    if whenPreflightReports?(trimmed) != nil {
+                        reportedStepTrailLines = heldStepTrailLines
+                    }
+                    heldStepTrailLines = []
+                    continue
                 }
+                hasHandedPreflightReport = true
                 if let sentences = whenPreflightReports?(trimmed) {
                     writeTheHeldStepTrailLines()
                     sentencesAfterTheStep.append(contentsOf: sentences)
@@ -1161,6 +1177,8 @@ class ScriptRunner {
     /// The held activity lines are written, whole, and the sentences shown
     /// only on a landing; otherwise both are dropped.
     func answerTheHeldPreflight(_ sentences: [String]?) {
+        heldStepTrailLines = reportedStepTrailLines
+        reportedStepTrailLines = []
         guard let sentences else {
             heldStepTrailLines = []
             return

@@ -130,13 +130,35 @@ nonisolated enum SectionProblemsRules {
         return !record.rows.isEmpty
     }
 
-    /// `sectionProblems.alert`: the record found something new, and its
-    /// alert has not been answered.
-    static func alertIsDue(_ record: SectionProblemsRecord, answered: Set<String>) -> Bool {
-        if !record.hasNewProblems {
-            return false
+    /// `sectionProblems.band`: the problems nobody has answered, by id, in the
+    /// record's order. An answered record has none. Otherwise a row counts
+    /// until an answer covered it (`seen`), whichever build found it, and a
+    /// row this build found new counts whatever was answered before.
+    static func unansweredIDs(_ record: SectionProblemsRecord, answered: Set<String>, seen: Set<String>) -> [String] {
+        if answered.contains(record.alertKey) {
+            return []
         }
-        return !answered.contains(record.alertKey)
+        var found: [String] = []
+        for row in record.rows {
+            if !seen.contains(row.id) || record.newIDs.contains(row.id) {
+                found.append(row.id)
+            }
+        }
+        return found
+    }
+
+    /// What an answer covers once `record` has been read: every row of an
+    /// answered record; else what was covered before, without the rows that
+    /// have gone and the ones this build found new.
+    static func seenIDs(afterReading record: SectionProblemsRecord, answered: Set<String>, seen: Set<String>) -> Set<String> {
+        let recordIsAnswered: Bool = answered.contains(record.alertKey)
+        var kept: Set<String> = []
+        for row in record.rows {
+            if recordIsAnswered || (seen.contains(row.id) && !record.newIDs.contains(row.id)) {
+                kept.insert(row.id)
+            }
+        }
+        return kept
     }
 
     /// The trail's line for a record whose set changed (`activityTrail.
@@ -149,7 +171,7 @@ nonisolated enum SectionProblemsRules {
 
     /// The answer's line, beside it.
     static func answerLine(_ answer: String) -> String {
-        return "answered the alert about new problems: \(answer)"
+        return "answered the line about new problems: \(answer)"
     }
 
     /// Each kind among `ids` once, in the order first met; "none" for none.

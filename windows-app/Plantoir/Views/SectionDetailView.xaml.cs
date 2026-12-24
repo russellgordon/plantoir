@@ -7,7 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
@@ -147,19 +149,14 @@ public sealed partial class SectionDetailView : UserControl
     //
     // The section's Problems RECORD is the one list (SectionProblems, read
     // from disk at the moments it can have changed): its tab, its sidebar
-    // marker, and ONE alert raised only when a build found something NEW and
-    // nobody has answered it. The per-build folder-problem dialog and its
-    // queue (FolderProblemQueue) are gone: an alert that is due stays due in
-    // the store until answered, so nothing has to be held or put back here.
+    // marker, and a line in the band at the top of this page while a new one is
+    // unanswered (#991). Nothing a build found opens a dialog.
 
-    /// <summary>True while the alert about new problems, or what a repair did, is on screen.</summary>
+    /// <summary>True while what a repair did is on screen.</summary>
     private bool _healthDialogIsUp;
 
     /// <summary>The Problems tab, over the site and the console (never instead of them).</summary>
     private readonly SectionProblemsView _problemsView;
-
-    /// <summary>True between the alert being asked for and its being raised (posted, so a burst of reads raises one).</summary>
-    private bool _problemsAlertQueued;
 
     /// <summary>Set while this view moves the tab bar itself, so its SelectionChanged is not read as the teacher's.</summary>
     private bool _settingTheTab;
@@ -241,6 +238,7 @@ public sealed partial class SectionDetailView : UserControl
         RefreshChrome();
         _ = RefreshPublishedMarker();
         ReadTheProblems();
+        ReadTheHiddenPages();   // #991: a Dismiss taken back brings its line back here
     }
 
     /// <summary>The empty state's sentence, by where this course's Deploy goes.</summary>
@@ -267,6 +265,10 @@ public sealed partial class SectionDetailView : UserControl
         // #734: Website | Problems, and the Problems tab over the content.
         WebsiteTab.Text = SectionProblemsWording.TabWebsite;
         ProblemsTab.Text = SectionProblemsWording.TabProblems;
+        NewProblemsShow.Content = SectionProblemsWording.Show;
+        NewProblemsDismiss.Content = SectionProblemsWording.Dismiss;
+        HiddenPagesReview.Content = LinksChecklistWording.Review;
+        HiddenPagesDismiss.Content = SectionProblemsWording.Dismiss;
         _problemsView = new SectionProblemsView(course, sectionNumber, () => _window.Workspace.WorkspacePath,
                                                 row => _ = RepairFromTheProblemsTabAsync(row),
                                                 assistant => _ = FixWithAsync(assistant))
@@ -309,21 +311,20 @@ public sealed partial class SectionDetailView : UserControl
                 _previewWork = WorkLease.LetGoWhenAServingPreviewEnds(_previewWork, _previewRunner.IsRunning,
                     _previewRunner.HasBeenServing, _previewRunner.WasClosedForADeploy, _course.Code, _sectionNumber);
             }
-            // A new build decides the links checklist again.
-            if (args.PropertyName == nameof(_previewRunner.IsRunning) && _previewRunner.IsRunning)
-                _linksChecklistDecided = null;
             // #734: the build wrote the section's Problems record — mid-build,
-            // before Quartz, the moment the folder-problem dialog had (#153: a
+            // before Quartz (#153: a
             // missing front page stops the preview ever finishing, so waiting
-            // for the runner to END would hold the alert for ever). Read again,
-            // and the alert raised if the record found something new.
+            // for the runner to END would hold the line for ever).
             if (args.PropertyName == nameof(_previewRunner.ProblemsMarker) && _previewRunner.ProblemsMarker is not null)
                 ReadTheProblems();
-            // The links checklist (#392): read when the build's marker
-            // ARRIVES, mid-build — a preview never ends.
-            if (args.PropertyName == nameof(_previewRunner.LinksChecklistMarker) &&
-                _previewRunner.LinksChecklistMarker is { } marker)
-                DecideTheLinksChecklist(marker);
+            // #991: a run that ends has said all it will about the band. The
+            // links checklist's own marker, mid-build, is the window's to follow
+            // (SectionProblems.LinksMarkerArrived), whichever run printed it.
+            if (args.PropertyName == nameof(_previewRunner.IsRunning) && !_previewRunner.IsRunning)
+            {
+                ReadTheProblems();
+                ReadTheHiddenPages();
+            }
         };
         // The section's deploy run is SHARED (#728), so it is hooked on Loaded
         // and let go on Unloaded (OnLoaded / OnUnloaded): a view taken off
@@ -395,8 +396,7 @@ public sealed partial class SectionDetailView : UserControl
         _endingHiddenHere = _deployRun.EndingToHideOnAppearing();
         TakeWhatTheDeployLeft();
         // #734: the section's Problems record, whoever built it — a scheduled
-        // deploy, the assistant, the MCP server, a terminal — and the alert
-        // when it found something new that nobody has answered. Subscribed
+        // deploy, the assistant, the MCP server, a terminal. Subscribed
         // here and let go on Unloaded: the event is static.
         SectionProblems.Changed -= OnProblemsChanged;
         SectionProblems.Changed += OnProblemsChanged;
@@ -407,6 +407,16 @@ public sealed partial class SectionDetailView : UserControl
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        // #991: a deploy of any section of the course greys Review…, as it
+        // greys the menu's item. Static, so let go on Unloaded.
+        CourseActivity.PublishChanged -= OnPublishChanged;
+        CourseActivity.PublishChanged += OnPublishChanged;
+        // And the assistant's window starting or ending a turn, or its server
+        // going: its deploy is another process's, and ends with one of these.
+        AssistActivity.Changed -= OnPublishChanged;
+        AssistActivity.Changed += OnPublishChanged;
+        CourseActivity.AssistChanged -= OnPublishChanged;
+        CourseActivity.AssistChanged += OnPublishChanged;
         // #949 E2b: an Undo or Redo of this copy beginning or ending greys or
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
@@ -427,7 +437,7 @@ public sealed partial class SectionDetailView : UserControl
         ReadTheProblems();
         RefreshChrome();
         TakeAnythingTheScheduledDeployFound();
-        OfferTheLinksChecklistIfWaiting();
+        ReadTheHiddenPages();
     }
 
     /// <summary>
@@ -435,12 +445,8 @@ public sealed partial class SectionDetailView : UserControl
     /// without relying on WinUI to raise it (#728 implementation review).
     /// Safe twice — every step is an unsubscribe or a stop of nothing.
     /// </summary>
-    /// <summary>Set as the window closes: a dialog it takes down was not answered by anybody.</summary>
-    private bool _windowIsClosing;
-
     internal void LetGoAsTheWindowCloses()
     {
-        _windowIsClosing = true;
         // The panel first: it is what hands a question on and lets go of the
         // shared runners, and the Unloaded work below redraws a window that is
         // closing, which must not be able to skip it by throwing.
@@ -461,6 +467,9 @@ public sealed partial class SectionDetailView : UserControl
         SectionProblems.Changed -= OnProblemsChanged;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        CourseActivity.PublishChanged -= OnPublishChanged;
+        AssistActivity.Changed -= OnPublishChanged;
+        CourseActivity.AssistChanged -= OnPublishChanged;
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
@@ -518,23 +527,20 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// What a finished deploy left — its links-checklist marker and its folder
-    /// problems — taken by exactly ONE view (read-and-clear), the one showing
+    /// What a finished deploy left — its folder problems and the offer of
+    /// links to hidden pages — taken by exactly ONE view (read-and-clear), the one showing
     /// the section when it ended or the first to show it afterwards. The view
     /// that started a deploy and was left only deposits.
     /// </summary>
     private void TakeWhatTheDeployLeft()
     {
         if (_isTornDown || _deployRun.IsUnderWayHere) return;
-        if (_deployRun.TakeEnding() is not { } ending) return;
+        if (_deployRun.TakeEnding() is null) return;
         _ = RefreshPublishedMarker();
-        // A publish this app ran: its build's marker, if it printed one.
-        if (ending.LinksMarker is { } marker) DecideTheLinksChecklist(marker);
-        // What the build found is the section's Problems record, read again
-        // here, and its alert raised when it found something new (#734): the
-        // ONE alert, never a second beside it (#717 plan review, MED 8). A
+        // What the build found is read again here, for the band (#734, #991). A
         // deploy's record says students still see the old site, so a repair
         // made from it says so.
+        ReadTheHiddenPages();
         ReadTheProblems();
         _deployRun.NoteEndingShown();
     }
@@ -556,11 +562,11 @@ public sealed partial class SectionDetailView : UserControl
         // wait until they clicked away and back. It is a File.Exists when
         // nothing is waiting.
         TakeAnythingTheScheduledDeployFound();
-        // #734: the window reads every record on activation (MainWindow,
-        // throttled); an alert that was due but could not be shown is asked
-        // for again here, whether or not anything moved.
-        QueueTheProblemsAlert();
-        OfferTheLinksChecklistIfWaiting();
+        // The records are read by the window on activation (MainWindow,
+        // throttled); the hidden pages' line here (#991), and whether another
+        // process is deploying the course, which raises no event.
+        ReadTheHiddenPages();
+        RefreshReview();
     }
 
     /// <summary>
@@ -693,6 +699,7 @@ public sealed partial class SectionDetailView : UserControl
         ForwardButton.IsEnabled = previewShown && Preview.CanGoForward;
         ReloadButton.IsEnabled = previewShown;
         RefreshOpenInBrowser(previewShown);
+        RefreshReview();
 
         // Previewing DURING a conversation is the point of the assistant, not
         // a conflict with it: the teacher reads the preview to judge the change
@@ -830,12 +837,6 @@ public sealed partial class SectionDetailView : UserControl
                 App.LogDiagnostic($"ShowDialogSafelyAsync for '{dialog.Title}' exception: {ex.Message}");
                 return null;
             }
-            finally
-            {
-                // #734: an alert about new problems that was due while this
-                // dialog held the one slot is asked for again now.
-                QueueTheProblemsAlert();
-            }
         }
         else
         {
@@ -851,7 +852,7 @@ public sealed partial class SectionDetailView : UserControl
     /// how it turned out (an InfoBar, below), and its copy of the folder
     /// problems, which is TAKEN so it does not pile up. Since #734 those
     /// problems have no dialog of their own — the run's build wrote the
-    /// section's Problems record, and its alert is raised from that.
+    /// section's Problems record, and the band's line comes from that.
     /// </summary>
     private void TakeAnythingTheScheduledDeployFound()
     {
@@ -865,7 +866,7 @@ public sealed partial class SectionDetailView : UserControl
             // it does not pile up, and its trail lines are written as it is
             // read (ScheduledHealthFindings). It has no dialog of its own any
             // more: the run's build wrote the section's Problems record, which
-            // holds the same problems one row each, and its alert is raised
+            // holds the same problems one row each, and its line shown
             // from that record — from OnLoaded and the window's activation.
             if (_window.Workspace.WorkspacePath is { } folder)
                 _ = ScheduledHealthFindings.Take(_course.Code, _sectionNumber, folder);
@@ -1007,7 +1008,7 @@ public sealed partial class SectionDetailView : UserControl
     /// </remarks>
     public static event Action<string, int>? SectionOutcomeDismissed;
 
-    // ---- The section's problems: the tab and the alert (#734) -------------
+    // ---- The section's problems: the tab and the band (#734, #991) -------------
 
     /// <summary>The store read a record again: this course's, on any window's thread.</summary>
     private void OnProblemsChanged(string folder, string courseCode)
@@ -1017,16 +1018,13 @@ public sealed partial class SectionDetailView : UserControl
         {
             if (_isTornDown || !WorkingFolder.IsTheSame(folder, _window.Workspace.WorkspacePath)) return;
             ShowTheProblems();
-            QueueTheProblemsAlert();
         });
     }
 
     /// <summary>
     /// Reads this course's records again, off the interface thread — every
     /// section's, because one section's build decides what another's rows say
-    /// — then shows them and raises the alert if one is due. The store raises
-    /// <see cref="SectionProblems.Changed"/> only when something moved, so the
-    /// alert is asked for here as well.
+    /// — then shows them.
     /// </summary>
     private async void ReadTheProblems()
     {
@@ -1034,7 +1032,6 @@ public sealed partial class SectionDetailView : UserControl
         catch (Exception ex) { App.LogDiagnostic($"ReadTheProblems: {ex.Message}"); }
         if (_isTornDown) return;
         ShowTheProblems();
-        QueueTheProblemsAlert();
     }
 
     private Task ReadTheProblemsNowAsync() =>
@@ -1065,6 +1062,7 @@ public sealed partial class SectionDetailView : UserControl
         _settingTheTab = true;
         try { (tab == SectionProblems.Tab.Problems ? ProblemsTab : WebsiteTab).IsSelected = true; }
         finally { _settingTheTab = false; }
+        ShowTheFindingsBand();
         RefreshChrome();
         if (!has && focusWasInTheTable) PreviewButton.Focus(FocusState.Programmatic);
     }
@@ -1078,130 +1076,107 @@ public sealed partial class SectionDetailView : UserControl
         ShowTheProblems();
     }
 
-    /// <summary>Shows a tab from code — Show on the alert — and, for Problems, puts the keyboard in the table.</summary>
+    /// <summary>Shows a tab from code — Show in the band — and, for Problems, puts the keyboard in the table.</summary>
     private void ShowTab(SectionProblems.Tab tab, bool focusTheTable)
     {
         SectionProblems.Show(tab, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
         ShowTheProblems();
         if (tab != SectionProblems.Tab.Problems || !focusTheTable) return;
-        // After the dialog has gone: a ContentDialog gives focus back to where
-        // it was when it closes, which would be under the tab that now covers
-        // it. Low priority, so it runs after that.
+        // After the table has been laid out, and after the band's line that
+        // was pressed has gone. Low priority, so it runs after both.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (!_isTornDown) _problemsView.FocusTheTable();
         });
     }
 
-    /// <summary>Asks for the alert, posted: a burst of reads — the marker, the store's Changed, activation — raises it once.</summary>
-    private void QueueTheProblemsAlert()
+    // ---- The band about what the last build found (#991, the mac's SectionDetailFindings) ----
+    //
+    // Two lines under Plantoir's other notices and above the tabs. Nothing here
+    // opens a dialog except the press of Review….
+
+    /// <summary>Draws the band's two lines from memory (<see cref="SectionProblems"/>), and tells Narrator once of a line that is new.</summary>
+    private void ShowTheFindingsBand()
     {
-        if (_problemsAlertQueued || _isTornDown || DispatcherQueue is null) return;
-        _problemsAlertQueued = true;
-        bool accepted = DispatcherQueue.TryEnqueue(async () =>
-        {
-            _problemsAlertQueued = false;
-            try { await RaiseTheProblemsAlertIfDueAsync(); }
-            catch (Exception ex) { App.LogDiagnostic($"Problems alert: {ex.Message}"); }
-        });
-        if (!accepted) _problemsAlertQueued = false;
+        string? folder = _window.Workspace.WorkspacePath;
+        string? problems = SectionProblemsWording.BandLine(
+            SectionProblems.UnansweredCount(folder, _course.Code, _sectionNumber), ReferenceCourse.ShownCode(_course), _sectionNumber);
+        string? hiddenPages = LinksChecklistWording.BandLine(SectionProblems.HiddenPagesCount(folder, _course.Code, _sectionNumber));
+        object? focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) : null;
+        bool focusGoes = (problems is null && (ReferenceEquals(focused, NewProblemsShow) || ReferenceEquals(focused, NewProblemsDismiss)))
+                         || (hiddenPages is null && (ReferenceEquals(focused, HiddenPagesReview) || ReferenceEquals(focused, HiddenPagesDismiss)));
+        ShowALine(NewProblemsLine, NewProblemsText, NewProblemsDismiss, problems, "problems");
+        ShowALine(HiddenPagesLine, HiddenPagesText, HiddenPagesDismiss, hiddenPages, "hidden pages");
+        // The keyboard is never left on a button that has gone: the other
+        // line's Dismiss, else Preview, as when the Problems table empties.
+        if (!focusGoes) return;
+        if (problems is not null) NewProblemsDismiss.Focus(FocusState.Programmatic);
+        else if (hiddenPages is not null) HiddenPagesDismiss.Focus(FocusState.Programmatic);
+        else PreviewButton.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>
-    /// Raises the alert about new problems when this section's record found
-    /// something NEW and nobody has answered it (<c>sectionProblems.alert</c>),
-    /// and nothing else is in front of it. Not raised behind today's-class
-    /// question, the links checklist or another of this view's dialogs: it
-    /// stays due in the store, and each of those going away asks again.
-    /// One window holds it for the section (<see cref="SectionProblems.ClaimTheAlert"/>).
-    /// </summary>
-    private async Task RaiseTheProblemsAlertIfDueAsync()
+    private void ShowALine(FrameworkElement line, TextBlock text, Button dismiss, string? sentence, string name)
     {
-        if (_isTornDown || !IsLoaded) return;
-        if (_healthDialogIsUp || _todaysClassQuestionUp || _linksChecklistUp) return;
+        if (sentence is not null)
+        {
+            text.Text = sentence;
+            // Both lines have a Dismiss: by ear each says which line it answers.
+            AutomationProperties.SetName(dismiss, SectionProblemsWording.DismissNamed(sentence));
+        }
+        line.Visibility = sentence is null ? Visibility.Collapsed : Visibility.Visible;
+        if (SectionProblems.IsNewToNarrator(sentence, name, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber))
+            FrameworkElementAutomationPeer.CreatePeerForElement(text)?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other, AutomationNotificationProcessing.All, sentence, "sectionFindings");
+    }
+
+    /// <summary>Review… is greyed in every case its menu item is: one rule (<see cref="CourseActivity.TheHiddenPagesListWaits"/>).</summary>
+    private void RefreshReview() =>
+        HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder
+                                      && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber);
+
+    /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
+    private void OnPublishChanged() =>
+        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshReview(); });
+
+    /// <summary>Reads the hidden pages' line again, for every window showing the section.</summary>
+    private void ReadTheHiddenPages()
+    {
+        if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
+        SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);
+        ShowTheFindingsBand();
+    }
+
+    /// <summary>Show: the Problems tab, which names each problem.</summary>
+    private void NewProblemsShow_Click(object sender, RoutedEventArgs e)
+    {
         if (_window.Workspace.WorkspacePath is not { } folder) return;
-        if (SectionProblems.RecordWithAnAlertDue(folder, _course.Code, _sectionNumber) is not { } due) return;
-        if (!SectionProblems.ClaimTheAlert(folder, _course.Code, _sectionNumber, due.AlertKey)) return;
+        SectionProblems.Answer(SectionProblemsRules.AnsweredShow, folder, _course.Code, _sectionNumber);
+        ShowTab(SectionProblems.Tab.Problems, focusTheTable: true);
+    }
 
-        // A NEW problem with a repair keeps it on the alert; never on a course
-        // kept for reference (#241), whose folders a repair would write into.
-        var repairable = ReferenceCourse.IsKeptForReference(_course)
-            ? new List<SiteHealthFinding>()
-            : due.NewRows.Where(row => row.Fixable).Select(row => row.AsFinding(_course.Code, _sectionNumber)).ToList();
-        string? repairTitle = SiteHealthRepair.ButtonTitle(repairable);
+    private void NewProblemsDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        if (_window.Workspace.WorkspacePath is not { } folder) return;
+        SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, folder, _course.Code, _sectionNumber);
+        ShowTheFindingsBand();
+    }
 
-        ContentDialogResult? choice = null;
-        SiteHealthRepair.Outcome? outcome = null;
-        _healthDialogIsUp = true;
+    /// <summary>Dismiss on the hidden pages' line: one step on the Undo list, "Undo Dismiss" (ruling 152).</summary>
+    private void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        if (_window.Workspace.WorkspacePath is not { } folder) return;
         try
         {
-            choice = await ShowHealthDialogAsync(FolderProblemsDialog.NewProblems(
-                due, ReferenceCourse.ShownCode(_course), _sectionNumber, repairTitle));
-            // Never answered on behalf of a teacher who did not answer: a
-            // dialog that never got on screen, or one closed because the
-            // WINDOW is closing, leaves the alert due. A dialog that outlived
-            // this VIEW is still the teacher's answer, and is recorded:
-            // the view is rebuilt under an open dialog whenever the courses
-            // reload (ShowDetailForSelection), and the dialog stays on the
-            // window — measured in the full UI run of 2026-11-11, where an
-            // answer dropped that way had the next view raise the alert again.
-            if (choice is { } answered && !_windowIsClosing)
-            {
-                string answer = answered switch
-                {
-                    ContentDialogResult.Primary => SectionProblemsRules.AnsweredShow,
-                    ContentDialogResult.Secondary => SectionProblemsRules.AnsweredRepair,
-                    _ => SectionProblemsRules.AnsweredNotNow,
-                };
-                SectionProblems.Answer(due, answer, folder, _course.Code, _sectionNumber);
-                if (answered == ContentDialogResult.Primary && _isTornDown)
-                {
-                    // The section's current view reads the tab from the store.
-                    SectionProblems.Show(SectionProblems.Tab.Problems, folder, _course.Code, _sectionNumber);
-                    SectionProblems.SayChanged(folder, _course.Code);
-                }
-                else if (answered == ContentDialogResult.Primary)
-                    ShowTab(SectionProblems.Tab.Problems, focusTheTable: true);
-                else if (answered == ContentDialogResult.Secondary)
-                {
-                    // A deploy's record says students still see the old site.
-                    outcome = SiteHealthRepair.OutcomeOfRepairing(repairable, _course,
-                        due.CameFromADeploy ? SiteHealthRepair.Occasion.Publishing : SiteHealthRepair.Occasion.Building);
-                    // A repair CHANGES the section's content on the teacher's behalf.
-                    _ = RefreshPublishedMarker();
-                }
-            }
+            new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
+                .DismissTheHiddenPagesLine(_course.Code, _sectionNumber);
         }
-        finally
-        {
-            _healthDialogIsUp = false;
-            SectionProblems.ReleaseTheAlert(folder, _course.Code, _sectionNumber);
-        }
-
-        // A view taken away under its dialog shows nothing more: the repair
-        // was made, the answer kept, and the section's view now showing reads
-        // the record again on its own.
-        if (_isTornDown) return;
-        if (choice is null)
-        {
-            // Another dialog held the one slot WinUI allows: asked again once it
-            // has had time to go, and not onto a section nobody is looking at.
-            await Task.Delay(2000);
-            if (!_isTornDown && IsLoaded) QueueTheProblemsAlert();
-            return;
-        }
-        if (outcome is not null)
-        {
-            // Shown only AFTER the alert it was asked for from has gone
-            // (siteHealth.repair.oneAlertAtATime).
-            if (outcome.CanRebuild && WhyTheRepairCannotBePreviewedNow() is { } instead) outcome = instead;
-            await PresentRepairOutcomeAsync(outcome);
-        }
+        catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
+        ReadTheHiddenPages();
     }
 
     /// <summary>
-    /// The Problems tab's own repair button: the alert's repair, for one
-    /// problem, its outcome shown as the alert's is — and then the keyboard
+    /// The Problems tab's own repair button: for one problem,
+    /// its outcome shown in a dialog — and then the keyboard
     /// back on that problem's row (review change 3), which stays until the
     /// next build; the table is never left with focus nowhere.
     /// </summary>
@@ -1266,117 +1241,33 @@ public sealed partial class SectionDetailView : UserControl
 
     // ---- The links checklist (#392, #399, #405) ---------------------------
 
-    /// <summary>Null until this build's marker arrives; then whether the checklist is being shown.</summary>
-    private bool? _linksChecklistDecided;
+    private bool _reviewIsUp;
+
     /// <summary>
-    /// A checklist whose view was taken away while it waited, for the
-    /// section's next view to present (third review). Interface thread only.
+    /// Review… in the band: the list of those pages, as the section's menu
+    /// opens it. The ONLY thing on this page that opens the list (#991).
     /// </summary>
-    private static readonly Dictionary<SectionKey, (LinksChecklistOffer Offer, string Occasion)> ChecklistsWaiting = new();
-
-    /// <summary>True while a links checklist is on its way in this view — waiting, then shown: one at a time.</summary>
-    private bool _linksChecklistPending;
-    /// <summary>True only while the checklist is ON SCREEN: what the alert waits behind. Never set while the checklist waits.</summary>
-    private bool _linksChecklistUp;
-    private string? _linksChecklistShownFor;
-
-    private void DecideTheLinksChecklist(LinksChecklistMarker marker)
+    private async void HiddenPagesReview_Click(object sender, RoutedEventArgs e)
     {
-        var offer = LinksChecklistShowing.AfterAWatchedBuild(_course, _sectionNumber, marker);
-        _linksChecklistDecided = offer is not null;
-        if (offer is null) return;
-        _ = PresentTheLinksChecklistAsync(offer, "after a build in this window");
-    }
-
-    /// <summary>For a build this window did not watch: a fresh offer with something new.</summary>
-    private void OfferTheLinksChecklistIfWaiting()
-    {
-        if (_previewRunner.IsRunning || DeployIsUnderWay) return;
-        if (_window.Workspace.WorkspacePath is { } folder
-            && ChecklistsWaiting.Remove(SectionKey.For(folder, _course.Code, _sectionNumber), out var handedOn))
-        {
-            _ = PresentTheLinksChecklistAsync(handedOn.Offer, handedOn.Occasion);
-            return;
-        }
-        if (LinksChecklistShowing.ForABuildNotWatched(_course, _sectionNumber) is { } offer)
-            _ = PresentTheLinksChecklistAsync(offer, "when the section was opened");
-    }
-
-    /// <summary>The menu item: whenever an offer exists; a stale one asks for a preview first.</summary>
-    public async Task OpenTheLinksChecklistFromTheMenuAsync()
-    {
-        if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
-        if (!LinksChecklistShowing.IsFresh(_course, _sectionNumber))
-        {
-            await SayAsync(LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
-                new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() }));
-            return;
-        }
-        _linksChecklistShownFor = null;
-        await PresentTheLinksChecklistAsync(offer, "from the menu");
-    }
-
-    private async Task PresentTheLinksChecklistAsync(LinksChecklistOffer offer, string occasion)
-    {
-        if (_linksChecklistPending || _window.Workspace.WorkspacePath is not { } folder) return;
-        if (offer.BuildId is { } id && id == _linksChecklistShownFor) return;   // once per build
-        _linksChecklistPending = true;
+        if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder) return;
+        _reviewIsUp = true;
         try
         {
-            // Nothing in front of it and no alert due, from MEMORY: shown in
-            // THIS turn, as before #734 — no hop to a worker, no tick of the
-            // loop (third review: the wait it always took put the dialog in a
-            // later turn, beside the window's activation work and a rebuild of
-            // this view, and the checklist lost its buttons' names).
-            if (!SectionProblemsRules.TheChecklistGoesAtOnce(_healthDialogIsUp, _todaysClassQuestionUp,
-                                                             _problemsAlertQueued || TheProblemsAlertIsDue()))
-            {
-                // The alert about new problems first (#734: the checklist FOLLOWS
-                // it, sectionProblems.alert), read from a record that is current,
-                // and today's-class question (#406).
-                await ReadTheProblemsNowAsync();
-                QueueTheProblemsAlert();
-                // The order (SectionProblemsRules.TheChecklistWaits): today's class,
-                // the alert, then this. The wait on an alert that is due but not
-                // up here is bounded, so nothing can leave both waiting.
-                var waited = System.Diagnostics.Stopwatch.StartNew();
-                while (!_isTornDown)
-                {
-                    bool dueOrAsked = _problemsAlertQueued || TheProblemsAlertIsDue();
-                    if (!dueOrAsked || _healthDialogIsUp || _todaysClassQuestionUp) waited.Restart();
-                    if (!SectionProblemsRules.TheChecklistWaits(_healthDialogIsUp, _todaysClassQuestionUp, dueOrAsked, waited.Elapsed)) break;
-                    await Task.Delay(300);
-                }
-            }
-            if (_isTornDown)
-            {
-                // A view rebuilt while this waited (the courses reloading
-                // rebuilds it): the section's view now showing presents it.
-                ChecklistsWaiting[SectionKey.For(folder, _course.Code, _sectionNumber)] = (offer, occasion);
-                return;
-            }
-            _linksChecklistShownFor = offer.BuildId;
-            _linksChecklistUp = true;   // only now: the alert waits behind what is ON SCREEN
-            string? said = await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, occasion,
-                                                                  ShowHealthDialogAsync);
+            if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
+            string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
+                ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, ShowHealthDialogAsync)
+                : LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
+                    new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() });
             if (said is not null) await SayAsync(said);
             _ = RefreshPublishedMarker();
         }
-        catch (Exception ex)
-        {
-            App.LogDiagnostic($"Links checklist: {ex.Message}");
-        }
+        catch (Exception ex) { App.LogDiagnostic($"Links checklist: {ex.Message}"); }
         finally
         {
-            _linksChecklistUp = false;
-            _linksChecklistPending = false;
-            QueueTheProblemsAlert();   // #734: a later build's alert waited behind the checklist
+            _reviewIsUp = false;
+            ReadTheHiddenPages();   // Publish answered it, or the build since has nothing to list
         }
     }
-
-    /// <summary>Whether this section's alert about new problems is due and unanswered (in any window).</summary>
-    private bool TheProblemsAlertIsDue() =>
-        SectionProblems.RecordWithAnAlertDue(_window.Workspace.WorkspacePath, _course.Code, _sectionNumber) is not null;
 
     /// <summary>Today's-class question launches nothing; anything that tries is refused.</summary>
     private sealed class NoLauncher : ILauncherRunner
@@ -1385,9 +1276,6 @@ public sealed partial class SectionDetailView : UserControl
                                        IProgress<string>? progress, CancellationToken cancellation) =>
             Task.FromResult(new LaunchOutcome(false, "Not from the front page question."));
     }
-
-    /// <summary>While today's-class question is up, findings and the links checklist wait behind it (#406).</summary>
-    private bool _todaysClassQuestionUp;
 
     /// <returns>True only when Show on Front Page WROTE the page (#514: the
     /// press then opens the front page, whatever it asked for).</returns>
@@ -1411,7 +1299,6 @@ public sealed partial class SectionDetailView : UserControl
         if (offer is null) return false;
 
         var noun = _course.Configuration.ClassNoun;
-        _todaysClassQuestionUp = true;
         try
         {
             // The words are set once and never reset on dismissal (the mac
@@ -1460,11 +1347,6 @@ public sealed partial class SectionDetailView : UserControl
             return outcome is TodaysClassOnTheFrontPage.Outcome.Written or TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept;
         }
         catch (Exception ex) { App.LogDiagnostic($"Today's class: {ex.Message}"); return false; }
-        finally
-        {
-            _todaysClassQuestionUp = false;
-            QueueTheProblemsAlert();   // #734: it waited behind this question
-        }
     }
 
     /// <summary>
@@ -1509,7 +1391,6 @@ public sealed partial class SectionDetailView : UserControl
         try { choice = await ShowHealthDialogAsync(FolderProblemsDialog.RepairOutcome(outcome)); }
         finally { _healthDialogIsUp = false; }
         if (choice == ContentDialogResult.Primary) await PreviewAgainAfterRepairAsync();
-        QueueTheProblemsAlert();
     }
 
     /// <summary>
@@ -3358,16 +3239,14 @@ public sealed partial class SectionDetailView : UserControl
             // FIRST leg: every destination publishes the same built site, so a
             // second leg only repeats the findings. A deploy that skipped the
             // build (nothing had changed) reports none, which is correct — the
-            // checks run inside the build. And its links-checklist marker, if
-            // it printed one.
+            // checks run inside the build.
             //
             // Handed to the RUN, announced AFTER EndPublish (so a view redrawing
             // on it sees Deploy available again), and taken by exactly one view
             // — the one showing the section, or the first to show it later
             // (#728). NOT awaited: the assistant awaits DeployAsync for its
             // answer, and it must not wait on a teacher reading a dialog.
-            run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>(),
-                          run.Runner.Legs.Select(leg => leg.Runner.LinksChecklistMarker).LastOrDefault(m => m is not null));
+            run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>());
         }
         catch (Exception ex)
         {
@@ -3376,7 +3255,7 @@ public sealed partial class SectionDetailView : UserControl
             // otherwise leave the course registered as publishing — holding
             // the publish and build claims — for as long as the app runs.
             run?.EndPublish();
-            if (ranTheRunner) run?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+            if (ranTheRunner) run?.NoteEnded(Array.Empty<SiteHealthFinding>());
         }
         finally
         {

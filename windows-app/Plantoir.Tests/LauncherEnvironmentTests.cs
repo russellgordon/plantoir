@@ -123,6 +123,23 @@ public class LauncherEnvironmentTests
         Assert.Equal(ActivityTrail.CurrentLogDirectory, info.EnvironmentVariables[LauncherEnvironment.TrailVariable]);
     }
 
+    /// <summary>
+    /// #770 item 2: a test that starts a launcher names it by its whole path.
+    /// By its bare name it says no folder, and another suite's run of the same
+    /// test on this PC is refused as a second build of one section (#828).
+    /// </summary>
+    [Fact]
+    public void NoTestStartsALauncherByItsBareName()
+    {
+        var bare = new Regex(@"-File\s+(preview|deploy|setup)\.ps1");
+        var found = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepoRoot, "windows-app", "Plantoir.Tests"), "*.cs"))
+        {
+            if (bare.IsMatch(CodeOnly(File.ReadAllText(file)))) found.Add(Path.GetFileName(file));
+        }
+        Assert.Empty(found);
+    }
+
     /// <summary>C# with its comments removed: every <c>//</c> to the end of
     /// its line (doc comments included) and every <c>/* */</c> block. Crude
     /// about a <c>//</c> inside a string, which only ever removes code, so a

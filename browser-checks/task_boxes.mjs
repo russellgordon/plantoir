@@ -52,6 +52,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
 if (!chromePath || !siteFolder) {
@@ -172,11 +173,6 @@ window.__task = {
   stored: () => Object.keys(localStorage).filter((key) => key.startsWith("plantoir:task:")).sort()
     .map((key) => key + "=" + localStorage.getItem(key)),
   positions: (${POSITIONS}),
-  centre: (element) => {
-    element.scrollIntoView({ block: "center", behavior: "instant" })
-    const box = element.getBoundingClientRect()
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-  },
 }
 true
 `
@@ -239,14 +235,19 @@ async function connect(chunk) {
     await pause(700)
     await evaluate(PAGE_HELPERS)
   }
-  // A real mouse click at an element's centre (or at a point inside it).
+  // A real mouse click at an element's centre, which a pointer there must
+  // reach (#761), or at a point the check names itself.
+  const pointer = realPointer({ send, evaluate })
   const clickAt = async (point) => {
     for (const type of ["mousePressed", "mouseReleased"]) {
       await send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1 })
     }
     await pause(150)
   }
-  const click = async (expression) => clickAt(await evaluate(`window.__task.centre(${expression})`))
+  const click = async (expression, options) => {
+    await pointer.press(expression, expression, options)
+    await pause(150)
+  }
   const key = async (name, code, keyCode, text) => {
     await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: name, code, windowsVirtualKeyCode: keyCode })
     if (text) await send("Input.dispatchKeyEvent", { type: "char", key: name, text })
@@ -443,7 +444,7 @@ async function connect(chunk) {
       })()`)
       expect("a not-ready quiz's boxes stay disabled and unstamped", quizBoxes.count > 0 && quizBoxes.disabled === quizBoxes.count && quizBoxes.stamped === 0, quizBoxes)
       if (quizBoxes.count > 0) {
-        await click(`document.querySelector('.plantoir-quiz li.task-list-item > input')`)
+        await click(`document.querySelector('.plantoir-quiz li.task-list-item > input')`, { greyed: true })
       }
       const quizStored = await evaluate("Object.keys(localStorage).filter((key) => key.includes(':Quiz-Fixture'))")
       expect("clicking one writes nothing", quizStored.length === 0, quizStored)
@@ -461,7 +462,7 @@ async function connect(chunk) {
           await open(base + page)
           await evaluate(`document.documentElement.setAttribute("saved-theme", ${JSON.stringify(theme)})`)
           if (tick !== null) {
-            await evaluate(`(() => { const box = window.__task.boxes()[${tick}]; if (!box.checked) box.click() })()`)
+            if (!(await evaluate(`window.__task.boxes()[${tick}].checked`))) await click(`window.__task.boxes()[${tick}]`)
           }
           const ink = await inkOnPaper(send, theme, name, ticked, unticked)
           measured.push(`paper ${name} ${theme}: ${ink.ticked.inside} inked pixels inside the ticked box, ${ink.unticked.inside} inside the unticked one`)
@@ -532,7 +533,8 @@ async function connect(chunk) {
       await click("window.__task.boxes()[0]")
       const refusedPage = await evaluate("window.__task.state()")
       await evaluate("window.__handoutBoxes = null")
-      await evaluate(`(() => { document.querySelector("summary.plantoir-print-button").click(); document.querySelector('.plantoir-print-menu button[data-mode="questionsOnly"]').click() })()`)
+      await click(`document.querySelector("summary.plantoir-print-button")`)
+      await click(`document.querySelector('.plantoir-print-menu button[data-mode="questionsOnly"]')`)
       let refusedHandout = null
       for (let tries = 0; tries < 240 && refusedHandout === null; tries += 1) {
         await pause(250)

@@ -70,6 +70,10 @@ struct SectionDetailView: View {
     /// equal in every field (`PreviewStartRecords.theStartStillBelongs`).
     @State var previewStartID: UUID?
 
+    /// What this window's latest start came to, for a caller that tells the
+    /// teacher about it (#1133).
+    @State var previewStartResult: PreviewStartResult?
+
     /// The folder this view REGISTERED itself under in
     /// `SectionWindowControllers`, and the only thing the unregister may read.
     ///
@@ -201,60 +205,17 @@ struct SectionDetailView: View {
     /// teacher has dismissed it.
     @State var stoppedScheduledPublish: ScheduledPublishOutcome.Stopped?
 
-    /// The folder problems the alert about new problems offers to repair
-    /// (#717): its NEW rows that have a repair, as the findings
-    /// `SiteHealthRepair` acts on. Empty when nothing new can be repaired.
-    @State var healthFindings: [SiteHealthFinding] = []
-
-    /// The record the alert about new problems is about, while it is up
-    /// (#717). The alert replaced the per-build folder-problem dialog: it is
-    /// raised only when a build found something NEW, once per record's alert
-    /// key (`sectionProblems.alert`), and points at the Problems tab. Nothing
-    /// is queued behind another dialog: an alert that is due stays due in the
-    /// store until it is answered, so whatever is in front of it going away
-    /// is enough to raise it (`showAnythingWaiting`).
-    @State var problemsAlert: SectionProblemsRecord?
-
     /// What a repair just did, while that is being shown.
     @State var repairOutcome: SiteHealthRepair.Outcome?
 
     /// The same, waiting for the alert it was requested from to go away.
     @State var pendingRepairOutcome: SiteHealthRepair.Outcome?
 
-    /// Which of the two folder dialogs is up, if either. One alert modifier
-    /// serves both — see the comment on it.
-    @State var healthDialog: HealthDialog?
+    /// Whether the alert saying what a repair did is up.
+    @State var repairOutcomeIsUp: Bool = false
 
-    enum HealthDialog {
-        case findings
-        case outcome
-    }
-
-    /// Whether the findings on screen came from PUBLISHING rather than from a
-    /// preview — including an overnight publish reported the next morning.
-    ///
-    /// It chooses the SENTENCE and nothing else. The preview is offered either
-    /// way; what differs is whether the teacher is also told that publishing
-    /// again is what reaches students.
-    @State var healthFindingsCameFromPublishing: Bool = false
-
-    /// The links checklist on screen (#379), or waiting for the alert in
-    /// front of it to go (`repair.oneAlertAtATime`).
+    /// The links checklist on screen (#379), opened by the band's Review….
     @State var linksChecklist: LinksChecklistSheetModel?
-    @State var pendingLinksChecklist: LinksChecklistSheetModel?
-
-    /// The #333 finding, held while the build that reported it has not yet
-    /// said whether it wrote an offer — the finding is announced BEFORE the
-    /// build's date passes, and the offer after them (plan review, F14).
-    @State var heldLinksFinding: (finding: SiteHealthFinding, cameFromPublishing: Bool)?
-
-    /// This view's own window, by identity only — never retained — so the
-    /// links checklist is offered on the window that became key (#379).
-    @State var ownWindowID: ObjectIdentifier?
-
-    /// Offers already put in front of the teacher from this window, by build,
-    /// so the second look at a build's findings does not ask twice.
-    @State var linksChecklistBuildsHandled: Set<String> = []
 
     /// Why a deploy could not start, shown as an alert.
     @State var deployRefusal: String?
@@ -696,6 +657,9 @@ struct SectionDetailView: View {
             // The Cloudflare token ends in under 30 days, or has ended
             // (#696), from the date Plantoir last read.
             deployTokenEndNotice
+            // What the last build found: new problems, and links to pages
+            // students cannot see (#991).
+            findingsBand
             // Website | Coverage | Problems (#717, #793): Coverage while the
             // course has curriculum expectations, Problems while the
             // section's last build found something. A section with neither
@@ -724,9 +688,9 @@ struct SectionDetailView: View {
                 problemsTab
             }
             // The build's word that this section's Problems record changed
-            // (#717): mid-build, before Quartz, so the alert keeps the timing
-            // the folder-problem dialog had (a missing front page stops the
-            // preview finishing, #153). On the stack rather than the view's
+            // (#717): mid-build, before Quartz, so the band says so while the
+            // build runs (a missing front page stops the preview finishing,
+            // #153). On the stack rather than the view's
             // own chain, which is at the type-checker's limit.
             .onChange(of: previewRunner.problemsMarkers.count) { previous, now in
                 reloadTheProblems()
@@ -735,15 +699,15 @@ struct SectionDetailView: View {
                 // Only when a line ARRIVED: the count also falls to nought as
                 // a run starts, which says nothing about its map.
                 reloadTheCoverage(afterThisRunsMarker: now > previous)
-                raiseTheProblemsAlertIfDue()
             }
             // Any other run in this app that printed one — the in-app
             // assistant's build of this section above all (implementation
             // review L5): the open section follows its record whoever built.
+            // Moved by the links checklist's marker too, so the band's line
+            // about hidden pages follows every build.
             .onChange(of: SectionProblems.shared.markersArrived) { _, _ in
-                reloadTheProblems()
+                reloadTheFindings()
                 reloadTheCoverage(afterThisRunsMarker: false)
-                raiseTheProblemsAlertIfDue()
             }
         }
     }
@@ -765,7 +729,7 @@ struct SectionDetailView: View {
                 // alone but is the other moment the folder has just been read.
                 if !nowBusy {
                     refreshEditedMarker()
-                    offerTheLinksChecklistIfWaiting()
+                    reloadTheHiddenPages()
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -773,8 +737,7 @@ struct SectionDetailView: View {
                 leaseWatcher?.reread()
                 // A build this window did not watch — the MCP server's, a
                 // terminal's — may have rewritten the Problems record (#717).
-                reloadTheProblems()
-                raiseTheProblemsAlertIfDue()
+                reloadTheFindings()
             }
             // Waking from sleep (#729 review, L-b2): a holder may have ended
             // while the Mac slept, and an app that was already active does not
@@ -785,20 +748,12 @@ struct SectionDetailView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
                 refreshEditedMarker()
                 leaseWatcher?.reread()
-                // A publish this window did not watch — scheduled, the assistant,
-                // the MCP server, a terminal — published as it is; the checklist
-                // is offered now (Russell's decision 3 on #379). Only when THIS
-                // window became key: the notification is app-wide, and the sheet
-                // belongs on the window the teacher is looking at (review, N5).
-                if let window = notification.object as? NSWindow, let ownWindowID,
-                   ObjectIdentifier(window) != ownWindowID {
-                    return
-                }
-                offerTheLinksChecklistIfWaiting()
+                // A build this window did not watch — a scheduled deploy, the
+                // assistant, the MCP server, a terminal — may have found links
+                // to hidden pages, or the list opened from the menu answered
+                // them (#991).
+                reloadTheHiddenPages()
             }
-            .background(WindowAccessor { window in
-                ownWindowID = ObjectIdentifier(window)
-            })
             // The SAVED destinations: what a deploy pressed now would use
             // (#335).
             .onChange(of: course.configuration.lastSavedData, initial: true) { _, _ in
@@ -1044,6 +999,7 @@ struct SectionDetailView: View {
                             return previewURL == nil ? .building : .showing
                         },
                         pressPreview: { return startPreview() },
+                        howTheStartWent: { return await howTheLatestStartWent() },
                         stopPreview: { await stopPreviewAndWait() },
                         deploy: { maker in await deployAndWait(maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
@@ -1069,10 +1025,8 @@ struct SectionDetailView: View {
             .task {
                 // What a build this window did not watch found — an overnight
                 // deploy, the assistant, the MCP server, a terminal (#717). The
-                // section's Problems record is the one list: it is read here, and
-                // its alert raised when it found something new that nobody has
-                // answered (`sectionProblems.alert`), which replaces showing the
-                // overnight run's folder problems in a dialog of their own.
+                // section's Problems record is the one list, and the band says
+                // when it holds something nobody has answered (#991).
                 guard let workingFolderURL = workspace.workspaceURL else {
                     return
                 }
@@ -1083,13 +1037,7 @@ struct SectionDetailView: View {
                     courseCode: course.code, sectionNumber: sectionNumber,
                     inWorkingFolder: workingFolderURL
                 )
-                reloadTheProblems()
-                let checklist: LinksChecklistSheetModel? = linksChecklistWaiting(occasion: .onOpening)
-                raiseTheProblemsAlertIfDue()
-                // After the alert is up, so it waits behind it.
-                if let checklist {
-                    requestLinksChecklist(checklist)
-                }
+                reloadTheFindings()
             }
             .onDisappear {
                 // A repair's Preview Again still waiting for its stop starts
@@ -1171,106 +1119,29 @@ struct SectionDetailView: View {
             } message: {
                 Text(deployRefusal ?? "")
             }
-            // ONE alert for both the findings and what a repair did, switched by
-            // `healthDialog`, rather than two `.alert` modifiers on the same view.
-            //
-            // Two was a crash, not a style preference: SwiftUI's alert bridge
-            // segfaulted in `updateExistingAlert` while closing a sheet, reliably,
-            // once this view carried four alerts. A view presents one alert at a
-            // time anyway, so modelling that explicitly is both what SwiftUI wants
-            // and what the sequencing needs.
-            .alert(healthAlertTitle, isPresented: healthDialogBinding) {
-                switch healthDialog {
-                case .findings:
-                    // The alert about new problems (#717): Show opens the
-                    // section's Problems tab. Every answer is remembered by the
-                    // record's alert key, so it is not raised again.
-                    Button(SectionProblemsWording.show) {
-                        answerTheProblemsAlert("Show")
-                        if let folder = workspace.workspaceURL {
-                            SectionProblems.shared.show(.problems, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
-                        }
+            // What a repair pressed on the Problems tab did. One alert, not one
+            // for each kind of outcome: SwiftUI's alert bridge once segfaulted in
+            // `updateExistingAlert` with a fourth alert on this view.
+            .alert(repairOutcome?.headline ?? "", isPresented: $repairOutcomeIsUp) {
+                if repairOutcome?.canRebuild == true {
+                    Button("Preview Again") {
+                        rebuildAfterRepair()
                     }
-                    // No repair on a course kept for reference. The findings
-                    // themselves still REPORT — a teacher may want to know a
-                    // folder is missing — but the button would have offered to
-                    // fix it and then said "That is already put right. Nothing
-                    // needed changing." about a folder that is really gone,
-                    // because the repair returns no attempts and the zero-attempt
-                    // branch reads as "nothing needed doing". Found by review,
-                    // 2026-09-20.
-                    if !course.isKeptForReference,
-                       let title = SiteHealthRepair.buttonTitle(for: healthFindings) {
-                        Button(title) {
-                            // The marker is refreshed because a repair CHANGES the
-                            // section's content on the teacher's behalf, and
-                            // nothing else here would: `refreshEditedMarker` runs
-                            // on appear, when the section stops being busy, and on
-                            // window activation — the section stopped being busy
-                            // before this alert appeared, and an alert on this
-                            // window does not make it key again.
-                            defer { refreshEditedMarker() }
-                            answerTheProblemsAlert("the repair")
-                            // Only REMEMBERED here: the outcome is shown once this
-                            // alert has actually gone, from `onChange`. Raising a
-                            // second alert from inside this action loses one of
-                            // them, and the one lost is the report just asked for.
-                            pendingRepairOutcome = SiteHealthRepair.outcome(
-                                ofRepairing: healthFindings, in: course,
-                                occasion: healthFindingsCameFromPublishing ? .publishing : .building
-                            )
-                        }
-                    }
-                    // "OK" only when it is the only answer: beside a verb it
-                    // reads as "yes, do it" (#457, the HIG sweep) — and Show is
-                    // always beside it.
-                    Button(SiteHealthRepair.dismissTitle(
-                        besideAnAction: true,
-                        afterARepair: false
-                    ), role: .cancel) {
-                        answerTheProblemsAlert("Not Now")
-                    }
-                    .keyboardShortcut(.cancelAction)
-                case .outcome:
-                    if repairOutcome?.canRebuild == true {
-                        Button("Preview Again") {
-                            rebuildAfterRepair()
-                        }
-                    }
-                    Button(SiteHealthRepair.dismissTitle(
-                        besideAnAction: repairOutcome?.canRebuild == true,
-                        afterARepair: true
-                    ), role: .cancel) { }
-                case .none:
-                    Button("OK") { }
                 }
+                Button(SiteHealthRepair.dismissTitle(
+                    besideAnAction: repairOutcome?.canRebuild == true,
+                    afterARepair: true
+                ), role: .cancel) { }
             } message: {
-                Text(healthAlertMessage)
+                Text(repairOutcome?.detail ?? "")
             }
     }
 
-    /// What follows an alert going up or going away, and the build's word
-    /// about the links checklist.
+    /// What follows an alert going away.
     func followingWhatTheAlertsLeave(_ content: some View) -> some View {
         content
-            // Findings go up as soon as the build reports them, NOT when the
-            // preview finishes.
-            //
-            // Driving the real app is what found this. Deleting a section's
-            // index.md produces the "no front page" finding — and also makes every
-            // request 404, so `waitForPreviewServer` never succeeds and the call
-            // after it is never reached. The dialog was gated behind a preview that
-            // the very problem it reports prevents from completing: the worse the
-            // course, the less likely the teacher was to be told.
-            .onChange(of: previewRunner.healthFindings.count) { _, count in
-                if count > 0 {
-                    showHealthFindings(from: previewRunner)
-                }
-            }
-            .onChange(of: healthDialog == nil) { _, isGone in
-                if isGone {
-                    healthFindings = []
-                    problemsAlert = nil
+            .onChange(of: repairOutcomeIsUp) { _, isUp in
+                if !isUp {
                     repairOutcome = nil
                     showAnythingWaiting()
                     showAVerbResultIfWaiting()
@@ -1281,14 +1152,6 @@ struct SectionDetailView: View {
                     afterThePreviewAlert()
                 }
             }
-            // The build's word that it wrote the links checklist offer (#379).
-            // Printed after the date passes, so it follows the #333 finding.
-            .onChange(of: previewRunner.linksChecklistMarkers.count) { _, _ in
-                // The build has said whether it wrote an offer — mid-build, which
-                // is enough: the file is written before the marker. So the held
-                // finding is settled as though the build had finished.
-                settleHeldLinksFinding(from: previewRunner, buildHasFinished: true)
-            }
     }
 
     /// The links checklist and the Section menu's own sheet.
@@ -1296,8 +1159,10 @@ struct SectionDetailView: View {
         content
             .sheet(item: $linksChecklist, onDismiss: {
                 refreshEditedMarker()
+                showAnythingWaiting()
                 showAVerbResultIfWaiting()
-                raiseTheProblemsAlertIfDue()
+                // Publish answered the list; Not Now did not (#991).
+                reloadTheHiddenPages()
             }, content: { model in
                 LinksChecklistSheet(model: model, onPublished: {
                     refreshEditedMarker()
@@ -1336,83 +1201,17 @@ struct SectionDetailView: View {
     }
 
     /// Takes what this section's deploy left for the view showing it
-    /// (#706): its folder problems, once it has ended.
-    ///
-    /// The findings are TAKEN, read and cleared on the run, so exactly one
-    /// view raises the dialog: the one showing the section when the deploy
-    /// ended, or else the next one to appear. Two windows on one section
-    /// would otherwise both raise it (#706 plan review, L5).
+    /// (#706): what its build found, in the band, once it has ended.
     func takeWhatTheDeployLeft() {
         let run: SectionDeployRun = deployRun
-        // The findings a deploy left are routed for the links checklist
-        // (#379) and nothing more: the alert about them is the Problems
-        // record's, raised below once the deploy has ended — one dialog,
-        // never a second beside it (#717, plan review MED 8).
-        if run.takeFindings() {
-            showHealthFindings(from: run.runner.legs.first?.runner, cameFromPublishing: true, buildHasFinished: true)
-        }
         if !run.isBusy {
-            reloadTheProblems()
-            raiseTheProblemsAlertIfDue()
+            reloadTheFindings()
         }
         // This view is showing how it ended — live, or on appearing — so the
         // next view to come to the section shows its ordinary state.
         if !run.isBusy && run.endings > 0 {
             run.noteEndingShown()
         }
-    }
-
-    /// The title of the folder-problem dialog.
-    ///
-    /// Plain words, and never the machinery: a teacher is told what is wrong
-    /// with THEIR course, not that a check failed. One problem names itself;
-    /// several are counted, because a title listing three sentences is not a
-    /// title.
-    var healthAlertTitle: String {
-        if healthDialog == .outcome {
-            return repairOutcome?.headline ?? ""
-        }
-        guard let problemsAlert else {
-            // Reached only while the alert is being torn down, after the
-            // record has been let go — the unreachable-by-design string made
-            // reachable, which this view met twice when it counted findings.
-            return ""
-        }
-        return SectionProblemsWording.alertTitle(
-            newCount: problemsAlert.newIDs.count, course: course.displayCode, section: sectionNumber
-        )
-    }
-
-    var healthDialogBinding: Binding<Bool> {
-        return Binding(
-            get: { healthDialog != nil },
-            set: { isPresented in
-                if !isPresented {
-                    healthDialog = nil
-                }
-            }
-        )
-    }
-
-    var healthAlertMessage: String {
-        if healthDialog == .outcome {
-            return repairOutcome?.detail ?? ""
-        }
-        guard let problemsAlert else {
-            return ""
-        }
-        return SectionProblemsWording.alertMessage(
-            newRows: SectionDetailView.newRows(of: problemsAlert), goneCount: problemsAlert.goneIDs.count
-        )
-    }
-
-    /// The rows a record found new, in the record's order.
-    static func newRows(of record: SectionProblemsRecord) -> [SectionProblemRow] {
-        var found: [SectionProblemRow] = []
-        for row in record.rows where record.newIDs.contains(row.id) {
-            found.append(row)
-        }
-        return found
     }
 
     // MARK: - The section's problems (#717)
@@ -1440,102 +1239,31 @@ struct SectionDetailView: View {
         SectionProblems.shared.reload(folder: folder, course: course)
     }
 
-    /// Raises the alert about new problems when this section's record has
-    /// one nobody has answered (`sectionProblems.alert`) and nothing else is
-    /// in front of it. Answers whether it did. Not raised behind another
-    /// dialog or a sheet: it stays due in the store, and each of those
-    /// going away asks again.
-    @discardableResult
-    func raiseTheProblemsAlertIfDue() -> Bool {
-        if healthDialog != nil || previewAlertIsUp {
-            return false
-        }
-        // Nothing pops up over the Coverage tab (#793): the alert stays due
-        // and is raised when the teacher leaves it.
-        if alertsWaitForCoverage {
-            return false
-        }
-        if linksChecklist != nil || verbSheet != nil {
-            return false
-        }
-        guard let folder = workspace.workspaceURL,
-              let due = SectionProblems.shared.recordWithAnAlertDue(
-                folder: folder, courseCode: course.code, sectionNumber: sectionNumber
-              ) else {
-            return false
-        }
-        var repairable: [SiteHealthFinding] = []
-        for row in SectionDetailView.newRows(of: due) where row.fixable {
-            repairable.append(SiteHealthFinding(
-                name: row.kind, sentence: row.sentence, detail: row.detail,
-                fixable: true, course: course.code, section: sectionNumber
-            ))
-        }
-        problemsAlert = due
-        healthFindings = repairable
-        // A deploy's record says students still see the old site.
-        healthFindingsCameFromPublishing = due.occasion == "deploy"
-        healthDialog = .findings
-        return true
-    }
-
-    /// Remembers the answer to the alert on screen, and puts it on the trail.
-    func answerTheProblemsAlert(_ answer: String) {
-        guard let problemsAlert, let folder = workspace.workspaceURL else {
-            return
-        }
-        SectionProblems.shared.answer(
-            problemsAlert, with: answer, folder: folder, courseCode: course.code, sectionNumber: sectionNumber
-        )
-    }
-
-    /// The Problems tab's own repair button: the alert's repair, for one
-    /// problem, with its outcome shown the way the alert shows it.
+    /// The Problems tab's repair button, for one problem: its outcome is
+    /// shown in an alert, the answer to the press.
     func repairFromTheProblemsTab(_ finding: SiteHealthFinding) {
-        guard healthDialog == nil else {
+        guard !repairOutcomeIsUp else {
             return
         }
         let occasion: SiteHealthRepair.Occasion = problemsRecord?.occasion == "deploy" ? .publishing : .building
         repairOutcome = SiteHealthRepair.outcome(ofRepairing: [finding], in: course, occasion: occasion)
-        healthDialog = .outcome
+        repairOutcomeIsUp = true
         refreshEditedMarker()
     }
 
-    /// Shows whatever is queued, now that the dialog it was queued behind has
-    /// gone.
-    ///
-    /// One alert at a time: SwiftUI presents one per view, and asking for a
-    /// second while the first is dismissing loses one of them. A repair's
-    /// outcome goes first — it is the answer to something the teacher just
-    /// pressed — and findings that arrived meanwhile follow.
+    /// Shows why Preview Again could not start, once the alert it was pressed
+    /// in, and any sheet or other alert, has gone: SwiftUI presents one at a
+    /// time, and asking for a second while the first is dismissing loses one.
     func showAnythingWaiting() {
-        // Everything here waits while the Coverage tab shows (#793), and is
-        // asked again when the teacher leaves it.
-        if alertsWaitForCoverage {
+        // Waits while the Coverage tab shows (#793), and is asked again when
+        // the teacher leaves it.
+        if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
             pendingRepairOutcome = nil
             repairOutcome = waiting
-            healthDialog = .outcome
-            return
-        }
-        // The alert about new problems, when one is due (#717) — before the
-        // links checklist, which follows it.
-        if raiseTheProblemsAlertIfDue() {
-            return
-        }
-        // The links checklist follows the alert (#379), never over it — nor
-        // over the preview alert, which carries the #397 question.
-        if previewAlertIsUp {
-            return
-        }
-        if verbSheet != nil {
-            return
-        }
-        if let waiting = pendingLinksChecklist {
-            pendingLinksChecklist = nil
-            presentLinksChecklist(waiting)
+            repairOutcomeIsUp = true
         }
     }
 
@@ -1661,219 +1389,6 @@ struct SectionDetailView: View {
                 }
             )
         }
-    }
-
-    /// Routes a run's #333 finding to the links checklist (#379).
-    ///
-    /// Before #717 this also put every finding in a dialog, on every build
-    /// that had any. The section's Problems record is the list now, one row
-    /// per problem, and its alert is raised only when the build found
-    /// something NEW (`raiseTheProblemsAlertIfDue`), from the record's
-    /// marker rather than from these findings. What is left here is the one
-    /// thing a finding still decides: whether the checklist is offered.
-    func showHealthFindings(
-        from runner: ScriptRunner?, cameFromPublishing: Bool = false, buildHasFinished: Bool = false
-    ) {
-        guard let runner, !runner.healthFindings.isEmpty else {
-            return
-        }
-        // The #333 finding goes to the links checklist when this build wrote
-        // an offer for it (#379). The rest — and the finding itself when
-        // there is no offer — are rows on the Problems tab.
-        _ = routeTheLinksFinding(
-            in: runner.healthFindings, from: runner,
-            cameFromPublishing: cameFromPublishing, buildHasFinished: buildHasFinished
-        )
-    }
-
-    // MARK: - The links checklist (#379)
-
-    /// The findings that still belong in the alert, after the #333 one has
-    /// gone to the checklist, been held for the build's marker, or stayed.
-    func routeTheLinksFinding(
-        in findings: [SiteHealthFinding], from runner: ScriptRunner,
-        cameFromPublishing: Bool, buildHasFinished: Bool
-    ) -> [SiteHealthFinding] {
-        var forTheAlert: [SiteHealthFinding] = []
-        for finding in findings {
-            if finding.name != LinksChecklistRouting.findingName {
-                forTheAlert.append(finding)
-                continue
-            }
-            let marker: LinksChecklistMarker? = markerForThisSection(in: runner)
-            if let buildId = marker?.buildId, linksChecklistBuildsHandled.contains(buildId) {
-                continue
-            }
-            let offer: LinksChecklistOffer? = LinksChecklistOffer.read(
-                courseDirectory: course.directoryURL, section: sectionNumber
-            )?.offer
-            let route: LinksChecklistRouting.Route = LinksChecklistRouting.route(
-                marker: marker, offer: offer, isKeptForReference: course.isKeptForReference,
-                buildHasFinished: buildHasFinished
-            )
-            switch route {
-            case .alert:
-                // The same finding held earlier goes to the alert once, not
-                // again when it is settled (implementation review, N6).
-                if heldLinksFinding?.finding == finding {
-                    heldLinksFinding = nil
-                }
-                forTheAlert.append(finding)
-            case .waitForTheBuild:
-                heldLinksFinding = (finding: finding, cameFromPublishing: cameFromPublishing)
-            case .checklist:
-                guard let offer, let workspaceURL = workspace.workspaceURL else {
-                    forTheAlert.append(finding)
-                    continue
-                }
-                if let buildId = offer.buildId {
-                    linksChecklistBuildsHandled.insert(buildId)
-                }
-                let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
-                    courseDirectory: course.directoryURL, section: sectionNumber
-                )
-                // An offer the teacher has already answered in full is not
-                // asked again (`offeredWhen.onlyWhenSomethingNew`).
-                if !LinksChecklistGate.holdsSomethingNew(offer, answered: answered) {
-                    continue
-                }
-                let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
-                    course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
-                    offer: offer, answered: answered,
-                    occasion: cameFromPublishing ? .afterPublishing : .afterAPreview
-                )
-                if model.rows.isEmpty {
-                    continue
-                }
-                requestLinksChecklist(model)
-            }
-        }
-        return forTheAlert
-    }
-
-    /// The build's last word about this section's offer, if it has said one.
-    func markerForThisSection(in runner: ScriptRunner) -> LinksChecklistMarker? {
-        var found: LinksChecklistMarker?
-        for marker in runner.linksChecklistMarkers where marker.section == sectionNumber {
-            found = marker
-        }
-        return found
-    }
-
-    /// The held finding, now that the build has said whether it wrote an
-    /// offer — or has finished without saying, which means the alert.
-    func settleHeldLinksFinding(from runner: ScriptRunner, buildHasFinished: Bool) {
-        guard let held = heldLinksFinding else {
-            return
-        }
-        heldLinksFinding = nil
-        // Offered the checklist when the build wrote an offer; otherwise the
-        // finding is a row on the Problems tab like every other (#717).
-        _ = routeTheLinksFinding(
-            in: [held.finding], from: runner,
-            cameFromPublishing: held.cameFromPublishing, buildHasFinished: buildHasFinished
-        )
-    }
-
-    /// Show it now, or after the alert in front of it.
-    func requestLinksChecklist(_ model: LinksChecklistSheetModel) {
-        if linksChecklist != nil {
-            return
-        }
-        // Behind the Section menu's sheet too (#457 batch B): a publish made
-        // from it starts a preview, whose build may offer the checklist while
-        // the answer is still on screen. Shown when that sheet goes.
-        if verbSheet != nil {
-            pendingLinksChecklist = model
-            return
-        }
-        // Not over the Coverage tab (#793): shown when the teacher leaves it.
-        if alertsWaitForCoverage {
-            pendingLinksChecklist = model
-            return
-        }
-        // Behind the preview alert too (#397): the question about today's
-        // class invites a look at the front page in Obsidian, and coming back
-        // makes this window key, which offers the checklist — a sheet asked
-        // for under an alert.
-        if healthDialog != nil || previewAlertIsUp {
-            pendingLinksChecklist = model
-            return
-        }
-        presentLinksChecklist(model)
-    }
-
-    func presentLinksChecklist(_ model: LinksChecklistSheetModel) {
-        // Not offered, and nothing noted, while a Rename folder holds the
-        // course (#1065); the menu item still opens it once the rename ends.
-        if let workspaceURL = workspace.workspaceURL,
-           CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-            return
-        }
-        if let buildId = model.offer.buildId {
-            linksChecklistBuildsHandled.insert(buildId)
-        }
-        ActivityTrail.note(
-            .linksChecklistOffered,
-            LinksChecklistPublisher.offeredLine(model: model),
-            course: course.code, section: sectionNumber
-        )
-        linksChecklist = model
-    }
-
-    /// The checklist for a publish this window did not watch, when one is
-    /// waiting: an offer on disk, fresh, holding something the teacher has
-    /// not answered, for a course that is not kept for reference, while
-    /// nothing is publishing the course.
-    func linksChecklistWaiting(occasion: LinksChecklistGate.Occasion) -> LinksChecklistSheetModel? {
-        guard !course.isKeptForReference, let workspaceURL = workspace.workspaceURL else {
-            return nil
-        }
-        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-            return nil
-        }
-        if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
-            return nil
-        }
-        guard let read = LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) else {
-            return nil
-        }
-        if let buildId = read.offer.buildId, linksChecklistBuildsHandled.contains(buildId) {
-            return nil
-        }
-        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
-            courseDirectory: course.directoryURL, section: sectionNumber
-        )
-        if !LinksChecklistGate.holdsSomethingNew(read.offer, answered: answered) {
-            return nil
-        }
-        if !LinksChecklistGate.isFresh(
-            writtenAt: read.writtenAt, newestContentChange: BuildFreshness.newestContentDate(course: course)
-        ) {
-            return nil
-        }
-        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
-            course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
-            offer: read.offer, answered: answered, occasion: occasion
-        )
-        if model.rows.isEmpty {
-            return nil
-        }
-        return model
-    }
-
-    /// Called when the window appears, becomes key, or stops being busy.
-    func offerTheLinksChecklistIfWaiting() {
-        if isBusy || linksChecklist != nil || pendingLinksChecklist != nil || heldLinksFinding != nil {
-            return
-        }
-        if alertsWaitForCoverage {
-            return
-        }
-        guard let model = linksChecklistWaiting(occasion: .onOpening) else {
-            return
-        }
-        requestLinksChecklist(model)
     }
 
     /// Why this section's deploy would not get anywhere, or nil when it
@@ -2023,7 +1538,7 @@ struct SectionDetailView: View {
         }
         heldPreviewRefusal = nil
         frontPageNotChanged = nil
-        if !previewAlertIsUp && healthDialog == nil {
+        if !previewAlertIsUp && !repairOutcomeIsUp {
             showAnythingWaiting()
             showAVerbResultIfWaiting()
         }
@@ -2250,7 +1765,8 @@ struct SectionDetailView: View {
                             },
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
-                            }
+                            },
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
                         )
                     }
                 }
@@ -2261,7 +1777,8 @@ struct SectionDetailView: View {
                     takesTheCancelKeys: SectionDetailView.progressPanelTakesTheCancelKeys(previewIsShowing: previewURL != nil),
                     onCancel: {
                         cancelPreview()
-                    }
+                    },
+                    taskForBuilderTrouble: .preview(course: course.displayCode)
                 )
             }
             Spacer(minLength: 0)
@@ -2490,6 +2007,7 @@ struct SectionDetailView: View {
     /// Answers with what it was refused with, or nil when the
     /// preview is starting, this window's own earlier start included, so
     /// that nobody is told "rebuilding" of a start that was refused (#1033).
+    /// Nil is not yet a run: `howTheLatestStartWent` says whether one began.
     @discardableResult
     func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {
         guard let workspaceURL = workspace.workspaceURL else {
@@ -2597,6 +2115,8 @@ struct SectionDetailView: View {
         previewLease = lease
         let thisStart: UUID = UUID()
         previewStartID = thisStart
+        let result: PreviewStartResult = PreviewStartResult()
+        previewStartResult = result
         previewURL = nil
         previewRoot = nil
         // ANOTHER program on this Mac — an assistant working from another
@@ -2614,6 +2134,7 @@ struct SectionDetailView: View {
         ) {
             previewBuildWait.end()
             releasePreviewLease()
+            previewStartResult = nil
             WorkLeaseRegistry.noteDeclined(
                 act: "Preview", courseCode: course.code, sectionNumber: sectionNumber, holding: holding
             )
@@ -2673,6 +2194,7 @@ struct SectionDetailView: View {
                     previewBuildWait.end()
                     releasePreviewLease()
                 }
+                result.settle(nothingWasBuiltAnswer)
                 return
             }
             // What the built page looked like BEFORE this build — so we can
@@ -2729,16 +2251,34 @@ struct SectionDetailView: View {
                     folder: workspaceURL, courseCode: course.code, sectionNumber: sectionNumber
                 ).notePreviewStarted(at: previewStartedAt)
             }
+            // Told here, once the run has been asked for: a launch problem is
+            // the answer, and the wait below shows it in the window (#1133).
+            result.settle(PreviewStartRecords.answer(for: PreviewStartRecords.howTheRunStands(
+                isRunning: previewRunner.isRunning,
+                lastExitCode: previewRunner.lastExitCode,
+                launchProblem: previewRunner.launchProblem
+            )))
             await waitForPreviewServer(port: lease.port, siteAsItWas: siteAsItWas, startRequest: request)
-
-            // A second chance, for the ordinary case where the wait finished
-            // quickly and the teacher is now looking at the preview. The
-            // findings usually arrived long before this — see the onChange on
-            // the body, which is what actually gets them on screen.
-            showHealthFindings(from: previewRunner, buildHasFinished: true)
-            settleHeldLinksFinding(from: previewRunner, buildHasFinished: true)
         }
         return nil
+    }
+
+    /// What the start under way comes to, once it is known: nil when its run
+    /// began, and otherwise what stopped it (#1133). Asked after
+    /// `startPreview` answered nil. A second asker of one start gets that
+    /// start's own answer.
+    func howTheLatestStartWent() async -> SectionWindowControllers.PreviewAnswer? {
+        guard let previewStartResult else {
+            return nothingWasBuiltAnswer
+        }
+        return await previewStartResult.answer()
+    }
+
+    /// The answer for a start that was given up before anything ran.
+    var nothingWasBuiltAnswer: SectionWindowControllers.PreviewAnswer {
+        return SectionWindowControllers.PreviewAnswer(
+            sentence: AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
+        )
     }
 
     /// Stop, and do not come back until the container-side processes have
@@ -3110,9 +2650,6 @@ struct SectionDetailView: View {
         defer {
             run.isPreparing = false
         }
-        // What the previous deploy left and nobody took is about that deploy.
-        run.findingsAreWaiting = false
-
         // Stop any running or building preview before deploying, and wait for
         // container processes to exit so they cannot kill or race the deploy build.
         if previewRunner.isRunning {

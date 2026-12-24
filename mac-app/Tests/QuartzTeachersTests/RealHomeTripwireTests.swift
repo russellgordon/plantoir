@@ -169,6 +169,27 @@ final class RealHomeTripwireTests: XCTestCase {
         RealHomeTripwireTests.assertCounts(found, match: RealHomeTripwireTests.productAllowances, side: "productAllowances")
     }
 
+    /// The seam's one other door, `realHomeForTheRecorder` (#985), has one
+    /// caller: the debug-only recorder. No other product file and no test
+    /// opens it.
+    func testOnlyTheRecorderAsksForTheRealHomeUnderARedirect() throws {
+        let door: String = "realHomeForTheRecorder"
+        var callers: [String] = []
+        for folder in [ActivityTrailWiringTests.productSourceFolderURL(), RealHomeTripwireTests.testsFolderURL()] {
+            for fileURL in ActivityTrailWiringTests.swiftFiles(under: folder) {
+                let relativePath: String = RealHomeTripwireTests.path(of: fileURL, under: folder)
+                if relativePath == RealHomeTripwireTests.seamFileName
+                    || relativePath == "QuartzTeachersTests/RealHomeTripwireTests.swift" {
+                    continue
+                }
+                for _ in try RealHomeTripwireTests.hits(of: [door], in: fileURL) {
+                    callers.append(relativePath)
+                }
+            }
+        }
+        XCTAssertEqual(callers, ["Models/RealWriteRecorder.swift"])
+    }
+
     // MARK: - The tests reach the real home only where named
 
     func testTestsReachTheRealHomeOnlyWhereNamed() throws {

@@ -26,6 +26,9 @@
 //     node, a deploy's python or wrangler node, a scheduled run's Plantoir.exe,
 //     the quitting app itself) is WAITED for, never killed: a deploy cut part
 //     way is the one thing a teacher cannot get back;
+//   - a launcher (preview.ps1 or deploy.ps1 of a working folder, #779) is
+//     waited for too: its PowerShell is outside {app}, and it is about to run
+//     a build from there;
 //   - a silent install waits up to RunningWorkWaitSeconds and then REFUSES
 //     (PrepareToInstall returns a message: exit code 7, nothing changed); a
 //     hand-run wizard asks Retry or Cancel instead, with no time limit, but
@@ -35,7 +38,7 @@
 // How processes are found: K32EnumProcesses, then OpenProcess with
 // PROCESS_QUERY_LIMITED_INFORMATION and QueryFullProcessImageNameW for the
 // path, and NtQueryInformationProcess(ProcessCommandLineInformation) for the
-// command line of the few under {app}. Kernel calls, so nothing here can hang
+// command line of the few under {app}, and of any powershell.exe. Kernel calls, so nothing here can hang
 // the way a WMI query can when the WMI service is slow or broken; no wmic
 // (gone from current Windows) and no PowerShell. A process whose path cannot
 // be read (another account's, or a protected one) cannot be under this
@@ -122,7 +125,7 @@ function RwGetTickCount: Cardinal;
   external 'GetTickCount@kernel32.dll stdcall';
 
 var
-  // One look: the processes under {app}, in parallel arrays.
+  // One look: the processes under {app} and the launchers, in parallel arrays.
   RwPids: array of Cardinal;
   RwPaths: TArrayOfString;
   RwCommandLines: TArrayOfString;
@@ -182,8 +185,43 @@ begin
   end;
 end;
 
+// A launcher running from a working folder (#779): powershell.exe started on
+// that folder's preview.ps1 or deploy.ps1, as preview.bat, deploy.bat and
+// Plantoir itself start them. PowerShell is outside {app}, and so for the
+// launcher's first seconds, and between two of its steps, nothing under {app}
+// is running although a build is about to. It counts as WORK: a preview's ends
+// by itself once its server is ended. Anybody else's deploy.ps1 does not
+// count: the folder must hold both launchers and courses\, as every working
+// folder does. One typed at a PowerShell prompt (.\deploy.ps1) runs inside
+// that prompt, whose command line does not name it: not seen here.
+function RwIsLauncher(const Path, CommandLine: String): Boolean;
+var
+  Script, Folder: String;
+  At: Integer;
+begin
+  Result := False;
+  if Lowercase(ExtractFileName(Path)) <> 'powershell.exe' then Exit;
+  At := Pos(' -file ', Lowercase(CommandLine));
+  if At = 0 then Exit;
+  Script := Trim(Copy(CommandLine, At + 7, Length(CommandLine)));
+  if Copy(Script, 1, 1) = '"' then
+  begin
+    Delete(Script, 1, 1);
+    At := Pos('"', Script);
+  end
+  else
+    At := Pos(' ', Script);
+  if At > 0 then Script := Copy(Script, 1, At - 1);
+  if (Lowercase(ExtractFileName(Script)) <> 'preview.ps1') and
+     (Lowercase(ExtractFileName(Script)) <> 'deploy.ps1') then Exit;
+  Folder := ExtractFileDir(Script);
+  if Folder = '' then Exit;
+  Result := FileExists(Folder + '\preview.ps1') and FileExists(Folder + '\deploy.ps1') and
+            DirExists(Folder + '\courses');
+end;
+
 // Fill RwPids/RwPaths/RwCommandLines with every process whose executable is
-// under AppDir. False when the list of processes itself could not be had.
+// under AppDir, and every launcher (RwIsLauncher). False when the list of processes itself could not be had.
 function RwLookUnder(const AppDir: String): Boolean;
 var
   Ids: AnsiString;
@@ -191,6 +229,7 @@ var
   Handle: THandle;
   Path, Prefix: String;
   N: Integer;
+  Found: Boolean;
 begin
   Result := False;
   SetArrayLength(RwPids, 0);
@@ -227,7 +266,12 @@ begin
     if RwQueryFullProcessImageName(Handle, 0, Path, Size) then
     begin
       SetLength(Path, Size);
-      if Pos(Prefix, Lowercase(Path)) = 1 then
+      // Only a PowerShell's command line is read for the second question.
+      Found := Pos(Prefix, Lowercase(Path)) = 1;
+      if not Found then
+        if Lowercase(ExtractFileName(Path)) = 'powershell.exe' then
+          Found := RwIsLauncher(Path, RwCommandLineOf(Handle));
+      if Found then
       begin
         N := GetArrayLength(RwPids);
         SetArrayLength(RwPids, N + 1);

@@ -38,6 +38,9 @@ struct FailureExplainer {
         if let reason = folderCopyDidNotFinishExplanation(in: output) {
             return reason
         }
+        if let reason = cloudflareAccountFullExplanation(in: output) {
+            return reason
+        }
         if let reason = rateLimitExplanation(in: output) {
             return reason
         }
@@ -46,6 +49,9 @@ struct FailureExplainer {
         }
         if let reason = connectionExplanation(in: output) {
             return reason
+        }
+        if let trouble = BuilderTrouble.reading(output) {
+            return trouble.explanation(for: .other)
         }
         if let reason = tokenRefusedExplanation(in: output) {
             return reason
@@ -462,6 +468,33 @@ struct FailureExplainer {
                  + "details above name which one), then try again."
         }
         return nil
+    }
+
+    /// The words `scripts/deploy.py` prints when Cloudflare's own code says
+    /// the account can hold no more websites (#723).
+    static let cloudflareAccountFullMarker: String =
+        "was not deployed. Your Cloudflare account has no room for another website."
+
+    /// Cloudflare had no room for the section's website. Lifted, with the two
+    /// lines after it, each a paragraph of its own.
+    static func cloudflareAccountFullExplanation(in output: String) -> String? {
+        var paragraphs: [String] = []
+        for line in output.split(separator: "\n") {
+            if paragraphs.isEmpty {
+                if line.contains(cloudflareAccountFullMarker) {
+                    paragraphs.append(liftedSentence(from: line).trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                continue
+            }
+            let advice: String = String(line).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !advice.isEmpty {
+                paragraphs.append(advice)
+            }
+            if paragraphs.count == 3 {
+                break
+            }
+        }
+        return paragraphs.isEmpty ? nil : paragraphs.joined(separator: "\n\n")
     }
 
     /// Netlify limits how often sites can be created and deployed.

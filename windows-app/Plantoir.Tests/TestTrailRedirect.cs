@@ -41,6 +41,17 @@ internal static class TestTrailRedirect
     internal static string ScratchTrailFolder =>
         TestAppDataRedirect.RunFolder(Path.GetTempPath(), Prefix, RunOwnedTempFolders.ThisRun);
 
+    /// <summary>
+    /// Both halves: the lines this process writes, and the lines a launcher or
+    /// a wrapper that a test starts writes for itself (#931). The second half
+    /// is an environment variable every child inherits, so a test that starts
+    /// PowerShell its own way cannot forget it; the app's own start sites
+    /// replace the value with their trail folder, which here is this one.
+    /// </summary>
     [ModuleInitializer]
-    internal static void Redirect() => ActivityTrail.SetCustomLogPathForTesting(ScratchTrailPath);
+    internal static void Redirect()
+    {
+        ActivityTrail.SetCustomLogPathForTesting(ScratchTrailPath);
+        Environment.SetEnvironmentVariable(LauncherEnvironment.TrailVariable, ScratchTrailFolder);
+    }
 }

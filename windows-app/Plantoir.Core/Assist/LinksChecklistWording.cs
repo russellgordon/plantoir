@@ -9,6 +9,9 @@ namespace Plantoir.Core.Assist;
 /// </summary>
 public static class LinksChecklistWording
 {
+    public const string Band = @"Pages students can see link to {count} hidden pages.";
+    public const string BandOne = @"Pages students can see link to a hidden page.";
+    public const string Review = @"Review…";
     public const string MenuItem = @"Publish Pages That Links Lead To…";
     public const string SheetTitle = @"Links to Hidden Pages in {course} Section {section}";
     public const string Intro = @"Pages students can see link to these pages, which are still hidden. The ticked pages will be published.";
@@ -46,6 +49,10 @@ public static class LinksChecklistWording
 
     /// <summary>"page" or "pages", to agree with <paramref name="count"/>.</summary>
     public static string Pages(int count) => count == 1 ? "page" : "pages";
+
+    /// <summary>The band's line (#991), or null for none.</summary>
+    public static string? BandLine(int count) =>
+        count <= 0 ? null : count == 1 ? BandOne : Fill(Band, new Dictionary<string, string> { ["count"] = count.ToString() });
 
     /// <summary>Every placeholder filled in one pass, so a value can never be filled twice.</summary>
     public static string Fill(string template, IReadOnlyDictionary<string, string> values) =>

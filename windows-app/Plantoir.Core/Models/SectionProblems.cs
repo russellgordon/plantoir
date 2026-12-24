@@ -33,8 +33,8 @@ namespace Plantoir.Core.Models;
 /// what this one's rows say (<c>rowState</c>).</para>
 ///
 /// <para>What a teacher has ANSWERED is on disk
-/// (<see cref="ProblemsAcknowledgements"/>), so a relaunch does not raise
-/// yesterday's alert. Ticks and the tab each section shows are kept for the
+/// (<see cref="ProblemsAcknowledgements"/>), so a relaunch does not bring
+/// back a line that was dismissed. Ticks and the tab each section shows are kept for the
 /// session only, here rather than in the view, because a view is rebuilt on
 /// every change of selection and Show must survive that.</para>
 ///
@@ -55,12 +55,15 @@ public static class SectionProblems
     private static readonly Dictionary<SectionKey, Kept> Records = new();
     private static readonly Dictionary<SectionKey, Tab> Tabs = new();
     private static readonly Dictionary<SectionKey, HashSet<string>> Unticked = new();
-    private static readonly Dictionary<SectionKey, string> AlertsUp = new();
+    /// <summary>How many hidden pages each section's band says are linked to, kept while the app is open (#991).</summary>
+    private static readonly Dictionary<SectionKey, int> HiddenPagesLinked = new();
+    /// <summary>The band's lines Narrator has been told, by section and line (#991).</summary>
+    private static readonly Dictionary<(SectionKey Section, string Line), string> Told = new();
 
     /// <summary>
     /// Each working folder's answers file, read ONCE (by the first read of a
     /// record, on a worker) and kept: the interface thread asks it from memory
-    /// — the links checklist asks every 300 ms while it waits — and an answer
+    /// — every redraw of the band — and an answer
     /// the file could not keep (a replace refused by a scanner) still holds
     /// until the app closes. Every change is written through to the file,
     /// which is what a relaunch reads. Keyed by the folder as
@@ -95,10 +98,14 @@ public static class SectionProblems
     public static event Action<SectionProblemsMarker>? MarkerArrived;
 
     /// <summary>
-    /// Says <see cref="Changed"/> without a read: a view taken away under its
-    /// alert hands Show to the section's view now showing.
+    /// A run in this app printed the links checklist's marker (#991), which
+    /// comes after the problems' in the same build: the offer on disk has just
+    /// been written or taken away. Raised on the runner's interface thread.
     /// </summary>
-    public static void SayChanged(string folder, string courseCode) => Changed?.Invoke(folder, courseCode);
+    public static event Action<Plantoir.Core.Assist.LinksChecklistMarker>? LinksMarkerArrived;
+
+    /// <summary>Called by <see cref="ScriptRunner"/> when a run prints the links checklist's marker.</summary>
+    public static void NoteLinksMarker(Plantoir.Core.Assist.LinksChecklistMarker marker) => LinksMarkerArrived?.Invoke(marker);
 
     /// <summary>Called by <see cref="ScriptRunner"/> when a run prints a marker.</summary>
     public static void NoteMarker(SectionProblemsMarker marker) => MarkerArrived?.Invoke(marker);
@@ -150,6 +157,7 @@ public static class SectionProblems
     public static bool Apply(string folder, string courseCode, IReadOnlyList<FileRead> reads)
     {
         bool moved = false;
+        var justRead = new List<(int Section, SectionProblemsRecord Record)>();
         lock (Gate)
         {
             foreach (var read in reads)
@@ -163,8 +171,10 @@ public static class SectionProblems
                 bool same = (knew ? known!.Record : null) is null && read.Record is null;
                 Records[key] = new Kept(read.Record, read.Length, read.WrittenUtc);
                 if (!same) moved = true;
+                if (read.Record is not null) justRead.Add((read.Section, read.Record));
             }
         }
+        foreach (var (section, record) in justRead) KeepSeenInStep(record, folder, courseCode, section);
         if (moved) Changed?.Invoke(folder, courseCode);
         return moved;
     }
@@ -210,30 +220,98 @@ public static class SectionProblems
     public static bool HasMarker(string? folder, string courseCode, int section) =>
         SectionProblemsRules.HasMarker(Record(folder, courseCode, section));
 
-    /// <summary>The section's record when its alert is due (<c>alert</c>), else null.</summary>
-    public static SectionProblemsRecord? RecordWithAnAlertDue(string? folder, string courseCode, int section)
+    /// <summary>
+    /// How many new problems nobody has answered (<c>sectionProblems.band</c>,
+    /// #991): what the band at the top of the section's page counts. Memory only.
+    /// </summary>
+    public static int UnansweredCount(string? folder, string courseCode, int section)
     {
-        if (folder is null || Record(folder, courseCode, section) is not { } found) return null;
-        IReadOnlySet<string> answered;
+        if (folder is null || Record(folder, courseCode, section) is not { } found) return 0;
         lock (ProblemsAcknowledgements.Gate)
-            answered = AcknowledgementsOf(folder).Answered(courseCode, section);
-        return SectionProblemsRules.AlertIsDue(found, answered) ? found : null;
+        {
+            var kept = AcknowledgementsOf(folder);
+            return SectionProblemsRules.UnansweredIds(found, kept.Answered(courseCode, section), kept.Seen(courseCode, section)).Count;
+        }
     }
 
-    /// <summary>
-    /// The teacher answered the alert — any button: remembered by its alert
-    /// key, so it is not raised again for this record, and written on the
-    /// trail as the event's second line.
-    /// </summary>
-    public static void Answer(SectionProblemsRecord record, string answer, string folder, string courseCode, int section)
+    /// <summary>What the answers cover, kept in step with a record just read; written only when it changed.</summary>
+    private static void KeepSeenInStep(SectionProblemsRecord record, string folder, string courseCode, int section)
     {
         lock (ProblemsAcknowledgements.Gate)
         {
             var kept = AcknowledgementsOf(folder);
+            var seen = kept.Seen(courseCode, section);
+            var now = SectionProblemsRules.SeenIdsAfterReading(record, kept.Answered(courseCode, section), seen);
+            if (now.SetEquals(seen)) return;
+            kept.RememberSeen(now, courseCode, section);
+            kept.Write(folder);
+        }
+    }
+
+    /// <summary>
+    /// The teacher answered the band's line, with Show or Dismiss: remembered,
+    /// so these problems are not new again, written on the trail as the
+    /// event's second line, and said to every window showing the section.
+    /// </summary>
+    public static void Answer(string answer, string folder, string courseCode, int section)
+    {
+        if (Record(folder, courseCode, section) is not { } record) return;
+        lock (ProblemsAcknowledgements.Gate)
+        {
+            var kept = AcknowledgementsOf(folder);
             kept.RememberAnswered(record.AlertKey, courseCode, section);
+            kept.RememberSeen(SectionProblemsRules.SeenIdsAfterReading(record, kept.Answered(courseCode, section), kept.Seen(courseCode, section)),
+                              courseCode, section);
             kept.Write(folder);
         }
         ActivityTrail.Note(ActivityTrail.Event.ProblemsChanged, SectionProblemsRules.AnswerLine(answer), courseCode, section);
+        Changed?.Invoke(folder, courseCode);
+    }
+
+    // ---- The band's other line: links to hidden pages (#991) ---------------
+
+    /// <summary>How many hidden pages the band says are linked to, as last read. Memory only.</summary>
+    public static int HiddenPagesCount(string? folder, string courseCode, int section)
+    {
+        lock (Gate) return HiddenPagesLinked.TryGetValue(SectionKey.For(folder, courseCode, section), out int count) ? count : 0;
+    }
+
+    /// <summary>
+    /// Reads what the band says about links to hidden pages: two small files,
+    /// read when one can have changed and never while a view is drawn
+    /// (<c>linksChecklist.offeredWhen.whenItIsRead</c>). On the interface
+    /// thread, so two reads cannot land in the wrong order. Raises
+    /// <see cref="Changed"/> when the count moved.
+    /// </summary>
+    public static void ReloadTheHiddenPages(string folder, Course course, int section)
+    {
+        int count = Plantoir.Core.Assist.LinksChecklistShowing.BandCount(course, section);
+        bool moved;
+        lock (Gate)
+        {
+            var key = SectionKey.For(folder, course.Code, section);
+            moved = (HiddenPagesLinked.TryGetValue(key, out int before) ? before : 0) != count;
+            HiddenPagesLinked[key] = count;
+        }
+        if (moved) Changed?.Invoke(folder, course.Code);
+    }
+
+    /// <summary>
+    /// Whether Narrator should be told <paramref name="sentence"/>: once for a
+    /// line, until it goes or its words change (null says the line is not
+    /// showing). Kept here and not in the view, which is made again at every
+    /// selection, so a section opened again is not said again.
+    /// </summary>
+    public static bool IsNewToNarrator(string? sentence, string line, string? folder, string courseCode, int section)
+    {
+        lock (Gate)
+        {
+            var key = (SectionKey.For(folder, courseCode, section), line);
+            Told.TryGetValue(key, out string? told);
+            if (told == sentence) return false;
+            if (sentence is null) Told.Remove(key); else Told[key] = sentence;
+            return sentence is not null;
+        }
     }
 
     /// <summary>
@@ -253,29 +331,6 @@ public static class SectionProblems
             kept.Write(folder);
         }
         ActivityTrail.Note(ActivityTrail.Event.ProblemsChanged, SectionProblemsRules.TrailLine(record), courseCode, section);
-    }
-
-    // ---- One alert per section in this app --------------------------------
-
-    /// <summary>
-    /// Claims the alert for a record, so two windows showing one section do
-    /// not raise it twice. False when another view of the section has it up.
-    /// </summary>
-    public static bool ClaimTheAlert(string folder, string courseCode, int section, string alertKey)
-    {
-        lock (Gate)
-        {
-            var key = SectionKey.For(folder, courseCode, section);
-            if (AlertsUp.ContainsKey(key)) return false;
-            AlertsUp[key] = alertKey;
-            return true;
-        }
-    }
-
-    /// <summary>The alert has gone, answered or not.</summary>
-    public static void ReleaseTheAlert(string folder, string courseCode, int section)
-    {
-        lock (Gate) AlertsUp.Remove(SectionKey.For(folder, courseCode, section));
     }
 
     // ---- The tab, and the ticks (session only) ----------------------------
@@ -317,7 +372,8 @@ public static class SectionProblems
             Records.Clear();
             Tabs.Clear();
             Unticked.Clear();
-            AlertsUp.Clear();
+            HiddenPagesLinked.Clear();
+            Told.Clear();
             lock (ProblemsAcknowledgements.Gate) Acks.Clear();
         }
     }

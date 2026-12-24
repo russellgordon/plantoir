@@ -553,6 +553,20 @@ class WorkspaceModel {
     /// Plantoir closes a running Obsidian to add a course it has never seen.
     var obsidianClosingRequest: ObsidianClosingRequest?
 
+    /// "Waiting for Obsidian to close" (#1008), while it is up: the course
+    /// that opens as soon as Obsidian has gone.
+    var obsidianWaitingRequest: ObsidianClosingRequest?
+
+    /// "Could not open {course} in Obsidian" (#1008), waiting to be shown.
+    var obsidianNotAddedRequest: ObsidianNotAddedRequest?
+
+    /// The wait the sheet above belongs to.
+    @ObservationIgnored var obsidianWait: ObsidianWait?
+
+    /// Adding a course to the list of an Obsidian that is not running, while
+    /// it is being tried again (#1008), and what came of it.
+    @ObservationIgnored var obsidianAddingWork: Task<ObsidianHandOver, Never>?
+
     /// What Open in Obsidian asks of Obsidian and the disk (#495) —
     /// replaced only by a test, so the route can be driven without reaching
     /// the teacher's Obsidian.
@@ -2791,6 +2805,19 @@ class WorkspaceModel {
     /// rename greys is greyed while it is true.
     func longChangeIsUnderWay(_ courseCode: String) -> Bool {
         return isRenamingAFolder(courseCode) || isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
+    }
+
+    /// Whether Get Ready and the list of hidden pages have to wait for this
+    /// course (`SubjectMenuRules.startOfYearGroupWaits`): the menu bar's item
+    /// and the band's Review… (#991) are greyed by this one answer.
+    func startOfYearGroupWaits(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return SubjectMenuRules.startOfYearGroupWaits(
+            deploying: CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: courseCode),
+            folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
+        )
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window
