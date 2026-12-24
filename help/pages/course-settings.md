@@ -101,6 +101,8 @@ Until you add a heading of your own, the list shows Plantoir's usual headings in
 2. To change a heading, double-click it, type the new words, and press Return. Pressing Escape leaves the heading as it was.
 3. To remove a heading, select it and press − under the list.
 
+The usual headings, shown in grey, cannot be removed. When you remove the last heading of your own, they come back.
+
 Each of these can be taken back with {{menu:editUndo}}.
 
 [Let students track their progress](page:my-progress) says what to write on a page.

@@ -64,7 +64,7 @@ You can also rename the word again, back to what it was.
 
 The backup Plantoir saved first is a last resort. It is listed with the course's other backups: see [Back up a course and restore it](page:backups).
 
-Taking the rename back does not change a website already deployed. If you deployed a section after the rename, deploy it again for its website to match.
+Taking the rename back does not change a website already deployed. If you deployed a section after the rename, take back the deploy first, or deploy the section again.
 
 ## If it does not work
 

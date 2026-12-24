@@ -106,7 +106,7 @@ The sheet says of {{control:newCourseSheetStructurePart}} that the defaults are 
 
 What happens depends on the kind of course you are making.
 
-- **A course you teach.** Two courses you teach cannot have the same code. A sentence under the code field says so, and the course cannot be made until the code is changed. For a code that has a ready-made course, a line under the sentence offers to keep the new course for reference instead.
+- **A course you teach.** Two courses you teach cannot have the same code. A sentence under the code field says so, and the course cannot be made until the code is changed. For a code that has a ready-made course, a line and a button under the sentence offer to keep the new course for reference instead.
 - **A course kept for reference.** It may have the same code as a course you teach. If its school year or group already holds a reference course with that code, the sheet says nothing while you fill it in. Plantoir asks when you press {{control:newCourseSheetCreateReferenceCourseButton}}.
 
 The question has three buttons:

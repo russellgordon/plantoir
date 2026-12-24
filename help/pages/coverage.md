@@ -53,20 +53,16 @@ The heading does not make anything count. It keeps this part of the page off pap
 
 A page that addresses several expectations ends with a long run of curriculum text. The course's settings let you choose how this part of every page looks. The setting is named Curriculum connections, and it has two choices:
 
-- **Listed in full** is the heading with each expectation shown under it, as in the steps above.
-- **Folded into a box** puts the same expectations in a box that shows one line until a reader opens it:
+- **Listed in full** is the heading with each expectation shown under it, as in the steps above. A course you already have stays this way until you choose the other.
+- **Folded into a box** puts the same expectations in a box that shows one line until a reader opens it. A new course starts this way:
 
 ```text wrap
 > [!INFO]- Curriculum connection
-- Curriculum connections
-- listed in full
-- folded into a box
-- callout
 >
 > ![[D2.1]]
 ```
 
-When you choose one, Plantoir changes the pages of the course to match. Pages you add later follow the choice. To go back, choose the other one.
+Look in the course's settings to see which one your course is set to, and write a new page's connection in that form. When you choose one, Plantoir changes the pages of the course to match. Pages you add later follow the choice. To go back, choose the other one.
 
 Both count the same on the map, and neither is printed. [Change a course's settings](page:course-settings) says where the setting is.
 
