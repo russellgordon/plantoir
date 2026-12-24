@@ -1407,7 +1407,7 @@ struct SidebarView: View {
                     // course restores as a reference course — the marker
                     // travels in its settings, and the restore locks it
                     // again.
-                    if !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code) {
+                    if !workspace.copyOrRemovalWaits(course.code) {
                         Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
                             select(row)
                             Task { await workspace.backUp(course) }
@@ -1949,7 +1949,7 @@ struct SidebarView: View {
         // mid-preview — the moment before risky editing is exactly when it's
         // wanted. One copy at a time (#351): the zip runs off the main actor,
         // so a second press is possible while the first is saving.
-        if !workspace.isBeingCopied(course.code) && !undoing {
+        if !workspace.copyOrRemovalWaits(course.code) {
             Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
                 select(row)
                 Task { await workspace.backUp(course) }
@@ -1980,7 +1980,7 @@ struct SidebarView: View {
     /// Redo moves part of it (#899 u7-12b): the row's menu then leaves
     /// Remove out with its divider (#1014), and the menu bar dims it.
     func mayBeRemovedNow(_ course: Course) -> Bool {
-        return !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code)
+        return !workspace.copyOrRemovalWaits(course.code)
     }
 
     // MARK: - The menu bar's Course and Section menus (#457)
@@ -2085,7 +2085,7 @@ struct SidebarView: View {
             let undoing: Bool = workspace.isBeingUndone(course.code)
             situation.structuralHold = structuralHoldReason(for: course) != nil || undoing
             situation.busy = busyReason(for: course) != nil || undoing
-            situation.copying = workspace.isBeingCopied(course.code)
+            workspace.putTheHolds(of: course.code, into: &situation)
             situation.deploying = isBeingDeployed(course)
             // Get Ready, its Undo, the Links checklist item and Copy a Page
             // wait for a Rename Folder of the course (#1067). Read off the

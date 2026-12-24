@@ -163,10 +163,10 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     func testAReferenceCoursesBackUpIsLeftOutWhileUndoing() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        XCTAssertTrue(sidebar.contains("if !workspace.isBeingCopied(course.code) && !workspace.isBeingUndone(course.code) {"))
+        XCTAssertTrue(sidebar.contains("if !workspace.copyOrRemovalWaits(course.code) {"))
         // And Remove, on a live and a reference course alike.
         let mayBeRemoved: String = SheetConventionScanTests.functionBody(named: "mayBeRemovedNow", in: sidebar)
-        XCTAssertTrue(mayBeRemoved.contains("!workspace.isBeingUndone(course.code)"), mayBeRemoved)
+        XCTAssertTrue(mayBeRemoved.contains("!workspace.copyOrRemovalWaits(course.code)"), mayBeRemoved)
         XCTAssertEqual(sidebar.components(separatedBy: "if mayBeRemovedNow(course) {").count - 1, 3)
     }
 
@@ -178,7 +178,7 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
             // What `verbMayRunNow` and a section row's menu both ask (#1014).
             ("sectionIsHeld", "Models/WorkspaceModel.swift"),
             ("courseRowMenu", "Views/SidebarView.swift"),
-            ("restoreOfABackupWaits", "Models/WorkspaceModel.swift"),
+            ("copyOrRemovalWaits", "Models/WorkspaceModel.swift"),
         ]
         var missing: [String] = []
         for place in greyed {

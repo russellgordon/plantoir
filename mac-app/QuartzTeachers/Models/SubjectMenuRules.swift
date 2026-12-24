@@ -159,7 +159,8 @@ nonisolated enum SubjectMenuRules {
         var structuralHold: Bool = false
         /// The course is previewing or deploying (Keep a Copy waits).
         var busy: Bool = false
-        /// A copy of the course is being zipped (#351).
+        /// A copy of the course is being zipped (#351), or an Undo or Redo is
+        /// moving part of it (`WorkspaceModel.copyOrRemovalWaits`).
         var copying: Bool = false
         /// A deploy of the course is running, from this app or by another
         /// program (#1152).
@@ -170,6 +171,11 @@ nonisolated enum SubjectMenuRules {
         /// for it. Narrower than `structuralHold`, which a preview and an
         /// open outside assistant also set and which leaves these four live.
         var folderRenameUnderWay: Bool = false
+        /// A Rename Course, a rename of the Unit word or a restore holds the
+        /// course, so the assistant's functions wait (#1014). Not a Rename
+        /// Folder: the contract's case for one keeps them live in the menu
+        /// bar. The Mac's own: not yet a key of the contract's situation.
+        var functionsHeldByAChange: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
         /// The selected section's last build left a links checklist (#379).
@@ -267,6 +273,17 @@ nonisolated enum SubjectMenuRules {
     /// band's Review… (#991) all ask this.
     static func startOfYearGroupWaits(deploying: Bool, folderRenameUnderWay: Bool) -> Bool {
         return deploying || folderRenameUnderWay
+    }
+
+    /// Whether the assistant's functions (Publish Pages… and the rest) wait
+    /// on a section: for a deploy of its course, a copy of it being zipped or
+    /// an Undo moving part of it, another of the functions, or a change that
+    /// holds the course. The menu bar dims them and a section row's
+    /// right-click menu leaves them out by this one rule (#1014).
+    static func sectionFunctionsWait(
+        deploying: Bool, copying: Bool, verbIsRunning: Bool, heldByAChange: Bool
+    ) -> Bool {
+        return deploying || copying || verbIsRunning || heldByAChange
     }
 
     /// The items that can be used in `situation`.
@@ -420,11 +437,14 @@ nonisolated enum SubjectMenuRules {
             // The assistant's functions (#457 batch B). Each writes to the
             // section, so none on a course kept for reference (the runner
             // refuses anyway — greyed is the courtesy, the gate is the
-            // guard), none while it deploys or a copy is being zipped, and
-            // one at a time. Rebuild Preview writes only the built site, so it
+            // guard), none while the section is held (`sectionFunctionsWait`),
+            // and one at a time. Rebuild Preview writes only the built site, so it
             // is live on a reference course, as the tool is
             // (`toolsAllowedOnAReferenceCourse`).
-            let verbsMayRun: Bool = isLive && !situation.deploying && !situation.copying && !situation.verbIsRunning
+            let verbsMayRun: Bool = isLive && !SubjectMenuRules.sectionFunctionsWait(
+                deploying: situation.deploying, copying: situation.copying,
+                verbIsRunning: situation.verbIsRunning, heldByAChange: situation.functionsHeldByAChange
+            )
             if verbsMayRun {
                 enabled.insert(.publishPages)
                 enabled.insert(.hidePages)

@@ -12,6 +12,7 @@ Started 02:28, 2026-12-24; hard stop 05:48.
 - **Left dimmed, because the contract says so by name:** Remove Group on a group's row (`referenceGroups`; no other menu holds it) and Remove on a Course Settings list's row (`neededItemsAreGreyed`, #986).
 - **A section's four functions** (Publish Pages…, Hide Pages…, Publish Class for a Date…, Add Class…) are left out while the section or its course is held, or is being deployed: `WorkspaceModel.sectionFunctionsWait`. `verbMayRunNow` asks the same `sectionIsHeld`, so what the row offers no longer beeps.
 - **Copy a Page… and Get Ready…** also go during an Undo or Redo. Get Ready asks `startOfYearGroupWaits`, the menu bar's own answer; `whyTheStartOfYearGroupWaits` is gone, since nobody read its sentences.
+- **The menu bar dims by the same rule** (`SubjectMenuRules.sectionFunctionsWait`; `WorkspaceModel.putTheHolds` fills it): the functions during a restore, a Rename Course, a Unit word rename and an Undo, and Back Up Now and Remove during an Undo (`copyOrRemovalWaits`). One exception, the contract's own: `subjectMenus.cases[25]` names the functions as live while a Rename Folder alone holds the course, so there the menu bar still offers them and a press beeps.
 - **The Reference Courses heading's right-click menu** no longer holds the grey sentence; the button's menu does.
 - **A list with no Rename…** offers Remove with no divider above it.
 - **Tests.** `RowMenusLeaveOutTests`, on the menus the real sidebar opens.

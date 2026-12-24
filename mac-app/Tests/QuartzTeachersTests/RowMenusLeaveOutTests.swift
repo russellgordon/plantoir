@@ -151,6 +151,83 @@ final class RowMenusLeaveOutTests: XCTestCase {
         try await expectAll("nothing again")
     }
 
+    /// What a row's right-click menu leaves out, the menu bar dims, through
+    /// each thing that can hold a course. The menu bar's situation is filled
+    /// as the sidebar fills it. MUST FAIL with an Undo, a restore, a Rename
+    /// Course or a rename of the Unit word left out of it.
+    func testTheMenuBarDimsWhatTheRightClickMenuLeavesOut() async throws {
+        _ = try openTheFolder()
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first)
+        let path: String = try XCTUnwrap(workspace.workspaceURL).path
+        let code: String = RowMenusLeaveOutTests.courseFolder
+
+        func check(_ name: String, functionsWait: Bool, copyingWaits: Bool, theContractKeepsThemLive: Bool = false) {
+            XCTAssertEqual(workspace.sectionFunctionsWait(code, section: 1), functionsWait, "the row, " + name)
+            XCTAssertEqual(workspace.copyOrRemovalWaits(code), copyingWaits, "the row, " + name)
+            var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
+            workspace.putTheHolds(of: code, into: &situation)
+            situation.deploying = CourseActivity.courseIsBeingDeployed(folderPath: path, courseCode: code)
+            situation.row = .section
+            let functions: [SubjectMenuRules.Item] = [
+                .publishPages, .hidePages, .publishClassForADate, .addClass,
+                .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear,
+            ]
+            let onASection: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(situation)
+            for item in functions {
+                let isLive: Bool = !functionsWait || theContractKeepsThemLive
+                XCTAssertEqual(onASection.contains(item), isLive, "Section ▸ \(item.rawValue), " + name)
+            }
+            XCTAssertEqual(onASection.contains(.removeSection), !copyingWaits, "Remove Section, " + name)
+            situation.row = .course
+            let onACourse: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(situation)
+            XCTAssertEqual(onACourse.contains(.backUpNow), !copyingWaits, "Back Up Now, " + name)
+            XCTAssertEqual(onACourse.contains(.removeCourse), !copyingWaits, "Remove Course, " + name)
+        }
+
+        check("nothing under way", functionsWait: false, copyingWaits: false)
+        CourseActivity.beginPublish(folderPath: path, courseCode: code, sectionNumber: 2)
+        check("a deploy", functionsWait: true, copyingWaits: false)
+        CourseActivity.endPublish(folderPath: path, courseCode: code, sectionNumber: 2)
+        CourseActivity.beginCopy(folderPath: path, courseCode: code)
+        check("a copy being zipped", functionsWait: true, copyingWaits: true)
+        CourseActivity.endCopy(folderPath: path, courseCode: code)
+        for section in [1, 2] {
+            let undo: UndoStepLease = UndoStepLease(
+                folderPath: FolderIdentity.canonicalPath(path), courseCode: code, section: section
+            )
+            CourseActivity.beginUndoMove(undo)
+            check("an Undo of Section \(section)", functionsWait: true, copyingWaits: true)
+            CourseActivity.endUndoMove(undo)
+        }
+        CourseActivity.beginRestore(folderPath: path, courseCode: code)
+        check("a restore", functionsWait: true, copyingWaits: false)
+        CourseActivity.endRestore(folderPath: path, courseCode: code)
+        let word = try XCTUnwrap(CourseActivity.beginUnitWordRename(folderPath: path, courseCode: code))
+        check("a rename of the Unit word", functionsWait: true, copyingWaits: false)
+        CourseActivity.endUnitWordRename(word)
+        let course = try XCTUnwrap(CourseActivity.beginCourseRename(folderPath: path, from: code, to: "ICS4U"))
+        check("a Rename Course", functionsWait: true, copyingWaits: false)
+        CourseActivity.endFolderRename(course)
+        let folder = try XCTUnwrap(CourseActivity.beginFolderRename(folderPath: path, courseCode: code))
+        // `subjectMenus.cases`, "#1067: a live section row while a Rename
+        // Folder holds its course", names all eight as enabled.
+        check("a Rename Folder", functionsWait: true, copyingWaits: false, theContractKeepsThemLive: true)
+        CourseActivity.endFolderRename(folder)
+        check("nothing again", functionsWait: false, copyingWaits: false)
+
+        // Both menus ask the one rule, and the sidebar fills the situation
+        // by the function used above.
+        let tests: SectionProblemsTests = SectionProblemsTests()
+        let sidebar: String = try tests.readSource("QuartzTeachers/Views/SidebarView.swift")
+        XCTAssertTrue(sidebar.contains("workspace.putTheHolds(of: course.code, into: &situation)"))
+        let model: String = try tests.readSource("QuartzTeachers/Models/WorkspaceModel.swift")
+        let row: String = SheetConventionScanTests.functionBody(named: "sectionFunctionsWait", in: model)
+        XCTAssertTrue(row.contains("SubjectMenuRules.sectionFunctionsWait("), row)
+        let rules: String = try tests.readSource("QuartzTeachers/Models/SubjectMenuRules.swift")
+        let menuBar: String = SheetConventionScanTests.functionBody(named: "enabledItems", in: rules)
+        XCTAssertTrue(menuBar.contains("SubjectMenuRules.sectionFunctionsWait("), menuBar)
+    }
+
     /// While an Undo or Redo moves part of the course, Copy a Page… is not in
     /// its menu, as the menu bar dims it. MUST FAIL without the Undo asked.
     func testACoursesMenuLeavesOutCopyAPageDuringAnUndo() async throws {

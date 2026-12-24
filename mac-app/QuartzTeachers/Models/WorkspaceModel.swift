@@ -2787,7 +2787,7 @@ class WorkspaceModel {
     /// All Backups' right-click menus leave theirs out (#1014), and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
+        return copyOrRemovalWaits(courseCode) || longChangeIsUnderWay(courseCode)
     }
 
     /// Whether Restore for an archive of this course waits: a Rename
@@ -2868,8 +2868,31 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
-        return sectionIsHeld(courseCode, section: section)
-            || CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode)
+        return SubjectMenuRules.sectionFunctionsWait(
+            deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
+            copying: copyOrRemovalWaits(courseCode),
+            verbIsRunning: sectionVerbsIfMade?.isRunning == true || sectionIsBeingChanged(section, courseCode: courseCode),
+            heldByAChange: longChangeIsUnderWay(courseCode)
+        )
+    }
+
+    /// Whether Back Up Now and Remove wait for this course: a copy of it is
+    /// being zipped, or an Undo or Redo is moving part of it. Asked by the
+    /// row's right-click menu, which leaves them out, and the menu bar, which
+    /// dims them (#1014).
+    func copyOrRemovalWaits(_ courseCode: String) -> Bool {
+        return isBeingCopied(courseCode) || isBeingUndone(courseCode)
+    }
+
+    /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
+    /// functions on this course, by the questions the rows' right-click menus
+    /// ask (#1014). One difference, which is the contract's: while a Rename
+    /// Folder alone holds the course, `subjectMenus.cases` keeps the
+    /// functions live in the menu bar.
+    func putTheHolds(of courseCode: String, into situation: inout SubjectMenuRules.Situation) {
+        situation.copying = copyOrRemovalWaits(courseCode)
+        situation.functionsHeldByAChange = isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
+            || courseRenameTarget(courseCode) != nil
     }
 
     /// Whether a Rename Unit Word of this course is under way, in any window
