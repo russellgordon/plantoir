@@ -179,6 +179,23 @@ final class ClubNounTests: XCTestCase {
         }
     }
 
+    /// Two meetings on one day: the answer says how many, in the club's word,
+    /// and the model's copy never does (ruling 223.13). MUST FAIL with
+    /// "classes" in a club.
+    func testTwoMeetingsOnOneDayAreCountedInTheClubsWord() async throws {
+        let club = try makeClub(noun: .meeting)
+        defer { try? FileManager.default.removeItem(at: club.root) }
+        for week in ["Week 7", "Week 8"] {
+            try AssistFixture.write(page: week, publish: "false", date: "2026-10-20", body: "\(week).", in: club.course)
+        }
+
+        let done: AssistToolOutcome = await run(
+            club.runner, "publish_class_on", ["course": "ICS3U", "section": 1, "date": "2026-10-20"]
+        )
+        XCTAssertEqual(done.summary, "Published the 2 meetings on 2026-10-20.")
+        XCTAssertFalse(done.detail.contains("meeting"), done.detail)
+    }
+
     /// Rolling a club over asks about the new club's address (ruling 201):
     /// never a class or a year. The model's copy is the ordinary question
     /// (#267). Asked by the change, by the change again with the dates

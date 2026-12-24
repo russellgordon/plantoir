@@ -544,6 +544,35 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    /// The two sentences of ruling 223.3 are the contract's own, and one
+    /// about a file whose name holds no date is still a sentence that names
+    /// no file. MUST FAIL with either old sentence back.
+    @MainActor
+    func testTheTwoSentencesOfRuling223NameNoFile() throws {
+        let wording: [String: String] = try MenuVoiceTests.contractWording()
+        let unreadable: String = try XCTUnwrap(wording["backupCouldNotBeRead"])
+        let wayBack: String = try XCTUnwrap(wording["backedUpFirstThenTheWayBack"])
+        let read: String = "ICS3U_backup_2026-09-08_190000.zip"
+        let names: [(file: String, when: String)] = [
+            (file: read, when: SharedMediaWording.shownInBackups(read).when),
+            (file: "ICS3U_backup_not-a-time.zip", when: SharedMediaWording.whenNotRead),
+        ]
+        for name in names {
+            let said: String = AssistSectionRestore.Problem.unreadableBackup(name.file).localizedDescription
+            XCTAssertEqual(
+                said,
+                unreadable.replacingOccurrences(of: "{course}", with: "ICS3U")
+                    .replacingOccurrences(of: "{when}", with: name.when)
+            )
+            XCTAssertEqual(
+                AssistWording.backedUpFirstThenTheWayBack(name.file),
+                wayBack.replacingOccurrences(of: "{course}", with: "ICS3U")
+                    .replacingOccurrences(of: "{when}", with: name.when)
+            )
+            XCTAssertFalse(said.contains("_backup_"), said)
+        }
+    }
+
     // MARK: - A backup named as today (785b-5a-2)
 
     /// Every sentence that names a backup names a small one exactly as its
@@ -708,7 +737,7 @@ final class SharedMediaContractTests: XCTestCase {
     /// The sentences that still name the file: ruling 211.23 does not list
     /// them.
     static let buildersThatNameTheFile: [String] = [
-        "StartOfYearWording.writeFailed", "AssistSectionRestore.Problem.unreadableBackup",
+        "StartOfYearWording.writeFailed",
     ]
 
     /// Every sentence a teacher (or an assistant speaking for one) reads
@@ -735,6 +764,8 @@ final class SharedMediaContractTests: XCTestCase {
                           sentence: AssistWording.backedUpCourse(course: "ICS3U", to: fileName)))
         sentences.append((builder: "AssistSectionRestore.Problem.unreadableBackup",
                           sentence: AssistSectionRestore.Problem.unreadableBackup(fileName).errorDescription ?? ""))
+        sentences.append((builder: "AssistWording.backedUpFirstThenTheWayBack",
+                          sentence: AssistWording.backedUpFirstThenTheWayBack(fileName)))
         return sentences
     }
 

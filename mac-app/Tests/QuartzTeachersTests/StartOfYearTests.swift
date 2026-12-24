@@ -410,7 +410,17 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(done.summary, StartOfYearWording.done(pages: "2 pages"))
         XCTAssertEqual(PageVisibilityReader.answer(in: try String(contentsOf: made.day2, encoding: .utf8), forSection: 1), .hidden)
         XCTAssertEqual(PageVisibilityReader.answer(in: try String(contentsOf: made.watt, encoding: .utf8), forSection: 1), .hidden)
-        XCTAssertTrue(done.detail.contains("_assistant-section1"), "The backup is the assistant's: \(done.detail)")
+        // The backup by when it was made, never by its file (ruling 223.3).
+        let backup: URL = try XCTUnwrap(made.runner.conversationBackupURL)
+        XCTAssertTrue(backup.lastPathComponent.contains("_assistant-section1"), "The backup is the assistant's: \(backup)")
+        let madeWhen: String = SharedMediaWording.shownInBackups(backup.lastPathComponent).when
+        XCTAssertTrue(
+            done.detail.hasSuffix(
+                "The course was backed up first. After that, the backup of ICS3U made \(madeWhen) is the way back."
+            ),
+            done.detail
+        )
+        XCTAssertFalse(done.detail.contains("_backup_"), done.detail)
         XCTAssertTrue(
             StartOfYearTests.trail().contains("made ready for the start of the year from an outside assistant — 1 class and 1 other page"),
             StartOfYearTests.trail()
@@ -431,6 +441,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         let small: String = "ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip"
         let whole: String = "ICS3U_backup_2026-12-06_101500_assistant-section1.zip"
+        let madeWhen: String = SharedMediaWording.shownInBackups(whole).when
         let smallURL: URL = made.root.appendingPathComponent(small)
         made.runner.backUpACourse = { _, _, _ in
             try Data("zip".utf8).write(to: smallURL)
@@ -443,7 +454,8 @@ final class StartOfYearTests: XCTestCase {
         let done: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
             "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
         ))
-        XCTAssertTrue(done.detail.contains("“\(whole)”"), done.detail)
+        XCTAssertTrue(done.detail.contains("the backup of ICS3U made \(madeWhen) is the way back."), done.detail)
+        XCTAssertFalse(done.detail.contains("_backup_"), done.detail)
         XCTAssertFalse(done.detail.contains("shared-media"), done.detail)
         XCTAssertTrue(
             StartOfYearTests.trail().contains("assistant backed up the course as \(small) "),
