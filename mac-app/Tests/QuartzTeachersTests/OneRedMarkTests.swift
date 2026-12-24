@@ -32,6 +32,29 @@ final class OneRedMarkTests: XCTestCase {
         }
     }
 
+    /// A cross for something that failed is in one place, the list of places
+    /// a deploy goes to (ruling 223.14). The others are "Cancelled",
+    /// "Cancelling…" and the menu's clock for a scheduled deploy taken away.
+    func testACrossForAFailureIsInTheListOfPlacesAlone() throws {
+        let expected: [String: Int] = [
+            "DeployDestinationChecklist.swift": 1,
+            "TaskProgressView.swift": 2,
+            "ScheduledDeployRemovalWording.swift": 1,
+        ]
+        var found: [String: Int] = [:]
+        for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            let count: Int = source.components(separatedBy: "xmark").count - 1
+            if count > 0 {
+                found[file.lastPathComponent] = count
+            }
+        }
+        XCTAssertEqual(found, expected)
+        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
+        XCTAssertTrue(panel.contains("Label(\"Cancelled\", systemImage: \"xmark.circle.fill\")"))
+        XCTAssertTrue(panel.contains("Label(\"Cancelling…\", systemImage: \"xmark.circle\")"))
+    }
+
     /// Only a row of a list and a status line lead a red sentence with the
     /// mark. A new place is added here when it is one of those; a sheet that
     /// is being filled in says it with `RefusedEntry.sentence`.
@@ -140,7 +163,8 @@ final class OneRedMarkTests: XCTestCase {
         let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
         XCTAssertTrue(notMarked.contains("in the same red, with NO sign before it (ruling 221.2)"), notMarked)
         XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
-        XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one anywhere"), notMarked)
+        XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one, with one exception"), notMarked)
+        XCTAssertTrue(notMarked.contains("The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."), notMarked)
     }
 
     /// The builder that could not start, a share not put back, and plans that
