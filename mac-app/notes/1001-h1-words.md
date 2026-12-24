@@ -101,5 +101,8 @@ assistants. Windows' tool titles are "Hide pages" and "Plan hiding pages". The t
   each was corrected and all three classes ran in the last run. The new tests were not run against the old code: the rows do that.
 - Python: `test_reference_course`, `test_share_plan` (141), `test_isolation_headers`, `test_contracts`, the setup and deploy
   tests, `website/shots`: green. Help: check 0 failures, 210 tests green.
-- `int/74-fifteenth-window` has moved on since the cut; `git merge-tree` against it shows no conflict (not merged, not tested).
+- After the review's fixes (M1, M2), with the tree merged: 46 classes, 642 tests, 24 skipped, two reds. One was a pinned title in
+  `CourseRenamerTests`, corrected and run again with the touched classes. The other is the tree's own: `UndoWriterScanTests`
+  allows `SharedMediaStore.swift` 34 writing calls and it has 29 since 6300d7223. The new tests were seen red first on the Mac
+  (25E; both title tests), the product broken by hand.
 - Left of H1: nothing.
