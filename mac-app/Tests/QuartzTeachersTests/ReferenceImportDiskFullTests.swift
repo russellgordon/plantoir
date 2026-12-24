@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -49,6 +50,7 @@ final class ReferenceImportDiskFullTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        UndoKillPoints.asALineIsWritten = nil
         UndoJournalLocation.folderOverride = nil
         ActivityTrail.store = previousTrail
         UndoOnAnExFATDriveTests.unmount()
@@ -178,6 +180,44 @@ final class ReferenceImportDiskFullTests: XCTestCase {
         XCTAssertEqual(undo(), .nothingToUndo)
     }
 
+    /// The course's files fit in the list and the line that names them does
+    /// not: the same reason, and the list keeps none of them.
+    func testADiskFullAtTheStepsOwnLineLeavesNothingInTheList() async throws {
+        try mountASmallDisk()
+        let listURL: URL = diskURL.appendingPathComponent("list", isDirectory: true)
+        let contentURL: URL = listURL.appendingPathComponent("content")
+        let fillerURL: URL = diskURL.appendingPathComponent("filler")
+        UndoJournalLocation.folderOverride = listURL
+        try makeOldCourse("ICS3U", filmOf: 3 * megabyte)
+        let filesKeptAtTheLine: Mutex<Int> = Mutex(0)
+        UndoKillPoints.asALineIsWritten = {
+            let kept: Int = (try? FileManager.default.subpathsOfDirectory(atPath: contentURL.path))?.count ?? 0
+            filesKeptAtTheLine.withLock { (count: inout Int) in
+                count = kept
+            }
+            ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+        }
+
+        let outcomes: [ReferenceImporter.Outcome] = await importCourses(try foundCourses())
+        UndoKillPoints.asALineIsWritten = nil
+
+        let kept: Int = filesKeptAtTheLine.withLock { (count: inout Int) -> Int in
+            return count
+        }
+        XCTAssertGreaterThan(kept, 0, "Nothing was kept before the line, so nothing was proved.")
+        XCTAssertEqual(outcomes, [.notImported(course: "ICS3U", reason: ReferenceImportWording.diskIsFull)])
+        XCTAssertEqual(try namesInCourses(), [])
+        XCTAssertEqual(try filesKept(in: contentURL), [])
+        try FileManager.default.removeItem(at: fillerURL)
+        XCTAssertEqual(undo(), .nothingToUndo)
+    }
+
+    /// A new file of the list that could not be made says why.
+    func testANewFileOfTheListThatCouldNotBeMadeSaysWhetherTheDiskIsFull() {
+        XCTAssertTrue(FullDisk.isTheReason(for: UndoJournalError.couldNotStartASegment("journal-000002.jsonl", systemError: ENOSPC)))
+        XCTAssertFalse(FullDisk.isTheReason(for: UndoJournalError.couldNotStartASegment("journal-000002.jsonl", systemError: EACCES)))
+    }
+
     /// The teacher answered Replace: the course on the shelf is as it was.
     func testAReplaceThatFillsTheDiskLeavesTheOldCourseAsItWas() async throws {
         try mountASmallDisk()
@@ -239,6 +279,29 @@ final class ReferenceImportDiskFullTests: XCTestCase {
         // Never the Mac's own disk: a small one, or the test stops here.
         try XCTSkipIf(try roomOnTheDisk() > Int64(32 * megabyte), "the small disk is not mounted")
         try FileManager.default.createDirectory(at: coursesDirectoryURL, withIntermediateDirectories: true)
+    }
+
+    /// Writes one file until the small disk has no room, in smaller and
+    /// smaller pieces.
+    nonisolated static func fillTheDisk(with fillerURL: URL) {
+        // Only ever the small disk: twice its size at most.
+        var bytesLeft: Int = 32 * 1_048_576
+        FileManager.default.createFile(atPath: fillerURL.path, contents: Data())
+        guard let handle = try? FileHandle(forWritingTo: fillerURL) else {
+            return
+        }
+        for size in [1_048_576, 65_536, 4_096] {
+            let piece: Data = Data(repeating: 0x43, count: size)
+            while bytesLeft > 0 {
+                do {
+                    try handle.write(contentsOf: piece)
+                    bytesLeft -= size
+                } catch {
+                    break
+                }
+            }
+        }
+        try? handle.close()
     }
 
     func roomOnTheDisk() throws -> Int64 {

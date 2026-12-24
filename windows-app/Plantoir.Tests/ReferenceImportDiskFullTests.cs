@@ -96,19 +96,24 @@ public class ReferenceImportDiskFullTests : IDisposable
 
     /// <summary>The list keeps every file of a course it takes in, a second whole copy: the disk can fill after the last file is copied.</summary>
     [Fact]
-    public void ADiskTheListFillsSaysTheSameAndTheListKeepsNothing()
+    public void ADiskTheListFillsSaysTheSameAndTheListKeepsNothing() =>
+        TheListFillsTheDisk(full => new UndoSeams { OnceTheContentIsKept = full });
+
+    /// <summary>The course's files fit in the list and the line that names them does not.</summary>
+    [Fact]
+    public void ADiskFullAtTheStepsOwnLineLeavesNothingInTheList() =>
+        TheListFillsTheDisk(full => new UndoSeams { AsTheBeginIsWritten = full });
+
+    private void TheListFillsTheDisk(Func<Action, UndoSeams> where)
     {
         string courses = Courses();
         UndoForThisProcess list = List();
         bool contentWasKept = false;
-        var seams = new UndoSeams
+        UndoSeams seams = where(() =>
         {
-            OnceTheContentIsKept = () =>
-            {
-                contentWasKept = list.Journal.BlobsOnDisk().Count > 0;
-                throw Win32(112);
-            },
-        };
+            contentWasKept = list.Journal.BlobsOnDisk().Count > 0;
+            throw Win32(112);
+        });
         var door = new UndoDoor(list.Journal, list.Maintainers, seams);
 
         ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(LastYears("ICS3U"), 2025)],

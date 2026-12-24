@@ -776,52 +776,62 @@ nonisolated enum JournaledWrite {
                 for blobFile in draft.blobFiles {
                     try writer.writeBlob(copying: blobFile)
                 }
+                return try numberAndRecord(draft, workingFolder: folder, in: writer)
             } catch {
                 // No step: none of the content stored for it is left behind,
                 // which on a full disk would hold the room the teacher is
-                // told to make (#595). No line names it yet.
+                // told to make (#595). A line that did go in keeps its own.
                 UndoPruning.deleteUnneededContent(writer)
                 throw error
             }
-            let seq: Int = writer.fold.highestSeq + 1
-            let madeAt: Date = journal.now()
-            var ops: [UndoOp] = draft.allOps
-            // The store's pictures are held before anything changes, under
-            // the step's own number (#899 U5d); a hold that cannot be
-            // written refuses the step, with nothing changed.
-            var held: SharedMediaStore? = nil
-            var heldStepID: String = ""
-            if !draft.picturesToHold.isEmpty, let root = draft.workingFolderURL {
-                let store: SharedMediaStore = SharedMediaStore(
-                    coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
-                )
-                heldStepID = "\(try journal.computerID())-\(seq)"
-                try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)
-                held = store
-                ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
-            }
-            let step: UndoStep = UndoStep(
-                seq: seq,
-                madeAt: UndoMoment.text(madeAt),
-                action: draft.action,
-                madeBy: draft.madeBy,
-                workingFolder: folder,
-                course: draft.course,
-                section: draft.section,
-                actionClass: draft.actionClass,
-                holds: draft.holds,
-                ops: ops
-            )
-            do {
-                try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
-                try writer.sync()
-            } catch {
-                // No step: no hold of its own left behind.
-                held?.releaseForUndo(stepID: heldStepID)
-                throw error
-            }
-            return seq
         }
+    }
+
+    /// The rest of `beginOps`' one hold, once the step's content is stored:
+    /// its number, its hold on the store's pictures, and its begin line.
+    private static func numberAndRecord(
+        _ draft: UndoOpsDraft,
+        workingFolder folder: UndoWorkingFolder?,
+        in writer: UndoJournalWriter
+    ) throws -> Int {
+        let seq: Int = writer.fold.highestSeq + 1
+        let madeAt: Date = writer.journal.now()
+        var ops: [UndoOp] = draft.allOps
+        // The store's pictures are held before anything changes, under
+        // the step's own number (#899 U5d); a hold that cannot be
+        // written refuses the step, with nothing changed.
+        var held: SharedMediaStore? = nil
+        var heldStepID: String = ""
+        if !draft.picturesToHold.isEmpty, let root = draft.workingFolderURL {
+            let store: SharedMediaStore = SharedMediaStore(
+                coursesDirectoryURL: root.appendingPathComponent("courses", isDirectory: true)
+            )
+            heldStepID = "\(try writer.journal.computerID())-\(seq)"
+            try store.keepForUndo(stepID: heldStepID, checksums: draft.picturesToHold, writtenAt: madeAt)
+            held = store
+            ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
+        }
+        let step: UndoStep = UndoStep(
+            seq: seq,
+            madeAt: UndoMoment.text(madeAt),
+            action: draft.action,
+            madeBy: draft.madeBy,
+            workingFolder: folder,
+            course: draft.course,
+            section: draft.section,
+            actionClass: draft.actionClass,
+            holds: draft.holds,
+            ops: ops
+        )
+        do {
+            try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: writer.journal.process))
+            try writer.sync()
+        } catch {
+            // No step: no hold of its own left behind.
+            held?.releaseForUndo(stepID: heldStepID)
+            throw error
+        }
+        return seq
     }
 
     // MARK: - The trace replayer's writer
@@ -1281,6 +1291,10 @@ nonisolated enum UndoKillPoints {
     /// Set only by tests.
     static let syncFailsSeam: UndoSeam<(@Sendable () -> Bool)?> = UndoSeam(nil)
 
+    /// Called as a line of the list is about to be written, its file open: a
+    /// test fills the list's own small disk there (#595). Set only by tests.
+    static let asALineIsWrittenSeam: UndoSeam<(@Sendable () -> Void)?> = UndoSeam(nil)
+
     /// Answers true to make opening this file of the list (a segment, a
     /// blob, or a working folder's identifier file) fail as a failing disk,
     /// a permission or too many open files does (`UndoFileReads.openFile`):
@@ -1399,6 +1413,16 @@ nonisolated enum UndoKillPoints {
         }
         set {
             syncFailsSeam.value = newValue
+        }
+    }
+
+    /// `asALineIsWrittenSeam`'s value, read and written under its lock.
+    static var asALineIsWritten: (@Sendable () -> Void)? {
+        get {
+            return asALineIsWrittenSeam.value
+        }
+        set {
+            asALineIsWrittenSeam.value = newValue
         }
     }
 

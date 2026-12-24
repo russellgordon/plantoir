@@ -12220,6 +12220,8 @@ with nothing behind it on the trail. Each early `continue` in
 `ReferenceImporter.importCourses` that appends `.notImported` now calls
 `noteNotImported` first; the reason is the teacher's sentence, the same shape
 #245's claim refusals already wrote, so one event does not carry two formats.
+Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
+`testAFolderAlreadyThereLeavesALineOnTheTrail`.
 
 **When the disk fills, the reason says so and what to do** (#595, ruling
 217.4; `referenceCourses.importing.whenTheDiskFills`, `ReferenceImportDiskFullTests`
@@ -12231,13 +12233,15 @@ of the hidden folder, and the Undo list, which answered only "could not record
 the step". The last matters most where a disk cannot share a file's space (NTFS,
 Mac OS Extended): the list keeps every file of a course it takes in, so an
 import needs room for the course TWICE, and the disk is as likely to fill then
-as during the copy. A begin that fails while storing content now deletes what it
-stored in the same hold (`deleteUnneededContent`): until then it stayed until the
-next step was made, holding the room the teacher had just been told to make.
+as during the copy. A step made of ops (`JournaledWrite.beginOps`, the import's
+own way in) whose begin fails, at its content or at its own line, now deletes
+what it stored in the same hold (`deleteUnneededContent`); the plain
+`JournaledWrite.begin`, for steps given as files, does not, and leaves it to the
+next prune. Windows has one `Begin` for both, which deletes. Before, the content
+stayed until the next step was made, holding the room the teacher had just been
+told to make.
 Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
 would have changed what every other action says.
-Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
-`testAFolderAlreadyThereLeavesALineOnTheTrail`.
 
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be

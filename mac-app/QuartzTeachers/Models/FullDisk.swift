@@ -24,6 +24,8 @@ nonisolated enum FullDisk {
             switch journalError {
             case .couldNotStoreContent(let systemError), .couldNotOpenTheLock(let systemError), .couldNotSync(let systemError):
                 return FullDisk.isWhat(systemError)
+            case .couldNotStartASegment(_, let systemError):
+                return FullDisk.isWhat(systemError)
             default:
                 return false
             }

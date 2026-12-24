@@ -232,13 +232,17 @@ internal interface IUndoMaintainers
 /// A closing the lock refuses for ten seconds is kept by the process and
 /// written first at its next hold.</para>
 ///
-/// <para><b>A step's blobs and its begin are ONE hold, and that hold never
-/// prunes</b> (W2a's review, LOW 2). A blob already on the disk is used as it
+/// <para><b>A step's blobs and its begin are ONE hold, and nothing is deleted
+/// in it before the begin is on the list</b> (W2a's review, LOW 2). A blob already on the disk is used as it
 /// is; if a pruning could run between storing (or finding) it and writing the
 /// begin that names it, it could delete what the begin then names. So
 /// <see cref="Begin"/> is the only place blobs are stored, it writes the begin
 /// in the same body, and pruning runs only in the closing hold, after the
-/// begin is on the list and keeps them.</para>
+/// begin is on the list and keeps them. The one deletion a begin hold makes is
+/// when it FAILS (#595): content no step on the list needs goes at once, so a
+/// full disk gets its room back. That is safe because no begin follows in that
+/// hold: nothing will name what is deleted, and a begin line that did go in
+/// (only making it durable failed) is on the list and keeps its own.</para>
 ///
 /// <para><b>Undo and Redo</b> (<c>rule.linear</c>, <c>rule.stagedThenSwapped</c>).
 /// Inside the lock, what is offered; outside it, EVERY op checked with nothing
@@ -1031,8 +1035,9 @@ internal sealed partial class UndoDoor
 
     /// <summary>
     /// Phase one, ONE hold: the folder's identifier, the blobs, the next number,
-    /// the begin line, made durable. Never prunes (W2a's review, LOW 2): see
-    /// the class's remarks.
+    /// the begin line, made durable. Never prunes (W2a's review, LOW 2), but a
+    /// begin that fails deletes the content no step needs, its own with it
+    /// (#595): see the class's remarks.
     /// </summary>
     /// <param name="blobFiles">Blobs copied from files on the disk, one at a time (W-U4c-1): one that no longer hashes
     /// to its name, or is gone, throws <see cref="UndoBlobFileChangedException"/> before the begin is written.</param>
@@ -1075,15 +1080,23 @@ internal sealed partial class UndoDoor
                     foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
                 }
                 _seams?.OnceTheContentIsKept?.Invoke();
+                return NumberAndRecord(writer);
             }
             catch
             {
                 // No step: none of the content stored for it is left behind,
                 // which on a full disk would hold the room the teacher is told
-                // to make (#595). No line names it yet.
+                // to make (#595). A line that did go in keeps its own.
                 _journal.DeleteUnneededContent(writer);
                 throw;
             }
+        });
+        SettleCutOffWebsitesInTheBackground();
+        return begun;
+
+        // The number, the hold on the store's pictures, and the begin line.
+        long NumberAndRecord(UndoJournalWriter writer)
+        {
             long seq = writer.Folded.NextSeq;
             // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
             DateTimeOffset madeAt = _journal.Now;
@@ -1092,6 +1105,7 @@ internal sealed partial class UndoDoor
                 : null;
             try
             {
+                _seams?.AsTheBeginIsWritten?.Invoke();
                 writer.Append(BeginLine(seq, header, folder, ops, madeAt));
                 writer.Sync();
             }
@@ -1102,9 +1116,7 @@ internal sealed partial class UndoDoor
                 throw;
             }
             return seq;
-        });
-        SettleCutOffWebsitesInTheBackground();
-        return begun;
+        }
     }
 
     // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------
