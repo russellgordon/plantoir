@@ -409,7 +409,8 @@ public sealed class NewCourseCreator
     }
 
     /// <summary>
-    /// Every 400 ms: if NEW output has arrived and its last non-empty line is
+    /// Each time NEW output has arrived and gone quiet (#1022: woken by the
+    /// output, never by a look every so often): if its last non-empty line is
     /// prompt-shaped, answer — the course code where asked, a bare Return
     /// everywhere else. The new-output guard is the whole anti-double-answer
     /// mechanism; 300 responses is the runaway valve.
@@ -424,16 +425,24 @@ public sealed class NewCourseCreator
     /// </summary>
     private const int SettleMilliseconds = 600;
 
-    private async Task PumpAnswers()
+    internal async Task PumpAnswers()
     {
         while (Runner.IsRunning)
         {
-            await Task.Delay(200);
+            // Watched from before the reading, so output that lands between the two is not missed.
+            using var news = new OutputOrEnd(Runner);
             if (_responsesSent > 300) { Runner.Terminate(); break; }
+            if (!Runner.IsRunning) break;
             long version = Runner.Transcript.Version;
-            if (version == _respondedVersion) continue;
-            // Output is still streaming — let the current prompt finish printing.
-            if ((DateTime.UtcNow - Runner.LastOutputAt).TotalMilliseconds < SettleMilliseconds) continue;
+            if (version == _respondedVersion) { await news.Comes; continue; }
+            // Output is still streaming — let the current prompt finish
+            // printing. The quiet itself is what is waited for here.
+            double quiet = Math.Max(0, (DateTime.UtcNow - Runner.LastOutputAt).TotalMilliseconds);
+            if (quiet < SettleMilliseconds)
+            {
+                await Task.WhenAny(news.Comes, Task.Delay(TimeSpan.FromMilliseconds(SettleMilliseconds - quiet)));
+                continue;
+            }
             // This version is now settled; mark it handled either way so a
             // non-prompt (a status line between prompts) doesn't busy-loop.
             _respondedVersion = version;
@@ -441,6 +450,31 @@ public sealed class NewCourseCreator
             if (!LooksLikePrompt(lastLine)) continue;
             _responsesSent++;
             Runner.SendLine(lastLine.Contains("Enter the course code") ? _courseCode : "");
+        }
+    }
+
+    /// <summary>How many prompts of this run were answered.</summary>
+    internal int ResponsesSent => _responsesSent;
+
+    /// <summary>The run's next output, or its end, from the moment this is made.</summary>
+    private sealed class OutputOrEnd : IDisposable
+    {
+        private readonly ScriptRunner _runner;
+        private readonly TaskCompletionSource _comes = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public OutputOrEnd(ScriptRunner runner)
+        {
+            _runner = runner;
+            runner.PropertyChanged += Changed;
+        }
+
+        public Task Comes => _comes.Task;
+
+        public void Dispose() => _runner.PropertyChanged -= Changed;
+
+        private void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName is nameof(ScriptRunner.Transcript) or nameof(ScriptRunner.IsRunning)) _comes.TrySetResult();
         }
     }
 

@@ -152,6 +152,16 @@ public static class QuitConfirmation
             HashCode.Combine(Publishes, PreviewsBeingBuilt, Copies.Count, SetUps.Count, PreviewsOpen, DeployedFoldersShown);
     }
 
+    /// <summary>
+    /// A Close whose question had to wait for another dialog, its turn having
+    /// come: whether Plantoir quits. Asked when work is still under way. With
+    /// nothing left to ask about it does NOT quit: the press is old by now,
+    /// and the teacher may just have agreed to something else in that dialog.
+    /// They press Close again if they still mean to.
+    /// </summary>
+    public static async Task<bool> GoesAheadAtItsTurnAsync(UnderWay underWayNow, Reason reason, Func<Task<bool>> ask) =>
+        ShouldAsk(underWayNow, reason) && await ask();
+
     /// <summary>The whole rule; the contract's cases run straight through it.</summary>
     public static bool ShouldAsk(UnderWay underWay, Reason reason) =>
         reason == Reason.TheTeacherAskedToQuit

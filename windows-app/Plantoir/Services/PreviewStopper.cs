@@ -34,37 +34,21 @@ namespace Plantoir.Services;
 /// </summary>
 public static class PreviewStopper
 {
-    /// <summary>One sweep in flight, and which section it belongs to.</summary>
-    private sealed record Sweep(string CourseCode, int SectionNumber, Task Finished);
+    /// <summary>The sweeps in flight; it does its own locking.</summary>
+    private static readonly StopSweeps Sweeps = new();
 
-    private static readonly object SweepGate = new();
-    private static readonly List<Sweep> PendingSweeps = new();
+    /// <summary>How long a build waits for its section's sweeps, as on the mac (20 s).</summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(20);
 
     /// <summary>
     /// Waits until this section has no stop sweep still running, or the
     /// deadline passes — bounded, because a stop that hangs must not take
     /// the build waiting on it down too (parity with the mac's
-    /// PreviewStopper.waitForStopsToFinish, 20 s). RE-POLLS the live list,
-    /// as the mac does, so a sweep launched WHILE waiting extends the wait
-    /// — a frozen snapshot would let that late sweep land mid-build.
+    /// PreviewStopper.waitForStopsToFinish). A sweep launched WHILE waiting
+    /// extends the wait, or that late sweep would land mid-build.
     /// </summary>
-    public static async Task WaitForStopsToFinish(string courseCode, int sectionNumber)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (DateTime.UtcNow < deadline)
-        {
-            bool stillGoing;
-            lock (SweepGate)
-            {
-                PendingSweeps.RemoveAll(sweep => sweep.Finished.IsCompleted);
-                stillGoing = PendingSweeps.Any(sweep =>
-                    string.Equals(sweep.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase)
-                    && sweep.SectionNumber == sectionNumber);
-            }
-            if (!stillGoing) return;
-            await Task.Delay(120);
-        }
-    }
+    public static Task WaitForStopsToFinish(string courseCode, int sectionNumber) =>
+        Sweeps.UntilNoneIsLeftAsync(courseCode, sectionNumber, LongestWait);
 
     public static void StopSectionProcesses(string workspacePath, string courseCode, int sectionNumber)
     {
@@ -118,7 +102,7 @@ public static class PreviewStopper
 
             var process = Process.Start(info);
             if (process is null) return;
-            var exited = new TaskCompletionSource();
+            var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // Drain so the pipes can never fill and block the kill - but KEEP
             // stdout, which carries the one thing about the sweep a teacher's
             // trail can use: how many processes it ended. This used to be
@@ -163,11 +147,7 @@ public static class PreviewStopper
             // lie: a sweep slower than the cap was reported done while its
             // kill was still coming. The 20 s deadline in
             // WaitForStopsToFinish is the one and only bound.
-            lock (SweepGate)
-            {
-                PendingSweeps.RemoveAll(sweep => sweep.Finished.IsCompleted);
-                PendingSweeps.Add(new Sweep(courseCode, sectionNumber, exited.Task));
-            }
+            Sweeps.Add(courseCode, sectionNumber, exited.Task);
         }
         catch
         {

@@ -313,23 +313,38 @@ gives a view its `XamlRoot` through `Loaded`.
 **Still owed** (each waits out something an event announces; inventoried for
 #1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
 
-- **WinUI's one ContentDialog slot**, six places: the guidance question's 2 s
-  timer and the quit question's 50 ms looks (`MainWindow.Guidance.cs`,
-  `MainWindow.xaml.cs`), a script's question (`TaskProgressView`, 200 ms and
-  500 ms), and the Section menu's dialog and the folder-problem dialog (150 ms
-  retries). One
-  "the slot is free" signal raised from every dialog's `Closed` would replace
-  them all; it needs the UI suites that stack dialogs.
+- **The Section menu's dialog** (`SectionVerbDialog.Show`, ten tries 150 ms
+  apart): the one dialog that has not joined the line below.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
   window's first `Activated` or `Loaded`. Every UI suite starts through them.
-- **Obsidian's processes ending** (`ObsidianProcesses.QuitAndWaitAsync`, 100 ms
-  within 3 s) and **a section's stop sweeps** (`PreviewStopper`, 120 ms within
-  20 s): the process's exit and the sweep's own task, with the same bounds.
-- **The course wizard's answer pump** (`NewCourseCreator.PumpAnswers`, 200 ms):
-  the transcript's change; its 600 ms settle is measured behaviour and stays.
 - **The sidebar's expansion timer** (`SidebarPane.ReassertExpansion`, 100 ms
   for about 2 s): each row's TreeView container being realised, which the
   TreeView announces, so the row can be set open then.
+
+**One line for a window's one dialog (#1022, #1126).** WinUI shows one
+ContentDialog in a window and throws for a second. A dialog that must not be
+lost because another is up goes through `DialogGate.InTurnAsync` (the line
+itself is `DialogLine`, in Core): first to wait, first shown, let in by the
+closing of the dialog before it. A turn lost to a dialog that opened in the
+same beat is kept, not counted as a try; one no longer wanted at its turn, or
+whose view or window has gone, is not shown. Refused with no dialog up, it is
+tried once more when the window has done what it already had to do, and is then
+the caller's to say. In the line: the guidance question, the quit question, a
+script's question, the report after a repair, the dialog of a share of unit
+plans. A window that closes empties its line. A script's question refused
+with no dialog up is asked again at the panel's next one-second tick, since
+nothing announces when it can be shown. The refusal of Preview Again is read
+again at its turn. The quit question reads the work under way again when its
+turn comes: with none left, Plantoir stays open and never quits unasked, since
+the teacher may just have agreed to a deploy in the dialog before it; a second
+press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
+and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
+Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
+
+**Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at
+most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
+3 s), and the course wizard's answers (the run's output; its 600 ms of quiet is
+measured behaviour and stays).
 
 Kept, with the reason: cadences that ARE the behaviour (the progress
 counter, output coalescing, the question's three seconds of silence,
@@ -913,8 +928,8 @@ needs a Netlify or Cloudflare destination with no saved credential, and answerin
 would reach that service; and in the same window only the in-app assistant changes
 the selection under an open dialog (a click on the sidebar is held by the modal
 dialog), which needs the local model. `QuestionAskersTests` pins the order instead. A view asking also waits
-while any other dialog is up in its window (`DialogGate.IsOpen`), asks again
-shortly if `ShowAsync` throws all the same, and a dialog whose question went away —
+while any other dialog is up in its window (`DialogGate.InTurnAsync`), keeps its
+turn if `ShowAsync` throws all the same, and a dialog whose question went away —
 the deploy cancelled from another window, or ended — is closed. A dialog
 that closes after its view left sends nothing, whichever button it reports
 (`QuestionAskers.WhatToDo`), so the left view and the new asker can never both reach
@@ -4233,17 +4248,14 @@ The guidance-skill pins (`mustSay`, `held`, `starterMacros`, `hintsStarter`, `of
   `askTitle`, `askFound` as the explanation under it, `askWhat`,
   `askYoursStays`, an Expander (`showWhatIsAdded`) over a read-only
   monospace box with the section; Add is the default (Enter), Not Now the
-  close button (Escape). ONE dialog per window: it is asked only when
-  `DialogGate.IsOpen` says none is up, and tried again on activation and
-  every 2 s while a file waits. **The quit question takes it DOWN first**
+  close button (Escape). ONE dialog per window: it waits its turn
+  (`DialogGate.InTurnAsync`), and is asked for again on activation. **The quit question takes it DOWN first**
   (WinUI throws on a second ContentDialog — plan review M8), and a question
   taken down that way, or by the window closing, is PUT BACK unanswered:
   closing a window is not a Not Now. From just before the quit question is
-  put up until it closes, the question taken down STAYS down and the re-ask
-  is the 2 s timer's (the batch 5B review's H-1: putting it back raised
-  `GuidanceChanged`, the question came back inside the quit question's
-  50 ms waits, the quit question's `ShowAsync` threw, and the close did
-  nothing). A question up at launch also makes `UpdatePrompts` and the
+  put up until it closes, the question taken down STAYS down, and Keep
+  Working asks it again (the batch 5B review's H-1: it once came back before
+  the quit question, whose `ShowAsync` threw, and the close did nothing). A question up at launch also makes `UpdatePrompts` and the
   assistant's later-classes question hold back, through the `DialogGate`
   check each already makes. A later pass that succeeds clears the notice an
   earlier failure left, as the mac's `applyGuidance` does, and the bundled
@@ -15188,7 +15200,7 @@ Obsidian was handed anything says nothing was opened (#698)"
   `DialogGate.IsOpen`): WinUI shows one ContentDialog at a time, and a second
   `ShowAsync` throws — which `ShowDialogSafelyAsync` turns into a silent Not
   Now. So the press answers `WaitingForAnAnswer` at once and runs only once
-  that dialog has closed (looked at every 300 ms on the interface thread), so
+  that dialog has closed (`DialogGate.WhenFreeAsync`, woken by its closing), so
   `wording.obsidianOpensAfterTheQuestion` is true. No trail line until the
   press actually runs. Director's ruling, 2026-10-28. The order is
   `AssistantsObsidianPress.RunAsync` (Plantoir.Core, so it is tested without a
