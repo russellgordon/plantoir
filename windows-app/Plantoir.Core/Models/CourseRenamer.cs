@@ -16,6 +16,10 @@ public static class CourseRenamer
     /// <summary>The title when a course could not be renamed, the mac's words too (ruling 220.16; <c>problemMessages</c>, <c>couldNotRename</c>).</summary>
     public const string CouldNotRenameTitle = "Could not rename course";
 
+    /// <summary>The titles of the notice after a rename, the mac's words too (<c>problemMessages.afterRenamingACourse</c>).</summary>
+    public const string ScheduledDeploysTurnedOffTitle = "Deploying on a schedule was turned off.";
+    public const string ScheduledDeployMayStillRunTitle = "A scheduled deploy may still run.";
+
     public sealed record Outcome(
         string NewCode,
         IReadOnlyList<int> StoppedScheduledSections,
@@ -52,8 +56,8 @@ public static class CourseRenamer
         }
 
         string title = outcome.UnstoppedScheduledSections.Count == 0
-            ? "Deploying on a schedule was turned off"
-            : "A scheduled deploy may still run";
+            ? ScheduledDeploysTurnedOffTitle
+            : ScheduledDeployMayStillRunTitle;
         return new Notice(title, string.Join("\n\n", sentences));
     }
 

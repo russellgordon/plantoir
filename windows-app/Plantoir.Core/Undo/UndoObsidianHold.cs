@@ -169,7 +169,7 @@ internal static class UndoObsidianHold
     internal static string TitleText(string course) => CourseRenamer.ObsidianHoldTitle(course);
 
     /// <summary>The title when Obsidian was still running after the wait (Round 28 number 4; <c>undo.wording.renameCourseObsidianDidNotCloseTitle</c>).</summary>
-    internal static string DidNotCloseTitle => "Obsidian didn’t close";
+    internal static string DidNotCloseTitle => "Obsidian didn’t close.";
 
     /// <summary>
     /// What is said when Obsidian was still running after the wait

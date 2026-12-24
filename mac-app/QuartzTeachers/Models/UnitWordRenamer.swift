@@ -298,6 +298,11 @@ nonisolated enum UnitWordRenamer {
                 sentence = RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(
                     course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(stopped)
                 ))
+            } else if !leftPartWay {
+                noteNotRenamed(course, report: stopped)
+                if couldNotBeWritten(stopped) {
+                    throw UnitWordRenameProblem.folderNotWritten()
+                }
             }
             throw UnitWordRenameProblem(
                 sentence: sentence, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: leftPartWay
@@ -321,6 +326,28 @@ nonisolated enum UnitWordRenamer {
         // After the step, from what landed (U4c-7), in today's words.
         ActivityTrail.note(.unitWordRenamed, renamedLine(courseCode: course.code, plan: plan, outcome: outcome))
         return outcome
+    }
+
+    /// Whether `stopped` is a place that could not be written to: a page, its
+    /// folder, or the list the change is recorded in first. A page changed
+    /// since the plan, or one that cannot be read just now, is not.
+    static func couldNotBeWritten(_ stopped: JournaledStepError) -> Bool {
+        switch stopped {
+        case .refused(.couldNotWrite, _), .refused(.fileIsInUse, _), .couldNotRecordTheStep:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// The computer's own report of a rename that changed nothing, for the
+    /// activity record alone (ruling 211.25E).
+    @MainActor
+    static func noteNotRenamed(_ course: Course, report: Error) {
+        ActivityTrail.note(
+            .actionMetAnError,
+            course.code + " · the word for a unit was not renamed: " + report.localizedDescription
+        )
     }
 
     /// Plans every page change of the rename into `step`, from what is read
@@ -851,6 +878,10 @@ nonisolated struct UnitWordRenameProblem: LocalizedError, Sendable {
     /// retitled and then fail to move.
     let changedTheCourse: Bool
 
+    /// Whether nothing was renamed because a place could not be written to:
+    /// the sheet says it in the system's alert, with Try Again.
+    var theFolderCouldNotBeWritten: Bool = false
+
     // MARK: - Computed properties
 
     var errorDescription: String? {
@@ -864,6 +895,18 @@ nonisolated struct UnitWordRenameProblem: LocalizedError, Sendable {
         self.pagesRenamed = pagesRenamed
         self.linksRewritten = linksRewritten
         self.changedTheCourse = changedTheCourse
+    }
+
+    // MARK: - Functions
+
+    /// Nothing was renamed, because a place could not be written to.
+    static func folderNotWritten() -> UnitWordRenameProblem {
+        var problem: UnitWordRenameProblem = UnitWordRenameProblem(
+            sentence: UnitWordRenameWording.problemRecordNotWritten(),
+            pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
+        )
+        problem.theFolderCouldNotBeWritten = true
+        return problem
     }
 }
 

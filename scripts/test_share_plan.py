@@ -1256,6 +1256,9 @@ class CheckFirstTests(ShareTestCase):
         status, text = self.run_share()
         self.assertEqual(status, 1)
         self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D checkFound 1", text)
+        # One thing is said as one (ruling 211.F6).
+        self.assertIn("❌ " + share_plan.share_words()["refusalsOfOne"]["checkFound"], text)
+        self.assertIn("Plantoir found 1 thing to fix in ", text)
         self.assertEqual(self.cloudflare.calls, [])
         self.assertEqual(self.cloudflare.staged, [])
 
@@ -2651,7 +2654,7 @@ class UnattendedKeysTests(ShareTestCase):
         return "unit/Answer Keys/Quiz 1.pdf"
 
     def test_every_unattended_case(self):
-        words = share_plan.share_words()["openShareLists"]["keysHeldBackUnattended"]
+        words = share_plan.share_words()["openShareLists"]
         for case in share_plan.share_words()["unattendedKeys"]["cases"]:
             with self.subTest(case=case["name"]):
                 self.tearDown_folder()
@@ -2674,7 +2677,10 @@ class UnattendedKeysTests(ShareTestCase):
                 sent = place in self.cloudflare.staged[-1]["files"]
                 self.assertEqual(sent, case["sent"], text)
                 if not case["sent"]:
-                    self.assertIn("🔒 " + words.split("{n}")[0], text)
+                    # The hint's case holds the folder's key back too.
+                    sentence = words["keysHeldBackUnattended"].replace("{n}", "2") \
+                        if "🔒 2 " in text else words["keysHeldBackUnattendedOne"]
+                    self.assertIn("🔒 " + sentence, text)
 
     def tearDown_folder(self):
         """A fresh plan and marker for the next case."""

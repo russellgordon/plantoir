@@ -29,9 +29,9 @@ public static class CourseSettingsWording
 
     public const string MayRunLateTitle = "How late a scheduled deploy may still run";
     public const string MayRunLateCaption =
-        "A deploy set to happen on its own runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
-        "it runs the deploy the next time this computer wakes instead. This setting identifies how long after your chosen time " +
-        "the deploy is still worth doing. If your computer wakes after this time, Plantoir will cancel the scheduled deploy.";
+        "A scheduled deploy runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
+        "the deploy runs when it next wakes, unless more time than this has passed. " +
+        "After that, Plantoir cancels the scheduled deploy.";
 
     /// <summary>What one of <see cref="CourseConfiguration.OfferedMayRunLateDays"/> is called: "1 week" for 7.</summary>
     public static string MayRunLateChoice(int days) => Plantoir.Core.Assist.ScheduledDeploy.WindowInWords(days);

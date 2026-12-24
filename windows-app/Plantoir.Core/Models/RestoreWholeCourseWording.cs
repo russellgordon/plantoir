@@ -140,7 +140,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>notRestoredTitle</c>: the title of the alert whose safety copy a file open in another program refused (#873 R5w, Russell's ruling 5; ruling 9 for Restore Section N, titled with the course code too).</summary>
     public static string NotRestoredTitle(string course) =>
-        $"{course} was not restored";
+        $"{course} was not restored.";
 
     /// <summary>
     /// <c>safetyCopyBlockedByAnOpenFile</c>: <paramref name="name"/> is the held
@@ -166,7 +166,7 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>didNotFinishTitle</c>: the title of the alert at the next reading when a restore did not finish (#873-9c).</summary>
     public static string DidNotFinishTitle =>
-        "A restore did not finish";
+        "A restore did not finish.";
 
     /// <summary><c>showSetAsideFolderButtonOnWindows</c>: the button beside OK on the alert that says files were set aside; it reveals their folder (#873 R3w, rulings 3 and 8).</summary>
     public static string ShowSetAsideFolderButtonOnWindows =>

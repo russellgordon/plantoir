@@ -203,7 +203,7 @@ final class UndoBackUpNowIsNotAStepTests: XCTestCase {
 
         let outcome: AssistToolOutcome = await AssistFixture.run("back_up_course", with: [:], on: try XCTUnwrap(runner))
 
-        XCTAssertTrue(outcome.summary.hasPrefix("Backed up ICS3U to ICS3U_backup_"), outcome.summary)
+        XCTAssertTrue(outcome.summary.hasPrefix("Backed up ICS3U. The backup made "), outcome.summary)
         XCTAssertEqual(backupNames().count, backupsBefore + 1)
         XCTAssertEqual(try everyByteOfTheList(), listBefore, "no step, no cleared line")
     }

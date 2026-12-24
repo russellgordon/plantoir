@@ -588,8 +588,8 @@ def course_code_trouble(text, existing_codes=(), current_code=None):
     for existing_code in existing_codes:
         if normalized_course_code(existing_code) == code:
             return (
-                f"A course named {code} already exists. "
-                "If that's last year's, keep a copy of it for reference and then remove it.",
+                f"A course with the code {code} already exists. "
+                "If that’s last year’s, keep a copy of it for reference and then remove it.",
                 f"{code} already exists",
             )
     return None

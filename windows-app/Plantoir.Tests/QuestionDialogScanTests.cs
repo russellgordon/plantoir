@@ -344,6 +344,7 @@ public class QuestionDialogScanTests
         ["changeNotSaved"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
+        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, in words alone",
     };
 
     /// <summary>

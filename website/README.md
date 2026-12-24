@@ -803,7 +803,7 @@ Windows uses, and check the *count of captured images*, never the exit code.
   the "Shall I go ahead?" card — but that card only appears when "ask before
   changing" is on, and the development machine's own copy may have it turned
   off. With it off the assistant does not fail: it CARRIES OUT the request,
-  the capture shows "Unpublished 1 page." instead of a plan, and the demo
+  the capture shows "1 page is now hidden." instead of a plan, and the demo
   course really has a page hidden in it afterwards — which then poisons the
   *other* appearance's capture with `AssistWording.alreadyHiddenOne`. The harness must
   stage the setting on for the run and restore the teacher's own value after,

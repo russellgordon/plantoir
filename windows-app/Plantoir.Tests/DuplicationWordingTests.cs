@@ -17,6 +17,8 @@ public class DuplicationWordingTests
     private static string Key(string name) => Wording[name]!.ToString();
 
     private const string Backup = @"C:\x\{course}_backup_2026-09-08_190000.zip";
+    private static readonly string MadeWhen =
+        Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When;
     private static readonly DateOnly TheDate = new(2026, 9, 14);
 
     [Fact]
@@ -31,11 +33,11 @@ public class DuplicationWordingTests
         Assert.Equal(Key("otherClassesMoved"), ClassChangeWording.OtherClassesMoved(null));
         Assert.Equal(Key("notANumberedClassPage"), ClassChangeWording.NotANumberedClassPage("{page}"));
         Assert.Equal(Key("thePlaceForTheCopyIsStillTaken"), ClassChangeWording.ThePlaceForTheCopyIsStillTaken("{copy}", null));
-        Assert.Equal(Key("thePlaceForTheCopyIsStillTakenNamingTheBackup"),
+        Assert.Equal(Key("thePlaceForTheCopyIsStillTakenNamingTheBackup").Replace("{when}", MadeWhen),
             ClassChangeWording.ThePlaceForTheCopyIsStillTakenNamingTheBackup("{copy}", Backup));
         Assert.Equal(Key("theCopyCouldNotBeMadeHidden"),
             ClassChangeWording.TheCopyCouldNotBeMadeHidden("{page}", "{copy}", null));
-        Assert.Equal(Key("theCopyCouldNotBeMadeHiddenNamingTheBackup"),
+        Assert.Equal(Key("theCopyCouldNotBeMadeHiddenNamingTheBackup").Replace("{when}", MadeWhen),
             ClassChangeWording.TheCopyCouldNotBeMadeHiddenNamingTheBackup("{page}", "{copy}", Backup));
     }
     /// <summary>#346: the seven sentences the mac's #174/#185 made keys, rendered as the contract renders them.</summary>

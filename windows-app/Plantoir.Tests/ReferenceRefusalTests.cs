@@ -203,7 +203,7 @@ public class ReferenceRefusalTests : IDisposable
         new FileInfo(settings).SetAccessControl(security);
         try
         {
-            Assert.Equal("Plantoir cannot tell whether ICS3U-2025 is kept for reference — its settings file could not be read.",
+            Assert.Equal("Plantoir could not read ICS3U-2025’s settings, so it could not tell whether the course is kept for reference. Open Course Settings and check them.",
                 ReferenceWriteGate.Refusal("publish_pages", Arguments("""{"course":"ICS3U-2025","section":1}"""), workspace));
             Assert.Null(ReferenceWriteGate.Refusal("read_page", Arguments("""{"course":"ICS3U-2025","section":1}"""), workspace));
         }
@@ -733,7 +733,9 @@ public class ReferenceRefusalTests : IDisposable
     {
         // deploy.ps1's own shape: no cross, a plain hyphen, the reason on the next line.
         Assert.Equal(Refusal, FailureExplainer.Explanation("\nICS3U " + ReferenceCourse.RefusalSentenceTemplate["{course} ".Length..] + "\n"));
-        Assert.Equal("Plantoir cannot tell whether ICS3U-2025 is kept for reference — its settings file could not be read. Nothing was deployed.",
-            FailureExplainer.Explanation("\nPlantoir cannot tell whether ICS3U-2025 is kept for reference -\r\n   its settings file could not be read. Nothing was deployed.\r\n"));
+        string unreadable = ReferenceCourse.Wording["cannotTellBecauseUnreadable"].Replace("{course}", "ICS3U-2025");
+        Assert.Equal(unreadable, FailureExplainer.Explanation("\n" + unreadable + "\r\n"));
+        Assert.Equal("Plantoir cannot tell whether ICS3U-2025 is kept for reference — its settings say something other than true or false. Nothing was deployed.",
+            FailureExplainer.Explanation("\nPlantoir cannot tell whether ICS3U-2025 is kept for reference -\r\n   its settings say something other than true or false. Nothing was deployed.\r\n"));
     }
 }

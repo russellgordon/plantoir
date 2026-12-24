@@ -175,13 +175,12 @@ nonisolated enum StartOfYearWording {
              + "you deploy."
     }
 
-    /// Every builder here that names a backup's file names it as
-    /// `BackupItem.nameAsShown` gives it (785b-5a-2).
     /// Under the result (Round 33 number 3, 2026-12-17): Edit > Undo takes
-    /// Get Ready back, then the backup. The sheet has no Undo button.
+    /// Get Ready back, then the backup, named by when it was made (ruling
+    /// 211.23). The sheet has no Undo button.
     static func takeThisBack(backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
-        return "To take this back, choose Edit > Undo. After that, the backup “\(backup)” is the way back."
+        return "To take this back, choose Edit > Undo. After that, "
+             + "\(SharedMediaWording.theBackup(fileName)) is the way back."
     }
 
     static let changedSinceShown: String =
@@ -215,9 +214,9 @@ nonisolated enum StartOfYearWording {
     /// The offer under it. Names `restoreCourseButton` and `goButton` as
     /// they are titled (`StartOfYearRestoreOfferTests` holds them together).
     static func restoreOffer(course: String, backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
+        let madeWhen: String = SharedMediaWording.shownInBackups(fileName).when
         return "Restore Course puts \(course) back as it was before you pressed Hide These Pages, "
-             + "from the backup “\(backup)”. The course as it is now moves to Archived, at the bottom of "
+             + "from the backup of \(course) made \(madeWhen). The course as it is now moves to Archived, at the bottom of "
              + "the sidebar, so nothing is lost."
     }
 

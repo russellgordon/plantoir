@@ -37,6 +37,8 @@ public class RemovalQuestionsContractTests
     {
         var words = SharedRules["scheduledDeployCancellation"]!["removingOne"]!["words"]!;
         Assert.Equal(words["menuItem"]!.ToString(), ScheduledDeployRemovalWording.MenuItem);
+        // Its question's words are gone from the contract (ruling 211.F15).
+        Assert.Single(words.AsObject());
     }
 
     /// <summary>Round 37 number 9 (#949 S6b): Remove Scheduled Deploy asks nothing first; it is one Undo step.</summary>

@@ -15,7 +15,7 @@ public static class CourseCodeValidator
 
     /// <summary>The wizard's sentence for a course folder already there (the mac's <c>CourseCodeRule.alreadyTaken</c>).</summary>
     public static string AlreadyExists(string code) =>
-        $"A course named {code} already exists. If that's last year's, keep a copy of it for reference and then remove it.";
+        $"A course with the code {code} already exists. If that’s last year’s, keep a copy of it for reference and then remove it.";
 
     public static string? Problem(string typed, IEnumerable<string> existing, string? currentCode = null) =>
         Validate(typed, existing, currentCode).Problem;

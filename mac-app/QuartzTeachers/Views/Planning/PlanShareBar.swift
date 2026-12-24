@@ -301,9 +301,7 @@ struct PlanShareBar: View {
                 .foregroundStyle(.secondary)
             }
             if !marker.isProtected && marker.answerKeysLeftOut > 0 {
-                Text(PlanSharingWording.answerKeysLeftOut.replacingOccurrences(
-                    of: "{n}", with: String(marker.answerKeysLeftOut)
-                ))
+                Text(PlanSharingWording.answerKeysLeftOutLine(count: marker.answerKeysLeftOut))
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }

@@ -59,9 +59,9 @@ public static class OutsideAssistantPresence
 /// </summary>
 public static class OutsideDoorWording
 {
-    public const string ClaudeDidNotOpenTitle = "Claude didn’t open";
-    public const string CodexDidNotOpenTitle = "Codex didn’t open";
-    public const string CopilotDidNotOpenTitle = "GitHub Copilot didn’t open";
+    public const string ClaudeDidNotOpenTitle = "Claude didn’t open.";
+    public const string CodexDidNotOpenTitle = "Codex didn’t open.";
+    public const string CopilotDidNotOpenTitle = "GitHub Copilot didn’t open.";
 
     /// <summary><c>agents[copilot].stoppedAtOnce.sentence</c>.</summary>
     public const string CopilotStoppedAtOnce =

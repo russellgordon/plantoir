@@ -1222,8 +1222,8 @@ if (Test-Path -LiteralPath $referenceCfg -PathType Leaf) {
     $referenceText = Get-Content -LiteralPath $referenceCfg -Raw -ErrorAction Stop
   } catch {
     Write-Host ""
-    Write-Host ("Plantoir cannot tell whether {0} is kept for reference -" -f $COURSE_CODE)
-    Write-Host "   its settings file could not be read. Nothing was deployed."
+    # [char]0x2019 is the curly apostrophe: a literal one arrives garbled (#490).
+    Write-Host ("Plantoir could not read {0}{1}s settings, so it could not tell whether the course is kept for reference. Nothing was deployed. Open Course Settings and check them." -f $COURSE_CODE, [char]0x2019)
     exit 1
   }
   # .NET regex: `\s` matches a newline, so no flattening is needed here — and

@@ -217,6 +217,10 @@ class BlockTests(unittest.TestCase):
         self.assertEqual(len(outcome["capped"]), 125 - (most - 3 - 1))
         notes = isolation_headers.note_lines(self.site.root, outcome)
         self.assertEqual(notes, ["plantoir: note: " + words()["notLiveCapped"].replace("{count}", str(len(outcome["capped"])))])
+        # One page is said as one (ruling 211.F6).
+        one = dict(outcome, capped=outcome["capped"][:1])
+        self.assertEqual(isolation_headers.note_lines(self.site.root, one),
+                         ["plantoir: note: " + words()["notLiveCappedOne"]])
         # Netlify has no such limit.
         outcome = isolation_headers.write_isolation_headers(self.site.root, "netlify")
         self.assertEqual(len(outcome["live"]), 125)

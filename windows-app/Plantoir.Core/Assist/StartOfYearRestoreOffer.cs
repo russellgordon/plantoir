@@ -64,7 +64,7 @@ public sealed class StartOfYearRestoreOffer
     public IReadOnlyList<string> Sentences =>
     [
         StartOfYearWording.Fill(StartOfYearWording.StoppedPartWay, ("section", Stop.Section.ToString()), ("course", Stop.CourseCode)),
-        StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Stop.CourseCode), ("backup", Path.GetFileName(Stop.Backup.FilePath))),
+        StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Stop.CourseCode), ("when", Path.GetFileName(Stop.Backup.FilePath))),
     ];
 
     /// <summary>The sentence said while Restore Course is held back: the rename's, or the restore's own busy sentence while a deploy holds it.</summary>

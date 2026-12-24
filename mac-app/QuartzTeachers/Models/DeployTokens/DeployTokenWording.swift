@@ -61,8 +61,8 @@ nonisolated enum DeployTokenWording {
         "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first."
     nonisolated static let problemNotAnswered: String =
         "Plantoir could not check that token just now, so nothing was changed. Try again."
-    nonisolated static let unreachableTitle: String = "That token cannot reach {count} of your class websites"
-    nonisolated static let unreachableTitleOne: String = "That token cannot reach one of your class websites"
+    nonisolated static let unreachableTitle: String = "That token cannot reach {count} of your class websites."
+    nonisolated static let unreachableTitleOne: String = "That token cannot reach one of your class websites."
     nonisolated static let unreachableMessage: String = "A deploy with it would make a new website at a new address."
     /// The question's button that backs out (#987): "Keep My Old Token", or
     /// "Don't Save It" when there was none, until then. The teacher started
@@ -90,8 +90,8 @@ nonisolated enum DeployTokenWording {
     nonisolated static let linksValue: String = "Would stop working"
     nonisolated static let causeLabel: String = "Likely cause"
     nonisolated static let unreachableCause: String = "The token belongs to another {service} account"
-    nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check {count} of your class websites"
-    nonisolated static let sitesNotCheckedTitleOne: String = "Plantoir could not check one of your class websites"
+    nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check {count} of your class websites."
+    nonisolated static let sitesNotCheckedTitleOne: String = "Plantoir could not check one of your class websites."
     nonisolated static let sitesNotCheckedMessage: String =
         "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address."
     nonisolated static let sitesNotCheckedCause: String = "{service} is slow, or not answering properly just now"
