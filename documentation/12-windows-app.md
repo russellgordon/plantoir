@@ -1553,8 +1553,9 @@ GitHub Copilot (#783)", and the data in `app-rules.json` →
   length and time of writing, and a menu asks `OutsideAssistantPresence`, never
   the launcher. A press starts the last search's answer while that program is
   unchanged, and looks again off the interface thread (`OpenAsync`,
-  `FitsAsync`). Windows is kept off the network while it checks
-  (`VerifyFlags`), so a PC without the certificate's root does not offer it.
+  `FitsAsync`). Windows may fetch a root certificate the PC lacks
+  while it checks (`VerifyFlags`): kept from it, that PC would not be offered
+  GitHub's own Copilot.
 - **Where it looks**: PATH, then winget's own Links folder (a Plantoir already
   running does not see the PATH winget changed), `%APPDATA%\npm`, `~\.local\bin`.
 - **Stopped as soon as it started** (`stoppedAtOnce`): a `copilot.exe`'s window

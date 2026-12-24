@@ -134,11 +134,12 @@ public static class CopilotIdentity
     // ---- Windows' own check of a signature ----------------------------------
 
     /// <summary>What Get-AuthenticodeSignature calls Valid: signed, unchanged since, by a maker this PC trusts. No window.
-    /// <see cref="VerifyFlags"/> keep Windows off the network: no question about
-    /// a certificate taken back, and nothing fetched that this PC does not
-    /// already hold, since Plantoir contacts no outside service to look for an
-    /// assistant. A PC that holds no root for GitHub's certificate therefore
-    /// reads it as not valid until Windows has the root.</summary>
+    /// No question about a certificate taken back. Windows may still fetch a root
+    /// or intermediate certificate this PC lacks, as it does for any program;
+    /// Plantoir itself contacts nobody. WTD_CACHE_ONLY_URL_RETRIEVAL (0x1000) is
+    /// left out on purpose: with it, a PC that has never held the root of
+    /// Microsoft's signing service would read GitHub's own Copilot as not valid
+    /// and not offer it.</summary>
     private static bool SignatureIsValid(string path)
     {
         IntPtr name = Marshal.StringToCoTaskMemUni(path);
@@ -173,8 +174,8 @@ public static class CopilotIdentity
     private static readonly Guid GenericVerify = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
     private const uint NoInterface = 2, NoRevocation = 0, ChoiceIsAFile = 1, StateVerify = 1, StateClose = 2;
 
-    /// <summary>WTD_REVOCATION_CHECK_NONE and WTD_CACHE_ONLY_URL_RETRIEVAL.</summary>
-    internal const uint VerifyFlags = 0x10 | 0x1000;
+    /// <summary>WTD_REVOCATION_CHECK_NONE alone (see <see cref="SignatureIsValid"/>).</summary>
+    internal const uint VerifyFlags = 0x10;
 
     /// <summary>WINTRUST_FILE_INFO.</summary>
     [StructLayout(LayoutKind.Sequential)]

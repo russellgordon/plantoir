@@ -51,8 +51,6 @@ and the same test gains, on the text of `MainWindow.Menus.cs`:
 ## Measured
 2026-12-23, Windows VM A (Windows 11, 26300, ARM64), Copilot 1.0.129 from winget: `copilot.exe` is `Valid`, `CN="GitHub, Inc.", O="GitHub, Inc.", L=San Francisco, S=California, C=US`, issued by Microsoft ID Verified CS EOC CA 03, a short-lived signing service: match the organisation and `Valid`, never the issuer or a thumbprint. winget's program is reached through `%LOCALAPPDATA%\Microsoft\WinGet\Links\copilot.exe`.
 
-Not measured: the signature read as it now is, with Windows kept off the network (`CopilotIdentity.VerifyFlags`). On a PC that has never held the root of Microsoft's signing service, GitHub's own Copilot may read as not valid and not be offered.
-
 ## Pieces left
 - 3f-3, the set-up engine; 3f-4, its pane and menu item (#903).
 
@@ -66,7 +64,7 @@ App build first (`Plantoir.csproj`, x64), then:
 - Unit: `CopilotLauncherTests`, `CodexLauncherTests`, `OutsideDoorTests`, `OutsideDoorRefusalTests`, `OutsideGreetingContractTests`, `OutsideGreetingOpenTests`, `UnitPlansGreetingTests`, `FixWithAssistantContractTests`, `PlanAUnitTests`, `PlanningTabTests`, `CoursePageTabsTests`, `SectionProblemsSourceTests`, `ReviseWithPresenceTests`, `SubjectMenusContractTests`, `SubjectMenuLayoutContractTests`, `SubjectMenuLayoutTests`, `DoorCourseHoldTests`, `UndoNothingStartsWhileUndoingTests`, `NamedGapLedgerTests`, `ContractTests`, `RealStateTripwireTests`, `UndoWriterScanTests`, `PlanInTheBrowserPressTests`, `DialogTitleScanTests`.
 - Window: `FixWithButtonsUiTests`, `PlanningTabUiTests` (`PlanAUnitAndReviseWithHandOverTheContractsWords`, `WithNoAssistantThePageIsItsSettingsAlone`), `MenuBarUiTests`.
 - Must-fail: `vm-tools/guest/884-win-mustfail.json`.
-- Worth a look: `ASignatureCountsOnlyWhenItIsValidAndItsMakersOwn` is the first use of `WinVerifyTrust` here. With winget's Copilot in the VM, `CopilotLauncher.FindCopilot()` should give the Links path, with Windows kept off the network too; no test asks, since no VM has it.
+- Worth a look: `ASignatureCountsOnlyWhenItIsValidAndItsMakersOwn` is the first use of `WinVerifyTrust` here. With winget's Copilot in the VM, `CopilotLauncher.FindCopilot()` should give the Links path; no test asks, since no VM has it.
 
 ## Set aside
 - npm's shim: a Copilot that stops at once leaves its own message in the window and Plantoir adds no sentence.

@@ -136,11 +136,12 @@ public sealed class CopilotLauncherTests : IDisposable
     }
 
     /// <summary>
-    /// Looking for Copilot sends Windows nowhere: no question about a
-    /// certificate taken back (0x10), nothing fetched (0x1000).
+    /// Windows may fetch a root certificate this PC lacks (no 0x1000), or
+    /// GitHub's own Copilot would not be offered there; only the question
+    /// about a certificate taken back is left out (0x10).
     /// </summary>
     [Fact]
-    public void TheSignatureIsReadWithoutTheNetwork() => Assert.Equal(0x1010u, CopilotIdentity.VerifyFlags);
+    public void APcWithoutTheRootIsStillOfferedGitHubsCopilot() => Assert.Equal(0x10u, CopilotIdentity.VerifyFlags);
 
     /// <summary>
     /// No page looks for Copilot on the interface thread: each asks through
