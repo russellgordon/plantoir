@@ -9,12 +9,14 @@
 - `NewCourseWizardView.swift`: three one-line changes, the sentences beside Create Course (about 1067 to 1076).
 - Apple, read live 2026-12-24. Color: "Avoid relying solely on color to… communicate essential information" (the words say it; an outcome keeps its circle). Writing: an error message "as close to the problem as possible". Alerts: "Use a caution symbol sparingly."
 
-## Windows (written, not built)
+## Windows: not on this branch
 
-- Four places have `RefusedEntry.Mark`, the mark a refused box wears, in place of a plain red cross: `TaskProgressView` "Some destinations failed" and "Something went wrong" (twice), `PlanShareDialog.MakeEnded`.
-- "Cancelled" (`TaskProgressView`, twice) is left as it is: its cross is orange, and stopping a task is not a problem. 221.16 is about the red sign.
-- A clerk builds the app and runs: `RefusedEntryTests`, `QuestionDialogScanTests`, `StopQuestionsContractTests`, `ClosedForADeployTests`, `PlanShareDialogStepTests`, `PlanShareWindowContractTests`, `ContractTests`; window classes `RefusedEntryUiTests`, `PlanShareUiTests`, `StopByKeyboardUiTests`. One look at "Something went wrong" in light and dark: the mark is 14 across, beside the words.
-- Must-fail rows: `vm-tools/guest/221-e-mustfail.json`, 1 to 8 Mac, 9 and 10 Windows.
+The Windows half is on `issue/219-one-red-mark-windows` (written, not built; its notes and must-fail rows, `vm-tools/guest/221-e-win-mustfail.json`, go with it). It waits for the owner's answer to page eight, question 8. The contract's sentence about rows and status lines names the Mac only. That branch still owes:
+
+- The recorded answer cited in its comments, tests and commit, and the contract's sentence widened to Windows if the answer is the same mark.
+- The deploy's list of destinations: `TaskProgressView.xaml.cs` 487 still draws a failed one as "✗ Cloudflare Pages" (review, W2). What it becomes is the owner's.
+- A change of theme: the mark in `TaskProgressView` is made once, in the constructor, so after light goes to dark it keeps the old theme's colours. Make it inside `OutcomeWentWrong` (W3).
+- `EverySignInADialogIsCounted` does not count `RefusedEntry.Mark(`; with it, `PlanShareDialog` becomes 3 (W4).
 
 ## Seen, 2026-12-24, macOS 26, main Mac
 

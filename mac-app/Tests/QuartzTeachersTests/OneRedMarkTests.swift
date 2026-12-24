@@ -110,7 +110,8 @@ final class OneRedMarkTests: XCTestCase {
         let refusedEntry: [String: Any] = try XCTUnwrap(savingSettings["refusedEntry"] as? [String: Any])
         let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
         XCTAssertTrue(notMarked.contains("in the same red, with NO sign before it (ruling 221.2)"), notMarked)
-        XCTAssertTrue(notMarked.contains("a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
+        XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
+        XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one anywhere"), notMarked)
     }
 
     /// The builder that could not start, a share not put back, and plans that

@@ -25674,10 +25674,9 @@ repetitive animations".
 - **State in words, and in more than colour.** The multi-destination deploy
   checklist names each destination's state ("Waiting", "Deploying",
   "Done", "Failed", `DeployDestinationChecklist.stateName`) and reads as
-  one element per destination. Copy a Page's problem line is #994's
-  `StatusColour.blocking.sentence`, the stop symbol inside the sentence,
-  VoiceOver hearing the words alone; the branch's own symbol for it was
-  dropped at the merge. Plan Share's three status lines that say a share
+  one element per destination. Copy a Page's problem line is
+  `RefusedEntry.sentence`: red, with no symbol (ruling 221.2), so the words
+  themselves say what is wrong, and VoiceOver hears the same words. Plan Share's three status lines that say a share
   may not be what the teacher expects (the last share did not finish, Stop
   Sharing not confirmed, the new password not in use yet) are
   `StatusColour.warning.sentence`: the caution's orange and triangle. They

@@ -8,8 +8,11 @@ import SwiftUI
 /// Russell's ruling, 2026-11-18: **red for a problem that stops the teacher
 /// going ahead** (a name already taken, a form that will not submit, an act
 /// that failed), **orange for a caution they can go past** (dates before
-/// today). Each carries a symbol as well, so colour is never the only sign
-/// (HIG, Color: "Avoid relying solely on color to differentiate between
+/// today). A caution always carries its symbol; a problem that stops carries
+/// the red mark beside a row of a list and on a status line, and no symbol in
+/// a sheet still being filled in (`RefusedEntry.sentence`, ruling 221.2).
+/// There the words themselves say what is wrong, so colour is never the only
+/// sign (HIG, Color: "Avoid relying solely on color to differentiate between
 /// objects, indicate interactivity, or communicate essential information").
 ///
 /// The values live in the asset catalog (`StatusColours.xcassets`,
