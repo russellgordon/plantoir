@@ -129,6 +129,24 @@ public static partial class AssistWording
     public static string NoClassOnThatDayForAMeeting(string weekday, string date, string code, int number) =>
         NoClassOnThatDay(weekday, date, code, number, ClassNoun.Meeting);
 
+    /// <summary>The section check's third group (mac #96): what it found.</summary>
+    public static string LinkedOnlyFromHiddenClasses(int count, ClassNoun noun = ClassNoun.Class) =>
+        $"{count} visible {(count == 1 ? "page is" : "pages are")} linked only from {Many(noun)} students cannot see yet, " +
+        $"and from no {One(noun)} they can. Students can still open these through the site's explorer:";
+    public static string LinkedOnlyFromHiddenClassesForAMeeting(int count) => LinkedOnlyFromHiddenClasses(count, ClassNoun.Meeting);
+
+    /// <summary>And what to do about it.</summary>
+    public static string LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun noun = ClassNoun.Class) =>
+        $"Put each one into draft until the {One(noun)} that uses it is published, or link it from a {One(noun)} students can already see.";
+    public static string LinkedOnlyFromHiddenClassesWhatToDoForAMeeting() => LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun.Meeting);
+
+    /// <summary>
+    /// A publish or a hide that named nothing, as a club's teacher reads it:
+    /// the mac's <c>AssistToolRefusal.nothingNamed</c>, word for word. The mac
+    /// says it inline, so it is in no contract. It has no class word.
+    /// </summary>
+    public const string NothingNamedForAMeeting = "No pages and no dates were given, so there is nothing to change.";
+
     public static string NoClassDateLeftForTheCopy(ClassNoun noun = ClassNoun.Class) =>
         $"There is no {One(noun)} date left for another {One(noun)}.";
     public static string NoClassDateLeftForTheCopyForAMeeting() => NoClassDateLeftForTheCopy(ClassNoun.Meeting);

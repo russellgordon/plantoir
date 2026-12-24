@@ -236,9 +236,9 @@ final class LinksChecklistFollowingTests: XCTestCase {
                     let wanted: String
                     switch part["wording"] {
                     case "comesWithAClass":
-                        wanted = LinksChecklistWording.comesWithAClass(name: name)
+                        wanted = LinksChecklistWording.comesWithAClass(name: name, noun: .class)
                     case "firstUsedIn":
-                        wanted = LinksChecklistWording.firstUsedIn(name: name)
+                        wanted = LinksChecklistWording.firstUsedIn(name: name, noun: .class)
                     case "linkedFromRow":
                         wanted = LinksChecklistWording.linkedFromRow(name: name)
                     case "datedLike":
@@ -482,7 +482,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
                     let wanted: String
                     switch part["wording"] {
                     case "firstUsedIn":
-                        wanted = LinksChecklistWording.firstUsedIn(name: name)
+                        wanted = LinksChecklistWording.firstUsedIn(name: name, noun: .class)
                     case "linkedFromRow":
                         wanted = LinksChecklistWording.linkedFromRow(name: name)
                     default:
@@ -602,7 +602,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
             [("{N pages}", "1 page"), ("{N}", "1"), ("{N}", "0"), ("{N}", "0"), ("{N classes}", "0 classes"),
              ("{N}", "0"), ("{N}", "0"), ("{N}", "1"), ("{N}", "1"), ("{places}", "Concepts/Glossary")]
         )
-        XCTAssertEqual(LinksChecklistPublisher.publishedLine(run.outcome), published)
+        XCTAssertEqual(LinksChecklistPublisher.publishedLine(run.outcome, noun: .class), published)
         XCTAssertTrue(run.trail.contains(published), run.trail)
         let setAside: String = LinksChecklistFollowingTests.fill(
             try LinksChecklistFollowingTests.template(.linksChecklistSetAside),
@@ -618,7 +618,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
              ("{N}", "1"), ("{N}", "1"), ("{N}", "1"), ("{N}", "0"),
              ("{places}", "Concepts/Worksheet, section1/All Classes/Unit 3, Day 1")]
         )
-        XCTAssertEqual(LinksChecklistPublisher.publishedLine(brought.outcome), broughtLine)
+        XCTAssertEqual(LinksChecklistPublisher.publishedLine(brought.outcome, noun: .class), broughtLine)
         XCTAssertTrue(brought.trail.contains(broughtLine), brought.trail)
         XCTAssertEqual(LinksChecklistPublisher.setAsideLine(how: .notNow, count: 3, withTheirPage: 0),
                        LinksChecklistFollowingTests.fill(

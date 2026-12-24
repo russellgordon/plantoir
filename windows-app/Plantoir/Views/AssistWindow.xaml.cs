@@ -149,7 +149,7 @@ public sealed partial class AssistWindow : Window
             await main.AskAboutClassesDatedLaterFor(_folder, _course.Code, _section) is { } answer)
             return answer;
         ActivityTrail.Note(ActivityTrail.Event.LaterClassesHeldADeployBack,
-            ClassesDatedLater.HeldBackLine(flagged.Count), _course.Code, _section);
+            ClassesDatedLater.HeldBackLine(flagged.Count, course.Configuration.ClassNoun), _course.Code, _section);
         return new LaterClassesAtADeploy(LaterClassesAnswer.NoWindow, flagged.Select(page => page.Title).ToList());
     }
 

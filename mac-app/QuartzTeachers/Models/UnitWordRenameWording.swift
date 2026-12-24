@@ -76,9 +76,9 @@ nonisolated enum UnitWordRenameWording {
 
     /// The caption in the course's own SHAPE: a numbered course (#267) has
     /// no page called “Week 1, Day 1”, so it hears its own.
-    static func rowCaption(naming: ClassPageNaming) -> String {
+    static func rowCaption(naming: ClassPageNaming, noun: ClassNoun) -> String {
         if naming.isNumbered {
-            return "Class pages are named “\(naming.word) 1”, “\(naming.word) 2” and so on."
+            return "\(noun.singularCapitalized) pages are named “\(naming.word) 1”, “\(naming.word) 2” and so on."
         }
         return rowCaption(word: naming.word)
     }

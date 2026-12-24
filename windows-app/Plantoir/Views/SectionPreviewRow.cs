@@ -296,13 +296,15 @@ internal static class SectionPreviewThumbnail
             Child = search, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), Padding = new Thickness(5, 0, 5, 1),
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(51, 0, 0, 0)),
         });
-        foreach (string name in CourseSettingsWording.SectionPreviewSidebar) sidebar.Children.Add(Words(name, body, 10, text));
+        foreach (string name in look.Noun == ClassNoun.Meeting ? CourseSettingsWording.SectionPreviewSidebarForAMeeting : CourseSettingsWording.SectionPreviewSidebar)
+            sidebar.Children.Add(Words(name, body, 10, text));
 
         var page = new StackPanel { Width = PageWidth, Spacing = 7 };
         TextBlock title = Words(look.PageTitle, header, 17, text, bold: true);
         title.TextWrapping = TextWrapping.Wrap;
         page.Children.Add(title);
-        page.Children.Add(Line(CourseSettingsWording.SectionPreviewWelcome, CourseSettingsWording.SectionPreviewWelcomeLink));
+        page.Children.Add(Line(ClassPageSchemes.Say(look.Noun, CourseSettingsWording.SectionPreviewWelcome, CourseSettingsWording.SectionPreviewWelcomeForAMeeting),
+                               ClassPageSchemes.Say(look.Noun, CourseSettingsWording.SectionPreviewWelcomeLink, CourseSettingsWording.SectionPreviewWelcomeLinkForAMeeting)));
         page.Children.Add(Line(CourseSettingsWording.SectionPreviewStart(look.UnitWord), CourseSettingsWording.SectionPreviewStartLink(look.UnitWord)));
 
         // On a canvas, so that what is past the edge is drawn and then cut there.

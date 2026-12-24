@@ -196,6 +196,9 @@ public class ContractTests
         Pair("reDatedOnlyPagesTheyUse", AssistWording.ReDatedOnlyPagesTheyUse(3), AssistWording.ReDatedOnlyPagesTheyUseForAMeeting(3));
         Pair("reDatingOntoTheDatesOnFile", AssistWording.ReDatingOntoTheDatesOnFile("{course}", "{section}"),
              AssistWording.ReDatingOntoTheDatesOnFileForAMeeting("{course}", "{section}"));
+        Pair("linkedOnlyFromHiddenClasses", AssistWording.LinkedOnlyFromHiddenClasses(2), AssistWording.LinkedOnlyFromHiddenClassesForAMeeting(2));
+        Pair("linkedOnlyFromHiddenClassesWhatToDo", AssistWording.LinkedOnlyFromHiddenClassesWhatToDo(),
+             AssistWording.LinkedOnlyFromHiddenClassesWhatToDoForAMeeting());
         Pair("sharingTheLastDay", AssistWording.SharingTheLastDay, AssistWording.SharingTheLastDayForAMeeting);
         Pair("spareDatesAfterThese", AssistWording.SpareDatesAfterThese(3, "timetable.xlsx, block H"),
              AssistWording.SpareDatesAfterTheseForAMeeting(3, "timetable.xlsx, block H"));

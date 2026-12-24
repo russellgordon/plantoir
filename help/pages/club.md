@@ -57,7 +57,7 @@ Everything else works as it does for a course. You write the pages in Obsidian, 
 The words in the {{control:newCourseSheetMeetingsPart}} part can be changed while the sheet is open. Once the club is made, they are fixed.
 
 {{mac}}
-- In the club's settings, they are shown in a part named {{control:courseSettingsClassPagesPart}}, which is locked.
+- In the club's settings, they are shown in a part named {{control:courseSettingsMeetingPagesPart}}, which is locked. If you chose to call a meeting a class, the part is named {{control:courseSettingsClassPagesPart}}.
 - The {{control:unitWordRename}} button beside the club's word is greyed, and this sentence is under it:
   {{say:shared-rules#specialNames.renameUnitWord.renameLockedNumbered}}
 {{/mac}}

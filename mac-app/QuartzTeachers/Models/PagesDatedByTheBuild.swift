@@ -29,6 +29,10 @@ struct PagesDatedByTheBuild: Equatable {
     /// true total here. `nil` for a whole line, which names every page.
     let count: Int?
 
+    /// The course's own word for a class, which the build's line carries
+    /// only for a club (`pagesDatedByTheBuild.marker`, #1031).
+    let classNoun: ClassNoun
+
     // MARK: - Computed properties
 
     /// How many pages the build dated: the line's `count` when it carries one,
@@ -64,18 +68,19 @@ struct PagesDatedByTheBuild: Equatable {
             }
         }
         let noun: String = total == 1 ? "page" : "pages"
-        return "the build gave \(total) \(noun) the date of their class: \(names)"
+        return "the build gave \(total) \(noun) the date of their \(classNoun.singular): \(names)"
     }
 
     // MARK: - Initializer
 
     /// `count` is left out for a whole line, which is every line the build
     /// printed before #666 and every line short enough to need no shortening.
-    nonisolated init(course: String, section: Int, pages: [String], count: Int? = nil) {
+    nonisolated init(course: String, section: Int, pages: [String], count: Int? = nil, classNoun: ClassNoun = .class) {
         self.course = course
         self.section = section
         self.pages = pages
         self.count = count
+        self.classNoun = classNoun
     }
 
     // MARK: - Functions
@@ -118,7 +123,10 @@ struct PagesDatedByTheBuild: Equatable {
             if pages.isEmpty && (count ?? 0) == 0 {
                 continue
             }
-            found.append(PagesDatedByTheBuild(course: course, section: section, pages: pages, count: count))
+            found.append(PagesDatedByTheBuild(
+                course: course, section: section, pages: pages, count: count,
+                classNoun: ClassNoun.reading(object["noun"] as? String)
+            ))
         }
         return found
     }

@@ -352,15 +352,11 @@ enum SectionReDatePlanner {
         }
 
         // The undo line names what MOVED (#343), not every class in the section.
-        let whatHappened: String
-        if classesReDated == 0 {
-            whatHappened = "re-dated what the classes use"
-        } else {
-            whatHappened = "re-dated \(classesReDated) "
-                         + "\(classesReDated == 1 ? "class" : "classes") and what they use"
-        }
         let change: AssistChange = AssistChange(
-            whatHappened: whatHappened,
+            whatHappened: AssistWording.undoneReDated(classes: classesReDated, noun: .class),
+            whatHappenedForTheTeacher: AssistWording.undoneReDated(
+                classes: classesReDated, noun: course.configuration.classNoun
+            ),
             courseCode: course.code,
             sectionNumber: sectionNumber,
             rebuildsThePreview: true,

@@ -60,7 +60,7 @@ The parts come in this order.
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
 {{mac}}
-A club has one more part, {{control:courseSettingsClassPagesPart}}, after the first. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
+A club has one more part, {{control:courseSettingsMeetingPagesPart}}, after the first. It is named {{control:courseSettingsClassPagesPart}} if the club calls a meeting a class. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
 {{/mac}}
 
 {{windows}}

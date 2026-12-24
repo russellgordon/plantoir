@@ -2016,7 +2016,7 @@ struct NewCourseWizardView: View {
 
     func wizardPerSectionFolderProtection(for folder: String) -> ItemProtection {
         if perSectionFolders.count <= 1 {
-            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked)
+            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: isClubCourse ? classNoun : .class))
         }
         if gradedFolders.contains(folder) && effectiveCurriculumCoverageEnabled && gradedFolders.count <= 1 {
             return .blocked(reason: SpecialNames.lastGradedFolderBlockedWizard)

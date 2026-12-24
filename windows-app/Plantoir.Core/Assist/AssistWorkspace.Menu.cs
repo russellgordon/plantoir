@@ -253,6 +253,22 @@ public sealed partial class AssistWorkspace
         return new AssistRefusal(StoppedPartWay(what, error, section));
     }
 
+    /// <summary>The same for words that name classes: the model's the class form, the teacher's in the course's own noun (#1031).</summary>
+    internal AssistRefusal RefusalForAStepThatStopped(Exception error, PartWayWhat what, ClassNoun noun, int section)
+    {
+        if (error is not UndoStepLeftPartWayException) return new AssistRefusal(NothingWasChanged(error));
+        NoteAChangeWithNoUndoEntry();
+        return PartWayRefusal(what, error, noun, section);
+    }
+
+    /// <summary>The part-way sentence as a refusal, in both copies (#1031).</summary>
+    public AssistRefusal PartWayRefusal(PartWayWhat what, Exception error, ClassNoun noun, int section)
+    {
+        string forTheModel = StoppedPartWay(AssistWording.PartWay(what, ClassNoun.Class), error, section);
+        string forTheTeacher = StoppedPartWay(AssistWording.PartWay(what, noun), error, section);
+        return new AssistRefusal(forTheModel, forTheTeacher);
+    }
+
     /// <summary>
     /// The refusal of a change of several pages whose ONE step did not go in
     /// (#1068; the mac's <c>refusedWhenTheSaveStopped</c>): what was not done,
@@ -260,10 +276,19 @@ public sealed partial class AssistWorkspace
     /// sheet shows with Try Again. The model reads the class form, the teacher
     /// the course's own word. Anything else keeps <see cref="RefusalForAStepThatStopped"/>'s.
     /// </summary>
-    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section)
+    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section) =>
+        RefusalForASaveThatStopped(error, change, course) ?? RefusalForAStepThatStopped(error, what, section);
+
+    /// <summary>The same for words that name classes (#1031).</summary>
+    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, PartWayWhat what, Course course, int section) =>
+        RefusalForASaveThatStopped(error, change, course)
+        ?? RefusalForAStepThatStopped(error, what, course.Configuration.ClassNoun, section);
+
+    /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
+    private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
     {
         if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
-            return RefusalForAStepThatStopped(error, what, section);
+            return null;
         // Another change still being made says its own sentence, which has no class word.
         string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };

@@ -370,7 +370,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     func testCopyAPageSaysItsSentence() {
         let skip: CopySkip = CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true)
         XCTAssertEqual(
-            CopyPageSheet.plainSentence(for: skip),
+            CopyPageSheet.plainSentence(for: skip, noun: .class),
             RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true))
         )
     }
@@ -724,7 +724,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             CopySkip(name: "Unit 1, Day 2", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
             CopySkip(name: "Unit 1, Day 3", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: true),
         ]
-        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), [
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: true),
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 2", course: "ICS3U", listIsBusy: true),
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 3", course: "ICS3U", listIsBusy: true),
@@ -740,7 +740,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             CopySkip(name: "Unit 1, Day 2", reason: .aPageOfThatNameIsAlreadyHere),
             CopySkip(name: "Unit 1, Day 1", reason: .anotherChangeIsStillBeingMade, courseCode: "ICS3U", listIsBusy: false),
         ]
-        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: []), [
+        XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), [
             RefusedForAnotherChange.copyPage(page: "Unit 1, Day 1", course: "ICS3U", listIsBusy: false),
             RefusedForAnotherChange.waitAMoment,
             CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Unit 1, Day 2"),

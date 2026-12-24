@@ -39,8 +39,9 @@ enum SpecialNames {
     nonisolated static let classFolderBlocked: String =
         "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can."
 
-    nonisolated static let lastPerSectionFolderBlocked: String =
-        "Each section needs at least one folder for its class pages and lessons. Add another per-section folder first before removing this one."
+    nonisolated static func lastPerSectionFolderBlocked(noun: ClassNoun) -> String {
+        return "Each section needs at least one folder for its \(noun.singular) pages and lessons. Add another per-section folder first before removing this one."
+    }
 
     nonisolated static let sectionIndexFileBlocked: String =
         "Every section needs an index.md page for its home page. Without it, the section cannot be deployed."

@@ -372,6 +372,28 @@ public static partial class AssistWording
     public static string PublishStoppedPartWay(string what, string problem) =>
         $"Only part of {what} was changed before this stopped: {problem}";
 
+    /// <summary>
+    /// What a change of several class pages that stopped part way is called in
+    /// <see cref="PublishStoppedPartWay"/> (#1031): the contract's
+    /// <c>partWay…</c> keys and their <c>ForAMeeting</c> twins.
+    /// </summary>
+    public static string PartWay(PartWayWhat what, ClassNoun noun)
+    {
+        string one = ClassPageSchemes.Say(noun, "class", "meeting");
+        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
+        return what switch
+        {
+            PartWayWhat.TheClassDates => $"the {one} dates",
+            PartWayWhat.TheClasses => $"the {several}",
+            PartWayWhat.TheClassesAndTheCopy => $"the {several} and the copy",
+            PartWayWhat.TheCopyOfTheClass => $"the copy of the {one}",
+            PartWayWhat.TheSectionsClassDates => $"the section's {one} dates",
+            PartWayWhat.TheClassesYouMadeRoomAmong => $"the {several} you made room among",
+            PartWayWhat.TheClassesYouAskedFor => $"the {several} you asked for",
+            _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
+        };
+    }
+
     /// <summary>The pointer to Restore Section — said only in Plantoir's OWN assistant window, which has the button.</summary>
     public static string RestoreSectionPutsItBack(string section) =>
         $"A copy from before this conversation changed anything is saved — Restore Section {section} puts the section back.";
@@ -1113,4 +1135,16 @@ public static partial class AssistWording
     /// <summary>No main window of this working folder could show the section.</summary>
     public static string OpenInObsidianFoundNoWindow(string course, string section) =>
         $"Open {course} Section {section} in Plantoir, then ask again. No window is showing it, so nothing was opened in Obsidian.";
+}
+
+/// <summary>The words naming classes that a change stopped part way is told by (#1031).</summary>
+public enum PartWayWhat
+{
+    TheClassDates,
+    TheClasses,
+    TheClassesAndTheCopy,
+    TheCopyOfTheClass,
+    TheSectionsClassDates,
+    TheClassesYouMadeRoomAmong,
+    TheClassesYouAskedFor,
 }

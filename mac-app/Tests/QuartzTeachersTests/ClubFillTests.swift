@@ -141,7 +141,7 @@ final class ClubFillTests: XCTestCase {
             (rows["pageWordCaption"] as? String)?.replacingOccurrences(of: "{word}", with: "Week")
         )
         let settings: [String: Any] = try XCTUnwrap(block["settingsRows"] as? [String: Any])
-        XCTAssertEqual(WizardWording.settingsPageNamingLabel, settings["pageNaming"] as? String)
+        XCTAssertEqual(WizardWording.settingsPageNamingLabel(noun: .class), settings["pageNaming"] as? String)
         XCTAssertEqual(WizardWording.settingsFrontPageHeadingLabel, settings["frontPageHeading"] as? String)
         XCTAssertEqual(WizardWording.settingsNounLabel, settings["noun"] as? String)
         XCTAssertEqual(WizardWording.settingsLockedCaption, settings["lockedCaption"] as? String)

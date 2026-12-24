@@ -88,11 +88,16 @@ enum CourseSettingsWording {
 
     /// The sample words in every section's preview (#986), each line with the
     /// part of it drawn as a link; the second line is `sectionPreviewStart`.
-    nonisolated static let sectionPreviewWelcome: String =
-        "Welcome! This is where to find today’s class and everything we have done so far."
-    nonisolated static let sectionPreviewWelcomeLink: String = "today’s class"
+    nonisolated static func sectionPreviewWelcome(noun: ClassNoun) -> String {
+        return "Welcome! This is where to find today’s \(noun.singular) and everything we have done so far."
+    }
+    nonisolated static func sectionPreviewWelcomeLink(noun: ClassNoun) -> String {
+        return "today’s \(noun.singular)"
+    }
     nonisolated static let sectionPreviewSearch: String = "Search"
-    nonisolated static let sectionPreviewSidebar: [String] = ["All Classes", "Concepts", "Tasks"]
+    nonisolated static func sectionPreviewSidebar(noun: ClassNoun) -> [String] {
+        return ["All \(noun.pluralCapitalized)", "Concepts", "Tasks"]
+    }
 
     // MARK: - Functions
 

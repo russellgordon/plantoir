@@ -2630,7 +2630,8 @@
         },
         {
           "label": "Section {N}",
-          "value": "Its pages, settings, class dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"
+          "value": "Its pages, settings, class dates and record of what was published go back, and changes since then are undone, including work done in Obsidian",
+          "valueForAMeeting": "Its pages, settings, meeting dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"
         },
         {
           "label": "Other sections",
@@ -2667,6 +2668,7 @@
         "notMadeForThisSection": "This backup was not made for Section {N}. Restore Whole Course puts every section back together instead.",
         "foldersChanged": "Section {N} cannot be put back on its own, because a folder this backup's course had has been renamed or removed in {CODE} since. Restore Whole Course puts every section back together instead.",
         "namingChanged": "Section {N} cannot be put back on its own, because the class pages of {CODE} are named differently now than they were in this backup. Restore Whole Course puts every section back together instead.",
+        "namingChangedForAMeeting": "Section {N} cannot be put back on its own, because the meeting pages of {CODE} are named differently now than they were in this backup. Restore Whole Course puts every section back together instead.",
         "sectionNotInCourse": "{CODE} has no Section {N} now, so there is nowhere to put it back. Restore Whole Course puts every section back together instead.",
         "busy": "Section {N} of {CODE} is being changed right now. Wait for that to finish, then restore.",
         "leftAsItWas": "Section {N} was left as it was, because the restore could not finish: {REASON}",

@@ -2225,7 +2225,8 @@ public sealed partial class SidebarPane : UserControl
         {
             var question = FactsQuestionDialog.Make(
                 OneSectionRestoreWording.Question(item.CourseCode, section,
-                    item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription),
+                    item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription,
+                    Workspace.ClassNounOf(item.CourseCode)),
                 RestoreQuestionIdentifier);
             var answer = await ShowDialogSafelyAsync(question);
             RestoreChoice chosen = RestoreChoice.Nothing;
