@@ -74,9 +74,11 @@ internal sealed class SectionProblemsView : UserControl
     private readonly Action<SectionProblemRow> _repair;
     private readonly Button _fixWithClaude;
     private readonly Button _fixWithCodex;
+    private readonly Button _fixWithCopilot;
     // Each button's own frame, which carries its tooltip (#1017).
     private readonly Border _fixWithClaudeFrame;
     private readonly Border _fixWithCodexFrame;
+    private readonly Border _fixWithCopilotFrame;
     private readonly TextBlock _intro;
     private readonly Grid _header;
     private readonly ListView _list;
@@ -87,7 +89,7 @@ internal sealed class SectionProblemsView : UserControl
     private SortColumn _sortedBy = SortColumn.Kind;
     private bool _ascending = true;
 
-    /// <summary>Under the table: where #736's two buttons go.</summary>
+    /// <summary>Under the table: where Fix with…'s buttons go (#736).</summary>
     internal StackPanel Footer { get; }
 
     /// <summary>How long the last build of the rows took, and how many — for the measurement under <c>--state-dir</c>.</summary>
@@ -144,10 +146,13 @@ internal sealed class SectionProblemsView : UserControl
         Footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         _fixWithClaude = FixButton(FixWithAssistant.Assistant.Claude, "fixWithClaudeButton", fix);
         _fixWithCodex = FixButton(FixWithAssistant.Assistant.Codex, "fixWithCodexButton", fix);
+        _fixWithCopilot = FixButton(FixWithAssistant.Assistant.Copilot, "fixWithCopilotButton", fix);
         _fixWithClaudeFrame = FixButtonFrame(_fixWithClaude);
         _fixWithCodexFrame = FixButtonFrame(_fixWithCodex);
+        _fixWithCopilotFrame = FixButtonFrame(_fixWithCopilot);
         Footer.Children.Add(_fixWithClaudeFrame);
         Footer.Children.Add(_fixWithCodexFrame);
+        Footer.Children.Add(_fixWithCopilotFrame);
         TicksChanged += ShowTheFixButtons;
         // Static, so subscribed only while shown: a subscription left behind
         // would root this view for the life of the process.
@@ -355,8 +360,8 @@ internal sealed class SectionProblemsView : UserControl
     private void PresenceChanged() => DispatcherQueue?.TryEnqueue(ShowTheFixButtons);
 
     /// <summary>
-    /// Shown, hidden, enabled: <c>fixWith.buttonCases</c>. Since #990 both
-    /// buttons are drawn on every live course and one whose assistant is not
+    /// Shown, hidden, enabled: <c>fixWith.buttonCases</c>. Since #990 every
+    /// button is drawn on every live course and one whose assistant is not
     /// on this PC is DIMMED, as Revise With ▸ in the menu bar dims it. A
     /// button that cannot be pressed says why to assistive technology
     /// (<see cref="FixWithAssistant.HelpFor"/>: not set up, or nothing ticked),
@@ -367,13 +372,15 @@ internal sealed class SectionProblemsView : UserControl
         var handover = CurrentHandover();
         bool claudeInstalled = OutsideAssistantPresence.ClaudeIsInstalled;
         bool codexInstalled = OutsideAssistantPresence.CodexIsInstalled;
+        bool copilotInstalled = OutsideAssistantPresence.CopilotIsInstalled;
         var state = handover is null
             ? FixWithAssistant.ButtonState.None
-            : FixWithAssistant.Buttons(claudeInstalled, codexInstalled, ReferenceCourse.IsKeptForReference(_course), handover);
+            : FixWithAssistant.Buttons(claudeInstalled, codexInstalled, copilotInstalled, ReferenceCourse.IsKeptForReference(_course), handover);
         var buttons = new[]
         {
             (Button: _fixWithClaude, Frame: _fixWithClaudeFrame, Assistant: FixWithAssistant.Assistant.Claude, Shown: state.ClaudeShown, Installed: claudeInstalled),
             (Button: _fixWithCodex, Frame: _fixWithCodexFrame, Assistant: FixWithAssistant.Assistant.Codex, Shown: state.CodexShown, Installed: codexInstalled),
+            (Button: _fixWithCopilot, Frame: _fixWithCopilotFrame, Assistant: FixWithAssistant.Assistant.Copilot, Shown: state.CopilotShown, Installed: copilotInstalled),
         };
         foreach (var (button, frame, assistant, shown, installed) in buttons)
         {

@@ -187,12 +187,20 @@ public class WorkLeaseContractTests
     {
         var cases = ContractLoader.LoadJson("file-formats.json")["workLease"]!["bodyCases"]!.AsArray();
         Assert.True(cases.Count >= 7, $"only {cases.Count} body cases were read");
+        int assistants = 0;
         foreach (var c in cases)
         {
             var (name, start) = WorkLease.ReadBody(c!["body"]!.ToString());
             Assert.True(c["expect"]!["name"]?.ToString() == name, $"\"{c["name"]}\": name {name ?? "null"}");
             Assert.True(c["expect"]!["start"]?.ToString() == start, $"\"{c["name"]}\": start {start ?? "null"}");
+            // Only the cases that say something of line 5 name it.
+            if (c["expect"]!.AsObject().ContainsKey("assistant"))
+            {
+                Assert.True(c["expect"]!["assistant"]?.ToString() == WorkLease.ReadAssistant(c["body"]!.ToString()), $"\"{c["name"]}\": assistant");
+                assistants++;
+            }
         }
+        Assert.True(assistants >= 4, $"only {assistants} body cases say which assistant a lease names");
     }
 
     [Fact]

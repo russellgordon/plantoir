@@ -87,7 +87,7 @@ public static class WorkLease
     private static readonly object HoldersLock = new();
 
     /// <summary>One lease file of this process: the moment it was first taken, and who holds it now. Under <see cref="HoldersLock"/>.</summary>
-    private sealed class HeldFile(string firstMoment)
+    private sealed class HeldFile(string firstMoment, string? assistant)
     {
         public List<Held> Holders { get; } = new();
 
@@ -95,11 +95,16 @@ public static class WorkLease
         /// The file's text (<c>file-formats.json</c> → <c>workLease.lines</c>).
         /// While every holder names its section, the sixth line names them; a
         /// holder that names none holds the whole course, and then the file
-        /// ends after its fourth line.
+        /// ends after its fourth line. An assist lease's fifth line is the key
+        /// of the door that started its server (#884), and it is ALWAYS after
+        /// <see cref="FirstFourLines"/>: a key on line 4 is read as the start,
+        /// which no live process has, so the hold would read as gone and two
+        /// assistants could change one course at once.
         /// </summary>
         public string Body()
         {
             string body = FirstFourLines(firstMoment);
+            if (assistant is not null) return body + assistant + "\n";
             var entries = new List<string>();
             var named = new HashSet<int>();
             foreach (Held holder in Holders)
@@ -167,7 +172,12 @@ public static class WorkLease
     /// </summary>
     /// <param name="section">The section the work is on, named in the file for whoever asks what is happening to it (#1089); null for work on the whole course.</param>
     /// <param name="port">A preview's address inside the website builder, written beside its section.</param>
-    public static Held Take(string workspacePath, string courseCode, string kind, int? section = null, int? port = null)
+    /// <param name="assistant">
+    /// The key of the outside door this hold is for (<c>doorCourseHold.naming</c>).
+    /// Written on an assist lease only, and only when a door has it.
+    /// </param>
+    public static Held Take(string workspacePath, string courseCode, string kind, int? section = null, int? port = null,
+                            string? assistant = null)
     {
         // Resolved, as SidebarPane.ZipKey and the mac's WorkLeaseRegistry.Wanted (#189) are (873-9d3f): two
         // spellings of one folder share one count, so one holder never removes the file under the other.
@@ -179,7 +189,7 @@ public static class WorkLease
         {
             if (!HoldersOfEachFile.TryGetValue(path, out HeldFile? file))
             {
-                file = new HeldFile(moment);
+                file = new HeldFile(moment, kind == Assisting ? OutsideAssistantNaming.KeyOf(assistant) : null);
                 file.Holders.Add(held);
                 HoldersOfEachFile[path] = file;
                 try
@@ -360,8 +370,9 @@ public static class WorkLease
     /// (#1089): what a lease DECLINES is still the whole course here
     /// (<see cref="FirstInTheWay"/>), until #868.
     /// </param>
+    /// <param name="Assistant">The door an assist lease's fifth line names, or null (<see cref="ReadAssistant"/>).</param>
     public sealed record Other(string Course, string Kind, int Pid, string? Moment, bool Alive, bool HasName = true,
-                               IReadOnlyList<int>? Sections = null);
+                               IReadOnlyList<int>? Sections = null, string? Assistant = null);
 
     /// <summary>
     /// The first other program's lease that stands in the way of this
@@ -449,7 +460,8 @@ public static class WorkLease
             // This program's own launcher, which holds what this program is doing.
             if (alive && pid != Environment.ProcessId && HolderIsOwn(Environment.ProcessId, pid, table.Facts)) continue;
             found.Add(new Other(course, kind, pid, moment, alive, name is not null,
-                                kind is Building or Previewing or Publishing ? ReadSections(body) : null));
+                                kind is Building or Previewing or Publishing ? ReadSections(body) : null,
+                                kind == Assisting ? ReadAssistant(body) : null));
         }
         return found;
     }
@@ -510,6 +522,17 @@ public static class WorkLease
         string? Line(int index) =>
             lines.Length > index && lines[index].Trim() is { Length: > 0 } text ? text : null;
         return (Line(1), Line(3));
+    }
+
+    /// <summary>
+    /// The key an assist lease's fifth line names, or null when it has no
+    /// such line or no door has that key. By its index, so a key on another
+    /// line names nothing. PURE: <c>workLease.bodyCases</c> → <c>assistant</c>.
+    /// </summary>
+    public static string? ReadAssistant(string body)
+    {
+        string[] lines = body.Replace("\r", "").Split('\n');
+        return lines.Length > 4 ? OutsideAssistantNaming.KeyOf(lines[4]) : null;
     }
 
     /// <summary>

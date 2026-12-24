@@ -67,6 +67,7 @@ public sealed partial class CourseSettingsView
     private void ShowOrHideTheTabs()
     {
         bool shown = PlanningTab.IsShown(OutsideAssistantPresence.ClaudeIsInstalled, OutsideAssistantPresence.CodexIsInstalled,
+                                         OutsideAssistantPresence.CopilotIsInstalled,
                                          ReferenceCourse.IsKeptForReference(_course));
         CourseTabs.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         if (!shown && PlanningIsShowing) SettingsTabItem.IsSelected = true;

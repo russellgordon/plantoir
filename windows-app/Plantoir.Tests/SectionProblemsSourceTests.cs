@@ -166,6 +166,7 @@ public sealed class SectionProblemsSourceTests
         Assert.DoesNotContain("ToolTipService.SetToolTip(button", table);
         Assert.Contains("Footer.Children.Add(_fixWithClaudeFrame);", table);
         Assert.Contains("Footer.Children.Add(_fixWithCodexFrame);", table);
+        Assert.Contains("Footer.Children.Add(_fixWithCopilotFrame);", table);
         Assert.DoesNotContain("Footer.Children.Add(_fixWithClaude);", table);
     }
 

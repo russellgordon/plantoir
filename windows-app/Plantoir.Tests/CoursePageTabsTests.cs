@@ -266,25 +266,28 @@ public class CoursePageTabsTests
     [Fact]
     public void TheEmptyTabOffersADoorForEachAssistantInstalled()
     {
-        Assert.Contains("_empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)", Planning);
+        Assert.Contains("_empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex, _planWithCopilot }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)", Planning);
         Assert.Contains("_planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ?", Planning);
         Assert.Contains("_planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ?", Planning);
+        Assert.Contains("_planWithCopilot.Visibility = OutsideAssistantPresence.CopilotIsInstalled ?", Planning);
+        Assert.Contains("await CopilotLauncher.OpenAsync(_workingFolder, _course.Code, name, message)", Planning);
         Assert.Contains("        _planning?.ShowTheDoors();\n", Tabs);
         int refusal = Planning.IndexOf("OutsideDoorWording.RefusedWhileRevised(_workingFolder, _course.Code)", StringComparison.Ordinal);
         int door = Planning.IndexOf("ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)", StringComparison.Ordinal);
         Assert.True(refusal > 0 && door > refusal);
         Assert.Contains("CodexLauncher.Open(_workingFolder, _course.Code, name, message)", Planning);
         Assert.Contains("string message = PlanAUnit.OpeningMessage(_course.Code, name);", Planning);
-        Assert.Contains("if (opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);", Planning);
+        Assert.Contains("if (opening.Opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);", Planning);
     }
 
-    /// <summary>Both Revise doors are told of the course's unit plans (#790, <c>greetingUnitPlans.where</c>); what they then say is <c>UnitPlansGreetingTests</c>'.</summary>
+    /// <summary>Every Revise door is told of the course's unit plans (#790, <c>greetingUnitPlans.where</c>); what they then say is <c>UnitPlansGreetingTests</c>'.</summary>
     [Fact]
     public void TheReviseDoorsAreToldOfTheUnitPlans()
     {
         string sidebar = Source("SidebarPane.xaml.cs");
         Assert.Contains("ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
         Assert.Contains("CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
+        Assert.Contains("CopilotLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", Source("SidebarPane.Copilot.cs"));
         Assert.Contains("UnitPlans.ToMention(course.DirectoryPath, ReferenceCourse.IsKeptForReference(course),", sidebar);
     }
 

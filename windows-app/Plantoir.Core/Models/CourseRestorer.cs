@@ -752,7 +752,7 @@ public static class CourseRestorer
         WholeCourseRefusal.UnitWordRenameUnderWay => RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(courseCode, listIsBusy: false)),
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
             CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
-            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
+            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode, Assist.OutsideAssistantNaming.AnyAssistant),
         WholeCourseRefusal.AnotherRestoreUnderWay => RestoreWholeCourseWording.AnotherRestoreUnderWay(courseCode),
         WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode),
         _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),

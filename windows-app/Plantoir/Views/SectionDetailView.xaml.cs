@@ -1370,7 +1370,7 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// Fix with Claude… / Fix with Codex… (#736, the mac's #717 part two):
+    /// Fix with Claude… / Codex… / GitHub Copilot… (#736, the mac's #717 part two):
     /// the ticked rows that are still this section's problem, handed to the
     /// same door as Revise With ▸ with a message that lists them
     /// (<see cref="FixWithAssistant"/>). Revise With's refusal is made first
@@ -1388,16 +1388,23 @@ public sealed partial class SectionDetailView : UserControl
             await ShowDialogSafelyAsync(new ContentDialog { Title = refusal.Title, Content = refusal.Message, CloseButtonText = "OK" });
             return;
         }
-        var fits = assistant == FixWithAssistant.Assistant.Claude
-            ? ClaudeCodeLauncher.Fits(_course.Code)
-            : CodexLauncher.Fits(folder, _course.Code);
+        var fits = assistant switch
+        {
+            FixWithAssistant.Assistant.Claude => ClaudeCodeLauncher.Fits(_course.Code),
+            FixWithAssistant.Assistant.Codex => CodexLauncher.Fits(folder, _course.Code),
+            _ => await CopilotLauncher.FitsAsync(_course.Code),
+        };
         var greeting = FixWithAssistant.GreetingFor(handover.Rows, _course.Code, _course.Configuration.ShownCourseName,
                                                     _sectionNumber, record.Occasion, fits);
         if (greeting is null) return;
-        bool opened = assistant == FixWithAssistant.Assistant.Claude
-            ? ClaudeCodeLauncher.Open(folder, _course.Code, _course.Configuration.ShownCourseName, greeting.Text)
-            : CodexLauncher.Open(folder, _course.Code, _course.Configuration.ShownCourseName, greeting.Text);
-        if (!opened)
+        string name = _course.Configuration.ShownCourseName;
+        OutsideDoor.Opening opening = assistant switch
+        {
+            FixWithAssistant.Assistant.Claude => OutsideDoor.Opening.Of(ClaudeCodeLauncher.Open(folder, _course.Code, name, greeting.Text)),
+            FixWithAssistant.Assistant.Codex => OutsideDoor.Opening.Of(CodexLauncher.Open(folder, _course.Code, name, greeting.Text)),
+            _ => await CopilotLauncher.OpenAsync(folder, _course.Code, name, greeting.Text),
+        };
+        if (!opening.Opened)
         {
             await ShowDialogSafelyAsync(new ContentDialog
             {
@@ -1408,6 +1415,13 @@ public sealed partial class SectionDetailView : UserControl
             return;
         }
         FixWithAssistant.NoteOnTheTrail(assistant, handover, greeting, _course.Code, _sectionNumber);
+        if (await opening.StoppedAtOnce && !_isTornDown)
+            await ShowDialogSafelyAsync(new ContentDialog
+            {
+                Title = OutsideDoorWording.DidNotOpenTitle(assistant),
+                Content = OutsideDoorWording.CopilotStoppedAtOnce,
+                CloseButtonText = "OK",
+            });
     }
 
     // ---- The links checklist (#392, #399, #405) ---------------------------

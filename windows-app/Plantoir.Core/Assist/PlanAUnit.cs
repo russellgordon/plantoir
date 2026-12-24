@@ -3,8 +3,8 @@ using Plantoir.Core.Models;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// Plan a Unit with Claude… and Plan a Unit with Codex… on an empty Planning
-/// tab (#801 item 5, the mac's #708): the two doors Revise With ▸ opens, with
+/// Plan a Unit with Claude…, with Codex… and with GitHub Copilot… on an empty
+/// Planning tab (#801 item 5, the mac's #708): the doors Revise With ▸ opens, with
 /// an opening message of their own (<c>contracts/app-rules.json</c> →
 /// <c>outsideAgents.planAUnit</c>), as Fix with… does for problems. The message
 /// REPLACES the greeting, so no unit-planning reminder and no reference-courses
@@ -32,6 +32,7 @@ public static class PlanAUnit
     /// <summary><c>planAUnit.buttons</c>.</summary>
     public const string ClaudeButtonTitle = "Plan a Unit with Claude…";
     public const string CodexButtonTitle = "Plan a Unit with Codex…";
+    public const string CopilotButtonTitle = "Plan a Unit with GitHub Copilot…";
 
     /// <summary><c>planAUnit.trailLine</c>, after the course and the separator.</summary>
     public const string TrailLine = "asked {assistant} to plan a unit from the Planning tab";
@@ -56,8 +57,12 @@ public static class PlanAUnit
     }
 
     /// <summary>A button's title for a door.</summary>
-    public static string ButtonTitle(FixWithAssistant.Assistant assistant) =>
-        assistant == FixWithAssistant.Assistant.Claude ? ClaudeButtonTitle : CodexButtonTitle;
+    public static string ButtonTitle(FixWithAssistant.Assistant assistant) => assistant switch
+    {
+        FixWithAssistant.Assistant.Claude => ClaudeButtonTitle,
+        FixWithAssistant.Assistant.Codex => CodexButtonTitle,
+        _ => CopilotButtonTitle,
+    };
 
     /// <summary>The trail's line for a door that opened: the course, then which assistant was asked; nothing from a plan.</summary>
     public static string TrailText(string courseCode, FixWithAssistant.Assistant assistant) =>

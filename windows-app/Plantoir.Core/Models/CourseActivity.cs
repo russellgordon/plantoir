@@ -285,23 +285,36 @@ public static partial class CourseActivity
     // ---- Who holds a course's assist lease (#468, mac #458) ---------------
 
     /// <summary>
-    /// True when a Claude or Codex session — an outside <c>plantoir-mcp</c>,
+    /// True when an outside assistant's session — an outside <c>plantoir-mcp</c>,
     /// not one of this app's window servers (<see cref="Assist.WindowServers"/>)
     /// — holds a live assist lease on the course. The mac's
     /// <c>isRevisedElsewhere</c>.
     /// </summary>
     public static bool IsRevisedElsewhere(string folderPath, string courseCode) =>
-        AssistLeases(folderPath, courseCode).Any(pid => Assist.WindowServers.Find(pid) is null);
+        RevisingAssistant(folderPath, courseCode) is not null;
+
+    /// <summary>
+    /// The name a busy sentence says for the outside sessions holding the
+    /// course (<c>doorCourseHold.naming</c>), or null when none does. The
+    /// mac's <c>revisingAssistant</c>.
+    /// </summary>
+    public static string? RevisingAssistant(string folderPath, string courseCode)
+    {
+        var keys = AssistLeases(folderPath, courseCode)
+            .Where(lease => Assist.WindowServers.Find(lease.Pid) is null)
+            .Select(lease => lease.Assistant)
+            .ToList();
+        return keys.Count == 0 ? null : Assist.OutsideAssistantNaming.Named(keys);
+    }
 
     /// <summary>This app's assistant window holding the course through its own server, or null.</summary>
     public static Assist.WindowServers.Entry? WindowRevising(string folderPath, string courseCode) =>
-        AssistLeases(folderPath, courseCode).Select(Assist.WindowServers.Find).FirstOrDefault(entry => entry is not null);
+        AssistLeases(folderPath, courseCode).Select(lease => Assist.WindowServers.Find(lease.Pid)).FirstOrDefault(entry => entry is not null);
 
-    private static IEnumerable<int> AssistLeases(string folderPath, string courseCode) =>
+    private static IEnumerable<Assist.WorkLease.Other> AssistLeases(string folderPath, string courseCode) =>
         Assist.WorkLease.LiveLeasesOfOthers(folderPath)
             .Where(lease => lease.Kind == Assist.WorkLease.Assisting
-                            && string.Equals(lease.Course, courseCode, StringComparison.OrdinalIgnoreCase))
-            .Select(lease => lease.Pid);
+                            && string.Equals(lease.Course, courseCode, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The sentence under a greyed item while an assistant holds the course,
@@ -311,26 +324,28 @@ public static partial class CourseActivity
     /// </summary>
     public static string? ReviseHoldReason(string folderPath, string courseCode)
     {
-        if (IsRevisedElsewhere(folderPath, courseCode)) return Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude;
+        if (RevisingAssistant(folderPath, courseCode) is { } assistant)
+            return Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude(assistant);
         if (WindowRevising(folderPath, courseCode) is { } window)
             return Assist.WindowHoldWording.AvailableOnceTheAssistantCloses(window.CourseCode, window.SectionNumber);
         return null;
     }
 
-    /// <summary>The three Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
-    public enum ReviseItem { Claude, Codex, Local }
+    /// <summary>The four Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
+    public enum ReviseItem { Claude, Codex, Copilot, Local }
 
     /// <summary>
     /// The pure rule of <c>doorCourseHold.reviseCases</c> on Windows: an
-    /// outside session greys ALL THREE items with
+    /// outside session greys EVERY item with
     /// <see cref="Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude"/>.
     /// The mac's <c>reviseUnavailableReason</c> minus its <c>active</c> half,
     /// which describes the mac's lease-less, one-at-a-time window; Windows'
     /// window holds a lease of its own and is answered by
     /// <see cref="ReviseHoldReason"/>.
     /// </summary>
-    public static string? ReviseUnavailableReason(ReviseItem item, bool revisedElsewhere) =>
-        revisedElsewhere ? Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude : null;
+    /// <param name="revisingAssistant">The assistant's name for the slot, or null when nothing holds the course.</param>
+    public static string? ReviseUnavailableReason(ReviseItem item, string? revisingAssistant) =>
+        revisingAssistant is null ? null : Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude(revisingAssistant);
 
     /// <summary>The structural work an assist lease holds (<c>doorCourseHold.holds.structuralWork</c>).</summary>
     public enum StructuralWork { Rename, Restore, AddSection }
@@ -344,12 +359,12 @@ public static partial class CourseActivity
     /// </summary>
     public static string? AssistHoldRefusal(string folderPath, string courseCode, StructuralWork work)
     {
-        if (IsRevisedElsewhere(folderPath, courseCode))
+        if (RevisingAssistant(folderPath, courseCode) is { } assistant)
             return work switch
             {
-                StructuralWork.Rename => Assist.AssistWording.ClaudeIsRevisingTheCourseRename(courseCode),
-                StructuralWork.Restore => Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
-                _ => Assist.AssistWording.ClaudeIsRevisingTheCourseAddSection(courseCode),
+                StructuralWork.Rename => Assist.AssistWording.ClaudeIsRevisingTheCourseRename(courseCode, assistant),
+                StructuralWork.Restore => Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode, assistant),
+                _ => Assist.AssistWording.ClaudeIsRevisingTheCourseAddSection(courseCode, assistant),
             };
         if (WindowRevising(folderPath, courseCode) is { } window)
             return work switch

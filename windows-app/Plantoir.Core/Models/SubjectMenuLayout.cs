@@ -12,8 +12,8 @@ namespace Plantoir.Core.Models;
 /// menus from these lists (<c>MainWindow.Menus.cs</c>), so the split is data:
 /// <c>contracts/shared-rules.json</c> → <c>subjectMenus.layout</c> holds the
 /// same lists, and <c>SubjectMenuLayoutContractTests</c> checks the two agree,
-/// with the items this app does not have yet (the named gaps: GitHub
-/// Copilot, Roll Over…) left out. Which items
+/// with the items this app does not have yet (the named
+/// gaps) left out. Which items
 /// can be used is still <see cref="SubjectMenuRules"/>' job: every item here
 /// is drawn in every situation and dimmed when it cannot be used, never
 /// hidden.
@@ -108,7 +108,7 @@ public static class SubjectMenuLayout
 
     /// <summary>The submenu's items, in the order the doors are shown everywhere.</summary>
     public static IReadOnlyList<Item> ItemsOf(Submenu submenu) =>
-        new[] { Item.SectionReviseWithClaude, Item.SectionReviseWithCodex, Item.SectionReviseWithLocalAssistant };
+        new[] { Item.SectionReviseWithClaude, Item.SectionReviseWithCodex, Item.SectionReviseWithCopilot, Item.SectionReviseWithLocalAssistant };
 
     /// <summary>The contract's name for a menu or a submenu.</summary>
     public static string ContractName(Menu menu) => menu == Menu.Section ? "section" : "classes";

@@ -279,7 +279,7 @@ public class RestoreSectionDialogUiTests
             Directory.CreateDirectory(activity);
             File.WriteAllText(assistLease,
                 $"{Environment.ProcessId}\n{System.Diagnostics.Process.GetCurrentProcess().ProcessName}\n{DateTime.UtcNow:O}\n");
-            string refusal = Plantoir.Core.Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(Code);
+            string refusal = Plantoir.Core.Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(Code, Plantoir.Core.Assist.OutsideAssistantNaming.AnyAssistant);
             // From the keyboard: the focus starts on Cancel, and Tab goes round to Restore Section 1.
             QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question!, "the one-section question");
             QuestionDialogKeysUiTests.AssertTabReachesTheGoAhead(question!, "the one-section question");

@@ -2723,7 +2723,7 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// Whether this server answers an OUTSIDE assistant (Claude or Codex) —
+    /// Whether this server answers an OUTSIDE assistant —
     /// every caller but Plantoir's own window, which sets
     /// <see cref="ServesTheLocalWindow"/>. The outside rules of #436 (mac
     /// #433) apply only here: by the director's ruling the in-app window KEEPS
