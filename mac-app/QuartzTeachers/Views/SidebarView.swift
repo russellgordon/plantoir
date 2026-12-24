@@ -412,6 +412,7 @@ struct SidebarView: View {
         } message: { request in
             Text(request.message)
         }
+        .alertLook(.closeObsidianAndRemoveCourse)
         // #899 U6a: after an Undo that left one section's website showing
         // what was undone (Russell's words, 2026-12-12, round 6 Q3). Deploy
         // is the default (Return), Cancel answers Esc (HIG Alerts).
@@ -431,6 +432,7 @@ struct SidebarView: View {
         } message: { offer in
             Text(offer.message)
         }
+        .alertLook(.deployAfterAnUndo)
         // A backup made for ONE section offers that section and the whole
         // course (#897 C); no button is the default (R43-83).
         .factsQuestionSheet(item: backupRestoreQuestionShown) { (asked: BackupRestoreQuestion) in
@@ -472,6 +474,7 @@ struct SidebarView: View {
         } message: { _ in
             Text(BackupDeleteWording.noTrashMessage)
         }
+        .alertLook(.deleteABackupForGood)
         // Delete Archive asks nothing: the archive goes to the Trash as one
         // Undo step (#899 U5c). Only a drive with no Trash asks, in the
         // Finder's words (round 6 Q2), with a plain Delete (HIG, Alerts).
@@ -489,6 +492,7 @@ struct SidebarView: View {
         } message: { _ in
             Text(BackupDeleteWording.noTrashMessage)
         }
+        .alertLook(.deleteAnArchiveForGood)
         .alert(workspace.backupProblemTitle, isPresented: backupProblemBinding) {
             // When the alert tells of files a restore set aside, Show in
             // Finder sits beside OK (#873 R3m, Russell's rulings 3 and 8 of
@@ -528,6 +532,18 @@ struct SidebarView: View {
         } message: {
             Text(workspace.backupProblem ?? "")
         }
+        .alertLook(
+            .backUpFailed,
+            .courseWasRestored,
+            .sectionWasRestored,
+            .sectionCameBackFromArchived,
+            .courseOrSectionNotRestored,
+            .restoreDidNotFinish,
+            .folderInTheWayOfARestore,
+            .backupCouldNotBeOpened,
+            .backupsNotDeleted,
+            .archiveNotDeleted
+        )
         // A restore from Backups that could not find some pictures shows
         // them in a dialog of their own, one row each (#785 pm-3), never in
         // the backup alert's sentence. OK closes it.
@@ -543,6 +559,7 @@ struct SidebarView: View {
         } message: {
             Text(workspace.restoreProblem ?? "")
         }
+        .alertLook(.couldNotRestore)
         .alert(removalProblemTitle, isPresented: removalProblemBinding) {
             Button("OK") {
                 removalProblem = nil
@@ -550,6 +567,7 @@ struct SidebarView: View {
         } message: {
             Text(removalProblem ?? "")
         }
+        .alertLook(.couldNotRemove)
         .modifier(OutsideAgentAlerts(
             claudeProblem: $claudeProblem, codexProblem: $codexProblem, copilotProblem: $copilotProblem,
             reviseRefusal: $reviseRefusal
@@ -617,6 +635,7 @@ struct SidebarView: View {
         } message: {
             Text(scheduleProblem ?? "")
         }
+        .alertLook(.scheduledDeployNotChanged)
         .modifier(CourseRenameAlerts(workspace: workspace))
     }
 
@@ -2808,6 +2827,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(claudeProblem ?? "")
             }
+            .alertLook(.claudeDidNotOpen)
             .alert(CodexLauncher.didNotOpenTitle, isPresented: presentation(of: $codexProblem)) {
                 Button("OK") {
                     codexProblem = nil
@@ -2815,6 +2835,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(codexProblem ?? "")
             }
+            .alertLook(.codexDidNotOpen)
             .alert(CopilotLauncher.didNotOpenTitle, isPresented: presentation(of: $copilotProblem)) {
                 Button("OK") {
                     copilotProblem = nil
@@ -2822,6 +2843,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(copilotProblem ?? "")
             }
+            .alertLook(.copilotDidNotOpen)
             .alert(
                 reviseRefusal?.title ?? "",
                 isPresented: Binding(
@@ -2839,6 +2861,7 @@ private struct OutsideAgentAlerts: ViewModifier {
             } message: {
                 Text(reviseRefusal?.message ?? "")
             }
+            .alertLook(.reviseWithCannotStart)
     }
 
     /// An alert wants a `Bool`; what the sidebar holds is the sentence itself,
@@ -2885,6 +2908,7 @@ private struct OutsideSessionHolds: ViewModifier {
             } message: {
                 Text(addSectionRefusal ?? "")
             }
+            .alertLook(.sectionNotAdded)
             // Which courses a Claude, Codex or GitHub Copilot session elsewhere is holding: read when
             // the folder is shown, and again whenever Plantoir becomes the
             // active app — a session is opened and closed in Terminal, so
@@ -2980,13 +3004,15 @@ private struct CourseRenameAlerts: ViewModifier {
             } message: { request in
                 Text(CourseRenamer.obsidianQuestion(openVaultCount: request.openVaultPaths.count))
             }
-            .alert("Could not rename", isPresented: renameProblemBinding) {
+            .alertLook(.closeObsidianAndRename)
+            .alert(CourseRenamer.couldNotRenameTitle, isPresented: renameProblemBinding) {
                 Button("OK") {
                     workspace.renameProblem = nil
                 }
             } message: {
                 Text(workspace.renameProblem ?? "")
             }
+            .alertLook(.couldNotRename)
             // Shown only when the rename had a consequence beyond itself. An
             // ordinary rename says nothing at all: a teacher who has just watched
             // the row change does not need an alert to confirm it.
@@ -3001,6 +3027,7 @@ private struct CourseRenameAlerts: ViewModifier {
             } message: { notice in
                 Text(notice.message)
             }
+            .alertLook(.renameChangedAScheduledDeploy)
     }
 }
 

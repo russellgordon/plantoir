@@ -25,6 +25,8 @@ public static class ReportOffer
     public const string CancelButton = "Cancel";
     public const string NotNowButton = "Not Now";
     public const string SavedTitle = "Your report is saved";
+    /// <summary>Nothing to put in a report (ruling 220.16; <c>problemMessages</c>, <c>nothingToReportYet</c>).</summary>
+    public const string NothingToReportYetTitle = "Nothing to report yet";
     public const string DoneButton = "Done";
     public const string ShowInFileExplorerButton = "Show in File Explorer";
 

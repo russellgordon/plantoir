@@ -909,7 +909,7 @@ public class ReDateTests : IDisposable
     /// <summary>
     /// #899 W7b1 review 2, M1 and M2: the timetable a re-date writes down is
     /// a file of the re-date's ONE step, so when its pages are refused the
-    /// timetable is as it was and "Nothing was changed" is true of it too
+    /// timetable is as it was and "Nothing was changed." is true of it too
     /// (it was rewritten by a step of its own before, then said unchanged).
     /// </summary>
     [Fact]
@@ -920,7 +920,14 @@ public class ReDateTests : IDisposable
         try
         {
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
-            Assert.StartsWith("Nothing was changed: ", refused.Message);
+            // The contract's sentence, naming the page (#1068, rulings 127, 129 and 132).
+            var wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["wording"]!;
+            string said = wording["asSentences"]!.ToString()
+                .Replace("{title}", wording["reDated"]!.ToString().Replace("{nouns}", "classes"))
+                .Replace("{nothingChanged}", wording["nothingChanged"]!.ToString())
+                .Replace("{label}", wording["couldNotBeSaved"]!.ToString())
+                .Replace("{value}", Path.GetFileNameWithoutExtension(second));
+            Assert.Equal(said, refused.Message);
             Assert.Equal(timetableBefore, File.ReadAllBytes(timetable));
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }

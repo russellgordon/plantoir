@@ -964,7 +964,16 @@ final class EditUndoCommandsModel {
     /// button the default button."), Delete Website in the destructive
     /// style, Keep Website on the leading side and answering Escape.
     static func showTheNewWebsiteQuestion(title: String, message: String) -> Bool {
+        let alert: NSAlert = newWebsiteQuestion(title: title, message: message)
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The question itself, built but not shown, so `AlertLookTests` can read
+    /// it. The one alert with the caution triangle (ruling 219): it comes up
+    /// after an Undo, and the website and its links cannot be got back.
+    static func newWebsiteQuestion(title: String, message: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .deleteTheNewWebsiteToo)
         alert.messageText = title
         alert.informativeText = message
         let deleteButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.deleteButton)
@@ -972,7 +981,7 @@ final class EditUndoCommandsModel {
         deleteButton.hasDestructiveAction = true
         deleteButton.keyEquivalent = ""
         keepButton.keyEquivalent = "\u{1b}"
-        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+        return alert
     }
 
     /// The alert when the new website could not be deleted (Round 35 number
@@ -982,6 +991,7 @@ final class EditUndoCommandsModel {
     /// destructive: Keep Website changes nothing. True only for Try Again.
     static func showTheNewWebsiteWasNotDeleted(title: String, message: String) -> Bool {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .newWebsiteWasNotDeleted)
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.tryAgainButton)
@@ -1046,6 +1056,7 @@ final class EditUndoCommandsModel {
             holdDirection = UndoObsidianHold.Direction.undo
         }
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .closeObsidianBeforeUndoOrRedo)
         alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
         alert.informativeText = obsidianQuestionNow(for: request)
         alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
@@ -1110,6 +1121,7 @@ final class EditUndoCommandsModel {
     /// An alert with its own title and message, said once.
     static func sayOnce(title: String, message: String) {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)
         alert.messageText = title
         alert.informativeText = message
         if let window = NSApp.mainWindow {

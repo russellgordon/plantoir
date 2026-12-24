@@ -93,6 +93,12 @@ public class HelpMenuWordsTests
         Assert.Matches(@"_courseObsidianKey = Key\([^;]*""Ctrl\+Shift\+O""\)", menus);
         Assert.True(paths.ContainsKey("Course ▸ Open in Obsidian"));
         paths["Course ▸ Open in Obsidian"] = "Ctrl+Shift+O";
+
+        // So is Course ▸ Rename's, which Rename Group… takes while a group is selected (ruling 213.8).
+        Assert.Matches(@"_courseRenameKey = Key\([^;]*""F2""\)", menus);
+        Assert.Contains("rename.KeyboardAccelerators.Add(_courseRenameKey);", menus);
+        Assert.True(paths.ContainsKey("Course ▸ Rename"));
+        paths["Course ▸ Rename"] = "F2";
         return paths;
     }
 

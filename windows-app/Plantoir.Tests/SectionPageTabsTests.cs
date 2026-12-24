@@ -53,7 +53,7 @@ public class SectionPageTabsTests
         Assert.Contains("public bool CanGoForward => HasPreview && PreviewTakesCommands &&", Page);
         Assert.Contains("if (HasPreview && PreviewTakesCommands) _ = ReloadAsAppAsync();", Page);
         string menus = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
-        Assert.Contains("PreviewTakesCommands = detail?.PreviewTakesCommands != false,", menus);
+        Assert.Contains("SubjectMenuRules.Enabled(situation, previewTakesCommands: SelectedSectionDetail()?.PreviewTakesCommands != false);", menus);
     }
 
     /// <summary><c>readingTheRecord</c>: every moment the record is read at, and no timer and no folder watch.</summary>

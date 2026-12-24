@@ -193,10 +193,55 @@ extension UndoMainActorNeverWaitsTests {
         return lines.joined(separator: "\n")
     }
 
+    /// Whether a function's code calls the door's blocking `make`, in either
+    /// of its forms and however the step is named. Comments are not code.
+    func callsTheBlockingMake(_ body: String) -> Bool {
+        return codeOnly(body).range(of: "\\bmake\\(", options: .regularExpression) != nil
+    }
+
+    /// Whether a function's code awaits a step's `maker` (a function of
+    /// `JournaledStep`).
+    func awaits(_ maker: String, in body: String) -> Bool {
+        let call: String = "\\bawait (\\w+\\.)?" + maker + "\\(\\)"
+        return codeOnly(body).range(of: call, options: .regularExpression) != nil
+    }
+
+    /// The lines of a function's body that are not comments.
+    func codeOnly(_ body: String) -> String {
+        var lines: [String] = []
+        for line in body.components(separatedBy: "\n") {
+            if !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                lines.append(line)
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// 2. Live, for a save made again for a few seconds (#1068): the main
+    /// actor answers the probe while `makeTryingAgain()` waits for the lock.
+    /// MUST FAIL with `makeTryingAgain()` on `make()`.
+    func testLiveTheWindowAnswersWhileAStepMadeAgainWaitsForTheLock() async throws {
+        let made: (course: URL, page: URL) = try course()
+        let step: JournaledStep = JournaledStep(
+            courseCode: "ICS3U", courseDirectory: made.course, section: 1, maker: UndoStepMaker.sheet("publishPages")
+        )
+        step.write("---\ntitle: Unit 1, Day 1\npublish: true\n---\nOne.\n", to: made.page)
+
+        let happened: [String] = try await UndoMainActorNeverWaitsTests.whileTheLockIsHeld(by: self) {
+            try await step.makeTryingAgain()
+        }
+
+        XCTAssertEqual(happened, ["probe", "made"], "the probe ran before the grant, then the step was made")
+        let page: String = try String(contentsOf: made.page, encoding: .utf8)
+        XCTAssertTrue(page.contains("publish: true"), "the step's change went in")
+    }
+
     /// 3. None of the assistant runner's seven step makers waits for the
-    /// lock on the main actor: each awaits `makeOffTheMainActor()` and none
-    /// calls `make()`. (The four with fixtures of their own also run the
-    /// probe in their own classes.) MUST FAIL with any of them on `make()`.
+    /// lock on the main actor: each awaits `makeOffTheMainActor()`, itself
+    /// or through `makeTryingAgain()` (#1068), whose own body is held to the
+    /// same rule here, and none calls `make()`. (The four with fixtures of
+    /// their own also run the probe in their own classes.) MUST FAIL with
+    /// any of them, or `makeTryingAgain()`, on `make()`.
     func testTheRunnersSevenStepMakersAwaitTheList() throws {
         let makers: [(function: String, file: String)] = [
             ("apply", "Models/ClassInsertionPlanner.swift"),
@@ -208,9 +253,17 @@ extension UndoMainActorNeverWaitsTests {
             ("makeTheRolloverStep", "Models/Assist/AssistToolRunner.swift"),
         ]
         var waiting: [String] = []
+        let tryingAgain: String = try body(of: "makeTryingAgain", in: "Models/Undo/SaveThatStopped.swift")
+        let tryingAgainKeepsOff: Bool = !callsTheBlockingMake(tryingAgain)
+            && awaits("makeOffTheMainActor", in: tryingAgain)
+        if !tryingAgainKeepsOff {
+            waiting.append("Models/Undo/SaveThatStopped.swift makeTryingAgain")
+        }
         for maker in makers {
             let text: String = try body(of: maker.function, in: maker.file)
-            if text.contains(".make()") || !text.contains("makeOffTheMainActor()") {
+            let keepsOff: Bool = awaits("makeOffTheMainActor", in: text)
+                || (awaits("makeTryingAgain", in: text) && tryingAgainKeepsOff)
+            if callsTheBlockingMake(text) || !keepsOff {
                 waiting.append(maker.file + " " + maker.function)
             }
         }
