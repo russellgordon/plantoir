@@ -245,10 +245,14 @@ nonisolated struct SharedMediaStore: Sendable {
 
         // MARK: - Computed properties
 
-        /// The program's own error output, or its exit status when it wrote
-        /// none: trail text, never a teacher's (785b-3 review 1, L5).
+        /// The program's own error output, or the system's reason `zip`
+        /// printed (which names no file), or its exit status: trail text,
+        /// never a teacher's (785b-3 review 1, L5).
         var whatWentWrong: String {
             if errors.isEmpty {
+                if let reason = FullDisk.systemReason(zipPrinted: output) {
+                    return reason
+                }
                 return "exit status \(status)"
             }
             return errors
@@ -257,7 +261,7 @@ nonisolated struct SharedMediaStore: Sendable {
         /// The failure of a program, and whether the disk was full, which
         /// only what it printed can say.
         var problem: Problem {
-            return Problem.couldNotSave(whatWentWrong, diskIsFull: RestoreSwap.saysTheDiskIsFull(errors))
+            return Problem.couldNotSave(whatWentWrong, diskIsFull: FullDisk.isWhatZipPrinted(output))
         }
     }
 
@@ -1646,43 +1650,29 @@ nonisolated struct SharedMediaStore: Sendable {
         return escaped
     }
 
-    /// Runs a program to the end, its output and errors collected through
-    /// files so a long list cannot fill a pipe and stop it.
+    /// Runs a program to the end, its output and errors read through pipes
+    /// while it runs (`ProgramPipes`): nothing here needs room on the disk.
     static func run(_ executable: String, _ arguments: [String], in folder: URL) -> ProgramResult {
-        let fileManager: FileManager = FileManager.default
-        let outputURL: URL = fileManager.temporaryDirectory.appendingPathComponent("shared-media-\(UUID().uuidString).out")
-        let errorURL: URL = fileManager.temporaryDirectory.appendingPathComponent("shared-media-\(UUID().uuidString).err")
-        fileManager.createFile(atPath: outputURL.path, contents: nil)
-        fileManager.createFile(atPath: errorURL.path, contents: nil)
-        defer {
-            try? fileManager.removeItem(at: outputURL)
-            try? fileManager.removeItem(at: errorURL)
-        }
-        guard let outputHandle = try? FileHandle(forWritingTo: outputURL),
-              let errorHandle = try? FileHandle(forWritingTo: errorURL) else {
-            return ProgramResult(status: -1, output: Data(), errors: "could not start \(executable)")
-        }
+        let output: Pipe = Pipe()
+        let errors: Pipe = Pipe()
         let process: Process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = folder
-        process.standardOutput = outputHandle
-        process.standardError = errorHandle
+        process.standardOutput = output
+        process.standardError = errors
         do {
             try process.run()
         } catch {
             return ProgramResult(status: -1, output: Data(), errors: error.localizedDescription)
         }
+        let collected: ProgramPipes.Collected = ProgramPipes.readToTheEnd(output: output, errors: errors)
         process.waitUntilExit()
-        try? outputHandle.close()
-        try? errorHandle.close()
-        let output: Data = (try? Data(contentsOf: outputURL)) ?? Data()
-        let errorData: Data = (try? Data(contentsOf: errorURL)) ?? Data()
-        let errors: String = String(data: errorData, encoding: .utf8) ?? ""
+        let errorWords: String = String(data: collected.errors, encoding: .utf8) ?? ""
         return ProgramResult(
             status: process.terminationStatus,
-            output: output,
-            errors: errors.trimmingCharacters(in: .whitespacesAndNewlines)
+            output: collected.output,
+            errors: errorWords.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 }

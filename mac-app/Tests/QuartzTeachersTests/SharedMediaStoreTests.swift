@@ -784,6 +784,16 @@ final class SharedMediaStoreTests: XCTestCase {
         }
     }
 
+    /// Both of a program's outputs are read while it runs: each far longer
+    /// than a pipe holds, so reading one after the other would never end.
+    func testLongOutputAndLongErrorsAreBothReadWhole() {
+        let script: String = "/usr/bin/head -c 400000 /dev/zero >&2; /usr/bin/head -c 300000 /dev/zero; /usr/bin/head -c 400000 /dev/zero >&2; exit 3"
+        let result: SharedMediaStore.ProgramResult = SharedMediaStore.run("/bin/sh", ["-c", script], in: topURL)
+        XCTAssertEqual(result.status, 3)
+        XCTAssertEqual(result.output.count, 300_000)
+        XCTAssertEqual(result.errors.utf8.count, 800_000)
+    }
+
     /// Whether the disk was full is carried beside the words (#595): from the
     /// system's number, from an error with one inside it, and from what a
     /// program printed. MUST FAIL with the answer not carried.
@@ -794,12 +804,16 @@ final class SharedMediaStoreTests: XCTestCase {
         let printed: [(words: String, isFull: Bool)] = [
             (words: "zip I/O error: No space left on device\nzip error: Output file write failure", isFull: true),
             (words: "zip error: Output file write failure (write error on zip file)", isFull: false),
+            (words: "zip I/O error: Permission denied\nzip error: Could not create output file (/x/No space left on device.zip)", isFull: false),
+            (words: "zip warning: name not matched: No space left on device.md\nzip error: Nothing to do!", isFull: false),
             (words: "", isFull: false),
         ]
         for one in printed {
-            let result: SharedMediaStore.ProgramResult = SharedMediaStore.ProgramResult(status: 14, output: Data(), errors: one.words)
+            let result: SharedMediaStore.ProgramResult = SharedMediaStore.ProgramResult(status: 14, output: Data(one.words.utf8), errors: "")
             XCTAssertEqual(FullDisk.isTheReason(for: result.problem), one.isFull, one.words)
-            let removal: NSError = CourseArchiver.couldNotWriteTheArchive(status: 14, zipSaid: Data(one.words.utf8))
+            let removal: NSError = CourseArchiver.couldNotWriteTheArchive(
+                status: 14, zipSaid: ProgramPipes.Collected(output: Data(one.words.utf8), errors: Data())
+            )
             XCTAssertEqual(FullDisk.isTheReason(for: removal), one.isFull, one.words)
         }
 

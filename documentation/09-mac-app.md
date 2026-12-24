@@ -12430,8 +12430,12 @@ disk filled. The backup and the swap used to lose the reason, because the
 replacer's sentence does not give it: `ReferenceReplacer.Problem` now carries
 `diskIsFull` on `couldNotBackUp` and `couldNotReplace`, and
 `SharedMediaStore.Problem.couldNotSave` carries it from the system's number or
-from what `zip` printed, read once where `zip` ended. `FullDisk` asks all of
-them. Keep a Copy and the wizard say what they said. On Windows the same:
+from what `zip` printed, read once where `zip` ended (`FullDisk.isWhatZipPrinted`).
+`zip` prints what stopped it on its ordinary output, and only warnings on its
+error output, so both are read through pipes while it runs (`ProgramPipes`): a
+file in the temporary folder is on the same full disk, and the line was lost
+there. Free space cannot be asked instead: `zip` has removed its part-made file
+before it ends, and the room is back. `FullDisk` asks all of them. Keep a Copy and the wizard say what they said. On Windows the same:
 `NotReplaced.DiskIsFull`, `Outcome.TheDiskFilledForAReplace`, and the cause kept
 on `SharedMediaProblem.CouldNotSave` when it is a full disk.
 

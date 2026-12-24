@@ -329,7 +329,7 @@ final class ReferenceImportDiskFullTests: XCTestCase {
     /// The backup of the old course fills the disk, at each point its writer
     /// has. The full disk is the store's own seam, no disk is filled.
     func testABackupThatFillsTheDiskLeavesTheOldCourseAsItWas() async throws {
-        for stopAt in [SharedMediaStore.WritePoint.pendingWritten, .mediaStored, .listCopied] {
+        for stopAt in [SharedMediaStore.WritePoint.pendingWritten, .mediaStored, .zipWritten, .listCopied] {
             var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
             world.backUp = { course, coursesDirectoryURL, _ in
                 let store: SharedMediaStore = SharedMediaStore(
@@ -376,6 +376,91 @@ final class ReferenceImportDiskFullTests: XCTestCase {
             }
             try await replaceStoppedByAFullDisk(place, world: world)
         }
+    }
+
+    /// The same with nothing pretended: the real `zip` meets a disk with no
+    /// room left. MUST FAIL with what `zip` printed not read.
+    func testARealZipThatMeetsAFullDiskSaysSo() async throws {
+        try mountASmallDisk()
+        let fillerURL: URL = diskURL.appendingPathComponent("holiday.mov")
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.backUp = { course, coursesDirectoryURL, _ in
+            let store: SharedMediaStore = SharedMediaStore(
+                coursesDirectoryURL: coursesDirectoryURL,
+                hooks: SharedMediaStore.Hooks(
+                    reached: { (point: SharedMediaStore.WritePoint) throws in
+                        // The next thing written is the zip.
+                        if point == .mediaStored {
+                            ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+                        }
+                    },
+                    copiedIntoTheStore: { (_: URL) in
+                    },
+                    tidiesUpAfterAFailure: true
+                )
+            )
+            return try store.writeSmallBackup(
+                courseFolderURL: course.directoryURL, courseCode: course.code,
+                zipName: "ICS3U-2025_backup_2026-11-13_183800_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: course.directoryURL)
+            ).zipURL
+        }
+        try await replaceStoppedByAFullDisk("the backup, by the real zip", world: world)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fillerURL.path), "The disk was never filled.")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("zip I/O error: No space left on device"), "It was not zip that met the full disk: \(trail)")
+    }
+
+    /// What the backup leaves out is held in a zip of its own, made after the
+    /// backup: that `zip`, on a disk with no room left, is told the same way.
+    func testARealZipOfWhatTheBackupLeavesOutSaysTheDiskIsFull() throws {
+        try mountASmallDisk()
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U")
+        try write(1_000, to: courseURL.appendingPathComponent("node_modules/a.txt"))
+        let heldPlace: URL = workingFolderURL.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        try FileManager.default.createDirectory(at: heldPlace, withIntermediateDirectories: true)
+        ReferenceImportDiskFullTests.fillTheDisk(with: diskURL.appendingPathComponent("holiday.mov"))
+
+        XCTAssertThrowsError(try CourseArchiver.holdLeftOut(
+            ["node_modules/a.txt"], ofFolderAt: courseURL, workingFolderURL: workingFolderURL
+        )) { (error: Error) in
+            XCTAssertTrue(FullDisk.isTheReason(for: error), "\(error)")
+        }
+        XCTAssertEqual(try filesKept(in: heldPlace), [])
+
+        // Another failure of the same program is not a full disk.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: heldPlace.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: heldPlace.path)
+        }
+        XCTAssertThrowsError(try CourseArchiver.holdLeftOut(
+            ["node_modules/a.txt"], ofFolderAt: courseURL, workingFolderURL: workingFolderURL
+        )) { (error: Error) in
+            XCTAssertFalse(FullDisk.isTheReason(for: error), "\(error)")
+        }
+    }
+
+    /// The Undo list itself has no room for the step of a Replace: the list
+    /// answers only that it could not record it, and the step says why.
+    func testAnUndoListWithNoRoomLeavesTheOldCourseAsItWas() async throws {
+        try mountASmallDisk()
+        UndoJournalLocation.folderOverride = diskURL.appendingPathComponent("list", isDirectory: true)
+        let fillerURL: URL = diskURL.appendingPathComponent("holiday.mov")
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.swap = { step in
+            ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+            defer {
+                try? FileManager.default.removeItem(at: fillerURL)
+            }
+            do {
+                try step.make()
+            } catch {
+                XCTAssertTrue(step.theListHadNoRoom, "It was not the list that had no room: \(error)")
+                throw error
+            }
+        }
+        try await replaceStoppedByAFullDisk("the Undo list", world: world)
     }
 
     /// Imports ICS3U, replaces it in a world whose disk fills, and checks all
@@ -425,7 +510,8 @@ final class ReferenceImportDiskFullTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldURL.path), "\(place): a step was made for the replace")
 
         ReferenceLock.clearLock(at: parentURL)
-        for folder in [coursesDirectoryURL, oldFolderURL, parentURL.appendingPathComponent("list")] {
+        let listURL: URL = UndoJournalLocation.folderOverride ?? parentURL.appendingPathComponent("list")
+        for folder in [coursesDirectoryURL, oldFolderURL, listURL] {
             try FileManager.default.removeItem(at: folder)
         }
     }

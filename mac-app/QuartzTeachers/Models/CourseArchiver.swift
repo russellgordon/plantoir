@@ -761,19 +761,20 @@ enum CourseArchiver {
         zipper.currentDirectoryURL = folderURL.deletingLastPathComponent()
         let input: Pipe = Pipe()
         zipper.standardInput = input
-        zipper.standardOutput = FileHandle.nullDevice
+        let output: Pipe = Pipe()
+        zipper.standardOutput = output
         let errors: Pipe = Pipe()
         zipper.standardError = errors
         try zipper.run()
         input.fileHandleForWriting.write(Data(names.utf8))
         try input.fileHandleForWriting.close()
+        let collected: ProgramPipes.Collected = ProgramPipes.readToTheEnd(output: output, errors: errors)
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
             try? FileManager.default.removeItem(at: zipURL)
             // The removal fails as it does when the archive itself cannot
             // be written, in those same words: nothing new is said (Round 14).
-            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
-            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: collected)
         }
         return zipURL
     }
@@ -1228,28 +1229,32 @@ enum CourseArchiver {
         zipper.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         zipper.arguments = arguments
         zipper.currentDirectoryURL = folderURL.deletingLastPathComponent()
+        let output: Pipe = Pipe()
+        zipper.standardOutput = output
         let errors: Pipe = Pipe()
         zipper.standardError = errors
         try zipper.run()
+        let collected: ProgramPipes.Collected = ProgramPipes.readToTheEnd(output: output, errors: errors)
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
-            let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
             // A zip that left something out is not a copy of the course: it
             // never stays in the list (#1002).
             try? FileManager.default.removeItem(at: archiveURL)
-            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
+            throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: collected)
         }
         return archiveURL
     }
 
     /// A zip of a removal that did not finish: the archive's, or the held
-    /// zip of what it leaves out (#899 u7-3), said in the one sentence.
-    nonisolated static func couldNotWriteTheArchive(status: Int32, zipSaid data: Data) -> NSError {
-        let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
+    /// zip of what it leaves out (#899 u7-3), said in the one sentence. The
+    /// words are its warnings, as they always were; what it printed is asked
+    /// only whether the disk was full.
+    nonisolated static func couldNotWriteTheArchive(status: Int32, zipSaid collected: ProgramPipes.Collected) -> NSError {
+        let reason: String = String(data: collected.errors, encoding: .utf8) ?? "unknown error"
         var about: [String: Any] = [
             NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"
         ]
-        if RestoreSwap.saysTheDiskIsFull(reason) {
+        if FullDisk.isWhatZipPrinted(collected.output) {
             // Carried as the system's own error, for `FullDisk` (#595).
             about[NSUnderlyingErrorKey] = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
         }
