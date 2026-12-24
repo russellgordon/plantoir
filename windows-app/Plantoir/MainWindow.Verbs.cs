@@ -8,6 +8,7 @@ using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
+using Plantoir.ViewModels;
 using Plantoir.Views;
 using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
 
