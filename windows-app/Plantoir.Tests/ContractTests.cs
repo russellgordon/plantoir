@@ -1025,8 +1025,8 @@ public class ContractTests
             .Concat(codeRequests.Keys);
         var named = requests.Select(r => r!["name"]!.ToString()).ToList();
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.CredentialRequestNames, named, defined);
-        // A request this app has and says in older words (#891's invented
-        // sample names, owed by #920; #696's TTL step, owed by #921) is held
+        // A request this app has and says in older words (#696's TTL step,
+        // owed by #921) is held
         // by name: its title, label, secrecy, link and number of steps are
         // still compared exactly, and its explanation and steps together must
         // still differ from the contract's, so the entry fails the day they

@@ -36,9 +36,7 @@ public class ClubWizardTests
                 Strings(given["sharedFolders"]), Strings(given["perSectionFolders"]), given["classFolder"]!.ToString(),
                 given["unitWord"]!.ToString(), given["frontPageHeading"]!.ToString(),
                 ClassPageSchemes.NounReading(given["noun"]!.ToString())),
-                // ABSENT MEANS OFF: the mac's #891 removed the switch and its
-                // key from the cases (this app's switch goes with #920).
-                c["usesLCSTerminology"]?.GetValue<bool>() ?? false);
+                c["usesLCSTerminology"]!.GetValue<bool>());
 
             string name = c["name"]!.ToString();
             Assert.True(Strings(expect["sharedFolders"]).SequenceEqual(filled.SharedFolders), $"{name}: sharedFolders");

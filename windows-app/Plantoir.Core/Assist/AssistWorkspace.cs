@@ -3090,7 +3090,7 @@ public sealed partial class AssistWorkspace
     ///
     /// The marker under <c>.netlify_sites/</c> (or <c>.cloudflare_sites/</c>)
     /// pins the section to a site whose name has the year in it —
-    /// <c>exc2o-s1-2026-gordon</c>. Roll the course over without removing it
+    /// <c>exc2o-s1-2026-quillfeather</c>. Roll the course over without removing it
     /// and the first publish of the new year lands on last year's URL, which
     /// last year's students may still be reading.
     ///

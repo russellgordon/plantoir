@@ -593,7 +593,6 @@ internal static class NamedGapLedger
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
-    private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
     private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
     private const string Reason936 = "PhET simulations and the kept-downloads folder (the mac's #674) are #936's piece of v2.0.0; until it lands Windows reads no PLANTOIR_DOWNLOADED: line, explains no stop for a simulation (the raw output is shown) and has no Science simulation row on the Problems tab";
     // The same hold, after the mac's stack 13 (956defd43, #800, #829, #897 piece B, #904).
@@ -728,8 +727,8 @@ internal static class NamedGapLedger
         Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
-        // brought at cadd8eb11. #891's two wizard tests were made to read the
-        // contract without the switch (test code only, #920 item 3); the
+        // brought at cadd8eb11 (#920's three sample-name sheets are said here
+        // since its Windows half: none is held); the
         // redactor's 24 cases are NOT held: a credential shape that leaks is
         // a defect (#941), never a gap.
         Owed(ActivityTrailEvents, 921, V200, Reason921,
@@ -858,7 +857,6 @@ internal static class NamedGapLedger
              "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
         Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
-        Owed(CredentialRequestsSaidDifferently, 920, V200, Reason920, "teacherSurname", "siteName", "siteNameConflict"),
         Owed(FailureExplanationCases, 936, V200, Reason936,
              "#674 keptDownloads.stop, notReady (phetFences.stop.passFails)",
              "#674 keptDownloads.stop, one simulation, offline",

@@ -598,7 +598,8 @@ public sealed class NewCourseDialog : ContentDialog
         form.Children.Add(FormBuilders.EmojiChoiceField("Header emoji",
             () => _emoji, v => _emoji = v, () => { }));
 
-        var schemes = ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json"));
+        var schemes = ColourSchemeCatalog.SchemesToList(_schemeId,
+            ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
         var schemeBox = new ComboBox { MinWidth = 300 };
         int schemeIndex = 0;
         for (int i = 0; i < schemes.Count; i++)
@@ -607,6 +608,7 @@ public sealed class NewCourseDialog : ContentDialog
             if (schemes[i].Id == _schemeId) schemeIndex = i;
         }
         schemeBox.SelectedIndex = schemes.Count > 0 ? schemeIndex : -1;
+        AutomationProperties.SetAutomationId(schemeBox, "newCourseColourScheme");
         var swatchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         void RenderSchemeSwatches()
         {
@@ -752,19 +754,15 @@ public sealed class NewCourseDialog : ContentDialog
             bool wasLcs = _useLcs;
             if (lcsToggle.IsOn == wasLcs) return;
             _useLcs = lcsToggle.IsOn;
-            _sharedFolders = WizardDefaults.SwitchingFactoryItems(_sharedFolders,
-                _useLcs ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders,
-                wasLcs ? WizardDefaults.LcsSharedFolders : WizardDefaults.SharedFolders);
+            _sharedFolders = ClubFill.SharedFoldersAfterTheTerminologySwitch(IsClub, _sharedFolders, _useLcs);
             _sharedFiles = WizardDefaults.SwitchingFactoryItems(_sharedFiles,
                 _useLcs ? WizardDefaults.LcsSharedFiles : WizardDefaults.SharedFiles,
                 wasLcs ? WizardDefaults.LcsSharedFiles : WizardDefaults.SharedFiles);
             RebuildStructureLists();   // the editors re-read the swapped lists
         };
         AutomationProperties.SetAutomationId(lcsToggle, "lcsTerminologyToggle");
-        var lcsRow = FormBuilders.LabeledRow("Use LCS-specific terminology", lcsToggle);
-        lcsRow.Children.Add(FormBuilders.ExampleCaption(
-            "e.g. “Grove Time” instead of “Extra Help”, plus the College Board Curriculum folder"));
-        _structureEditorArea.Children.Add(lcsRow);
+        // The label is Russell's (ruling 105); it stands alone.
+        _structureEditorArea.Children.Add(FormBuilders.LabeledRow(WizardWording.TerminologySwitchLabel, lcsToggle));
         AutomationProperties.SetAutomationId(_structureExpander, "structureDisclosure");
         _structureEditorArea.Children.Add(_structureExpander);
         // Marks sits OUTSIDE the "Folders and files" disclosure: a teacher who

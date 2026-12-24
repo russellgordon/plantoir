@@ -96,16 +96,16 @@ public static class CredentialRequests
     public static readonly CredentialRequest TeacherSurname = new(
         Name: "teacherSurname",
         Title: "Teacher Surname",
-        Explanation: "Your surname is used to create a clear, recognizable web address for your students and families (such as mcv4u-s1-2026-gordon), " +
+        Explanation: "Your surname is used to create a clear, recognizable web address for your students and families (such as mcv4u-s1-2026-quillfeather), " +
                      "and to prevent naming conflicts with other classes. It is saved on this computer and only asked once.",
         FieldLabel: "Surname",
-        FieldPlaceholder: "e.g. Gordon",
+        FieldPlaceholder: "e.g. Quillfeather",
         IsSecret: false,
         LinkAddress: "",
         LinkTitle: "",
         Steps:
         [
-            "Type your surname below using letters only (for example, “Gordon”).",
+            "Type your surname below using letters only (for example, “Quillfeather”).",
             "It will be combined with course codes and the school year to name your class websites."
         ]);
 
@@ -120,8 +120,8 @@ public static class CredentialRequests
         LinkTitle: "",
         Steps:
         [
-            "Standard address (recommended): <course>-s<section>-<year>-<surname> (e.g. mcv4u-s1-2026-gordon)",
-            "With school abbreviation: <school>-<course>-s<section>-<year>-<surname> (e.g. lcs-mcv4u-s1-2026-gordon)",
+            "Standard address (recommended): <course>-s<section>-<year>-<surname> (e.g. mcv4u-s1-2026-quillfeather)",
+            "With school abbreviation: <school>-<course>-s<section>-<year>-<surname> (e.g. jhc-mcv4u-s1-2026-quillfeather)",
             "Use only lowercase letters, numbers, and hyphens."
         ]);
 
@@ -136,7 +136,7 @@ public static class CredentialRequests
         Steps:
         [
             "Add a number suffix (such as -01, pre-filled below).",
-            "Or add your school's initials (e.g. lcs-mcv4u-s1-2026-gordon).",
+            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
             "Use only lowercase letters, numbers, and hyphens."
         ]);
 

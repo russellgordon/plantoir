@@ -1715,25 +1715,14 @@ public sealed partial class CourseSettingsView : UserControl
 
         var schemeBox = new ComboBox { MinWidth = 320 };
         string currentScheme = Config.ColourSchemeId(section);
-        int selectedIndex = -1;
-        var schemeIds = new System.Collections.Generic.List<string>();
-        if (currentScheme.Length == 0)
-        {
-            schemeBox.Items.Add(CourseSettingsWording.ColourSchemeNoneChosen);
-            schemeIds.Add("");
-            selectedIndex = 0;
-        }
-        foreach (var scheme in Schemes.Value)
-        {
-            schemeBox.Items.Add(scheme.Name);
-            schemeIds.Add(scheme.Id);
-            if (scheme.Id == currentScheme) selectedIndex = schemeIds.Count - 1;
-        }
-        schemeBox.SelectedIndex = Math.Max(selectedIndex, 0);
+        var schemeRows = ColourSchemeCatalog.RowsFor(currentScheme, Schemes.Value);
+        foreach (string schemeName in schemeRows.Names) schemeBox.Items.Add(schemeName);
+        schemeBox.SelectedIndex = schemeRows.SelectedIndex;
+        AutomationProperties.SetAutomationId(schemeBox, $"colourSchemePicker-section{section}");
         schemeBox.SelectionChanged += (_, _) =>
         {
-            string id = schemeIds.ElementAtOrDefault(schemeBox.SelectedIndex) ?? "";
-            Config.SetColourSchemeId(section, id);
+            if (schemeBox.SelectedIndex < 0) return;
+            Config.SetColourSchemeId(section, schemeRows.Ids[schemeBox.SelectedIndex]);
             MarkChanged();
         };
         area.Children.Add(FormBuilders.LabeledRow("Colour scheme", schemeBox));
