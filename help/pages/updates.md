@@ -15,6 +15,10 @@ keywords:
 - upgrade
 - administrator
 - administrator password
+- macOS
+- macOS version
+- no update
+- requires macOS
 - restart
 description: Plantoir checks for a new version once a day and installs one only when you choose to. It waits for a deploy or a preview to finish first.
 ---
@@ -51,6 +55,18 @@ Installing a new version can need the name and password of an administrator of t
 {{say:shared-rules#appUpdates.wording.needsAdministratorTitle}}
 
 {{say:shared-rules#appUpdates.wording.needsAdministratorExplanation}}
+
+{{mac}}
+## A Mac with an earlier macOS
+
+Plantoir 2.0.0 needs macOS 15.7.7 or later. On a Mac with an earlier macOS, Plantoir does not offer to install the new version. A notice says which macOS the new version needs, and that this Mac has an earlier one. The Plantoir you have keeps working.
+
+To get the new version:
+
+1. Open System Settings, choose General, then Software Update.
+2. Update macOS.
+3. Open Plantoir and choose {{menu:plantoirCheckForUpdates}}. Plantoir now offers the new version.
+{{/mac}}
 
 ## Updates and quitting
 
