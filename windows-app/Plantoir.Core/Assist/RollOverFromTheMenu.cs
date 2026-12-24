@@ -89,6 +89,16 @@ public static class RollOverFromTheMenu
         return true;
     }
 
+    /// <summary>Whether one of the course's websites is on Cloudflare.</summary>
+    public static bool DeploysToCloudflare(Course course)
+    {
+        foreach (var destination in course.Configuration.AllDeployDestinations)
+        {
+            if (destination.Type == "cloudflare_pages") return true;
+        }
+        return false;
+    }
+
     // ---- Cloudflare's name (cloudflareAddressReuse) -----------------------------
 
     /// <summary>
@@ -175,12 +185,7 @@ public static class RollOverFromTheMenu
     /// </summary>
     public static RollOverAddressWord.Question? WordQuestion(Course course, int section, int year)
     {
-        bool onCloudflare = false;
-        foreach (var destination in course.Configuration.AllDeployDestinations)
-        {
-            if (destination.Type == "cloudflare_pages") onCloudflare = true;
-        }
-        if (!onCloudflare) return null;
+        if (!DeploysToCloudflare(course)) return null;
         var records = CloudflareRecordsKept(course, section);
         var names = new List<string>();
         foreach (var record in records) names.Add(record.Name);

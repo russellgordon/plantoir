@@ -376,6 +376,16 @@ public class SectionVerbsUiTests
         Assert.Equal(used, box.Properties.HelpText.ValueOrDefault);
         Assert.False(GoesOn(), "Continue was live over a used word");
         CaptureTheWindowIfAsked(app, "windows-roll-over-word-used.png");
+        // Full: a letter typed after the third is refused there, the caret stays and the end is not
+        // cut, so taking the third out and typing it again puts it between the second and the fourth.
+        box.AsTextBox().Text = "abcdefghijkl";
+        box.Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.HOME);
+        for (int place = 0; place < 3; place++) FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RIGHT);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
+        FlaUI.Core.Input.Keyboard.Type("z");
+        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10)), "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
         box.AsTextBox().Text = "Fall 2!";
         Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10)), "the box kept more than letters and digits");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),

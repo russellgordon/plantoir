@@ -3759,6 +3759,23 @@ public sealed partial class AssistWorkspace
     public enum RolloverScheduleOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
 
     /// <summary>
+    /// What a rollover onto a new website plans besides its records: the
+    /// custom domains' choices, carried out for a section on no website now
+    /// too, whose old one the question was about (#915,
+    /// <c>addressWord.domains</c>); and its deploys set for later off, only
+    /// when it is cut loose from a website (#949 S7b2b). Neither when nothing
+    /// was released because a record is still in place or could not be read:
+    /// the reply then says that no new website was started.
+    /// </summary>
+    private void PlanWhatGoesWithTheOldWebsite(UndoActionStep step, Course course, int section, WebsiteRelease? newWebsite, SiteRelease? released)
+    {
+        if (newWebsite is null || released is null || newWebsite.KeepsTheWebsite) return;
+        if (!released.ReleasedAnything && (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)) return;
+        PlanTheDomains(step, course, section, newWebsite);
+        if (released.ReleasedAnything) PlanScheduledPublishesOff(step, course, section, newWebsite);
+    }
+
+    /// <summary>
     /// The teacher's choice for each custom domain, planned into the
     /// rollover's step (#957; the mac's <c>planTheDomains</c>). Settings that
     /// cannot be read stop the rollover: the choice is never dropped in silence.
@@ -3788,11 +3805,14 @@ public sealed partial class AssistWorkspace
     /// word's, or none, a word from an earlier rollover then going, unless it
     /// is still waiting to be used. Planned before the records are, so that
     /// what they say of the address is still what the teacher saw. A rollover
-    /// that keeps the website leaves the file.
+    /// that keeps the website leaves the file while the course deploys to
+    /// Cloudflare. When it does not, the file goes with the old record, or a
+    /// deploy to Cloudflare added back in a later year would go on with the old
+    /// website by this name.
     /// </summary>
     private static void PlanTheAddress(UndoActionStep step, Course course, int section, WebsiteRelease release)
     {
-        if (release.KeepsTheWebsite) return;
+        if (release.KeepsTheWebsite && RollOverFromTheMenu.DeploysToCloudflare(course)) return;
         string path = RollOverAddressWord.WaitingPath(course.DirectoryPath, section);
         string? before = step.ReadTextIfAny(path);
         if (release.Word is { } chosen)
@@ -4014,13 +4034,7 @@ public sealed partial class AssistWorkspace
                     released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
                 }
                 StopWhenAnOlderRecordStays(released);
-                // Its deploys set for later off in the same step, when the
-                // section is cut loose from a website (#949 S7b2b).
-                if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
-                {
-                    PlanTheDomains(step, course, section, newWebsite);
-                    PlanScheduledPublishesOff(step, course, section, newWebsite);
-                }
+                PlanWhatGoesWithTheOldWebsite(step, course, section, newWebsite, released);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try

@@ -1680,11 +1680,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// given, or one that is used (<c>addressWord.assistants</c>, three
     /// paragraphs); null when nothing is asked.
     /// </summary>
-    private string? AskingForAWord(Course course, int sectionNumber, string website, string rollover, string addressWord) =>
-        TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith is not { } asked ? null
-            : asked + "\n\n"
-              + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {RollOverAddressWord.ExampleWord}\u201d.\n\n"
-              + AssistWording.RolloverWebsiteNotDecided;
+    private string? AskingForAWord(Course course, int sectionNumber, string website, string rollover, string addressWord)
+    {
+        if (TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith is not { } asked) return null;
+        // Never a used word as the example.
+        var question = RollOverFromTheMenu.WordQuestion(course, sectionNumber, DateTime.Now.Year);
+        string example = RollOverAddressWord.Example(question?.Records ?? [], question?.Stem ?? "");
+        return asked + "\n\n"
+               + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {example}\u201d.\n\n"
+               + AssistWording.RolloverWebsiteNotDecided;
+    }
 
     private static bool WouldStartANewWebsite(string website) =>
         string.Equals(website, "new", StringComparison.OrdinalIgnoreCase);
@@ -1881,6 +1886,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (newWebsite is null)
             return AskingForAWord(course, sectionNumber, website, rollover, addressWord) ?? AskingWhichWebsite();
 
+        // A word has named the next website, so nothing will ask what to call
+        // it: the menu's sentences, true here too (#915).
+        bool isNamedByAWord = newWebsite.Word is not null;
         var released = ReleasedBy(newWebsite);
         if (!released.ReleasedAnything)
         {
@@ -1890,18 +1898,21 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
                 return WhatTheUnreleasedRecordsSay(released, fromTheMenu: false);
 
-            NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber);
-            return AssistWording.RolloverHadNoWebsiteYet;
+            NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite, saysTheMenusWords: isNamedByAWord);
+            return isNamedByAWord ? AssistWording.MenuRollOverNotDeployedYet : AssistWording.RolloverHadNoWebsiteYet;
         }
 
-        string said = AssistWording.RolloverStartedANewWebsite(string.Join(", ", released.KeptFiles));
+        string keptAs = string.Join(", ", released.KeptFiles);
+        string said = isNamedByAWord
+            ? RollOverWords.StartedANewWebsite(keptAs, RollOverFromTheMenu.DeploysOnlyToAFolder(course))
+            : AssistWording.RolloverStartedANewWebsite(keptAs);
         // Some destinations released and others not: say so, rather than
         // letting the success sentence stand for the whole section.
         if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
             said += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: false);
 
         // Turned off INSIDE the rollover's step (#949 S7b2b), said from it.
-        switch (newWebsite?.Schedule ?? AssistWorkspace.RolloverScheduleOutcome.NoneWasSet)
+        switch (newWebsite.Schedule)
         {
             case AssistWorkspace.RolloverScheduleOutcome.NoneWasSet: break;
             case AssistWorkspace.RolloverScheduleOutcome.TurnedOff:
@@ -1910,7 +1921,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 said += "\n\n" + AssistWording.RolloverCouldNotTurnOffTheScheduledPublish; break;
         }
 
-        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber);
+        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite, saysTheMenusWords: isNamedByAWord);
         return said;
     }
 
@@ -1963,9 +1974,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
                 return WhatTheUnreleasedRecordsSay(released, fromTheMenu: true);
-            ActivityTrail.Note(ActivityTrail.Event.SectionStartedANewWebsite,
-                "rolled the section over onto a new website — it was not on a website at the moment",
-                course.Code, sectionNumber);
+            NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite, saysTheMenusWords: true);
             return AssistWording.MenuRollOverNotDeployedYet;
         }
 
@@ -1974,7 +1983,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
             started += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: true);
         // Turned off INSIDE the rollover's step (#949 S7b2b), said from it.
-        switch (newWebsite?.Schedule ?? AssistWorkspace.RolloverScheduleOutcome.NoneWasSet)
+        switch (newWebsite.Schedule)
         {
             case AssistWorkspace.RolloverScheduleOutcome.NoneWasSet: break;
             case AssistWorkspace.RolloverScheduleOutcome.TurnedOff:
@@ -1982,13 +1991,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             case AssistWorkspace.RolloverScheduleOutcome.CouldNotTurnOff:
                 started += "\n\n" + AssistWording.RolloverCouldNotTurnOffTheScheduledPublish; break;
         }
-        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite?.Domains);
+        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite, saysTheMenusWords: true);
         return started;
     }
 
     /// <summary>
     /// One trail line per rollover that started a new website, saying where
-    /// last year's details went — or that there were none.
+    /// last year's details went — or that there were none — then that a short
+    /// word is in its address, never the word (#915, <c>addressWord.trail</c>),
+    /// then what was chosen for each custom domain.
     /// </summary>
     /// <remarks>
     /// Recorded HERE rather than in the app, because this server is the single
@@ -2004,14 +2015,17 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// </remarks>
     private static void NoteTheWebsiteOnTheTrail(
         AssistWorkspace.SiteRelease released, string courseCode, int sectionNumber,
-        IReadOnlyList<RollOverCustomDomain.Question>? domains = null)
+        AssistWorkspace.WebsiteRelease newWebsite, bool saysTheMenusWords)
     {
+        string line = "rolled the section over onto a new website — it had not been deployed anywhere yet";
+        if (released.ReleasedAnything)
+            line = "rolled the section over onto a new website — last year's details kept at " + string.Join(", ", released.KeptFiles);
+        else if (saysTheMenusWords)
+            line = "rolled the section over onto a new website — it was not on a website at the moment";
+        if (newWebsite.Word is not null) line += "; a short word in its address";
         ActivityTrail.Note(
             ActivityTrail.Event.SectionStartedANewWebsite,
-            released.ReleasedAnything
-                ? "rolled the section over onto a new website — last year's details kept at "
-                  + string.Join(", ", released.KeptFiles) + RollOverCustomDomain.ForTheTrail(domains ?? [])
-                : "rolled the section over onto a new website — it had not been deployed anywhere yet",
+            line + RollOverCustomDomain.ForTheTrail(newWebsite.Domains),
             courseCode, sectionNumber);
     }
 

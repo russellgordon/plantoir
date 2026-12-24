@@ -635,8 +635,9 @@ public static class FormBuilders
     /// <summary>
     /// The box for the short word in a new website's address (#915): letters
     /// and digits, capitals made small, at most twelve
-    /// (<see cref="RollOverAddressWord.Settled"/>), settled before the text is
-    /// drawn, so the box and the word are never apart.
+    /// (<see cref="RollOverAddressWord.Settled(string, string)"/>), settled
+    /// before the text is drawn, so the box and the word are never apart. A
+    /// letter typed into a full box is refused where it is typed.
     /// </summary>
     public static TextBox AddressWordBox(string word)
     {
@@ -647,12 +648,13 @@ public static class FormBuilders
         {
             instead = null;
             string typed = args.NewText;
-            string kept = RollOverAddressWord.Settled(typed);
-            if (kept == typed) return;
             // The caret is already where the edit puts it (as in ClubShortLabelBox).
-            string beforeTheCaret = typed[..Math.Min(typed.Length, box.SelectionStart + box.SelectionLength)];
+            int caret = Math.Min(typed.Length, box.SelectionStart + box.SelectionLength);
+            (string before, string after) = RollOverAddressWord.Settled(typed[..caret], typed[caret..]);
+            string kept = before + after;
+            if (kept == typed) return;
             if (kept == box.Text) args.Cancel = true;   // the typing is not taken, and the caret stays
-            else instead = (kept, RollOverAddressWord.Settled(beforeTheCaret).Length);
+            else instead = (kept, before.Length);
         };
         box.TextChanging += (_, _) =>
         {

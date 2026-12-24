@@ -18,6 +18,7 @@ public sealed class RefusedEntryTests
             ["Course Settings: a section's custom domain"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(domainBox, fieldId + \"-problem\")"),
             ["Course Settings: a folder's new name"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameProblem\")"),
             ["Course Settings: the new word for a unit"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameUnitWordProblem\")"),
+            ["Roll Over: the short word for a new address"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverAddressWordUsed\")"),
             ["Roll Over: the changed custom domain"] = ("SectionVerbDialog.cs", "new RefusedEntry(box, \"rollOverDomainNotPossible\")"),
             ["New Course: course code"] = ("NewCourseDialog.cs", "new RefusedEntry(_codeBox, \"newCourseCodeWarning\")"),
             ["New Course: timetable section numbers"] = ("NewCourseDialog.cs", "new RefusedEntry(_sectionsBox, \"newCourseSectionsProblem\")"),
@@ -59,8 +60,6 @@ public sealed class RefusedEntryTests
         Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
-        // The word for a new address (#915): not in the contract's list of boxes yet.
-        Assert.Contains("new RefusedEntry(box, \"rollOverAddressWordUsed\")", Source("SectionVerbDialog.cs"));
         Assert.Contains("wordEntry.Show(question.IsUsed ? AssistWording.MenuRollOverWordUsed : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));

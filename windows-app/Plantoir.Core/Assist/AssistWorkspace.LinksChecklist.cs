@@ -543,11 +543,7 @@ public sealed partial class AssistWorkspace
             released = newWebsite is null ? null
                 : PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
             StopWhenAnOlderRecordStays(released);
-            if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
-            {
-                PlanTheDomains(step, course, section, newWebsite);
-                PlanScheduledPublishesOff(step, course, section, newWebsite);
-            }
+            PlanWhatGoesWithTheOldWebsite(step, course, section, newWebsite, released);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -604,11 +600,12 @@ public sealed partial class AssistWorkspace
     /// page record's or the re-date's (the mac's <c>finishTheWebsite</c>):
     /// "started a new website" (AssistToolRunner 5998), or, when only
     /// leftovers moved (no record), their own (5985-5993), as for the records
-    /// of hosts no longer used when the website is kept (#960). The mac's
+    /// of hosts no longer used when the website is kept (#960). A word names
+    /// the next website, so it is a new one whatever moved (#915). The mac's
     /// literals; no contract key holds them.
     /// </summary>
     private static string TheWebsitesEntry(SiteRelease? released, WebsiteRelease? newWebsite, int section) =>
-        newWebsite is { KeepsTheWebsite: true } || released is { Moved.Count: 0, SetAside.Count: > 0 }
+        newWebsite is { KeepsTheWebsite: true } || (newWebsite?.Word is null && released is { Moved.Count: 0, SetAside.Count: > 0 })
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 

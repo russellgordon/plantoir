@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
@@ -26,7 +27,7 @@ public static class RollOverAddressWord
     /// <param name="Stem">The course, the section and the year, as a website's name has them.</param>
     public sealed record Question(IReadOnlyList<Kept> Records, string Stem)
     {
-        /// <summary>What is in the box: always settled (<see cref="Settled"/>).</summary>
+        /// <summary>What is in the box: always settled (<see cref="RollOverAddressWord.Settled(string)"/>).</summary>
         public string Word { get; init; } = "";
 
         /// <summary>Whether an earlier website of this section already has the word.</summary>
@@ -54,21 +55,49 @@ public static class RollOverAddressWord
     /// <summary>The key a rollover's call carries the word under.</summary>
     public const string Argument = "address_word";
 
-    /// <summary>The word in the example an assistant's teacher is shown: "roll this section over onto a new website, fall".</summary>
-    public const string ExampleWord = "fall";
+    /// <summary>The words an assistant's example is taken from, the first not used: "roll this section over onto a new website, fall".</summary>
+    public static readonly IReadOnlyList<string> ExampleWords = Array.AsReadOnly(new[] { "fall", "winter", "spring", "summer", "fall2" });
 
     // ---- The word and the name ------------------------------------------------------
 
-    /// <summary>What the box keeps of what is typed: letters and digits, capitals made small, at most twelve.</summary>
+    /// <summary>
+    /// What the box keeps of what is typed: letters and digits, capitals made
+    /// small, at most twelve. Read by whole characters as the teacher sees
+    /// them, so a letter with a separate accent goes with its accent.
+    /// </summary>
     public static string Settled(string typed)
     {
         var kept = new StringBuilder();
-        foreach (char character in typed.ToLowerInvariant())
+        TextElementEnumerator characters = StringInfo.GetTextElementEnumerator(typed.ToLowerInvariant());
+        while (characters.MoveNext() && kept.Length < LongestWord)
         {
-            if ((char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character)) && kept.Length < LongestWord)
+            string character = characters.GetTextElement();
+            if (character.Length == 1 && (char.IsAsciiLetterLower(character[0]) || char.IsAsciiDigit(character[0])))
                 kept.Append(character);
         }
         return kept.ToString();
+    }
+
+    /// <summary>
+    /// What the box holds after a change: what is before the caret and what is
+    /// after it. When it is too long, what was typed last goes, never what was
+    /// already there (<c>addressWord.fullCases</c>).
+    /// </summary>
+    public static (string Before, string After) Settled(string before, string after)
+    {
+        string keptAfter = Settled(after), keptBefore = Settled(before);
+        int room = LongestWord - keptAfter.Length;
+        return (keptBefore.Length > room ? keptBefore[..room] : keptBefore, keptAfter);
+    }
+
+    /// <summary>The word an assistant shows as its example: never one that is used.</summary>
+    public static string Example(IReadOnlyList<Kept> records, string stem)
+    {
+        foreach (string word in ExampleWords)
+        {
+            if (!IsUsed(word, records, stem)) return word;
+        }
+        return ExampleWords[0];
     }
 
     /// <summary>

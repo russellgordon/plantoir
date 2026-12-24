@@ -203,20 +203,24 @@ public sealed partial record AssistCardCommand(string ToolName, IReadOnlyDiction
     /// "roll this section over onto a new website, fall": the answer to the
     /// question for a short word (#915). Everything after the comma is the
     /// word, one that cannot be used included, which is then asked for again
-    /// rather than handed to the model.
+    /// rather than handed to the model. A closing "please" is courtesy, never
+    /// the word; with nothing else there, no word is sent and one is asked for.
     /// </summary>
     private static AssistCardCommand? RolloverWithAWord(string tidied)
     {
         const string opening = AssistWording.RolloverSayToStartANewWebsite + ",";
         if (!tidied.StartsWith(opening, StringComparison.Ordinal)) return null;
-        string word = tidied[opening.Length..].Trim();
-        if (word.Length == 0) return null;
-        return new AssistCardCommand("re_date_classes", new Dictionary<string, string>
+        const string please = "please";
+        string word = tidied[opening.Length..].Trim(' ', ',');
+        if (word == please || word.EndsWith(" " + please, StringComparison.Ordinal) || word.EndsWith("," + please, StringComparison.Ordinal))
+            word = word[..^please.Length].Trim(' ', ',');
+        var arguments = new Dictionary<string, string>
         {
             ["rollover"] = "yes",
             ["website"] = RollOverFromTheMenu.StartANewWebsite,
-            [RollOverAddressWord.Argument] = word,
-        });
+        };
+        if (word.Length > 0) arguments[RollOverAddressWord.Argument] = word;
+        return new AssistCardCommand("re_date_classes", arguments);
     }
 
     /// <summary>
