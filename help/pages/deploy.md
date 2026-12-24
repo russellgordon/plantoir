@@ -8,6 +8,7 @@ covers:
 - mac-app/QuartzTeachers/Models/StopQuestion.swift
 - mac-app/QuartzTeachers/Views/Settings/StopQuestionSettingsSection.swift
 - mac-app/QuartzTeachers/Views/Section/DeployDestinationLinks.swift
+- mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift
 - contracts/app-rules.json
 - contracts/shared-rules.json
 - mac-app/Tests/Goldens/menu-bar.txt
@@ -21,6 +22,9 @@ keywords:
 - students cannot see
 - site address
 - cannot deploy yet
+- deploy greyed
+- undo deploy
+- take back a deploy
 description: Deploy sends a section's whole website, with every page published for that section, to the place the course deploys to.
 ---
 To deploy a section is to send its website to where students read it. A deploy carries every page that is published for that section at that moment.
@@ -43,21 +47,26 @@ To stop deploys without being asked, tick {{control:stopQuestionDontAskAgain}} i
 
 5. Read the result when the window says the deploy is done.
    - For Netlify or Cloudflare Pages, it says that your website is live, and shows the website's address as a link.
-   - For a folder on this {{machine}}, it says so, and has a {{control:showInFinder}} button.
-   - For a course that deploys to more than one place, it shows a link or a {{control:showInFinder}} button for each.
+   - For a folder on this {{machine}}, it says so, and has two buttons: {{control:deployedFolderOpenInBrowser}} and {{control:showInFinder}}.
+   - For a course that deploys to more than one place, it shows a link or those buttons for each.
 
 {{picture:deploy-3}}
 alt: A finished deploy in the section's window, with the website's address shown as a link.
 
-6. Click the address to open the website and check it.
+6. Click the address to open the website and check it. For a folder, press {{control:deployedFolderOpenInBrowser}}. See [Deploy to a folder for your school's web space](page:folder-deploy).
 
-## The first deploy to a new place
+## Before the first deploy to Cloudflare Pages or Netlify
 
-The first deploy of a section to Netlify or Cloudflare Pages may stop to ask you something. It may ask for a token from your account, and for your surname. Netlify also asks for a name for the website. Cloudflare Pages names the website for you. The window says it is waiting for your answer. These pages say what each question means:
+A deploy to Cloudflare Pages or Netlify needs your account with that service. You set the account up once, in Plantoir's settings, and every course uses it. A deploy never stops part way to ask for it.
+
+Until the account is set up, {{control:deployButton}} is greyed. A banner above the section's website says what is missing, and its {{control:openSettings}} button opens the {{control:plantoirSettingsDeployingPane}} pane. These pages take you through it:
 
 - [Put your site online with Cloudflare Pages](page:cloudflare)
 - [Set up Netlify](page:netlify)
-- [Your site's address](page:site-address)
+
+A course that deploys to a folder on this {{machine}} needs no account.
+
+The first deploy of a section may still ask you something about the website's name. It may ask for your surname, and Netlify also asks for a name for the website. Cloudflare Pages names the website for you. The window says it is waiting for your answer. [Your site's address](page:site-address) says what each question means.
 
 [Choose where a section deploys](page:destinations) explains the three places a course can deploy to.
 
@@ -71,14 +80,35 @@ Previewing first shows you what the deploy will send. See [Preview a section](pa
 
 ## After the deploy
 
-Plantoir may show a list of hidden pages. It appears when pages students can now see link to pages that are still hidden. See [Publish the pages a class page links to](page:links-checklist).
+A line may appear at the top of the section's page, counting hidden pages. It appears when pages students can now see link to pages that are still hidden. See [Publish the pages a class page links to](page:links-checklist).
 
 To have a section deploy at a later time without you, see [Schedule a deploy for later](page:schedule-deploy).
 
+## Take a deploy back
+
+Choose {{menu:editUndo}}, which names the deploy while it is the last thing you did. The website goes back to what it showed before that deploy. Your pages in the course do not change.
+
+- Undo needs the internet and your token, because the website is changed at the service. When either is missing, the command is greyed and a line under it says why.
+- Netlify keeps an earlier website for a limited time. After that the command is greyed, with this reason:
+  {{say:shared-rules#undo.deployStep.words.undoGreyedTooOld}}
+- If the website has been deployed again since, Plantoir changes nothing and says so.
+- A first deploy that is taken back leaves one page at the same address. It says the class website is not available.
+
+[Undo and redo](page:undo) says more, with what happens when the service does not answer.
+
+## Banners above the section's website
+
+A banner is a line above the website in the section's window, with a button that takes you to the place to put it right.
+
+- **Something a deploy needs is missing.** {{control:deployButton}} is greyed until it is there. The banner names it: your Cloudflare Account ID, a token, or both. It also shows when the service did not accept your token, or when your Cloudflare token cannot deploy to your account. Press {{control:openSettings}}. See [See, change or remove a deploy token](page:deploy-tokens).
+- **A Cloudflare token is about to end.** The banner shows when the token's end date is less than 30 days away, and after that date. Deploys still work until the token ends. Press {{control:deployTokenEndOpenSettings}} and change the token.
+- **The section's custom domain is not valid.** The section was deployed, and its website is at the address the service gives. Students cannot reach it at the domain. The banner's button opens the course's settings, where you correct the domain or remove it. See [Choose where a section deploys](page:destinations).
+
 ## If it does not work
 
-- **An alert titled {{control:cannotDeployYet}} appears.** Something the deploy needs is missing, and the alert says what. One example is a Cloudflare Account ID. When that is missing, the alert also has an {{control:openSettings}} button.
-- **{{control:deployButton}} is greyed.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. It is also greyed when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy). Hold the pointer over the button: the button's help says when the folder cannot be used. It also says when the course is being previewed or deployed somewhere else on this {{machine}}.
+- **{{control:deployButton}} is greyed, and a banner is above the website.** Something the deploy needs from Plantoir's settings is missing or was refused. The banner says what. Press {{control:openSettings}}.
+- **{{control:deployButton}} is greyed, with no banner.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. It is also greyed when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy). Hold the pointer over the button: the button's help says when the folder cannot be used. It also says when the course is being previewed or deployed somewhere else on this {{machine}}.
+- **An alert titled {{control:cannotDeployYet}} appears.** The deploy could not start, and the alert says why. One example is a deploy folder that cannot be used.
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
