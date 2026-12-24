@@ -8,6 +8,10 @@ import Foundation
 /// (Return, leaving the row, the window closing, quitting) writes the list as
 /// it should be. `SettingsAutosave` holds the setting back until then.
 ///
+/// A row that repeats another one stays open when it is left, marked, until
+/// its name is one the list does not have (ruling 188). Nothing of it is in
+/// the settings until then.
+///
 /// An edit belongs to the settings file it was begun in: for any other
 /// course it is not there, so nothing typed can reach that course's list.
 @MainActor
@@ -34,6 +38,10 @@ final class SuccessCriteriaHeadingsList {
 
         /// What is typed so far.
         var text: String
+
+        /// The other row that has this heading, once the row was finished
+        /// with it: the row is then marked. Nil while it is not.
+        var repeatedHeading: String? = nil
 
         // MARK: - Computed properties
 
@@ -107,7 +115,7 @@ final class SuccessCriteriaHeadingsList {
 
     /// The ids of the selected rows, for the table.
     func selectedRowIDs(for course: Course) -> Set<String> {
-        if let edit = self.edit(in: course) {
+        if let edit = self.edit(in: course), edit.repeatedHeading == nil || selected.isEmpty {
             return [edit.rowID]
         }
         var ids: Set<String> = []
@@ -130,17 +138,22 @@ final class SuccessCriteriaHeadingsList {
 
     /// The rows clicked. Another row than the one being typed in ends the
     /// edit, as Return does, and is then what is selected, as in the Finder.
+    /// A row that is marked stays open meanwhile.
     func select(rowsWithIDs ids: Set<String>, for course: Course) {
         var clicked: Set<String> = ids
         var headingJustTyped: Set<String> = []
         if let edit = self.edit(in: course) {
             let typedRowStaysSelected: Bool = clicked.remove(edit.rowID) != nil
             if clicked.isEmpty {
-                // The table following the row being typed in.
+                // The table following the row being typed in, or a marked
+                // row chosen again.
+                if edit.repeatedHeading != nil {
+                    selected = []
+                }
                 return
             }
             endEdit(edit.id)
-            if typedRowStaysSelected {
+            if typedRowStaysSelected && self.edit == nil {
                 headingJustTyped = selected
             }
         }
@@ -170,6 +183,11 @@ final class SuccessCriteriaHeadingsList {
             return
         }
         edit.text = text
+        if edit.repeatedHeading != nil {
+            // The mark goes as soon as the name is one the list has not got.
+            edit.repeatedHeading = otherRow(repeatedBy: edit)
+            selected = []
+        }
         self.edit = edit
         let headings: [String] = headingsWithWhatIsTyped(edit)
         if headings == edit.headingsBefore {
@@ -179,10 +197,17 @@ final class SuccessCriteriaHeadingsList {
         }
     }
 
-    /// Return was pressed in the row, or it was left. An edit that has
-    /// already ended is not ended again.
+    /// Return was pressed in the row, or it was left. A heading another row
+    /// has stays where it is, marked. An edit that has already ended is not
+    /// ended again.
     func endEdit(_ id: UUID) {
         guard let edit, edit.id == id else {
+            return
+        }
+        if let repeated = otherRow(repeatedBy: edit) {
+            if edit.repeatedHeading != repeated {
+                self.edit?.repeatedHeading = repeated
+            }
             return
         }
         let headings: [String] = headingsWithWhatIsTyped(edit)
@@ -192,8 +217,6 @@ final class SuccessCriteriaHeadingsList {
             selected = [typed]
         } else if let original = edit.original {
             selected = [original]
-        } else if let repeated = SuccessCriteriaHeadings.headingThatRepeats(typed, in: headings) {
-            selected = [repeated]
         }
         if let original = edit.original, headings == edit.headingsBefore {
             selected = [original]
@@ -214,12 +237,23 @@ final class SuccessCriteriaHeadingsList {
         self.edit = nil
     }
 
+    /// The row cannot stay open: the page or the list is going away, or
+    /// something is done to another row. It is ended as Return ends it, and
+    /// what would only be marked is dropped, as Escape drops it.
+    func closeTheEdit() {
+        guard let edit else {
+            return
+        }
+        endEdit(edit.id)
+        cancelEdit(in: edit.course)
+    }
+
     /// The row menu's Remove. A row being typed in is finished first, as
     /// Return finishes it, and `autosave` is told, so that its new name and
     /// the removal are a step each.
     func removeFromTheRowMenu(_ headings: Set<String>, from course: Course, autosave: SettingsAutosave?) {
         if let edit = self.edit(in: course) {
-            endEdit(edit.id)
+            closeTheEdit()
             autosave?.fieldWasLeft(field: edit.id)
         }
         remove(headings, from: course)
@@ -227,8 +261,13 @@ final class SuccessCriteriaHeadingsList {
 
     /// − and Delete: the selected rows, or the one being typed in.
     func removeSelected(from course: Course) {
+        // Another row, chosen while a marked one stays open.
+        let chosen: Set<String> = selected
         // A new row only goes away; a renamed one is removed as it was.
         cancelEdit(in: course)
+        if !chosen.isEmpty {
+            selected = chosen
+        }
         remove(selected, from: course)
     }
 
@@ -264,14 +303,18 @@ final class SuccessCriteriaHeadingsList {
     }
 
     private func begin(original: String?, text: String, in course: Course) {
-        if let edit {
-            endEdit(edit.id)
-        }
+        closeTheEdit()
         storedBeforeTheEdit = course.configuration.values[SuccessCriteriaHeadingsList.key]
         selected = []
         edit = Edit(
             id: UUID(), course: course, original: original,
             headingsBefore: course.configuration.successCriteriaHeadings, text: text
+        )
+    }
+
+    private func otherRow(repeatedBy edit: Edit) -> String? {
+        return SuccessCriteriaHeadings.otherRow(
+            repeatedBy: edit.text, renaming: edit.original, in: edit.headingsBefore
         )
     }
 

@@ -122,8 +122,26 @@ struct SuccessCriteriaHeadingsTable: View {
                     EmptyView()
                 }
             }
+            if let repeated = edit?.repeatedHeading {
+                StatusColour.blocking.sentence(CourseSettingsWording.myProgressHeadingRepeated(repeated))
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("problem-\(title)")
+            }
         }
         .padding(.vertical, 4)
+        .onChange(of: edit?.repeatedHeading) { (_: String?, repeated: String?) in
+            // The sentence appears away from where VoiceOver is.
+            if let repeated {
+                PlanShareAnnouncer.say(CourseSettingsWording.myProgressHeadingRepeated(repeated))
+            }
+        }
+        .onChange(of: isEnabled) { (_: Bool, isEnabledNow: Bool) in
+            // Nothing in a greyed list is typed in.
+            if !isEnabledNow {
+                list.closeTheEdit()
+            }
+        }
         .onChange(of: list.edit?.id) { (before: UUID?, now: UUID?) in
             // The new row first, so that one is always held while typed in.
             if let now {
@@ -135,7 +153,7 @@ struct SuccessCriteriaHeadingsTable: View {
         }
         .onDisappear {
             if let edit = list.edit {
-                list.endEdit(edit.id)
+                list.closeTheEdit()
                 autosave?.fieldWasLeft(field: edit.id)
             }
         }
@@ -193,8 +211,9 @@ struct SuccessCriteriaHeadingsTable: View {
             }
         }
         .onDeleteCommand {
-            // Delete does what − does.
-            if isEnabled && edit == nil && list.canRemove(from: course) {
+            // Delete does what − does. While a row is typed in it is the
+            // text's, unless another row was chosen beside a marked one.
+            if isEnabled && (edit == nil || !list.selected.isEmpty) && list.canRemove(from: course) {
                 list.removeSelected(from: course)
             }
         }
@@ -226,6 +245,17 @@ struct SuccessCriteriaHeadingBox: View {
 
     @FocusState var hasTheKeyboard: Bool
 
+    // MARK: - Computed properties
+
+    /// The sentence under the list, for VoiceOver on the box; empty when the
+    /// row is not marked.
+    var whatIsWrong: String {
+        guard let repeated = edit.repeatedHeading else {
+            return ""
+        }
+        return CourseSettingsWording.myProgressHeadingRepeated(repeated)
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -238,6 +268,17 @@ struct SuccessCriteriaHeadingBox: View {
         )
         .labelsHidden()
         .borderedTextField()
+        .overlay(alignment: .trailing) {
+            if edit.repeatedHeading != nil {
+                // `color`, not `style`: the box stays white in a selected row.
+                Image(systemName: StatusColour.blocking.filledSymbolName)
+                    .foregroundStyle(StatusColour.blocking.color)
+                    .padding(.trailing, 6)
+                    .allowsHitTesting(false)
+                    // The box says the sentence.
+                    .accessibilityHidden(true)
+            }
+        }
         .padding(.vertical, -SuccessCriteriaHeadingBox.spaceAroundARowsText)
         .focused($hasTheKeyboard)
         .onSubmit {
@@ -255,6 +296,7 @@ struct SuccessCriteriaHeadingBox: View {
             }
         }
         .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(whatIsWrong))
         .accessibilityIdentifier("editing-\(title)")
     }
 

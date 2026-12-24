@@ -83,6 +83,20 @@ enum SuccessCriteriaHeadings {
         return nil
     }
 
+    /// The other row that has the heading typed, or nil. `old` is the row
+    /// being renamed, nil for a new one; its own name is not a repeat.
+    static func otherRow(repeatedBy typed: String, renaming old: String?, in headings: [String]) -> String? {
+        let heading: String = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if normalised(heading).isEmpty || heading == old {
+            return nil
+        }
+        var others: [String] = headings
+        if let old {
+            others = removing([old], from: headings)
+        }
+        return headingThatRepeats(heading, in: others)
+    }
+
     /// Unicode's punctuation categories, or white space.
     private static func isPunctuationOrSpace(_ scalar: Unicode.Scalar) -> Bool {
         if scalar.properties.isWhitespace {

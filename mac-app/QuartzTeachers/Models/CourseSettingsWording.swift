@@ -45,6 +45,15 @@ enum CourseSettingsWording {
     nonisolated static let myProgressInclude: String = "Include the My progress page"
     nonisolated static let myProgressHeadingsLabel: String = "Success criteria headings"
 
+    /// Under the list while the row typed in repeats another one; {heading}
+    /// is the other row's own spelling.
+    nonisolated static let myProgressHeadingRepeated: String =
+        "“{heading}” is already in the list. Type a different heading."
+
+    nonisolated static func myProgressHeadingRepeated(_ heading: String) -> String {
+        return myProgressHeadingRepeated.replacingOccurrences(of: "{heading}", with: heading)
+    }
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"

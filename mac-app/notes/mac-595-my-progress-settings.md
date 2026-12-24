@@ -50,6 +50,23 @@ Start from this branch's head. Everything is in `contracts/`; nothing here is a 
 7. Undo of a removal selects the rows that came back; Redo removes the same ones.
 8. Stale text to change with it: the "#595" comments in `CourseConfiguration.cs` and `documentation/12-windows-app.md` ("read-only … the switch and the list are #595"). No `NamedGapLedger.cs` row names #595.
 
-### Queued question
+## A heading already in the list stays, marked (ruling 188, 2026-12-23)
 
-A heading renamed to one already in the list goes back to its old name with nothing said (`whenAnEditEnds`). The Finder says the name is taken; a custom domain that cannot be used goes back silently, as here. Kept as it is.
+Built from `vm-tools/briefs/2026-12-23-page6-FACTS.md`, section B. The rule is `myProgress.settings.whenItRepeats`; the sentence `courseSettingsWording.myProgressHeadingRepeated`.
+
+- **When it is marked.** Only when the edit would have ended. HIG, Text fields, read live 2026-12-23: "The appropriate time to check the data depends on the context: when entering an email address, it's best to validate when people switch to another field". Entering data: "provide feedback as soon as you detect a problem"; so the mark goes at the keystroke that puts it right. Lists and tables says nothing about a wrong cell. Feedback: "When status feedback is available near the items it describes, people get important information without having to take action", so no alert.
+- **The sign.** The app has one symbol for a problem that stops (`StatusColour.blocking`, #994), so the box and the sentence wear that and not the drawing's exclamation mark. In the box it has the plain colour, because the box stays white in a selected row.
+- **VoiceOver.** The sentence is announced when the mark comes and is the box's hint; the sign itself is hidden from it.
+- **Not saved.** A repeat has never reached the settings (`renaming`, `adding` leave the list as it was), so closing and quitting have nothing to write. `closeTheEdit()` is for whatever cannot leave the row open.
+- **Decided here, not on the page he saw:** a click on another row leaves the marked row open and highlights the one clicked; +, Rename, Remove, − and Delete on another row, and the switch turned off, drop what was typed, as closing does.
+
+What Windows must copy, besides the list above:
+
+1. `courseSettingsWording.myProgressHeadingRepeated`, with the OTHER row's spelling in it.
+2. `myProgress.settings.whenItRepeats`, all of it, and the changed `whenAnEditEnds`.
+3. `cases` with `marked`, and `whileTypingCases` with `marked`, `returnFirst`, `clickFirst`, `type` and `goesAway` (how: `casesHow`, `whileTypingCasesHow`).
+4. Windows' own sign for a problem that stops, in the box, and the sentence under the list; the sentence announced when it comes, and as the box's help text for a screen reader.
+5. The setting stays held while the marked row is open, though the keyboard may be elsewhere.
+6. Tests of the shapes of `testAHeadingAlreadyInTheListStaysMarkedAndIsNotSaved`, `testRemovingAnotherRowBesideAMarkedOne`, `testAMarkedRowIsDroppedWithTheSwitchAndWithTheWindow` and `testVoiceOverHearsWhyTheRowIsMarked`.
+
+Not looked at in the app, and not yet run: the screen was the owner's.
