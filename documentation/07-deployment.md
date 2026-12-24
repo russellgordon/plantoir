@@ -1221,7 +1221,7 @@ sections a year could reach in about seven years, is #723: some accounts seem
 to be held to fewer, so the message names no number (ruling 142).
 `cloudflare_api` raises `CloudflareAccountFull` on Cloudflare's code 8000027,
 never on its words, and the deploy prints the ruled lines, which
-`FailureExplainer` lifts. **Unproven:** the code comes from the titles of
+`FailureExplainer` lifts in both apps, one paragraph a line. **Unproven:** the code comes from the titles of
 Cloudflare's community forum; no refusal has been seen, and none is to be made
 by filling a real account. If the code is another, the teacher sees Cloudflare's
 own words, as before.
