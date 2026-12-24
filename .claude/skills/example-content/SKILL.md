@@ -1247,8 +1247,10 @@ added. A wrong licence claim is worse than a gap: when a licence cannot be
 verified, choose another work.
 
 - **A video is embedded, never copied**: the YouTube picture form
-  `![](https://www.youtube.com/watch?v=...)` on a line of its own, as the
-  shipped `plantoir-page-authoring` skill gives it. Prefer an institution's
+  `![what the video is](https://www.youtube.com/watch?v=...)` on a line of its
+  own, as the shipped `plantoir-page-authoring` skill gives it. The words are
+  the player's title, which a screen reader reads out: never leave them empty
+  (#940, `scripts/test_embeds_and_watcher.py`). Prefer an institution's
   own channel (a national arts body, a museum, a school board, a public
   broadcaster) to an individual's.
 - **A picture is carried by the payload, BESIDE the page that shows it**, in
