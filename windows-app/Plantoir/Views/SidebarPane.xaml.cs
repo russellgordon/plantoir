@@ -14,6 +14,7 @@ using Plantoir.Core.Scripting;
 using Plantoir.Services;
 using Plantoir.ViewModels;
 using RemoveCourseObsidianQuestion = Plantoir.Core.Undo.RemoveCourseObsidianQuestion;
+using RenameCourseObsidianQuestion = Plantoir.Core.Undo.RenameCourseObsidianQuestion;
 
 namespace Plantoir.Views;
 
@@ -2947,11 +2948,12 @@ public sealed partial class SidebarPane : UserControl
         }
         Workspace.Reload();
         _window.ApplyState();
-        if (wizard.CreatedCourseCode is { } code)
+        // The new course is opened and its Section 1 selected (#1165, ruling
+        // 211.13); a course kept for reference is selected itself.
+        if (wizard.CreatedCourseCode is { } code && AfterCreateCourse.Selects(code, Workspace.Courses) is { } made)
         {
-            Workspace.Selection = wizard.CreatedIsExample
-                ? new SidebarSelection.SectionItem(code, 1)
-                : new SidebarSelection.CourseItem(code);
+            Workspace.Selection = made;
+            RevealTheSelection();
         }
     }
 
@@ -3112,58 +3114,8 @@ public sealed partial class SidebarPane : UserControl
         string newNormalized = CourseCodeValidator.Normalize(requestedCode);
         if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return;
 
-        if (FolderActions.ObsidianIsRunning)
-        {
-            var obsidianDialog = new ContentDialog
-            {
-                Title = CourseRenamer.ObsidianHoldTitle(course.Code),
-                Content = $"Renaming moves the course folder, so Obsidian needs to close and reopen with the new course code {newNormalized}.",
-                PrimaryButtonText = "Close Obsidian and Rename",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-            };
-            if (await ShowDialogSafelyAsync(obsidianDialog) != ContentDialogResult.Primary) return;
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
-            await FolderActions.QuitObsidianAndWait();
-            // Asked AGAIN after the wait, and this is the WIDEST window in the
-            // whole rename: quitting Obsidian polls for up to about eight
-            // seconds (5 s for its windows, 3 s for its processes, #581) with
-            // NO dialog on screen at all, so the File menu and Ctrl+O are
-            // both fully live. Everything below reads the LIVE workspace — the
-            // taken-codes list, the reload, and the selection it sets — so a
-            // folder chosen during those seconds would have this rename
-            // select a course code in a folder that never had one, which is
-            // the "Course Not Found" #162 exists to remove. A check before a
-            // wait says nothing about what is true after it.
-            //
-            // What this leaves the teacher with, decided rather than
-            // overlooked: Obsidian has been QUIT and is not reopened, and
-            // nothing says so. Nothing on disk is half-done — the rename has
-            // not run at all — so the cost is an editor they have to open
-            // again. Reopening it here was rejected: the vault to reopen is
-            // the one in the folder they have just left, so Plantoir would
-            // pull them back to a folder they deliberately moved away from,
-            // and the folder they ARE in may have no vault of that name at
-            // all. Saying it was rejected too — the contract's rule is that a
-            // confirmation about a folder the window has left is silently void
-            // (workingFolderSelection.alsoCleared), and a sentence about the
-            // old folder is exactly what it forbids.
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
-            // Obsidian did not close (a question of its own on screen): never
-            // move the folder or register a vault under it (#581 review) — it
-            // would write its own list back over the new one. Nothing has been
-            // done, and the teacher is told so.
-            if (FolderActions.ObsidianIsRunning)
-            {
-                // Fired, not waited on: nothing follows it but the return, and a
-                // wait here would be one more the folder guard has to cover.
-                _ = ShowError("Obsidian didn’t close",
-                    $"{course.Code} was not renamed, because Obsidian is still open. Close Obsidian, then rename the course again.");
-                return;
-            }
-        }
+        string coursesDir = Path.Combine(folder, "courses");
+        string renamedFolder = Path.Combine(coursesDir, newNormalized);
 
         // Off the UI thread (#899 Win-27, the mac's pm-5): the step is planned
         // and made on a worker while the course is claimed under its old code
@@ -3174,23 +3126,11 @@ public sealed partial class SidebarPane : UserControl
         // before the wait and after it (the worker sets only the course's
         // settings record, FinishRecord, while the claim greys those
         // settings; the reload follows); the claim goes back once the course
-        // shows under its new code, or before a failure is shown.
-        CourseRenamer.UnderWay? run = null;
-        try
+        // shows under its new code, or as a failure leaves here.
+        async Task<bool> RenameNow()
         {
-            string coursesDir = Path.Combine(folder, "courses");
-            run = await CourseRenamer.RenameUnderWayAsync(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code).ToList());
+            using CourseRenamer.UnderWay run = await CourseRenamer.RenameUnderWayAsync(course, requestedCode, coursesDir, Workspace.Courses.Select(c => c.Code).ToList());
             var outcome = run.Outcome;
-
-            if (FolderActions.ObsidianIsInstalled)
-            {
-                string newVaultPath = Path.Combine(coursesDir, outcome.NewCode);
-                // Not added (its list is busy, or could not be read whole): the
-                // list is as it was, startup.log says why, and the rename is
-                // done all the same. The course's next Open in Obsidian adds
-                // it, or says why it cannot (#1008).
-                _ = FolderActions.RegisterVault(newVaultPath);
-            }
 
             // Asked again after the step (#899 Win-27 review, MEDIUM 1): the
             // step can take seconds with no dialog up, and File > Open Working
@@ -3200,8 +3140,7 @@ public sealed partial class SidebarPane : UserControl
             // Not Found"). The claim goes back either way, and what happened is
             // still told, as Get Ready and the links checklist tell what their
             // press did after the folder moved: the notice and any failure name
-            // the course, so they stay true. The vault above is registered by
-            // the renamed folder's own path, so it stays before this check.
+            // the course, so they stay true.
             if (askedIn is not null)
                 SectionVisits.Shared.FollowRename(askedIn, course.Code, outcome.NewCode, course.SectionNumbers);
             bool folderMoved = TheFolderMovedUnderThisConfirmation(askedIn);
@@ -3213,7 +3152,7 @@ public sealed partial class SidebarPane : UserControl
                 Refresh();
             }
             // The course shows under its new code (or its folder is no longer
-            // shown): the claim goes back.
+            // shown): the claim goes back. Leaving here again is harmless.
             run.Dispose();
 
             if (CourseRenamer.NoticeAfterRenaming(outcome) is { } notice)
@@ -3226,17 +3165,53 @@ public sealed partial class SidebarPane : UserControl
                 };
                 _ = ShowDialogSafelyAsync(noticeDialog);
             }
+            return true;
+        }
+
+        try
+        {
+            // Asked only when this course is open there (#1166, ruling 211.16).
+            IReadOnlyList<string> openVaults = ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry());
+            if (!RenameCourseObsidianQuestion.Asks(course.DirectoryPath, openVaults))
+            {
+                // A running Obsidian writes its own list back when it quits, so
+                // its list is left alone then (#581 review). Not added, then or
+                // because the list could not be read whole: the course's next
+                // Open in Obsidian adds it, or says why it cannot (#1008).
+                if (await RenameNow() && FolderActions.ObsidianIsInstalled && !FolderActions.ObsidianIsRunning)
+                    _ = FolderActions.RegisterVault(renamedFolder);
+                return;
+            }
+
+            var obsidianDialog = new ContentDialog
+            {
+                Title = RenameCourseObsidianQuestion.TitleText(course.Code),
+                Content = FormBuilders.DialogExplanation(RenameCourseObsidianQuestion.QuestionText(openVaults.Count)),
+                PrimaryButtonText = RenameCourseObsidianQuestion.ButtonText,
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            AutomationProperties.SetAutomationId(obsidianDialog, "renameCourseObsidianQuestion");
+            // The folder is asked about after the yes, and again once Obsidian
+            // has closed: that wait is up to about eight seconds (#581) with no
+            // dialog on screen, so Ctrl+O is live. Another folder chosen by
+            // then: nothing is renamed, and Obsidian's vaults open again where
+            // they were, as the question said they would.
+            RenameCourseObsidianQuestion.Ended ended = await RenameCourseObsidianQuestion.AskThenRenameAsync(
+                course.DirectoryPath, renamedFolder, openVaults,
+                ask: async () => await ShowDialogSafelyAsync(obsidianDialog) == ContentDialogResult.Primary,
+                quit: () => FolderActions.QuitObsidianAndWait(),
+                stillRunning: () => FolderActions.ObsidianIsRunning,
+                register: renamedTo => { if (FolderActions.ObsidianIsInstalled) _ = FolderActions.RegisterVault(renamedTo); },
+                reopen: FolderActions.ReopenVaults,
+                stillHere: () => !TheFolderMovedUnderThisConfirmation(askedIn),
+                rename: async () => !TheFolderMovedUnderThisConfirmation(askedIn) && await RenameNow());
+            if (ended == RenameCourseObsidianQuestion.Ended.ObsidianDidNotClose)
+                await ShowError(RenameCourseObsidianQuestion.DidNotCloseTitle, RenameCourseObsidianQuestion.DidNotCloseText(course.Code));
         }
         catch (Exception ex)
         {
-            // Given back BEFORE the failure is shown (a refusal or a failed
-            // step has given it back already; twice is harmless).
-            run?.Dispose();
             await ShowError("Could not rename course", ex.Message);
-        }
-        finally
-        {
-            run?.Dispose();
         }
     }
 }

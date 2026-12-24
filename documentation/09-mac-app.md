@@ -10274,7 +10274,10 @@ cannot tell), and "Add Them" otherwise. When the course was closed as the
 offer was shown and is open by the time Add Them is pressed, the reopen
 question asks rather than closing straight away (it used to close at once).
 
-**The rename** already asked, with "Close Obsidian and Rename"; unchanged.
+**The rename** already asked, with "Close Obsidian and Rename", and only when
+the course is open there; since #1166 (ruling 211.16) its words and cases are in
+`contracts/course-management.json` → `renamingWhileOpenInObsidian`, and Windows
+does the same (`RenameCourseAsksAboutObsidianTests` on both).
 
 **Words and cases:** `contracts/shared-rules.json` → `obsidianNeverClosedUnasked`
 (`closeCases`, `wording`, `knownLimits`, `rejected`). Tests:
