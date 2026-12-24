@@ -63,7 +63,9 @@ nonisolated struct SharedMediaStore: Sendable {
         /// the program's exit status), for the trail only: the sentence a
         /// teacher reads never carries it (THE MODEL, line 4; 785b-3 review
         /// 1). A reason Plantoir can name is a case of its own.
-        case couldNotSave(String)
+        /// `diskIsFull` is the one reason carried beside it, for `FullDisk`:
+        /// a replace that stopped for it has its own message (#595).
+        case couldNotSave(String, diskIsFull: Bool = false)
         case backupFolderUnreadable
         case backupDidNotReadBack
         case restoreFolderUnreadable
@@ -250,6 +252,12 @@ nonisolated struct SharedMediaStore: Sendable {
                 return "exit status \(status)"
             }
             return errors
+        }
+
+        /// The failure of a program, and whether the disk was full, which
+        /// only what it printed can say.
+        var problem: Problem {
+            return Problem.couldNotSave(whatWentWrong, diskIsFull: RestoreSwap.saysTheDiskIsFull(errors))
         }
     }
 
@@ -438,23 +446,26 @@ nonisolated struct SharedMediaStore: Sendable {
         rules: ArchiveRules
     ) throws -> Written {
         var detail: String = ""
+        var diskIsFull: Bool = false
         do {
             return try writeSmallBackupSteps(
                 courseFolderURL: courseFolderURL, courseCode: courseCode, zipName: zipName, rules: rules
             )
         } catch let problem as Problem {
-            guard case .couldNotSave(let words) = problem else {
+            guard case .couldNotSave(let words, let isFull) = problem else {
                 throw problem
             }
             detail = words
+            diskIsFull = isFull
         } catch {
             detail = error.localizedDescription
+            diskIsFull = FullDisk.isTheReason(for: error)
         }
         ActivityTrail.note(
             .backupCouldNotBeSaved,
             ActivityTrail.backupCouldNotBeSavedLine(course: courseCode, backupFileName: zipName, detail: detail)
         )
-        throw Problem.couldNotSave(detail)
+        throw Problem.couldNotSave(detail, diskIsFull: diskIsFull)
     }
 
     /// `writeSmallBackup`'s steps, which may throw the system's own errors.
@@ -653,13 +664,13 @@ nonisolated struct SharedMediaStore: Sendable {
         let temporary: URL = groupURL.appendingPathComponent(temporaryName)
         do {
             if !SharedMediaFiles.copy(from: parent, at: sourcePath, to: group, at: temporaryName) {
-                let failure: String = String(cString: strerror(errno))
+                let failure: Int32 = errno
                 // A picture that still reads was not the fault: the write
                 // into the backup was (785b-3 review 1, L3).
                 if SharedMediaFiles.checksum(in: parent, at: sourcePath) == nil {
                     throw Problem.mediaUnreadable(RestoreWholeCourseWording.pathInsideMedia(pathForWords))
                 }
-                throw Problem.couldNotSave(failure)
+                throw SharedMediaStore.problem(ofSystemError: failure)
             }
             hooks.copiedIntoTheStore(temporary)
             let copied: String? = SharedMediaFiles.checksum(in: group, at: temporaryName)
@@ -673,7 +684,7 @@ nonisolated struct SharedMediaStore: Sendable {
             }
             SharedMediaFiles.flush(in: group, at: temporaryName)
             if !SharedMediaFiles.rename(in: group, from: temporaryName, to: checksum) {
-                throw Problem.couldNotSave(String(cString: strerror(errno)))
+                throw SharedMediaStore.problem(ofSystemError: errno)
             }
         } catch {
             if hooks.tidiesUpAfterAFailure {
@@ -711,7 +722,7 @@ nonisolated struct SharedMediaStore: Sendable {
             "/usr/bin/zip", arguments, in: courseFolderURL.deletingLastPathComponent()
         )
         if pages.status != 0 {
-            throw Problem.couldNotSave(pages.whatWentWrong)
+            throw pages.problem
         }
 
         // The list goes in from a folder of its own, so the zip holds it at
@@ -725,7 +736,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/zip", ["-q", "-X", temporaryZipURL.path, SharedMediaList.nameInsideTheZip], in: listFolder
             )
             if adding.status != 0 {
-                throw Problem.couldNotSave(adding.whatWentWrong)
+                throw adding.problem
             }
             // Tested before it is given its name: a backup that says it was
             // made and cannot be opened is the worst fault there is here.
@@ -733,7 +744,7 @@ nonisolated struct SharedMediaStore: Sendable {
                 "/usr/bin/unzip", ["-tqq", temporaryZipURL.path], in: listFolder
             )
             if test.status != 0 {
-                throw Problem.couldNotSave(test.whatWentWrong)
+                throw test.problem
             }
             let readBack: Data? = try? SharedMediaStore.listData(insideZipAt: temporaryZipURL)
             guard let readBack, readBack == list else {
@@ -1588,12 +1599,18 @@ nonisolated struct SharedMediaStore: Sendable {
     static func writeWhole(_ data: Data, to destination: URL) throws {
         let temporary: URL = destination.deletingLastPathComponent()
             .appendingPathComponent(".writing-\(UUID().uuidString)")
-        try data.write(to: temporary)
+        do {
+            try data.write(to: temporary)
+        } catch {
+            // A disk that filled part of the way leaves what was written.
+            try? FileManager.default.removeItem(at: temporary)
+            throw error
+        }
         flushToDisk(temporary)
         if rename(temporary.path, destination.path) != 0 {
-            let reason: String = String(cString: strerror(errno))
+            let failure: Int32 = errno
             try? FileManager.default.removeItem(at: temporary)
-            throw Problem.couldNotSave(reason)
+            throw SharedMediaStore.problem(ofSystemError: failure)
         }
     }
 
@@ -1608,7 +1625,12 @@ nonisolated struct SharedMediaStore: Sendable {
         if failure == EEXIST {
             throw Problem.nameAlreadyTaken(destination.lastPathComponent)
         }
-        throw Problem.couldNotSave(String(cString: strerror(failure)))
+        throw SharedMediaStore.problem(ofSystemError: failure)
+    }
+
+    /// A failure of the system's own, by its number.
+    static func problem(ofSystemError failure: Int32) -> Problem {
+        return Problem.couldNotSave(String(cString: strerror(failure)), diskIsFull: FullDisk.isWhat(failure))
     }
 
     /// A name as `zip -x` reads it literally (`ObsidianFigureAddOns.zipLiteral`

@@ -320,19 +320,26 @@ public sealed class ReferenceReplacerTests : IDisposable
             TheOldCourseAndTheNewOne(reference: theCase["live"] is null);
             if (theCase["asideAlreadyThere"] is not null) Directory.CreateDirectory(Path.Combine(Courses, ReferenceReplacer.AsidePrefix + Old));
             string failAt = theCase["failAt"]?.ToString() ?? "";
+            bool diskIsFull = theCase["diskIsFull"]?.GetValue<bool>() ?? false;
             string openFile = theCase["openFile"]?.ToString() ?? "";
             if (openFile.Length > 0) AddAFile(openFile);
             string busy = theCase["busy"]?.ToString() ?? "", obsidian = theCase["obsidian"]?.ToString() ?? "";
             bool backedUp = false;
             FileStream? held = null;
+            UndoForThisProcess list = List();
+            // The new course's one rename answers as a full disk does.
+            UndoDoor? door = failAt == "takeInNew" && diskIsFull
+                ? new UndoDoor(list.Journal, list.Maintainers, new UndoSeams { RenameAnswers = (from, _) => string.Equals(from, Staging, StringComparison.OrdinalIgnoreCase) ? 112 : null })
+                : null;
             var world = new ReferenceReplacer.World
             {
-                Undo = List(),
+                Undo = list,
+                Door = door,
                 IsBusy = (_, _, _) => busy == "atTheStart" || (busy == "afterTheBackUp" && backedUp),
                 ObsidianHoldsIt = _ => obsidian == "atTheStart" || (obsidian == "afterTheBackUp" && backedUp),
                 BackUp = (course, courses, occasion) =>
                 {
-                    if (failAt == "backUp") { _steps.Add("backUp:fails"); throw new IOException("the disk is full"); }
+                    if (failAt == "backUp") { _steps.Add("backUp:fails"); throw diskIsFull ? AFullDisk() : new IOException("refused"); }
                     _steps.Add("backUp");
                     string zip = CourseArchiver.BackUpCourse(course, courses, occasion);
                     backedUp = true;
@@ -351,10 +358,10 @@ public sealed class ReferenceReplacerTests : IDisposable
                 {
                     try
                     {
-                        if (failAt == "replaceAsOneStep") throw new IOException("refused");
+                        if (failAt == "replaceAsOneStep") throw diskIsFull ? AFullDisk() : new IOException("refused");
                         // Held open with no delete sharing, as Word holds a document: a rename of its folder is refused.
                         if (failAt == "takeOutOld") held = OpenAsWordDoes(openFile);
-                        if (failAt == "takeInNew")
+                        if (failAt == "takeInNew" && !diskIsFull)
                             held = new FileStream(Path.Combine(Staging, "course_config.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
                         step.Make();
                         _steps.Add("replaceAsOneStep");
@@ -375,12 +382,15 @@ public sealed class ReferenceReplacerTests : IDisposable
             using CourseActivity.FolderRenameClaim? renaming = theCase["folderRename"] is null ? null : CourseActivity.BeginFolderRename(_folder, Old);
 
             string? said = null, sentence = null;
+            bool saidFull = false;
             try { Replace(world); }
-            catch (ReferenceReplacer.NotReplaced refused) { (said, sentence) = (refused.WordingKey, refused.Message); }
+            catch (ReferenceReplacer.NotReplaced refused) { (said, sentence, saidFull) = (refused.WordingKey, refused.Message, ReferenceImport.TheDiskIsFull(refused)); }
 
             JsonNode expect = theCase["expect"]!;
             Assert.True(expect["steps"]!.AsArray().Select(step => step!.ToString()).SequenceEqual(_steps), $"{name}: {string.Join(", ", _steps)}");
             Assert.True(expect["said"]?.ToString() == said, $"{name}: said {said}");
+            // Why, carried beside the sentence (ruling 221.11).
+            Assert.True(diskIsFull == saidFull, $"{name}: the disk was full: {saidFull}");
             if (openFile.Length > 0) Assert.Equal(ReferenceReplaceWording.FileIsOpen("ICS3U", Path.GetFileName(openFile)), sentence);
             bool replaced = expect["new"]!.ToString() == "inPlace";
             Assert.True(PageAtThePlace() == (replaced ? "# New\n" : "# Old\n"), name);
@@ -390,8 +400,12 @@ public sealed class ReferenceReplacerTests : IDisposable
             Assert.True(Trail().Split('\n').Count(text => text.Contains(line, StringComparison.Ordinal)) == 1, $"{name}: {Trail()}");
             replayed++;
         }
-        Assert.Equal(14, replayed);
+        Assert.Equal(17, replayed);
     }
+
+    /// <summary>What Windows gives for a full disk, inside the store's own problem as a backup throws it.</summary>
+    private static Exception AFullDisk() =>
+        SharedMediaProblem.CouldNotSave("what Windows says", new IOException("what Windows says", unchecked((int)0x80070000) | 112));
 
     /// <summary>A file put in the old course, which is then locked again as Plantoir leaves it.</summary>
     private void AddAFile(string inside)

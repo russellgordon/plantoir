@@ -788,6 +788,15 @@ public sealed partial class SidebarPane
         Workspace.Reload();
         _window.ApplyState();
 
+        // A Replace the disk had no room for has a message of its own, in place
+        // of the done screen (whenTheDiskFills.withReplace, ruling 221.11).
+        foreach (var outcome in outcomes)
+        {
+            if (!outcome.TheDiskFilledForAReplace) continue;
+            await ShowError(ReferenceImport.DiskIsFullTitle(outcome.Course), ReferenceImport.DiskIsFullMessage(outcome.Course));
+            return;
+        }
+
         // The done screen: one line per course, in the same scroll region as
         // the rest, with the sentence that says where they are outside it.
         var lines = new StackPanel { Spacing = 6 };

@@ -442,6 +442,90 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U")
     }
 
+    /// The words and the buttons a system alert shows.
+    func wordsAndButtons(in alert: NSWindow) -> (words: [String], buttons: [NSButton]) {
+        var words: [String] = []
+        var buttons: [NSButton] = []
+        var waiting: [NSView] = []
+        if let content = alert.contentView {
+            waiting.append(content)
+        }
+        while !waiting.isEmpty {
+            let view: NSView = waiting.removeFirst()
+            if view.isHidden {
+                continue
+            }
+            if let field = view as? NSTextField {
+                words.append(field.stringValue)
+            }
+            if let button = view as? NSButton {
+                buttons.append(button)
+            }
+            waiting.append(contentsOf: view.subviews)
+        }
+        return (words: words, buttons: buttons)
+    }
+
+    /// The disk fills as the two courses change places: a message of its own
+    /// over the sheet, never the sheet headed "Imported", and afterwards the
+    /// choices again (`whenTheDiskFills.withReplace`, ruling 221.11).
+    /// MUST FAIL with the stage set to done as well.
+    func testAReplaceStoppedByAFullDiskHasAMessageOfItsOwn() throws {
+        let made: MadeFolders = MadeFolders()
+        let screen: ScreenUnderTest = try importScreen(made: made)
+        defer { screen.close() }
+        let staged: String = ReferenceStaging.stagingName(for: oldFolder)
+        UndoKillPoints.exclusiveRenameFails = { (from: String, _: String) in
+            return (from as NSString).lastPathComponent == staged ? ENOSPC : nil
+        }
+        defer { UndoKillPoints.exclusiveRenameFails = nil }
+        screen.wait("the course was found") {
+            return AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: "importButton").count == 1
+        }
+        screen.press("importButton")
+        screen.answer("replaceReferenceCourseGoAhead")
+        // The question's own panel may still be going: the message is up once
+        // its title is.
+        screen.wait("the message is up") {
+            guard let sheet = screen.window.attachedSheet else {
+                return false
+            }
+            return wordsAndButtons(in: sheet).words.contains("ICS3U was not imported.")
+        }
+
+        let alert: NSWindow = try XCTUnwrap(screen.window.attachedSheet)
+        let shown: (words: [String], buttons: [NSButton]) = wordsAndButtons(in: alert)
+        let texts: [String] = shown.words
+        let buttons: [NSButton] = shown.buttons
+        XCTAssertTrue(texts.contains(
+            "The disk is full. Make some room and import the course again.\n\nThe ICS3U you already have is as it was."
+        ), "\(texts)")
+        XCTAssertNotNil(AlertIconShownTests.icon(in: alert))
+        XCTAssertEqual(buttons.count, 1)
+        XCTAssertEqual(buttons.first?.title, "OK")
+        XCTAssertFalse(says(ReferenceImportWording.whereTheyAre, on: screen), "the finished sheet is shown as well")
+
+        buttons.first?.performClick(nil)
+        screen.wait("the message is gone") { return screen.window.attachedSheet == nil }
+        XCTAssertFalse(says(ReferenceImportWording.whereTheyAre, on: screen), "the finished sheet follows it")
+        XCTAssertEqual(AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: "importButton").count, 1)
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
+        XCTAssertEqual(made.names, [])
+        // The list may note a step that stopped; there is none to undo.
+        let folder: URL = workingFolderURL
+        XCTAssertEqual(
+            UndoJournal(folderURL: rootURL.appendingPathComponent("list", isDirectory: true)).undoNewest(resolveRoot: { _ in folder }),
+            .nothingToUndo
+        )
+
+        // With room made, the same button does it.
+        UndoKillPoints.exclusiveRenameFails = nil
+        screen.press("importButton")
+        screen.answer("replaceReferenceCourseGoAhead")
+        screen.wait("the import has finished") { return !made.names.isEmpty }
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
+    }
+
     // MARK: - A course that came or went since the window was drawn
 
     /// The course in the way was deleted in the Finder while the window was

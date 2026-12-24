@@ -536,6 +536,8 @@ final class ReferenceImportTests: XCTestCase {
                 XCTAssertFalse(reason.isEmpty, "A course that did not come across says why.")
             case .importedWithSomethingMissing:
                 XCTFail("A modern course has no older-layout shared pages to miss.")
+            case .notReplacedTheDiskIsFull:
+                XCTFail("Nobody answered Replace.")
             case .stopped:
                 XCTFail("Nothing was stopped.")
             }

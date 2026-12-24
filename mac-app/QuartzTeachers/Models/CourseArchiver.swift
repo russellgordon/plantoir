@@ -1246,11 +1246,14 @@ enum CourseArchiver {
     /// zip of what it leaves out (#899 u7-3), said in the one sentence.
     nonisolated static func couldNotWriteTheArchive(status: Int32, zipSaid data: Data) -> NSError {
         let reason: String = String(data: data, encoding: .utf8) ?? "unknown error"
-        return NSError(
-            domain: "CourseArchiver",
-            code: Int(status),
-            userInfo: [NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"]
-        )
+        var about: [String: Any] = [
+            NSLocalizedDescriptionKey: "Could not write the archive: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"
+        ]
+        if RestoreSwap.saysTheDiskIsFull(reason) {
+            // Carried as the system's own error, for `FullDisk` (#595).
+            about[NSUnderlyingErrorKey] = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        }
+        return NSError(domain: "CourseArchiver", code: Int(status), userInfo: about)
     }
 
     /// "ICS3U_2026-08-09_141530.zip": the name of a new archive, made at

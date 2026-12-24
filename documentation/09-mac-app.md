@@ -12406,6 +12406,20 @@ told to make.
 Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
 would have changed what every other action says.
 
+**When the teacher answered Replace, a full disk has a message of its own**
+(#595, ruling 221.11; `whenTheDiskFills.withReplace`): "ICS3U was not imported.",
+what to do, and "The ICS3U you already have is as it was.", over the sheet, which
+then shows the choices again. The finished sheet, headed "Imported", is not
+shown. `ReferenceImporter.Outcome.notReplacedTheDiskIsFull` says so wherever the
+disk filled. The backup and the swap used to lose the reason, because the
+replacer's sentence does not give it: `ReferenceReplacer.Problem` now carries
+`diskIsFull` on `couldNotBackUp` and `couldNotReplace`, and
+`SharedMediaStore.Problem.couldNotSave` carries it from the system's number or
+from what `zip` printed, read once where `zip` ended. `FullDisk` asks all of
+them. Keep a Copy and the wizard say what they said. On Windows the same:
+`NotReplaced.DiskIsFull`, `Outcome.TheDiskFilledForAReplace`, and the cause kept
+on `SharedMediaProblem.CouldNotSave` when it is a full disk.
+
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be
 given, and the sentence the sheet showed. Before #287 no failure of Keep a Copy

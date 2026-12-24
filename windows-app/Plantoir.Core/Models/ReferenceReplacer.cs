@@ -67,6 +67,9 @@ public static class ReferenceReplacer
         public string WordingKey { get; } = wordingKey;
         internal string ForTheTrail { get; } = forTheTrail ?? sentence;
         internal string Course { get; } = course;
+
+        /// <summary>Whether a full disk is why, for <c>couldNotBackUp</c> and <c>couldNotReplace</c>: their sentences do not say, and an import has a message of its own for it (<c>whenTheDiskFills.withReplace</c>, ruling 221.11, #595).</summary>
+        internal bool DiskIsFull { get; init; }
     }
 
     /// <summary>What the check of a backup found.</summary>
@@ -365,7 +368,7 @@ public static class ReferenceReplacer
         try { backup = world.BackUp(old, coursesDirectory, new BackupOccasion.BeforeAnAction()); }
         catch (Exception error)
         {
-            throw new GivenUp(new NotReplaced("couldNotBackUp", course, ReferenceReplaceWording.CouldNotBackUp(course)),
+            throw new GivenUp(new NotReplaced("couldNotBackUp", course, ReferenceReplaceWording.CouldNotBackUp(course)) { DiskIsFull = ReferenceImport.TheDiskIsFull(error) },
                               "the backup could not be written: " + ActivityTrail.ErrorKind(error));
         }
         using IDisposable held = BackupHolds.Hold(backup);
@@ -444,7 +447,8 @@ public static class ReferenceReplacer
         }
     }
 
-    private static NotReplaced CouldNotReplace(string course) => new("couldNotReplace", course, ReferenceReplaceWording.CouldNotReplace(course));
+    private static NotReplaced CouldNotReplace(string course, bool diskIsFull = false) =>
+        new("couldNotReplace", course, ReferenceReplaceWording.CouldNotReplace(course)) { DiskIsFull = diskIsFull };
 
     /// <summary>
     /// What is said of a swap that was refused and undone. Only when it was
@@ -455,7 +459,7 @@ public static class ReferenceReplacer
     /// </summary>
     internal static NotReplaced WhyRefused(string course, string place, Exception error)
     {
-        if (error is not UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }) return CouldNotReplace(course);
+        if (error is not UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.FileIsInUse }) return CouldNotReplace(course, ReferenceImport.TheDiskIsFull(error));
         List<OpenFile> open = OpenFilesIn(place);
         if (open.Count == 0 && AFolderIsOpenIn(place)) return new NotReplaced("folderIsOpen", course, ReferenceReplaceWording.FolderIsOpen(course));
         return WhyWhenInUse(course, open);

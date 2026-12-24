@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 using Xunit;
 
@@ -32,7 +33,7 @@ public class ReferenceImportDiskFullTests : IDisposable
     public void EveryCaseGivesItsReason()
     {
         JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!["importing"]!["whenTheDiskFills"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 11, $"only {cases.Count}");
+        Assert.True(cases.Count >= 15, $"only {cases.Count}");
         foreach (JsonNode? oneCase in cases)
         {
             string name = oneCase!["name"]!.ToString();
@@ -78,6 +79,7 @@ public class ReferenceImportDiskFullTests : IDisposable
         Assert.Equal(2, outcomes.Count);
         Assert.Equal(ReferenceImport.DiskIsFull, outcomes[0].NotImportedBecause);
         Assert.Null(outcomes[0].Made);
+        Assert.False(outcomes[0].TheDiskFilledForAReplace, "nobody answered Replace: the finished message stays");
         Assert.Equal("ICS4U-2025", outcomes[1].Made!.FolderName);
         Assert.Equal(new[] { "ICS4U-2025" }, NamesIn(courses));
         Assert.Contains(ReferenceFixtures.TrailSince(mark),
@@ -143,8 +145,87 @@ public class ReferenceImportDiskFullTests : IDisposable
             CancellationToken.None, list, replaceWorld: new ReferenceReplacer.World { ObsidianHoldsIt = _ => false, Undo = list }));
 
         Assert.Equal(ReferenceImport.DiskIsFull, outcome.NotImportedBecause);
+        Assert.True(outcome.TheDiskFilledForAReplace);
         Assert.Equal(new[] { Landed }, NamesIn(courses));
         Assert.Equal(before, ReferenceFixtures.Manifest(Path.Combine(courses, Landed)));
+    }
+
+    // ---- A replace, and the message of its own (whenTheDiskFills.withReplace, ruling 221.11) ---
+
+    [Fact]
+    public void TheMessageOfAReplaceIsTheRuledWords()
+    {
+        Assert.Equal("ICS3U was not imported.", ReferenceImport.DiskIsFullTitle("ICS3U"));
+        Assert.Equal("The disk is full. Make some room and import the course again.\n\nThe ICS3U you already have is as it was.",
+                     ReferenceImport.DiskIsFullMessage("ICS3U"));
+    }
+
+    /// <summary>The backup of the old course fills the disk, at each point its writer has: the store's own seam.</summary>
+    [Theory]
+    [InlineData(SharedMediaStore.WritePoint.PendingWritten)]
+    [InlineData(SharedMediaStore.WritePoint.MediaStored)]
+    [InlineData(SharedMediaStore.WritePoint.ZipWritten)]
+    [InlineData(SharedMediaStore.WritePoint.ListCopied)]
+    public void ABackupThatFillsTheDiskLeavesTheOldCourseAsItWas(SharedMediaStore.WritePoint stopAt)
+    {
+        var hooks = new SharedMediaStore.Hooks { Reached = point => { if (point == stopAt) throw Win32(112); } };
+        CourseArchiver.StoreForTesting.Value = coursesDirectory => new SharedMediaStore(coursesDirectory, hooks: hooks);
+        try
+        {
+            string courses = AReplaceStoppedByAFullDisk(seams: null);
+            string backups = CourseArchiver.BackupsDirectory(courses, Landed);
+            Assert.Empty(Directory.Exists(backups) ? Directory.GetFiles(backups) : []);
+        }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+    }
+
+    /// <summary>The swap: the old course's rename aside, and the new one's into its place, each answered as a full disk does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASwapThatFillsTheDiskLeavesTheOldCourseAsItWas(bool takingTheOldOneOut)
+    {
+        string refused = Path.Combine(Courses(), takingTheOldOneOut ? Landed : ReferenceStaging.StagingName(Landed));
+        AReplaceStoppedByAFullDisk(new UndoSeams { RenameAnswers = (from, _) => string.Equals(from, refused, StringComparison.OrdinalIgnoreCase) ? 112 : null });
+    }
+
+    /// <summary>The list has no room for the new course's files.</summary>
+    [Fact]
+    public void AListWithNoRoomLeavesTheOldCourseAsItWas() =>
+        AReplaceStoppedByAFullDisk(new UndoSeams { OnceTheContentIsKept = () => throw Win32(112) });
+
+    /// <summary>Imports ICS3U, replaces it where the disk fills, and checks all that ruling 221.11 says of it. Gives back the courses folder.</summary>
+    private string AReplaceStoppedByAFullDisk(UndoSeams? seams)
+    {
+        string courses = Courses();
+        UndoForThisProcess list = List();
+        ReferenceImport.FoundCourse found = LastYears("ICS3U");
+        Assert.NotNull(Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(found, 2025)],
+            courses, [], [], "Last year", null, CancellationToken.None, list)).Made);
+        string old = Path.Combine(courses, Landed);
+        SortedDictionary<string, string> before = ReferenceFixtures.Manifest(old);
+        // Another course than the one already there: two the same change nothing.
+        File.WriteAllText(Path.Combine(_root, "Last year", "courses", "ICS3U", "section1", "index.md"), "# Newer\n");
+        long mark = ReferenceFixtures.TrailMark();
+        UndoDoor? door = seams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams);
+
+        ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses(
+            [new ReferenceImport.Request(found, 2025, new ReferenceReplacer.Answer.Replace(Landed))],
+            courses, [Landed], [new ReferenceCourse.Shelved("ICS3U", 2025, Landed)], "Last year", null,
+            CancellationToken.None, list, replaceWorld: new ReferenceReplacer.World { ObsidianHoldsIt = _ => false, Undo = list, Door = door }));
+
+        Assert.True(outcome.TheDiskFilledForAReplace, outcome.NotImportedBecause);
+        Assert.Null(outcome.Made);
+        Assert.Equal(ReferenceImport.DiskIsFull, outcome.NotImportedBecause);
+        Assert.Equal(new[] { Landed }, NamesIn(courses).Where(name => name != "_backups"));
+        Assert.Equal(before, ReferenceFixtures.Manifest(old));
+        Assert.True(ReferenceLock.IsLocked(Path.Combine(old, "section1", "index.md")), "the old course is not locked as it was");
+        Assert.Contains(ReferenceFixtures.TrailSince(mark),
+            line => line.Contains("could not import ICS3U for reference from Last year — " + ReferenceImport.DiskIsFull, StringComparison.Ordinal));
+        // The newest step is still the first import.
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(old));
+        return courses;
     }
 
     // ---- Helpers -------------------------------------------------------------------
@@ -199,8 +280,17 @@ public class ReferenceImportDiskFullTests : IDisposable
                 TheListHadNoRoom = takingIn.ToString() == "listHadNoRoom",
             };
         }
-        if (given["replacing"]?.ToString() == "couldNotReplace")
-            return new ReferenceReplacer.NotReplaced("couldNotReplace", "ICS3U", ReferenceReplaceWording.CouldNotReplace("ICS3U"));
+        if (given["replacing"]?.ToString() is { } key)
+        {
+            string sentence = key switch
+            {
+                "couldNotReplace" => ReferenceReplaceWording.CouldNotReplace("ICS3U"),
+                "couldNotBackUp" => ReferenceReplaceWording.CouldNotBackUp("ICS3U"),
+                "aFileIsOpen" => ReferenceReplaceWording.AFileIsOpen("ICS3U"),
+                _ => throw new InvalidOperationException($"{name}: {key}"),
+            };
+            return new ReferenceReplacer.NotReplaced(key, "ICS3U", sentence) { DiskIsFull = given["diskIsFull"]?.GetValue<bool>() ?? false };
+        }
         throw new InvalidOperationException($"unknown error in: {name}");
     }
 }

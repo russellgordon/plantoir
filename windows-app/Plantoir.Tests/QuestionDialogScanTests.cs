@@ -333,6 +333,7 @@ public class QuestionDialogScanTests
         ["courseSettingsNotSaved"] = ("Views/CourseSettingsView.xaml.cs", "private void SayTheSettingsCouldNotBeSaved("),
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
+        ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
 
     /// <summary>The table's rows are the mac's alerts; Windows has no dialog of its own for these.</summary>
@@ -374,6 +375,20 @@ public class QuestionDialogScanTests
             Assert.True(drawn.Contains("ContentDialog"), $"{id}: {place.Signature} makes no dialog");
             Assert.False(ASign.IsMatch(drawn), $"{id}: {place.File} draws \"{ASign.Match(drawn).Value}\" in {place.Signature}");
         }
+    }
+
+    /// <summary>A Replace the disk had no room for says so in place of the finished import, never before it (<c>whenTheDiskFills.withReplace</c>, ruling 221.11).</summary>
+    [Fact]
+    public void AReplaceStoppedByAFullDiskNeverShowsTheFinishedImport()
+    {
+        string source = AppSource("Views/SidebarPane.Reference.cs");
+        int asked = source.IndexOf("if (!outcome.TheDiskFilledForAReplace) continue;", StringComparison.Ordinal);
+        int finished = source.IndexOf("Title = ReferenceImport.DoneTitle,", StringComparison.Ordinal);
+        Assert.True(asked >= 0 && finished > asked, "the full disk is not asked about before the finished import");
+        string between = source[asked..finished];
+        int said = between.IndexOf("await ShowError(ReferenceImport.DiskIsFullTitle(outcome.Course), ReferenceImport.DiskIsFullMessage(outcome.Course));", StringComparison.Ordinal);
+        Assert.True(said >= 0, "its message is not shown");
+        Assert.True(between.IndexOf("return;", said, StringComparison.Ordinal) > said, "the finished import follows it");
     }
 
     /// <summary>The steps of a longer dialog that report a problem: the title is the dialog's own, and nothing is drawn before a sentence.</summary>

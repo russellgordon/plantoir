@@ -7,8 +7,9 @@ import Foundation
 /// Asked by Import Courses for Reference
 /// (`shared-rules.json` → `referenceCourses.importing.whenTheDiskFills`,
 /// ruling 217.4, #595). `RestoreSwap.saysTheDiskIsFull` is another question:
-/// it reads what the unpacker printed, because a program's exit is all there
-/// is to ask there.
+/// it reads what a program printed, because its exit is all there is to ask
+/// there. A backup's `zip` is asked it once, where it ended, and the answer is
+/// carried from there as data (`couldNotSave(_:diskIsFull:)`).
 nonisolated enum FullDisk {
 
     // MARK: - Functions
@@ -32,6 +33,18 @@ nonisolated enum FullDisk {
         }
         if case JournaledStepError.refused(.couldNotWrite(_, let diskIsFull, _), _) = error {
             return diskIsFull
+        }
+
+        if case SharedMediaStore.Problem.couldNotSave(_, let diskIsFull) = error {
+            return diskIsFull
+        }
+        if let problem = error as? ReferenceReplacer.Problem {
+            switch problem {
+            case .couldNotBackUp(_, let diskIsFull), .couldNotReplace(_, let diskIsFull):
+                return diskIsFull
+            default:
+                return false
+            }
         }
 
         let systemError: NSError = error as NSError
