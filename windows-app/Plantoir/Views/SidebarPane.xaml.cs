@@ -3356,7 +3356,7 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception ex)
         {
-            await ShowError("Could not rename course", ex.Message);
+            await ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message);
         }
     }
 }

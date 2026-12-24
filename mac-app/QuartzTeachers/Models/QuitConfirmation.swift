@@ -597,6 +597,12 @@ enum QuitConfirmation {
         return Kinds.now().rows()
     }
 
+    /// Whether the password of a share of unit plans is being changed, so
+    /// that quitting may leave the new one not saved.
+    static func aPasswordIsChanging() -> Bool {
+        return !Kinds.now().passwordChanges.isEmpty
+    }
+
     /// The sentence under it, for whatever is under way right now.
     ///
     /// Reads its own facts for the same reason `workUnderWay()` does: the

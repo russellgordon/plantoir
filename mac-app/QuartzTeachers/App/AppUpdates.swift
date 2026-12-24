@@ -641,6 +641,7 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             return
         }
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .updateWaitsForWork)
         alert.messageText = UpdateWording.heldTitle(work: work)
         // In the one state where a quit cannot be stopped from installing,
         // the notice must not promise that it sets the update aside
@@ -650,7 +651,6 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
         } else {
             alert.informativeText = UpdateWording.heldExplanation
         }
-        alert.alertStyle = .informational
         alert.addButton(withTitle: UpdateWording.okButton)
         let button: NSButton = alert.buttons[0]
         button.target = self
@@ -673,9 +673,9 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             return
         }
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .updateNeedsAnAdministrator)
         alert.messageText = UpdateWording.needsAdministratorTitle
         alert.informativeText = UpdateWording.needsAdministratorExplanation
-        alert.alertStyle = .warning
         alert.addButton(withTitle: UpdateWording.okButton)
         alert.runModal()
     }

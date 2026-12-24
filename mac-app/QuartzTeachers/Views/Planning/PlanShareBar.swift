@@ -186,6 +186,7 @@ struct PlanShareBar: View {
         } message: {
             Text(planRunner.couldNotStart ?? "")
         }
+        .alertLook(.shareCouldNotStart)
     }
 
     /// A stopped share Plantoir has still to put back (#992): what may be

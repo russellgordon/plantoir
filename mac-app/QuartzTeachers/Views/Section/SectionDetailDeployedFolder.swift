@@ -183,5 +183,6 @@ extension SectionDetailView {
             } message: {
                 Text(DeployedFolderWording.couldNotOpen)
             }
+            .alertLook(.deployedFolderNotOpened)
     }
 }

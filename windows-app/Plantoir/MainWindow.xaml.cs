@@ -2458,7 +2458,7 @@ public sealed partial class MainWindow : Window
 
     private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => new ContentDialog
     {
-        Title = "Nothing to report yet",
+        Title = ReportOffer.NothingToReportYetTitle,
         Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
         CloseButtonText = "OK",
         DefaultButton = ContentDialogButton.Close,
