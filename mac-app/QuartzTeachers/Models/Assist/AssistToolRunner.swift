@@ -5481,7 +5481,7 @@ final class AssistToolRunner {
             schedule = try await makeTheRolloverStep(step, planned)
         } catch {
             return refusedWhenTheRolloverStopped(
-                error, what: "the section's record and website", sectionNumber: located.sectionNumber
+                error, what: "the section's record and website", sectionNumber: located.sectionNumber, pages: []
             )
         }
         let settled: (said: String, files: [AssistSavedFile]) = finishTheWebsite(
@@ -5691,7 +5691,8 @@ final class AssistToolRunner {
                     ))
                 }
                 return refusedWhenTheRolloverStopped(
-                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber,
+                    pages: asked.plan.moves
                 )
             }
             if rolling {
@@ -6070,13 +6071,16 @@ final class AssistToolRunner {
     }
 
     /// The refusal of a rollover whose step did not go in: the sentence as
-    /// any surface says it, and, for the menu's sheet, which record stopped
-    /// it (`RollOverLastStep.Record`).
-    private func refusedWhenTheRolloverStopped(_ error: Error, what: String, sectionNumber: Int) -> AssistToolOutcome {
+    /// any surface says it, and, for the menu's sheet, what stopped it
+    /// (`RollOverLastStep.Stop`). `pages` are those it would have given a new
+    /// date, none where no date changes.
+    private func refusedWhenTheRolloverStopped(
+        _ error: Error, what: String, sectionNumber: Int, pages: [ReDatedPage]
+    ) -> AssistToolOutcome {
         let said: String = saidWhenTheRolloverStopped(error, what: what, sectionNumber: sectionNumber)
         return AssistToolOutcome(
             summary: said, detail: said, shouldContinue: false,
-            rollOverStoppedAt: RollOverLastStep.record(thatStopped: error, section: sectionNumber)
+            rollOverStoppedAt: RollOverLastStep.whatStopped(error, section: sectionNumber, pages: pages)
         )
     }
 
@@ -6189,7 +6193,7 @@ final class AssistToolRunner {
                 return planned
             }
             planned.said = AssistWording.rolloverKeptTheSameWebsite
-            planned.note = (event: .sectionKeptItsWebsiteOnRollover, line: "kept last year's website when rolling the section over")
+            planned.note = (event: .sectionKeptItsWebsiteOnRollover, line: RollOverLastStep.TrailWords.keptTheWebsite)
             return planned
         }
         guard answer == "new" else {
@@ -6440,8 +6444,7 @@ final class AssistToolRunner {
         }
         ActivityTrail.note(
             .sectionStartedANewWebsiteOnRollover,
-            "rolled the section over onto a new website — last year's details kept at "
-            + release.keptFiles.joined(separator: ", ") + AssistToolRunner.wordForTheTrail(planned)
+            RollOverLastStep.TrailWords.startedANewWebsite(keptAt: release.keptFiles) + AssistToolRunner.wordForTheTrail(planned)
             + AssistToolRunner.domainsForTheTrail(planned.domains),
             course: course.code, section: sectionNumber
         )
@@ -6498,7 +6501,7 @@ final class AssistToolRunner {
                 "kept deploying the section to its folder when rolling it over"
             )
         }
-        return (AssistWording.rolloverKeptTheSameWebsite, "kept last year's website when rolling the section over")
+        return (AssistWording.rolloverKeptTheSameWebsite, RollOverLastStep.TrailWords.keptTheWebsite)
     }
 
     /// The sentence for a marker that could not be read or moved: the

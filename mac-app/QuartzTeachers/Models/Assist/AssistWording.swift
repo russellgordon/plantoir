@@ -2764,6 +2764,12 @@ nonisolated enum AssistWording {
     /// The label of the box under Change it, as Course Settings has it.
     static let rollOverDomainLabel: String = "Custom domain"
 
+    /// The last step's label when the section has two: each names its
+    /// service (ruling 209.8).
+    static func rollOverDomainLabel(onAService service: String) -> String {
+        return "Custom domain on \(service)"
+    }
+
     static let rollOverDomainNotPossible: String =
         "A custom domain looks like ics3u.yourschool.ca, with no spaces."
 

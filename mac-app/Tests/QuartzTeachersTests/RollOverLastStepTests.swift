@@ -146,10 +146,10 @@ final class RollOverLastStepTests: XCTestCase {
             var domainsLeft: [RollOverCustomDomain.Question] = facts.domains
             for row in try XCTUnwrap(contractCase["rows"] as? [[String]], why) {
                 var domain: RollOverCustomDomain.Question? = nil
-                if row[0] == "rollOverDomainLabel" {
+                if row[0].hasPrefix("rollOverDomainLabel") {
                     domain = domainsLeft.removeFirst()
                 }
-                expected.append(FactsQuestionRow(label: try sentence(row[0]), value: try sentence(row[1], domain)))
+                expected.append(FactsQuestionRow(label: try sentence(row[0], domain), value: try sentence(row[1], domain)))
             }
             let noun: ClassNoun = contractCase["club"] as? Bool == true ? .meeting : .class
             let rows: [FactsQuestionRow] = RollOverLastStep.rows(facts, noun: noun)
@@ -265,13 +265,17 @@ final class RollOverLastStepTests: XCTestCase {
         XCTAssertEqual(sentences.count, RollOverLastStep.Record.allCases.count)
         for record in RollOverLastStep.Record.allCases {
             let keys: [String] = try XCTUnwrap(sentences[record.rawValue], record.rawValue)
-            XCTAssertEqual(record.sentence(noun: .class), try sentence(keys[0]))
+            let stop: RollOverLastStep.Stop = RollOverLastStep.Stop(
+                record: record, page: record == .aPage ? "Unit 1, Day 3" : ""
+            )
+            let said: String = try sentence(keys[0]).replacingOccurrences(of: "{page}", with: "Unit 1, Day 3")
+            XCTAssertEqual(stop.sentence(noun: .class), said)
             if record == .classesKeptPublished {
-                XCTAssertEqual(record.sentence(noun: .meeting), try sentence(keys[0] + "ForAMeeting"))
+                XCTAssertEqual(stop.sentence(noun: .meeting), try sentence(keys[0] + "ForAMeeting"))
             } else {
-                XCTAssertEqual(record.sentence(noun: .meeting), try sentence(keys[0]))
+                XCTAssertEqual(stop.sentence(noun: .meeting), said)
             }
-            XCTAssertEqual(record.likelyCause, try sentence(keys[1]))
+            XCTAssertEqual(stop.likelyCause, try sentence(keys[1]))
         }
         for contractCase in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
             let held: String = try XCTUnwrap(contractCase["held"] as? String)
@@ -298,7 +302,9 @@ final class RollOverLastStepTests: XCTestCase {
             let call: AssistToolCall = SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
             let stopped: AssistToolOutcome = await made.runner.run(call: call)
             print("RollOverLastStepTests: held \(held): \(stopped.summary)")
-            XCTAssertEqual(stopped.rollOverStoppedAt?.rawValue, contractCase["record"] as? String, "\(held): \(stopped.summary)")
+            let record: String = try XCTUnwrap(contractCase["record"] as? String, held)
+            XCTAssertEqual(stopped.rollOverStoppedAt?.record.rawValue, record, "\(held): \(stopped.summary)")
+            XCTAssertEqual(stopped.rollOverStoppedAt?.page, held == "aClassPage" ? "Unit 1, Day 1" : "", held)
             XCTAssertTrue(stopped.summary.hasPrefix("Nothing was changed"), "\(held): \(stopped.summary)")
             XCTAssertEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, held)
             XCTAssertEqual(rollovers.text(UndoRolloverStepTests.markerPath, in: made), UndoRolloverStepTests.lastYear, held)
@@ -314,14 +320,66 @@ final class RollOverLastStepTests: XCTestCase {
     }
 
     /// Another section's record, and a step left part way, are not this sheet.
-    func testNothingElseIsTakenForAHeldRecord() {
+    /// A page is named only when the rollover would give it a new date, and
+    /// never for a full disk.
+    func testNothingElseIsTakenForAHeldRecord() throws {
+        let concept: String = "courses/ICS3U/Concepts/Variables.md"
+        let pages: [ReDatedPage] = [ReDatedPage(
+            title: "Variables", fileURL: URL(fileURLWithPath: "/nowhere/" + concept), isSectionLocal: false,
+            from: nil, to: try day("2026-09-08"), reason: .broughtBy("Unit 1, Day 1"), unpublishes: false
+        )]
+        let rows: [(refusal: UndoRefusal, stop: RollOverLastStep.Stop?)] = [
+            (.fileIsInUse(path: concept), RollOverLastStep.Stop(record: .aPage, page: "Variables")),
+            (.couldNotWrite(path: concept), RollOverLastStep.Stop(record: .aPage, page: "Variables")),
+            (.couldNotWrite(path: concept, diskIsFull: true), nil),
+            (.fileIsInUse(path: "courses/ICS3U/Concepts/Loops.md"), nil),
+        ]
+        for row in rows {
+            let error: JournaledStepError = .refused(row.refusal, fileName: "a page")
+            XCTAssertEqual(RollOverLastStep.whatStopped(error, section: 1, pages: pages), row.stop, "\(row.refusal)")
+        }
         XCTAssertNil(RollOverLastStep.record(atPath: "courses/ICS3U/.publish_state/section10.published-pages/a.json", section: 1))
         XCTAssertNil(RollOverLastStep.record(atPath: "courses/ICS3U/course_config.json", section: 1))
         let partWay: JournaledStepError = .leftPartWay(
             .fileIsInUse(path: "courses/ICS3U/.publish_state/section1.published-pages/a.json"),
             fileName: "a.json", keptOriginals: []
         )
-        XCTAssertNil(RollOverLastStep.record(thatStopped: partWay, section: 1))
+        XCTAssertNil(RollOverLastStep.whatStopped(partWay, section: 1, pages: pages))
+    }
+
+    /// The lines about a rollover's website say "old", from the menu and
+    /// from an assistant (ruling 209.24F).
+    func testTheActivityRecordSaysOldAndNeverLastYears() async throws {
+        let words: [String: Any] = try block("activityRecord")
+        let kept: String = try XCTUnwrap(words["keptTheWebsite"] as? String)
+        let started: String = try XCTUnwrap(words["startedANewWebsite"] as? String)
+        XCTAssertEqual(RollOverLastStep.TrailWords.keptTheWebsite, kept)
+        XCTAssertEqual(
+            RollOverLastStep.TrailWords.startedANewWebsite(keptAt: ["a", "b"]),
+            started.replacingOccurrences(of: "{places}", with: "a, b")
+        )
+        XCTAssertEqual(RollOverLastStep.TrailWords.puttingTheRecordBack, words["puttingTheRecordBack"] as? String)
+        let previousTrail: ProblemReportStore = ActivityTrail.store
+        defer {
+            ActivityTrail.store = previousTrail
+        }
+        for surface in [AssistToolRunner.Surface.menu, .local, .mcp] {
+            rollovers.freshList()
+            let made: AssistFixture.Made = try rollovers.section(surface: surface)
+            defer {
+                try? FileManager.default.removeItem(at: made.root)
+            }
+            ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
+            for website in ["same", "new"] {
+                _ = await made.runner.run(
+                    call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: website, planning: false)
+                )
+            }
+            let lines: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(lines.contains(kept), "\(surface): \(lines)")
+            XCTAssertTrue(lines.contains(started.replacingOccurrences(of: "{places}", with: "")), "\(surface): \(lines)")
+            XCTAssertFalse(lines.contains("last year"), "\(surface): \(lines)")
+        }
     }
 
     func testTryAgainCarriesOutOnlyThePlanTheTeacherRead() async throws {
@@ -336,7 +394,7 @@ final class RollOverLastStepTests: XCTestCase {
         let planCall: AssistToolCall = SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: true)
         model.show(planned: await made.runner.run(call: planCall))
         model.show(finished: AssistToolOutcome(
-            summary: "Nothing was changed.", detail: "", shouldContinue: false, rollOverStoppedAt: .publishedPages
+            summary: "Nothing was changed.", detail: "", shouldContinue: false, rollOverStoppedAt: RollOverLastStep.Stop(record: .publishedPages)
         ))
         XCTAssertEqual(model.stage, .finished)
         XCTAssertEqual(model.defaultButtonTitle, "Try Again")
@@ -373,10 +431,10 @@ final class RollOverLastStepTests: XCTestCase {
         }
         var rows: [FactsQuestionRow] = [
             FactsQuestionRow(label: "Website", value: AssistWording.menuRollOverNewAddressValue),
-            FactsQuestionRow(label: "Custom domain", value: AssistWording.menuRollOverDomainKeptValue(
+            FactsQuestionRow(label: "Custom domain on Cloudflare", value: AssistWording.menuRollOverDomainKeptValue(
                 domain: "computerscience.yourschool.ca", service: "Cloudflare"
             )),
-            FactsQuestionRow(label: "Custom domain", value: AssistWording.menuRollOverDomainKeptValue(
+            FactsQuestionRow(label: "Custom domain on Netlify", value: AssistWording.menuRollOverDomainKeptValue(
                 domain: "computerscience.yourschool.ca", service: "Netlify"
             )),
             FactsQuestionRow(label: "Scheduled deploy", value: AssistWording.menuRollOverTurnedOff),
