@@ -22,16 +22,50 @@ import Foundation
 /// `nonisolated`: no state, no files, no main actor.
 nonisolated enum PageTickTree {
 
-    // MARK: - Stored properties
-
-    /// Whether a group starts folded when the sheet opens (#900, the plan's
-    /// rule 9). A question for Russell: folded, so a 300-page sheet opens as
-    /// a short list of units and folders (recommended), or open, so every
-    /// page is in view as it was before the tree. One rule, so it is cheap
-    /// to turn.
-    static let groupsStartFolded: Bool = true
-
     // MARK: - Functions
+
+    /// The groups drawn open when the sheet opens (Russell, 2026-11-14): the
+    /// current unit, and no other. `sectionClasses` is every class page of
+    /// the section, offered by this sheet or not, so Publish Pages… and Hide
+    /// Pages… agree on which unit is the current one; a current unit with no
+    /// page to offer has no group, and then every group is folded.
+    static func openAtFirst(_ groups: [Group], sectionClasses: [Page], naming: ClassPageNaming, today: CalendarDay) -> Set<RowID> {
+        guard let unit = currentUnit(of: sectionClasses, naming: naming, today: today) else {
+            return []
+        }
+        guard let current = group(withKey: unitKey(unit), in: groups) else {
+            return []
+        }
+        return [.group(current.key)]
+    }
+
+    /// The current unit, judged by the class dates: the unit of the first
+    /// class dated today or later, and after the last class, the last
+    /// class's unit. So between two units it is the next one, and before the
+    /// first class the first. Nil when no class of a unit has a date, and in
+    /// a numbered course, which has no units.
+    static func currentUnit(of sectionClasses: [Page], naming: ClassPageNaming, today: CalendarDay) -> Int? {
+        if naming.isNumbered {
+            return nil
+        }
+        var latestUnit: Int? = nil
+        for page in inClassOrder(sectionClasses) {
+            guard page.isClass, let date = page.date,
+                  let numbers = UnitDay(pageTitle: page.fileTitle, naming: naming) else {
+                continue
+            }
+            if date >= today {
+                return numbers.unit
+            }
+            latestUnit = numbers.unit
+        }
+        return latestUnit
+    }
+
+    /// A unit's group key: "unit 4", whatever the course's word for a unit.
+    static func unitKey(_ unit: Int) -> String {
+        return "unit \(unit)"
+    }
 
     /// The groups, built once from every page offered: units by number, then
     /// the classes outside any unit, then folders by name. A numbered course
@@ -68,7 +102,7 @@ nonisolated enum PageTickTree {
         for unit in unitNumbers {
             let name: String = naming.unitName(unit) ?? names.otherClasses
             made.append(Group(
-                key: "unit \(unit)", name: name, groups: [], pages: inClassOrder(unitPages[unit] ?? [])
+                key: unitKey(unit), name: name, groups: [], pages: inClassOrder(unitPages[unit] ?? [])
             ))
         }
         if !otherClassPages.isEmpty {

@@ -152,7 +152,7 @@ final class PageTickTreeTests: XCTestCase {
         XCTAssertEqual(titles, [AssistWording.menuPageGroupAllClasses(noun: .meeting), "Concepts"])
         let meetings: PageTickTree.Row = model.tickRows[0]
         XCTAssertEqual(meetings.shownPageNames, ["section1/All Classes/Week 1", "section1/All Classes/Week 2"])
-        XCTAssertEqual(PageTickTree.groupsStartFolded, model.openGroups.isEmpty, "the groups do not start as the rule says")
+        XCTAssertTrue(model.openGroups.isEmpty, "a course with no units opened a group")
     }
 
     /// A click on a unit's box: mixed goes to every page ticked, ticked goes
@@ -228,6 +228,87 @@ final class PageTickTreeTests: XCTestCase {
         XCTAssertTrue(model.ticked.isEmpty)
         model.flip(.page("Concepts/Page 1"))
         XCTAssertTrue(model.ticked.isEmpty, "Space changed a page the search hides")
+    }
+
+    /// Every `pagesToTick.whenTheSheetOpens` case: which group is unfolded,
+    /// judged by the dates of every class in the section.
+    func testTheCurrentUnitOpensAsTheContractSays() throws {
+        let section: [String: Any] = try PageTickTreeTests.contractSection()
+        let opening: [String: Any] = try XCTUnwrap(section["whenTheSheetOpens"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(opening["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 9)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let naming: ClassPageNaming = ClassPageNaming(
+                word: try XCTUnwrap(testCase["term"] as? String),
+                scheme: ClassPageScheme.reading(testCase["scheme"] as? String)
+            )
+            var sectionClasses: [PageTickTree.Page] = []
+            var offered: [PageTickTree.Page] = []
+            for raw in try XCTUnwrap(testCase["classes"] as? [[String: Any]]) {
+                let title: String = try XCTUnwrap(raw["name"] as? String)
+                var date: CalendarDay? = nil
+                if let text = raw["date"] as? String {
+                    date = try XCTUnwrap(CalendarDay(text: text))
+                }
+                let page: PageTickTree.Page = PageTickTree.Page(
+                    name: "section1/All Classes/" + title, title: title, folder: "section1/All Classes",
+                    isClass: true, date: date
+                )
+                sectionClasses.append(page)
+                if try XCTUnwrap(raw["offered"] as? Bool) {
+                    offered.append(page)
+                }
+            }
+            let groups: [PageTickTree.Group] = PageTickTree.groups(
+                of: offered, naming: naming, courseCode: "ICS3U",
+                names: PageTickTree.GroupNames(
+                    otherClasses: AssistWording.menuPageGroupOtherClasses(),
+                    allClasses: AssistWording.menuPageGroupAllClasses()
+                )
+            )
+            var expected: Set<PageTickTree.RowID> = []
+            for key in try XCTUnwrap(testCase["expectUnfolded"] as? [String]) {
+                expected.insert(.group(key))
+            }
+            let open: Set<PageTickTree.RowID> = PageTickTree.openAtFirst(
+                groups, sectionClasses: sectionClasses, naming: naming,
+                today: try XCTUnwrap(CalendarDay(text: try XCTUnwrap(testCase["today"] as? String)))
+            )
+            XCTAssertEqual(open, expected, name)
+        }
+    }
+
+    /// Publish Pages… and Hide Pages… read from a real course both open on
+    /// the current unit, though one offers its hidden days and the other its
+    /// published ones; and the drawn table shows that unit's pages.
+    func testBothSheetsOpenOnTheCurrentUnit() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        roots.append(made.root)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "One.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "false", date: "2026-09-09", body: "Two.", in: made.course)
+        try AssistFixture.write(page: "Unit 2, Day 1", publish: "true", date: "2026-10-05", body: "Three.", in: made.course)
+        try AssistFixture.write(page: "Unit 2, Day 2", publish: "false", date: "2026-10-07", body: "Four.", in: made.course)
+        try AssistFixture.write(page: "Unit 3, Day 1", publish: "true", date: "2026-11-02", body: "Five.", in: made.course)
+        try AssistFixture.write(page: "Unit 3, Day 2", publish: "false", date: "2026-11-03", body: "Six.", in: made.course)
+        let today: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-10-06"))
+        for publishing in [true, false] {
+            let model: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
+                publishing: publishing, course: made.course, sectionNumber: 1, workspaceURL: made.root, today: today
+            )
+            XCTAssertEqual(model.openGroups, [.group("unit 2")], "publishing: \(publishing)")
+            let sheet: SectionVerbSheet = SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
+            let host: TableHost = TableHost(sheet, size: PageTablesSheetTests.fittingSize(of: sheet))
+            defer {
+                host.close()
+            }
+            let table: NSTableView = try XCTUnwrap(host.tables().first, "the picker is not a table")
+            XCTAssertEqual(
+                table.numberOfRows, PageTickTree.drawnRowCount(model.tickRows, open: [.group("unit 2")]),
+                "publishing: \(publishing)"
+            )
+            XCTAssertGreaterThan(table.numberOfRows, model.tickRows.count, "no unit is drawn open")
+        }
     }
 
     /// The search opens every group it shows, so a match is never inside a
@@ -335,7 +416,9 @@ final class PageTickTreeTests: XCTestCase {
         let box: NSButton = try XCTUnwrap(PageTickTreeTests.button(identified: "sectionVerbGroup-unit 1", in: host.window))
         XCTAssertTrue(box.allowsMixedState)
         XCTAssertEqual(box.state, .mixed, "a unit with one page of three ticked is not drawn mixed")
-        XCTAssertEqual(box.accessibilityValueDescription(), AssistWording.menuPageGroupTickedCount(ticked: 1, of: 3))
+        XCTAssertEqual(try PageTickTreeTests.spokenState(of: box), 2, "VoiceOver is not told the box is mixed")
+        XCTAssertFalse((box.accessibilityValueDescription() ?? "").contains("ticked"),
+                       "the count is spoken in place of the box's state")
         PageTablesSheetTests.click(box, in: host)
         XCTAssertEqual(model.ticked.count, 3, "a click on a mixed box did not tick every page")
         XCTAssertEqual(box.state, .on)
@@ -369,7 +452,7 @@ final class PageTickTreeTests: XCTestCase {
         host.pump()
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
         XCTAssertEqual(box.state, .mixed, "the drawn box did not follow a page ticked elsewhere")
-        XCTAssertEqual(box.accessibilityValueDescription(), AssistWording.menuPageGroupTickedCount(ticked: 1, of: 3))
+        XCTAssertEqual(try PageTickTreeTests.spokenState(of: box), 2, "VoiceOver is not told the box is mixed")
 
         // A page's own checkbox in the open group: rows are Unit 1, Days 1 to 3, then Concepts.
         model.openGroups.insert(.group("unit 1"))
@@ -380,7 +463,7 @@ final class PageTickTreeTests: XCTestCase {
                        "the click did not tick Day 2")
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
         XCTAssertEqual(box.state, .mixed)
-        XCTAssertEqual(box.accessibilityValueDescription(), AssistWording.menuPageGroupTickedCount(ticked: 2, of: 3))
+        XCTAssertEqual(try PageTickTreeTests.spokenState(of: box), 2, "VoiceOver is not told the box is mixed")
 
         // A search that hides the two ticked days: the box still reads over all three.
         model.search = "Day 3"
@@ -562,6 +645,12 @@ final class PageTickTreeTests: XCTestCase {
             pages[SectionVerbs.coursePath(ofPageAt: url, in: course)] = try Data(contentsOf: url)
         }
         return pages
+    }
+
+    /// The state VoiceOver is told a box has: 0 off, 1 on, 2 mixed.
+    static func spokenState(of box: NSButton) throws -> Int {
+        let value: Any? = box.cell?.accessibilityValue()
+        return try XCTUnwrap(value as? NSNumber, "the box tells VoiceOver no state").intValue
     }
 
     static func button(identified identifier: String, in window: NSWindow) -> NSButton? {

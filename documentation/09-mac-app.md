@@ -9228,11 +9228,12 @@ every class (`menuPageGroupAllClasses`; a club's twins say meetings), then
 the other pages under their Folder column's path split on "/", nested,
 subfolders before pages. The rule and fifteen cases are
 `contracts/class-planning.json` → `pagesToTick`, run by
-`PageTickTreeTests.testEveryCaseIsTheContracts`. A group's box is read over
+`PageTickTreeTests.testEveryCaseIsTheContracts`, and which unit is open at
+first is `pagesToTick.whenTheSheetOpens` (eleven cases). A group's box is read over
 EVERY page under it, shown or hidden by the search: on only when every one
 is ticked, mixed when some are, off when none, so a box is never drawn
 ticked while a page under it is not. The row's Date cell shows the same
-count, `menuPageGroupTickedCount` ("2 of 3 ticked"), that VoiceOver hears. A
+count, `menuPageGroupTickedCount` ("2 of 3 ticked"). A
 click changes the SHOWN pages under it only: it ticks every one unless every
 one is already ticked, and then it unticks every one. With nothing hidden
 that is a Mac's own off or mixed to on, on to off; while the search hides an
@@ -9281,12 +9282,19 @@ decides what is ticked (amendment 24). Row ids are an enum
 and a page "section1/Notes" cannot collide (amendment 25). Space on a
 selected group does what its box does; Right and Left open and close a group
 (the outline view's own keys). VoiceOver hears the group's name and the
-checkbox's state from AppKit, and `menuPageGroupTickedCount` ("5 of 12
-ticked") as the value's description; a sighted teacher reads the same
-count in the group's row, so a folded group says what its box covers. The table's height counts every page
+checkbox's state, mixed included, from AppKit. The count
+(`menuPageGroupTickedCount`, "5 of 12 ticked") is the row's Date cell, read
+with the row, so a folded group says what its box covers; it is not the box's
+value description, which is read in place of the state and would have left
+"mixed" unspoken (changed 2026-12-24). The columns are draggable as #1025 made
+them (`DraggableTableColumns`): the tree's table is the same outline view. The table's height counts every page
 AND every group, up to twelve rows (amendment 26), so opening a group or
-typing never moves the sheet. Groups start folded
-(`PageTickTree.groupsStartFolded`, a question for Russell); while the search
+typing never moves the sheet. The current unit opens unfolded and every other
+group folded (Russell, 2026-11-14; `PageTickTree.openAtFirst`): the unit of
+the section's first class dated today or later, or of its last class when all
+are past, judged by every class page of the section, offered or not. With no
+class dates, in a numbered course, and when the current unit has no page to
+offer, every group is folded. While the search
 has text every group it shows is open, and clearing it puts back the groups
 that were open before. The trail line's counts gain ", N by a group's box"
 when a group's box itself ticked N of the ticked pages (a page already ticked

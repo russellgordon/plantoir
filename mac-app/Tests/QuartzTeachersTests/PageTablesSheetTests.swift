@@ -68,7 +68,7 @@ final class PageTablesSheetTests: XCTestCase {
             host.close()
         }
         let table: NSTableView = try XCTUnwrap(host.tables().first, "the picker is not a table")
-        XCTAssertEqual(table.numberOfRows, PageTickTree.groupsStartFolded ? 2 : 7, "a group per unit and per folder")
+        XCTAssertEqual(table.numberOfRows, 2, "a group per unit and per folder")
         PageTablesSheetTests.openEveryGroup(of: model, in: host)
         XCTAssertEqual(table.numberOfRows, 7, "the groups and their pages")
         XCTAssertEqual(PageTablesSheetTests.titles(of: table), [
@@ -163,7 +163,7 @@ final class PageTablesSheetTests: XCTestCase {
             host.close()
         }
         let table: NSTableView = try XCTUnwrap(host.tables().first)
-        XCTAssertEqual(table.numberOfRows, PageTickTree.groupsStartFolded ? 1 : 12, "the Concepts group")
+        XCTAssertEqual(table.numberOfRows, 1, "the Concepts group")
         model.search = "Page 1"
         host.pump()
         XCTAssertEqual(table.numberOfRows, 4, "Concepts, opened by the search, with Page 1, Page 10 and Page 11")

@@ -151,6 +151,12 @@ final class SectionVerbSheetModel: Identifiable {
     /// folder (`PageTickTree.groups`), built when the rows are set.
     var pageGroups: [PageTickTree.Group] = []
 
+    /// Every class page of the section, offered or not, and the day the
+    /// sheet opened: what the current unit is judged by, so set before
+    /// `pageRows`. With no day, every group starts folded.
+    var sectionClasses: [PageTickTree.Page] = []
+    var openedOn: CalendarDay?
+
     /// The groups drawn open, and the ones the teacher had open before a
     /// search opened every group it shows (put back when it is cleared).
     var openGroups: Set<PageTickTree.RowID> = []
@@ -464,7 +470,8 @@ final class SectionVerbSheetModel: Identifiable {
     // MARK: - Functions
 
     /// Publish Pages… (the hidden pages) or Hide Pages… (the visible ones).
-    static func choosingPages(publishing: Bool, course: Course, sectionNumber: Int, workspaceURL: URL?) -> SectionVerbSheetModel {
+    static func choosingPages(publishing: Bool, course: Course, sectionNumber: Int, workspaceURL: URL?,
+                              today: CalendarDay = CalendarDay.today()) -> SectionVerbSheetModel {
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: publishing ? .publishPages : .hidePages,
             course: course, sectionNumber: sectionNumber,
@@ -473,7 +480,14 @@ final class SectionVerbSheetModel: Identifiable {
                 : AssistWording.menuHidePagesTitle(course: course.displayCode, section: String(sectionNumber)),
             item: publishing ? .publishPages : .hidePages
         )
-        model.pageRows = rows(publishing: publishing, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)
+        let graph: AssistSectionGraph = AssistSectionGraph.read(
+            forSection: sectionNumber, in: course, workspaceURL: workspaceURL
+        )
+        for page in graph.pages where page.isClassPage {
+            model.sectionClasses.append(tickPage(of: row(for: page, in: course)))
+        }
+        model.openedOn = today
+        model.pageRows = rows(publishing: publishing, from: graph, in: course)
         return model
     }
 
@@ -486,6 +500,25 @@ final class SectionVerbSheetModel: Identifiable {
         let graph: AssistSectionGraph = AssistSectionGraph.read(
             forSection: sectionNumber, in: course, workspaceURL: workspaceURL
         )
+        return rows(publishing: publishing, from: graph, in: course)
+    }
+
+    /// One page of the section as a row.
+    static func row(for page: AssistSectionPage, in course: Course) -> PageRow {
+        return PageRow(
+            name: SectionVerbs.name(ofPageAt: page.fileURL, in: course),
+            title: page.displayTitle,
+            folder: StartOfYearPageNaming.folder(
+                of: page.fileURL, courseDirectoryURL: course.directoryURL, courseCode: course.code
+            ),
+            fileURL: page.fileURL,
+            isClass: page.isClassPage,
+            date: page.date
+        )
+    }
+
+    /// The rows from the section's pages, read already.
+    static func rows(publishing: Bool, from graph: AssistSectionGraph, in course: Course) -> [PageRow] {
         var classRows: [PageRow] = []
         var otherRows: [PageRow] = []
         for page in graph.pages {
@@ -495,16 +528,7 @@ final class SectionVerbSheetModel: Identifiable {
             if !offered {
                 continue
             }
-            let row: PageRow = PageRow(
-                name: SectionVerbs.name(ofPageAt: page.fileURL, in: course),
-                title: page.displayTitle,
-                folder: StartOfYearPageNaming.folder(
-                    of: page.fileURL, courseDirectoryURL: course.directoryURL, courseCode: course.code
-                ),
-                fileURL: page.fileURL,
-                isClass: page.isClassPage,
-                date: page.date
-            )
+            let row: PageRow = row(for: page, in: course)
             if row.isClass {
                 classRows.append(row)
             } else {
@@ -690,9 +714,10 @@ final class SectionVerbSheetModel: Identifiable {
         return PageTickTree.count(of: row.everyPageName, in: ticked)
     }
 
-    /// A group's count as its row shows it and VoiceOver hears it
-    /// (`menuPageGroupTickedCount`, "2 of 3 ticked"): over every page under
-    /// it, so a mixed box beside pages the search hides says why.
+    /// A group's count as its row's Date cell shows it, which VoiceOver
+    /// reads with the row (`menuPageGroupTickedCount`, "2 of 3 ticked"): over
+    /// every page under it, so a mixed box beside pages the search hides
+    /// says why.
     func tickedCountLine(of row: PageTickTree.Row) -> String {
         return AssistWording.menuPageGroupTickedCount(ticked: tickedCount(of: row), of: row.everyPageName.count)
     }
@@ -712,8 +737,8 @@ final class SectionVerbSheetModel: Identifiable {
         )
     }
 
-    /// The tree, built once from the rows (#900), every group folded or
-    /// open as `PageTickTree.groupsStartFolded` says.
+    /// The tree, built once from the rows (#900), the current unit open and
+    /// every other group folded (`PageTickTree.openAtFirst`).
     func buildTheTree() {
         pageGroups = PageTickTree.groups(
             of: tickPages,
@@ -723,10 +748,11 @@ final class SectionVerbSheetModel: Identifiable {
         )
         openGroups = []
         openGroupsBeforeTheSearch = nil
-        if !PageTickTree.groupsStartFolded {
-            for id in PageTickTree.groupIDs(in: PageTickTree.rows(of: pageGroups, search: "")) {
-                openGroups.insert(id)
-            }
+        if let openedOn {
+            openGroups = PageTickTree.openAtFirst(
+                pageGroups, sectionClasses: sectionClasses,
+                naming: course.configuration.classPageNaming, today: openedOn
+            )
         }
     }
 
@@ -1407,7 +1433,6 @@ struct SectionVerbSheet: View {
             GroupTickBox(
                 title: row.title,
                 state: model.state(of: row),
-                valueDescription: model.tickedCountLine(of: row),
                 identifier: SectionVerbSheet.identifier(of: row),
                 click: {
                     // By id, looked up afresh: the same path as Space.
@@ -1658,16 +1683,15 @@ struct PageTickTableRows: TableRowContent {
 /// `Toggle(sources:isOn:)`, which draws the mixed state but leaves which way
 /// a click on it goes to the framework (the plan review's amendment 24).
 ///
-/// VoiceOver hears the group's name, the checkbox and its state from
-/// AppKit, and "5 of 12 ticked" as the value's description, the same count
-/// the row's Date cell shows.
+/// VoiceOver hears the group's name, the checkbox and its state, "mixed"
+/// included, from AppKit. The count is the row's Date cell, never the box's
+/// value description: a value description is read in place of the state.
 struct GroupTickBox: NSViewRepresentable {
 
     // MARK: - Stored properties
 
     let title: String
     let state: PageTickTree.State
-    let valueDescription: String
     let identifier: String
 
     /// The model's rule, answering the box's state after it.
@@ -1698,7 +1722,6 @@ struct GroupTickBox: NSViewRepresentable {
         box.title = title
         box.state = GroupTickBox.controlState(for: state)
         box.setAccessibilityLabel(title)
-        box.setAccessibilityValueDescription(valueDescription)
         box.setAccessibilityIdentifier(identifier)
     }
 
