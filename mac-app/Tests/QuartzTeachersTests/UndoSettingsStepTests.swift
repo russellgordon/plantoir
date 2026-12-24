@@ -213,7 +213,7 @@ final class UndoSettingsStepTests: XCTestCase {
         let question: Range<String.Index> = try XCTUnwrap(source.range(of: "return .terminateCancel"))
         let goingAhead: Range<String.Index> = try XCTUnwrap(source.range(of: "AppDelegate.closingReason = closing"))
         let store: Range<String.Index> = try XCTUnwrap(source.range(of: call))
-        let wait: Range<String.Index> = try XCTUnwrap(source.range(of: "if AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans() {"))
+        let wait: Range<String.Index> = try XCTUnwrap(source.range(of: "let waitsForWork: Bool = AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans()"))
         XCTAssertLessThan(question.upperBound, store.lowerBound, "after the question")
         XCTAssertLessThan(goingAhead.upperBound, store.lowerBound, "once the quit goes ahead")
         XCTAssertLessThan(store.upperBound, wait.lowerBound, "before any wait")
