@@ -337,11 +337,20 @@ final class PageTickTreeTests: XCTestCase {
     /// by the runner, whose `carryOut` opens and closes it around the one
     /// call). Run for Publish and for Hide.
     func testAUnitsBoxWritesWhatTickingItsPagesOneByOneWrote() async throws {
+        // The front page is kept true by the app's own runner, registered at
+        // its start and not in a test: without it the step cannot be undone.
+        let runnersBefore: [String: UndoMaintainers.Runner] = UndoAppStartUpTests.registerTheAppsOwnRunners()
+        defer {
+            UndoAppStartUpTests.putBack(runnersBefore)
+        }
         for publishing in [true, false] {
             let byPage = try PageTickTreeTests.courseWithAUnit(publishing: publishing)
             roots.append(byPage.made.root)
             let byUnit = try PageTickTreeTests.courseWithAUnit(publishing: publishing)
             roots.append(byUnit.made.root)
+            // Start from the front page the rule gives, as a teacher's is.
+            _ = SectionIndexPointer.repointIndex(forSection: 1, in: byPage.made.course)
+            _ = SectionIndexPointer.repointIndex(forSection: 1, in: byUnit.made.course)
 
             let onePageAtATime: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
                 publishing: publishing, course: byPage.made.course, sectionNumber: 1, workspaceURL: byPage.made.root
