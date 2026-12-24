@@ -7,8 +7,8 @@ import Foundation
 /// test holds each one to it.
 ///
 /// `{course}` is the code a teacher reads (`ICS3U`), `{group}` the group it
-/// sits in as the sidebar names it (`2025–26`, `Other`, or a made group's name), and `{folder}` the name its
-/// row carries in Backups, which is its folder's.
+/// sits in as the sidebar names it (`2025–26`, `Other`, or a made group's name), `{folder}` the name its
+/// row carries in Backups, which is its folder's, and `{file}` an open file's own name, never a path.
 nonisolated enum ReferenceReplaceWording {
 
     // MARK: - Stored properties
@@ -32,6 +32,13 @@ nonisolated enum ReferenceReplaceWording {
     /// The question's title.
     static func title(course: String, group: String) -> String {
         return "A course named “\(course)” already exists in Reference Courses for \(group). "
+             + "Do you want to replace it with the one you’re bringing in?"
+    }
+
+    /// The title for a course in the group with no school year, under the
+    /// sidebar's name for that group (ruling 209.24J).
+    static func titleInNoYear(course: String, group: String) -> String {
+        return "A course named “\(course)” already exists in Reference Courses, in \(group). "
              + "Do you want to replace it with the one you’re bringing in?"
     }
 
@@ -115,9 +122,10 @@ nonisolated enum ReferenceReplaceWording {
     }
 
     /// Replace was pressed for a course that has since moved to another
-    /// school year or gone, so nothing was replaced.
-    static func notTheCourseInTheWay(folder: String) -> String {
-        return "\(folder) is no longer in the way in that school year, so nothing was replaced. Look at the choices again."
+    /// group or gone, so nothing was replaced. `course` is the code shown.
+    static func notTheCourseInTheWay(course: String) -> String {
+        return "The \(course) you were replacing has been moved or changed, so nothing was replaced. "
+             + "Look at the choices again."
     }
 
     /// Replace was pressed while the same course is already being replaced
@@ -130,9 +138,24 @@ nonisolated enum ReferenceReplaceWording {
              + "When that finishes, \(folder) will hold the new copy. There is nothing more to do."
     }
 
-    /// Something after the backup failed, and the course was put back.
+    /// Something after the backup failed, for any cause but an open file, and
+    /// the course was put back.
     static func couldNotReplace(course: String) -> String {
         return "\(course) could not be replaced. It is as it was."
+    }
+
+    /// The swap was refused because another program has a file of the course
+    /// open (ruling 209.14). `file` is that file's own name.
+    static func fileIsOpen(course: String, file: String) -> String {
+        return "\(course) was left as it was, because “\(file)” in it is open in another program. "
+             + "Close it there, then try again."
+    }
+
+    /// The same when it cannot be told which file is open, or it is a hidden
+    /// one.
+    static func aFileIsOpen(course: String) -> String {
+        return "\(course) was left as it was, because a file in it is open in another program. "
+             + "Close it there, then try again."
     }
 
     /// Something after the backup failed, and putting the course back failed

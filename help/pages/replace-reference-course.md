@@ -58,5 +58,6 @@ These stop only {{control:replaceReferenceCourseQuestionReplaceButton}}. You can
 
 - **The backup could not be made, or it is incomplete.** Nothing is replaced, and Plantoir says so.
 - **The course on the shelf is busy.** Wait until Plantoir has finished working on it, then try again.
-- **The course on the shelf is open in Obsidian.** Close it there, then try again.
-- **The course is no longer on the shelf.** Plantoir says so, and there is nothing to replace.
+- **The course on the shelf is open in Obsidian.** Close the course in Obsidian, then try again.
+- **A file in the course on the shelf is open in another program.** Plantoir names the file when it can. Close the file, then try again.
+- **The course on the shelf has been moved or changed.** Nothing is replaced. Choose again.
