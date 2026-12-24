@@ -8821,7 +8821,7 @@ def discover_shared_items(course_dir: Path) -> tuple[list[str], list[str]]:
                     continue
                 # The teacher's How I Teach page is never on the website
                 # (#209, shared-rules.json -> howITeachPage): never listed.
-                if how_i_teach.is_the_how_i_teach_page(name):
+                if how_i_teach.is_kept_off_the_website(name):
                     continue
                 found_files.append(name)
     except Exception as e:
@@ -8847,7 +8847,7 @@ def discover_section_items(section_dir: Path) -> tuple[list[str], list[str]]:
                 # A section's top-level files land at the top of the site
                 # exactly as the course's do, so the same name is kept off
                 # here too (#209).
-                if how_i_teach.is_the_how_i_teach_page(name):
+                if how_i_teach.is_kept_off_the_website(name):
                     continue
                 found_files.append(name)
     except Exception as e:
@@ -9287,7 +9287,7 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     # back without it, the way an excluded name is dropped above.
     for scope_label, copy_list in (("shared", shared_files), ("per-section", per_section_files)):
         for name in list(copy_list):
-            if how_i_teach.is_the_how_i_teach_page(str(name)):
+            if how_i_teach.is_kept_off_the_website(str(name)):
                 copy_list.remove(name)
                 reconciled_changed = True
                 print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "

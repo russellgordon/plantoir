@@ -68,14 +68,11 @@ enum TodaysClassOnTheFrontPage {
     enum Outcome: Equatable {
         /// The line now names today's class.
         case shown(from: String, to: String)
-        /// The line names today's class, but the change went in part way:
-        /// what the front page held just before (an edit another program
-        /// made as it was saved) could not be put back over it and is kept
-        /// beside it under each hidden name in `keptOriginals` (the third
-        /// review of U3a, LOW 3). Said on the trail, naming the kept file;
-        /// `folder` is where they are, beside the front page, for the
-        /// alert's Show in Finder.
-        case shownKeepingWhatItHeld(from: String, to: String, keptOriginals: [String], folder: URL)
+        /// The line names today's class, and another program saved the front
+        /// page in the same instant (#1068). `landing` says what became of
+        /// its version: kept beside the front page under a name the teacher
+        /// can see, or nothing when both were the same.
+        case shownOverAnotherChange(from: String, to: String, landing: UndoRaceLanding)
         /// The page already shows today's class — the teacher changed it
         /// while the question was up. Nothing was written.
         case alreadyRight
@@ -317,14 +314,13 @@ enum TodaysClassOnTheFrontPage {
             course: course, section: offer.sectionNumber, maker: UndoStepMaker.sheet("showTodaysClassOnTheFrontPage")
         )
         step.write(result.text, to: indexURL)
-        var keptOriginals: [String]? = nil
+        var landing: UndoRaceLanding? = nil
         do {
-            try step.make()
-        } catch JournaledStepError.leftPartWay(_, _, let kept) {
-            // The page went in and could not be put back: the read-back
-            // below says what it shows now, which is what is true, and
-            // where what it held just before is kept is said with it.
-            keptOriginals = kept
+            landing = try step.make(settlingARace: true)
+        } catch JournaledStepError.leftPartWay {
+            // Neither put back nor settled: recovery settles the step, and
+            // the read-back below says what the page shows now.
+            landing = nil
         } catch {
             return .couldNotSave
         }
@@ -334,10 +330,8 @@ enum TodaysClassOnTheFrontPage {
               line.name == page.title else {
             return .couldNotSave
         }
-        if let keptOriginals {
-            return .shownKeepingWhatItHeld(
-                from: decision.shown, to: page.title, keptOriginals: keptOriginals, folder: indexURL.deletingLastPathComponent()
-            )
+        if let landing {
+            return .shownOverAnotherChange(from: decision.shown, to: page.title, landing: landing)
         }
         return .shown(from: decision.shown, to: page.title)
     }
@@ -368,10 +362,10 @@ enum TodaysClassOnTheFrontPage {
         switch outcome {
         case .shown(let from, let to):
             return (.putTodaysClassOnTheFrontPage, "put today's class on the front page — \(to) in place of \(from)")
-        case .shownKeepingWhatItHeld(let from, let to, let keptOriginals, _):
-            var line: String = "put today's class on the front page — \(to) in place of \(from)"
-            for kept in keptOriginals {
-                line += ". What \(JournaledStepError.placeName(ofKept: kept)) held just before is kept beside it as the hidden file “\(kept)”"
+        case .shownOverAnotherChange(let from, let to, let landing):
+            var line: String = "put today's class on the front page — \(to) in place of \(from). Another program saved the front page at the same moment"
+            for name in landing.namesKept {
+                line += "; its version is kept beside it as “\(name)”"
             }
             return (.putTodaysClassOnTheFrontPage, line)
         case .alreadyRight:

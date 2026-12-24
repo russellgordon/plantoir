@@ -23069,13 +23069,13 @@ what it replaced", from the first review's fix round).
   remembered." naming the kept file, whose OK calls `onRemembered` and
   closes the sheet, so a verb waiting on the dates (`afterTheDates`)
   continues; before, it was a `.blocking` status line and nothing waiting
-  ran. Today's class answers `.shownKeepingWhatItHeld`, and its trail line
-  names the kept file. The Section window shows one alert naming it
-  (Russell's ruling of 2026-11-20, night): "The front page now shows
-  {class}." / "What the front page held a moment before is kept beside it,
-  hidden, as “{kept}”." with OK and Show in Finder, never "The Front Page
-  Was Not Changed" (`class-planning.json` → `todaysClassOnTheFrontPage.wording`,
-  `keptTitle`, `kept` and `showKept`). Apple's HIG Alerts page, read that
+  ran. Today's class was the same until #1068: now a race on the front page
+  (and on How I Teach) is settled at once (`UndoRaceOnOneFile`, contract
+  `undo.rule.aRaceOnOneFile`). The change is one ordinary step; a version
+  the other program saved that differs is kept beside the page as
+  "index (kept by Undo)", no hidden file is left, and the one alert says
+  what happened, the likely cause and what was kept
+  (`class-planning.json` → `todaysClassOnTheFrontPage.whenAnotherChangeArrives`). Apple's HIG Alerts page, read that
   night: a title that is a complete sentence takes sentence-style capitals
   and a full stop; "OK" for acceptance in an informational alert; a button
   title is a verb phrase naming its result, title-style; the default button

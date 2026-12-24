@@ -464,6 +464,8 @@ enum AssistContract {
             "howITeachNeedsWords": AssistWording.howITeachNeedsWords,
             "howITeachTooLong": AssistWording.howITeachTooLong,
             "howITeachCarriesNoSettings": AssistWording.howITeachCarriesNoSettings,
+            "howITeachAnotherChange": AssistWording.howITeachAnotherChange,
+            "howITeachOtherVersionKept": AssistWording.howITeachOtherVersionKept(kept: "{kept}"),
             "howITeachSaved": AssistWording.howITeachSaved(course: course),
             "howITeachIsNeverPublished": AssistWording.howITeachIsNeverPublished(course: course),
             // The links checklist (#379): the finding's sentence for an assistant.

@@ -155,19 +155,24 @@ public sealed class TodaysClassContractTests : IDisposable
         Assert.Equal(w["noLongerOffered"]!.ToString().Replace("{noun}", "class"), TodaysClassOnTheFrontPage.NoLongerOffered(ClassNoun.Class));
         Assert.Equal(w["couldNotSave"]!.ToString().Replace("{shown}", "Y"), TodaysClassOnTheFrontPage.CouldNotSave("Y"));
 
-        // The kept-file alert (#899 W7b2-9, Russell's ruling of 2026-11-25 (a)).
-        Assert.Equal(w["keptTitle"]!.ToString().Replace("{class}", "X"), TodaysClassOnTheFrontPage.KeptTitle("X"));
-        Assert.Equal(w["kept"]!.ToString().Replace("{kept}", "K"), TodaysClassOnTheFrontPage.KeptSentence("K"));
+        // The alert when another change reached the page at the same moment (#1068).
+        Assert.Equal(w["anotherChangeTitle"]!.ToString().Replace("{noun}", "meeting"), TodaysClassOnTheFrontPage.AnotherChangeTitle(ClassNoun.Meeting));
+        Assert.Equal(w["anotherChange"]!.ToString().Replace("{class}", "X"), TodaysClassOnTheFrontPage.AnotherChange("X"));
+        Assert.Equal(w["pageLabel"]!.ToString(), TodaysClassOnTheFrontPage.PageLabel);
+        Assert.Equal(w["pageValue"]!.ToString().Replace("{course}", "C").Replace("{section}", "2"), TodaysClassOnTheFrontPage.PageValue("C", "2"));
+        Assert.Equal(w["likelyCauseLabel"]!.ToString(), TodaysClassOnTheFrontPage.LikelyCauseLabel);
+        Assert.Equal(w["likelyCauseValue"]!.ToString(), TodaysClassOnTheFrontPage.LikelyCauseValue);
+        Assert.Equal(w["alsoKeptLabel"]!.ToString(), TodaysClassOnTheFrontPage.AlsoKeptLabel);
+        Assert.Equal(w["alsoKeptValue"]!.ToString().Replace("{kept}", "K"), TodaysClassOnTheFrontPage.AlsoKeptValue("K"));
         // showKept and keptGone are the keys Windows says in its own words:
         // the button opens the folder, never the file (keptOnWindows.showKept),
         // the path bar's open action, and when the file is gone it says the
         // folder was not opened (keptOnWindows.keptGone, Russell's ruling 9
         // of 2026-11-26) in place of the mac's wording.keptGone.
         var onWindows = Rule["keptOnWindows"]!;
-        Assert.Equal(["hiddenItems", "showKept", "keptGone", "why"], onWindows.AsObject().Select(pair => pair.Key).ToList());
+        Assert.Equal(["showKept", "keptGone", "why"], onWindows.AsObject().Select(pair => pair.Key).ToList());
         Assert.Equal(onWindows["showKept"]!.ToString(), TodaysClassOnTheFrontPage.OpenKeptFolder);
         Assert.Equal(onWindows["keptGone"]!.ToString().Replace("{kept}", "K"), TodaysClassOnTheFrontPage.KeptGoneSentence("K"));
-        Assert.Equal(onWindows["hiddenItems"]!.ToString(), TodaysClassOnTheFrontPage.HiddenItems);
         var pathBarOpen = ContractLoader.LoadJson("shared-rules.json")["workingFolderPathBar"]!["actions"]!.AsArray()
             .First(action => action!["action"]!.ToString() == "open")!;
         Assert.Equal(pathBarOpen["windowsLabel"]!.ToString(), TodaysClassOnTheFrontPage.OpenKeptFolder);
@@ -177,7 +182,8 @@ public sealed class TodaysClassContractTests : IDisposable
         // NamedGapLedger: a key added on the mac turns this red rather than
         // passing unseen. A held key fails the day it is said here.
         var saidHere = new[] { "question", "because", "show", "notToday", "notChangedTitle", "noLongerOffered", "couldNotSave",
-                               "keptTitle", "kept", "showKept", "keptGone" };
+                               "anotherChangeTitle", "anotherChange", "pageLabel", "pageValue", "likelyCauseLabel",
+                               "likelyCauseValue", "alsoKeptLabel", "alsoKeptValue", "showKept", "keptGone" };
         var keys = w.AsObject().Select(pair => pair.Key).ToList();
         var held = NamedGapLedger.GapsIn(NamedGapLedger.TodaysClassWording, keys, saidHere);
         foreach (string key in keys)
@@ -185,42 +191,53 @@ public sealed class TodaysClassContractTests : IDisposable
     }
 
     /// <summary>
-    /// The kept-file alert's message (#899 W7b2-9): one <c>kept</c> sentence
-    /// per kept name, then the sentence that says how to see hidden items,
-    /// since the file stays hidden on Windows (Russell's ruling of 2026-11-25 (a)).
-    /// </summary>
-    [Fact]
-    public void TheKeptAlertNamesTheFileThenSaysHowToSeeHiddenItems()
-    {
-        var w = Rule["wording"]!;
-        string name = ".index.md.plantoir-undo-0123-orig";
-        string expected = w["kept"]!.ToString().Replace("{kept}", name) + " " + Rule["keptOnWindows"]!["hiddenItems"]!.ToString();
-        Assert.Equal(expected, TodaysClassOnTheFrontPage.KeptMessage([name]));
-    }
-
-    /// <summary>
-    /// The kept-file alert's make-up, read without a screen (W7b2-9 review 1,
-    /// MEDIUM 1): titled with the class the page NOW shows (<c>Show</c>, never
-    /// <c>Shows</c>), the message, Open Folder as the action, and OK as the
+    /// The alert is put together as <c>whenAnotherChangeArrives</c> says
+    /// (#1068): titled with the course's own noun; what happened, a blank
+    /// line, then a line for each fact; Open Folder as the action; OK as the
     /// closing button and the default, so Enter and Escape are both OK.
     /// </summary>
     [Fact]
-    public void TheKeptAlertIsTitledWithTheClassNowShownWithOkTheDefaultAndTheClose()
+    public void TheAnotherChangeAlertIsTheContractsLines()
     {
-        var w = Rule["wording"]!;
-        var offer = new TodaysClassOnTheFrontPage.Offering("Unit 2, Day 5", "Unit 2, Day 4", Path.Combine(_folder, "Unit 2, Day 5.md"));
-        string kept = Path.Combine(_folder, ".index.md.plantoir-undo-1-apply-orig");
+        string kept = Path.Combine(_folder, "index (kept by Undo).md");
 
-        var alert = TodaysClassOnTheFrontPage.KeptAlertFor(offer, new TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept([kept]));
+        var alert = AlertFor([kept], ClassNoun.Meeting);
 
         Assert.Equal(new TodaysClassOnTheFrontPage.AlertDescription(
-                         w["keptTitle"]!.ToString().Replace("{class}", "Unit 2, Day 5"),
-                         TodaysClassOnTheFrontPage.KeptMessage([".index.md.plantoir-undo-1-apply-orig"]),
+                         Rule["wording"]!["anotherChangeTitle"]!.ToString().Replace("{noun}", "meeting"),
+                         LinesWithNothingKept() + "\n" + Rule["wording"]!["alsoKeptLabel"] + ": "
+                             + Rule["wording"]!["alsoKeptValue"]!.ToString().Replace("{kept}", "index (kept by Undo)"),
                          Rule["keptOnWindows"]!["showKept"]!.ToString(),
                          "OK",
                          TodaysClassOnTheFrontPage.AlertButton.Close),
                      alert.Shows);
-        Assert.Equal([kept], alert.KeptOriginals);
+        Assert.Equal([kept], alert.VersionsKept);
+    }
+
+    /// <summary>Both versions were the same, so none was kept: nothing is said of a second version, and the alert has OK alone (#1068).</summary>
+    [Fact]
+    public void TheAnotherChangeAlertWithNothingKeptHasOkAlone()
+    {
+        var alert = AlertFor([], ClassNoun.Class);
+
+        Assert.Equal(new TodaysClassOnTheFrontPage.AlertDescription(
+                         Rule["wording"]!["anotherChangeTitle"]!.ToString().Replace("{noun}", "class"),
+                         LinesWithNothingKept(), null, "OK", TodaysClassOnTheFrontPage.AlertButton.Close),
+                     alert.Shows);
+    }
+
+    private TodaysClassOnTheFrontPage.AnotherChangeAlert AlertFor(IReadOnlyList<string> versionsKept, ClassNoun noun) =>
+        TodaysClassOnTheFrontPage.AnotherChangeAlertFor(
+            new TodaysClassOnTheFrontPage.Offering("Unit 2, Day 5", "Unit 2, Day 4", Path.Combine(_folder, "Unit 2, Day 5.md")),
+            new TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange(versionsKept), noun, "ICS3U", 1);
+
+    /// <summary>The message without its last line, from the contract's own words.</summary>
+    private static string LinesWithNothingKept()
+    {
+        var w = Rule["wording"]!;
+        return w["anotherChange"]!.ToString().Replace("{class}", "Unit 2, Day 5") + "\n\n"
+            + w["pageLabel"] + ": " + w["pageValue"]!.ToString().Replace("{course}", "ICS3U").Replace("{section}", "1") + "\n"
+            + w["likelyCauseLabel"] + ": " + w["likelyCauseValue"];
     }
 
     /// <summary>The <c>keptGone</c> alert: its sentences alone, with OK as the closing button and the default, and no action.</summary>
@@ -242,13 +259,13 @@ public sealed class TodaysClassContractTests : IDisposable
     /// the file, such as <c>_ => null,</c>, proved nothing about the method).
     /// </summary>
     [Fact]
-    public void TheSectionWindowOnlyRendersTheKeptAlertsDescription()
+    public void TheSectionWindowOnlyRendersTheAlertsDescription()
     {
         string view = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionDetailView.xaml.cs"))
                           .Replace("\r\n", "\n");   // a Windows checkout has CRLF
         string[] lines =
         [
-            "                var alert = TodaysClassOnTheFrontPage.KeptAlertFor(offer, kept);\n",
+            "                var alert = TodaysClassOnTheFrontPage.AnotherChangeAlertFor(offer, landed, noun, ReferenceCourse.ShownCode(_course), _sectionNumber);\n",
             "                await alert.PressedAsync(await ShowAlertAsync(alert.Shows), ShowAlertAsync, FolderActions.OpenFolder);\n",
         ];
         foreach (string line in lines)
@@ -282,51 +299,34 @@ public sealed class TodaysClassContractTests : IDisposable
             "        };\n" +
             "    }\n",
             view[start..end]);
-        Assert.DoesNotContain("ShowInFileExplorer", view[view.IndexOf("KeptAlertFor(", StringComparison.Ordinal)..view.IndexOf("ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription", StringComparison.Ordinal)]);
+        Assert.DoesNotContain("ShowInFileExplorer", view[view.IndexOf("AnotherChangeAlertFor(", StringComparison.Ordinal)..view.IndexOf("ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription", StringComparison.Ordinal)]);
     }
 
     /// <summary>
-    /// No sentence of the kept-file alert says a word <c>plainWordsCheck</c>
-    /// rules out (the mac's T3 list), checked FILLED; the one exception is a
-    /// name the contract lists in <c>plainWordsExceptions</c> (W7b2-9 review 1, LOW 1).
+    /// No sentence of the alert says a word <c>plainWordsCheck</c> rules out
+    /// (the mac's T3 list), checked FILLED; the kept page's own name is a fill
+    /// and is not checked, so a plain word stands in for it.
     /// </summary>
     [Fact]
-    public void NoKeptAlertSentenceSaysATechnicalWord()
+    public void NoSentenceOfTheAlertSaysATechnicalWord()
     {
         string[] words = ["transclude", "transcludes", "transcluded", "transclusion", "transclusions",
                           "embed", "embeds", "embedded", "index", "file", "frontmatter", "link"];
         string plain = Rule["plainWordsCheck"]!.ToString();
         foreach (string word in new[] { "transclude", "embed", "index", "file", "frontmatter", "link" })
             Assert.Contains($"“{word}”", plain);
-        var exceptions = new List<string>();
-        foreach (JsonNode? exception in Rule["plainWordsExceptions"]!.AsArray()) exceptions.Add(exception!["name"]!.ToString());
-        Assert.Equal(["File Explorer"], exceptions);
 
-        var scopes = new List<string>();
-        foreach (JsonNode? exception in Rule["plainWordsExceptions"]!.AsArray()) scopes.Add(exception!["in"]!.ToString());
-        Assert.Equal(["keptOnWindows.hiddenItems"], scopes);
-
-        // Each filled sentence by the contract key it says, so a name is taken
-        // out only of the sentence its `in` names (W7b2-9 review 2, LOW 2).
-        string message = TodaysClassOnTheFrontPage.KeptMessage(["KEPT"]);
-        Assert.EndsWith(" " + TodaysClassOnTheFrontPage.HiddenItems, message, StringComparison.Ordinal);
-        (string Key, string Sentence)[] sentences =
+        string[] sentences =
         [
-            ("wording.keptTitle", TodaysClassOnTheFrontPage.KeptTitle("Unit 2, Day 5")),
-            ("wording.kept", message[..^(" " + TodaysClassOnTheFrontPage.HiddenItems).Length]),
-            ("keptOnWindows.hiddenItems", TodaysClassOnTheFrontPage.HiddenItems),
-            ("keptOnWindows.showKept", TodaysClassOnTheFrontPage.OpenKeptFolder),
-            ("keptOnWindows.keptGone", TodaysClassOnTheFrontPage.KeptGoneSentence("KEPT")),
+            TodaysClassOnTheFrontPage.AnotherChangeTitle(ClassNoun.Class),
+            TodaysClassOnTheFrontPage.AnotherChangeMessage("Unit 2, Day 5", "ICS3U", 1, ["KEPT"]),
+            TodaysClassOnTheFrontPage.OpenKeptFolder,
+            TodaysClassOnTheFrontPage.KeptGoneSentence("KEPT"),
         ];
-        foreach ((string key, string sentence) in sentences)
+        foreach (string sentence in sentences)
         {
-            string checkedText = sentence;
-            for (int index = 0; index < exceptions.Count; index++)
-            {
-                if (scopes[index] == key) checkedText = checkedText.Replace(exceptions[index], " ", StringComparison.Ordinal);
-            }
             var said = new HashSet<string>();
-            foreach (string piece in System.Text.RegularExpressions.Regex.Split(checkedText.ToLowerInvariant(), "[^\\p{L}]+"))
+            foreach (string piece in System.Text.RegularExpressions.Regex.Split(sentence.ToLowerInvariant(), "[^\\p{L}]+"))
                 if (piece.Length > 0) said.Add(piece);
             foreach (string word in words)
                 Assert.False(said.Contains(word), $"“{sentence}” says “{word}”");

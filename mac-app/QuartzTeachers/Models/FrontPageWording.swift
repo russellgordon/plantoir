@@ -42,35 +42,54 @@ nonisolated enum FrontPageWording {
         return "The front page could not be saved, so it still shows \(shown)."
     }
 
-    // MARK: - When it went in and what it held is kept
+    // MARK: - When another change reached the page at the same moment
 
-    /// The one alert when Show on Front Page went in but an edit made at
-    /// the same instant could not be merged and is kept hidden beside the
-    /// page (#899 U3c, Russell's ruling of 2026-11-20, night). A complete
-    /// sentence, so sentence-style capitals and a full stop (the HIG's
-    /// Alerts page, read that night); OK, the default, since it is
-    /// informational, with Show in Finder beside it.
-    static func keptTitle(class className: String) -> String {
-        return "The front page now shows \(className)."
+    /// The one alert when today's class went in while another program saved
+    /// the front page (#1068, page four drawing f2; ruling 127): what
+    /// happened, then the facts, a line each. OK is the default; Show in
+    /// Finder stands beside it only when a version was kept.
+    static func anotherChangeTitle(noun: String) -> String {
+        return "Another change reached the front page as today’s \(noun) was added"
     }
 
-    /// `{kept}` is the hidden name, quoted; one sentence per name.
-    static func kept(_ keptNames: [String]) -> String {
-        var sentences: [String] = []
-        for name in keptNames {
-            sentences.append(keptSentence(kept: name))
+    static func anotherChange(class className: String) -> String {
+        return "The front page now shows \(className). Open it in Obsidian to check it."
+    }
+
+    static let pageLabel: String = "Page"
+
+    static func pageValue(course: String, section: String) -> String {
+        return "Front page, \(course) Section \(section)"
+    }
+
+    static let likelyCauseLabel: String = "Likely cause"
+
+    static let likelyCauseValue: String =
+        "Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment"
+
+    static let alsoKeptLabel: String = "Also kept"
+
+    /// `name` is the page kept beside the front page, as Obsidian names it.
+    static func alsoKeptValue(kept name: String) -> String {
+        return "“\(name)”, the page as the other program saved it"
+    }
+
+    /// The alert's message, put together as the contract's
+    /// `whenAnotherChangeArrives` says.
+    static func anotherChangeMessage(
+        class className: String, course: String, section: Int, namesKept: [String]
+    ) -> String {
+        var message: String = anotherChange(class: className)
+        message += "\n\n" + pageLabel + ": " + pageValue(course: course, section: String(section))
+        message += "\n" + likelyCauseLabel + ": " + likelyCauseValue
+        for name in namesKept {
+            message += "\n" + alsoKeptLabel + ": " + alsoKeptValue(kept: name)
         }
-        return sentences.joined(separator: " ")
-    }
-
-    static func keptSentence(kept name: String) -> String {
-        return "What the front page held a moment before is kept beside it, hidden, as “\(name)”."
+        return message
     }
 
     /// The alert's second button (Russell's second ruling of 2026-11-20,
-    /// night): a verb phrase naming its result, title-style, the words this
-    /// action has everywhere else in the app (the HIG's Alerts page, read
-    /// that night). OK stays the default, on the trailing side.
+    /// night): the words this action has everywhere else in the app.
     static let showKept: String = "Show in Finder"
 
     /// What Show in Finder says instead when a kept file it was to show is
