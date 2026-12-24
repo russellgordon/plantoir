@@ -18,6 +18,20 @@ New ids for `controls.json`:
 | `deployingPartAccountConnected` | Cloudflare, connected | `shared-rules#deployTokens.accountRow.connected` |
 | `customAddressNotValidButton` | Course Settings | `shared-rules#deployTokens.customAddressNotValid.button` (its wording is proposed, not ruled) |
 
+Where batch 7 typed these labels by hand (8 places to swap for tokens once the
+ids are in; `help/moving/batch-7.md` lists them as HAND-TYPED):
+
+| Label typed | Id to use | Pages |
+|---|---|---|
+| Token | `deployTokensTokenRow` | `deploy-tokens` |
+| Add Token… | `deployTokensAddToken` | `deploy-tokens` (four places), `cloudflare`, `netlify` |
+| Try Again | `deployTokensTryAgain` | `deploy-tokens` |
+| Account | `deployingPartAccountRow` | `cloudflare`, `netlify`, `destinations` (four places) |
+
+`connectToCloudflareSheetTitle` and `connectToNetlifySheetTitle` are used by no
+page since batch 7. They are left in `controls.json` because that branch edits
+the entries beside them: remove both after it has merged.
+
 Labels that branch changes, with its own edits to `controls.json` (take them):
 
 | Id | Label now | Label then |

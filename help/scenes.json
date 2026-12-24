@@ -543,7 +543,7 @@
   },
   "start-of-year-1": {
    "page": "start-of-year",
-   "shows": "The Get Ready for the Start of the Year sheet with its reasons",
+   "shows": "The Get Ready for the Start of the Year sheet, with the pages that will be hidden and the reason for each",
    "labels": [
     "Going into draft",
     "Why",
@@ -799,7 +799,7 @@
   },
   "cloudflare-1": {
    "page": "cloudflare",
-   "shows": "Plantoir \u25b8 Settings \u25b8 Deploying with the Account ID field",
+   "shows": "The Deploying pane of Plantoir's settings, with the Account ID field and the Token row",
    "labels": [
     "Cloudflare Account ID",
     "Where do I find this?"
@@ -812,7 +812,7 @@
   },
   "cloudflare-2": {
    "page": "cloudflare",
-   "shows": "Course Settings \u25b8 Deploying set to Cloudflare Pages",
+   "shows": "The Deploying part of Course Settings, with Deploy to set to Cloudflare Pages and the Account row under it",
    "labels": [
     "Deploy to: Cloudflare Pages",
     "Also deploy to, for redundancy"
@@ -825,7 +825,7 @@
   },
   "cloudflare-3": {
    "page": "cloudflare",
-   "shows": "The Connect to Cloudflare sheet asking for the token",
+   "shows": "The sheet for adding a Cloudflare token, with its steps, the token field and the button that saves it",
    "labels": [
     "Cloudflare token",
     "Continue"
@@ -1921,7 +1921,7 @@
   },
   "deploy-tokens-1": {
    "page": "deploy-tokens",
-   "shows": "The Deploying pane of Plantoir's settings, with its Netlify part and its Cloudflare Pages part, each connected",
+   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages part and its Netlify part, each with a Token row and a status line",
    "labels": [
     "Status line",
     "Change Token\u2026",

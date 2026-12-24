@@ -458,11 +458,9 @@ header.
     compared with the filled sentence, because a token can hold no brace and a
     sentence that opens with a placeholder could not be pinned otherwise. The
     separator is `;` with `name =` after it, so a semicolon inside the words is
-    ordinary. `FILLS_OWED` names the one sentence that was unfilled on a page
-    when the rule arrived (`schedule-deploy`): a warning until its writer fills
-    it, and a refusal under `--release-web`. The commit that fills it deletes
-    the entry; an entry its page no longer needs fails `test_tokens.py`. Never add to
-    it. Rejected: showing the placeholder's name as a word
+    ordinary. `FILLS_OWED` named the one sentence that was unfilled on a page
+    when the rule arrived (`schedule-deploy`); that page was rewritten without
+    it on 2026-12-24, so the list is empty. Never add to it. Rejected: showing the placeholder's name as a word
     ("for moment"), which reads as nonsense. Not covered: a `{{control:}}`
     label with a placeholder ("Restore Section {N}"), which the backups page
     shows and explains.

@@ -170,5 +170,5 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 - **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change. The likely cause is another program using it, such as one that syncs your files. The sheet ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
-- **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then try again from the alert. You can also delete the website yourself at Cloudflare or Netlify.
+- **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.
 - **{{menu:rollOverToANewYear}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.

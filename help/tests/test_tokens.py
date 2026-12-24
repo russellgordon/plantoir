@@ -348,17 +348,15 @@ class TokenTests(unittest.TestCase):
         self.fixture.page("second-look", "It says " + token + ".\n")
         self.refused("that also opens userFacingLabelWords.forbidden[1]")
 
-    def test_a_sentence_owed_its_fill_warns_and_stops_the_release(self) -> None:
+    def test_no_sentence_is_owed_its_fill_any_more(self) -> None:
+        # FILLS_OWED held schedule-deploy's one unfilled sentence until that page was rewritten
+        # without it (batch 7, 2026-12-24). Nothing is owed now, so the same sentence is refused.
+        self.assertEqual(FILLS_OWED, [])
         reference: str = "assist-wording#wording.scheduleReplaces"
         self.fixture.replace("help/outline.json", '"id": "second-look", "anchor": "second-look"', '"id": "schedule-deploy", "anchor": "schedule-deploy"')
         self.fixture.replace("contracts/assist-wording.json", '"greeting"', '"scheduleReplaces": "It is set for {moment}.",\n  "greeting"')
         self.fixture.page("schedule-deploy", "It says {{say:" + reference + "}}.\n")
-        code, output = self.check()
-        self.assertEqual(code, 0, output)
-        self.assertIn("warning: help/pages/schedule-deploy.md:8: {{say:" + reference + "}} would show a teacher {moment}", output)
-        code, output = self.fixture.run("--release-web", str(self.fixture.out))
-        self.assertNotEqual(code, 0, output)
-        self.assertIn("help/pages/schedule-deploy.md:8: {{say:" + reference + "}} still shows its placeholder", self.release_refusal(output))
+        self.refused("help/pages/schedule-deploy.md:8: {{say:" + reference + "}} would show a teacher {moment}")
 
     def test_every_sentence_owed_its_fill_is_still_owed_it(self) -> None:
         """An entry left behind would let its fill be taken out again with only

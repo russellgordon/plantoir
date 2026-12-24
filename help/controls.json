@@ -2816,6 +2816,27 @@
    },
    "windows": null
   },
+  "undoRollOverTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "wording": "UndoNewWebsiteAfterRollOver.tryAgainButton"
+   },
+   "windows": null
+  },
+  "startOfYearRestoreCourse": {
+   "label": "Restore Course",
+   "mac": {
+    "wording": "StartOfYearWording.restoreCourseButton"
+   },
+   "windows": null
+  },
+  "startOfYearLeaveAsItIs": {
+   "label": "Leave As It Is",
+   "mac": {
+    "wording": "StartOfYearWording.leaveAsItIsButton"
+   },
+   "windows": null
+  },
   "specialFoldersDone": {
    "label": "Done",
    "mac": {

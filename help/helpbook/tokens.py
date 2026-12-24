@@ -155,9 +155,7 @@ MACHINE_PLACEHOLDER = "machine"
 # Unfilled sentences already on a page when the rule arrived: a warning, not a
 # failure, until the page's writer adds the fill. --release-web refuses it, and
 # an entry its page no longer needs fails test_tokens.py. Never add to this list.
-FILLS_OWED: List[Tuple[str, str]] = [
-    ("help/pages/schedule-deploy.md", "assist-wording#wording.scheduleReplaces"),
-]
+FILLS_OWED: List[Tuple[str, str]] = []
 
 
 def split_fills(argument: str) -> Tuple[str, List[Tuple[str, str]]]:

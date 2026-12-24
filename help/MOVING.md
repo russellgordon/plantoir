@@ -6,8 +6,8 @@ under ("opening" is the text above the first heading), and the paragraph's
 first words. When the issue merges, read each paragraph under its number
 against what landed, put it right, and delete its line here.
 
-Folded from `help/moving/batch-1.md` to `batch-6.md`, which are kept as the
-writers left them. Batches 7 and 8 add their lines at their join. The checker
+Folded from `help/moving/batch-1.md` to `batch-8.md`, which are kept as the
+writers left them. A paragraph that waits on two issues is listed under each. The checker
 does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 ## #595
@@ -23,6 +23,7 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
+| `deploy` | Take a deploy back | On Cloudflare Pages, a page | open: Cloudflare may still show a page that Undo Deploy took away; contract undo.deployStep.afterEffect | 7 |
 | `undo` | Take back a deploy | Cloudflare Pages or Netlify. Plantoir |  | 5 |
 
 ## #801
@@ -36,6 +37,12 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `share-plan` | Stop a share that is still running | While the plans are being |  | 4 |
+
+## #836
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `schedule-deploy` | What happens at the time | The deploy runs whether Plantoir | a scheduled deploy's longer first run is being built; flagged, not described | 7 |
 
 ## #848
 
@@ -83,6 +90,44 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `revise-with` | opening | Plantoir can also set the |  | 4 |
 | `set-up-assistant` | opening | Plantoir can set up an |  | 4 |
 
+## #915
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `roll-over` | The website address | On Cloudflare Pages, a new |  | 8 |
+| `roll-over` | The website address | The sheet does not ask |  | 8 |
+| `roll-over` | With an assistant | When a new address needs |  | 8 |
+| `site-address` | A new address for a new class | A section can be used | issue/915-a-new-address; the roll-over page is batch 8's | 7 |
+| `site-address` | What the name is made from | On Cloudflare Pages, a section | issue/915-a-new-address; ruling 209.6, used exactly | 7 |
+
+## #924
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `cloudflare` | Add your token | In the same part of | batch/win-3d-5; ruling 209.24B: the button is Save | 7 |
+| `deploy-tokens` | opening, and every part of the page | A token is what lets | batch/win-3d-5: Token row, Add Token…, Save, no token asked at a deploy | 7 |
+| `netlify` | Add your Netlify token | A token lets Plantoir deploy | batch/win-3d-5 | 7 |
+
+## #925
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `deploy-tokens` | A website that could not be checked | Sometimes the service accepts the | rulings 208, 209.1 and 209.24A: the ending about a new website, and a title that counts the websites; the branch still says "one of" | 7 |
+
+## #926
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `deploy-tokens` | opening, and every part of the page | A token is what lets | batch/win-3d-5: Token row, Add Token…, Save, no token asked at a deploy | 7 |
+
+## #957
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `roll-over` | If it does not work | The sheet says the section |  | 8 |
+| `roll-over` | The last step | (table row Custom domain) With a domain at |  | 8 |
+| `site-address` | A new address for a new class | A section can be used | issue/915-a-new-address; the roll-over page is batch 8's | 7 |
+
 ## #966
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -100,6 +145,8 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `page-settings` | What to know before you type | Hiding a page sets its |  | 5 |
+| `start-of-year` | Steps | (steps 3 and 4) Read the lists. The first |  | 8 |
+| `start-of-year` | opening | Get Ready for the Start |  | 8 |
 
 ## #1014
 
@@ -150,7 +197,36 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
+| `cloudflare` | Add your token | In the same part of | batch/win-3d-5; ruling 209.24B: the button is Save | 7 |
+| `cloudflare` | Check where the course deploys | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
+| `cloudflare` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5, with ruling 209.2 | 7 |
+| `cloudflare` | opening | Cloudflare needs two things from | batch/win-3d-5 | 7 |
+| `deploy` | Banners above the section's website | Something a deploy needs is | ruling 209.2, now on batch/win-3d-5 | 7 |
+| `deploy` | Banners above the section's website | The section's custom domain is | batch/win-3d-5, contract deployTokens.customAddressNotValid; the button's label is not ruled, so the page does not name it | 7 |
+| `deploy` | Before the first deploy to Cloudflare Pages or Netlify | A deploy to Cloudflare Pages | batch/win-3d-5 | 7 |
+| `deploy` | If it does not work | Deploy is greyed, and a | batch/win-3d-5; the Cannot Deploy Yet alert stays for a folder or settings that cannot be read | 7 |
+| `deploy-failed` | A token that was refused | A service refuses a token | batch/win-3d-5 | 7 |
+| `deploy-failed` | Deploy is greyed | Look first for a banner | batch/win-3d-5, with ruling 209.2 | 7 |
+| `deploy-failed` | Read the sentence in the section's window | The service refused your saved | batch/win-3d-5, contract deployTokens.partWay | 7 |
+| `deploy-tokens` | Read the status line | Plantoir remembers that a token | ruling 209.3, now on batch/win-3d-5 | 7 |
+| `deploy-tokens` | Remove a token | Press Remove Token in that | batch/win-3d-5: the question's new words and its row about deploys set for later | 7 |
+| `deploy-tokens` | opening, and every part of the page | A token is what lets | batch/win-3d-5: Token row, Add Token…, Save, no token asked at a deploy | 7 |
+| `destinations` | If it does not work | A banner above a section's | batch/win-3d-5, contract deployTokens.customAddressNotValid | 7 |
+| `destinations` | If it does not work | The Account row says Not | batch/win-3d-5 | 7 |
+| `destinations` | The Account row | Plantoir uses one Cloudflare account | ruling 154, batch/win-3d-5 | 7 |
+| `netlify` | Add your Netlify token | A token lets Plantoir deploy | batch/win-3d-5 | 7 |
+| `netlify` | Choose Netlify for the course | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
+| `netlify` | Deploy for the first time | The questions always come in | batch/win-3d-5: no token question at a deploy | 7 |
+| `netlify` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5 | 7 |
+| `schedule-deploy` | If it does not work | A sentence takes the place | batch/win-3d-5: a missing account or token refuses the schedule | 7 |
+| `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
 | `share-plan` | Before you start | Your Cloudflare Account ID. Choose |  | 4 |
+
+## #1151
+
+| Page | Heading | The paragraph opens | Note | Batch |
+|---|---|---|---|---|
+| `make-room` | Steps | (steps 5 and 6) Press Continue. The sheet shows |  | 8 |
 
 ## #1153
 
