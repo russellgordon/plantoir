@@ -319,7 +319,7 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Enum.GetNames<PlanSharePhase>().OrderBy(name => name, StringComparer.Ordinal),
                      putsBack["beforeFile"]!["phases"]!.AsObject().Select(phase => char.ToUpperInvariant(phase.Key[0]) + phase.Key[1..])
                          .OrderBy(name => name, StringComparer.Ordinal));
-        Assert.Equal(new[] { "marker", "notPutBack", "nothingToPutBack", "putBack" },
+        Assert.Equal(new[] { "causeStillInUse", "marker", "notPutBack", "nothingToPutBack", "putBack" },
                      putsBack["outcomes"]!.AsObject().Select(outcome => outcome.Key).OrderBy(name => name, StringComparer.Ordinal));
         Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharingWording.NotPutBackAdvice, PlanSharingWording.NotPutBackKeepsTrying },
                      PlanSharing.NotPutBackNotice(askedForProtection: true, inTheSheet: true).Lines);
