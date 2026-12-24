@@ -570,6 +570,31 @@ class StillOpenTests(ShareTestCase):
         self.assertFalse(marker["protected"])
         self.assertEqual(marker["stillOpen"], [self.old_copy])
         self.assertEqual(bar_for(marker), "stillOpen")
+        self.assertIs(marker["provedProtected"], True, "the open copy is all that is missing")
+
+    def test_plans_never_proved_are_not_left_for_the_app_to_call_protected(self):
+        # unitPlanning.share.lookAgain: Cloudflare stops listing the copies
+        # after the first round, so there may be one nobody can look at.
+        self.the_old_copy_answers([200])
+        real = share_plan.delete_older_deployments
+
+        def not_all_listed(*arguments):
+            return real(*arguments)[0], False
+
+        share_plan.delete_older_deployments = not_all_listed
+        self.addCleanup(setattr, share_plan, "delete_older_deployments", real)
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.marker()["stillOpen"], [self.old_copy])
+        self.assertNotIn("provedProtected", self.marker())
+
+    def test_the_next_share_forgets_what_the_last_one_proved(self):
+        self.the_old_copy_answers([200])
+        self.run_share("--protect")
+        self.the_old_copy_answers([404])
+        self.give_credential()
+        self.assertEqual(self.run_share("--protect")[0], 0)
+        self.assertNotIn("provedProtected", self.marker())
 
     def test_trying_again_looks_at_the_same_copy_again(self):
         self.the_old_copy_answers([200])
@@ -1163,7 +1188,7 @@ class MarkerTests(ShareTestCase):
         marker = self.marker()
         expected = []
         for key in share_plan.share_words()["markerFile"]["keys"]:
-            if key not in ("newPasswordWaiting", "stillOpen", "notSeenClosed"):
+            if key not in ("newPasswordWaiting", "stillOpen", "notSeenClosed", "provedProtected"):
                 expected.append(key)
         self.assertEqual(sorted(marker), sorted(expected))
         self.assertNotIn("account_id", marker)

@@ -2521,6 +2521,12 @@ refuses to delete is looked at like the rest, so a password is called on beside
 one only when that copy asks for it too. An earlier school year is never shared
 again, so its banner names Stop Sharing and no Try Again.
 
+While Plantoir is open it looks at those addresses again every five minutes, and
+once as a folder opens (`lookAgain`, ruling 187): a look only, by the app itself,
+which takes the banner away when all are closed. `provedProtected` beside
+`stillOpen` says the share itself was proved and every copy was listed, so the
+plans may then be called protected; without it the bar goes to "did not finish".
+
 Stop Sharing asks for every copy's own address before it deletes anything; when
 Cloudflare will not list them it deletes nothing and says it failed.
 

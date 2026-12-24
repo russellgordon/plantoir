@@ -214,6 +214,15 @@ class ScriptRunner {
     /// "waiting" when the dialog after Change Password is owed.
     var planPasswordSaved: String?
 
+    /// What the share's sheet says when this run ended with an address still
+    /// open, or not checked (#1087, ruling 187), read from the year's marker
+    /// as the run said so; nil otherwise.
+    var planStillOpenNotice: PlanSharing.Notice?
+
+    /// The school year this run shares or stops sharing, set by
+    /// `PlanShareRunner` beside the course's folder.
+    var planShareYear: Int = 0
+
     /// Every `PLANTOIR_DEPLOY_REPLACED:` line this run printed (#1071 D1),
     /// whole and trimmed, in order: what a deploy leg replaced, read by
     /// `MultiDestinationDeployRunner` to record the deploy's step (D3a).
@@ -982,6 +991,7 @@ class ScriptRunner {
         planShareLists = nil
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
+        planStillOpenNotice = nil
         deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
@@ -1195,6 +1205,15 @@ class ScriptRunner {
         PlanShareLists.read(completeLines, into: &planShareLists)
         if let outcome = PlanSharing.passwordSavedOutcome(in: completeLines.joined(separator: "\n")) {
             planPasswordSaved = outcome
+        }
+        if let course = planShareCourseDirectory,
+           PlanSharing.saysAnAddressMayBeOpen(in: completeLines.joined(separator: "\n")) {
+            // The marker is written before the line is printed.
+            for marker in PlanSharing.markers(courseDirectory: course) {
+                if marker.year == planShareYear {
+                    planStillOpenNotice = PlanSharing.sheetNotice(for: marker)
+                }
+            }
         }
         for line in completeLines {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)

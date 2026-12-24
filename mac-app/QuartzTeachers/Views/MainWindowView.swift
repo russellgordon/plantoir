@@ -94,6 +94,19 @@ struct MainWindowView: View {
         // Asked before Plantoir closes a running Obsidian to add a course it
         // has never seen (#995): every route above ends here when it must.
         .modifier(ObsidianClosingAlert())
+        // Unit plans whose address may still be open are looked at again
+        // while this window has its folder (#1087, ruling 187). Never in the
+        // suite, which must ask no website anything.
+        .task(id: PlanShareWatchedFolder(folder: workspace.workspaceURL, courses: workspace.courses)) {
+            guard let folder = workspace.workspaceURL, !WorkspaceModel.isRunningTests else {
+                return
+            }
+            await PlanShareWatcher.shared.watch(
+                folder: folder,
+                courses: { return workspace.courses },
+                asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID) }
+            )
+        }
         .fileImporter(
             isPresented: $workspace.isChoosingWorkspace,
             allowedContentTypes: [.folder]

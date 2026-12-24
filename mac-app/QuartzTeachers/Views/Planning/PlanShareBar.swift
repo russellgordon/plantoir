@@ -101,7 +101,11 @@ struct PlanShareBar: View {
             if !isRunning {
                 planRunner.finished()
                 lookAgain()
+                PlanShareWatcher.shared.read(course)
             }
+        }
+        .onChange(of: PlanShareWatcher.shared.noticesCleared) {
+            lookAgain()
         }
         .sheet(isPresented: Binding(
             get: { planRunner.isShowingSheet },

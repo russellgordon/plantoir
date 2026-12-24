@@ -1017,6 +1017,11 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             record["protected"] = True
         if still_open:
             record["stillOpen"] = still_open
+            if proven and all_listed:
+                # The open addresses are all that is missing, so the app may
+                # call the plans protected once it sees them closed
+                # (unitPlanning.share.lookAgain).
+                record["provedProtected"] = True
             write_marker(path, record)
             say_still_open(course)
             return 1
