@@ -19,9 +19,11 @@ public static class MarksFloor
     /// Whether any pooled name is found. When the walk found no folder at all
     /// every pooled name counts as found — the old rule, kept so that an
     /// unreadable or empty course folder cannot switch the floor off (F11).
+    /// The caller decides that once, from the walk BEFORE the gesture: a
+    /// removal that empties the walk is not an unreadable folder (F20).
     /// </summary>
-    public static bool AnyFound(IReadOnlyList<string> pool, IReadOnlyList<WalkedFolder> walk) =>
-        walk.Count == 0 ? pool.Count > 0 : pool.Any(pooled => Found(pooled, walk));
+    public static bool AnyFound(IReadOnlyList<string> pool, IReadOnlyList<WalkedFolder> walk, bool countsEveryName) =>
+        countsEveryName ? pool.Count > 0 : pool.Any(pooled => Found(pooled, walk));
 
     /// <summary>
     /// The pool and the walk after the gesture. An untick takes the name out

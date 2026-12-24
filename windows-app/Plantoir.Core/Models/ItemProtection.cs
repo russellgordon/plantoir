@@ -248,8 +248,9 @@ public static class ItemProtectionRule
         if (context.Walk is { } walk)
         {
             var (poolAfter, walkAfter) = MarksFloor.After(name, list, context, walk);
-            if (!MarksFloor.AnyFound(context.GradedFolders, walk)) return null;
-            if (MarksFloor.AnyFound(poolAfter, walkAfter)) return null;
+            bool countsEveryName = walk.Count == 0;
+            if (!MarksFloor.AnyFound(context.GradedFolders, walk, countsEveryName)) return null;
+            if (MarksFloor.AnyFound(poolAfter, walkAfter, countsEveryName)) return null;
             return ItemProtection.Blocked(context.InWizard
                 ? SpecialNames.LastGradedFolderBlockedWizard
                 : SpecialNames.LastGradedFolderBlocked);
