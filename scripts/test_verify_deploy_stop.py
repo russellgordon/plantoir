@@ -9,6 +9,9 @@ year's marker and is finished by Try Again. The leg used to call every such
 stop a failure and, two lines on, to pass "said stopped only once the address
 had stopped answering" though stopped was never said (2026-12-24).
 
+The facts of a just-published share that may come a moment late are held here
+too (LateFactTests), cut by their own markers.
+
     python3 scripts/test_verify_deploy_stop.py
 """
 import json
@@ -148,6 +151,82 @@ class StopLegTests(unittest.TestCase):
     def test_no_copy_listed_fails(self):
         text = self.run_leg("0 deleted 522 404 none", listed='{"result": []}')
         self.assertIn("NO Cloudflare listed no copy of the plans", text)
+
+
+FACTS = r'''
+set -u
+WORK="$1"; PLANS_URL="https://plans.example/"; PLANS_NAME=plans
+MEASURED=(); PLANS_SHARE_OPEN=""
+sleep() { echo x >>"$WORK/slept"; }
+# Each ask reads the next line of its own file; the last line stays.
+next() {
+  local line; line=$(head -n 1 "$WORK/$1")
+  if [ "$(wc -l <"$WORK/$1")" -gt 1 ]; then tail -n +2 "$WORK/$1" >"$WORK/rest"; mv "$WORK/rest" "$WORK/$1"; fi
+  printf '%b' "$line"
+}
+plan_header() { case "$2 $1" in x-robots-tag*) next robots-tag ;; *no-such-page) next missing-share ;; *) next share ;; esac; }
+curl() { next robots-txt; }
+plans_api() { case "$1" in */deployments) next deployments ;; *) next project ;; esac; }
+'''
+
+
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
+class LateFactTests(unittest.TestCase):
+    """A fact about a just-published site is asked for until it is so, and one
+    that never is still fails: single fetches failed good shares twice."""
+
+    CLOSED = '{"result": {"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": false}}}}'
+    OPEN = CLOSED.replace("false}, \"preview", "true}, \"preview")
+
+    def ask(self, command, open_share="", **answers):
+        source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        found = re.search(r"^# BEGIN plans_facts$.*?^# END plans_facts$", source, re.S | re.M)
+        self.assertIsNotNone(found, "the facts' markers moved")
+        with tempfile.TemporaryDirectory() as folder:
+            for name, lines in answers.items():
+                (Path(folder) / name.replace("_", "-")).write_text("\n".join(lines) + "\n")
+            script = (FACTS + found.group(0) + f'\nPLANS_SHARE_OPEN="{open_share}"\nplans_fact "it" {command}; echo "EXIT $?"\n'
+                      'printf "MEASURED %s\\n" ${MEASURED[@]+"${MEASURED[@]}"}\n')
+            done = subprocess.run(["bash", "-c", script, "facts", folder], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.stderr, "")
+            slept = Path(folder) / "slept"
+            return done.stdout, len(slept.read_text().split()) if slept.exists() else 0
+
+    def test_each_fact_late_at_first_passes_and_is_counted(self):
+        two_lines = "User-agent: *\\r\\nDisallow: /\\r\\n"
+        for command, answers in (
+            ("plans_not_indexed", {"robots_tag": ["", "", "noindex, nofollow"]}),
+            ("plans_carry_the_share", {"share": ["new"], "missing_share": ["old", "", "new"]}),
+            ("plans_robots_two_lines", {"robots_txt": ["", "<html>", two_lines]}),
+            ("plans_fail_closed", {"project": ["", self.OPEN, self.CLOSED]}),
+            ("plans_new_share_answers", {"open_share": "old", "share": ["old", "", "new"]}),
+            ("plans_one_deployment", {"deployments": ["", '{"result": [1, 2]}', '{"result": [1]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 0", text)
+                self.assertIn("MEASURED unit plans, it: so at ask 3, not the first", text)
+                self.assertEqual(slept, 2)
+
+    def test_a_fact_true_at_once_is_asked_once(self):
+        text, slept = self.ask("plans_not_indexed", robots_tag=["noindex, nofollow"])
+        self.assertIn("EXIT 0", text)
+        self.assertNotIn("so at ask", text)
+        self.assertEqual(slept, 0)
+
+    def test_a_fact_that_never_comes_fails_at_the_bound(self):
+        for command, answers in (
+            ("plans_not_indexed", {"robots_tag": ["noindex"]}),
+            ("plans_carry_the_share", {"share": [""], "missing_share": [""]}),
+            ("plans_robots_two_lines", {"robots_txt": ["User-agent: *"]}),
+            ("plans_fail_closed", {"project": [self.OPEN]}),
+            ("plans_new_share_answers", {"open_share": "old", "share": ["old"]}),
+            ("plans_one_deployment", {"deployments": ['{"result": [1, 2]}']}),
+        ):
+            with self.subTest(command=command):
+                text, slept = self.ask(command, **answers)
+                self.assertIn("EXIT 1", text)
+                self.assertEqual(slept, 14)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,69 @@
+# verify-deploy.ps1: the unit plans leg (C1a; #824, #893, #917)
+
+**Written, not run**, 2026-12-24. No PowerShell was available to the writer: the file was
+read by a PowerShell grammar (no new error), and the Mac half's tests ran (15 passed).
+
+## How a clerk runs it
+
+1. In a VM or on the PC, no network and no credentials needed:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-deploy.ps1 -SelfTest`
+   Expect `0 failed` and 28 `[ok]` lines under "Self-test - sharing unit plans (#824)".
+   Do not go on to step 2 if one is red.
+2. On the physical PC, from the main Mac, in `/Users/russellgordon/plantoir/vm-tools`:
+   `./pc-mute.sh` (see `muted=True`), then, in the background,
+   `./pc-verify-deploy.sh <full commit> <label>`
+   It runs `verify-deploy.ps1` and then `verify-deploy.ps1 -FirstPublish` from the logged-in
+   desktop, not elevated (over SSH the saved accounts cannot be seen and the leg is skipped),
+   and refuses unless both site records name a `-testing` site.
+   The result is `runs/<label>.vd.txt`; the whole logs are `C:\vm-setup\<label>\plain.log`
+   and `first.log`. The script waits at most three hours for both runs.
+
+The leg makes ONE new Cloudflare Pages project, `...plans-2099...`, and removes it again
+by Stop Sharing. Nothing else is made or deleted.
+
+## What green looks like
+
+Under `== Sharing unit plans - Cloudflare Pages (#709)`: 44 `[ok]` lines when no Try Again
+was needed, from "an open share exited 0" to "the address no longer answers 200", no `[skip]`,
+no `[FAIL]`, then "removed ..."/"put the course's own planning folder back as it was".
+They are the Mac's lines, in its order. Three wordings differ: "Credential Manager" for
+"Keychain" (one line), "this PC" for "this Mac" (a failure line), and " - " for the dash in
+the heading. In the Result block's measured lines:
+- one line an address for each stop ("Stop Sharing, 75 s (#1087): ...");
+- "unit plans, <what>: so at ask N, not the first" when a fact came late. That is not a
+  failure; many of them, or a high N, is worth reporting.
+
+A skip saying the folder "already keeps a username and password" means the leg did NOT run:
+the `Plantoir unit plan/<folder id>/<course>` entry there is not this script's to remove.
+
+After a run killed outright, the next one says "a run before this one was stopped half way
+through sharing unit plans: what it borrowed was put back first".
+
+## What must never be in the log
+
+The two test passwords (random, per run), the Cloudflare or Netlify token, or an
+`Authorization` header. The script prints none, and passes none on a command line or in a
+file. The user name `colleague709` is not a secret, but it should not appear either. If any of these is seen: stop,
+report it without copying the value, and do not commit the log.
+
+## The bound on the retries
+
+Each fact is asked at most 15 times with 2 s between (28 s of waiting, plus the asking, at
+most 20 s for one that hangs), and a fact that never comes fails. The same on the Mac
+(`plans_fact`, `PLANS_FACT_ASKS`, `PLANS_FACT_PAUSE`). Asked once on purpose, both
+platforms: whether the old open deployment still answers after the protected share.
+
+## Differences from the Mac's leg, on purpose
+
+- An address that does not answer is recorded by .NET's word (`SecureChannelFailure`,
+  `NameResolutionFailure`), not curl's exit code.
+- What it borrows is written down in `courses\.verify-deploy-plans.json`, so a run killed
+  outright is put right by the next; the Mac's is not.
+- `plans-2099.before` and `.before-kept` are set aside and put back too.
+
+## Not in this piece
+
+The other items under C1a in `2026-12-24-briefs-C.md` are NOT written: 3 (#917's corrections
+1 to 3, #762's plain-run retry, the stale `(y/n)` comment), 4 (the second web deploy judged on
+its upload, and after a settling deploy), 5 (a run with no token saved). The Cancel and
+putting back of a share (#992, #1153) are in neither platform's leg.

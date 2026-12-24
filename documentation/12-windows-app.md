@@ -11284,6 +11284,21 @@ run asks a brand-new site again for a file before failing it, and every
 Cloudflare leg fails if wrangler handed it to Workers: "wrangler 4.156.0, a
 brand-new site's files asked again, and the loopback guard", below.
 
+**The unit plans leg (#824).** The twin of `verify-deploy.sh`'s, check by
+check and in its words (`documentation/07-deployment.md` → "Sharing a unit
+plan (#709)"): shared open, with a password, again, with a new password, open
+again, then Stop Sharing watched beside the launcher. Its requests are made
+inside the script's own process, not by `curl.exe`: a password would have to
+reach curl on standard input, and Windows PowerShell 5.1 can put a byte-order
+mark in front of what it pipes. `deploy.ps1`'s Credential Manager class and
+its name for a folder are cut from `deploy.ps1` itself, so the two cannot
+disagree about where a password is kept. A fact one fetch can miss just after
+a share (`X-Robots-Tag`, the share's id, robots.txt, `fail_open`, the count of
+deployments) is asked up to 15 times, 2 s apart, on both platforms
+(`Test-PlansFact`, `plans_fact`); whether the old open copy is closed is asked
+once, because waiting there would hide a copy still open. Written on
+2026-12-24 and not yet run on Windows.
+
 **Since 1.9.3 (#749, #739)** every Netlify call names `--target netlify`
 (a flagless call would deploy every saved leg), the plain run has two
 offline folder steps before the credentialed legs — one stylesheet in the
