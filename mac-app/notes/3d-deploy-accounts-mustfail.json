@@ -403,5 +403,31 @@
    "testEveryAnswerShowsTheContractsWords"
   ],
   "breaks": "ruling 209, 24A: three websites are said to be one"
+ },
+ {
+  "row": 32,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        if asked != timesAsked {",
+  "replace": "        if asked > timesAsked {",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testALateAnswerFromAnOlderCheckIsDropped"
+  ],
+  "breaks": "an older check's late answer replaces a newer one"
+ },
+ {
+  "row": 33,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "        if AssistMCPServer.isServing {\n            return\n        }\n",
+  "replace": "",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAnAssistantsOwnProcessNeverWritesWhatIsRemembered"
+  ],
+  "breaks": "an assistant's own process writes what the app remembers"
  }
 ]

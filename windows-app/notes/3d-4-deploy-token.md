@@ -29,6 +29,6 @@ The Mac branch moved to 8e27e2286 (3d-3) while this was written. **Not here, owe
 
 - A deploy an outside assistant starts (`plantoir-mcp`) does not teach the app the end date: a second program would be writing the app's settings file. The next check or deploy in the app does.
 - An old tokens file that is not valid JSON.
-- `deployCases`' unit-plans row is skipped by name: `deploy.ps1` shares no unit plans.
+- `deployCases`' unit-plans rows (three) run through `deploy.ps1 <COURSE> --plans` since 2026-12-24, stopped where `share_plan.py` would start; before that the one there was skipped.
 
 Half done: Windows' launcher and rules. Owed by Windows: 3d-5, the interface. The Mac owes nothing for this piece.

@@ -138,6 +138,10 @@ final class DeployTokenPanel {
     /// do not change under the pointer.
     private(set) var knowsATokenIsSaved: Bool? = nil
 
+    /// Counts checks, saves and removals, so an older check's late answer is
+    /// known for one (Windows' `_turn`).
+    @ObservationIgnored private var timesAsked: Int = 0
+
     /// True when the open sheet adds a first token, false when it changes
     /// one: its title, settled as it opens.
     private(set) var isAdding: Bool = false
@@ -310,8 +314,12 @@ final class DeployTokenPanel {
         isShowingChange = true
     }
 
-    /// Asks the service about the saved token. Never clears it.
+    /// Asks the service about the saved token. Never clears it. An answer
+    /// that comes after a newer check, a save or a removal is dropped: it may
+    /// be about another Account ID or another token.
     func check() async {
+        timesAsked += 1
+        let asked: Int = timesAsked
         guard let folder = findWorkingFolder() else {
             status = .noWorkingFolder
             return
@@ -321,6 +329,9 @@ final class DeployTokenPanel {
             action: "status", destination: destination, accountID: settings.cloudflareAccountID
         )
         let answer: DeployTokenAnswer = await runLauncher(folder, arguments, nil) ?? DeployTokenAnswer.notAnswered
+        if asked != timesAsked {
+            return
+        }
         status = .answered(answer)
         rememberTheEndDate(from: answer)
     }
@@ -347,6 +358,7 @@ final class DeployTokenPanel {
         let answer: DeployTokenAnswer = await runLauncher(folder, arguments, pasted) ?? DeployTokenAnswer.notAnswered
         isSaving = false
         if answer.saved {
+            timesAsked += 1
             heldPaste = nil
             pasteForTheSheet = ""
             closeTheQuestion()
@@ -451,6 +463,8 @@ final class DeployTokenPanel {
             action: "remove", destination: destination, accountID: ""
         )
         let answer: DeployTokenAnswer = await runLauncher(folder, arguments, nil) ?? DeployTokenAnswer.notAnswered
+        // The removal has the last word over any check begun before it ended.
+        timesAsked += 1
         if answer.answer == "notSaved" {
             status = .answered(answer)
             rememberTheEndDate(from: answer)

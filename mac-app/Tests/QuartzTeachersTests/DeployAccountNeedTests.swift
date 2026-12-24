@@ -151,6 +151,25 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .saved))
     }
 
+    /// An assistant's own process reads what is remembered and never writes it
+    /// (`deployGreyed.remembered.rule`): only the app does.
+    func testAnAssistantsOwnProcessNeverWritesWhatIsRemembered() {
+        let store: UserDefaults = TestDefaults.make()
+        let app: DeployTokenStates = DeployTokenStates(keptIn: store)
+        app.learn(answer("refused", saved: true, problem: "tokenRefused"), for: .netlify)
+        let assistants: DeployTokenStates = DeployTokenStates(keptIn: store)
+        let wasServing: Bool = AssistMCPServer.isServing
+        AssistMCPServer.isServing = true
+        defer {
+            AssistMCPServer.isServing = wasServing
+        }
+        assistants.learn(answer("notSaved", saved: false), for: .netlify)
+        assistants.learn(answer("refused", saved: true, problem: "tokenRefused"), for: .cloudflare)
+        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .refused, netlify: .notSaved))
+        XCTAssertEqual(store.string(forKey: "netlifyTokenNotWorking"), "refused")
+        XCTAssertNil(store.string(forKey: "cloudflareTokenNotWorking"))
+    }
+
     /// The unit tests' own app-wide states remember nothing on this Mac.
     func testTheAppsOwnStatesKeepNothingUnderTests() {
         XCTAssertFalse(DeployTokenStates.shared.remembers)

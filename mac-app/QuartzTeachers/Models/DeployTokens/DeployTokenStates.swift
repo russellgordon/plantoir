@@ -49,6 +49,7 @@ final class DeployTokenStates {
     )
 
     /// Where a token known not to work is remembered; nil to remember nothing.
+    /// Read by an assistant's own process and written by the app alone.
     @ObservationIgnored private let store: UserDefaults?
 
     private(set) var tokens: SavedDeployTokens = .unknown
@@ -116,9 +117,14 @@ final class DeployTokenStates {
         }
     }
 
-    /// Remembers a state, or forgets the last one remembered.
+    /// Remembers a state, or forgets the last one remembered. Never in an
+    /// assistant's own process (`--mcp-stdio`): the app may have learned
+    /// something newer while that process was asking.
     private func remember(_ state: DeployAccountNeed.TokenState, for destination: DeployTokenDestination) {
         guard let store else {
+            return
+        }
+        if AssistMCPServer.isServing {
             return
         }
         let key: String = DeployTokenStates.key(for: destination)

@@ -588,6 +588,48 @@ final class DeployTokenTests: XCTestCase {
         XCTAssertFalse(panel.canChange)
     }
 
+    /// A check begun before the Account ID changed, or before a new token was
+    /// saved or the old one removed, answers last: its answer is dropped, as
+    /// Windows drops it.
+    func testALateAnswerFromAnOlderCheckIsDropped() async {
+        for newer in ["check", "save", "remove"] {
+            let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+            panel.states = DeployTokenStates()
+            panel.settings = AppSettings(store: TestDefaults.makeStore())
+            panel.findWorkingFolder = {
+                return URL(fileURLWithPath: "/nonexistent-working-folder")
+            }
+            let accepted: DeployTokenAnswer = DeployTokenAnswer(
+                saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []
+            )
+            let removed: DeployTokenAnswer = DeployTokenAnswer(
+                saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: []
+            )
+            var isTheFirst: Bool = true
+            panel.runLauncher = { _, arguments, _ in
+                if isTheFirst {
+                    isTheFirst = false
+                    // The newer one begins and ends while this one is out.
+                    if newer == "check" {
+                        await panel.check()
+                    } else if newer == "save" {
+                        await panel.save(pasted: "an-invented-token")
+                    } else {
+                        await panel.remove()
+                    }
+                    return DeployTokenAnswer(
+                        saved: true, answer: "refused", endsOn: nil, problem: "tokenCannotUseAccount", unreachable: []
+                    )
+                }
+                return arguments.contains("remove") ? removed : accepted
+            }
+            await panel.check()
+            let expected: DeployTokenAnswer = newer == "remove" ? removed : accepted
+            XCTAssertEqual(panel.status, .answered(expected), newer)
+            XCTAssertEqual(panel.states.tokens.cloudflare, newer == "remove" ? .notSaved : .saved, newer)
+        }
+    }
+
     /// One sheet at a time (Apple's HIG, Sheets): the question takes the
     /// box's place, and what was pasted is there when the box comes back.
     /// Try Again takes Return; the question about links has no default.

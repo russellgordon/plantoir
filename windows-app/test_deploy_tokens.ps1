@@ -146,10 +146,11 @@ function Invoke-TokenCheck([string]$Url, [string]$Token) {
 
 '@
 $source = [IO.File]::ReadAllText($launcher)
-foreach ($anchor in @(($dispatch + "`n"), $buildFirst, $builder)) {
+$planShare = "`n    & `$py -u `$sharePlan '--host-os' 'windows' '--course' `$COURSE_CODE @planArgs"
+foreach ($anchor in @(($dispatch + "`n"), $buildFirst, $builder, $planShare)) {
     if (($source.Replace("`r`n", "`n").Split([string[]]@($anchor), 'None').Count - 1) -ne 1) { throw "deploy.ps1 no longer carries, once: $anchor" }
 }
-$copy = $source.Replace($dispatch, $standIns + $dispatch).Replace($buildFirst, '').Replace($builder, "Write-Host 'REACHED-THE-WEBSITE-BUILDER'; exit 0")
+$copy = $source.Replace("`r`n", "`n").Replace($dispatch, $standIns + $dispatch).Replace($buildFirst, '').Replace($builder, "Write-Host 'REACHED-THE-WEBSITE-BUILDER'; exit 0").Replace($planShare, "`n    Write-Host 'REACHED-THE-WEBSITE-BUILDER'; exit 0")
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('deploy-tokens-' + [Guid]::NewGuid().ToString('N'))
 $savedEnvironment = @{}
@@ -303,11 +304,7 @@ try {
     }
     foreach ($deployRun in $deployRuns) {
         $case = $deployRun.Case
-        if ((Test-Has $case 'plans') -and $case.plans) {
-            $skipped++
-            Write-Host "skip [reachability.deployCases] $($case.name) - deploy.ps1 shares no unit plans yet; the same marker is run in reachability.cases"
-            continue
-        }
+        $sharesPlans = (Test-Has $case 'plans') -and $case.plans
         New-WorkingFolder
         $service = [string]$case.service
         $serviceName = 'Netlify'; if ($service -eq 'cloudflare') { $serviceName = 'Cloudflare' }
@@ -324,7 +321,14 @@ try {
         $pasted = $goodToken; if (Test-Has $case 'pasted') { $pasted = [string]$case.pasted }
         Write-Inside 'fake\paste' $pasted
         $course, $section = ([string]$case.section) -split '/'
-        $run = Invoke-Deploy $service $course $section $account
+        if (Test-Has $case 'planMarker') { Write-PlanMarker $case.planMarker $course }
+        if ($sharesPlans) {
+            # A share of unit plans needs the course, not a built section.
+            Write-Inside "courses\$course\course_config.json" "{`"course_code`":`"$course`"}"
+            $run = Invoke-Launcher @($course, '--plans', '--target', $service, '--account', $account)
+        } else {
+            $run = Invoke-Deploy $service $course $section $account
+        }
         $said = $run.Out.Replace("`r`n", "`n")
         $wrong = Get-Leak $run
         if (-not $wrong -and $run.Code -ne [int]$case.expect.exit) { $wrong = "exit $($run.Code)" }
