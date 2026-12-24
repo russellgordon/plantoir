@@ -12,6 +12,7 @@ internal static class MenuBar
     /// <summary>Open one of the menu bar's menus and return its items, by AutomationId, once they are on screen.</summary>
     public static Dictionary<string, AutomationElement> Open(DrivenApp app, string menu, string anyItemId)
     {
+        app.BringToFront();   // an item pressed in it is pressed with the mouse, and cannot bring the window forward itself
         var top = Menu(app, menu);
         Expand();
         // A menu asked to open while the one before it is still closing stays shut, and says so:

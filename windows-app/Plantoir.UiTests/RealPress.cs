@@ -1,0 +1,256 @@
+using System.Drawing;
+using System.Runtime.InteropServices;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Exceptions;
+
+namespace Plantoir.UiTests;
+
+/// <summary>What a press asks of the control it is about to be made on, so that the rule can be tested with no window.</summary>
+internal interface IPressTarget
+{
+    string Name { get; }
+    bool IsEnabled { get; }
+    void ComeIntoView();
+    void ComeToTheFront();
+    Rectangle Box { get; }
+    bool IsOffscreen { get; }
+    /// <summary>The window's box, for anything inside it; null for an item of an open menu, which may sit outside it.</summary>
+    Rectangle? Within { get; }
+    void PointAt(Point at);
+    /// <summary>Null when the pointer there is on this control; otherwise what it is on, in words.</summary>
+    string? InTheWayAt(Point at);
+}
+
+/// <summary>
+/// The rule of every press in this suite (#1139): it is made with the mouse,
+/// at a point where a pointer would really hit that control, or the test fails
+/// and names what is in the way. <c>Invoke</c> presses a covered button as
+/// readily as a free one, so a test that uses it passes where a teacher is stuck.
+/// </summary>
+internal static class RealPress
+{
+    /// <summary>How long a control may be greyed, moving or covered (a dialog going away) before the press is given up.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The point to press, once a press there would land; or a
+    /// <see cref="ClickWouldMissException"/> with what the LAST look saw. The
+    /// press itself is the caller's, so it is never made twice.
+    /// </summary>
+    internal static Point WhenItWouldLand(IPressTarget control, TimeSpan patience)
+    {
+        var until = DateTime.UtcNow + patience;
+        while (true)
+        {
+            string why;
+            try { return Look(control); }
+            catch (ClickWouldMissException miss) { why = miss.Message; }
+            catch (Exception error) when (IsGone(error))
+            {
+                throw new ClickWouldMissException($"{control.Name} is gone: the window drew it again, or took it away, after the test found it.");
+            }
+            catch (Exception error) when (IsNoAnswer(error))
+            {
+                why = $"UI Automation did not answer about {control.Name} ({error.Message}), so nothing says a click would reach it.";
+            }
+            if (DateTime.UtcNow >= until)
+                throw new ClickWouldMissException($"{why} So it was for {patience.TotalSeconds:0.#} s.");
+            Thread.Sleep(100);
+        }
+    }
+
+    /// <summary>One look, in the order that matters: each step makes the next one's answer true.</summary>
+    private static Point Look(IPressTarget control)
+    {
+        if (!control.IsEnabled)
+            throw new ClickWouldMissException($"{control.Name} is greyed, so a click on it does nothing.");
+        control.ComeIntoView();
+        control.ComeToTheFront();
+        Rectangle box = control.Box;
+        Point at = DrivenApp.MiddleWithin(box, control.IsOffscreen, control.Within, control.Name);
+        // The pointer goes there first, as a hand's does: a tooltip left by the last press goes away with it.
+        control.PointAt(at);
+        if (control.InTheWayAt(at) is { } inTheWay)
+            throw new ClickWouldMissException($"{control.Name} is covered by {inTheWay} at ({at.X},{at.Y}), so a click there would not reach it.");
+        Rectangle now = control.Box;
+        if (now != box)
+            throw new ClickWouldMissException($"{control.Name} is still moving (from {box} to {now}), so a click might land beside it.");
+        return at;
+    }
+
+    internal static bool IsGone(Exception error) =>
+        error is ElementNotAvailableException || error is COMException { HResult: unchecked((int)0x80040201) };
+
+    internal static bool IsNoAnswer(Exception error) =>
+        error is COMException or TimeoutException or System.ComponentModel.Win32Exception or FlaUIException;
+
+    /// <summary>
+    /// Whether a press that hits <paramref name="hit"/> presses
+    /// <paramref name="control"/>: it is the control; or something inside it;
+    /// or the row, button or tab whose label the control is.
+    /// <paramref name="childrenThere"/>: an element's children under the
+    /// pointer. Asked last, for a web page, whose parents need not lead up to
+    /// the view that shows it.
+    /// </summary>
+    internal static bool WouldLand<T>(T control, T hit, Func<T, T?> parent, Func<T, IEnumerable<T>> childrenThere,
+                                      Func<T, T, bool> same, Func<T, bool> isPressedWhole) where T : class
+    {
+        if (IsOrIsInside(hit, control, parent, same)) return true;
+        // The nearest thing that is pressed as a whole, the control itself first: a button that is
+        // covered is NOT reached by hitting the row it stands in.
+        var pressed = AndAbove(control, parent).FirstOrDefault(isPressedWhole);
+        if (pressed is not null && same(pressed, hit)) return true;
+
+        var above = AndAbove(hit, parent);
+        var toLookAt = new Queue<T>(childrenThere(control));
+        for (int looked = 0; looked < 400 && toLookAt.TryDequeue(out var below); looked++)
+        {
+            if (above.Any(one => same(one, below))) return true;
+            foreach (var child in childrenThere(below)) toLookAt.Enqueue(child);
+        }
+        return false;
+    }
+
+    internal static bool IsOrIsInside<T>(T one, T outer, Func<T, T?> parent, Func<T, T, bool> same) where T : class =>
+        AndAbove(one, parent).Any(above => same(above, outer));
+
+    /// <summary>An element and everything it is inside, nearest first.</summary>
+    internal static List<T> AndAbove<T>(T one, Func<T, T?> parent) where T : class
+    {
+        var chain = new List<T>();
+        for (T? at = one; at is not null && chain.Count < 100; at = parent(at)) chain.Add(at);
+        return chain;
+    }
+}
+
+/// <summary>A real control, asked through UI Automation.</summary>
+internal sealed class ControlOnScreen : IPressTarget
+{
+    private readonly AutomationElement _element;
+    private readonly Action _toTheFront;
+    private readonly Func<Rectangle?> _within;
+    private readonly Func<string?> _dialogUp;
+
+    /// <param name="toTheFront">Brings its window forward; does nothing for an open menu's item, which that could close.</param>
+    /// <param name="dialogUp">The title of a dialog that is up, for a message: its shade has no name of its own.</param>
+    public ControlOnScreen(AutomationElement element, Action toTheFront, Func<Rectangle?> within, Func<string?> dialogUp)
+    {
+        _element = element;
+        _toTheFront = toTheFront;
+        _within = within;
+        _dialogUp = dialogUp;
+        Name = NameOf(element);
+    }
+
+    public string Name { get; }
+
+    public bool IsEnabled
+    {
+        get { try { return _element.Properties.IsEnabled.Value; } catch (PropertyNotSupportedException) { return true; } }
+    }
+
+    public Rectangle Box
+    {
+        get { try { return _element.Properties.BoundingRectangle.Value; } catch (PropertyNotSupportedException) { return Rectangle.Empty; } }
+    }
+
+    public bool IsOffscreen => _element.Properties.IsOffscreen.ValueOrDefault;
+    public Rectangle? Within => _within();
+    public void ComeToTheFront() => _toTheFront();
+    public void PointAt(Point at) => FlaUI.Core.Input.Mouse.Position = at;
+
+    /// <summary>
+    /// Scrolled to only when it cannot be seen, by its own ScrollItem or, for a
+    /// plain button in a form, which has none, by the nearest thing round it that scrolls.
+    /// </summary>
+    public void ComeIntoView()
+    {
+        AutomationElement? view = RealPress.AndAbove(_element, Above).Skip(1).FirstOrDefault(
+            outer => outer.Patterns.Scroll.PatternOrDefault?.VerticallyScrollable.ValueOrDefault == true);
+        if (IsSeen(view)) return;
+        if (_element.Patterns.ScrollItem.PatternOrDefault is { } item) item.ScrollIntoView();
+        else if (view is not null) DrivenApp.ScrollUntilSeen(view, () => _element);
+    }
+
+    private bool IsSeen(AutomationElement? view)
+    {
+        Rectangle box = Box;
+        return !IsOffscreen && box.Width > 0 && box.Height > 0
+               && (view is null || view.BoundingRectangle.Contains(new Point(box.Left + box.Width / 2, box.Top + box.Height / 2)));
+    }
+
+    public string? InTheWayAt(Point at)
+    {
+        AutomationElement? hit = _element.Automation.FromPoint(at);
+        if (hit is null) return "something UI Automation cannot name";
+        if (RealPress.WouldLand(_element, hit, Above, one => ChildrenAt(one, at), Same, IsPressedWhole)) return null;
+        return WhatIsThere(hit, at);
+    }
+
+    private string WhatIsThere(AutomationElement hit, Point at)
+    {
+        var chain = RealPress.AndAbove(hit, Above);
+        string said;
+        if (RealPress.IsOrIsInside(_element, hit, Above, Same))
+            said = $"something with no name of its own (the pointer finds only {Describe(hit)}, which is behind both)";
+        else
+        {
+            var named = chain.FirstOrDefault(HasAName) ?? hit;
+            said = Same(named, hit) ? Describe(hit) : $"something in {Describe(named)}";
+        }
+
+        string? dialog = chain.FirstOrDefault(IsADialog)?.Name ?? _dialogUp();
+        if (!string.IsNullOrEmpty(dialog) && !said.Contains(dialog, StringComparison.Ordinal)) said += $", with the dialog \"{dialog}\" up,";
+
+        int owner = hit.Properties.ProcessId.ValueOrDefault;
+        if (owner != 0 && owner != _element.Properties.ProcessId.ValueOrDefault) said += $", which belongs to {ProgramName(owner)},";
+
+        // The other reading of a miss: nothing is in the way, and the two do not count pixels alike (#1139, the 150% question).
+        Rectangle box = hit.BoundingRectangle;
+        if (!box.IsEmpty && !box.Contains(at)) said += $" (whose own box, {box}, does not hold that point: UI Automation and the pointer disagree about where things are)";
+        return said;
+    }
+
+    private static string ProgramName(int process)
+    {
+        try { using var program = System.Diagnostics.Process.GetProcessById(process); return program.ProcessName; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return $"process {process}"; }
+    }
+
+    internal static AutomationElement? Above(AutomationElement element) => element.Parent;
+
+    internal static bool Same(AutomationElement one, AutomationElement other) => one.Automation.Compare(one, other);
+
+    private static IEnumerable<AutomationElement> ChildrenAt(AutomationElement element, Point at) =>
+        element.FindAllChildren().Where(child => child.BoundingRectangle.Contains(at));
+
+    private static bool IsPressedWhole(AutomationElement element) => element.Properties.ControlType.ValueOrDefault is
+        ControlType.Button or ControlType.SplitButton or ControlType.CheckBox or ControlType.RadioButton or ControlType.Hyperlink
+        or ControlType.ListItem or ControlType.TreeItem or ControlType.TabItem or ControlType.MenuItem or ControlType.DataItem;
+
+    private static bool IsADialog(AutomationElement element) =>
+        element.Properties.ControlType.ValueOrDefault == ControlType.Window
+        && element.Properties.ClassName.ValueOrDefault == "Popup" && !string.IsNullOrEmpty(element.Properties.Name.ValueOrDefault);
+
+    private static bool HasAName(AutomationElement element) =>
+        !string.IsNullOrEmpty(element.Properties.Name.ValueOrDefault) || !string.IsNullOrEmpty(element.Properties.AutomationId.ValueOrDefault);
+
+    /// <summary>An element as a failure names it: what it is, what it says, and its automation id.</summary>
+    internal static string Describe(AutomationElement element)
+    {
+        string name = element.Properties.Name.ValueOrDefault ?? "", id = element.Properties.AutomationId.ValueOrDefault ?? "";
+        return $"the {element.Properties.ControlType.ValueOrDefault} \"{name}\"" + (id.Length > 0 ? $" ({id})" : "");
+    }
+
+    /// <summary>Its automation id, or what it says.</summary>
+    internal static string NameOf(AutomationElement element)
+    {
+        try
+        {
+            if (element.Properties.AutomationId.ValueOrDefault is { Length: > 0 } id) return id;
+            return element.Properties.Name.ValueOrDefault is { Length: > 0 } name ? name : "an element";
+        }
+        catch (Exception error) when (RealPress.IsNoAnswer(error)) { return "an element"; }
+    }
+}

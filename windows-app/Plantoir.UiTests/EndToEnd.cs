@@ -210,6 +210,7 @@ internal static class EndToEnd
     {
         for (int attempt = 1; attempt <= 3; attempt++)
         {
+            app.BringToFront();   // PressMenuItem cannot: it could close the menu
             var top = MenuBar.Menu(app, menu);
             if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
             else app.ClickMiddleOf(top);

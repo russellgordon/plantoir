@@ -166,6 +166,33 @@ public class HarnessSourceRuleTests
         Assert.DoesNotContain("PLANTOIR_UI_TEXT_SIZE_IN_A_VM", runner);
     }
 
+    /// <summary>
+    /// A press is made with the mouse where a pointer would hit the control
+    /// (#1139): <c>DrivenApp</c>, which every window test presses through, has
+    /// no <c>Invoke</c> press and no click of its own made without that look.
+    /// </summary>
+    [Fact]
+    public void TheHarnessPressesOnlyWhereAPointerWouldHit()
+    {
+        string source = File.ReadAllText(Path.Combine(SourceFolder(), "DrivenApp.cs"));
+        foreach (Match press in Regex.Matches(source, @"\.Invoke\(\)|Invoke\.Pattern|\.(?:Right|Double)?Click\((?!at\))"))
+            Assert.True(InAComment(source, press.Index), $"DrivenApp.cs:{LineOf(source, press.Index)} presses without looking: \"{press.Value}\"");
+        int clicks = Regex.Matches(source, @"Mouse\.(?:Right)?Click\(at\)").Count;
+        Assert.Equal(3, clicks);
+        Assert.Equal(clicks, Regex.Matches(source, @"Point at = RealPress\.WhenItWouldLand\(").Count);
+    }
+
+    /// <summary>A picture is of Plantoir's window, never of the screen, which may show anything (#1139).</summary>
+    [Fact]
+    public void NoTestPhotographsTheScreen()
+    {
+        foreach (var (name, source) in Sources())
+            foreach (Match picture in Regex.Matches(source, @"CopyFromScreen\s*\("))
+                Assert.True(InAComment(source, picture.Index) || name == "WindowPicture.cs",
+                            $"{name}:{LineOf(source, picture.Index)} takes its own picture of the screen; use WindowPicture");
+        Assert.Contains("CopyFromScreen(box.Left, box.Top, 0, 0, box.Size)", Sources().Single(one => one.Name == "WindowPicture.cs").Source);
+    }
+
     [Fact]
     public void TheAllowedMethodStillReleasesItsKey()
     {

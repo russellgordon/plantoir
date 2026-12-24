@@ -29,12 +29,18 @@ internal static class WindowPicture
     {
         if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
+        Save(window, Path.Combine(folder, name + ".png"));
+    }
+
+    /// <summary>The window, drawn by itself into <paramref name="path"/>, and its size in real pixels; null when it has gone.</summary>
+    internal static System.Drawing.Size? Save(AutomationElement window, string path)
+    {
         // This process is not DPI-aware, so the thread is, for the picture alone.
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
         try
         {
             IntPtr handle = window.Properties.NativeWindowHandle.Value;
-            if (!GetWindowRect(handle, out var edges)) return;
+            if (!GetWindowRect(handle, out var edges)) return null;
             using var bitmap = new System.Drawing.Bitmap(edges.Right - edges.Left, edges.Bottom - edges.Top);
             using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
             {
@@ -42,9 +48,31 @@ internal static class WindowPicture
                 bool drawn;
                 try { drawn = PrintWindow(handle, drawing, WithItsFullContent); }
                 finally { graphics.ReleaseHdc(drawing); }
-                Assert.True(drawn, $"the window could not be drawn for the picture {name}");
+                Assert.True(drawn, $"the window could not be drawn for the picture {path}");
             }
-            bitmap.Save(Path.Combine(folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+            bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            return bitmap.Size;
+        }
+        finally { SetThreadDpiAwarenessContext(previous); }
+    }
+
+    /// <summary>
+    /// The window's own rectangle of the screen into <paramref name="path"/>, and that
+    /// rectangle in real pixels; null when it has gone. Only for what the window
+    /// cannot draw itself: a tooltip, which is a window of its own over it.
+    /// </summary>
+    internal static System.Drawing.Rectangle? SaveWithWhatIsOverIt(AutomationElement window, string path)
+    {
+        IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try
+        {
+            if (!GetWindowRect(window.Properties.NativeWindowHandle.Value, out var edges)) return null;
+            var box = System.Drawing.Rectangle.FromLTRB(edges.Left, edges.Top, edges.Right, edges.Bottom);
+            using var bitmap = new System.Drawing.Bitmap(box.Width, box.Height);
+            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                graphics.CopyFromScreen(box.Left, box.Top, 0, 0, box.Size);
+            bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            return box;
         }
         finally { SetThreadDpiAwarenessContext(previous); }
     }
