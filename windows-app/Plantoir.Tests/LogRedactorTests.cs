@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -42,7 +43,7 @@ public class LogRedactorTests
     /// (<c>problemReportRedaction.longValueCases</c>, #1141). The mac's matcher
     /// gives up on such a value and needs a recovery; .NET's keeps its place on
     /// the heap and finishes every case (measured in Windows VM A, each case in
-    /// a process of its own: 0.01 to 0.15 s), so there is nothing to recover
+    /// a process of its own: the slowest under a second), so there is nothing to recover
     /// from here and this test is what says it stays so. A failure prints the
     /// case's reason, never the text.
     /// </summary>
@@ -58,8 +59,12 @@ public class LogRedactorTests
             .Replace("{long}", Repeated(piece, (int)c["repeated"]!["times"]!))
             .Replace("{blanks}", Repeated(" ", blanks));
 
+        var clock = Stopwatch.StartNew();
         string redacted = LogRedactor.Redacting(input);
+        double seconds = clock.Elapsed.TotalSeconds;
 
+        if (c["secondsAtMost"] is { } atMost)
+            Assert.True(seconds <= (double)atMost, $"it took {seconds:F1} s: {why}");
         foreach (var gone in c["gone"]!.AsArray())
             Assert.False(redacted.Contains(gone!.ToString(), StringComparison.Ordinal), $"\"{gone}\" is still there: {why}");
         foreach (var stays in c["stays"]!.AsArray())
@@ -68,6 +73,62 @@ public class LogRedactorTests
             Assert.False(redacted.Contains(Repeated(piece, 20), StringComparison.Ordinal), $"the long value is still there: {why}");
         Assert.True(LogRedactor.Redacting(redacted) == redacted, $"redacting again changed it: {why}");
     }
+
+    /// <summary>
+    /// A label in capitals is taken on a Windows set to Turkish, where
+    /// <c>i</c> and <c>I</c> are not a pair and a rule read by the machine's
+    /// language would miss <c>API_KEY</c> and <c>BASIC</c>.
+    /// </summary>
+    [Fact]
+    public void LabelsInCapitalsAreTakenOnATurkishComputer()
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+            Assert.Equal("API_KEY=" + LogRedactor.RemovedToken, LogRedactor.Redacting("API_KEY=example-value"));
+            Assert.Equal("AUTHORIZATION: BASIC " + LogRedactor.RemovedToken, LogRedactor.Redacting("AUTHORIZATION: BASIC example-value"));
+            Assert.Equal("ACCOUNT ID: " + LogRedactor.RemovedAccount, LogRedactor.Redacting("ACCOUNT ID: 0a1b2c3d4e5f60718293a4b5c6d7e8f9"));
+        }
+        finally { CultureInfo.CurrentCulture = before; }
+    }
+
+    /// <summary>
+    /// Whether a file's code names a rule or the list of them, or calls
+    /// <c>LogRedactor.Redacting</c> with more than the text. Brackets and
+    /// strings are stepped over, so only a comma of the call's own counts.
+    /// </summary>
+    private static bool PassesAnOrder(string code)
+    {
+        if (Regex.IsMatch(code, @"\bRedactionRule\b|\bPatternRules\b|\busing\s+static\b[^;]*\bLogRedactor\b")) return true;
+        foreach (Match call in Regex.Matches(code, @"\bLogRedactor\s*\.\s*Redacting\s*\("))
+        {
+            int depth = 1;
+            bool inString = false;
+            for (int at = call.Index + call.Length; at < code.Length && depth > 0; at++)
+            {
+                char c = code[at];
+                if (inString)
+                {
+                    if (c == '\\') at++;
+                    else if (c == '"') inString = false;
+                }
+                else if (c == '"') inString = true;
+                else if (c is '(' or '[' or '{') depth++;
+                else if (c is ')' or ']' or '}') depth--;
+                else if (c == ',' && depth == 1) return true;
+            }
+        }
+        return false;
+    }
+
+    [Theory]
+    [InlineData("LogRedactor.Redacting(text, [])", true)]
+    [InlineData("LogRedactor.Redacting(text, [new(\"a\", \"b\", \"c\")])", true)]
+    [InlineData("LogRedactor.Redacting(Joined(a, b))", false)]
+    [InlineData("LogRedactor.Redacting(\"one, two\")", false)]
+    public void AnOrderPassedToTheRedactorIsSeen(string code, bool passesAnOrder) =>
+        Assert.Equal(passesAnOrder, PassesAnOrder(code));
 
     /// <summary>
     /// Product code redacts with <c>LogRedactor.Redacting(text)</c> alone,
@@ -92,7 +153,6 @@ public class LogRedactorTests
         while (!Directory.Exists(Path.Combine(folder, "windows-app", "Plantoir.Core")))
             folder = Path.GetDirectoryName(folder) ?? throw new DirectoryNotFoundException("no windows-app above the tests");
         char separator = Path.DirectorySeparatorChar;
-        var orderOfItsOwn = new Regex(@"\bRedactionRule\b|\bPatternRules\b|\bLogRedactor\s*\.\s*Redacting\s*\([^;]*rulesInOrder");
         var usesElsewhere = new List<string>();
         int scanned = 0;
         bool readTheRedactor = false;
@@ -110,7 +170,7 @@ public class LogRedactorTests
                     Assert.Single(Regex.Matches(code, @"IReadOnlyList<RedactionRule> \w+ ="));
                     continue;
                 }
-                if (orderOfItsOwn.IsMatch(code)) usesElsewhere.Add(Path.GetFileName(file));
+                if (PassesAnOrder(code)) usesElsewhere.Add(Path.GetFileName(file));
             }
         }
         Assert.True(scanned > 50, "the scan found no product source, so it checked nothing");
