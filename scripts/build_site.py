@@ -4601,10 +4601,13 @@ def _the_course_dating_lock(page: Path) -> Path | None:
 
 
 # The longest a build waits for the other build to give the course's lock back,
-# in seconds. The lock is held for one read and one or two renames, and the
+# in seconds, and it waits that long ONCE: when a wait has been given up, the
+# rest of this build takes the lock where it is free and otherwise goes on at
+# once, so forty pages behind a frozen holder are one wait, not forty. The lock is held for one read and one or two renames, and the
 # system frees it when its holder ends or is killed, so a wait this long means
 # a holder that is frozen (or a page a cloud drive is still fetching).
 _LONGEST_WAIT_FOR_THE_COURSES_LOCK = 60
+_a_wait_for_the_courses_lock_was_given_up = [False]
 
 
 class _HoldingTheCourseDatingLock:
@@ -4628,8 +4631,8 @@ class _HoldingTheCourseDatingLock:
     100 of 300 trials in a stand-in (2026-11-13). Held, the second sees the
     first's write and declines, and its next build dates the page again. A
     lock file that cannot be opened goes ahead unlocked, which is how it
-    behaved before #835, and so does a wait longer than
-    `_LONGEST_WAIT_FOR_THE_COURSES_LOCK`.
+    behaved before #835, and so does a build whose one wait of
+    `_LONGEST_WAIT_FOR_THE_COURSES_LOCK` has been given up.
 
     Windows has no fcntl; there the same file is locked with LockFileEx,
     which waits until the other build lets go, as flock does (#868: 48 to 66
@@ -4685,20 +4688,27 @@ if os.name == "nt":
         if not call(handle, *arguments, 0, 1, 0, ctypes.byref(Overlapped())):
             raise ctypes.WinError(ctypes.get_last_error())
 
-    def _lock_this_file(file_number: int) -> None:
-        """Waits until no other process holds the file, then holds it."""
-        exclusively = 0x2  # LOCKFILE_EXCLUSIVE_LOCK, and no "fail at once"
-        _call_windows_on_the_first_byte("LockFileEx", file_number, exclusively)
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
+        flags = 0x2  # LOCKFILE_EXCLUSIVE_LOCK
+        if not waiting:
+            flags |= 0x1  # LOCKFILE_FAIL_IMMEDIATELY
+        _call_windows_on_the_first_byte("LockFileEx", file_number, flags)
 
     def _unlock_this_file(file_number: int) -> None:
         # Asked for by name: Windows lets a closed file's lock go only when it
         # gets round to it, and the other build is waiting.
         _call_windows_on_the_first_byte("UnlockFileEx", file_number)
 else:
-    def _lock_this_file(file_number: int) -> None:
-        """Waits until no other process holds the file, then holds it."""
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
         import fcntl
-        fcntl.flock(file_number, fcntl.LOCK_EX)
+        flags = fcntl.LOCK_EX
+        if not waiting:
+            flags |= fcntl.LOCK_NB
+        fcntl.flock(file_number, flags)
 
     def _unlock_this_file(file_number: int) -> None:
         import fcntl
@@ -4707,12 +4717,21 @@ else:
 
 def _lock_this_file_in_time(opened, longest: float) -> bool:
     """Whether `opened` is locked by this build, waiting at most `longest`
-    seconds. When it is not, the file is closed, now or later.
+    seconds, or not at all once this build has given up a wait. When it is
+    not, the file is closed, now or later.
 
     Neither system's wait takes a limit, so the waiting is done on a thread
     of its own and this one waits for that thread's word. A thread given up on
     closes the file as soon as the lock comes, which gives it straight back;
     it never keeps the build from ending."""
+    if _a_wait_for_the_courses_lock_was_given_up[0]:
+        try:
+            _lock_this_file(opened.fileno(), waiting=False)
+        except OSError:
+            opened.close()
+            return False
+        return True
+
     answered = threading.Event()
     one_at_a_time = threading.Lock()
     outcome = {"locked": False, "given_up": False}
@@ -4736,10 +4755,12 @@ def _lock_this_file_in_time(opened, longest: float) -> bool:
         answered.set()
 
     threading.Thread(target=wait_for_the_lock, daemon=True).start()
-    answered.wait(longest)
+    in_time = answered.wait(longest)
     with one_at_a_time:
         if not outcome["locked"]:
             outcome["given_up"] = True
+            if not in_time:
+                _a_wait_for_the_courses_lock_was_given_up[0] = True
         return outcome["locked"]
 
 

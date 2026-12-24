@@ -594,8 +594,10 @@ class TheCoursesLock(unittest.TestCase):
         self.page = self.course / "Shared Page.md"
         self.page.write_bytes(PAGE.encode("utf-8"))
         self.longest = build_site._LONGEST_WAIT_FOR_THE_COURSES_LOCK
+        build_site._a_wait_for_the_courses_lock_was_given_up[0] = False
 
     def tearDown(self):
+        build_site._a_wait_for_the_courses_lock_was_given_up[0] = False
         build_site._LONGEST_WAIT_FOR_THE_COURSES_LOCK = self.longest
         shutil.rmtree(self.root, ignore_errors=True)
 
@@ -607,10 +609,35 @@ class TheCoursesLock(unittest.TestCase):
             self.assertTrue(build_site._replace_the_page_safely(self.page, PAGE, PAGE + "more\n"),
                             "the build goes on, as when the lock's file cannot be opened")
             self.assertGreaterEqual(time.monotonic() - began, 0.15, "it did wait")
-        # The wait given up is not left holding the lock once it is free.
+        # The wait given up is not left holding the lock once it is free
+        # (asked as the next build would ask, which has given up no wait).
+        build_site._a_wait_for_the_courses_lock_was_given_up[0] = False
         build_site._LONGEST_WAIT_FOR_THE_COURSES_LOCK = LONGEST_WAIT
         with build_site._HoldingTheCourseDatingLock(self.page) as next_holder:
             self.assertIsNotNone(next_holder.handle)
+
+    def test_a_build_waits_that_long_once_and_not_for_each_page(self):
+        pages: list = []
+        for number in range(10):
+            page = self.course / f"Page {number}.md"
+            page.write_bytes(PAGE.encode("utf-8"))
+            pages.append(page)
+        with build_site._HoldingTheCourseDatingLock(self.page) as holder:
+            self.assertIsNotNone(holder.handle)
+            build_site._LONGEST_WAIT_FOR_THE_COURSES_LOCK = 1
+            began = time.monotonic()
+            for page in pages:
+                self.assertTrue(build_site._replace_the_page_safely(page, PAGE, PAGE + "more\n"))
+            waited = time.monotonic() - began
+        self.assertGreaterEqual(waited, 0.9, "it did wait, once")
+        self.assertLess(waited, 5, f"{len(pages)} pages waited {waited:.1f} s where one wait is 1 s")
+
+    def test_a_build_that_gave_up_still_takes_a_lock_that_is_free(self):
+        build_site._a_wait_for_the_courses_lock_was_given_up[0] = True
+        with build_site._HoldingTheCourseDatingLock(self.page) as holder:
+            self.assertIsNotNone(holder.handle)
+            with build_site._HoldingTheCourseDatingLock(self.page) as second:
+                self.assertIsNone(second.handle, "held elsewhere, it goes on at once without it")
 
     def test_nothing_that_holds_the_lock_calls_something_that_takes_it(self):
         """The lock is on an open file, so a second one in the same build

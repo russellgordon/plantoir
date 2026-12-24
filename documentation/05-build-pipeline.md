@@ -4605,7 +4605,9 @@ three runs of `--measure-dates` in a VM (2026-12-24). Rejected there:
 `msvcrt.locking`, which looks once a second and gives up after ten.
 The wait has an end (`_LONGEST_WAIT_FOR_THE_COURSES_LOCK`, 60 s, reached only
 when the holder is frozen); past it the build goes on unlocked, as it does when
-the lock's file cannot be opened.
+the lock's file cannot be opened. The 60 s are for the whole build, not for
+each page: once a wait has been given up, the rest of that build takes the lock
+where it is free and otherwise goes on at once.
 One lock for the course rather than one per page: it is held for the length
 of one read and one rename, so serialising two different pages costs nothing
 a teacher could notice, and there is one file to look for. Rejected: a lock

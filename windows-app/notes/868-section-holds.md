@@ -13,7 +13,7 @@ Two halves, and the second is what makes the first safe:
 The loss measured at 2374c9c6c (59 of 359, 66 of 366, 48 of 348) was 4c-1's to close, not 4c-3's: 4c-3 alone would have made it common.
 
 ## Every shared file a section's work changes (review of 5e40fc8dd, M1 and M2)
-Every `write_text`, `write_bytes`, `open` to write, `json.dump`, rename and copy in `scripts/` was read. Red is before the fix, green after, two processes at a time on this Mac (`test_shared_writes_two_at_once.py`, now 17 tests; five runs green, and one with 5,000, 500 and 5,000 trials).
+Every `write_text`, `write_bytes`, `open` to write, `json.dump`, rename and copy in `scripts/` was read. Red is before the fix, green after, two processes at a time on this Mac (`test_shared_writes_two_at_once.py`, now 19 tests; five runs green, and one with 5,000, 500 and 5,000 trials).
 
 | File | Verdict |
 |---|---|
@@ -31,7 +31,7 @@ Every `write_text`, `write_bytes`, `open` to write, `json.dump`, rename and copy
 | `share_plan.py`, `setup_course.py` | Not a section's work: the whole course |
 
 - Two functions take the lock, `_replace_the_page_safely` and `_preflight`, and neither can reach it again from inside: read, and pinned by `test_nothing_that_holds_the_lock_calls_something_that_takes_it`.
-- L1: the wait now ends after 60 seconds, and the build then goes on unlocked, as when the lock's file cannot be opened. No words. Neither system's wait takes a limit, so it is made on a thread of its own; nothing is polled.
+- L1: the wait now ends after 60 seconds, once in a build and not for each page (N1 of the confirmation), and the build then goes on unlocked, as when the lock's file cannot be opened. No words. Neither system's wait takes a limit, so it is made on a thread of its own; nothing is polled.
 - The note now leaves a page with a second name alone, as the date pass does; until now it wrote to both names. A locked page is left alone, as before.
 - L3: said above. L4: documentation 12 already says the `UntilTheSixthLineIsReadHere_` test was replaced, and by which. L5: `ScheduledRun.cs` still says "of the course" on the trail when it stands down; it is C# and only in a problem report, so it was left.
 - For the Mac: all three fixes are shared Python, so they are its fixes too. It owes the scripts suite in the image, and `verify-deploy.sh`, since `deploy.py` changed.
@@ -48,11 +48,11 @@ Every `write_text`, `write_bytes`, `open` to write, `json.dump`, rename and copy
 
 ## For the clerk
 - Build `Plantoir.Core`, the app, `Plantoir.Mcp`, the tests, `Plantoir.UiTests`, and `Plantoir.UndoHarness` (in no solution).
-- Classes new or changed in 4c-1 and 4c-3: `PreviewWhileDeployingTests`, `DeployHeldElsewhereTests`, `LauncherLeaseTests`, `CourseBeingCopiedTests`, `ReviewWaitsAsItsMenuItemTests`, `UndoHoldCasesTests`, `ScheduledRunTests`, `AssistTests`, `ContractTests`, `NamedGapLedgerTests`, and `PythonToolchainTests` for every `scripts/test_*.py`, `test_shared_writes_two_at_once.py` among them (17 tests, none skipped).
+- Classes new or changed in 4c-1 and 4c-3: `PreviewWhileDeployingTests`, `DeployHeldElsewhereTests`, `LauncherLeaseTests`, `CourseBeingCopiedTests`, `ReviewWaitsAsItsMenuItemTests`, `UndoHoldCasesTests`, `ScheduledRunTests`, `AssistTests`, `ContractTests`, `NamedGapLedgerTests`, and `PythonToolchainTests` for every `scripts/test_*.py`, `test_shared_writes_two_at_once.py` among them (19 tests, none skipped).
 - After the merge of `int/74-fifteenth-window`: `SharedStateScanTests`, `HeldFilesEverywhereTests`, `UndoWriterScanTests`.
 - Then, for what reads the same code: `WorkLeaseContractTests`, `LeaseWatcherTests`, `LeaseReleaseTests`, `LeaseNoticeTests`, `UndoLeaseTakingTests`, `DoorCourseHoldTests`, `SectionRowMarkTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `ReferenceGroupRowTests`, `FolderRenameRefusalTests`, `FolderRenameButtonsTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `DeployFolderTests`, `DeployAccountWordingContractTests`, `OutsideAssistantWhilePreviewingTests`, `WholeCourseRestoreInTheBackgroundTests`, `MachineWorkTests`.
 - `UndoWriterScanTests` was red at 2374c9c6c for four restore files (24, 10, 4 and 12 writing calls where the list allows 21, 8, 1 and 9). None is a file of #868 and the list is the same in `int/74`: not this branch's.
-- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (32; 17 to 32 are new). 17 and 28 to 32 are Python and each was seen red on this Mac. Rows 41 of `811-win-mustfail.json` and 2 and 3 of `828-win-mustfail.json` have their finds brought up to date.
+- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (33; 17 to 33 are new). 17 and 28 to 33 are Python and each was seen red on this Mac. Rows 41 of `811-win-mustfail.json` and 2 and 3 of `828-win-mustfail.json` have their finds brought up to date.
 - **The dates**, natively in PowerShell from the repository's root, three times (`$runtime` holds `python`):
 
   ```
