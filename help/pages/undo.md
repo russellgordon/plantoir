@@ -77,6 +77,8 @@ The list holds your recent actions, not every action you have ever taken. For an
 
 {{assistant}}
 - **A change made by an outside assistant.** A change you make with the local assistant is on the list. A change an outside assistant makes is not.
+- **Setting up an outside assistant.** It changes no course, so Undo does not take it back.
+- **Sharing unit plans, or stopping the sharing.** Undo does not take either back. To close plans you shared, press {{control:sharePlanStopSharing}}. See [Share a unit plan with a colleague](page:share-plan).
 {{/assistant}}
 
 ## When Undo is greyed
@@ -97,14 +99,14 @@ Publishing and hiding change your course. Taking one of them back also changes y
 
 A deploy made from Plantoir is an action on the list. So is a scheduled deploy, once it has run. Because a deploy comes after the publishing it sends, Undo reaches the deploy first.
 
-1. Choose {{menu:editUndo}} while the item names the deploy. The section's website goes back to what it showed before that deploy.
+1. Choose {{menu:editUndo}} while the item names the deploy. The section's website is set back to the version before that deploy.
 2. Choose {{menu:editUndo}} again to take back the publishing or hiding that came before it.
 
 What the first step puts back depends on where the section deploys:
 
-- **Cloudflare Pages or Netlify.** The website shows what it showed before the deploy, at the same address.
-- **A folder on this {{machine}}.** The folder is put back as it was before the deploy.
-- **A section's first deploy.** There is no earlier website to go back to. The address stays, and it shows one page that says the class website is not available right now.
+- **Cloudflare Pages or Netlify.** Plantoir makes the earlier version of the website the one that is shown, at the same address. On Cloudflare Pages, a page that was taken away can still open at its own address for a time. Check the address yourself if it matters.
+- **A section's first deploy to Cloudflare Pages or Netlify.** There is no earlier website to go back to. The address stays, and it shows one page that says the class website is not available right now.
+- **A folder on this {{machine}}.** The files the deploy replaced are put back, and the files it added are taken away. After a first deploy, that leaves the folder without the website. If you copy the folder to another place, copy it again.
 
 {{menu:editRedo}} brings the website back to the deploy.
 
@@ -125,6 +127,9 @@ Plantoir may also answer with a message after you choose the item:
 - **The website was changed after this deploy.** The message says:
   {{say:shared-rules#undo.deployStep.words.undoChangedSinceMessage}}
   To change the website, deploy the section again. Earlier actions can then no longer be undone.
+- **Plantoir could not tell what the website showed before.** The message says:
+  {{say:shared-rules#undo.deployStep.words.undoBeforeUnknownMessage}}
+  Earlier actions can then no longer be undone.
 
 ### When the deploy is not on the list
 

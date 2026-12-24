@@ -62,14 +62,14 @@ If you untick every class, all of them are hidden and the section is still deplo
 
 ## Put an unticked class back
 
-- **Straight away:** choose {{menu:editUndo}}. Actions are taken back newest first, so the first Undo takes back the deploy. Choose it again, and the classes you unticked are published again.
-- **Later:** publish the class with {{menu:publishPages}} or {{menu:publishClassForDate}}.
+- **To put back that class alone:** when the deploy has finished, publish the class with {{menu:publishPages}} or {{menu:publishClassForDate}}. Then deploy the section again. Nothing else on the website changes.
+- **To take back the whole deploy as well:** choose {{menu:editUndo}}. The whole website is set back to the version before the deploy, not that class alone. After a section's first deploy, it shows one page saying the website is not available. Choose {{menu:editUndo}} again, and the classes you unticked are published again in your course.
 
-Publishing a class again changes your course, not the website. Students see the class after the section is next deployed. [Undo and redo](page:undo) says what taking back a deploy does to the website.
+[Undo and redo](page:undo) says more about what taking back a deploy does to the website.
 
 ## When Plantoir does not ask
 
-- **A class you left ticked before.** Plantoir does not ask about it again unless its date changes. Leaving classes ticked is an action that {{menu:editUndo}} can take back, and Plantoir then asks about them again.
+- **A class you left ticked before.** Plantoir does not ask about it again unless its date changes. A class you published from the list of links to hidden pages counts as answered in the same way. Leaving classes ticked is an action that {{menu:editUndo}} can take back, and Plantoir then asks about them again.
 - **A class published with {{menu:publishClassForDate}}.** You named its date yourself.
 - **A scheduled deploy.** Nobody is there to answer, so it goes out as it is. See [Schedule a deploy for later](page:schedule-deploy).
 - **{{menu:publishPages}} and {{menu:publishClassForDate}}.** Publishing never asks this question. Only a deploy does.

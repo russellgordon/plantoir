@@ -36,7 +36,7 @@ Publishing and hiding change your course, not the website students read. Student
 {{picture:publish-pages-1}}
 alt: The Publish Pages sheet with its list of hidden pages, two of them ticked, and the Continue button.
 
-4. Press {{control:continueButton}}. The sheet now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. Pages that are already as they should be are folded away behind a checkbox.
+4. Press {{control:continueButton}}. The sheet now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. The plan can hold more pages than you ticked, because the pages a class links to are published with it. Pages that are already as they should be are folded away behind a checkbox.
 
 {{picture:publish-pages-2}}
 alt: The plan in the Publish Pages sheet, listing each page that would change and what changes, with the Publish button.
