@@ -20,3 +20,6 @@ Invariant: after New Course the sidebar shows the course just made, opened at it
 
 ## Set aside
 - The sidebar's filter hides the new course when its text does not match: the course is selected, and its row is not on screen until the filter is cleared.
+
+## Run on this Mac
+- With rows 1 to 4 applied: `AfterCreateCourseTests` and `RenameCourseAsksAboutObsidianTests` red, as each row says. With the change: those two and nine neighbouring classes, 120 tests, green.

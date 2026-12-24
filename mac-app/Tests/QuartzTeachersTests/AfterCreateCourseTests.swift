@@ -130,14 +130,12 @@ final class AfterCreateCourseTests: XCTestCase {
         creator.landedCourseCode = "ICS3U"
         XCTAssertNil(workspace.selection)
 
-        let selected: XCTNSPredicateExpectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                return MainActor.assumeIsolated {
-                    return workspace.selection != nil
-                }
-            },
-            object: nil
-        )
+        let selected: XCTestExpectation = expectation(description: "a row is selected")
+        withObservationTracking {
+            _ = workspace.selection
+        } onChange: {
+            selected.fulfill()
+        }
         sheet.isShown = false
         host.layoutSubtreeIfNeeded()
         wait(for: [selected], timeout: 20)
