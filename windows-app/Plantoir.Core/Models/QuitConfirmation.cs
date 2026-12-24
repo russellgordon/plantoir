@@ -106,11 +106,17 @@ public static class QuitConfirmation
         /// Those of <see cref="Shares"/> that a quit no longer puts back
         /// (<c>unitPlanning.share.stopPutsBack.beforeFile.phases.closing</c>).
         /// Whoever fills it reads the year's <c>plans-&lt;year&gt;.before</c> as
-        /// well as the run's printed step: a later try finishing such a share
-        /// is past taking back before it has printed anything. The file counts
-        /// only while the run is a putting back or has begun to send.
+        /// well as the run's printed step. The file counts only while the run
+        /// is a putting back or has begun to send.
         /// </summary>
         public IReadOnlyList<string> SharesPastTakingBack { get; init; } = Array.Empty<string>();
+
+        /// <summary>
+        /// The courses whose stopped share Plantoir is putting back by itself
+        /// (<c>laterTriesRule</c>, ruling 209.11): counted for the updater, and
+        /// never a reason to ask, since the next opening finishes it.
+        /// </summary>
+        public IReadOnlyList<string> LaterTries { get; init; } = Array.Empty<string>();
 
         public IReadOnlyList<SectionAtWork> PreviewBuilds { get; init; } = Array.Empty<SectionAtWork>();
         public IReadOnlyList<string> Copies { get; init; } = Array.Empty<string>();
@@ -124,7 +130,7 @@ public static class QuitConfirmation
         /// <summary>Deployed folders this app shows in the browser (#889): counted, and never a reason to ask, since nothing is built or written.</summary>
         public int DeployedFoldersShown { get; init; }
 
-        /// <summary>Everything held as a deploy: the sections, and each run of the unit plans' launcher.</summary>
+        /// <summary>Everything held as a deploy that somebody started: the sections, and each run of the unit plans' launcher but a later try.</summary>
         public int Publishes => Deploys.Count + Shares.Count + PasswordChanges.Count + Stops.Count;
         public int PreviewsBeingBuilt => PreviewBuilds.Count;
 
@@ -135,6 +141,7 @@ public static class QuitConfirmation
             && PasswordChanges.SequenceEqual(other.PasswordChanges)
             && Stops.SequenceEqual(other.Stops)
             && SharesPastTakingBack.SequenceEqual(other.SharesPastTakingBack)
+            && LaterTries.SequenceEqual(other.LaterTries)
             && PreviewBuilds.SequenceEqual(other.PreviewBuilds)
             && Copies.SequenceEqual(other.Copies)
             && SetUps.SequenceEqual(other.SetUps)
@@ -156,7 +163,7 @@ public static class QuitConfirmation
     /// <see cref="EverythingUnderWay"/>.
     /// </summary>
     public static string WhatIsUnderWay(UnderWay underWay) =>
-        underWay.Publishes > 0 ? "a deploy"
+        underWay.Publishes + underWay.LaterTries.Count > 0 ? "a deploy"
         : underWay.PreviewsBeingBuilt > 0 ? "a preview being built"
         : "a copy of a course being saved";
 
@@ -177,13 +184,14 @@ public static class QuitConfirmation
     public const string ListSeparator = ", ";
     public const string LastSeparator = " and ";
 
-    public const string MessageOne = "Quitting now could leave it unfinished, with {clauses}.";
-    public const string MessageSeveral = "Quitting now could leave them unfinished, with {clauses}.";
+    public const string MessageOne = "Quitting now could leave it unfinished, with {clause}.";
     public const string DeployClause = "the class website part way updated";
-    public const string ShareClause = "the plans part way shared";
     public const string PasswordClause = "the new password not saved yet";
     public const string StopClause = "the plans' address still working";
     public const string ShareMessage = "If you quit now, the unit plans stay as they were before this share began.";
+
+    /// <summary>A share past its point of no return: a quit no longer puts it back, and the next opening finishes it (ruling 209.12).</summary>
+    public const string ShareMessagePastTakingBack = "If you quit now, Plantoir finishes sharing them the next time it opens.";
     public const string SettingUpMessage =
         "Quitting now stops it. The next time Plantoir opens, it finishes the set-up or takes away what it had added.";
     public const string PreviewMessage = "Quitting now could leave it unfinished. Nothing on the class website changes.";
@@ -227,7 +235,8 @@ public static class QuitConfirmation
                 "The class website could be part way updated", DeployClause),
             new(underWay.Shares, null, SharingOne, SharingSeveral,
                 "Sharing the {course} unit plans", "Sharing the unit plans of {n} courses",
-                "They stay as they were before this share began", ShareClause),
+                underWay.SharesPastTakingBack.Count > 0 ? "Plantoir finishes it the next time it opens"
+                                                        : "They stay as they were before this share began", null),
             new(underWay.PasswordChanges, null, ChangingPasswordOne, ChangingPasswordSeveral,
                 "Changing the {course} password", "Changing the password for the unit plans of {n} courses",
                 "The new password may not be saved yet", PasswordClause),
@@ -258,14 +267,13 @@ public static class QuitConfirmation
         Joined(KindsPresent(underWay).Select(kind => kind.Phrase).ToList());
 
     /// <summary>
-    /// A row for each kind when two or more are under way (ruling 207), and
-    /// none for the one-thing form. None either while a share is past its
-    /// point of no return: its row would not be true.
+    /// A row for each kind when two or more are under way (rulings 207 and
+    /// 211.2: the same question at every moment), and none for the one-thing form.
     /// </summary>
     public static IReadOnlyList<FactsQuestionRow> Rows(UnderWay underWay)
     {
         var kinds = KindsPresent(underWay);
-        if (kinds.Count < 2 || underWay.SharesPastTakingBack.Count > 0) return Array.Empty<FactsQuestionRow>();
+        if (kinds.Count < 2) return Array.Empty<FactsQuestionRow>();
         return kinds.Select(kind => new FactsQuestionRow(kind.RowLabel, kind.IfYouQuit)).ToList();
     }
 
@@ -278,12 +286,8 @@ public static class QuitConfirmation
 
     private static string OneThingsMessage(UnderWay underWay)
     {
-        var kinds = KindsPresent(underWay);
-        bool onlyShares = kinds.Count == 1 && underWay.Shares.Count > 0;
-        if (onlyShares && underWay.SharesPastTakingBack.Count == 0) return ShareMessage;
-        var clauses = kinds.Select(kind => kind.Clause).OfType<string>().ToList();
-        if (clauses.Count > 0)
-            return (kinds.Count == 1 ? MessageOne : MessageSeveral).Replace("{clauses}", Joined(clauses));
+        if (KindsPresent(underWay).FirstOrDefault()?.Clause is { } clause) return MessageOne.Replace("{clause}", clause);
+        if (underWay.Shares.Count > 0) return underWay.SharesPastTakingBack.Count > 0 ? ShareMessagePastTakingBack : ShareMessage;
         if (underWay.PreviewsBeingBuilt > 0) return PreviewMessage;
         return underWay.Copies.Count > 0 ? CopyMessage : SettingUpMessage;
     }

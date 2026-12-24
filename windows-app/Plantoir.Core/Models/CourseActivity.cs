@@ -155,6 +155,7 @@ public static partial class CourseActivity
                 Shares = CoursesWith(planWork, PlanWork.Sharing),
                 PasswordChanges = CoursesWith(planWork, PlanWork.ChangingPassword),
                 Stops = CoursesWith(planWork, PlanWork.Stopping),
+                LaterTries = LaterTries(planWork),
             };
         }
         // Outside the gate: this reads each share's own record on disk.

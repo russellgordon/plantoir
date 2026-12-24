@@ -238,6 +238,10 @@ class ScriptRunner {
     /// How far this run's share, or its putting back, has got (#992).
     var planShareSteps: [PlanShareStep] = []
 
+    /// Whether this run said that a program of a stopped share is still in
+    /// the way of putting it back (#992).
+    var planShareIsStillInUse: Bool = false
+
     /// Every `PLANTOIR_DEPLOY_REPLACED:` line this run printed (#1071 D1),
     /// whole and trimmed, in order: what a deploy leg replaced, read by
     /// `MultiDestinationDeployRunner` to record the deploy's step (D3a).
@@ -1030,6 +1034,7 @@ class ScriptRunner {
         planPasswordSaved = nil
         planStillOpenNotice = nil
         planShareSteps = []
+        planShareIsStillInUse = false
         deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
@@ -1266,6 +1271,9 @@ class ScriptRunner {
             planStillOpenNotice = PlanSharing.sheetNotice(courseDirectory: course, year: planShareYear)
         }
         planShareSteps.append(contentsOf: PlanShareStep.steps(in: completeLines))
+        if PlanSharing.saysItIsStillInUse(in: completeLines) {
+            planShareIsStillInUse = true
+        }
         for line in completeLines {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(UndoDeployRecord.markerPrefix + " ") {

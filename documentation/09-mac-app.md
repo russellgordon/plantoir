@@ -1818,16 +1818,19 @@ share past its point of no return, are left to the next opening.
 `PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
 before each look. When a try ends or a look clears a notice, the share bar has the
 open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
-nothing is left to tell. A try after a failed one is on the trail only if it succeeds
+nothing is left to tell. The teacher did not start a later try, so a quit neither asks about
+one nor waits for it (`PlanShareRunner.isALaterTry`, `CourseActivity.publishesAQuitAsksAbout`,
+ruling 209.11), though installing an update still waits. A try after a failed one is on the trail only if it succeeds
 (`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
 share bar and the quit may both notice it. A Stop Sharing and a Change Password are put
-back the same way, under the same question (#1153, ruling 205,
-`stopPutsBack.otherPlanWork`): one cancelled before the website builder was
+back the same way, but at once, with no question (#1153, rulings 205 and 209.13,
+`stopPutsBack.otherPlanWork`, `StopQuestion.beforeStopping`): one cancelled before the website builder was
 given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
 just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
 told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
-from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
-preview).
+from the section window, `PlanShareRunner.questionBeforeStopping` from
+`PlanShareConsoleSheet`, `nil` for a preview). It is read as Cancel is pressed,
+because the plans' sheet can go on from a Change Password to a share.
 
 **"Don't ask again" on both questions, each its own setting** (rulings 2 and
 3). The box is `.dialogSuppressionToggle` on the panel's Cancel button itself,
@@ -21173,7 +21176,7 @@ this is the app's half.
   a share builds no section. **Since #863 a run of the plans' launcher has
   its own words on quit** (Russell, 2026-11-13), in the contract so Windows
   says the same ones: `quittingWhileWorkIsUnderWay.whileUnitPlansAreShared`,
-  `words` and fourteen cases run by
+  `words` and its cases, run by
   `QuitConfirmationTests.testSharingUnitPlansIsAskedAboutInTheContractsWords`,
   with every fragment pinned key by key by
   `testEveryShareFragmentIsTheContractsKeyByKey`. The lease is the same for
@@ -21184,13 +21187,14 @@ this is the app's half.
   password changes and stops; the question names each part ("sharing the unit
   plans of <CODE>", "changing the password for the unit plans of <CODE>",
   "stopping the sharing of the unit plans of <CODE>", or "of N courses"), deploys
-  first, joined "A and B" or "A, B and C". The message is
-  `messageOne`/`messageSeveral` with one clause per part: the class website
-  part way updated, the plans part way shared, the new password not saved
-  yet, the plans' address still working. No clause carries its remedy: the
-  share bar already offers Share Again and Stop Sharing, and a remedy in each
-  clause made a two- or three-clause message misparse (the second fix
-  review). A Change Password's console is titled "Changing the password for
+  first, joined "A and B" or "A, B and C" in the trail line. One kind alone is
+  named in the title, and the message is `messageOne` with its clause (the
+  class website part way updated, the new password not saved yet, the plans'
+  address still working) or a share's own sentence: `shareMessage`, or
+  `shareMessagePastTakingBack` once it is past its point of no return (ruling
+  209.12). Two or more kinds are always a row each (rulings 207 and 211.2). No
+  clause carries its remedy: the share bar already offers Share Again and Stop
+  Sharing. A Change Password's console is titled "Changing the password for
   the … unit plans", not "Sharing". Each clause was read off what that run leaves
   when it stops early (`interruptionCases`, `changePasswordCases`,
   `stopSharing`); deploys alone read exactly as before. The update banner
@@ -21201,7 +21205,7 @@ this is the app's half.
   with their password, a first share stopped before anything was sent, a
   Change Password and a Stop Sharing; calling the latter two "sharing"
   because they share a lease; and one fixed sentence per combination, which
-  would be ten sentences for these fourteen cases. A new lease kind was rejected: `publish` already
+  would be a sentence for each combination. A new lease kind was rejected: `publish` already
   means sending something somewhere to every reader of a lease.
 - **The trail** is written from the markers by `PlanShareReport`, which every
   launcher run reads (`ScriptRunner`, beside `CloudflareProjectRemadeReport`):

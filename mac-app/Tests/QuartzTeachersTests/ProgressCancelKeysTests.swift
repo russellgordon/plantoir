@@ -1171,10 +1171,14 @@ final class ProgressCancelKeysTests: XCTestCase {
         var panels: Int = 0
         for chain in SheetConventionScanTests.chains(of: "TaskProgressView(", in: source, file: "PlanShareConsoleSheet.swift") {
             panels += 1
-            XCTAssertTrue(chain.arguments.contains("stopQuestion: .share"), "the share asks its own question")
+            XCTAssertTrue(chain.arguments.contains("stopQuestion: planRunner.questionBeforeStopping"), "a share asks its own question, and nothing else does")
             XCTAssertFalse(chain.arguments.contains("takesTheCancelKeys: false"), "the share's Cancel holds the keys")
         }
         XCTAssertEqual(panels, 1)
+        // The sheet goes on from a Change Password to Share Again: the panel
+        // asks by the work it shows as Cancel is pressed, not as it opened.
+        let panel: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"), encoding: .utf8)
+        XCTAssertTrue(panel.contains("asking.question = stopQuestion\n        let stopsNow: Bool = asking.pressCancel("))
     }
 
     /// What the app's own windows are made of, so the window above is the

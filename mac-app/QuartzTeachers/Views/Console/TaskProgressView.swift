@@ -189,7 +189,10 @@ struct TaskProgressView: View {
     /// Cancel, Escape and Command-Period stop the task at once, as a
     /// preview's do.
     var asksBeforeStopping: Bool {
-        return asking.asksBeforeStopping
+        if let stopQuestion {
+            return stopQuestion.isAsked(in: settings)
+        }
+        return false
     }
 
     /// The question the alert shows. Only ever presented when
@@ -340,6 +343,7 @@ struct TaskProgressView: View {
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
         let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        asking.question = stopQuestion
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
             stopTheTask()

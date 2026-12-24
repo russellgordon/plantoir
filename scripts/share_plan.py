@@ -1198,6 +1198,11 @@ class NotPutBack(Exception):
     """Plantoir could not see the website as it was before the share."""
 
 
+class StillInUse(NotPutBack):
+    """A program of the stopped share would not end, or what still runs could
+    not be read. Nothing was asked of Cloudflare, so it is not the cause."""
+
+
 class NotProved(Exception):
     """The new version was sent, and its address did not give this share's
     own answers within PROOF_SECONDS (ruling 204)."""
@@ -1423,13 +1428,13 @@ def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bo
     whole tree before it starts a putting back, so this finds what outlived
     that, or outlived the app itself. The list has no working folders:
     wrangler is known by the staged folder in its command line, whose name is
-    random for each share. NotPutBack when the list could not be read."""
+    random for each share. StillInUse when the list could not be read."""
     if staging and not ntpath.basename(staging).startswith(STAGING_PREFIX):
         staging = None
     try:
         listed = stop_preview.read_windows_processes()
     except stop_preview.ProcessListUnreadable as error:
-        raise NotPutBack("what is still running could not be read") from error
+        raise StillInUse("what is still running could not be read") from error
     processes = {}
     for process in listed:
         if process["pid"] != os.getpid():
@@ -1506,7 +1511,7 @@ def end_what_is_left(course: str, staging: str | None, other_work_too: bool = Fa
         if not left:
             return
         if now() - start >= PUT_BACK_PATIENCE_SECONDS:
-            raise NotPutBack("the stopped share is still running")
+            raise StillInUse("the stopped share is still running")
         for number, started in left.items():
             if started is None:
                 stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
@@ -1638,13 +1643,15 @@ def wait_out_the_minute(before: dict, marker: dict, address: str, put_back_at: f
         sleep(PROOF_EVERY)
 
 
-def say_not_put_back(course: str, year: int, before: dict) -> None:
+def say_not_put_back(course: str, year: int, before: dict, still_in_use: bool = False) -> None:
     words = share_words()["words"]
     may_open = "password" if before.get("asked") == "protected" else "anyone"
     print("❌ " + words["notPutBackTitle"])
     print("   " + words["notPutBackPassword" if may_open == "password" else "notPutBackOpen"])
-    print("   " + words["notPutBackAdvice"])
-    print(f"{PUT_BACK_MARKER} {code_word(course)} {year} notPutBack mayOpen:{may_open}", flush=True)
+    cause = " cause:stillInUse" if still_in_use else ""
+    if not still_in_use:
+        print("   " + words["notPutBackAdvice"])
+    print(f"{PUT_BACK_MARKER} {code_word(course)} {year} notPutBack mayOpen:{may_open}{cause}", flush=True)
 
 
 def say_put_back(course: str, year: int, outcome: str) -> None:
@@ -1662,10 +1669,10 @@ def put_back(course: str, course_dir: Path, year: int, token: str, account: str,
     before = read_before(course_dir, year)
     try:
         end_what_is_left(course, (before or {}).get("staging"), cancelled)
-    except NotPutBack:
+    except StillInUse:
         if before is None or before.get("phase") not in ("asking", "sending"):
             before = {"asked": "open"}
-        say_not_put_back(course, year, before)
+        say_not_put_back(course, year, before, still_in_use=True)
         return 1
     # Read again: the share may have gone on until it was ended just now.
     before = read_before(course_dir, year)

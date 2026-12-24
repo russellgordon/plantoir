@@ -319,12 +319,20 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Enum.GetNames<PlanSharePhase>().OrderBy(name => name, StringComparer.Ordinal),
                      putsBack["beforeFile"]!["phases"]!.AsObject().Select(phase => char.ToUpperInvariant(phase.Key[0]) + phase.Key[1..])
                          .OrderBy(name => name, StringComparer.Ordinal));
-        Assert.Equal(new[] { "marker", "notPutBack", "nothingToPutBack", "putBack" },
+        Assert.Equal(new[] { "causeStillInUse", "marker", "notPutBack", "nothingToPutBack", "putBack" },
                      putsBack["outcomes"]!.AsObject().Select(outcome => outcome.Key).OrderBy(name => name, StringComparer.Ordinal));
         Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharingWording.NotPutBackAdvice, PlanSharingWording.NotPutBackKeepsTrying },
                      PlanSharing.NotPutBackNotice(askedForProtection: true, inTheSheet: true).Lines);
         Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTryingInTheTab },
                      PlanSharing.NotPutBackNotice(askedForProtection: false, inTheSheet: false).Lines);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTrying },
+                     PlanSharing.NotPutBackNotice(false, inTheSheet: true, PlanShareNotPutBackCause.TheLauncherCouldNotStart).Lines);
+        Assert.Equal(PlanShareProgress.PutBackPrefix + " <CODE> <year> <outcome> [mayOpen:anyone|password] [cause:stillInUse]",
+                     putsBack["outcomes"]!["marker"]!.ToString());
+        // Ruling 209.24I: nothing of Cloudflare, and "tries again" said once.
+        Assert.Equal(putsBack["windowsWording"]!["stillInUse"]!.ToString(), PlanSharing.NotPutBackStillInUse);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharing.NotPutBackStillInUse },
+                     PlanSharing.NotPutBackNotice(true, inTheSheet: true, PlanShareNotPutBackCause.StillInUse).Lines);
     }
 
     // MARK: - The trail

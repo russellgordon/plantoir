@@ -148,14 +148,13 @@ final class QuitConfirmationTests: XCTestCase {
             "stoppingOne": QuitConfirmation.stoppingOne,
             "stoppingSeveral": QuitConfirmation.stoppingSeveral,
             "messageOne": QuitConfirmation.messageOne,
-            "messageSeveral": QuitConfirmation.messageSeveral,
             "deployClause": QuitConfirmation.deployClause,
-            "shareClause": QuitConfirmation.shareClause,
             "passwordClause": QuitConfirmation.passwordClause,
             "stopClause": QuitConfirmation.stopClause,
             "deployMessage": QuitConfirmation.explanation(publishing: true),
             "question": QuitConfirmation.question(about: "{underWay}"),
             "shareMessage": QuitConfirmation.shareMessage,
+            "shareMessagePastTakingBack": QuitConfirmation.shareMessagePastTakingBack,
             "severalThingsTitle": QuitConfirmation.severalThingsTitle,
             "severalThingsMessage": QuitConfirmation.severalThingsMessage,
             "listSeparator": QuitConfirmation.listSeparator,
@@ -173,13 +172,19 @@ final class QuitConfirmationTests: XCTestCase {
         XCTAssertEqual(rows.count, QuitConfirmation.Kind.allCases.count)
         for kind in QuitConfirmation.Kind.allCases {
             let row: [String: String] = try XCTUnwrap(rows["\(kind)"], "\(kind)")
-            XCTAssertEqual(row, [
+            var mineForTheRow: [String: String] = [
                 "one": kind.rowLabels.one, "several": kind.rowLabels.several, "ifYouQuit": kind.rowValue,
-            ], "\(kind)")
+            ]
+            if kind == .shares {
+                mineForTheRow["ifYouQuitPastTakingBack"] = QuitConfirmation.shareRowPastTakingBack
+            }
+            XCTAssertEqual(row, mineForTheRow, "\(kind)")
         }
         XCTAssertEqual(QuitConfirmation.joined(["A", "B", "C"]), "A, B and C")
         XCTAssertEqual(QuitConfirmation.joined(["A", "B"]), "A and B")
-        for key in ["shareClause", "passwordClause", "stopClause"] {
+        XCTAssertNil(words["shareClause"], "a share has sentences of its own (ruling 209.12)")
+        XCTAssertNil(words["messageSeveral"], "several kinds are always a list (ruling 211.2)")
+        for key in ["passwordClause", "stopClause"] {
             let clause: String = try XCTUnwrap(words[key] as? String, key)
             XCTAssertFalse(clause.contains("class website"), "\(key): a plans run does not touch the class website")
             XCTAssertFalse(clause.contains("anyone"), "\(key): says nothing about who can open the plans")
@@ -197,7 +202,7 @@ final class QuitConfirmationTests: XCTestCase {
         let block: [String: Any] = try XCTUnwrap(section["whileUnitPlansAreShared"] as? [String: Any])
         XCTAssertNil(block["notSettledHere"], "Settled by Russell on 2026-11-13 (#863)")
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 18)
+        XCTAssertGreaterThanOrEqual(cases.count, 21)
 
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -220,15 +225,17 @@ final class QuitConfirmationTests: XCTestCase {
                 CourseActivity.reset()
                 PreviewLeases.reset()
             }
-            let runs: [(courses: [String], work: CourseActivity.PlanWork)] = [
-                (shares, .sharing), (passwordChanges, .changingPassword), (stops, .stopping),
+            let laterTries: [String] = given["laterTriesUnderWay"] as? [String] ?? []
+            let runs: [(courses: [String], work: CourseActivity.PlanWork, isALaterTry: Bool)] = [
+                (shares, .sharing, false), (passwordChanges, .changingPassword, false), (stops, .stopping, false),
+                (laterTries, .sharing, true),
             ]
             for run in runs {
                 for code in run.courses {
                     CourseActivity.beginPublish(
                         folderPath: "/pretend", courseCode: code, sectionNumber: PlanSharing.leaseSection
                     )
-                    CourseActivity.beginPlanWork(folderPath: "/pretend", courseCode: code, work: run.work)
+                    CourseActivity.beginPlanWork(folderPath: "/pretend", courseCode: code, work: run.work, isALaterTry: run.isALaterTry)
                 }
             }
             for index in 0..<publishCount {
@@ -274,7 +281,7 @@ final class QuitConfirmationTests: XCTestCase {
                 XCTAssertEqual(QuitConfirmation.rows(), kinds.rows(), name)
             } else {
                 kinds.aShareIsPastTakingBack = true
-                XCTAssertEqual(QuitConfirmation.question(about: asked), testCase["expectQuestion"] as? String, name)
+                XCTAssertEqual(kinds.title(about: asked), testCase["expectQuestion"] as? String, name)
             }
             XCTAssertEqual(kinds.message(), testCase["expectMessage"] as? String, name)
             var rows: [[String]] = []

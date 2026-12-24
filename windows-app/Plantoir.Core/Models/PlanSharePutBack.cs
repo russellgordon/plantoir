@@ -244,6 +244,9 @@ public sealed class PlanShareProgress
     /// <summary>The launcher's line for a step; never shown in the console.</summary>
     public const string StepPrefix = "PLANTOIR_PLAN_STEP:";
 
+    /// <summary>What a putting back came to (<c>stopPutsBack.outcomes.marker</c>).</summary>
+    public const string PutBackPrefix = "PLANTOIR_PLAN_PUT_BACK:";
+
     private readonly PlanShareChoice _choice;
     private readonly Func<PlanSharePhase?> _phaseInTheFile;
     // A new array for each step, never one changed in place.
@@ -252,6 +255,7 @@ public sealed class PlanShareProgress
     // Once too late, too late for the rest of the run: a record that cannot be
     // read for a moment never brings Cancel back.
     private volatile bool _wasPastTakingBack;
+    private volatile bool _saysItIsStillInUse;
 
     public PlanShareProgress(PlanShareChoice choice, Func<PlanSharePhase?> phaseInTheFile)
     {
@@ -269,11 +273,19 @@ public sealed class PlanShareProgress
 
     public IReadOnlyList<PlanShareStep> Steps => _steps;
 
+    /// <summary>
+    /// Whether this run said that a program of the stopped share is still in
+    /// the way (<c>outcomes.causeStillInUse</c>): nothing was asked of Cloudflare.
+    /// </summary>
+    public bool SaysItIsStillInUse => _saysItIsStillInUse;
+
     private bool IsAShare => PlanSharing.WorkOf(_choice) == PlanWork.Sharing;
 
     /// <summary>Notes a console line; true when it was a step's, which the console leaves out.</summary>
     public bool Note(string line)
     {
+        if (PlanShareReport.Words(PutBackPrefix, line) is { Length: 5 } outcome
+            && outcome[2] == "notPutBack" && outcome[4] == "cause:stillInUse") _saysItIsStillInUse = true;
         if (!line.StartsWith(StepPrefix, StringComparison.Ordinal)) return false;
         string[] words = line[StepPrefix.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (words.Length == 2 && StepNamed(words[1]) is { } step) _steps = _steps.Append(step).ToArray();
