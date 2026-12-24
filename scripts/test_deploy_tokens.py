@@ -76,10 +76,10 @@ def _cut_from_deploy_sh(name: str) -> str:
 # `curl` and the token store, stubbed. Bash, written into the launcher copy.
 STUBS = r'''
 get_token_keychain() { cat "$FAKE_DIR/store-netlify" 2>/dev/null || true; }
-set_token_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-netlify"; }
+set_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-netlify"; }
 delete_token_keychain() { rm -f "$FAKE_DIR/store-netlify"; }
 get_cf_token_keychain() { cat "$FAKE_DIR/store-cloudflare" 2>/dev/null || true; }
-set_cf_token_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-cloudflare"; }
+set_cf_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-cloudflare"; }
 delete_cf_token_keychain() { rm -f "$FAKE_DIR/store-cloudflare"; }
 get_cf_account_keychain() { cat "$FAKE_DIR/store-cloudflare-account" 2>/dev/null || true; }
 set_cf_account_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-cloudflare-account"; }
@@ -183,6 +183,10 @@ class AWorkingFolder:
 
     def save(self, name: str, value: str):
         (self.fake / f"store-{name}").write_text(value, encoding="utf-8")
+
+    def refuse_to_store(self):
+        """The token store keeps nothing, as a locked keychain does (#926)."""
+        (self.fake / "store-refuses").write_text("", encoding="utf-8")
 
     def released_marker(self, service: str, place: str, value: str, stamp: str):
         """Last year's marker, as DeployCommand.releasedMarkerName names it."""
@@ -332,7 +336,7 @@ class TheDeployTimeRefusals(unittest.TestCase):
 
 
 def _filled(line: str, service: str, settings_path: str) -> str:
-    return line.replace("{service}", service).replace("{deployingSettings}", settings_path)
+    return line.replace("{machine}", "Mac").replace("{service}", service).replace("{deployingSettings}", settings_path)
 
 
 def _expected_answer(word_problem_ends: str) -> tuple:
@@ -379,6 +383,10 @@ class TheTokenMode(unittest.TestCase):
                     folder.unreadable_marker(case["service"], marker["place"])
                 if case.get("saved"):
                     folder.save(case["service"], GOOD_TOKEN)
+                if case.get("oldTokensFile"):
+                    old_file = folder.folder / "courses" / ".internal" / "tokens.json"
+                    old_file.parent.mkdir(parents=True, exist_ok=True)
+                    old_file.write_text(json.dumps({"netlify_token": GOOD_TOKEN}), encoding="utf-8")
                 if case["service"] == "cloudflare":
                     folder.save("cloudflare-account", "0123456789abcdef0123456789abcdef")
                 arguments = ["--token", case["action"], "--target", case["service"]]
@@ -390,7 +398,7 @@ class TheTokenMode(unittest.TestCase):
                 code, out, err = folder.run(arguments, pasted=pasted)
                 self.assertEqual(code, 0, out + err)
                 self.assertEqual(len(out.strip().split("\n")), 1, "one line of JSON and nothing else")
-                self.assertEqual(json.loads(out), case["expect"])
+                self.assertEqual(json.loads(out), {"unchecked": [], **case["expect"]})
                 if "stored" in case:
                     self.assertEqual(folder.store(case["service"]) is not None, case["stored"])
                 if case.get("accountKept"):
@@ -494,12 +502,17 @@ class TheDeploysOwnPaste(unittest.TestCase):
                     arguments = [course, section, "--image", "unused:tag", "--target", case["service"]]
                 if case.get("account"):
                     arguments += ["--account", case["account"]]
+                if case.get("storeRefuses"):
+                    folder.refuse_to_store()
                 code, out, err = folder.run(arguments, pasted=case.get("pasted", GOOD_TOKEN) + "\n")
                 said = out + err
                 expect = case["expect"]
                 self.assertEqual(code, expect["exit"], said)
                 self.assertEqual(folder.store(case["service"]) is not None, expect["stored"], said)
-                if expect["refusal"] is None:
+                if case.get("says"):
+                    self.assertIn("❌ " + case["says"], said)
+                    self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", said)
+                elif expect["refusal"] is None:
                     self.assertIn("REACHED-THE-WEBSITE-BUILDER", said)
                     self.assertNotIn("saved as your token", said)
                 else:
@@ -523,6 +536,19 @@ class TheDeploysOwnPaste(unittest.TestCase):
             self.assertEqual(code, 0, out + err)
             self.assertIn(marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z\n", out)
             self.assertEqual(marker_rule["cases"][0]["line"], marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z")
+
+    def test_a_refused_cloudflare_token_is_reported_as_cleared(self):
+        """#926. MUST-FAIL before it: the app kept the cleared token's date."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp, stop_before_the_builder=True)
+            folder.answer({"cloudflareVerify": {"status": 401, "body": '{"success":false,"errors":[{"code":1000,"message":"Invalid API Token"}]}'}})
+            self._a_built_section(folder, "MPM2D/3")
+            folder.save("cloudflare", GOOD_TOKEN)
+            code, out, err = folder.run(["MPM2D", "3", "--image", "unused:tag", "--target", "cloudflare",
+                                         "--account", "0123456789abcdef0123456789abcdef", "--non-interactive"])
+            self.assertNotEqual(code, 0, out + err)
+            self.assertIn("PLANTOIR_TOKEN_ENDS: cloudflare cleared\n", out)
+            self.assertNotIn("PLANTOIR_TOKEN_ENDS: cloudflare none", out)
 
     def test_a_cloudflare_token_with_no_end_date_says_none(self):
         with tempfile.TemporaryDirectory() as tmp:
