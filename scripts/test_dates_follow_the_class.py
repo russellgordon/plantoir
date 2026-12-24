@@ -132,7 +132,7 @@ class CourseFolder:
 
     def build(self, section: int, write_back: bool = True) -> tuple[Path, dict]:
         """Copies section `section` the way `build_section_site` does, then
-        runs the two date passes. Returns the copy and what was rewritten."""
+        runs the date passes. Returns the copy and what was rewritten."""
         content = self.root / f"content{section}"
         if content.exists():
             shutil.rmtree(content)
@@ -175,7 +175,12 @@ class CourseFolder:
         date_pass = getattr(build_site, "_date_pages_from_their_classes", None)
         if date_pass is None:
             return content, {"front_page": None, "site_pages": 0, "rewritten": []}
-        return content, date_pass(content, section, write_back=write_back)
+        dating = date_pass(content, section, write_back=write_back)
+        curriculum_pass = getattr(build_site, "_date_curriculum_pages_no_class_brings", None)
+        if curriculum_pass is not None:
+            curriculum_pass(content, first, dating["first_class_of"],
+                            self.case.get("curriculumFolders", []))
+        return content, dating
 
 
 def _link_or_skip(test: unittest.TestCase, link: Path, target: Path, target_is_directory: bool = False) -> None:
@@ -206,6 +211,7 @@ class DatesFollowTheClassTests(unittest.TestCase):
     def setUpClass(cls):
         cls.front_page_cases = _load("sectionIndexPointer", "dateCases")
         cls.at_build_time = _load("datingPagesAClassBrings", "atBuildTime")
+        cls.curriculum_pages = _load("datingNonClassPages", "curriculumPages")
 
     def setUp(self):
         self.temporary = Path(tempfile.mkdtemp())
@@ -323,6 +329,39 @@ class DatesFollowTheClassTests(unittest.TestCase):
                 self.assertEqual(names, sorted(case["expectRewritten"]))
 
                 self.assert_a_second_build_writes_nothing(folder, sections)
+
+    def test_a_curriculum_page_no_published_class_links_to_takes_the_first_day_of_class(self):
+        """Ruling 190 (#1118). MUST FAIL without the third pass: a page reached
+        through another page, or from a hidden class, shows last year's date."""
+        cases = self.curriculum_pages["cases"]
+        self.assertGreaterEqual(len(cases), 6, "the contract lost curriculum date cases")
+        for index, case in enumerate(cases):
+            with self.subTest(case=case["name"]):
+                self.use_the_course_words(case)
+                folder = self.folder_for(case, index)
+                before = folder.snapshot()
+                content, result = folder.build(1)
+                for title, value in case["expectSiteDates"].items():
+                    self.assertEqual(frontmatter.load(self.copy_of(content, title)).get("created"), value,
+                                     f"{title} (site)")
+                for title in case["expectUnchanged"]:
+                    path = folder.files_by_title[title]
+                    self.assertEqual(path.read_bytes(), before[path], f"{title} was written")
+                names = sorted(name.split("/")[-1] for name in result["rewritten"])
+                self.assertEqual(names, sorted(case["expectRewritten"]))
+                self.assert_a_second_build_writes_nothing(folder, [1])
+
+    def test_the_build_runs_the_curriculum_pass_between_the_class_dates_and_the_checklist(self):
+        """MUST FAIL with the pass written but not called, or called before the
+        pass that says which pages a class dates."""
+        source = Path(build_site.__file__).read_text(encoding="utf-8")
+        body = source[source.index("# === Post-pass"):]
+        classes = body.index("dating = _date_pages_from_their_classes(")
+        curriculum = body.index("_date_curriculum_pages_no_class_brings(")
+        checklist = body.index("_offer_the_links_checklist(")
+        self.assertLess(classes, curriculum)
+        self.assertLess(curriculum, checklist)
+        self.assertIn("curriculum_folders_here", body[curriculum:curriculum + 250])
 
     def test_the_splice_writes_one_key_and_nothing_else(self):
         cases = self.at_build_time["writingCases"]["cases"]
