@@ -207,11 +207,11 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
         // Output after the server line moves the bound.
         Assert.Equal(TimeSpan.FromSeconds(35), PreviewReachability.UntilTheQuietRunsOut(now.AddSeconds(-20), now.AddSeconds(-10), now));
         Assert.Equal(TimeSpan.Zero, PreviewReachability.UntilTheQuietRunsOut(now.AddSeconds(-60), now.AddSeconds(-50), now));
-        // Where the bound reaches zero, NextStep gives up: the two agree.
+        // Where the bound reaches zero, NextStep stops waiting: the two agree.
         DateTime started = now.AddSeconds(-45);
         Assert.Equal(TimeSpan.Zero, PreviewReachability.UntilTheQuietRunsOut(started, started, now));
-        Assert.Equal(PreviewReachability.Step.GiveUpSilence,
-                     PreviewReachability.NextStep(false, new Uri("http://localhost:8081/"), started, started, now));
+        Assert.Equal(PreviewReachability.Step.TryTheAddress,
+                     PreviewReachability.NextStep(false, true, false, new Uri("http://localhost:8081/"), started, started, null, now));
     }
 
     // ---- A wait for the run to end ----------------------------------------
@@ -497,10 +497,11 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
 
     /// <summary>
     /// <c>SectionDetailView</c> is WinUI and cannot be built into this suite,
-    /// so its wait is pinned by its source: it watches the run's standing and
-    /// reads the collected lines, and never searches the transcript again.
-    /// The behaviour end to end is <c>PreviewStartPageUiTests</c>' (a real
-    /// preview opening its page).
+    /// so its wait is pinned by its source: it hands the waiting to
+    /// <see cref="PreviewWait"/> (which <see cref="PreviewLandedLineTests"/>
+    /// runs) and has no loop, clock or reading of its own. The behaviour end
+    /// to end is <c>PreviewStartPageUiTests</c>' (a real preview opening its
+    /// page).
     /// </summary>
     [Fact]
     public void ThePreviewsWaitWatchesTheRunAndNeverSearchesTheTranscript()
@@ -510,11 +511,8 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
         Assert.True(start >= 0, "WaitForPreviewServer was not found");
         int end = source.IndexOf("private async Task GiveUpOnThePreview(", start, StringComparison.Ordinal);
         string body = source[start..end];
-        Assert.Contains("WatchTheStanding()", body);
-        Assert.Contains("UntilItChangesAsync(", body);
-        Assert.Contains("HasAnnouncedQuartzLaunch", body);
-        Assert.Contains("ServerStartedAt", body);
-        Assert.DoesNotContain("DisplayText", body);
-        Assert.DoesNotContain("\"Launching Quartz preview\"", body);
+        Assert.Contains("await PreviewWait.UntilTheSiteAnswersAsync(_previewRunner,", body);
+        foreach (string ownWaiting in new[] { "while (", "Task.Delay", "Timer", "DisplayText", "File.", "index.html" })
+            Assert.DoesNotContain(ownWaiting, body);
     }
 }

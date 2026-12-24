@@ -46,6 +46,8 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 
 The description is for students who cannot see the picture. A width works in the form with a description too, for a picture or a video: `![description|300](Media/name.png)`.
 
+When the page shows a picture smaller than it really is, a student can click it to see it larger.
+
 ## What to know about the Media folder
 
 - **Every file in Media goes to the website.** Keep a file out of Media if students should not have it.

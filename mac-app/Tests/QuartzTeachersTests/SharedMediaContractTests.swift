@@ -691,7 +691,7 @@ final class SharedMediaContractTests: XCTestCase {
             sentence: ReferenceImportWording.zipIsFarLargerThanACourse(zip: zip)
         ))
         sentences.append((
-            builder: "zipNeedsMoreRoom", sentence: ReferenceImportWording.zipNeedsMoreRoom(zip: zip, size: "2 GB")
+            builder: "zipNeedsMoreRoom", sentence: ReferenceImportWording.zipNeedsMoreRoom(zip: zip)
         ))
         sentences.append((
             builder: "zipHoldsNoCourse", sentence: ReferenceImportWording.zipHoldsNoCourse(zip: zip)

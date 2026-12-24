@@ -157,6 +157,9 @@ final class PreviewWaitDependencyTests: XCTestCase {
                 readingsTaken += 1
                 return readings.removeFirst()
             },
+            theRunSaysItLanded: {
+                return false
+            },
             theRunIsStillTheOne: {
                 return true
             },
@@ -176,6 +179,9 @@ final class PreviewWaitDependencyTests: XCTestCase {
             whenWritten: {
                 return Date(timeIntervalSince1970: 2_000)
             },
+            theRunSaysItLanded: {
+                return false
+            },
             theRunIsStillTheOne: {
                 return true
             },
@@ -193,6 +199,9 @@ final class PreviewWaitDependencyTests: XCTestCase {
             siteAsItWas: before,
             whenWritten: {
                 return before
+            },
+            theRunSaysItLanded: {
+                return false
             },
             theRunIsStillTheOne: {
                 return stillTheOne
@@ -212,6 +221,9 @@ final class PreviewWaitDependencyTests: XCTestCase {
             siteAsItWas: before,
             whenWritten: {
                 return before
+            },
+            theRunSaysItLanded: {
+                return false
             },
             theRunIsStillTheOne: {
                 return true

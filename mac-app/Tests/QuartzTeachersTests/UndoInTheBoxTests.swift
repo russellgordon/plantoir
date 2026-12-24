@@ -740,8 +740,7 @@ final class UndoInTheBoxTests: XCTestCase {
         }
         let asBefore: IMP = method_setImplementation(palette, imp_implementationWithBlock(opensNothing))
         defer {
-            // The button opens it a turn later; that turn has passed once
-            // the field has the keyboard and the writes have ended.
+            // The button has opened it by the time its press returns.
             method_setImplementation(palette, asBefore)
         }
         try checkUndoAfterSwiftUIMovesTheKeyboard(by: { (_: Renaming) in

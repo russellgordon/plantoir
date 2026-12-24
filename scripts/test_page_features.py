@@ -612,6 +612,27 @@ class RunnerGateTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.space.static("pagedjs").iterdir()), ["paged.min.js"])
 
 
+class PictureEnlargerWordsTests(unittest.TestCase):
+    """quartz/plantoir_picture_enlarger.json - what the page's script reads (#1060)."""
+
+    def setUp(self):
+        use_the_repository_contract()
+        self.folder = Path(tempfile.mkdtemp(prefix="plantoir-enlarger-words-"))
+        self.path = self.folder / "quartz" / page_features.PICTURE_ENLARGER_WORDS_FILE
+
+    def tearDown(self):
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def test_the_file_carries_the_contracts_words_and_the_same_bytes_twice(self):
+        import json
+        self.assertTrue(page_features.write_picture_enlarger_words(self.folder))
+        words = dict(contracts.section("shared-rules", "pictureEnlarger")["words"])
+        words.pop("note")
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), {"words": words})
+        self.assertTrue(words["close"] and words["noDescription"])
+        self.assertFalse(page_features.write_picture_enlarger_words(self.folder))
+
+
 class RunnerWordsTests(unittest.TestCase):
     """quartz/plantoir_code_runner.json - what the page's code and the transformer read."""
 

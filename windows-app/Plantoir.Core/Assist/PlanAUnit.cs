@@ -10,7 +10,7 @@ namespace Plantoir.Core.Assist;
 /// REPLACES the greeting, so no unit-planning reminder and no reference-courses
 /// sentence ride along (<c>planAUnit.atTheClick</c>); it goes to the door as
 /// its <c>openingMessage</c> (<see cref="ClaudeCodeLauncher.Prepare"/>).
-/// Pinned by <c>PlanAUnitTests</c>; the buttons themselves are 790b.
+/// Pinned by <c>PlanAUnitTests</c>; the buttons are <c>PlanningTabView</c>'s.
 /// </summary>
 public static class PlanAUnit
 {
@@ -63,4 +63,9 @@ public static class PlanAUnit
     public static string TrailText(string courseCode, FixWithAssistant.Assistant assistant) =>
         courseCode + UnitPlans.TrailSeparator
         + FixWithAssistant.Fill(TrailLine, new() { ["{assistant}"] = FixWithAssistant.NameOf(assistant) });
+
+    /// <summary>"asked an assistant to plan a unit", written once the door has opened (after its own "assistant opened" line).</summary>
+    public static void NoteOnTheTrail(string courseCode, FixWithAssistant.Assistant assistant) =>
+        Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.AskedAnAssistantToPlanAUnit,
+            TrailText(courseCode, assistant));
 }

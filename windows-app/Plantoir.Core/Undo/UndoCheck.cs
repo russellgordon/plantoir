@@ -654,7 +654,12 @@ internal static class UndoCheck
                     overridingTo = both;
                     overridingFrom = both;
                 }
-                UndoOpState wholeState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead, overridingTo, overridingFrom, blob);
+                // Both ops of a replacement pair are judged by the one place
+                // they share, so the folder made is made where the folder
+                // taken out leaves the place free (#899 u7-7a).
+                UndoOpState wholeState = UndoReplacementPair.Holding(op, ops) is { } pair
+                    ? UndoReplacementPair.StateOf(pair.Removal, pair.Creation, whole.Root, whole.Places, whole.CannotRead, blob)
+                    : WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead, overridingTo, overridingFrom, blob);
                 UndoVerdict verdict = backward ? UndoVerdictOf(wholeState) : RedoVerdictOf(wholeState);
                 if (verdict is UndoVerdict.AlreadyBack or UndoVerdict.AlreadyRedone) continue;
                 // A moved item is named where a teacher finds it now: its to

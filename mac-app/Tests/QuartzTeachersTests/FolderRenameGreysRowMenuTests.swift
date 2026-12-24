@@ -1,119 +1,56 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// While a Rename Folder holds a course, a section's right-click menu greys
-/// Get Ready for the Start of the Year…, its Undo and Publish Pages That
-/// Links Lead To…, with "Available once the folder rename has finished"
-/// beneath them; the rename is asked before the deploy, and the group comes
-/// back the moment the rename ends (#1067, Russell 2026-12-07: "Yes, grey
-/// them too."). The line itself is the contract's
-/// `undo.wording.renameFolderUnderWayMenuReason`, pinned already by
-/// `UndoSweepFindingsTests.testTheRenameUnderWaySentencesAreTheContracts`.
+/// While a Rename Folder holds a course, a section's right-click menu leaves
+/// out Get Ready for the Start of the Year… and Publish Pages That Links Lead
+/// To…, and a course's leaves out Copy a Page…; they come back the moment the
+/// rename ends (#1067, #1014). `RowMenusLeaveOutTests` opens the menus.
 @MainActor
 final class FolderRenameGreysRowMenuTests: XCTestCase {
 
     // MARK: - Functions
 
-    /// A rename alone greys the group with the rename line.
-    func testARenameGreysTheGroupWithTheRenameLine() {
-        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(renaming: true, deploying: false)
-        XCTAssertEqual(reason, CourseActivity.availableOnceTheFolderIsRenamed)
-    }
-
-    /// A rename and a deploy at once: the rename is asked first, as the
-    /// course row's own hold reason asks it (`structuralHoldReason`).
-    func testTheRenameIsAskedBeforeTheDeploy() {
-        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(renaming: true, deploying: true)
-        XCTAssertEqual(reason, CourseActivity.availableOnceTheFolderIsRenamed)
-    }
-
-    /// GUARD (green on the base): a deploy alone keeps its own line.
-    func testADeployAloneKeepsTheDeployLine() {
-        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(renaming: false, deploying: true)
-        XCTAssertEqual(reason, CourseActivity.availableOnceDeployCompleted)
-    }
-
-    /// GUARD (green on the base): neither, and nothing is greyed.
-    func testNeitherGreysNothing() {
-        let reason: String? = SidebarView.whyTheStartOfYearGroupWaits(renaming: false, deploying: false)
-        XCTAssertNil(reason)
-    }
-
-    /// The menu reads the rename where it reads the deploy, and each of the
-    /// three items is greyed by the one reason; the deploy's line is shown
-    /// only through the function.
-    func testTheSectionMenuGreysTheThreeByTheOneReason() throws {
+    /// The section's menu leaves the whole group out by the one answer that
+    /// dims the menu bar's item (`startOfYearGroupWaits`: a rename, a
+    /// restore, an Undo, a deploy), and says nothing (#1014).
+    func testTheSectionMenuLeavesTheGroupOutByTheOneAnswer() throws {
         let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
-        XCTAssertTrue(body.contains("SidebarView.whyTheStartOfYearGroupWaits("), body)
-        XCTAssertTrue(body.contains("renaming: workspace.isRenamingAFolder(course.code)"), body)
-        XCTAssertTrue(body.contains("deploying: isBeingDeployed(course)"), body)
-        XCTAssertTrue(
-            FolderRenameGreysRowMenuTests.withSpacesCollapsed(body).contains("if let reason { Text(reason) }"), body
+        XCTAssertFalse(body.contains("Text("), body)
+        let condition: Range<String.Index> = try XCTUnwrap(
+            body.range(of: "if !workspace.startOfYearGroupWaits(course.code) {"), body
         )
-
         let identifiers: [String] = [
             "\"startOfYear-\\(course.code)-section\\(sectionNumber)\"",
             "\"linksChecklist-\\(course.code)-section\\(sectionNumber)\"",
         ]
         for identifier in identifiers {
-            guard let found = body.range(of: ".accessibilityIdentifier(" + identifier + ")") else {
-                XCTFail("no item \(identifier) in startOfYearItems")
-                continue
-            }
-            let before: String = String(body[..<found.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let lastLine: Substring = before.split(separator: "\n").last ?? ""
-            XCTAssertEqual(
-                lastLine.trimmingCharacters(in: .whitespaces), ".disabled(reason != nil)",
-                "the item \(identifier) is greyed by the one reason"
-            )
+            let item: Range<String.Index> = try XCTUnwrap(body.range(of: ".accessibilityIdentifier(" + identifier + ")"), identifier)
+            XCTAssertLessThan(condition.lowerBound, item.lowerBound, identifier)
         }
     }
 
-    /// The deploy's line is no longer shown directly in the section menu's
-    /// group: only the function answers it, so the rename line can take its
-    /// place.
-    func testTheDeployLineIsNotShownBesideTheReason() throws {
-        let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
-        XCTAssertFalse(body.contains("CourseActivity.availableOnceDeployCompleted"), body)
-    }
-
-    /// A course's right-click menu greys Copy a Page… while a Rename Folder
-    /// holds the course, read where the row reads it (#1067 M4).
-    func testCopyAPageIsGreyedByTheRename() throws {
+    /// A course's right-click menu leaves Copy a Page… out while a rename, a
+    /// restore, or an Undo holds the course, read where the row reads it
+    /// (#1067 M4), and gives no reason (#1014: prototype page four,
+    /// 2026-12-23, over the line of 2026-12-11).
+    func testCopyAPageIsLeftOutDuringTheRename() throws {
         let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
-        XCTAssertTrue(body.contains("let renaming: Bool = workspace.isRenamingAFolder(course.code)"), body)
-        // And by a restore of the course (#899 u7-23, `CourseRestoreGreysTests`).
-        XCTAssertTrue(body.contains(".disabled(renaming || restoring)"), body)
-        XCTAssertTrue(body.contains("let renamingTheCourse: Bool = workspace.courseRenameTarget(course.code) != nil"), body)
-    }
-
-    /// While the COURSE is being renamed (#899 pm-5, Russell's words of
-    /// 2026-12-12), the greyed items of the section's menu say the course's
-    /// line, not the folder's. MUST FAIL with the folder's line kept.
-    func testACourseRenameGivesTheMenuTheCoursesLine() throws {
-        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: true), "Available once the course rename has finished")
-        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: false), CourseActivity.availableOnceTheFolderIsRenamed)
-        XCTAssertEqual(
-            SidebarView.whyTheStartOfYearGroupWaits(renaming: true, renamingTheCourse: true, deploying: true),
-            CourseActivity.availableOnceTheCourseIsRenamed
-        )
-        let body: String = try FolderRenameGreysRowMenuTests.startOfYearItemsBody()
-        XCTAssertTrue(body.contains("renamingTheCourse: workspace.courseRenameTarget(course.code) != nil"), body)
-    }
-
-    /// Russell, 2026-12-11 ("Yes"): the line "Available once the folder
-    /// rename has finished" directly under Copy a Page…, only while the
-    /// rename holds the course; the menu's existing sentence, no new one.
-    func testCopyAPageHasTheRenameLineDirectlyBeneathIt() throws {
-        let body: String = try FolderRenameGreysRowMenuTests.copyAPageItemBody()
-        let collapsed: String = FolderRenameGreysRowMenuTests.withSpacesCollapsed(body)
         XCTAssertTrue(
-            collapsed.contains(
-                ".accessibilityIdentifier(\"copyAPage-\\(course.code)\") "
-                + "if renaming { Text(SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)) }"
+            FolderRenameGreysRowMenuTests.withSpacesCollapsed(body).contains(
+                "if !workspace.longChangeIsUnderWay(course.code) && !workspace.isBeingUndone(course.code) { "
+                + "Button(CopyPageWording.menuItem"
             ),
             body
         )
+        XCTAssertFalse(body.contains("Text("), body)
+    }
+
+    /// While the COURSE is being renamed (#899 pm-5, Russell's words of
+    /// 2026-12-12), the line beside a greyed control is the course's, not the
+    /// folder's. MUST FAIL with the folder's line kept.
+    func testACourseRenameGivesTheCoursesLine() {
+        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: true), "Available once the course rename has finished")
+        XCTAssertEqual(SidebarView.renameMenuReason(renamingTheCourse: false), CourseActivity.availableOnceTheFolderIsRenamed)
     }
 
     /// GUARD (green on the base): the live course row and a reference

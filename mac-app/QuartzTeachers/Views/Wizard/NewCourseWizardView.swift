@@ -190,9 +190,9 @@ struct NewCourseWizardView: View {
     /// so the list cannot change under the teacher.
     let today: CalendarDay
 
-    /// The warning before a reference course is replaced, while it is up
-    /// (#572, second piece).
-    @State var replaceWarning: ReferenceReplacer.Warning?
+    /// The question asked when the group chosen already has a reference course
+    /// of this code, while it is up (#1002).
+    @State var nameIsTaken: ReferenceReplacer.NameIsTaken?
 
     /// What the progress header is called — the wizard creates a course,
     /// but the same sheet also adds the example course.
@@ -441,17 +441,14 @@ struct NewCourseWizardView: View {
     /// question, and a wizard that accepted a code renaming would refuse is
     /// a wizard that hands a teacher a course they cannot re-type.
     ///
-    /// A course kept for reference is asked the code rule WITHOUT the clash,
-    /// and the shelf rule for its year instead (#572) —
-    /// `ReferenceCreation.courseCodeProblem`, the function the act asks too.
+    /// A course kept for reference is asked the code rule WITHOUT the clash
+    /// (#572), and nothing is said of one of its code already on the shelf:
+    /// Create asks about it (#1002). `ReferenceCreation.courseCodeProblem`.
     var courseCodeProblem: String? {
         return ReferenceCreation.courseCodeProblem(
             typed: courseCode,
             existingFolderNames: courseFolderNamesHere,
-            keepsForReference: makesAReferenceCourse,
-            schoolYear: referenceSchoolYear,
-            shelved: workspace.shelvedReferenceCourses(on: today),
-            madeGroup: chosenReferenceGroup
+            keepsForReference: makesAReferenceCourse
         )
     }
 
@@ -472,37 +469,32 @@ struct NewCourseWizardView: View {
         return ReferenceShelf.Place.forYear(referenceSchoolYear)
     }
 
-    /// The course on the shelf a reference course of this code and year
-    /// would clash with, when the wizard is making one: the course Replace
-    /// It… would replace. Nil otherwise.
-    var referenceCourseInTheWay: ReferenceCourseRule.Shelved? {
+    /// The course on the shelf whose name a reference course of this code
+    /// would take, and the name it would have beside it, or nil. Read from
+    /// the disk, so asked only when a button is pressed.
+    func takenName(in coursesDirectoryURL: URL) -> ReferenceCourseRule.TakenName? {
         if !makesAReferenceCourse {
             return nil
         }
-        return ReferenceCourseRule.courseInTheWay(
+        return ReferenceCourseRule.takenName(
             placing: courseCode,
             in: referencePlace,
-            among: workspace.shelvedReferenceCourses(on: today)
+            among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today)
         )
     }
 
-    /// Replace It…: the refusal, or the warning (`ReferenceReplacer.offer`).
-    func offerToReplace(_ folderName: String) {
-        guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
-            return
-        }
-        let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
+    /// Asks Keep Both, Stop or Replace, once Create Reference Course is
+    /// pressed.
+    func askAboutTheTakenName(_ taken: ReferenceCourseRule.TakenName, in coursesDirectoryURL: URL) {
         Task { @MainActor in
-            let offer: ReferenceReplacer.Offer = await ReferenceReplacer.offer(
-                toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
-            )
-            switch offer {
-            case .refused(let sentence):
-                validationProblem = sentence
-            case .warn(let warning):
-                validationProblem = nil
-                replaceWarning = warning
+            guard let question = await ReferenceReplacer.question(
+                about: taken, coursesDirectoryURL: coursesDirectoryURL
+            ) else {
+                // It has gone since: pressed again, for the teacher.
+                startCreation()
+                return
             }
+            nameIsTaken = question
         }
     }
 
@@ -548,6 +540,7 @@ struct NewCourseWizardView: View {
                     prepopulatesExampleContent = true
                 }
                 keepsForReference = newValue
+                validationProblem = nil
             }
         )
     }
@@ -913,8 +906,13 @@ struct NewCourseWizardView: View {
     var body: some View {
         wizardContent
             .frame(width: 680, height: 620)
-            .replaceReferenceCourseAlert($replaceWarning) { folderName in
-                startCreation(replacing: folderName)
+            .replaceReferenceCourseAlert($nameIsTaken) { (answer: ReferenceReplacer.Answer) in
+                startCreation(answer: answer)
+            }
+            // Why the course in one group was not replaced is not true of
+            // another group, or of another code.
+            .onChange(of: referencePlace) {
+                validationProblem = nil
             }
             // Resolves the anchor `CourseCodePickerView` published for the
             // code field into an actual rect via THIS outer
@@ -1064,6 +1062,7 @@ struct NewCourseWizardView: View {
                 if let validationProblem {
                     StatusColour.blocking.sentence(validationProblem)
                         .font(.callout)
+                        .accessibilityIdentifier("createCourseProblem")
                 }
                 if let problem = creator.preparationProblem {
                     StatusColour.blocking.sentence(problem)
@@ -1200,22 +1199,10 @@ struct NewCourseWizardView: View {
                         // Under the marked box (#1154) — a duplicate code is the usual reason a
                         // filled-in form still won't submit, so it must
                         // never be a mystery.
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            RefusedEntry.sentence(problem)
-                                .font(.caption)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("courseCodeWarning")
-                            // Beside the shelf rule's refusal, and only
-                            // there (#572): the one answer to it.
-                            if let inTheWay = referenceCourseInTheWay {
-                                Spacer(minLength: 0)
-                                Button(ReferenceReplaceWording.replaceButton) {
-                                    offerToReplace(inTheWay.folderName)
-                                }
-                                .controlSize(.small)
-                                .accessibilityIdentifier("replaceReferenceCourseButton")
-                            }
-                        }
+                        RefusedEntry.sentence(problem)
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("courseCodeWarning")
                     } else {
                         ExampleCaption("Type a code, or type what the course is called — e.g. “chem” finds SCH3U. Or type a club name like CODING.")
                     }
@@ -1768,6 +1755,10 @@ struct NewCourseWizardView: View {
             return
         }
         let wasAClub: Bool = isClubCourse
+        if makesAReferenceCourse {
+            // Why the course of the last code was not replaced.
+            validationProblem = nil
+        }
         courseCode = newCode
         // Typing invalidates an Escape-driven dismissal — a teacher who
         // closed the popup and kept typing should see it reopen against what
@@ -2101,10 +2092,10 @@ struct NewCourseWizardView: View {
         return RemovalTrail.inNewCourse(typedCode: courseCode, list: list)
     }
 
-    /// - Parameter confirmedReplace: the reference course the teacher chose
-    ///   to replace in the warning (#572), for THIS press only; Create
-    ///   itself passes nothing, so it never replaces anything.
-    func startCreation(replacing confirmedReplace: String? = nil) {
+    /// - Parameter answer: what the teacher answered when a reference course
+    ///   of this code had a name that is taken (#1002), for THIS press only;
+    ///   Create itself passes nothing, and asks when it has to.
+    func startCreation(answer: ReferenceReplacer.Answer? = nil) {
         validationProblem = nil
 
         let code: String = courseCode.trimmingCharacters(in: .whitespaces).uppercased()
@@ -2112,22 +2103,10 @@ struct NewCourseWizardView: View {
             validationProblem = "Enter a course code."
             return
         }
-        // The same check the live warning under the field uses. The shelf
-        // rule's refusal is answered by a replace the teacher confirmed, and
-        // only for the course it names (#572).
-        let replacesTheCourseInTheWay: Bool = confirmedReplace != nil
-            && referenceCourseInTheWay?.folderName == confirmedReplace
+        // The same check the live warning under the field uses.
         if let problem = courseCodeProblem {
-            let shelfSentence: String? = ReferenceCreation.shelfTrouble(
-                typed: courseCode,
-                schoolYear: referenceSchoolYear,
-                shelved: workspace.shelvedReferenceCourses(on: today),
-                madeGroup: chosenReferenceGroup
-            )?.sentence
-            if !replacesTheCourseInTheWay || problem != shelfSentence {
-                validationProblem = problem
-                return
-            }
+            validationProblem = problem
+            return
         }
         if let problem = NewCourseWizardView.sectionNumbersProblem(sectionNumbersText) {
             validationProblem = problem
@@ -2157,6 +2136,28 @@ struct NewCourseWizardView: View {
         // A course kept for reference is never deployed and is not asked
         // where to (#572), so none of the Deploying checks apply to it.
         if makesAReferenceCourse {
+            let world: ReferenceReplacer.World = ReferenceReplacer.World(
+                obsidianOpening: workspace.obsidianOpening
+            )
+            let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
+            let taken: ReferenceCourseRule.TakenName? = takenName(in: coursesDirectoryURL)
+            if let taken, answer == nil {
+                askAboutTheTakenName(taken, in: coursesDirectoryURL)
+                return
+            }
+            if case .replace(let folderName, let folderNumber) = answer,
+               let refusal = ReferenceReplacer.refusal(
+                   toReplace: folderName,
+                   folderNumber: folderNumber,
+                   inTheWayNow: taken,
+                   coursesDirectoryURL: coursesDirectoryURL,
+                   world: world
+               ) {
+                // Before the course is made, so a teacher is not kept waiting
+                // for one that would then be refused.
+                validationProblem = refusal
+                return
+            }
             let referenceName: String = NewCourseWizardView.nameToWrite(typed: courseName)
             progressTitle = ReferenceCreationWording.creatingTitle
             hasStarted = true
@@ -2164,10 +2165,10 @@ struct NewCourseWizardView: View {
                 configuration: buildConfigurationDictionary(code: code, name: referenceName),
                 schoolYear: referenceSchoolYear,
                 workspaceURL: workspaceURL,
-                existingFolderNames: courseFolderNamesHere,
-                shelved: workspace.shelvedReferenceCourses(on: today),
-                replacing: replacesTheCourseInTheWay ? confirmedReplace : nil,
-                replaceWorld: ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening),
+                existingFolderNames: ReferenceShelfStore.folderNamesOnDisk(inCoursesDirectory: coursesDirectoryURL),
+                shelved: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today),
+                answer: answer,
+                replaceWorld: world,
                 madeGroupID: chosenReferenceGroup?.id
             )
             return

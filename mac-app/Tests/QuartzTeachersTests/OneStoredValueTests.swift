@@ -32,8 +32,7 @@ final class OneStoredValueTests: XCTestCase {
     // MARK: - Functions
 
     /// The real field, typed into: one emoji afterwards, the one that is
-    /// saved, and an entry that is no emoji is gone from the box at once. This
-    /// passed before #1147 as well: the fault was not reproduced here.
+    /// saved, and an entry that is no emoji is gone from the box at once.
     func testTheEmojiBoxShowsTheEmojiThatIsSaved() async throws {
         let choice: Choice = Choice()
         let window: NSWindow = NSWindow(
@@ -65,6 +64,101 @@ final class OneStoredValueTests: XCTestCase {
         // A choice made elsewhere while the box is empty shows at once.
         choice.emoji = "📐"
         await expect(field, shows: "📐", saved: choice)
+    }
+
+    /// Keys that come quickly: an emoji, then a letter before the box has been
+    /// drawn, or while it is being drawn. The box never keeps the letter. MUST
+    /// FAIL when the box is put back to one emoji by an `onChange`, which
+    /// SwiftUI drops when one drawing changes it several times.
+    func testFastTypingLeavesOnlyTheSavedEmojiInTheBox() async throws {
+        let choice: Choice = Choice()
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 60), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Page(choice: choice))
+        window.layoutIfNeeded()
+        defer { window.close() }
+        let field: NSTextField = try XCTUnwrap(theField(in: window.contentView))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor: NSTextView = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        var leftWrong: [String] = []
+        for round in 0..<60 {
+            let next: String = round % 2 == 0 ? "🧪" : "🚀"
+            type(next, at: editor)
+            if round % 3 == 1 {
+                await Task.yield()
+            }
+            if round % 3 == 2 {
+                turnTheRunLoopOnce()
+            }
+            type("a", at: editor)
+            for _ in 0..<5 {
+                await Task.yield()
+                turnTheRunLoopOnce()
+            }
+            if field.stringValue != next || choice.emoji != next {
+                leftWrong.append("round \(round): the box shows \(field.stringValue), \(choice.emoji) is saved")
+            }
+        }
+        XCTAssertEqual(leftWrong, [])
+    }
+
+    /// Undo and Redo in the box: what it shows is what is saved.
+    func testUndoInTheEmojiBoxLeavesTheSavedEmojiInIt() async throws {
+        let choice: Choice = Choice()
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 60), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Page(choice: choice))
+        window.layoutIfNeeded()
+        defer { window.close() }
+        let field: NSTextField = try XCTUnwrap(theField(in: window.contentView))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor: NSTextView = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        type("🧪", at: editor)
+        type("a", at: editor)
+        let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
+        for step in ["undo", "undo", "redo"] {
+            if step == "undo" && undoManager.canUndo {
+                undoManager.undo()
+            }
+            if step == "redo" && undoManager.canRedo {
+                undoManager.redo()
+            }
+            if !field.stringValue.isEmpty {
+                XCTAssertEqual(field.stringValue, choice.emoji, step)
+            }
+        }
+    }
+
+    /// What the smiley button does before the palette opens: the box has the
+    /// keyboard and is empty, the saved emoji stays, and leaving the box
+    /// without choosing shows it again.
+    func testTheBoxWaitsEmptyForThePaletteAndShowsTheSavedEmojiWhenLeft() async throws {
+        let choice: Choice = Choice()
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 60), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Page(choice: choice))
+        window.layoutIfNeeded()
+        defer { window.close() }
+        let field: NSTextField = try XCTUnwrap(theField(in: window.contentView))
+        let entry: EmojiEntry = try XCTUnwrap(field.delegate as? EmojiEntry)
+        entry.waitForANewEmoji()
+        let editor: NSTextView = try XCTUnwrap(field.currentEditor() as? NSTextView, "the box has the keyboard")
+        XCTAssertEqual(field.stringValue, "")
+        XCTAssertEqual(choice.emoji, "📚")
+        type("🔬", at: editor)
+        XCTAssertEqual(field.stringValue, "🔬")
+        XCTAssertEqual(choice.emoji, "🔬")
+        entry.waitForANewEmoji()
+        XCTAssertEqual(field.stringValue, "")
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertEqual(field.stringValue, "🔬")
+        XCTAssertEqual(choice.emoji, "🔬")
     }
 
     /// Copy a Page keeps one record of the chosen course, and no box of the

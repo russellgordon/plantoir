@@ -327,7 +327,7 @@ class WiringTests(unittest.TestCase):
         self.assertIn('import tasksStyle from "./styles/tasks.scss"', component)
         self.assertIn('import tasksScript from "./scripts/tasks.inline"', component)
         self.assertIn("quizStyle, tasksStyle, progressStyle)", component)
-        self.assertIn("quizScript, tasksScript, progressScript, headingAnchorScript)", component)
+        self.assertIn("quizScript, tasksScript, progressScript, headingAnchorScript, pictureEnlargerScript)", component)
         self.assertIn('import headingAnchorScript from "./scripts/headingAnchor.inline"', component)
 
     def test_the_print_buttons_component_carries_my_progress(self):
@@ -344,13 +344,25 @@ class WiringTests(unittest.TestCase):
         components = Path(build_site.__file__).resolve().parent.parent / "support" / "quartz" / "components"
         component = (components / "PlantoirMetaLine.tsx").read_text(encoding="utf-8")
         self.assertIn('import picturesStyle from "./styles/pictures.scss"', component)
-        self.assertIn("sidebarPageMarkerStyle, picturesStyle, quizStyle", component)
+        self.assertIn("sidebarPageMarkerStyle, picturesStyle, pictureEnlargerStyle, quizStyle", component)
         rules = []
         for line in (components / "styles" / "pictures.scss").read_text(encoding="utf-8").splitlines():
             if not line.strip().startswith("//") and line.strip() != "":
                 rules.append(line.strip())
         self.assertEqual(rules, ["html body img {", "content-visibility: visible;", "}",
                                  "html body img[data-pl-sized] {", "height: auto;", "}"])
+
+    def test_the_print_buttons_component_carries_the_picture_enlarger(self):
+        # #1060. The behaviour itself is pressed in two browsers by
+        # browser-checks/picture_enlarger.mjs; this holds what reaches a site.
+        components = Path(build_site.__file__).resolve().parent.parent / "support" / "quartz" / "components"
+        component = (components / "PlantoirMetaLine.tsx").read_text(encoding="utf-8")
+        self.assertIn('import pictureEnlargerStyle from "./styles/pictureEnlarger.scss"', component)
+        self.assertIn('import pictureEnlargerScript from "./scripts/pictureEnlarger.inline"', component)
+        script = (components / "scripts" / "pictureEnlarger.inline.ts").read_text(encoding="utf-8")
+        self.assertIn("view.showModal()", script)
+        self.assertIn("close.textContent = words.close", script)
+        self.assertIn('import read from "../../plantoir_picture_enlarger.json"', script)
 
     def test_the_videos_transformer_goes_straight_before_obsidian_flavored_markdown(self):
         # #692: OFM's own YouTube step replaces a picture's properties, so the

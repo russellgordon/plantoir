@@ -19,6 +19,8 @@ public class QuestionRowsContractTests
     private const string OneSection = "course-management.json:backups.restoreOneSection.questionRows";
     private const string DownloadedAssistant = "shared-rules.json:assistantModelChoice.removal.questionRows";
 
+    private const string StopSharing = "shared-rules.json:unitPlanning.share.stopSharing.questionRows";
+
     private static JsonArray List(string entry)
     {
         int colon = entry.IndexOf(':');
@@ -101,7 +103,26 @@ public class QuestionRowsContractTests
         Assert.Null(question.OtherAction);
     }
 
-    /// <summary>A list the contract adds is asked here or held by name; the two held are questions this app has no screen for (#824, #903).</summary>
+    /// <summary>#824: no address known, no Address row; the computer by this app's own word for it.</summary>
+    [Fact]
+    public void StoppingAShareOfUnitPlansHasTheContractsFacts()
+    {
+        const string address = "https://snc2d-unit-plans-abcd.pages.dev/";
+        var fills = new Dictionary<string, string> { ["{address}"] = address, [MachineWord.Placeholder] = MachineWord.Name };
+        var question = PlanSharing.StopQuestion("2026-27", address);
+        var expected = Expected(StopSharing, fills);
+        Assert.Equal(expected, question.Rows);
+        Assert.Equal(expected.Skip(1), PlanSharing.StopQuestion("2026-27", "").Rows);
+
+        JsonNode words = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["words"]!;
+        Assert.Equal(words["stopTitle"]!.ToString().Replace("{year}", "2026-27"), question.Title);
+        Assert.Equal(words["stopMessage"]!.ToString(), question.Message);
+        Assert.Equal(words["stopSharing"]!.ToString(), question.Action);
+        Assert.Null(question.OtherAction);
+        Assert.Equal("Cancel", question.Cancel);
+    }
+
+    /// <summary>A list the contract adds is asked here or held by name; the one held is a question this app has no screen for (#903).</summary>
     [Fact]
     public void EveryListOfFactsIsAskedHereOrHeldByName()
     {
@@ -109,7 +130,7 @@ public class QuestionRowsContractTests
         foreach (string path in Directory.GetFiles(Path.Combine(ContractLoader.RepositoryRoot, "contracts"), "*.json"))
             Walk(JsonNode.Parse(File.ReadAllText(path)), Path.GetFileName(path) + ":", lists);
         Assert.True(lists.Count >= 5, "the walk found only " + lists.Count);
-        string[] here = [WholeCourse, OneSection, DownloadedAssistant];
+        string[] here = [WholeCourse, OneSection, DownloadedAssistant, StopSharing];
         var held = NamedGapLedger.GapsIn(NamedGapLedger.QuestionRowLists, lists, here);
         Assert.Equal(lists.Order(StringComparer.Ordinal), here.Concat(held).Order(StringComparer.Ordinal));
     }

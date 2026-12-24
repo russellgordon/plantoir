@@ -3152,6 +3152,34 @@ all XNU compares).
 - Finally runs `deploy.py` inside the container
   (see [Deployment](07-deployment.md)).
 
+### Sharing unit plans from `deploy.ps1` (Windows, #824)
+
+`deploy.ps1 <CODE> --plans …` takes `deploy.sh`'s flags and refusals, and **the
+two launchers keep their steps in the same order**. Change one, change the other:
+
+1. The flags, their refusals, and Cloudflare whatever the course's settings say.
+2. The reference-course refusal, then the refusal while the same plans are
+   already being shared (`Stop-WhileThesePlansShare`).
+3. The Cloudflare token and account.
+4. The school year from this computer's clock; the username and password, saved
+   or asked for, kept in memory. A Stop Sharing and a putting back ask for none.
+5. The credential file for `share_plan.py`, then `handedOver` for a Stop
+   Sharing or a Change Password.
+6. Change Password: the marker, then the saved password, then the record that
+   would take the marker back, then `share_plan.py`'s own lines. A password
+   that cannot be saved takes the note back (`--new-password-not-saved`).
+7. Otherwise `share_plan.py`, then the saved password: deleted after Remove
+   Password, and after a Stop Sharing (one `--put-back` finishes included) when
+   no year is still shared; a new one kept only when the address may use it.
+
+What differs on Windows: the password is in Credential Manager
+(`Plantoir unit plan/<folder id>/<CODE>`); its file is in
+`%LOCALAPPDATA%\Plantoir\plan_cred.XXXXXX`, a folder only this user can open,
+and the launcher clears one a stopped share left once it is ten minutes old
+(`share_plan.py`'s own sweep looks in `/tmp`); there is no signal to catch, so
+Cancel ends the whole process tree before `--put-back` runs, and step 6 shuts
+out only ^C. The blocks run in `PlanShareLauncherTests`.
+
 ## preview.ps1's own port walk, its refusal while the section deploys, and whose listeners it sees (Windows, bundle 4)
 
 What `preview.ps1` does natively, where there is no workspace (#286, #386, #319;

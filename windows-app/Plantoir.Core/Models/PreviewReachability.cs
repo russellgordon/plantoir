@@ -11,7 +11,7 @@ namespace Plantoir.Core.Models;
 /// rules can be tested without a window.
 ///
 /// <para>Contract: <c>app-rules.json → previewPorts.whenThePreviewNeverAppears</c>.
-/// Three rules, in this order:</para>
+/// Four rules, in this order:</para>
 /// <list type="number">
 /// <item>A run the teacher stopped, or one that has ended, is simply left —
 /// no alert and no trail line about a preview they ended themselves
@@ -24,6 +24,10 @@ namespace Plantoir.Core.Models;
 /// <item>The QUIET is bounded, not the run: 45 s with no output, counted from
 /// that server line and restarted by every piece of output after it. A first
 /// build legitimately takes minutes, so the run itself is never bounded.</item>
+/// <item>The address is asked on the builder's landed line, and not before
+/// (#1011, <see cref="PreviewLanding"/>). It is always asked once after the
+/// quiet has run out and before giving up: an older launcher prints no line,
+/// and its site is up.</item>
 /// </list>
 /// </summary>
 public static class PreviewReachability
@@ -44,19 +48,39 @@ public static class PreviewReachability
 
     public enum Step { KeepWaiting, TryTheAddress, GiveUpNoAddress, GiveUpSilence, LeaveIt }
 
-    /// <summary>The next step for one tick of the wait.</summary>
+    /// <summary>The next step for one turn of the wait.</summary>
     /// <param name="runIsOver">The run has ended, or the teacher pressed Stop.</param>
+    /// <param name="launched">This run has printed "Launching Quartz preview".</param>
+    /// <param name="landed">It has printed the landed line (<see cref="PreviewLanding.Marker"/>).</param>
     /// <param name="serverStartedAt">When "Started a Quartz server" was first seen; null before.</param>
     /// <param name="lastOutputAt">When the latest piece of output arrived.</param>
-    public static Step NextStep(bool runIsOver, Uri? announcedAddress, DateTime? serverStartedAt,
-                                DateTime lastOutputAt, DateTime now)
+    /// <param name="lastAskedAt">When the address was last asked; null before.</param>
+    public static Step NextStep(bool runIsOver, bool launched, bool landed, Uri? announcedAddress,
+                                DateTime? serverStartedAt, DateTime lastOutputAt, DateTime? lastAskedAt, DateTime now)
     {
         if (runIsOver) return Step.LeaveIt;
-        if (serverStartedAt is not { } started)
-            return announcedAddress is null ? Step.KeepWaiting : Step.TryTheAddress;
-        if (announcedAddress is null) return Step.GiveUpNoAddress;
-        DateTime quietSince = lastOutputAt > started ? lastOutputAt : started;
-        return (now - quietSince).TotalSeconds >= SecondsOfSilenceAllowed ? Step.GiveUpSilence : Step.TryTheAddress;
+        if (serverStartedAt is not null && announcedAddress is null) return Step.GiveUpNoAddress;
+        int? secondsOfSilence = null;
+        if (serverStartedAt is { } started)
+        {
+            DateTime quietSince = lastOutputAt > started ? lastOutputAt : started;
+            secondsOfSilence = (int)Math.Max(0, (now - quietSince).TotalSeconds);
+            if (secondsOfSilence >= SecondsOfSilenceAllowed)
+            {
+                bool hasAskedSinceTheQuietRanOut = lastAskedAt >= quietSince.AddSeconds(SecondsOfSilenceAllowed);
+                if (hasAskedSinceTheQuietRanOut || !launched) return Step.GiveUpSilence;
+            }
+        }
+        switch (PreviewLanding.NextStep(launched, landed, runIsOver, secondsOfSilence))
+        {
+            case PreviewLanding.Step.AskForTheSite:
+            case PreviewLanding.Step.AskWithoutTheLine:
+                return announcedAddress is null ? Step.KeepWaiting : Step.TryTheAddress;
+            case PreviewLanding.Step.LeaveIt:
+                return Step.LeaveIt;
+            default:
+                return Step.KeepWaiting;
+        }
     }
 
     /// <summary>

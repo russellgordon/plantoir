@@ -357,7 +357,7 @@ public class FixWithButtonsUiTests
     }
 
     /// <summary>What the stub wrote, once it has: its working folder first, then each argument.</summary>
-    private static List<string> Arrived(string output)
+    internal static List<string> Arrived(string output)
     {
         Assert.True(Retry.WhileFalse(() => File.Exists(output), TimeSpan.FromSeconds(20)).Result, "the door started nothing");
         string[] lines = Array.Empty<string>();
@@ -407,7 +407,7 @@ public class FixWithButtonsUiTests
     }
 
     /// <summary>The stub program: compiled with the C# compiler Windows carries; writes its folder and argv, in base64, to PLANTOIR_PROBE_OUTPUT.</summary>
-    private static string Probe(string folder)
+    internal static string Probe(string folder)
     {
         string csc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                                   "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");

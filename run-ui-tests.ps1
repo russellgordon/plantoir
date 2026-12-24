@@ -91,6 +91,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 
+# One test changes Windows' own text size, in a virtual machine only (it needs a
+# switch of its own, TextSizeFactAttribute, which nothing here sets). Whatever a
+# killed run left is put back before anything else, and again in the finally.
+& "$repo\windows-app\PutTextSizeBack.ps1"
+
 $running = Get-Process -Name Plantoir -ErrorAction SilentlyContinue
 if ($running) {
     # #155: never close a BUSY copy. The rule is MachineWork's (Plantoir.Core),
@@ -178,6 +183,8 @@ try {
     Invoke-TestRun -DotnetArguments $dotnetArgs -Result ([ref]$run)
 } finally {
     $env:PLANTOIR_UI_TESTS = $null
+    try { & "$repo\windows-app\PutTextSizeBack.ps1" }
+    catch { Write-Host "Windows' text size could not be put back: $($_.Exception.Message)" -ForegroundColor Red }
     # A crashed run can leave the app behind; it was ours, so it goes.
     Get-Process -Name Plantoir -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 

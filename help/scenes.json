@@ -1249,10 +1249,11 @@
   },
   "replace-reference-course-1": {
    "page": "replace-reference-course",
-   "shows": "The Replace question with its facts",
+   "shows": "The question with its facts and its three buttons",
    "labels": [
-    "Being replaced",
-    "Backed up first as",
+    "Already there",
+    "Backed up as",
+    "Keep Both adds",
     "Replace"
    ],
    "expectText": [],

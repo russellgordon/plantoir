@@ -195,7 +195,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
 Until #1016 `SectionDetailView.WaitForPreviewServer` looked once a second in
 every phase, and each look stripped and searched the whole transcript
 (`Transcript.DisplayText`) for "Launching Quartz preview" and "Started a
-Quartz server". Since #1016:
+Quartz server". Since #1016 the run wakes it, and since #1011 the address is
+not asked until the website builder says the site has landed. The loop is
+`PreviewWait.UntilTheSiteAnswersAsync` in Core, so it runs in the unit suite;
+`WaitForPreviewServer` only acts on how it ends:
 
 | What the wait needs | Where it comes from | How it waits |
 |---|---|---|
@@ -203,8 +206,9 @@ Quartz server". Since #1016:
 | The address | the launcher's line, collected as lines arrive (#278) | Woken by the change (`PreviewAddress` now raises `PropertyChanged` when it changes) |
 | "Launching Quartz preview" | `build_site.py`'s line, collected as lines arrive (`ScriptRunner.HasAnnouncedQuartzLaunch`) | Woken by the change |
 | "Started a Quartz server" | Quartz's line, collected as it arrives (`ScriptRunner.ServerStartedAt`, the time it ARRIVED, where the old loop stamped the look that first saw it, up to a second late), read in the unfinished line too: it is the last line before a quiet server, and ConPTY can hold a line's end back until the next drawing (#623, #661), so waiting for the end would leave the 45 s bound unstarted (#233). The address alone still waits for its line to end | Woken by the change |
-| The server answers | an HTTP request | Asked again after a second; #1011's landed line would let it wait |
-| The quiet bound (45 s, #233) | the clock | `PreviewReachability.UntilTheQuietRunsOut`: the wait sleeps until the run changes OR the bound, then asks `NextStep` again |
+| The site has landed | `build_site.py`'s `PLANTOIR_SITE_LANDED: {...}` line, collected as it arrives (`ScriptRunner.SiteLandedAt`, `HasAnnouncedSiteLanded`; #1011, rule and cases in `app-rules.json` → `previewPorts.theSiteHasLanded`). It counts once its JSON object is whole, line end or not: ConPTY can hold the end back, and this is now the last line before a quiet server. Part of the line is not the line, and a line naming another section than the run's own arguments is not this run's | Woken by the change |
+| The server answers | an HTTP request, after the landed line | Normally the first ask; asked again after a second while it does not answer, until the quiet bound |
+| The quiet bound (45 s, #233) | the clock | `PreviewReachability.UntilTheQuietRunsOut`: the wait sleeps until the run changes OR the bound, then asks `NextStep` again. The address is always asked once after the quiet has run out and before giving up: an older launcher prints no landed line, so its preview opens there, 45 quiet seconds after its server started |
 
 `ScriptRunner.WatchTheStanding()` returns a `StandingWatch` that is completed
 by the first change of `ScriptRunner.StandingProperties`. The loop takes it
@@ -229,7 +233,9 @@ A handler that throws while the last output is shown does not stop the run endin
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
-line a script prints is always read first (#1100). The watcher has one last
+line a script prints is always read first (#1100), also when the console holds
+back that line's end, or when another thread is still reading a piece
+(`_receivingGate`: a runner with no window has no one thread). The watcher has one last
 resort: if the output then stays open with nothing in it for 30 seconds (five
 once the teacher has pressed Cancel or Stop), it finishes the run with the
 script's own exit code, and the trail line says another program still held the
@@ -267,9 +273,12 @@ at a cadence where the runner already says what happened.
 What changes for a teacher is small: the preview notices that
 its run ended, or was stopped, at once instead of up to a second later, and a
 deploy's next leg starts on the end of the last instead of up to 100 ms after
-it. The launch line comes long before the server (it is printed before
-`quartz build --serve` starts), so the site still opens on the HTTP tries'
-one-second cadence; that is #1011's.
+it. Since #1011 the site opens on the builder's line and not on the HTTP
+tries' one-second cadence. The server answers before the line, while the
+course's files are still being checked and put back, so a preview can open a
+moment later than it did, and on the finished site. `startup.log` says how long
+after the line the site answered ("preview: the site answered … ms after its
+landed line").
 
 **Rejected:**
 
@@ -278,8 +287,13 @@ one-second cadence; that is #1011's.
   again, faster; the quiet bound is met by the clock instead.
 - Searching the transcript when woken. The point of collecting the lines is
   that nothing re-reads a transcript that can be hundreds of kilobytes.
-- Replacing the HTTP tries. Nothing announces that the server answers until
-  #1011 adds a line.
+- Asking the address beside the wait for the landed line. The server answers
+  first, so the asking would win and the line would decide nothing.
+- Showing the site on the line without asking. The line says the server
+  answers the builder; one ask costs nothing and keeps the honest ending for a
+  site this PC cannot reach.
+- Waiting for the landed line's own end. If ConPTY held it back, every such
+  preview would open 45 seconds late.
 
 **Nothing to replace for the other two shapes #998 changed on the mac.**
 Restored windows do not claim folders by frame on Windows: there is no system
@@ -3017,14 +3031,13 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   folder (W10).
 - **785b-6d** (`backups.sharedMedia.restoreRule`): a zip imported for
   reference (#823, `ReferenceZipSource`) puts a small backup's pictures back
-  by this rule. Windows replaces no reference course yet (#826); that piece
-  reads one the same way when it comes (W10).
+  by this rule. A replace on Windows (#826) reads its own backup with the same reader.
 - **785b-7** (`importing.wording.courseSectionsAndPages`;
-  `replacing.wording.beingReplacedValue`): built on Windows by its piece
+  `replacing.wording.alreadyThereValue`): built on Windows by its piece
   `2026-12-07-windows-no-backup-shows-a-size` (notes
   `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
   size anywhere ("Backups: no size shown, and deleting several" below).
-  `replacing.wording.beingReplacedValue` ("{sections}, {pages}") reaches
+  `replacing.wording.alreadyThereValue` ("{sections}, {pages}") came to
   Windows with #826.
 - **785b-8** (`backups.sharedMedia.sweepRunsWhen`): a picture leaves
   `courses\_backups\.shared-media\` only by `SharedMediaStore.Sweep()`, the
@@ -3377,7 +3390,12 @@ and need no desktop (bundle 11) (the key rules that keep a bare key-down, a
 discarded `Keyboard.Pressing` and an unwatched key out of these sources,
 `HarnessSourceRuleTests` (#638), live in `Plantoir.Tests` since #1035, so the
 merge gate runs them: in this project they failed on `dev` for days with
-nobody seeing it). The project is in the solution so a SOLUTION build compiles it —
+nobody seeing it). One test changes Windows' own text size, which is the
+whole computer's: it is a `[TextSizeFact]`, which also needs
+`PLANTOIR_UI_TEXT_SIZE_IN_A_VM=1`, set only by a run in a virtual machine.
+`WindowsTextSize` saves the earlier value in a file first, because a `finally`
+does not run in a killed host, and `PutTextSizeBack.ps1` puts it back at both
+ends of every window run. The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the
 limit, though: the per-project commands used day to day (`dotnet build
 Plantoir/Plantoir.csproj`, `dotnet test Plantoir.Tests/...`, `publish.ps1`)
@@ -3564,7 +3582,8 @@ classes run the real launchers (five at the time; more have joined since,
 |---|---|---|
 | `WizardToPreviewUiTests` | the wizard's Create, a line added to the front page, Preview, Stop | the SERVED front page over HTTP (the marker line), the address the window's preview pane LOADED (equal to it, status 200), the build in the real builds root, the address going quiet after Stop; the pane's page text is reported, not asserted |
 | `ImportForReferenceUiTests` | File › Import Courses for Reference…, the Windows folder picker, the sheet, Import; the open folder and an empty folder | the done screen's contract sentences, the row under Reference Courses › 2025–26, the copied config's marker and year, the page LOCKED on disk, `.merged_output` left behind, the source untouched |
-| `ReferenceCourseUiTests` | the summary, a reference section, Keep a Copy for Reference… twice, Copy a Page from both kinds of row | the contract sentences, Deploy absent/present, pages locked on disk, `codeAlreadyInThatYear` beside a greyed button, `thereIsNoCourseToCopyInto` |
+| `ReferenceCourseUiTests` | the summary, a reference section, Keep a Copy for Reference…, Copy a Page from both kinds of row | the contract sentences, Deploy absent/present, pages locked on disk, `thereIsNoCourseToCopyInto` |
+| `ReferenceNameTakenUiTests` | New Course, Import for Reference… from a backup's row, Keep a Copy for Reference…, each on a taken name | Stop, Keep Both and Replace pressed at each; the folders, the backup and the selected row after each; New Course twice round Undo and Redo |
 | `CopyAPageEndToEndUiTests` | Copy a Page through its checklist, then Deploy of the destination to a folder; the three refusals | both copies `publishForSection1: false` + `publish: false`, the backup zip, the PUBLISHED folder without either copy, each refusal's contract sentence (the deploying one with a real publishing lease held by the test process) |
 | `PublishToFolderUiTests` | Deploy to a folder | the published folder: front page and visible page in, the hidden page nowhere (pages or search index) |
 | `ReturningToASectionMidDeployUiTests` (#728) | Deploy of a two-section course to a folder, padded with 1,200 plain pages so the deploy outlasts leaving and coming back; section 2 and back mid-deploy; Section ▸ Deploy… and Ctrl+Shift+D tried while greyed; away while it ends, back twice | the "Deploying …-S1" progress and Cancel on return, Deploy and the menu item unavailable (asserted, since Invoke on a greyed button throws), "Done" once and then the ordinary state, and the trail: ONE "started deploy.ps1 UIBACK 1", no "already being deployed" |
@@ -4098,9 +4117,7 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   handouts are kept), and the unit-planning skill a folder,
   `courses/<CODE>/.internal/planning/`, whose `plan.json` files the mac
   reads for the Revise doors' greeting and shows on the course page's
-  Planning tab (Windows has the reader, the greeting's sentence and the
-  tab's rules in Core since 790a, and owes the tab and the call site that
-  turns the sentence on: #801, #820, and "Unit planning on Windows (#790,
+  Planning tab (on Windows, "Unit planning on Windows (#790,
   #801, #820)" below); the held marking skill adds one more when it
   ships,
   `courses/<CODE>/.internal/marking/marking.json` (the two marking folders'
@@ -4394,7 +4411,7 @@ Tests: `FocusSentByAssistiveTechnologyStaysWhereItWasSent` (no key pressed; SetF
 - **Settings pane heights and the screen cap (D42): not built; ruled on #1024: the Windows Settings window stays resizable, so there is nothing to build here (the mac's change is #1028).** Windows' Settings is a window the person can resize, opened at 760 x 600 effective pixels capped by its own display's work area, and every pane scrolls, so nothing runs off the screen. The mac's pane-fitting needs a window the person does not resize; doing it here means taking the resize away.
 - **The Backups total's margin (D45):** the Windows Backups row draws no total; the summary is the row's tooltip.
 - **The picker's column widths (D48):** already set widths, Folder 140 and Date 170 (`PageTableLayout.PickFolder`, `PickDate`), Page takes the rest.
-- **An empty state with a next step (D12):** Windows has no Planning tab at all yet (`PlanningTab` is used only in `Plantoir.Core` and tests; #801, the tab, is open), so the mac's empty-state fix is owed there under #801.
+- **An empty state with a next step (D12):** Windows' empty Planning tab (#801) has a Plan a Unit button for each assistant installed under its sentence.
 
 ### How the tooltip was proven
 
@@ -5469,17 +5486,14 @@ so all three are worth having before you write it.
   killing whatever holds it first was rejected outright — on a developer's own
   machine that is someone else's process.
 
-One more thing the mac learned here that is NOT about stubs. The app will not
-show a preview until the section's built `index.html` has CHANGED, and it
-waits up to 120 seconds for that (mac: `waitForPreviewServer` phase 2 — which
-since 2026-09-20 also breaks out early when the run has announced its server
-and then gone quiet for 45 seconds, so the late arrival is now about 45 s
-rather than two minutes; the cap itself is unchanged). A stub
-that serves a site from anywhere other than the folder a real build writes into
-never trips the check, so the preview arrives two minutes late and the test
-times out first — which looks like the server never came up. The stub must
-BUILD INTO the watched folder. Whatever Windows' equivalent staleness check
-is, its stub owes it the same honesty.
+One more thing the mac learned here that is NOT about stubs. The mac opens a
+preview on the builder's line `PLANTOIR_SITE_LANDED: {...}` (#1011; until then
+it watched for the section's built `index.html` to change). A stub that never
+prints it is an older launcher: its preview opens only after 45 quiet seconds
+and the test times out first, which looks like the server never came up. The
+stub must print it, after its server listens. The same holds on Windows, whose
+app waits for the line too; its window tests run the real launcher, and the
+stand-ins in `PreviewLandedLineStandInTests` print it.
 
 One consequence to know rather than fix: the app still takes a lease from
 8081–8084 and still passes `--port <n>`, and the stub now ignores that flag in
@@ -6995,30 +7009,58 @@ The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
 - `zipNeedsMoreRoom` says "this PC" where the contract's sentence says "this
   Mac", by `specialNames.platformWording.machine`.
 
-### Owed: replacing a reference course after a warning and a backup (#572, second piece)
+### Replacing a reference course (#826, #1002)
 
-Not yet on Windows. The mac's write-up, with what was measured and rejected,
-is `09-mac-app.md` → "Replacing a reference course (#572)"; every rule is a
-case in `shared-rules.json` → `referenceCourses.replacing`, and the `windows`
-issue for #572's second piece lists the work.
+The rules are `shared-rules.json` → `referenceCourses.replacing`, and the
+mac's write-up is `09-mac-app.md` → "Replacing a reference course (#572)".
+`Core/Models/ReferenceReplacer.cs` is everything after a teacher chooses
+Replace. It takes the new course already staged and claimed.
 
-- **Inherited free:** nothing in the shared Python. A backup the mac made
-  while replacing is an ordinary teacher-kind `<FOLDER>_backup_<stamp>.zip`,
-  which Windows already lists and restores.
-- **Owed:** Replace It… beside the shelf rule's refusal at the three doors,
-  the warning, `ReferenceReplacer`'s order (`sequence.cases`), the backup
-  check against the zip's listing (`backupCheck`), the Obsidian refusal
-  (`obsidianCases`), the sweep of `.plantoir-replacing-<FOLDER>` at the top of
-  a folder's reading (`sweepCases`; on Windows "unlocked first" means removing
-  the DENY entries first), and four trail events, one of them "course
-  restored from a backup" on EVERY whole-course restore (check whether
-  `CourseRestorer.cs` writes one today).
-- **To measure on Windows rather than copy:** what the zip reader there
-  gives for a name outside ASCII (the mac's `zipinfo` prints `?`, which is
-  why the mac reads names with `tar`; `backupCheck.realNames`), and whether
-  `Directory.Move` of a folder whose files carry the DENY entries succeeds, as a rename of a locked
-  tree does on APFS; the order depends on it.
-
+- **One Undo step, a replacement pair** (`Core/Undo/UndoReplacementPair.cs`): a
+  `removeTree` held by the backup, then a `createTree` at the same path. Every
+  part of the Undo list that judges a place judges the two as one. The folder
+  taken out is deleted only once the other is in; recovery finishes that
+  delete, or puts the folder back when its place is free.
+- **The step locks its reference course again after Undo and Redo**
+  (`UndoLeaseTaking.Move`), since neither a zip nor the list keeps a lock.
+- **The backup is read with .NET's zip reader alone.** The mac needs two tools
+  for this; .NET reads the central directory, so a zip cut short is refused,
+  and gives names as they were stored. A small backup is checked against its
+  list and the shared store too. It is held while the replace runs, so nothing
+  makes room by taking it.
+- **`ReferenceReplacer.SettleLeftovers` runs before the courses are listed**, so
+  a course it puts back is in the list. Finishing a delete that was cut short
+  (`FinishTakeOuts`) can take a whole course's time, so it runs off the window's
+  thread, after the listing. Windows never makes a
+  `.plantoir-replacing-<FOLDER>`; an older Plantoir on a Mac could have left one.
+- **The question is one dialog at three doors.** New Course, Import for
+  Reference (a sheet of one course) and Keep a Copy for Reference say nothing of
+  a name that is taken until their own button is pressed, then ask Keep Both,
+  Stop or Replace (`replacing.question`) with `FactsQuestionDialog`: Replace,
+  Keep Both, Stop, no default, the focus on Stop, so Enter and Escape are both
+  Stop. What is asked is `ReferenceCourse.NameTaken` and
+  `ReferenceReplacer.QuestionAbout`; the answer is a `ReferenceReplacer.Answer`
+  each door hands to its act.
+- **The dialog that asks steps aside.** WinUI shows one dialog at a time, so the
+  door's own dialog closes, the question is shown, and after Stop, or a Replace
+  that is refused, the same dialog is shown again with every choice kept. The
+  wizard hides itself and `OpenNewCourseWizard` carries the answer back
+  (`TakeTheQuestion`, `GoOnWith`). Rejected: a new dialog filled in again.
+- **The shelf is read from the disk at each press** (`ShelvedOnDisk`), as are the
+  folder names (`FolderNamesOnDisk`): a course gone since is not in the way and
+  nothing is asked, and one that arrived since is asked about.
+- **A Replace whose course is no longer that very folder makes nothing**, at all
+  three doors: the window stays and says `notTheCourseInTheWay`
+  (`RefusalAtThePress`), and each act asks again (`IsStillInTheWay`). The folder
+  is known by its volume and file ID (`UndoFileIdentity.OfPlace`), as the mac
+  knows it by its file number. Rejected: its name (another window's course has
+  the same one) and its dates (a copy can carry them). `ReferenceReplacer.Replace`
+  asks it once more before the backup and before the swap, since the wizard's
+  setup takes minutes; the mac's act asks the name alone there.
+- **Stop works until the swap.** `Replace` asks once more after the backup and its
+  checks, the last moment at which nothing of the old course has been touched.
+- **The import's summary names the group the question named**, a teacher's own
+  name for the group with no school year included.
 
 ### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 
@@ -15167,9 +15209,7 @@ hidden key catcher. Initial focus moved to Cancel as #979's
 style on Stop Deploy: ruled plain. Leaving `Handled` false when the key is
 the box's: the button would then be invoked.
 
-**Not built here, and why.** Windows has no share of unit plans yet (#824),
-so no panel asks "Stop this share?"; the words, the setting and its
-Settings row are in place for it, as the mac shows both rows.
+**"Stop this share?"** came with #824: `PlanShareDialog` asks it.
 
 **The first review's fixes (2026-11-20).** *Every route asks.* The console's
 own "Stop" beside the answer box (`consoleStopButton`; the mac has no such
@@ -15855,8 +15895,8 @@ The mac's unit planning (#707, #708, #803; `09-mac-app.md` → "Unit planning
 halves, because the greeting's sentence names a Planning tab and must not
 reach a teacher before the tab does (790 plan review M6). **790a**, this
 section's first half, is Core only: nothing a teacher sees changed.
-**790b** builds the tab, its web view, Plan a Unit, Open in Browser's launch
-and the three trail events, and turns the greeting's sentence on.
+The second half is the tab, its web view, Plan a Unit, Open in Browser's
+launch and the three trail events, and it turns the greeting's sentence on.
 
 ### What 790a built
 
@@ -15881,9 +15921,8 @@ and the three trail events, and turns the greeting's sentence on.
   started; `Open` calls them. `UnitPlansGreetingTests` walks the 18
   `greetingUnitPlansCases` through BOTH, each on its own `today`. An
   opening message (Fix with…, Plan a Unit…) replaces the greeting, so
-  neither the sentence nor the clause rides along. **The call site is not
-  wired**: `SidebarPane.ReviseWithClaude`/`ReviseWithCodex` pass no plans,
-  so today's greeting is exactly what it was; 790b passes
+  neither the sentence nor the clause rides along. `SidebarPane.ReviseWithClaude`
+  and `ReviseWithCodex` pass
   `UnitPlans.ToMention(course directory, kept for reference, today)`.
 - **The greeting's sentences, in order.** `ClaudeCodeLauncher.Greeting`
   keeps its sentences in a list: the plain greeting, `greetingHandoutsSentence`
@@ -15902,7 +15941,7 @@ and the three trail events, and turns the greeting's sentence on.
   the mac's #859 the message ends `{handouts}`, `greetingHandoutsSentence`
   verbatim (`ClaudeCodeLauncher.HandoutsSentence`, pinned to the contract by
   `PlanAUnitTests.TheWordsAreTheContracts`): #895's Plan a Unit part, built
-  here because nothing calls `PlanAUnit.OpeningMessage` until 790b. The
+  here. The
   Revise and Fix with doors say it too since #880's batch (below).
   `PlanningAssets.Refresh`: the `assets` mirror.
 - **The guard's Core**, `LocalSiteGuard.cs`, `LocalPageDecision.cs`,
@@ -16111,8 +16150,8 @@ segment percent-encoded, with NO folder mapped to the host.
   connection from the teacher's PC. Measured with a counting seam: zero
   calls. A served page's click on a `file:` link raises no navigation in
   WebView2 at all (review L5), so a contract case with a `file:` address
-  inside the folder would not load on Windows; none has one. 790b's
-  adapter must load the SERVED address of a `file:` path the decision lets
+  inside the folder would not load on Windows; none has one. `GuardedSite`
+  loads the SERVED address of a `file:` path the decision lets
   through, so no page is ever read through Chromium's own file access.
 - **What it does not see**: a hard link to a file outside the course is
   the same file; no path check can tell, on either platform. The guard
@@ -16258,17 +16297,42 @@ with `MachineWord.filling` where `PlanningTabView` shows them, and
 filled there). `PlanningTabTests.testTheWordsAreTheContracts` and
 `testTheTabsTrailLinesAreTheContractsAndNameNoPlan` pin both.
 
-### What 790b still owes
+### The tab itself (#801, with #790's call site and #820)
 
-The course page's two tabs and the Planning tab's view (#801 items 1, 2, 6),
-the web view on this guard with its own proxied environment (790 plan review
-H1: preconnect and a meta refresh opened sockets no event saw, measured), the
-headless guard harness, Plan a Unit's buttons, Open in Browser's launch
-through the `https` ProgId (#820 items 3 to 6), the three trail events (the
-`NamedGapLedger` holds them until their first `Note`), and the one-line
-`SidebarPane` change that turns the greeting's sentence on.
+Built in slices; `windows-app/notes/801-planning-tab.md` says what each holds,
+what was read and what is still to be measured on a Windows machine.
+
+- **The page:** `CourseSettingsView.Planning.cs` (the two tabs) and
+  `PlanningTabView.cs` (the list, Back, Forward, Reload, Open in Browser, the
+  empty tab). `CoursePageTabsTests`, `PlanningTabUiTests`.
+- **The plan's view:** `GuardedSite` and `LocalPagesEnvironment`. No server
+  and no port: Plantoir answers every request itself, from the planning
+  folder or with a refusal. `GuardedSiteTests` drives the real browser.
+- **Open in Browser:** `PlanInTheBrowser.Press` asks the rule again and hands
+  the page's `file:` address to `WindowsDefaultBrowser`, which runs the
+  `open` verb of the class registered for `https`. Rejected: opening the
+  file by its own type (an editor or a PDF reader; for a script, running it);
+  reading the browser's command line and starting that program (a Store
+  browser has none). In a run with `--state-dir` nothing is started: what
+  would have opened is written to `browser-opened.txt` there.
+- **The share bar and the sizes (#824, #838):** `PlanShareBarView` is the tab's
+  last row, half the tab at most (`PlanningTab.ShareBarAtMost`), and scrolls
+  inside itself; `WrapRow` (arithmetic in Core, `WrappedRow`) takes a row's
+  controls on to more lines when a small window or large text leaves no room
+  for one. Rejected: horizontal StackPanels and Auto columns, which let what
+  does not fit run out of the window; VariableSizedWrapGrid, whose cells are
+  all as wide as the first. `WrappedRowTests`, `PlanningTabUiTests`.
+- **Plan a Unit:** `PlanAUnit.OpeningMessage` in place of the greeting, through
+  the doors Revise With ▸ opens. It writes nothing in the course.
+- **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
+  the click, to both Revise doors.
 
 ## Sharing unit plans (#709): what Windows owes
+
+**Written since (#824, 2026-12-24):** all of it but the plans leg of
+`verify-deploy.ps1` and the reference copy moving the markers aside;
+`windows-app/notes/824-share-puts-back.md` says how. What follows is the list
+it was built from.
 
 The mac shares a course's unit plans to Cloudflare Pages from the Planning
 tab (`documentation/07-deployment.md` → "Sharing a unit plan (#709)" says

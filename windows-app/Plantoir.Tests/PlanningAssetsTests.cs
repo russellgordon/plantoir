@@ -9,7 +9,7 @@ namespace Plantoir.Tests;
 /// planning folder made, and never a mirror through a link (the mac's
 /// <c>testTheRefreshLeavesALinkedPlanningFolderAlone</c>, rebuilt with
 /// junctions, plus the deeper links .NET's walk would follow). The tab that
-/// calls it is 790b.
+/// calls it is <c>PlanningTabView</c>.
 /// </summary>
 public sealed class PlanningAssetsTests : IDisposable
 {
@@ -61,6 +61,18 @@ public sealed class PlanningAssetsTests : IDisposable
 
         var again = PlanningAssets.Refresh(planning, TemplateAssets);
         Assert.Equal(0, again!.Value.Changed);
+    }
+
+    /// <summary>Two windows on one course look at once: neither finds the other's half-replaced files and calls them failed.</summary>
+    [Fact]
+    public async Task LooksAtOnceAllBringTheLookUpToDate()
+    {
+        string planning = UnitPlans.PlanningFolder(Path.Combine(_root, "course"));
+        Directory.CreateDirectory(planning);
+        var outcomes = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => PlanningAssets.Refresh(planning, TemplateAssets))));
+        Assert.All(outcomes, outcome => Assert.Equal(0, outcome!.Value.Failed));
+        Assert.Equal(Files(TemplateAssets).Count, outcomes.Sum(outcome => outcome!.Value.Changed));
+        Assert.Equal(Files(TemplateAssets), Files(Path.Combine(planning, PlanningAssets.FolderName)));
     }
 
     [Fact]

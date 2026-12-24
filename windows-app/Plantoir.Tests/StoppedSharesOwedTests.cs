@@ -5,11 +5,9 @@ namespace Plantoir.Tests;
 
 /// <summary>
 /// #992 and #1087: the contract's rules for a share of unit plans that is
-/// stopped, watched or still open. Windows shares no unit plans until #824, so
-/// each block is held by name (<c>NamedGapLedger.StoppedShareRules</c>), and
-/// its entry goes the day a test here reads the block. What the Windows half
-/// must do beyond the Mac's, and must not copy, is in
-/// <c>windows-app/notes/992-1087-share-puts-back.md</c>.
+/// stopped, watched or still open. Every block is read by a test here since
+/// #824; one the contract adds, or that a test stops reading, must be held by
+/// name (<c>NamedGapLedger.StoppedShareRules</c>) or this fails.
 /// </summary>
 public sealed class StoppedSharesOwedTests
 {

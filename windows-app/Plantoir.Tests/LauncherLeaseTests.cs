@@ -202,7 +202,10 @@ public sealed class LauncherLeaseTests : IDisposable
                 "gone" => AnEndedProcess().ToString(),
                 _ => app.ToString(),
             };
-            var arguments = new List<string> { c["course"] is null ? Course : "NOSUCH", "1" };
+            // Sharing unit plans has no section number: --plans stands in its place.
+            string section = c["section"] is null ? "1" : "";
+            var arguments = new List<string> { c["course"] is null ? Course : "NOSUCH" };
+            if (section.Length > 0) arguments.Add(section);
             arguments.AddRange(c["arguments"]!.AsArray().Select(a => a!.ToString() == "<a folder>" ? deploy.Target : a.ToString()));
             deploy.Begin(arguments);
             var held = new List<string>();
@@ -215,6 +218,10 @@ public sealed class LauncherLeaseTests : IDisposable
             deploy.WaitForItsEnd();
 
             string name = c["name"]!.ToString();
+            // It builds nothing, so what it held is on the trail alone. It has gone past
+            // the place where a deploy takes its leases once it asks for a token.
+            if (section.Length == 0 && !deploy.Output.Contains("Connect to Cloudflare."))
+                wrong.Add($"{name}: it ended before it asked for a token\n{deploy.Output}");
             var expected = c["expect"]!.AsArray().Select(kind => kind!.ToString()).Order().ToList();
             if (!held.SequenceEqual(expected)) wrong.Add($"{name}: held [{string.Join(",", held)}]\n{deploy.Output}");
             if (deploy.LeaseFiles().Count > 0) wrong.Add($"{name}: a lease was left behind");
@@ -222,8 +229,8 @@ public sealed class LauncherLeaseTests : IDisposable
             string lines = c["linesOnTheTrail"]?.ToString() ?? (expected.Count > 0 ? "true" : "false");
             foreach (var (line, there) in new[]
             {
-                (Line("launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection"), lines == "true"),
-                (Line("launcherLineWhenItLetsItsSectionGo"), lines is "true" or "secondOnly"),
+                (Line("launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection", section), lines == "true"),
+                (Line("launcherLineWhenItLetsItsSectionGo", section), lines is "true" or "secondOnly"),
             })
             {
                 int times = deploy.TrailLines().Count(each => each.EndsWith(line, StringComparison.Ordinal));
@@ -234,12 +241,12 @@ public sealed class LauncherLeaseTests : IDisposable
     }
 
     /// <summary>The contract's line for this course and section, found by its key.</summary>
-    private static string Line(string key)
+    private static string Line(string key, string section)
     {
         string text = ContractLoader.LoadJson("shared-rules.json").ToJsonString();
         var match = Regex.Match(text, "\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\")");
         Assert.True(match.Success, key + " is not in the contract");
-        return JsonNode.Parse(match.Groups[1].Value)!.ToString().Replace("{course}", Course).Replace("{section}", "1");
+        return JsonNode.Parse(match.Groups[1].Value)!.ToString().Replace("{course}", Course).Replace("{section}", section);
     }
 
     /// <summary>
@@ -453,6 +460,9 @@ public sealed class LauncherLeaseTests : IDisposable
             string script = File.ReadAllText(Path.Combine(RepoRoot, "deploy.ps1"));
             script = Regex.Replace(script, @"\[CredApi\]::DeleteSecret\((\$\w+)\)", "$1");
             Assert.DoesNotContain("::DeleteSecret(", script);
+            // Nor is one ever read, so a share asks for a token and stops, and no website is asked.
+            script = Regex.Replace(script, @"\[CredApi\]::ReadSecret\((\$\w+)\)", "$$null");
+            Assert.DoesNotContain("::ReadSecret(", script);
             if (unreadableStart)
             {
                 const string reads = "$me.StartTime";

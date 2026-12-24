@@ -90,12 +90,13 @@ final class OutsideDeployGreysTests: XCTestCase {
         let page: String = try tests.readSource("QuartzTeachers/Views/Section/SectionDetailView.swift")
         XCTAssertTrue(page.contains("return !(isBusy || sectionIsBeingDeployedElsewhere ||"))
         let sidebar: String = try tests.readSource("QuartzTeachers/Views/SidebarView.swift")
-        XCTAssertTrue(sidebar.contains(".disabled(changesPages && isBeingDeployed(course))"))
+        XCTAssertTrue(sidebar.contains("&& !workspace.sectionFunctionsWait(course.code, section: sectionNumber) {"))
         XCTAssertTrue(sidebar.contains("return CourseActivity.courseIsBeingDeployed("))
     }
 
     private func expect(_ workspace: WorkspaceModel, in root: URL, waits: Bool, _ name: String) {
         XCTAssertEqual(workspace.startOfYearGroupWaits("ICS3U"), waits, name)
+        XCTAssertEqual(workspace.sectionFunctionsWait("ICS3U", section: 1), waits, name)
         var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
         situation.row = .section
         situation.hasLinksOffer = true

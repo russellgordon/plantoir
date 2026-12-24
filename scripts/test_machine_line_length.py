@@ -139,6 +139,8 @@ class TheCapHolds(unittest.TestCase):
             "PLANTOIR_CLOUDFLARE_REMADE: " + long_code + "/99 " + "a" * 58 + " " + "a" * 58 + ".pages.dev",
             # #899 U4d-P1: the report's file's SHA-256 and nothing else.
             "PLANTOIR_PREFLIGHT_CHANGES: " + json.dumps({"sha256": "f" * 64}),
+            # #1011: which section's site has landed, and nothing else.
+            "PLANTOIR_SITE_LANDED: " + json.dumps({"course": long_code, "section": 99}),
             # #674: counts and a reason, never a page or a name.
             "PLANTOIR_DOWNLOADED: " + json.dumps({"kind": "phet", "course": long_code, "section": 99,
                                                   "downloaded": 99999, "bytes": 99999999999, "seconds": 99999.9}),

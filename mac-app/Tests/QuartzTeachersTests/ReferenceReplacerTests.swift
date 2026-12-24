@@ -147,27 +147,29 @@ final class ReferenceReplacerTests: XCTestCase {
 
     func testTheSentencesAreTheContracts() throws {
         let wording: [String: Any] = try XCTUnwrap(try ReferenceReplacerTests.replacingRules()["wording"] as? [String: Any])
-        XCTAssertEqual(ReferenceReplaceWording.replaceButton, wording["replaceButton"] as? String)
         XCTAssertEqual(
             ReferenceReplaceWording.title(course: "{course}", group: "{group}"), wording["title"] as? String
         )
         // #834: one sentence, then the facts as rows; the one-paragraph
         // body and bodyWithoutADate are retired.
         XCTAssertEqual(ReferenceReplaceWording.message, wording["message"] as? String)
-        XCTAssertEqual(ReferenceReplaceWording.beingReplacedLabel, wording["beingReplacedLabel"] as? String)
+        XCTAssertEqual(ReferenceReplaceWording.alreadyThereLabel, wording["alreadyThereLabel"] as? String)
         XCTAssertEqual(
-            ReferenceReplaceWording.beingReplacedValue(sections: "{sections}", pages: "{pages}"),
-            wording["beingReplacedValue"] as? String
+            ReferenceReplaceWording.alreadyThereValue(sections: "{sections}", pages: "{pages}"),
+            wording["alreadyThereValue"] as? String
         )
         XCTAssertEqual(ReferenceReplaceWording.keptOnLabel, wording["keptOnLabel"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.backedUpLabel, wording["backedUpLabel"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.backedUpValue(folder: "{folder}"), wording["backedUpValue"] as? String)
-        XCTAssertEqual(ReferenceReplaceWording.toUndoLabel, wording["toUndoLabel"] as? String)
-        XCTAssertEqual(ReferenceReplaceWording.toUndoValue, wording["toUndoValue"] as? String)
+        XCTAssertEqual(ReferenceReplaceWording.keepBothAddsLabel, wording["keepBothAddsLabel"] as? String)
+        for retired in ["replaceButton", "cancelButton", "beingReplacedLabel", "toUndoLabel", "toUndoValue"] {
+            XCTAssertNil(wording[retired], "\(retired) was retired by #1002")
+        }
         XCTAssertNil(wording["body"], "retired by #834")
         XCTAssertNil(wording["bodyWithoutADate"], "retired by #834")
         XCTAssertEqual(ReferenceReplaceWording.confirmButton, wording["confirmButton"] as? String)
-        XCTAssertEqual(ReferenceReplaceWording.cancelButton, wording["cancelButton"] as? String)
+        XCTAssertEqual(ReferenceReplaceWording.keepBothButton, wording["keepBothButton"] as? String)
+        XCTAssertEqual(ReferenceReplaceWording.stopButton, wording["stopButton"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.replaceWhileBusy(course: "{course}"), wording["replaceWhileBusy"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.openInObsidian(course: "{course}"), wording["openInObsidian"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.notOnTheShelf(course: "{course}"), wording["notOnTheShelf"] as? String)
@@ -196,48 +198,46 @@ final class ReferenceReplacerTests: XCTestCase {
         XCTAssertEqual(ReferenceReplaceWording.pages(40), "40 pages")
     }
 
-    /// The warning says what the course holds, what the backup is called in
-    /// Backups, and what restoring it does (plan review M9).
-    func testTheWarningNamesTheCourseTheBackupAndTheWayBack() async throws {
+    /// The question says what the course already there holds, when it was
+    /// kept, what its backup would be called, and what Keep Both adds, in the
+    /// contract's order, with three buttons in the order drawn (#1002).
+    func testTheQuestionNamesTheCourseItsBackupAndWhatKeepBothAdds() async throws {
         try prepareWorkingFolder()
-        let offer: ReferenceReplacer.Offer = await ReferenceReplacer.offer(
-            toReplace: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL, world: ReferenceReplacerTests.quietWorld()
+        let asked: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
+            about: ReferenceCourseRule.TakenName(folderName: "ICS3U-2025", keepBothAdds: "ICS3U 2"),
+            coursesDirectoryURL: coursesDirectoryURL
         )
-        guard case .warn(let warning) = offer else {
-            return XCTFail("Replace It… was refused: \(offer)")
-        }
-        XCTAssertEqual(warning.title, ReferenceReplaceWording.title(course: "ICS3U", group: "2025–26"))
-        // #834: the message, then the rows in the contract's order.
-        XCTAssertEqual(warning.question.title, warning.title)
-        XCTAssertEqual(warning.question.message, ReferenceReplaceWording.message)
+        let taken: ReferenceReplacer.NameIsTaken = try XCTUnwrap(asked, "Nothing was asked")
+        XCTAssertEqual(
+            taken.question.title,
+            "A course named “ICS3U” already exists in Reference Courses for 2025–26. "
+            + "Do you want to replace it with the one you’re bringing in?"
+        )
+        XCTAssertEqual(taken.question.message, "Plantoir backs up the one that’s there before replacing it.")
         var labels: [String] = []
-        for row in warning.question.rows {
+        for row in taken.question.rows {
             labels.append(row.label)
         }
-        XCTAssertEqual(labels, [
-            ReferenceReplaceWording.beingReplacedLabel, ReferenceReplaceWording.keptOnLabel,
-            ReferenceReplaceWording.backedUpLabel, ReferenceReplaceWording.toUndoLabel,
-        ])
-        XCTAssertEqual(
-            warning.question.rows[0].value,
-            ReferenceReplaceWording.beingReplacedValue(
-                sections: ReferenceReplaceWording.sections(1), pages: ReferenceReplaceWording.pages(2)
-            )
-        )
-        XCTAssertEqual(warning.question.rows[2].value, ReferenceReplaceWording.backedUpValue(folder: "ICS3U-2025"))
-        XCTAssertEqual(warning.question.rows[3].value, ReferenceReplaceWording.toUndoValue)
-        XCTAssertEqual(warning.question.action, ReferenceReplaceWording.confirmButton)
+        XCTAssertEqual(labels, ["Already there", "Kept on", "Backed up as", "Keep Both adds"])
+        XCTAssertEqual(taken.question.rows[0].value, "1 section, 2 pages")
+        XCTAssertEqual(taken.question.rows[2].value, "ICS3U-2025, in Backups in the sidebar")
+        XCTAssertEqual(taken.question.rows[3].value, "ICS3U 2")
+        XCTAssertEqual(taken.question.otherAction, "Keep Both")
+        XCTAssertTrue(taken.question.otherActionLeads)
+        XCTAssertEqual(taken.question.cancel, "Stop")
+        XCTAssertEqual(taken.question.action, "Replace")
 
-        let live: ReferenceReplacer.Offer = await ReferenceReplacer.offer(
-            toReplace: "ICS3U", coursesDirectoryURL: coursesDirectoryURL, world: ReferenceReplacerTests.quietWorld()
+        let live: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
+            about: ReferenceCourseRule.TakenName(folderName: "ICS3U", keepBothAdds: "ICS3U 2"),
+            coursesDirectoryURL: coursesDirectoryURL
         )
-        XCTAssertEqual(live, .refused(ReferenceReplaceWording.notOnTheShelf(course: "ICS3U")))
+        XCTAssertNil(live, "a course being taught is not in the way")
     }
 
     /// With no day to say, the "Kept on" row is absent, never blank (#834).
     func testWithNoDateTheKeptOnRowIsAbsent() {
         let rows: [FactsQuestionRow] = ReferenceReplaceWording.rows(
-            sections: "1 section", pages: "2 pages", date: nil, folder: "ICS3U-2025"
+            sections: "1 section", pages: "2 pages", date: nil, folder: "ICS3U-2025", keepBothAdds: "ICS3U 2"
         )
         var labels: [String] = []
         for row in rows {
@@ -245,7 +245,8 @@ final class ReferenceReplacerTests: XCTestCase {
             XCTAssertFalse(row.value.isEmpty, row.label)
         }
         XCTAssertEqual(labels, [
-            ReferenceReplaceWording.beingReplacedLabel, ReferenceReplaceWording.backedUpLabel, ReferenceReplaceWording.toUndoLabel,
+            ReferenceReplaceWording.alreadyThereLabel, ReferenceReplaceWording.backedUpLabel,
+            ReferenceReplaceWording.keepBothAddsLabel,
         ])
     }
 
@@ -773,12 +774,12 @@ final class ReferenceReplacerTests: XCTestCase {
         ]
         XCTAssertThrowsError(try ReferenceCreation.prepare(
             configuration: ["course_code": "ICS3U"], schoolYear: 2025, coursesDirectoryURL: coursesDirectoryURL,
-            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, replacing: "ICS3U-2024"
+            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, answer: .replace(folderName: "ICS3U-2024")
         ))
         let prepared: ReferenceCreation.Prepared = try ReferenceCreation.prepare(
             configuration: ["course_code": "ICS3U", "section_numbers": [1, 2]], schoolYear: 2025,
             coursesDirectoryURL: coursesDirectoryURL,
-            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, replacing: "ICS3U-2025"
+            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, answer: .replace(folderName: "ICS3U-2025")
         )
         XCTAssertEqual(prepared.folderName, "ICS3U-2025")
         XCTAssertEqual(prepared.stagingURL.lastPathComponent, ReferenceStaging.stagingName(for: "ICS3U-2025"))
@@ -801,7 +802,7 @@ final class ReferenceReplacerTests: XCTestCase {
 
     /// The replacement keeps the replaced course's group (#572, third
     /// piece): it takes the old folder name, and the group is the folder's.
-    /// The warning names the group the teacher made, and a course chosen
+    /// The question names the group the teacher made, and a course chosen
     /// for that group in the wizard replaces the one in it.
     func testTheReplacementKeepsTheReplacedCoursesGroup() async throws {
         try prepareWorkingFolder()
@@ -813,13 +814,14 @@ final class ReferenceReplacerTests: XCTestCase {
             + "\"placements\": {\"ICS3U-2025\": \"g-00000001\"}}"
         ).utf8).write(to: ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL))
 
-        let offer: ReferenceReplacer.Offer = await ReferenceReplacer.offer(
-            toReplace: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL, world: ReferenceReplacerTests.quietWorld()
+        let asked: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
+            about: ReferenceCourseRule.TakenName(folderName: "ICS3U-2025", keepBothAdds: "ICS3U 2"),
+            coursesDirectoryURL: coursesDirectoryURL
         )
-        guard case .warn(let warning) = offer else {
-            return XCTFail("Replace It… was refused: \(offer)")
-        }
-        XCTAssertEqual(warning.title, ReferenceReplaceWording.title(course: "ICS3U", group: "From colleagues"))
+        let taken: ReferenceReplacer.NameIsTaken = try XCTUnwrap(asked, "Nothing was asked")
+        XCTAssertEqual(
+            taken.question.title, ReferenceReplaceWording.title(course: "ICS3U", group: "From colleagues")
+        )
 
         let shelved: [ReferenceCourseRule.Shelved] = [ReferenceCourseRule.Shelved(
             displayCode: "ICS3U", schoolYear: 2025, folderName: "ICS3U-2025", madeGroupID: "g-00000001"
@@ -830,7 +832,7 @@ final class ReferenceReplacerTests: XCTestCase {
         let prepared: ReferenceCreation.Prepared = try ReferenceCreation.prepare(
             configuration: ["course_code": "ICS3U", "section_numbers": [1]], schoolYear: 2026,
             coursesDirectoryURL: coursesDirectoryURL,
-            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, replacing: "ICS3U-2025",
+            existingFolderNames: ["ICS3U", "ICS3U-2025"], shelved: shelved, answer: .replace(folderName: "ICS3U-2025"),
             madeGroupID: "g-00000001"
         )
         XCTAssertEqual(prepared.folderName, "ICS3U-2025")
@@ -846,6 +848,28 @@ final class ReferenceReplacerTests: XCTestCase {
         ).arrangement
         XCTAssertEqual(arrangement.placements["ICS3U-2025"], "g-00000001", "The replacement left the group.")
         XCTAssertTrue(trail.contains("(ICS3U, From colleagues)"), trail)
+        XCTAssertTrue(
+            trail.contains("from the ready-made pages written for it, in the group \"From colleagues\""),
+            "the made line leaves out the group: \(trail)"
+        )
+    }
+
+    /// Replace answered, and nothing of that name in the way any more: the
+    /// wizard's act makes nothing rather than an ordinary course
+    /// (`replacing.twoAtOnce`).
+    func testTheWizardsActMakesNothingWhenTheCourseInTheWayHasGone() throws {
+        try prepareWorkingFolder()
+        let before: [String] = try FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path).sorted()
+        XCTAssertThrowsError(try ReferenceCreation.prepare(
+            configuration: ["course_code": "ICS3U", "section_numbers": [1]], schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL, existingFolderNames: ["ICS3U"], shelved: [],
+            answer: .replace(folderName: "ICS3U-2025")
+        )) { error in
+            XCTAssertEqual(
+                error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2025")
+            )
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path).sorted(), before)
     }
 
     /// An import of one course replaces only the course it was told to; the
@@ -865,9 +889,9 @@ final class ReferenceReplacerTests: XCTestCase {
             ReferenceCourseRule.Shelved(displayCode: "ICS3U", schoolYear: 2025, folderName: "ICS3U-2025"),
         ]
 
-        for asked in [nil, "ICS3U-2024"] as [String?] {
+        for asked in [nil, .replace(folderName: "ICS3U-2024")] as [ReferenceReplacer.Answer?] {
             let results: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
-                [ReferenceImporter.Request(course: row, schoolYear: 2025, replacing: asked)],
+                [ReferenceImporter.Request(course: row, schoolYear: 2025, answer: asked)],
                 into: coursesDirectoryURL, existingFolderNames: ["ICS3U", "ICS3U-2025"], alreadyShelved: shelved,
                 from: source.rootURL, replaceWorld: ReferenceReplacerTests.quietWorld(), progress: { _ in }
             )
@@ -877,8 +901,18 @@ final class ReferenceReplacerTests: XCTestCase {
             XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
         }
 
+        // Nothing in the way any more: Replace still makes nothing.
+        let gone: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
+            [ReferenceImporter.Request(course: row, schoolYear: 2025, answer: .replace(folderName: "ICS3U-2024"))],
+            into: coursesDirectoryURL, existingFolderNames: ["ICS3U"], alreadyShelved: [],
+            from: source.rootURL, replaceWorld: ReferenceReplacerTests.quietWorld(), progress: { _ in }
+        )
+        XCTAssertEqual(gone, [.notImported(
+            course: "ICS3U", reason: ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2024")
+        )])
+
         let results: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
-            [ReferenceImporter.Request(course: row, schoolYear: 2025, replacing: "ICS3U-2025")],
+            [ReferenceImporter.Request(course: row, schoolYear: 2025, answer: .replace(folderName: "ICS3U-2025"))],
             into: coursesDirectoryURL, existingFolderNames: ["ICS3U", "ICS3U-2025"], alreadyShelved: shelved,
             from: source.rootURL, replaceWorld: ReferenceReplacerTests.quietWorld(), progress: { _ in }
         )
