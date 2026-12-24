@@ -1640,6 +1640,15 @@
    },
    "windows": null
   },
+  "customAddressNotValidButton": {
+   "label": "Open Course Settings",
+   "mac": {
+    "say": "shared-rules#deployTokens.customAddressNotValid.button"
+   },
+   "windows": {
+    "say": "shared-rules#deployTokens.customAddressNotValid.button"
+   }
+  },
   "deployTokensCheckAndSave": {
    "label": "Save",
    "mac": {

@@ -207,8 +207,8 @@ public sealed class ReferenceGroupRowTests
     public void ThePressesAskAgainAboutAnotherProgramsDeploy()
     {
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("|| CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)", Between(sidebar, "Task OpenAddSectionDialog(", "is busy right now"));
-        Assert.Contains("|| CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)", Between(sidebar, "Task OpenRenameCourseDialog(", "Course is busy"));
+        Assert.Contains("|| CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)", Between(sidebar, "Task OpenAddSectionDialog(", "Adding a section rewrites"));
+        Assert.Contains("|| CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)", Between(sidebar, "Task OpenRenameCourseDialog(", "is previewing or deploying right now"));
     }
 
     /// <summary>Remove Group leaves nothing selected, unless another row was chosen meanwhile.</summary>

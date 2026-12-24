@@ -61,3 +61,8 @@ These stop only {{control:replaceReferenceCourseQuestionReplaceButton}}. You can
 - **The reference course is open in Obsidian.** Close the course in Obsidian, then try again.
 - **A file in the reference course is open in another program.** Plantoir names the file when it can. Close the file, then try again.
 - **The reference course has been moved or changed.** Nothing is replaced. Choose again.
+- **For any other reason, the course could not be replaced.** Nothing in it is changed.
+
+{{windows}}
+- **The reference course's folder is open in another window or program.** This can be a File Explorer window that shows a folder of the course. Close that window or program, then try again.
+{{/windows}}

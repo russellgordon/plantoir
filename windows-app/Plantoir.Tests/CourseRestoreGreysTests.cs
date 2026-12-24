@@ -101,6 +101,15 @@ public sealed class CourseRestoreGreysTests : IDisposable
         (Row.Section, Item.CopyAPage),
         (Row.Section, Item.GetReadyForTheStartOfTheYear),
         (Row.Section, Item.PublishPagesLinksLeadTo),
+        // The assistant's eight functions wait for a folder's rename and every other long change (ruling 209.18).
+        (Row.Section, Item.PublishPages),
+        (Row.Section, Item.HidePages),
+        (Row.Section, Item.PublishClassForADate),
+        (Row.Section, Item.AddClass),
+        (Row.Section, Item.MakeRoomForClasses),
+        (Row.Section, Item.ReDateClasses),
+        (Row.Section, Item.ClassDates),
+        (Row.Section, Item.RollOverToANewYear),
         (Row.Backup, Item.RestoreFromBackup),
         (Row.Archived, Item.RestoreFromArchive),
     };

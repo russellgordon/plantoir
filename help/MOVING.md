@@ -206,19 +206,12 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `cloudflare` | Check where the course deploys | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
 | `cloudflare` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5, with ruling 209.2 | 7 |
 | `cloudflare` | opening | Cloudflare needs two things from | batch/win-3d-5 | 7 |
-| `deploy` | Banners above the section's website | Something a deploy needs is | ruling 209.2, now on batch/win-3d-5 | 7 |
-| `deploy` | Banners above the section's website | The section's custom domain is | batch/win-3d-5, contract deployTokens.customAddressNotValid; the button's label is not ruled, so the page does not name it | 7 |
-| `deploy` | Before the first deploy to Cloudflare Pages or Netlify | A deploy to Cloudflare Pages | batch/win-3d-5 | 7 |
-| `deploy` | If it does not work | Deploy is greyed, and a | batch/win-3d-5; the Cannot Deploy Yet alert stays for a folder or settings that cannot be read | 7 |
 | `deploy-failed` | A token that was refused | A service refuses a token | batch/win-3d-5 | 7 |
 | `deploy-failed` | Deploy is greyed | Look first for a banner | batch/win-3d-5, with ruling 209.2 | 7 |
 | `deploy-failed` | Read the sentence in the section's window | The service refused your saved | batch/win-3d-5, contract deployTokens.partWay | 7 |
 | `deploy-tokens` | Read the status line | Plantoir remembers that a token | ruling 209.3, now on batch/win-3d-5 | 7 |
 | `deploy-tokens` | Remove a token | Press Remove Token in that | batch/win-3d-5: the question's new words and its row about deploys set for later | 7 |
 | `deploy-tokens` | opening, and every part of the page | A token is what lets | batch/win-3d-5: Token row, Add Token…, Save, no token asked at a deploy | 7 |
-| `destinations` | If it does not work | A banner above a section's | batch/win-3d-5, contract deployTokens.customAddressNotValid | 7 |
-| `destinations` | If it does not work | The Account row says Not | batch/win-3d-5 | 7 |
-| `destinations` | The Account row | Plantoir uses one Cloudflare account | ruling 154, batch/win-3d-5 | 7 |
 | `netlify` | Add your Netlify token | A token lets Plantoir deploy | batch/win-3d-5 | 7 |
 | `netlify` | Choose Netlify for the course | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
 | `netlify` | Deploy for the first time | The questions always come in | batch/win-3d-5: no token question at a deploy | 7 |

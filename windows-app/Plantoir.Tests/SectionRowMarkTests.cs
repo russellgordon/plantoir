@@ -140,7 +140,9 @@ public sealed class SectionRowMarkTests : IDisposable
         foreach (JsonNode? sequence in sequences)
         {
             File.Delete(VisitsFile);
-            File.Delete(SectionPublishState.StampPath(CourseDirectory, 1));
+            // The first sequence has had no deploy, so the stamp's own folder is not there yet.
+            string stamp = SectionPublishState.StampPath(CourseDirectory, 1);
+            if (File.Exists(stamp)) File.Delete(stamp);
             var visits = new SectionVisits(VisitsFile, before);
             int step = 0;
             foreach (JsonNode? one in sequence!["steps"]!.AsArray())

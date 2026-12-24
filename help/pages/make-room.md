@@ -33,8 +33,8 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 {{picture:make-room-1}}
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
-5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
-6. Read the plan. Click a column's heading to sort by it. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
+5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page that changes. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
+6. Read the plan. Click a column's heading to sort by it. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. It can have the same name as the page it goes in front of, because that page is listed under its old name. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
 
 {{picture:make-room-2}}
 alt: The plan for making room, as a table of pages with their dates and what changes, and the Make Room button.
@@ -68,6 +68,6 @@ The copy of the course that Plantoir saves before it makes room is also in its l
 - **The class dates sheet opens first.** The section has no dates on file. The sheet says:
   {{say:assist-wording#wording.datesToMakeRoom}}
   Give the dates, and Make Room for Classes carries on. See [Give Plantoir your class dates](page:class-dates).
-- **{{menu:makeRoomForClasses}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.
+- **{{menu:makeRoomForClasses}} is greyed.** The course is kept for reference. Or a section of the course is being deployed, the course is being backed up, renamed or restored, or another command from the Section or Classes menu is still running. Let that finish.
 - **You wanted to move dates, not add a class.** Use {{menu:reDateClasses}}. See [Move classes when the schedule changes](page:redate).
 - **You wanted a class at the end.** Use {{menu:addClass}}. See [Add a class](page:add-next-class).
