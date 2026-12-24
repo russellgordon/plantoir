@@ -9408,13 +9408,21 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   preview shows ("Open in Obsidian opens the page the preview shows (#518)").
 - **Delete removes the selected sidebar row.** The key runs the menu item
   `contracts/shared-rules.json` → `sidebarDeleteKey` names (Remove Course,
-  Remove Section, Delete Backup, Delete Archive) through `performMenuItem`, so
+  Remove Section, Remove Group, Delete Backup, Delete Archive) through `performMenuItem`, so
   its enablement is the menu's and it does what the menu does: since #1002 a
   course or a section goes to Archived with no question ("Removing and
   restoring ask nothing (#1002 a)"); where the item is greyed (a section of a course kept for reference,
   anything under a sheet) it beeps. REJECTED: ⌘⌫ or ⌫ as
   the menu items' key equivalent — matched before the field editor, it would
   take delete-a-word away from every text field in the window.
+- **The sidebar's keys and its − button act only on a row that is in the list**
+  (ruling 213.10, #1164): one the Filter box shows, under headings that are all
+  open (`WorkspaceModel.selectedRowIsInTheList`). A selected course outside it
+  stays open and the menus still act on it, but − is grey and Delete does
+  nothing, with Edit ▸ Delete dimmed. The − button removes a selected group as
+  the menu does (213.9), and Return on one opens Rename Group… (213.8,
+  `SubjectMenuRules.returnKeyItem`). The contract is `sidebarDeleteKey`
+  (`minusButton`, `renameKey`, `rowInTheList`).
 - **Every removal is the last item of its context menu, behind a divider.**
   Course and section rows gained Remove Course / Remove Section (a reference
   course's row keeps Remove Course, which the contract allows; a reference

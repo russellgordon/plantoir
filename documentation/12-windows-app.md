@@ -10784,8 +10784,8 @@ Filter box shows, under headings that are all open (`RowInTheList`, over
 its page open, and the menus still act on it. − is asked again after each letter
 in the filter and each fold.
 
-**The − button on a reference section, before #491.** **It used to remove the WHOLE
-COURSE there**: `ConfirmRemove` turned a reference section's removal into the
+**On a reference section it used to remove the WHOLE COURSE** (before #491):
+`ConfirmRemove` turned a reference section's removal into the
 course's, silently. That coercion is now an early `return` — a guard for any
 caller that skips the rule — and the "removing the only section removes the
 course" branch stays, as on the mac. `ConfirmRemoveCourse` /

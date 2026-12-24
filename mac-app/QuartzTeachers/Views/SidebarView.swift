@@ -293,8 +293,9 @@ struct SidebarView: View {
             .accessibilityIdentifier(SidebarView.listIdentifier)
             // Delete asks to remove the selected row, through the menu
             // item's own rule and closure (#457, the HIG sweep).
-            .onDeleteCommand(perform: deleteKeyPressed)
-            // Return renames the selected course, as it does in Finder.
+            .onDeleteCommand(perform: deleteCommand)
+            // Return renames the selected course, as it does in Finder, and
+            // opens Rename Group… on a selected group (ruling 213.8).
             // `.onKeyPress(.return)` was tried here first and is never
             // called — see `SidebarReturnKey` for what actually happens to
             // the key and why the menu item has no shortcut.
@@ -799,7 +800,8 @@ struct SidebarView: View {
                 // Through the menu item's own rule and closure (#457, the
                 // HIG sweep's review): the − button, the Delete key and
                 // Course ▸ / Section ▸ Remove… are one command.
-                if let item = SubjectMenuRules.minusButtonItem(for: menuCommands.situation.row) {
+                if workspace.selectedRowIsInTheList,
+                   let item = SubjectMenuRules.minusButtonItem(for: menuCommands.situation.row) {
                     performMenuItem(item)
                 }
             } label: {
@@ -810,12 +812,15 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            // Enabled exactly when the Remove item it runs is: not on an
+            // Never enabled when the Remove item it runs is not: not on an
             // archived item (already put away), a backup, a section of a
             // course kept for reference (`interface.whatIsWithheld`), under a
-            // sheet, or while the course is being copied (#351).
-            .disabled(!SubjectMenuRules.minusButtonIsEnabled(menuCommands.situation))
-            .help("Remove the selected course or section")
+            // sheet, or while the course is being copied (#351). Nor while the
+            // filter or a folded heading keeps the row out of the list (#1164).
+            .disabled(!SubjectMenuRules.minusButtonIsEnabled(
+                menuCommands.situation, rowIsInTheList: workspace.selectedRowIsInTheList
+            ))
+            .help("Remove the selected course, section, or group")
             .accessibilityIdentifier("removeSelectedButton")
             .padding(.trailing, 5)
 
@@ -831,6 +836,15 @@ struct SidebarView: View {
     }
 
     // MARK: - Computed properties
+
+    /// What Delete does, or nil, which dims Edit ▸ Delete too, while the
+    /// selected row is not in the list (ruling 213.10, #1164).
+    var deleteCommand: (() -> Void)? {
+        if !workspace.selectedRowIsInTheList {
+            return nil
+        }
+        return deleteKeyPressed
+    }
 
     /// True when the filter has hidden everything — as against there being
     /// nothing to show in the first place, which the window's own empty
@@ -1509,16 +1523,7 @@ struct SidebarView: View {
     /// no-year group as `0`, as before groups), made groups by id.
     func referenceGroupFoldBinding(for place: ReferenceShelf.Place) -> Binding<Bool> {
         return Binding(
-            get: {
-                switch place {
-                case .year(let year):
-                    return workspace.expandedReferenceYears.contains(year)
-                case .noYear:
-                    return workspace.expandedReferenceYears.contains(ReferenceShelfGroup.otherIdentifier)
-                case .made(let id):
-                    return workspace.expandedReferenceGroups.contains(id)
-                }
-            },
+            get: { return workspace.referenceGroupIsOpen(place) },
             set: { isOpen in
                 switch place {
                 case .year(let year):
@@ -2313,10 +2318,12 @@ struct SidebarView: View {
         }
     }
 
-    /// Return, pressed on a course in the sidebar. True when it has been
-    /// dealt with and the key should go no further.
+    /// Return, pressed on a course or a group in the sidebar. True when it has
+    /// been dealt with and the key should go no further.
     ///
-    /// Only a COURSE row answers. A section's row is a different thing to
+    /// A group opens Rename Group…, through that item's own rule (ruling
+    /// 213.8). Only a row in the list answers: a course is renamed in its row.
+    /// A section's row is a different thing to
     /// have selected, and renaming the course it belongs to because Return
     /// was pressed on Section 2 is not what anybody meant — Course ▸ Rename
     /// is there for that, in the menu named for what it acts on (#457).
@@ -2324,8 +2331,15 @@ struct SidebarView: View {
         if workspace.renamingCourseCode != nil {
             return false
         }
-        guard case .course = workspace.selection else {
+        if !workspace.selectedRowIsInTheList {
             return false
+        }
+        guard let item = SubjectMenuRules.returnKeyItem(for: menuCommands.situation) else {
+            return false
+        }
+        if item == .renameGroup {
+            performMenuItem(item)
+            return true
         }
         if workspace.courseThatCanBeRenamed == nil {
             return false
@@ -2344,8 +2358,12 @@ struct SidebarView: View {
     /// bar would — Remove Course, Remove Section, Remove Group, Delete Backup
     /// or Delete Archive — through `performMenuItem`, which asks the same rule the
     /// menu greys by (so nothing on a reference section, nothing under a
-    /// sheet: a beep, as for any greyed item).
+    /// sheet: a beep, as for any greyed item). Only on a row that is in the
+    /// list (`deleteCommand`), asked again here.
     func deleteKeyPressed() {
+        if !workspace.selectedRowIsInTheList {
+            return
+        }
         guard let item = SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row) else {
             return
         }
