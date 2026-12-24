@@ -233,7 +233,6 @@ public sealed class LeaseWatcherTests : IDisposable
     [Fact]
     public async Task ALookThatFailsDoesNotEndTheLooking()
     {
-        using IDisposable watch = await Watching();
         using var failing = new SemaphoreSlim(0);
         int looks = 0;
         LeaseFiles.OfATest.Value = new LeaseFiles.Seams { ALookBegins = () =>
@@ -242,11 +241,13 @@ public sealed class LeaseWatcherTests : IDisposable
             failing.Release();
             throw new InvalidOperationException("a fault for the test");
         } };
-        LeaseWatcher.LookAgain();
+        // The first look of all, so it is sure to carry the fault.
+        using IDisposable watch = LeaseWatcher.Watch(_folder);
         LeaseFiles.OfATest.Value = null;
         Assert.True(await failing.WaitAsync(TimeSpan.FromSeconds(30)), "the look was never begun");
 
-        await ToldAfter(TakeTheLease, deploying: true, "the folder was not looked at again after a look failed");
+        TakeTheLease();
+        await ToldAfter(LeaseWatcher.LookAgain, deploying: true, "the folder was not looked at again after a look failed");
     }
 
     /// <summary>
