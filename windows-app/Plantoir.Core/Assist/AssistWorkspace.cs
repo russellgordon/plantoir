@@ -3480,8 +3480,8 @@ public sealed partial class AssistWorkspace
     /// What a rollover says when its one step did not go in (#949 S7b3b; the
     /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
     /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
-    /// back; when it could not wholly be, "Nothing else was changed:" and what
-    /// stopped it. When everything is back and what stopped it was the old
+    /// back; when it could not wholly be, that the section was not rolled over
+    /// and what stopped it (ruling 217.6). When everything is back and what stopped it was the old
     /// website's record of published pages, that sentence whole, with no
     /// file's name (#958). <paramref name="pages"/> are those it would have
     /// given a new date, none where no date changes.
@@ -3491,7 +3491,7 @@ public sealed partial class AssistWorkspace
     {
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
-            return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
+            return new AssistRefusal(RolloverStillMovedWording.DidNotHappen(courseCode, section, moved.Message));
         RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
@@ -3519,7 +3519,7 @@ public sealed partial class AssistWorkspace
     internal sealed class OlderRecordNotBroughtInException()
         : IOException(AssistWording.RollOverStoppedAtTheOldWebsite + " " + AssistWording.RollOverMayBeUsingIt);
 
-    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what stopped it, said after "Nothing else was changed:".</summary>
+    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what stopped it, said last (<see cref="RolloverStillMovedWording.DidNotHappen"/>).</summary>
     internal sealed class RolloverStoppedAfterARecordMovedException(string said, Exception underlying) : IOException(said, underlying);
 
     /// <summary>

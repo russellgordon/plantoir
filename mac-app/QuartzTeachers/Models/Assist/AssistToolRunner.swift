@@ -5472,7 +5472,8 @@ final class AssistToolRunner {
             schedule = try await makeTheRolloverStep(step, planned)
         } catch {
             return refusedWhenTheRolloverStopped(
-                error, what: "the section's record and website", sectionNumber: located.sectionNumber, pages: []
+                error, what: "the section's record and website", course: located.course,
+                sectionNumber: located.sectionNumber, pages: []
             )
         }
         let settled: (said: String, files: [AssistSavedFile]) = finishTheWebsite(
@@ -5556,7 +5557,8 @@ final class AssistToolRunner {
                     schedule = try await makeTheRolloverStep(step, planned)
                 } catch {
                     return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
-                        error, what: "the section's record and website", sectionNumber: asked.located.sectionNumber
+                        error, what: "the section's record and website", course: asked.located.course,
+                        sectionNumber: asked.located.sectionNumber
                     ))
                 }
                 if isARollover(arguments) {
@@ -5678,12 +5680,13 @@ final class AssistToolRunner {
                 }
                 if !rolling {
                     return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
-                        error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                        error, what: "the section's class dates", course: asked.located.course,
+                        sectionNumber: asked.located.sectionNumber
                     ))
                 }
                 return refusedWhenTheRolloverStopped(
-                    error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber,
-                    pages: asked.plan.moves
+                    error, what: "the section's class dates", course: asked.located.course,
+                    sectionNumber: asked.located.sectionNumber, pages: asked.plan.moves
                 )
             }
             if rolling {
@@ -5962,9 +5965,10 @@ final class AssistToolRunner {
 
     /// A rollover's step refused after the legacy marker was brought in
     /// from the built output, and the bring-in could not wholly be put back.
-    /// What stopped it is said after "Nothing else was changed:"; where each
-    /// record is now is Plantoir's own business, so it goes to the activity
-    /// record alone (`lineForTheActivityRecord`, ruling 211.26I).
+    /// The reply says the section was not rolled over and what stopped it
+    /// (`didNotHappen`); where each record is now is Plantoir's own business,
+    /// so it goes to the activity record alone (`lineForTheActivityRecord`,
+    /// ruling 211.26I).
     struct RolloverStoppedAfterARecordMoved: Error, LocalizedError {
 
         // MARK: - Stored properties
@@ -6035,9 +6039,9 @@ final class AssistToolRunner {
             return "The website record “\(current)”, which no deploy could read, is now at “\(aside)”, where no deploy reads it either."
         }
 
-        /// `undo.wording.rolloverNothingElseWasChanged`.
-        static func nothingElseWasChanged(_ said: String) -> String {
-            return "Nothing else was changed: \(said)"
+        /// `undo.wording.rolloverDidNotHappen` (ruling 217.6).
+        static func didNotHappen(course: String, section: String, said: String) -> String {
+            return "\(course) Section \(section) was not rolled over, and your pages are as they were. \(said)"
         }
 
         // MARK: - Initializer
@@ -6067,9 +6071,11 @@ final class AssistToolRunner {
     /// (`saidWhenTheStepStopped`), except when a record brought in from the
     /// built output could not be put back: "Nothing was changed" would not be
     /// true of it.
-    private func saidWhenTheRolloverStopped(_ error: Error, what: String, sectionNumber: Int) -> String {
+    private func saidWhenTheRolloverStopped(_ error: Error, what: String, course: Course, sectionNumber: Int) -> String {
         if error is RolloverStoppedAfterARecordMoved {
-            return RolloverStoppedAfterARecordMoved.nothingElseWasChanged(error.localizedDescription)
+            return RolloverStoppedAfterARecordMoved.didNotHappen(
+                course: course.displayCode, section: "\(sectionNumber)", said: error.localizedDescription
+            )
         }
         if PublishedPagesRecord.couldNotBeUpdated(error, section: sectionNumber) {
             return AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord
@@ -6082,9 +6088,11 @@ final class AssistToolRunner {
     /// (`RollOverLastStep.Stop`). `pages` are those it would have given a new
     /// date, none where no date changes.
     private func refusedWhenTheRolloverStopped(
-        _ error: Error, what: String, sectionNumber: Int, pages: [ReDatedPage]
+        _ error: Error, what: String, course: Course, sectionNumber: Int, pages: [ReDatedPage]
     ) -> AssistToolOutcome {
-        let said: String = saidWhenTheRolloverStopped(error, what: what, sectionNumber: sectionNumber)
+        let said: String = saidWhenTheRolloverStopped(
+            error, what: what, course: course, sectionNumber: sectionNumber
+        )
         return AssistToolOutcome(
             summary: said, detail: said, shouldContinue: false,
             rollOverStoppedAt: RollOverLastStep.whatStopped(error, section: sectionNumber, pages: pages)

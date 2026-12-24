@@ -77,7 +77,7 @@ nonisolated extension AssistWording {
     // MARK: - Make Room for Classes… (#1151)
 
     /// The cells under "What changes", and the line under the table.
-    static let menuMakeRoomNewPage: String = "new, and unpublished until you write it"
+    static let menuMakeRoomNewPage: String = "new, and hidden until you publish it"
 
     static func menuMakeRoomBecomes(_ page: String) -> String {
         return "becomes \(page)"

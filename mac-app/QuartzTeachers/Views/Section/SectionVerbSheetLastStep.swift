@@ -208,8 +208,8 @@ extension ReDateTable.LastColumn {
 
     // MARK: - Computed properties
 
-    /// What changes is never narrower than "new, and unpublished until you
-    /// write it", which every Make Room plan has (231 points; #1151).
+    /// What changes is never narrower than "new, and hidden until you
+    /// publish it", which every Make Room plan has (#1151).
     var widths: Widths {
         switch self {
         case .why:
