@@ -76,7 +76,7 @@ public class PlanTableUiTests
     private static string[] MenuCopies(DrivenApp app)
     {
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1.zip") : Array.Empty<string>();
+        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1_shared-media.zip") : Array.Empty<string>();
     }
 
     private static AutomationElement WaitFor(DrivenApp app, string automationId, string what) =>

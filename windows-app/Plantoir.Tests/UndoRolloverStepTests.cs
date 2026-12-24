@@ -477,7 +477,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(KeptNetlify), "last year's kept record is never deleted");
         Assert.Equal(recordBefore, File.ReadAllText(KeptNetlify));
         Assert.Equal(ThisYear, File.ReadAllText(Netlify));
-        Assert.Equal("The new website you deployed is still online, and this section still uses it. Last year's website was not changed.", first);
+        Assert.Equal("The new website you deployed is still online, and this section still uses it. The old website was not changed.", first);
         Assert.Single(history.Entries);
         Assert.NotEqual(day2Before, File.ReadAllText(Day2));
 
@@ -589,7 +589,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, history.Entries.Count);
         UndoHistory.Entry pageRecord = history.Entries[0];
         UndoHistory.Entry website = history.Entries[1];
-        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("set aside the old record of published pages", pageRecord.Description);
         Assert.Equal("started a new website for Section 1", website.Description);
         Assert.Contains(Answered, pageRecord.Files.Keys);
         Assert.DoesNotContain(Netlify, pageRecord.Files.Keys);
@@ -637,7 +637,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(KeptLeftover));
         // The page record's entry is left alone: still set aside, still there.
         Assert.False(File.Exists(Answered));
-        Assert.Equal("set aside the record of pages published last year", Assert.Single(history.Entries).Description);
+        Assert.Equal("set aside the old record of published pages", Assert.Single(history.Entries).Description);
     }
 
     /// <summary>
@@ -662,7 +662,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, history.Entries.Count);
         UndoHistory.Entry pageRecord = history.Entries[0];
         UndoHistory.Entry leftovers = history.Entries[1];
-        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("set aside the old record of published pages", pageRecord.Description);
         Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
         Assert.Equal("set aside old website records no deploy reads for Section 1", leftovers.Description);
         Assert.Equal([Leftover], leftovers.Files.Keys);
@@ -776,7 +776,7 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// <summary>
     /// From the menu the mac keeps ONE entry for the same rollover, the
     /// website's files in it (5488-5510, recordsItsOwnChange false): not split,
-    /// named "rolled the section over to a new year" (5240), and of the
+    /// named "rolled the section over" (5240), and of the
     /// website's files only the halves moved away, never the kept copies'
     /// (<c>onlyTheHalvesMovedAway</c>, 6060). MUST FAIL with the re-date's
     /// name, or a kept copy in the entry.
@@ -790,7 +790,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         RollOver(Workspace(AssistSurface.Menu, history: history), website: "new");
 
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Netlify, only.Files.Keys);
         Assert.Contains(Day2, only.Files.Keys);
         Assert.DoesNotContain(KeptNetlify, only.Files.Keys);
@@ -810,7 +810,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         RollOver(Workspace(AssistSurface.Menu, history: history));
 
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Day2, only.Files.Keys);
         Assert.Contains(Answered, only.Files.Keys);
     }
@@ -837,7 +837,7 @@ public sealed class UndoRolloverStepTests : IDisposable
 
         Assert.Single(Steps());
         UndoHistory.Entry only = Assert.Single(history.Entries);
-        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Equal("rolled the section over", only.Description);
         Assert.Contains(Answered, only.Files.Keys);
         Assert.Contains(Fragment, only.Files.Keys);
         Assert.Contains(Path.Combine(Kept, Path.GetFileName(Fragment)), only.Files.Keys);
@@ -1086,6 +1086,34 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: TaskSchedulerPlaces).Undo().Kind);
         Assert.True(Scheduler.Tasks.ContainsKey(name), "set again while its moment is ahead");
         Assert.True(File.Exists(Netlify));
+    }
+
+    /// <summary>
+    /// Keeping the website sets aside the record of a host no longer used
+    /// (#960) and nothing else of the website's: the record in use stays, and
+    /// so does the deploy set for later, which has a website to go to. MUST
+    /// FAIL with the schedule turned off whenever a record is set aside.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void KeepingTheWebsiteLeavesTheScheduleOnWhenAnOldHostsRecordGoes(bool datesAlreadyRight)
+    {
+        LastYearsRecords(onTwoHosts: true);   // the course deploys to Netlify only
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        if (datesAlreadyRight) new PlantoirTools(Workspace(places: TaskSchedulerPlaces)).ReDateClasses("ICS3U", 1).GetAwaiter().GetResult();
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "same");
+
+        Assert.Contains(AssistWording.RolloverKeptTheSameWebsite, said);
+        Assert.DoesNotContain(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        JsonObject step = Steps()[^1];
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        Assert.Empty(ExternalOps(step));
+        Assert.StartsWith("moveApart courses/ICS3U/.cloudflare_sites/section1.json",
+                          Assert.Single(OpsOf(step), op => op.StartsWith(UndoOp.MoveApart + " ")));
+        Assert.True(Scheduler.Tasks.ContainsKey(name));
+        Assert.True(File.Exists(Netlify) && !File.Exists(Cloudflare) && File.Exists(KeptCloudflare));
     }
 
     /// <summary>The mac's testADeployForLaterWhoseMomentHasGoneByStaysOffAndIsNamed; MUST FAIL with Undo refused for it.</summary>

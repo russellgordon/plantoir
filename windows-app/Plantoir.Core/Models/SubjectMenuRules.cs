@@ -100,7 +100,7 @@ public static class SubjectMenuRules
         MakeRoomForClasses,
         ClassDates,
         /// <summary>
-        /// Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B):
+        /// Classes ▸ Roll Over… (#954, the mac's #897 piece B):
         /// live exactly where Re-date Classes… is, with no situation key of
         /// its own (<c>subjectMenus.rollOverSheet</c>).
         /// </summary>

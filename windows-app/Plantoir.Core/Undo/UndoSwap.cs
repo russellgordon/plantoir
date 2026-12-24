@@ -582,7 +582,7 @@ internal static class UndoSwap
                 {
                     refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
                         ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
-                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, foldersMade, ownLeftOut, foldersLeftOutOfAMove);
                 }
                 catch (UndoFolderDeploy.CutOffByATest)
                 {
@@ -656,7 +656,7 @@ internal static class UndoSwap
     /// <summary>One whole op's change (the mac's swap of <c>moveHere</c>, <c>makeTree</c>, <c>takeTree</c>, <c>setExternal</c>); the refusal, or null when it went in.</summary>
     /// <param name="ownLeftOut">For a move: this swap's own staged and kept files inside the folder, relative to it, left out of its last look (#899 W8-2b).</param>
     private static UndoRefusal? SwapAWholeOp(UndoSwapTarget target, int index, string label, UndoSeams? seams, IUndoExternalPlaces? places,
-                                             string?[] stagedFolders, string?[] asideFolders,
+                                             string?[] stagedFolders, string?[] asideFolders, List<string> foldersMade,
                                              IReadOnlyDictionary<string, UndoCurrent>? ownLeftOut = null, List<string>? foldersLeftOutOfAMove = null)
     {
         switch (target.Change)
@@ -691,7 +691,8 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.CannotTellNow, move.FromRelative);
                 if (atFrom != UndoMoveSide.HoldsTheContent || atTarget != UndoMoveSide.Free)
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, move.FromRelative);
-                try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
+                // Noted, so a refused swap leaves no empty folder it made (#958).
+                try { MakeTheFolderOf(target.FullPath, foldersMade); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     return new UndoRefusal(UndoRefusalKind.CouldNotWrite, move.FromRelative);
@@ -810,7 +811,7 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 if (trashed.Backward)
                 {
-                    try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
+                    try { MakeTheFolderOf(target.FullPath, foldersMade); }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
                         return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);

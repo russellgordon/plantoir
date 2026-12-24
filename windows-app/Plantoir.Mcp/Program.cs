@@ -160,6 +160,9 @@ builder.Services.AddMcpServer(options =>
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
         // #1027: the selected section's course, for a sentence with no course of its own.
         workspace.MenuCourseOfTheCall = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.CourseMetaKey);
+        // #957: what the Roll Over dialog chose for each custom domain, in an
+        // argument no schema declares.
+        workspace.MenuDomainsOfTheCall = AssistWorkspace.MenuDomainsIn(arguments);
         CallToolResult result;
         try
         {
@@ -174,6 +177,7 @@ builder.Services.AddMcpServer(options =>
         {
             workspace.MenuOfTheChange = Plantoir.Core.Models.SubjectMenuLayout.Menu.Section;
             workspace.MenuCourseOfTheCall = null;
+            workspace.MenuDomainsOfTheCall = null;
         }
         return PlantoirTools.AfterCall(workspace, topBefore, result);
     }));

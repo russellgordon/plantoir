@@ -217,16 +217,19 @@ public sealed class SectionVerbs : IAsyncDisposable
         Call(plan ? "plan_re_date_classes" : "re_date_classes", Place(course, section));
 
     /// <summary>
-    /// Classes ▸ Roll Over to a New Year… (#954, the mac's
+    /// Classes ▸ Roll Over… (#954, the mac's
     /// <c>SectionVerbs.rollOver</c>): the same tool as Re-date Classes…, with
     /// <c>rollover: "yes"</c> and the website the dialog chose
     /// (<see cref="RollOverFromTheMenu.WebsiteSent"/>), always "new" or "same".
+    /// <paramref name="domains"/> is what was chosen for each custom domain
+    /// (#957), which only the menu's call carries.
     /// </summary>
-    public static JsonObject RollOver(string course, int section, string website, bool plan)
+    public static JsonObject RollOver(string course, int section, string website, bool plan, JsonObject? domains = null)
     {
         var arguments = Place(course, section);
         arguments["rollover"] = "yes";
         arguments["website"] = website;
+        if (domains is not null) arguments[RollOverCustomDomain.MenuArgument] = domains;
         return Call(plan ? "plan_re_date_classes" : "re_date_classes", arguments);
     }
 

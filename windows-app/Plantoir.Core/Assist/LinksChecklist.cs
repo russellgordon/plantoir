@@ -246,7 +246,14 @@ public static class LinksChecklist
         string? moved = null;
         if (Directory.Exists(record))
         {
-            var fragments = Directory.GetFiles(record).OrderBy(path => path, StringComparer.Ordinal).ToList();
+            List<string> fragments;
+            try { fragments = Directory.GetFiles(record).OrderBy(path => path, StringComparer.Ordinal).ToList(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Named as the step names a file it cannot read, so the
+                // rollover says the record's own sentence (#958).
+                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CannotTellNow, record), error.Message);
+            }
             if (fragments.Count > 0)
             {
                 moved = Path.Combine(state, $"section{section}.published-pages.previous-" +
@@ -264,6 +271,33 @@ public static class LinksChecklist
         string kept = LaterClassesKept.PathFor(courseDirectory, section);
         if (step.Exists(kept)) step.Remove(kept);
         return moved;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="error"/> is a step refused because the
+    /// section's published-pages record could not be changed: a file of it,
+    /// its folder, or the folder it is set aside in (#958; the mac's
+    /// <c>PublishedPagesRecord.couldNotBeUpdated</c>). On this platform that
+    /// is also a file another program lets nobody read: the rollover stops
+    /// for it too, since it cannot be moved either, and the copy of the
+    /// course made first, which reads it, is stopped there as well.
+    /// </summary>
+    internal static bool TheRecordCouldNotBeUpdated(Exception error, int section)
+    {
+        string? refusedAt = error switch
+        {
+            UndoStepRefusedException refused => refused.Refusal.Path,
+            Plantoir.Core.Models.FileHeldOpenException held => held.FilePath,
+            // The assistant's and the menu's copy is a small backup, which says any failure as its own problem.
+            Plantoir.Core.SharedMedia.SharedMediaProblem { InnerException: Plantoir.Core.Models.FileHeldOpenException held } => held.FilePath,
+            _ => null,
+        };
+        if (refusedAt is null) return false;
+        foreach (string part in refusedAt.Split('/', '\\'))
+        {
+            if (part.StartsWith($"section{section}.published-pages", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     /// <summary>

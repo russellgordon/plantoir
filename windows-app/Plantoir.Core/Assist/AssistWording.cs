@@ -601,7 +601,11 @@ public static partial class AssistWording
     /// to want, and the sentence says nothing about which is better.
     /// </remarks>
     public const string RolloverWebsiteQuestion =
-        "Should this be a new website, or the same one students used last year?";
+        "Which address should the new class use?";
+
+    /// <summary>The same question in a club (ruling 201): <see cref="RollOverWords.WebsiteQuestion"/> chooses.</summary>
+    public const string RolloverWebsiteQuestionForAMeeting =
+        "Which address should the new club use?";
 
     /// <summary>
     /// The sentence that means "roll over, and start a new website".
@@ -639,7 +643,7 @@ public static partial class AssistWording
 
     /// <summary>Confirming the same website.</summary>
     public const string RolloverKeptTheSameWebsite =
-        "This section still deploys to the same website as last year, so every link anybody " +
+        "This section still deploys to the old website, so every link anybody " +
         "saved keeps working. Nothing goes out until you deploy.";
 
     /// <summary>What a teacher is told when the question was never answered.</summary>
@@ -652,7 +656,7 @@ public static partial class AssistWording
     /// </remarks>
     public const string RolloverWebsiteNotDecided =
         "I have not changed which website this section deploys to — deploying it will still " +
-        "go to last year's website. Ask me to roll it over again if you would like to choose.";
+        "go to the old website. Ask me to roll it over again if you would like to choose.";
 
     /// <summary>A destination that could not be released, so the section is still pinned to it.</summary>
     /// <remarks>
@@ -676,7 +680,7 @@ public static partial class AssistWording
     /// </summary>
     public const string RolloverCouldNotTell =
         "I could not read the file that records which website this section deploys to, so I could not tell " +
-        "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
+        "whether the section is still tied to the old website. Nothing about its website was changed.\n\n" +
         "Wait for the working folder to finish syncing, then ask me again to roll the section over and start a new website.";
 
     /// <summary>

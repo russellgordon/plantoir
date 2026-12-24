@@ -535,12 +535,17 @@ public sealed partial class AssistWorkspace
         // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
         // AssistRefusal both the window's and the menu's callers answer.
         var step = NewUndoStep("rollOver", course.Code, section);
-        LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
         SiteRelease? released = null;
         try
         {
-            released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
-            if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+            LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
+            released = newWebsite is null ? null
+                : PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
+            if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
+            {
+                PlanTheDomains(step, course, section, newWebsite);
+                PlanScheduledPublishesOff(step, course, section, newWebsite);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -555,7 +560,7 @@ public sealed partial class AssistWorkspace
             // the records (5998); the run file's ruling. Undo takes back the
             // website first, then the page record. From the menu the mac
             // keeps ONE entry (menuRolloverWithTheDatesAlreadyRight, 5247-5290).
-            using var recording = UndoHistory.Record(_undo, "set aside the record of pages published last year");
+            using var recording = UndoHistory.Record(_undo, "set aside the old record of published pages");
             try
             {
                 MakeTheRolloverStep(step, course.Code, newWebsite);
@@ -571,13 +576,13 @@ public sealed partial class AssistWorkspace
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
-                recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
+                recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released));
         }
         if (newWebsite is not null) newWebsite.Released = released;
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>
-    internal const string MenuRolloverChange = "rolled the section over to a new year";
+    internal const string MenuRolloverChange = "rolled the section over";
 
     /// <summary>
     /// Ends a rollover from the menu as the mac's ONE entry, whatever the
@@ -596,11 +601,12 @@ public sealed partial class AssistWorkspace
     /// The description of the website's own entry of today's undo, after the
     /// page record's or the re-date's (the mac's <c>finishTheWebsite</c>):
     /// "started a new website" (AssistToolRunner 5998), or, when only
-    /// leftovers moved (no record), their own (5985-5993). The mac's
+    /// leftovers moved (no record), their own (5985-5993), as for the records
+    /// of hosts no longer used when the website is kept (#960). The mac's
     /// literals; no contract key holds them.
     /// </summary>
-    private static string TheWebsitesEntry(SiteRelease? released, int section) =>
-        released is { Moved.Count: 0, SetAside.Count: > 0 }
+    private static string TheWebsitesEntry(SiteRelease? released, WebsiteRelease? newWebsite, int section) =>
+        newWebsite is { KeepsTheWebsite: true } || released is { Moved.Count: 0, SetAside.Count: > 0 }
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 
