@@ -486,7 +486,17 @@ enum ClassInsertionPlanner {
             try await step.makeTryingAgain()
         }
 
-        var message: String = "Made room for \(created.count) class\(created.count == 1 ? "" : "es") at \(plan.positionTitle). Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s"). The new pages are unpublished until you write them — look the section over before you deploy it."
+        // When every new page's place was taken after the plan was shown, no
+        // room was made and there is no new page to speak of.
+        var message: String = ""
+        if !created.isEmpty {
+            message = AssistWording.madeRoom(count: created.count, at: plan.positionTitle) + " "
+        }
+        message += "Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
+        if !created.isEmpty {
+            message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
+        }
+        message += " " + AssistWording.lookTheSectionOverBeforePublishing
         var leftUndone: [String] = []
         if !notDated.isEmpty {
             message += " " + AssistPublishPlan.sayingPagesWhoseNewDateCouldNotBeSet(named: notDated)
@@ -1019,7 +1029,7 @@ struct ClassInsertionPlan {
         ))
         lines.append("")
 
-        lines.append("New, and unpublished until you write \(added.count == 1 ? "it" : "them"):")
+        lines.append(AssistWording.makeRoomPlanNewPages(count: added.count))
         for planned in added {
             lines.append("  \(planned.title)  (\(planned.date.text) \(planned.date.weekdayName))")
         }
@@ -1139,5 +1149,29 @@ struct PlanProblem: Equatable, Sendable {
             sentences.append(problem.sentence(noun: noun))
         }
         return sentences
+    }
+}
+
+/// What Make Room says of a new page (ruling 221.8): it is hidden until the
+/// teacher PUBLISHES it, not until it is written. In the contract as
+/// `assist-wording.json`.
+nonisolated extension AssistWording {
+
+    // MARK: - Functions
+
+    /// The heading over the new pages in the plan.
+    static func makeRoomPlanNewPages(count: Int) -> String {
+        if count == 1 {
+            return "New, and hidden until you publish it:"
+        }
+        return "New, and hidden until you publish them:"
+    }
+
+    /// The same, once the room is made.
+    static func madeRoomNewPagesAreHidden(count: Int) -> String {
+        if count == 1 {
+            return "The new page is hidden until you publish it."
+        }
+        return "The new pages are hidden until you publish them."
     }
 }

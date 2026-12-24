@@ -818,7 +818,7 @@ extension AssistToolRunner {
         description: "TEACHERS SAY: \"add five more days to Unit 4\". Add several class pages to a unit, "
                    + "dated to the days this section actually meets, continuing from the last day that unit "
                    + "already has. Call plan_add_classes first and show the teacher what it said.\n\n"
-                   + "The pages arrive UNPUBLISHED — empty skeletons for the teacher to write, which stay "
+                   + "The pages arrive HIDDEN — empty skeletons for the teacher to write, which stay "
                    + "out of the site until they publish them. An existing page is never written over, the "
                    + "course is backed up first, and undo_last_change takes back what this created.",
         parameters: [
@@ -867,7 +867,7 @@ extension AssistToolRunner {
         description: "TEACHERS SAY: \"make room for a class at Unit 3, Day 4\". Insert one or more "
                    + "classes part-way through a unit: the later days of that unit are renumbered, every "
                    + "link that pointed at them is rewritten, the classes that follow move onto later "
-                   + "class days, and the new pages arrive unpublished.\n\n"
+                   + "class days, and the new pages arrive hidden.\n\n"
                    + "Call plan_make_room_for_classes FIRST and show the teacher what it said. The course "
                    + "is backed up first. Once other classes have moved, \"undo that\" can no longer take "
                    + "this back and the backup is the way out — so tell the teacher to look the section "

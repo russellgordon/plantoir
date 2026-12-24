@@ -5683,7 +5683,10 @@ the last one is gone: make-room's reply typed the caveat out in full and then
 a tail telling the teacher to look the section over before publishing; it is now
 `otherClassesMoved + " " + lookTheSectionOverBeforePublishing`, byte-identical
 to what it said before (measured against the literal on the unchanged branch
-first).
+first). Since ruling 221.8 (#1151) the tail belongs to the answer itself
+(`ClassInsertionPlanner.apply`), after the sentence that says the new pages are
+hidden until you publish them, and `otherClassesMoved` stands alone, so each is
+said once.
 
 **Also rejected:** dropping make-room's tail (`lookTheSectionOverBeforePublishing`) so the
 two replies match (it changes a shipped sentence Claude Code reads over MCP
@@ -5715,7 +5718,7 @@ contradicted "on every PLAN that moves other classes" above.
 property). The model's copy gets the class form, as the mac's `makeRoomPlan`
 does. The card gets the course's noun on the assistant's card, or the
 `FromTheMenu` twin on the menu's card, and never both. `InsertPlan.Describe`
-stays pure. Its "New, and unpublished until you write it" line already says
+stays pure. Its "New, and hidden until you publish it:" line already says
 the new pages start hidden, so the mac's separate line was not copied. Pinned
 by `InsertClassesTests.TheAssistantsCardSaysUndoWillNotTakeItBack_WhenOtherClassesMove`,
 `NoUndoWarningWhenNothingElseMoves` and `TheMenusCardSaysItsOwnTwinAndNotTheAssistants`,

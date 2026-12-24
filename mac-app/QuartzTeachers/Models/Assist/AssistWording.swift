@@ -2322,9 +2322,8 @@ nonisolated enum AssistWording {
     /// the thing a teacher opens; the console is a part of it.
     static let whereTheOutputIs: String = "The output is in that section's window in Plantoir."
 
-    /// The last words of make-room's reply when other classes moved, after
-    /// `otherClassesMoved`. Named rather than typed inline, so that reply
-    /// carries no copy of the undo caveat of its own (#185).
+    /// The last words of make-room's answer, after what it says of the new
+    /// pages (ruling 221.8), whether or not other classes moved.
     static let lookTheSectionOverBeforePublishing: String =
         "Look the section over in Plantoir before you deploy."
 
