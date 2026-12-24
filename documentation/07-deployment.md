@@ -1242,9 +1242,15 @@ when the SAVED settings deploy to Netlify; the window's section caption is
 **The account and the tokens (#1129, Russell, 2026-12-23).** An Account ID
 and a token are typed in Plantoir ▸ Settings ▸ Deploying and nowhere else in
 the app. The new-course window says nothing about them and refuses nothing
-over them; Course Settings has one quiet **Account** row ("Cloudflare,
-connected" or "Not set up", an i in a circle, Open Settings…) and Save is
-never held back by it.
+over them; Course Settings has one quiet **Account** row under each web
+service the course uses, Netlify as well as Cloudflare Pages (an i in a
+circle, "Cloudflare, connected" or "Not set up", Open Settings…; ruling 154),
+and Save is never held back by it.
+
+*A custom domain that cannot be one* never stops a deploy. Once the section
+has been deployed, a banner says the custom domain isn't valid, until it is
+corrected or removed. It is worked out from the saved domain and the section's
+deploy record, not remembered from a run, so a quit does not lose it.
 
 *One rule greys Deploy*, `DeployAccountNeed.first`
 (`contracts/shared-rules.json` → `deployTokens.deployGreyed`): the Deploy

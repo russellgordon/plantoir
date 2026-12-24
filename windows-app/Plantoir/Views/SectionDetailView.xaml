@@ -150,7 +150,7 @@
             </InfoBar.ActionButton>
         </InfoBar>
         <!-- #1129: what a deploy needs from Settings, why Deploy is greyed; the
-             token's end date; and a custom address that cannot be one. Each
+             token's end date; and a custom domain that cannot be one. Each
              stays until it is put right, so none can be closed. The words are
              the contract's, set in code. -->
         <InfoBar x:Name="DeployAccountNotice" Margin="12,8,12,0"

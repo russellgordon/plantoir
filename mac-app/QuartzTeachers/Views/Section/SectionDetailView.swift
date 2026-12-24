@@ -683,7 +683,7 @@ struct SectionDetailView: View {
             // (#696), from the date Plantoir last read.
             deployTokenEndNotice
             // An account or a token is missing, so Deploy is greyed; and the
-            // section's custom address cannot be one (#1129).
+            // section's custom domain cannot be one (#1129).
             deployAccountNeedNotice
             customAddressNotValidNotice
             // What the last build found: new problems, and links to pages
