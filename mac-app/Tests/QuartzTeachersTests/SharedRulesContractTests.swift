@@ -118,6 +118,32 @@ final class SharedRulesContractTests: XCTestCase {
         )
     }
 
+    /// The plan's last two sentences are the contract's (`planClosing`), and
+    /// the plan a teacher reads ends with them.
+    func testTheSchedulePlanClosesAsTheContractSays() throws {
+        let refusals: [String: Any] = try SharedRulesContractTests.section("scheduledDeployRefusals")
+        let closing: [String: Any] = try XCTUnwrap(refusals["planClosing"] as? [String: Any])
+        let whatGoesOut: String = try XCTUnwrap(closing["whatGoesOut"] as? String)
+        let whenAsleep: String = try XCTUnwrap(closing["whenAsleepThenOnTheMac"] as? String)
+        let asleepThen: String = SharedRulesContractTests.render(whenAsleep, ["class": "class"])
+        XCTAssertEqual(ScheduledDeployWording.whatGoesOut, whatGoesOut)
+        XCTAssertEqual(ScheduledDeployWording.whenAsleepThen(), asleepThen)
+        XCTAssertEqual(
+            ScheduledDeployWording.whenAsleepThen(noun: .meeting),
+            SharedRulesContractTests.render(whenAsleep, ["class": "meeting"])
+        )
+
+        let when: Date = try XCTUnwrap(AssistToolRunner.moment(named: "2030-09-09 06:30"))
+        let plan: ScheduledDeployPlan = ScheduledDeployPlan(
+            courseCode: "ICS3U", sectionNumber: 1, when: when,
+            destinations: ["Netlify"], problem: nil, refusedOver: nil, noun: .meeting
+        )
+        // The assistant's model reads the class form, and a club's teacher the meeting form.
+        XCTAssertTrue(plan.description.hasSuffix(asleepThen + "\n\n" + whatGoesOut), plan.description)
+        let inAClub: String = ScheduledDeployWording.whenAsleepThen(noun: .meeting)
+        XCTAssertTrue(plan.forTheTeacher.hasSuffix(inAClub + "\n\n" + whatGoesOut), plan.forTheTeacher)
+    }
+
     /// The plan's first line names EVERY destination, primary first, in the
     /// saved order, joined "A, B and C" (#396) — compared WHOLE; the approval
     /// card names the same ones by type; and the list is the one the job is
@@ -2409,7 +2435,7 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(SpecialNames.lastGradedFolderBlockedWizard, lastGradedWiz["reason"] as? String)
 
         let classBlocked: [String: Any] = try XCTUnwrap(section["classFolderBlocked"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.classFolderBlocked, classBlocked["reason"] as? String)
+        XCTAssertEqual(SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class), classBlocked["reason"] as? String)
 
         let lastPerSec: [String: Any] = try XCTUnwrap(section["lastPerSectionFolderBlocked"] as? [String: Any])
         XCTAssertEqual(SpecialNames.lastPerSectionFolderBlocked(noun: .class), lastPerSec["reason"] as? String)

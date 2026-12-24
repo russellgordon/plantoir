@@ -1224,6 +1224,12 @@ internal sealed class UndoActionStep
         return new UndoStepRefusedException(refusal, Reason(refusal));
     }
 
+    /// <summary>
+    /// Said for want of permission, here and by <c>AssistWorkspace.ReasonItStopped</c>:
+    /// <c>shared-rules.json</c> → <c>undo.savesOfSeveralPages.aFileWithNoPermission</c> (ruling 221.12).
+    /// </summary>
+    internal const string NoPermissionToChangeAFile = "Plantoir doesn’t have permission to change one of this course’s files.";
+
     /// <summary>The refusal as a teacher reads it after "Nothing was changed: ".</summary>
     private string Reason(UndoRefusal refusal)
     {
@@ -1236,7 +1242,7 @@ internal sealed class UndoActionStep
             : _root is not null ? UndoDoor.FullPath(_root, named) : null;
         if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusedPage is not null
             && File.Exists(refusedPage) && File.GetAttributes(refusedPage).HasFlag(FileAttributes.ReadOnly))
-            return "Plantoir doesn’t have permission to change one of them.";
+            return NoPermissionToChangeAFile;
         return refusal.Kind switch
         {
             UndoRefusalKind.ChangedSince => $"{file} was changed by another program while it was being saved.",

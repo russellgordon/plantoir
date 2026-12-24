@@ -813,6 +813,7 @@ public sealed partial class AssistWorkspace
     private SectionTitles TitlesInTheSection(Course course, int section)
     {
         var titles = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(path => ListsAsAPage(course, path))   // a kept page has its original's title (#1068)
             .Select(path => (Place: LinksChecklist.Key(PlaceOf(course, Relative(path))), Title: TitleOf(path)))
             .ToList();
         return new SectionTitles(course, titles);

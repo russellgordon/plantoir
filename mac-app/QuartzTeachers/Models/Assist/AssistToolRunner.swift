@@ -4182,7 +4182,7 @@ final class AssistToolRunner {
             teacherLines.append(AssistWording.theNextWouldFallOn(when, noun: noun))
         }
 
-        var origin: String = "Where they came from: \(remembered.source)."
+        var origin: String = AssistWording.classDatesCameFrom(remembered.source)
         if let when = remembered.recorded {
             origin += " Recorded \(when.text)."
         }
@@ -6928,17 +6928,13 @@ final class AssistToolRunner {
             }
 
             var detail: String = outcome.message
-            detail += "\n\nThe new "
-                    + (asked.count == 1 ? "page is" : "pages are")
-                    + " hidden, so nothing changed on the site yet."
             // Keyed on renames OR moves. Gating on renames alone missed the
             // case that hurts most: making room in a short unit renames
             // nothing inside it and re-dates every class of every LATER unit,
             // so a teacher's whole year moved and the reply said nothing about
             // undo at all — while "undo that" answered "nothing to undo".
             if asked.plan.movesAnythingElse {
-                detail += "\n\n" + AssistWording.otherClassesMoved + " "
-                        + AssistWording.lookTheSectionOverBeforePublishing
+                detail += "\n\n" + AssistWording.otherClassesMoved
             }
             if backedUp {
                 detail += "\n\n" + AssistToolRunner.backedUpNote

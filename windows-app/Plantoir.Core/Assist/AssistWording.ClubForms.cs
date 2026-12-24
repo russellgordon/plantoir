@@ -22,6 +22,9 @@ public static partial class AssistWording
     public const string MenuPickPagesToPublishForAMeeting =
         "Tick the pages to publish. The pages they link to are published with them, as far as the next meeting.";
 
+    public const string MenuPageGroupOtherClassesForAMeeting = "Other meetings";
+    public const string MenuPageGroupAllClassesForAMeeting = "All meetings";
+
     /// <summary>The "ran from a menu" counts for Add Class… (Add Meeting… in a club): how, never the title.</summary>
     public static string AddClassCountsNext(ClassNoun noun = ClassNoun.Class) =>
         noun == ClassNoun.Meeting ? "the next meeting" : "the next class in this unit";

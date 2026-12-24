@@ -112,6 +112,31 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Assert.Equal(new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) }, TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Dates);
     }
 
+    /// <summary>With dates already remembered, the plan says where the new ones came from, as the box is typed in, and what they replace.</summary>
+    [UiFact]
+    public void ThePlanSaysWhereTheDatesCameFromAndWhatTheyReplace()
+    {
+        using var app = new DrivenApp(WriteTheCourse);
+        Open(app);
+        Fill(app, "sectionScheduleTypedField", "2026-09-08\r\n2026-09-10");
+        Fill(app, "sectionScheduleSourceField", "timetable.xlsx");
+        Press(app, "SecondaryButton");
+        Assert.True(Comes(() => Says(app, "Where they came from: timetable.xlsx.")), "the plan does not say where the dates came from");
+        Assert.False(Says(app, "This replaces"), "the plan replaces dates nobody gave");
+        Press(app, "PrimaryButton");
+        Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
+
+        Open(app);
+        Fill(app, "sectionScheduleTypedField", "2026-09-14");
+        Press(app, "SecondaryButton");
+        Assert.True(Comes(() => Says(app, "This replaces the 2 dates already remembered, recorded ")), "the plan does not say what it replaces");
+        Assert.True(Says(app, " — from timetable.xlsx."), "the plan does not say where the replaced dates came from");
+        Fill(app, "sectionScheduleSourceField", "a new calendar");
+        Assert.True(Comes(() => Says(app, "Where they came from: a new calendar.")), "the plan did not follow the source box");
+        MenuBar.CloseDialog(app);
+        Assert.Equal(2, TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Dates.Count);
+    }
+
     [UiFact]
     public void WhileASheetIsReadBothPressesAreGreyed_AndThenItsDatesAreShown()
     {
@@ -129,6 +154,27 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Assert.True(Comes(() => Enabled(app, "SecondaryButton") && Enabled(app, "PrimaryButton")), "the buttons did not come back after the read");
         MenuBar.CloseDialog(app);
         Assert.Null(TimetableMemory.Read(app.WorkspacePath, Code, 1));
+    }
+
+    /// <summary>With the source box left empty, a sheet's dates say so, and which way round the teacher said they are.</summary>
+    [UiFact]
+    public void ASheetsDatesSayTheyCameFromASheetAndWhichWayRoundTheyAre()
+    {
+        using var app = new DrivenApp(WriteTheCourse, extraArguments: new[] { AnswersFrom, AnswerFile });
+        var dialog = Open(app);
+        Choose(dialog, "A Google Sheet");
+        Fill(app, "sectionScheduleGoogleSheetField", "https://docs.google.com/spreadsheets/d/abc123/edit");
+        TheSheetAnswers("08/09/2026", "10/09/2026");
+        Press(app, "SecondaryButton");
+
+        AutomationElement? dayFirst = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(
+            cf => cf.ByName("Day First (8 September)").And(cf.ByControlType(ControlType.Button))), Patience).Result;
+        Assert.True(dayFirst is not null, "the dialog did not ask which way round the dates are");
+        app.ClickMiddleOf(dayFirst!);
+        Assert.True(Comes(() => Says(app, "Where they came from: a Google Sheet, day first.")), "the plan does not say the dates came from a Google Sheet, day first");
+        Press(app, "PrimaryButton");
+        Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
+        Assert.Equal("a Google Sheet, day first", TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Source);
     }
 
     [UiFact]

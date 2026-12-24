@@ -90,7 +90,23 @@ public class PageTablesUiTests
         }
         if (DateTime.Now - started > TimeSpan.FromSeconds(2))
             _output.WriteLine($"{item} was greyed for {(DateTime.Now - started).TotalSeconds:0.0} s after the last dialog");
-        return WaitFor(app, "sectionVerbPickerTable", "the picker's table");
+        var table = WaitFor(app, "sectionVerbPickerTable", "the picker's table");
+        // Every unit and folder opened, so that every page has its row (#900).
+        foreach (string id in table.FindAllChildren().Select(row => row.AutomationId).Where(id => id.StartsWith("sectionVerbGroupRow-")).ToList())
+            OpenTheGroup(app, id["sectionVerbGroupRow-".Length..]);
+        return table;
+    }
+
+    /// <summary>
+    /// Opens a unit or a folder of the picker (#900), by its row, unless it is
+    /// open. <paramref name="key"/> is the tree's own: "unit 1", "folder Concepts".
+    /// </summary>
+    internal static void OpenTheGroup(DrivenApp app, string key)
+    {
+        var fold = WaitFor(app, $"sectionVerbGroupRow-{key}", $"the row of {key}").Patterns.ExpandCollapse.Pattern;
+        if (fold.ExpandCollapseState.Value != FlaUI.Core.Definitions.ExpandCollapseState.Expanded) fold.Expand();
+        Assert.True(Retry.WhileFalse(() => fold.ExpandCollapseState.Value == FlaUI.Core.Definitions.ExpandCollapseState.Expanded,
+                                     TimeSpan.FromSeconds(5)).Result, $"{key} did not open");
     }
 
     private static bool Ticked(DrivenApp app, int index) => WaitFor(app, $"sectionVerbPage{index}", $"box {index}").AsCheckBox().IsChecked == true;
@@ -204,8 +220,9 @@ public class PageTablesUiTests
             Note($"MEASURED picker: dialog box {continueButton.Bottom + 24 - (t.Top - 24)} tall, table {before}, " +
                               $"chrome {continueButton.Bottom + 24 - (t.Top - 24) - before} (PickerChrome {PageTableLayout.PickerChrome}); " +
                               $"window {app.Window.BoundingRectangle.Width}x{app.Window.BoundingRectangle.Height}; table width {table.BoundingRectangle.Width}");
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 4, TimeSpan.FromSeconds(5)).Result,
-                    "the picker does not show the four pages offered");
+        // Four pages, under Unit 1 and Concepts.
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, TimeSpan.FromSeconds(5)).Result,
+                    "the picker does not show the four pages offered and their two groups");
 
         var find = WaitFor(app, "sectionVerbFind", "Find a page");
         app.ClickMiddleOf(find);
@@ -213,16 +230,16 @@ public class PageTablesUiTests
         Keyboard.Type("Day 1 ");
         Thread.Sleep(600);
         Assert.Equal("Day 1 ", find.AsTextBox().Text);
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1, TimeSpan.FromSeconds(5)).Result,
-                    "the search did not leave one row");
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 2, TimeSpan.FromSeconds(5)).Result,
+                    "the search did not leave one page and its unit");
         Assert.False(Ticked(app, 0), "Space typed in Find a Page ticked the row the search left");
         Assert.Equal(before, table.BoundingRectangle.Height);
 
         Picture(app, "picker-searched");
         // The search cleared: every row back, none ticked, the height unmoved.
         find.AsTextBox().Text = "";
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 4, TimeSpan.FromSeconds(5)).Result,
-                    "clearing the search did not bring the four rows back");
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, TimeSpan.FromSeconds(5)).Result,
+                    "clearing the search did not bring the six rows back");
         Assert.False(Enumerable.Range(0, 4).Any(i => Ticked(app, i)), "Space typed in Find a Page ticked a page");
         Assert.Equal(before, table.BoundingRectangle.Height);
         Picture(app, "picker");

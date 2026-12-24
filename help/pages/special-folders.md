@@ -53,7 +53,7 @@ The rows are always in this order.
 | {{control:specialFoldersRowKeyLinks}} | Key Links. | Adds the curriculum map to this list on the website. Your own copy is left as you wrote it. |
 | {{control:specialFoldersRowWrittenForYou}} | The page of the curriculum map. | Writes it again each time the site is made. Do not write a page of your own with its name, because it would be replaced. |
 
-A course with no folder of curriculum expectations shows the words Your curriculum folder in that row. A course with no folders chosen for marks shows None chosen.
+A course with no folder of curriculum expectations shows the words Your curriculum folder in that row. A course with no folders chosen for marks shows None chosen. A folder kept by Undo is never offered for marks: see [Undo and redo](page:undo).
 
 {{assistant}}
 The page of the curriculum map is named Curriculum Coverage. A course with a second curriculum has a second such page: see [A second curriculum](page:second-curriculum).

@@ -74,7 +74,7 @@ final class ListTableGoldenTests: XCTestCase {
             items: box.binding,
             protection: { folder in
                 if folder == "All Classes" {
-                    return .blocked(reason: SpecialNames.classFolderBlocked)
+                    return .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class))
                 }
                 return .ordinary
             },
@@ -99,14 +99,14 @@ final class ListTableGoldenTests: XCTestCase {
             removalTrail: RemovalTrail.inCourseSettings(courseCode: "SNC4M", list: .perSectionFolders),
             items: box.binding,
             protection: { folder in
-                return .blocked(reason: SpecialNames.classFolderBlocked)
+                return .blocked(reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class))
             }
         )
-        editor.explainWhyBlocked("All Classes", reason: SpecialNames.classFolderBlocked)
+        editor.explainWhyBlocked("All Classes", reason: SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class))
         XCTAssertTrue(
             trailText().contains(
                 "SNC4M: could not remove “All Classes” from the per-section folders — "
-                    + SpecialNames.classFolderBlocked
+                    + SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class)
             ),
             trailText()
         )

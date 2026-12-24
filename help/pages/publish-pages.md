@@ -33,6 +33,12 @@ Publishing and hiding change your course, not the website students read. Student
    {{say:assist-wording#wording.menuPickPagesToPublish}}
 3. Tick the pages to publish, in the {{control:pageColumn}} column. Classes come first, grouped by unit, and the other pages follow, grouped by folder. To tick a whole unit or folder, tick the box beside its name. The {{control:folderColumn}} and {{control:dateColumn}} columns say where and when each page belongs. To find a page, type part of its name in the {{control:findAPage}} field.
 
+{{windows}}
+From the keyboard, press Up and Down to move through the list. Space ticks or clears the selected row, and a unit's row does what its box does. Right opens a unit or folder, and Left closes it. The arrow before its name does the same.
+
+A class that belongs to no unit is under {{control:pageGroupOtherClasses}}. When a course numbers its classes without units, they are all under {{control:pageGroupAllClasses}}.
+{{/windows}}
+
 {{picture:publish-pages-1}}
 alt: The Publish Pages sheet with its list of hidden pages, two of them ticked, and the Continue button.
 
@@ -78,6 +84,36 @@ A copy of the course is also saved before each change, in Plantoir's list of bac
 
 - {{menu:publishClassForDate}} publishes one day's class by its date. See [Publish the class for a date](page:publish-class-for-date).
 - {{menu:publishPagesThatLinksLeadTo}} lists hidden pages that published pages link to. See [Publish the pages a class page links to](page:links-checklist).
+
+## If Plantoir says nothing was changed
+
+When one page cannot be saved, Plantoir publishes or hides none of the pages you ticked. It says that nothing was changed, then gives the reason and what to do.
+
+{{mac}}
+- A page is locked:
+  {{say:assist-wording#wording.rollOverPageLocked ; page = Unit 3, Day 2}}
+- The section's front page is locked. Plantoir names its file as the Finder shows it:
+  {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.locked.mac}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
+{{/mac}}
+
+{{windows}}
+- A page is read-only:
+  {{say:assist-wording#wording.rollOverPageReadOnlyOnWindows ; page = Unit 3, Day 2}}
+- The section's front page is read-only. Plantoir names its file as File Explorer shows it:
+  {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.readOnly.windows}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}
+{{/windows}}
+
+When another change to the course is still being made, Plantoir says that instead, and ends:
+
+{{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
+
+{{assistant}}
+An assistant that was asked to publish or hide pages gives the same reason and the same steps. Its last sentence tells you to ask again.
+{{/assistant}}
 
 ## If it does not work
 

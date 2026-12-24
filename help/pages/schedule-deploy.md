@@ -56,15 +56,14 @@ On a Mac, the plan says three things:
 {{/mac}}
 
 {{windows}}
-3. Read the words at the top of the dialog. They name the section and where it deploys to. They also say what this {{machine}} needs at the time you pick.
+3. Set {{control:deployAt}} to the day and the time. They start at 6:30 tomorrow morning. A time that has already passed cannot be scheduled.
+4. Read the words under the time. In a small window, scroll them. They name the section and where it deploys to. They say that anything you write before then goes out with the deploy. They also say what this {{machine}} needs at that moment.
 
 On a PC, the dialog says three things:
 
 - The PC must be switched on and awake, with its lid open.
 - On battery, a PC goes to sleep sooner, so keep it awake until then.
-- Plantoir does not wake the PC.
-
-4. Pick the day and the time under those words. They start at 6:30 tomorrow morning. A time that has already passed cannot be scheduled.
+- Plantoir does not wake the PC. If the PC is off or asleep at the time, the deploy runs when the PC next wakes. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
 {{/windows}}
 
 {{picture:schedule-deploy-1}}
@@ -102,7 +101,13 @@ alt: The notification macOS shows after a scheduled deploy, which opens the sect
 
 ## How late a deploy may still run
 
+{{mac}}
 A {{machine}} that was asleep or switched off runs the deploy when it is next awake. You choose how long after the set time that is still worth doing.
+{{/mac}}
+
+{{windows}}
+A {{machine}} that was off or asleep runs the deploy when it next wakes. You choose how long after the set time that is still worth doing.
+{{/windows}}
 
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.
@@ -122,13 +127,7 @@ While a section has a deploy scheduled, it cannot be given a second one. {{menu:
 
 1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} sheet opens, set to the time the deploy has now.
 
-{{mac}}
 2. Set {{control:deployAt}} to the new date and time.
-{{/mac}}
-
-{{windows}}
-2. Pick the new day and time.
-{{/windows}}
 
 3. Press {{control:scheduleButton}}. The deploy now runs at the new time, and not at the old one.
 

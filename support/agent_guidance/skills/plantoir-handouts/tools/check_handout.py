@@ -781,6 +781,25 @@ def corner_text(text, which, place):
     return value
 
 
+# The class_number blank in a course and in a club: the contract's
+# printablePages.words blankClassNumber and blankClassNumberForAMeeting. This
+# file is handed to teachers on its own and cannot read the contract, so
+# scripts/test_handout_starters.py holds it to what print_settings.py prints.
+CLASS_NUMBER_WORD = "Class #"
+CLASS_NUMBER_WORD_IN_A_CLUB = "Meeting #"
+
+
+def class_number_word(settings):
+    """The word the website's paper prints for this course's class_number blank."""
+    if str(settings.get("class_noun") or "").strip().lower() == "meeting":
+        return CLASS_NUMBER_WORD_IN_A_CLUB
+    return CLASS_NUMBER_WORD
+
+
+def blank_in_latex(word):
+    return "{" + word.replace("#", "\\#") + "}"
+
+
 def check_corners(text, config_path, problems):
     for placeholder in ("School Name", "Handout Title", "Quiz Title"):
         for match in re.finditer(re.escape(placeholder), text):
@@ -834,7 +853,12 @@ def check_corners(text, config_path, problems):
         if place == code_at and course_code and course_code not in value:
             problems.append(("corners", 0, "the course's settings put the course code " + course_code + " at "
                              + place + ", and that corner does not carry it"))
-    words = {"name": "{Name}", "date": "{Date}", "class_number": "{Class \\#}"}
+    course_word = class_number_word(settings)
+    words = {"name": "{Name}", "date": "{Date}", "class_number": blank_in_latex(course_word)}
+    for word in (CLASS_NUMBER_WORD, CLASS_NUMBER_WORD_IN_A_CLUB):
+        if word != course_word and blank_in_latex(word) in top_right:
+            problems.append(("corners", 0, "the top-right corner prints " + word + ", and this course's blank is "
+                             + course_word))
     for blank, word in words.items():
         present = word in top_right
         if blank in blanks and not present:
@@ -1366,6 +1390,18 @@ def self_test():
         found = [rule for rule, line, message in check(source, config)]
         if "corners" not in found:
             failures.append("corners did not fire for a missing Class # blank")
+        # The blank's word follows class_noun: Class # in a course, Meeting # in a club.
+        date_blank = "\\fillblank{Date}{2.2cm}"
+        for noun, printed, fits in (("class", "Class", True), ("class", "Meeting", False),
+                                    ("meeting", "Meeting", True), (" Meeting ", "Meeting", True),
+                                    ("meeting", "Class", False)):
+            config.write_text(json.dumps({"class_noun": noun, "print_blanks": ["name", "date", "class_number"]}),
+                              encoding="utf-8")
+            write(CLEAN.replace(date_blank, date_blank + "\\quad\\fillblank{" + printed + " \\#}{1.4cm}", 1))
+            found = [rule for rule, line, message in check(source, config)]
+            if ("corners" not in found) != fits:
+                failures.append("corners judged " + printed + " # wrongly where class_noun is '" + noun + "'")
+        write(CLEAN)
         # Answers in Media
         media = course / "Media"
         media.mkdir()
@@ -1429,7 +1465,7 @@ def self_test():
         for failure in failures:
             print("SELF-TEST FAILED: " + failure)
         return 1
-    print("check_handout: self-test passed (" + str(len(BREAKS) + 18) + " cases)")
+    print("check_handout: self-test passed (" + str(len(BREAKS) + 23) + " cases)")
     return 0
 
 

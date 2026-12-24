@@ -4,7 +4,9 @@ import Foundation
 /// every page was put back (#1068; page four, drawings 25 and 26): what was
 /// not done, that nothing was changed, and the page that stood in the way, or
 /// why, whenever Plantoir knows: a page locked or read-only, a full disk, or
-/// another change still being made (rulings 216, 220.1 and 220.2).
+/// another change still being made (rulings 216, 220.1 and 220.2). The section's
+/// front page is named as the Finder shows it, and an assistant, which has no
+/// Try Again, is told what to do as well (rulings 221.6 and 221.7).
 /// In the contract as `shared-rules.json` → `undo.savesOfSeveralPages`.
 nonisolated struct SaveThatStopped: Equatable, Sendable {
 
@@ -24,6 +26,19 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         static let couldNotBeSaved: String = "Could not be saved"
         static let frontPage: String = "Front page"
         static let diskIsFull: String = "This Mac’s disk is full. Make some room, then choose Try Again."
+        static let diskIsFullAskAgain: String = "This Mac’s disk is full. Make some room, then ask again."
+        static let frontPageLocked: String =
+            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+        static let frontPageReadOnly: String =
+            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
+        static let frontPageLockedAskAgain: String =
+            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+        static let frontPageReadOnlyAskAgain: String =
+            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again."
         static let cancelButton: String = "Cancel"
         static let tryAgainButton: String = "Try Again"
 
@@ -59,6 +74,16 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
         static func inUseBy(page: String, program: String) -> String {
             return "\(page), by \(program)"
+        }
+
+        static func pageLockedAskAgain(_ page: String) -> String {
+            return "“\(page)” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, "
+                + "and clear the Locked checkbox. Then ask again."
+        }
+
+        static func pageReadOnlyAskAgain(_ page: String) -> String {
+            return "“\(page)” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, "
+                + "and under Sharing & Permissions set your own name to Read & Write. Then ask again."
         }
     }
 
@@ -138,6 +163,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// Whether the page itself is locked or read-only.
     var problem: UndoWriteProblem = .notTold
 
+    /// Whether that page is the section's own front page, told from its place:
+    /// a teacher may have a page really called Front page.
+    var isTheFrontPage: Bool = false
+
     /// Whether the disk was full, at the page or at the Undo list, which is
     /// written before any page: then there is no row.
     var diskIsFull: Bool = false
@@ -151,7 +180,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     /// For a full disk, and for a page that is locked or read-only, which it
     /// is and how to put it right (rulings 216 and 220.1): the sheet says it
-    /// in place of the row.
+    /// in place of the row, and its last words are the sheet's Try Again.
     var howToPutItRight: String? {
         if diskIsFull {
             return Wording.diskIsFull
@@ -161,9 +190,28 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         }
         switch problem {
         case .locked:
-            return AssistWording.rollOverPageLocked(row.value)
+            return isTheFrontPage ? Wording.frontPageLocked : AssistWording.rollOverPageLocked(row.value)
         case .readOnly:
-            return AssistWording.rollOverPageReadOnly(row.value)
+            return isTheFrontPage ? Wording.frontPageReadOnly : AssistWording.rollOverPageReadOnly(row.value)
+        case .notTold:
+            return nil
+        }
+    }
+
+    /// The same reason for an assistant, which has no Try Again (ruling
+    /// 221.7): sentences of their own, ending "ask again".
+    var howToPutItRightAndAskAgain: String? {
+        if diskIsFull {
+            return Wording.diskIsFullAskAgain
+        }
+        guard let row else {
+            return nil
+        }
+        switch problem {
+        case .locked:
+            return isTheFrontPage ? Wording.frontPageLockedAskAgain : Wording.pageLockedAskAgain(row.value)
+        case .readOnly:
+            return isTheFrontPage ? Wording.frontPageReadOnlyAskAgain : Wording.pageReadOnlyAskAgain(row.value)
         case .notTold:
             return nil
         }
@@ -175,7 +223,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return RefusedForAnotherChange.said(title)
         }
         var said: String = title + " " + Wording.nothingChanged
-        if let row {
+        if let howToPutItRightAndAskAgain {
+            said += " " + howToPutItRightAndAskAgain
+        } else if let row {
             said += " \(row.label): \(row.value)."
         }
         return said
@@ -208,6 +258,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return SaveThatStopped(
                 title: change.title(noun: noun), row: row(forPath: path, program: nil),
                 problem: refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)),
+                isTheFrontPage: isTheFrontPage(atPath: path),
                 diskIsFull: FullDisk.isTheReason(for: stepError)
             )
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
@@ -233,20 +284,34 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// A page as Obsidian shows it, without `.md`; nil for anything else and
     /// for a page in a hidden folder.
     private static func pageName(atPath path: String) -> String? {
-        var parts: [String] = []
-        for part in path.split(separator: "/") {
-            parts.append(String(part))
-        }
+        let parts: [String] = partsOf(path)
         guard let fileName = parts.last, fileName.lowercased().hasSuffix(".md") else {
             return nil
         }
         for part in parts where part.hasPrefix(".") {
             return nil
         }
-        if fileName == "index.md" && parts.count > 1 && isASectionFolder(parts[parts.count - 2]) {
+        if isTheFrontPage(atPath: path) {
             return Wording.frontPage
         }
         return String(fileName.dropLast(3))
+    }
+
+    /// Whether `path`, a step's path, is a section's own front page.
+    private static func isTheFrontPage(atPath path: String) -> Bool {
+        let parts: [String] = partsOf(path)
+        guard parts.count > 1, parts.last == "index.md" else {
+            return false
+        }
+        return isASectionFolder(parts[parts.count - 2])
+    }
+
+    private static func partsOf(_ path: String) -> [String] {
+        var parts: [String] = []
+        for part in path.split(separator: "/") {
+            parts.append(String(part))
+        }
+        return parts
     }
 
     private static func isASectionFolder(_ name: String) -> Bool {

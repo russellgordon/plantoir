@@ -58,6 +58,44 @@ public class ItemProtectionTests
         Assert.Equal(SpecialNames.ClassFolderBlocked, protection.Reason);
     }
 
+    /// <summary>
+    /// #1031, ruling 221.13: a club reads the name on its own row, whatever it
+    /// is; an ordinary course reads the sentence it always read.
+    /// </summary>
+    [Fact]
+    public void AClubsMeetingFolderIsBlockedByItsOwnName()
+    {
+        foreach (string folder in new[] { "All Meetings", "Practices" })
+        {
+            var club = Settings(perSection: new[] { folder, "Labs" }) with { ResolvedClassFolder = folder, Noun = ClassNoun.Meeting };
+            Assert.Equal(
+                $"“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
+                ItemProtectionRule.For(folder, ItemList.PerSectionFolders, club).Reason);
+            Assert.False(ItemProtectionRule.For("Labs", ItemList.PerSectionFolders, club).IsBlocked);
+        }
+        var course = Settings(perSection: new[] { "all classes", "Labs" });
+        Assert.Equal(SpecialNames.ClassFolderBlocked, ItemProtectionRule.For("all classes", ItemList.PerSectionFolders, course).Reason);
+    }
+
+    /// <summary>
+    /// #1031: New Course says the word the teacher chose for a club, as the
+    /// mac's does: the contract's meeting sentence, or its class one.
+    /// </summary>
+    [Fact]
+    public void NewCourseSaysTheWordTheTeacherChoseForAClub()
+    {
+        var blocked = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["classFolderBlocked"]!;
+        var club = Wizard(perSection: new[] { "Resources", "All Meetings" }) with { ResolvedClassFolder = "All Meetings" };
+        Assert.Equal(blocked["reasonForAMeeting"]!.ToString().Replace("{folder}", "All Meetings"),
+            ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Meeting }).Reason);
+        Assert.Equal(blocked["reason"]!.ToString(),
+            ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Class }).Reason);
+
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("Noun: IsClub ? ChosenNoun : ClassNoun.Class);", dialog, StringComparison.Ordinal);
+        Assert.Contains("_nounBox.SelectionChanged += (_, _) => _redrawPerSectionFolders?.Invoke();", dialog, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AllClassesIsMatchedWithoutRegardToCase()
     {

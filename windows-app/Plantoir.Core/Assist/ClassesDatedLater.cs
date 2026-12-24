@@ -116,7 +116,7 @@ public static class ClassesDatedLater
 
     /// <summary>
     /// The section's class pages, read from disk: the folders the shared
-    /// membership rule counts, never an <c>index.md</c> — the walk
+    /// membership rule counts, never an <c>index.md</c>, never what Undo kept — the walk
     /// <c>AssistWorkspace.ClassPages</c> makes — with each page's visibility
     /// as the built site reads it and its date as written.
     /// </summary>
@@ -131,6 +131,7 @@ public static class ClassesDatedLater
             foreach (string path in PagePaths.MarkdownPages(root, section))
             {
                 if (string.Equals(Path.GetFileName(path), "index.md", StringComparison.OrdinalIgnoreCase)) continue;
+                if (PagePaths.IsKeptByUndo(course.DirectoryPath, path)) continue;   // #1068: never a class
                 string text;
                 try { text = readPage is null ? File.ReadAllText(path) : readPage(path); }
                 catch { continue; }

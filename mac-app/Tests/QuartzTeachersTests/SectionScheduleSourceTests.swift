@@ -451,7 +451,9 @@ final class SectionScheduleSourceTests: XCTestCase {
             return
         }
         XCTAssertEqual(reading.datesText, ["2026-09-08", "2026-09-10", "2026-09-14"])
-        XCTAssertEqual(reading.suggestedSource, "a Google Sheet")
+        let cameFrom: [String: Any] = try ScheduleRulesContractTests.section("whereTheyCameFrom")
+        let suggested: [String: String] = try XCTUnwrap(cameFrom["suggested"] as? [String: String])
+        XCTAssertEqual(reading.suggestedSource, suggested["googleSheet"])
         XCTAssertEqual(
             network.lastURL?.absoluteString,
             "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv&gid=0",

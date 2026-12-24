@@ -171,6 +171,32 @@ public sealed class EditMenuWindowTests : IDisposable
         Assert.DoesNotContain("Thread.Sleep", edit);
     }
 
+    /// <summary>
+    /// Closing a window takes it from the front, which has the menu judged off
+    /// the window's thread; the answer can land once the window has closed.
+    /// Nobody catches what is thrown there (async void), so a closed window's
+    /// content must not be asked for, or closing one of two windows can end
+    /// Plantoir.
+    /// </summary>
+    [Fact]
+    public void AnAnswerThatLandsAfterTheWindowClosedAsksNothingOfIt()
+    {
+        string edit = AppFile("MainWindow.EditMenu.cs").Replace("\r\n", "\n", StringComparison.Ordinal);
+        string BodyOf(string signature)
+        {
+            int start = edit.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, signature + " is gone");
+            return edit[start..edit.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        }
+        string judged = BodyOf("private async void JudgeTheEditMenuAgain()");
+        int awaited = judged.IndexOf("await _editUndo.Refresh();", StringComparison.Ordinal);
+        int asked = judged.IndexOf("if (IsClosed) return;", awaited, StringComparison.Ordinal);
+        Assert.True(awaited >= 0 && asked > awaited && asked < judged.IndexOf("TheBoxToActOn()", StringComparison.Ordinal),
+                    "a closed window is asked for its text box");
+        Assert.Contains("if (IsClosed || Content?.XamlRoot is not { } root) return null;", BodyOf("private Control? TheBoxToActOn()"));
+        Assert.Contains("if (IsClosed || Content?.XamlRoot is not { } root) return false;", BodyOf("private bool FocusIsInTheMenus()"));
+    }
+
     /// <summary>#1071 D5b, LOW 1: leaving the window raises Activated too; only a real activation counts as coming to the front.</summary>
     [Fact]
     public void LeavingTheWindowIsNotComingToTheFront()

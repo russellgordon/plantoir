@@ -19,9 +19,11 @@ public static class MarksFloor
     /// Whether any pooled name is found. When the walk found no folder at all
     /// every pooled name counts as found — the old rule, kept so that an
     /// unreadable or empty course folder cannot switch the floor off (F11).
+    /// The caller decides that once, from the walk BEFORE the gesture: a
+    /// removal that empties the walk is not an unreadable folder (F20).
     /// </summary>
-    public static bool AnyFound(IReadOnlyList<string> pool, IReadOnlyList<WalkedFolder> walk) =>
-        walk.Count == 0 ? pool.Count > 0 : pool.Any(pooled => Found(pooled, walk));
+    public static bool AnyFound(IReadOnlyList<string> pool, IReadOnlyList<WalkedFolder> walk, bool countsEveryName) =>
+        countsEveryName ? pool.Count > 0 : pool.Any(pooled => Found(pooled, walk));
 
     /// <summary>
     /// The pool and the walk after the gesture. An untick takes the name out
@@ -51,8 +53,8 @@ public static class MarksFloor
             .Where(folder => perSection || !string.Equals(folder, name, StringComparison.Ordinal));
         var perSectionFolders = context.PerSectionFolders
             .Where(folder => !perSection || !string.Equals(folder, name, StringComparison.Ordinal));
-        var offeredAfter = shared.Concat(perSectionFolders).Concat(GradedFolderChoices.NamesIn(walkAfter))
-            .Distinct(StringComparer.Ordinal).ToList();
+        // The checklist's own list, so a folder kept by Undo is left out here too.
+        var offeredAfter = GradedFolderChoices.For(shared, perSectionFolders, GradedFolderChoices.NamesIn(walkAfter));
 
         if (!context.PoolWasAsked) return (GradedFolderRule.InferredPool(offeredAfter), walkAfter);
         if (offeredAfter.Contains(name, StringComparer.OrdinalIgnoreCase)) return (pool, walkAfter);

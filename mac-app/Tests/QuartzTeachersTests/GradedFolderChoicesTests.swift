@@ -146,8 +146,8 @@ final class GradedFolderChoicesTests: XCTestCase {
             try GradedFolderChoicesTests.choicesRule()["cases"] as? [[String: Any]]
         )
         XCTAssertGreaterThanOrEqual(
-            cases.count, 14,
-            "The contract lost graded-folder-choice cases: \(cases.count) present, 14 expected at least."
+            cases.count, 19,
+            "The contract lost graded-folder-choice cases: \(cases.count) present, 19 expected at least."
         )
 
         var index: Int = 0
@@ -225,6 +225,22 @@ final class GradedFolderChoicesTests: XCTestCase {
         // nothing under a removed folder reaches the site either.
         XCTAssertEqual(view.gradedFolderChoices, ["Concepts"])
         XCTAssertEqual(course.configuration.gradedFolders, [])
+    }
+
+    /// A folder kept by Undo is neither on the Marks checklist nor in the pool
+    /// a first tick would freeze, whether the settings file lists it or it is
+    /// only on disk (#1068, ruling 220.6).
+    func testAFolderKeptByUndoIsNeitherOfferedNorTicked() throws {
+        let course: Course = try makeCourse(
+            named: "kept",
+            sharedFolders: ["Concepts", "Tasks", "Tasks (kept by Undo)"],
+            directories: ["Concepts", "Tasks", "Tasks (kept by Undo)/Old Tasks", "Thinking Tasks (kept by Undo) 2"]
+        )
+        let view: CourseSettingsView = CourseSettingsView(course: course)
+
+        XCTAssertEqual(view.gradedFolderChoices, ["Concepts", "Tasks"])
+        XCTAssertEqual(view.gradedFoldersBinding.wrappedValue, ["Tasks"])
+        XCTAssertEqual(view.marksSnapshot().choices, ["Concepts", "Tasks"])
     }
 
     // MARK: - What a removal does to the pool
@@ -305,8 +321,8 @@ final class GradedFolderChoicesTests: XCTestCase {
         let rule: [String: Any] = try GradedFolderChoicesTests.gradedFoldersSection()["floor"] as? [String: Any] ?? [:]
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(
-            cases.count, 17,
-            "The contract lost marks-floor cases: \(cases.count) present, 17 expected at least."
+            cases.count, 21,
+            "The contract lost marks-floor cases: \(cases.count) present, 21 expected at least."
         )
 
         var failures: [String] = []

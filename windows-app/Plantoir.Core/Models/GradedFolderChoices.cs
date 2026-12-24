@@ -168,15 +168,29 @@ public static class GradedFolderChoices
     /// <para>The declared lists come first because they are what a teacher
     /// arranged deliberately; the walked names are the safety net underneath
     /// them.</para>
+    ///
+    /// <para>A folder kept by Undo is never among them, whichever it comes
+    /// from: none of it is on a class website, so ticking it would count
+    /// nothing (#1068, ruling 220.6).</para>
     /// </summary>
     public static List<string> For(CourseConfiguration config, IReadOnlyList<string> nestedNames)
     {
         ArgumentNullException.ThrowIfNull(config);
 
+        return For(config.SharedFolders, config.PerSectionFolders, nestedNames ?? Array.Empty<string>());
+    }
+
+    /// <summary>
+    /// The same, from the lists themselves — what the marks floor asks about a
+    /// removal that has not happened yet, with the lists as it would leave them.
+    /// </summary>
+    public static List<string> For(IEnumerable<string> sharedFolders, IEnumerable<string> perSectionFolders,
+                                   IEnumerable<string> nestedNames)
+    {
         var choices = new List<string>();
-        foreach (string name in config.SharedFolders) Offer(choices, name);
-        foreach (string name in config.PerSectionFolders) Offer(choices, name);
-        foreach (string name in nestedNames ?? Array.Empty<string>()) Offer(choices, name);
+        foreach (string name in sharedFolders) Offer(choices, name);
+        foreach (string name in perSectionFolders) Offer(choices, name);
+        foreach (string name in nestedNames) Offer(choices, name);
         return choices;
     }
 
@@ -196,6 +210,8 @@ public static class GradedFolderChoices
     private static void Offer(List<string> choices, string name)
     {
         if (string.IsNullOrEmpty(name)) return;
+        // The two copy lists may name a folder kept by Undo as well as the walk.
+        if (KeptByUndoName.IsAFolderKeptByUndo(name)) return;
         if (choices.Contains(name, StringComparer.Ordinal)) return;
         choices.Add(name);
     }
@@ -269,6 +285,11 @@ public static class GradedFolderChoices
             if (attributes.HasFlag(FileAttributes.ReparsePoint) && child.LinkTarget is not null) continue;
 
             if (SkippedFolders.Contains(name, StringComparer.Ordinal)) continue;
+
+            // Never on a class website, with everything in it, so neither
+            // offered nor walked into (#1068, ruling 220.6). The marks floor
+            // reads this walk, so a kept folder never holds it up.
+            if (KeptByUndoName.IsAFolderKeptByUndo(name)) continue;
 
             if (scopeOfChildren is { } scope
                 && Excluded(scope, name, excludedShared, excludedPerSection)) continue;

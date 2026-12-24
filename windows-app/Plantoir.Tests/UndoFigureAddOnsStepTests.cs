@@ -595,14 +595,20 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
         var (second, secondCourse) = PressWorld(settings, "ICS3U");
         var firstAnswered = new TaskCompletionSource();
         first.OfferAnsweredWhen = firstAnswered.Task;
+        var firstIsUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.WhileOfferIsUp = () => firstIsUp.TrySetResult();
 
         Task firstPress = new ObsidianOpenRoute(first).OpenAsync(firstCourse, firstCourse.DirectoryPath);
+        // Its scan is off this thread: the second press comes only once the first's offer is up.
+        await Task.WhenAny(firstIsUp.Task, firstPress).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(firstIsUp.Task.IsCompleted, "the first press ended with no offer");
         await new ObsidianOpenRoute(second).OpenAsync(secondCourse, secondCourse.DirectoryPath);
         firstAnswered.SetResult();
         await firstPress;
 
         List<JsonObject> steps = Steps();
-        Assert.True(steps.Count == 2, "steps: " + string.Join(", ", WindowsActionsOnTheMacFixture.BeginKeys(ListFolder)));
+        Assert.True(steps.Count == 2, "steps: " + string.Join(", ", WindowsActionsOnTheMacFixture.BeginKeys(ListFolder))
+                                      + $"; added to {firstCourse.Code}: {Added(firstCourse)}, to {secondCourse.Code}: {Added(secondCourse)}");
         Assert.Equal(new[] { AnswerCarried }, Externals(steps[0]));
         Assert.Empty(Externals(steps[1]));
         Assert.Equal(ObsidianFigureAddOns.AddFigureAddOnsActionKey, (string?)steps[1]["action"]?["key"]);

@@ -184,7 +184,8 @@ enum ClassPages {
     ///
     /// An `index.md` is never a class page. That exclusion matters: a folder
     /// index carries the same date as the first class, and treating it as a
-    /// lesson would let a reshuffle move the way in to the folder.
+    /// lesson would let a reshuffle move the way in to the folder. Nor is a
+    /// page kept by Undo: it carries the date of the class it was kept from.
     static func list(forSection sectionNumber: Int, in course: Course) -> [ClassPageSummary] {
         var summaries: [ClassPageSummary] = []
         // The MEMBERSHIP rule, not every per-section folder the course has.
@@ -197,6 +198,9 @@ enum ClassPages {
                 .appendingPathComponent(folderName)
             for pageURL in markdownPages(under: root) {
                 if pageURL.lastPathComponent.lowercased() == "index.md" {
+                    continue
+                }
+                if isKeptByUndo(pageURL, in: course) {
                     continue
                 }
                 summaries.append(
@@ -277,19 +281,42 @@ enum ClassPages {
         return pages
     }
 
+    /// Whether a page is one Undo kept, or is anywhere inside a folder it
+    /// kept: never listed where a teacher or an assistant chooses pages, and
+    /// never a class (#1068, ruling 218.3; `contracts/shared-rules.json` →
+    /// `keptByUndoOffTheWebsite.notListedAsAPage`). Read from the course
+    /// folder down, so what the working folder is called never decides it.
+    static func isKeptByUndo(_ page: URL, in course: Course) -> Bool {
+        // A quick no for nearly every page: the words have a bracket in them.
+        if !page.path.contains("(") {
+            return false
+        }
+        let coursePath: String = course.directoryURL.standardizedFileURL.path + "/"
+        let pagePath: String = page.standardizedFileURL.path
+        if !pagePath.hasPrefix(coursePath) {
+            return KeptByUndoName.isAFileKeptByUndo(page.lastPathComponent)
+        }
+        return KeptByUndoName.isInWhatUndoKeeps(relativePath: String(pagePath.dropFirst(coursePath.count)))
+    }
+
     /// The pages the assistant LISTS for one section — `pagesOfSection`
-    /// without the teacher's How I Teach page (#209), which is never on the
-    /// website and so is never offered to publish, hide or list.
+    /// without the teacher's How I Teach page (#209) and without what Undo
+    /// kept (#1068), which are never on the website and so are never offered
+    /// to publish, hide or list.
     ///
     /// A separate function rather than a skip inside `pagesOfSection`, on
     /// purpose (#209 plan review): that walk is also what renaming classes
     /// rewrites links through, and a How I Teach page that links to
-    /// [[Unit 2, Day 3]] must follow that class when it is renamed. See
+    /// [[Unit 2, Day 3]] must follow that class when it is renamed; a link in
+    /// a kept page does too. See
     /// `contracts/shared-rules.json` → `howITeachPage.notListedAsAPage`.
     static func pagesTheAssistantLists(forSection sectionNumber: Int, in course: Course) -> [URL] {
         var listed: [URL] = []
         for page in pagesOfSection(sectionNumber, in: course) {
             if HowITeachPage.isTheHowITeachPage(page, in: course) {
+                continue
+            }
+            if isKeptByUndo(page, in: course) {
                 continue
             }
             listed.append(page)

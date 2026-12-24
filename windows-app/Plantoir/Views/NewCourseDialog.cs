@@ -653,6 +653,8 @@ public sealed class NewCourseDialog : ContentDialog
         _clubRows.Children.Add(classFolderRow);
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubFrontPageHeadingRow, _headingBox));
         _clubRows.Children.Add(FormBuilders.LabeledRow(WizardWording.ClubNounRow, _nounBox));
+        // A needed row's reason is written when the row is drawn, and it says the chosen word.
+        _nounBox.SelectionChanged += (_, _) => _redrawPerSectionFolders?.Invoke();
         form.Children.Add(_clubRows);
         _classFolderBox.TextChanged += (_, _) => { RenameClubClassFolder(); RefreshCreateEnabled(); };
 
@@ -662,10 +664,6 @@ public sealed class NewCourseDialog : ContentDialog
         form.Children.Add(unitWordRow);
         _unitWordBox.TextChanged += (_, _) => { RefreshUnitWord(); RefreshCreateEnabled(); };
         RefreshUnitWord();
-
-        foreach (string code in LocaleCatalog.Codes) _localeBox.Items.Add(LocaleCatalog.DisplayName(code));
-        _localeBox.SelectedIndex = LocaleCatalog.Codes.ToList().IndexOf(WizardDefaults.DefaultLocale);
-        form.Children.Add(FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, _localeBox));
 
         // -------- Starting Content (offered per course code) --------
         form.Children.Add(FormBuilders.SectionHeaderWithCaption("Starting Content", null));
@@ -857,6 +855,23 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(footerBox, "footerEditor");
         footerBox.TextChanged += (_, _) => _footerHtml = footerBox.Text;
         form.Children.Add(footerBox);
+
+        // -------- Advanced --------
+        // Last and folded, the mac's: what a teacher rarely needs to touch
+        // does not compete with what almost everyone sets.
+        foreach (string code in LocaleCatalog.Codes) _localeBox.Items.Add(LocaleCatalog.DisplayName(code));
+        _localeBox.SelectedIndex = LocaleCatalog.Codes.ToList().IndexOf(WizardDefaults.DefaultLocale);
+        AutomationProperties.SetAutomationId(_localeBox, "newCourseLocalePicker");
+        var advanced = new Expander
+        {
+            Header = "Advanced",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 18, 0, 0),
+            Content = FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, _localeBox),
+        };
+        AutomationProperties.SetAutomationId(advanced, "advancedDisclosure");
+        form.Children.Add(advanced);
 
         return form;
     }
@@ -1321,7 +1336,8 @@ public sealed class NewCourseDialog : ContentDialog
         // wizard does. Never the guess (#431): it protected the FIRST folder of
         // a list with no "class" in it, and missed "All Meetings" entirely.
         ResolvedClassFolder: IsClub ? ClassFolderRule.ProtectedName(_classFolderBox.Text) : null,
-        Noun: IsClub ? ClassNoun.Meeting : ClassNoun.Class);
+        // The word the teacher chose for the club, as the mac's wizard (#1031).
+        Noun: IsClub ? ChosenNoun : ClassNoun.Class);
 
     /// <summary>
     /// Which province's curriculum the switch offers, so the blocked sentence

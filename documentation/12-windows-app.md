@@ -4113,7 +4113,8 @@ and every mac measurement:
 (#496, batch 5B of the catch-up to 1.7.1, 2026-10-15):
 
 **Course Settings → Printing**, between Footer and Content Structure, as on
-the mac: the school name, three switches (Name, Date, Class #), two pickers
+the mac: the school name, three switches (Name, Date, Class #; in a club
+Meeting #, #1031), two pickers
 (top left / bottom left / not printed) and a sketch of the corners
 (`PrintCorners.Sketch`, the bottom-left corner led by
 `courseSettingsWording.printingSampleTitle` since #499). The four keys are
@@ -9522,7 +9523,7 @@ pinned:
 
 **A first write that fails says the mac's "Nothing was changed: {reason}"**
 (`AssistWorkspace.NothingWasChanged`, with "Plantoir doesn’t have permission
-to change one of them." for a permission). That covers a re-date and a
+to change one of this course’s files." for a permission, ruling 221.12). That covers a re-date and a
 roll-over, and since the director's ruling on review F8 it covers a publish or
 hide too: page list, whole unit and `publish_class_on`. Those had said
 `PublishStoppedPartWay` for every `IOException`, which is false when nothing
@@ -12537,6 +12538,27 @@ by the rows SHOWN, so a search or a sort never puts two bands together; the
 plan table and Start of Year are banded the same way (the mac's reason: the
 two steps of one flow look alike). Ids: the boxes keep `sectionVerbPage<i>` and
 `laterClass<i>`, the rows are `sectionVerbPageRow<i>` and `laterClassRow<i>`.
+
+**A tree since #900** (written 2026-12-24, not yet measured). In Publish
+Pages… and Hide Pages… the rows are units, the classes outside any unit, and
+folders, with their pages one step in. The rule is
+`Plantoir.Core/Models/PageTickTree` over `class-planning.json` →
+`pagesToTick`, as on the Mac; `PageTickChoice` holds what is ticked, open and
+searched for, since a row in a closed group has no box to hold a tick.
+`TickTable` stays a `ListView`: WinUI's `TreeView` has no columns, and its
+multiple selection decides for itself what a press on a mixed box changes. A
+group's box is a `CheckBox` whose `OnToggle` is replaced (`GroupTickBox`), so a
+pointer, Space and a screen reader's Toggle all come to the tree's rule and
+WinUI's off, on, mixed cycle never runs; a `Click` handler was rejected, because
+every press, a screen reader's too, comes to `OnToggle` before `Click`, so the
+cycle would already have changed the box. A row tells a screen reader the state
+its box had and the state it has now, mixed among them (`TickRow`). Right opens
+a closed group, else goes to its first row; Left closes an open one, else goes
+to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
+its count as `ItemStatus`. The line that says ticks are hidden by the search
+takes one row's room from the table, so the dialog keeps its height. Ids:
+`sectionVerbGroup-<key>`, `sectionVerbGroupRow-<key>`,
+`sectionVerbGroupChevron-<key>`, the key being the tree's ("unit 1").
 
 **The tick rules, and how each is made:**
 
@@ -19052,7 +19074,7 @@ The links checklist's Publish wrote the kept record plainly (`LaterClassesKept.K
 ### What Windows has built: W7b2-1, Make Room for Classes as one step (#899, #949)
 
 - Make Room's step: file order is the order first planned. For the mac's fixture (unit 1, at day 2) that is `Unit 1, Day 4.md` (the first rename's new name), `Unit 1, Day 3.md` (its old name, removed, then the second rename's new name), `Unit 1, Day 2.md` (removed, then the new blank page), `Unit 2, Day 1.md` (its link, then its date). This is the mac's order exactly; no difference to name. Four `writeFile`, no recompute.
-- Two differences from the mac's `ClassInsertionPlanner.apply`, both sanctioned by the brief's invariant (review 1, L1): a page Make Room cannot READ (another program holding it with no read sharing) refuses the whole action, "Nothing was changed: …", where the mac's `JournaledStep.readText` gives nil and the mac carries it past (a rename named not renamed, a link page or a move skipped) and makes the rest. And the link pass reads the section's pages in `Pages()` order and then the planned ones, where the mac reads `step.markdownFiles` sorted by path (review 1, L2): a page already planned by a rename keeps its place, so the begin line's order can differ from the mac's only when two link pages not otherwise planned are listed in a different order by `PagePaths.MarkdownPages` than by path; the fixture has one such page, so this is unproven either way.
+- Two differences from the mac's `ClassInsertionPlanner.apply`, both sanctioned by the brief's invariant (review 1, L1): a CLASS Make Room cannot READ (another program holding it with no read sharing; since #1068 a page read only for its links is passed over uncounted, as on the mac, and the links are followed in every page of the section, the How I Teach page and pages kept by Undo included) refuses the whole action, "Nothing was changed: …", where the mac's `JournaledStep.readText` gives nil and the mac carries it past (a rename named not renamed, a move skipped) and makes the rest. And the link pass reads the section's pages in `Pages()` order and then the planned ones, where the mac reads `step.markdownFiles` sorted by path (review 1, L2): a page already planned by a rename keeps its place, so the begin line's order can differ from the mac's only when two link pages not otherwise planned are listed in a different order by `PagePaths.MarkdownPages` than by path; the fixture has one such page, so this is unproven either way.
 - Shadow, killed part way through the swap (harness `beforeSwap@1`): the second process leaves a shadow step alone (no list is offered in shadow), so the folder can be left with some pages made and some not, which for Make Room can be one lesson under two names (old Day 4's lesson at both Day 4 and Day 5) until the teacher restores the backup the reply named (review 1, L4). Live, recovery puts every page one way. Each page is always whole. The file-by-file path left the same mix after a crash.
 - #550's carried-past failed write and #422's "with links not updated" count are gone for Make Room: a write that would fail now refuses the whole step. The trail line `MakingRoomDidNotFinishEveryPage` still says what was carried past at plan time; its "with links not updated" count is always 0 now.
 - Shadow, a later class that is a symbolic link: Windows writes the step plainly (no step recorded), a plain copy at the new name and the link itself removed, the file it led to untouched. **Removed by #1055 (2026-11-27), pieces M1 and M3: the Mac now refuses this step before anything changes by the door's general guard (a file a step removes must be a plain file), with the door's existing sentence; the rest of this item records what U4b3 and mac-2 built.** The Mac's clause of `undo.rule.shadow` (U4b3, 2026-11-26) moves the link itself to the new name as one op of its one step (`opKinds.move`'s `linkSha`), writes only the moved date into the file it leads to (never a title: Russell, 2026-11-26, "Shared pages never have day 'x' titles in them"), under the key the FILE's own place calls for (`created` inside the section's folder, `createdSection<N>` for this section only for a file anywhere else: a course-level page, another section's folder, or outside the course; every other date line byte for byte; resolve the link link by link and ask `IsSectionLocal` of the file reached, never of the link's place), and hands the place it leaves to the class below it or the new class in the same step. A later class whose link leads, at any of its hops (each hop by the volume and file id of the place it names, a link or a file, never by name), to another class page of the same section is NOT refused on the Mac any more (U4b3 relink-5, Russell, 2026-11-26): its own text names a page the plan renames, so the link is renamed AND re-pointed in one relinking move (`Reason899W8RelinkedLink`), the new text the old text with only its last path part replaced; it reaches such a page only through a link outside the working folder, so the link is re-pointed straight at the page's new place; it reaches a page the plan leaves (an earlier class), so it is moved as itself with its text kept; nothing is written through any of the three. Insert Class never refuses for where a later class's link leads: a renamed class reaching a renamed class page through an in-between link inside the working folder is renamed as itself and the in-between link re-pointed where it stands (its text with only the last path part changed, once per link); a class only re-dated is re-pointed where it stands (its own text, the in-between link inside, or its own link straight at the page's new place when the link in between is outside). (mac-2, 2026-11-27.) It NEVER refuses a later class whose link leads nowhere (Russell, 2026-11-26, "Never refuse"): that link is moved as itself, its target byte for byte, and nothing else is written for it, no date and never a write through it, so no file is made where it points. Compare the link's place with the place the class below is written to by one spelling, or the class below is written THROUGH the broken link and makes a stray file where it points. Held by name in `UndoMakeRoomStepTests.ALinkedLaterClassIsWrittenPlainlyWithTheLinkRemovedAndItsFileUntouched_WhereTheMacRefusesBeforeAnythingChanges`, which reads the clause, and in the ledger's ten stackCases rows once held under `Reason899W8bLinkedClassPage`, a constant since removed by #1055 (call `makeRoomWithALaterClassThatIsABrokenLink` for the two rows of a link leading nowhere; the six relink-5 rows use `makeRoomWithALaterClassLinkedToAClassItRenames`, `makeRoomWithALaterClassLinkedToALinkedClass` and `makeRoomWithALaterClassLinkedToAnEarlierClass`). W8b piece 22 was to build the Mac's behaviour and retire the test: Struck by Russell's ruling of 2026-11-27: a class page is never a symbolic link; not built. Windows keeps what it does today (a plain copy at the new name, the link removed), the rows stay held.

@@ -40,8 +40,8 @@ struct PrintSettingsView: View {
     /// What the top right corner will say: the chosen blanks.
     private var topRightSketch: String {
         var pieces: [String] = []
-        for blank in configuration.printBlanks {
-            pieces.append(CourseSettingsWording.printingBlank(blank) + " ______")
+        for word in PrintSettingsView.wordsOfTheBlanks(configuration: configuration) {
+            pieces.append(word + " ______")
         }
         return pieces.joined(separator: "   ")
     }
@@ -58,7 +58,7 @@ struct PrintSettingsView: View {
             Text(CourseSettingsWording.printingBlanks)
             HStack(spacing: 16) {
                 ForEach(CourseConfiguration.printBlankOrder, id: \.self) { blank in
-                    Toggle(CourseSettingsWording.printingBlank(blank), isOn: blankBinding(blank))
+                    Toggle(CourseSettingsWording.printingBlank(blank, noun: configuration.classNoun), isOn: blankBinding(blank))
                         .accessibilityIdentifier("printBlank_" + blank)
                 }
             }
@@ -124,6 +124,17 @@ struct PrintSettingsView: View {
             pieces.append(displayedCourseCode.uppercased())
         }
         return pieces.joined(separator: " · ")
+    }
+
+    /// The chosen blanks' words, in the order they print and in the course's
+    /// own noun. Not private, so `PrintablePagesTests` runs every
+    /// `printablePages.corners` case through what the sketch says (#1031).
+    static func wordsOfTheBlanks(configuration: CourseConfiguration) -> [String] {
+        var words: [String] = []
+        for blank in configuration.printBlanks {
+            words.append(CourseSettingsWording.printingBlank(blank, noun: configuration.classNoun))
+        }
+        return words
     }
 
     /// A switch for one blank that writes the whole list in print order.

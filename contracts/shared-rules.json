@@ -7,6 +7,7 @@
       "courseSettingsWording",
       "linksChecklist.wording",
       "pagesDatedByTheBuild.trailLine",
+      "printablePages.words",
       "siteHealth.checks",
       "specialFoldersHelp.rows",
       "specialNames.lastPerSectionFolderBlocked",
@@ -27,7 +28,8 @@
       "detail",
       "reason",
       "rowCaptionNumbered",
-      "pageNaming"
+      "pageNaming",
+      "blankClassNumber"
     ],
     "keysNote": "In copyingAPageBetweenCourses.wording, courseSettingsWording and linksChecklist.wording every key is a sentence unless commentaryKeys names it. In the other tables only the keys named in keysThatAreSentences are, and in specialFoldersHelp.rows why is one too.",
     "commentaryKeys": [
@@ -39,9 +41,6 @@
       "missingAccountID"
     ],
     "staysClass": {
-      "classFolderBlocked.reason": "for the owner: it names “All Classes”, and a club's own folder is All Meetings, so the noun alone does not make it right",
-      "datedAsTheFirstClass": "for the owner: “the first class of the year”, and ruling 201 never says year for a club",
-      "printingBlankClassNumber": "for the owner: it names the blank printed on students' paper (printablePages.words.blankClassNumber), so both change or neither",
       "class website": "the product's name for any site it builds"
     }
   },
@@ -3021,7 +3020,7 @@
       "why": "At any depth so a teacher who files by unit inside `Tasks` does not lose credit. Never the file name, because a page is not assessed work on account of what it is called."
     },
     "choices": {
-      "rule": "The folders the Marks checklist OFFERS: the course's `shared_folders`, then its `per_section_folders`, then every folder found inside the course folder itself \u2014 in that order, de-duplicated by exact name.",
+      "rule": "The folders the Marks checklist OFFERS: the course's `shared_folders`, then its `per_section_folders`, then every folder found inside the course folder itself \u2014 in that order, de-duplicated by exact name. A folder kept by Undo is never one of them, whichever of the three it comes from (`walk.keptByUndo`).",
       "why": "`matching` counts a folder at ANY depth, but a checklist built from the two top-level lists offers depth 1, and `absentIsNotEmpty` means the FIRST TICK FREEZES THE POOL. So anything the build counts today and this list omits loses its marks from that tick onwards, silently and permanently: a teacher who files assessed work in `Portfolios/Tasks` cannot tick it, and every expectation that folder addresses reads as never evaluated on the coverage map. The pool the first tick materialises must be built from this SAME list \u2014 a checklist that shows the walked names while the materialised value is inferred from the top-level lists alone loses the marks just as quietly, and a test covering only the visible list would not catch it.",
       "walk": {
         "maxDepth": 4,
@@ -3029,6 +3028,7 @@
         "skipped": [".merged_output", "merged_output", ".internal", ".obsidian", "node_modules", "Media", ".git"],
         "skippedWhy": "Build output, Plantoir's own bookkeeping, and `Media`. Skipped at ANY depth, and never walked INTO. `Media` is defensible either way \u2014 a teacher grading video portfolios might want it \u2014 and stays out because media is not assessed work in either app today, and differing here would change what the coverage map says. The two build-output names are skipped even where built websites are kept outside the course folder, so a folder left behind from before that move cannot turn up in the list.",
         "skippedMatching": "EXACT, case included. A teacher's own folder called `media` is offered.",
+        "keptByUndo": "A folder kept by Undo is never offered and never walked into, at any depth (#1068, ruling 220.6: “Leave kept folders out of this list.” “Plantoir should not offer a choice that does nothing.”). Its pages are never on a class website, so ticking it would count nothing, and nor would a `Tasks` inside it. The published coverage page does not name one among the folders that count either, whatever `graded_folders` holds. The two copy lists are asked the same question as the walk, because an older settings file may name such a folder. The name is decided by the one rule for a FOLDER, `keptByUndoOffTheWebsite` (`matching`, `nameCases` with `isAFolder`); there is no second rule here.",
         "hidden": "A folder whose name begins with a dot, or which the platform marks hidden, is never offered and never walked into.",
         "links": "A symbolic link or junction is not followed — but a folder is only treated as one when it genuinely has a LINK TARGET, rather than merely carrying a reparse point. The distinction is a Windows caution: the Cloud Files API documents a sync provider's unmaterialised placeholders as reparse points, so an attribute test could skip every folder in a cloud-synced working folder and put that course straight back on the top-level-only list this rule exists to fix. NOT reproduced on the machine this was written on — probing its OneDrive with Files On-Demand on found no reparse-point directories at all — so read it as a hazard the narrower test costs nothing to avoid, rather than as a measured fault.",
         "sectionFolders": "A `sectionN` folder is NOT offered, at any depth, and its children ARE walked — with the PER-SECTION exclusion scope, wherever the section folder was found. Its contents are merged into the site and its own name never appears in a page's path there, so ticking it would count nothing \u2014 while a graded folder inside it certainly does count.",
@@ -3123,7 +3123,37 @@
           "excludedItems": { "shared": ["Tasks"], "per_section": ["Handouts"] },
           "directories": ["Concepts", "Handouts", "Portfolios", "Portfolios/Tasks", "Tasks", "Tasks/Unit 1", "section1", "section1/Handouts", "section1/Tasks"],
           "expect": ["Concepts", "Handouts", "Portfolios", "Tasks"],
-          "why": "The other half of `excludedItems`, and until 2026-09-09 nothing pinned it: a filter that took the UNION of the two lists, or applied either at every depth, passed every case in this list. Three things at once. A top-level `Handouts` is OFFERED, because the per-section list is not consulted against the course's own children. `Portfolios/Tasks` is OFFERED, because the shared list is not consulted below the top level — which is #79's own words, `a nested Portfolios/Tasks still counts when a top-level Tasks has been removed, because those are different folders and only one of them was removed`. And `section1/Handouts` is not offered while `section1/Tasks` is. The `Tasks` in the answer is the one inside `Portfolios`, reached before the top-level `Tasks` is refused — which is also what makes the ORDER here worth reading." }
+          "why": "The other half of `excludedItems`, and until 2026-09-09 nothing pinned it: a filter that took the UNION of the two lists, or applied either at every depth, passed every case in this list. Three things at once. A top-level `Handouts` is OFFERED, because the per-section list is not consulted against the course's own children. `Portfolios/Tasks` is OFFERED, because the shared list is not consulted below the top level — which is #79's own words, `a nested Portfolios/Tasks still counts when a top-level Tasks has been removed, because those are different folders and only one of them was removed`. And `section1/Handouts` is not offered while `section1/Tasks` is. The `Tasks` in the answer is the one inside `Portfolios`, reached before the top-level `Tasks` is refused — which is also what makes the ORDER here worth reading." },
+
+        { "name": "a folder kept by Undo at the top of the course is not offered",
+          "sharedFolders": ["Tasks", "Tests", "Handouts"], "perSectionFolders": [],
+          "directories": ["Tasks", "Tests", "Tests (kept by Undo)", "Handouts"],
+          "expect": ["Tasks", "Tests", "Handouts"],
+          "why": "#1068, ruling 220.6, as it was drawn. Found by the walk alone." },
+
+        { "name": "nor is one that the settings file lists",
+          "sharedFolders": ["Tasks", "Tests (kept by Undo)"], "perSectionFolders": ["All Classes", "Labs (kept by Undo)"],
+          "directories": ["Tasks", "section1", "section1/All Classes"],
+          "expect": ["Tasks", "All Classes"],
+          "why": "The other source of names. Neither folder is on disk, so only the two copy lists can offer them, and a check in the walk alone leaves both on the list." },
+
+        { "name": "nor one inside another folder, and nothing inside a kept folder is offered",
+          "sharedFolders": ["Portfolios"], "perSectionFolders": [],
+          "directories": ["Portfolios", "Portfolios/Labs (kept by Undo)", "Portfolios/Labs (kept by Undo)/Tasks", "Unit 1 (kept by Undo)", "Unit 1 (kept by Undo)/Tests"],
+          "expect": ["Portfolios"],
+          "why": "Nothing in a kept folder is on the website, so `Tasks` and `Tests` inside one count nothing. Leaving out only the name, and still walking in, offers both." },
+
+        { "name": "nor one inside a section, nor one with a number",
+          "sharedFolders": [], "perSectionFolders": ["All Classes"],
+          "directories": ["Tests (kept by Undo) 2", "section1", "section1/All Classes", "section1/Tests (kept by Undo)", "section1/Tests (kept by Undo)/Quizzes"],
+          "expect": ["All Classes"],
+          "why": "Undo adds a number when the first name is taken." },
+
+        { "name": "a name that only looks like one is offered",
+          "sharedFolders": [], "perSectionFolders": [],
+          "directories": ["(kept by Undo) notes", "Tests (kept by Undo) 1"],
+          "expect": ["(kept by Undo) notes", "Tests (kept by Undo) 1"],
+          "why": "Undo gives neither name, so the build publishes both folders and their work counts." }
       ]
     },
     "removingAFolder": {
@@ -3300,7 +3330,31 @@
           "graded": ["Tasks"],
           "directories": ["Concepts", "Tasks"],
           "gesture": {"remove": {"name": "tasks", "scope": "shared"}}, "expect": "ordinary",
-          "why": "`excluded_items` matches exactly (excludedItems.matching), so excluding `tasks` leaves the folder `Tasks` walked, discovered and published. The walk after the removal must drop entries by an EXACT comparison with the removed name, the way the real walk would." }
+          "why": "`excluded_items` matches exactly (excludedItems.matching), so excluding `tasks` leaves the folder `Tasks` walked, discovered and published. The walk after the removal must drop entries by an EXACT comparison with the removed name, the way the real walk would." },
+        { "name": "F18: a pooled folder kept by Undo does not hold the floor up",
+          "sharedFolders": ["Concepts", "Tests"], "perSectionFolders": [],
+          "graded": ["Tests", "Tests (kept by Undo)"],
+          "directories": ["Concepts", "Tests", "Tests (kept by Undo)"],
+          "gesture": {"untick": "Tests"}, "expect": "refused",
+          "why": "#1068, ruling 220.6. Nothing in a kept folder is on the website, so `Tests` is the last folder that counts. The walk does not find a kept folder (`choices.walk.keptByUndo`), so the floor does not either." },
+        { "name": "F19: nor for a course never asked",
+          "sharedFolders": ["Concepts", "Tasks", "Tasks (kept by Undo)"], "perSectionFolders": [],
+          "graded": null,
+          "directories": ["Concepts", "Tasks", "Tasks (kept by Undo)", "Tasks (kept by Undo)/Old Tasks"],
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
+          "why": "The historical rule would infer `Tasks (kept by Undo)` and the `Old Tasks` inside it, because both names contain “task”." },
+        { "name": "F20: whether the walk found nothing is decided before the removal",
+          "sharedFolders": ["Tests", "Tests (kept by Undo)"], "perSectionFolders": [],
+          "graded": ["Tests", "Labs"],
+          "directories": ["Tests", "Tests (kept by Undo)"],
+          "gesture": {"remove": {"name": "Tests", "scope": "shared"}}, "expect": "refused",
+          "why": "Removing the last real folder leaves nothing in the walk. That is not F11's unreadable course: `Tests` was found before, so `Labs`, whose folder has been deleted, still does not count." },
+        { "name": "F21: a kept folder the settings file lists is not in the pool a course never asked is left with",
+          "sharedFolders": ["Tasks", "Tasks (kept by Undo)"], "perSectionFolders": [],
+          "graded": null,
+          "directories": ["section1"],
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
+          "why": "The lists alone, as in F11, where every pooled name counts as found. What is offered after the removal is the checklist's own list, so `Tasks (kept by Undo)` is not on it; joining the two lists without the checklist's check would allow the removal." }
       ]
     },
     "rerunningSetup": {
@@ -5738,6 +5792,16 @@
       "message": "Deploy {course} Section {section} to {destinations} at {moment}.",
       "note": "How a case is run. saved is the course_config.json keys on disk; {folder} is an existing folder the harness makes. The harness writes the first-deploy marker for every non-folder type and passes a Cloudflare Account ID that works, so the plan is SCHEDULABLE and what is compared is the plan, not a refusal (assert that first: a refusal also names destinations). Section 1 of course ICS3U. Which surface compares what: the mac's Schedule a deploy sheet, the first line of plan_scheduled_deploy's result, and Windows' ScheduledDeploy.Describe() compare their FIRST LINE WHOLE with message rendered with the case's sheet as {destinations} and the moment as that surface writes it. Windows' sidebar Schedule Deploy dialog names no moment in its first sentence (the time is picked below it): there, the first sentence must CONTAIN 'to ' + sheet (+ ' ' or '.' after it), rather than adopt message. The assistant's schedule_deploy card must CONTAIN 'to ' + card + ' at '. The schedule_deploy RESULT ('Scheduled: ... deploys to {destinations} at ...') must contain 'deploys to ' + sheet + ' at '. And the destinations a plan names equal, in order, the destinations the scheduled job is written to deploy to (the mac records them as PLANTOIR_SCHEDULED_TO).",
       "why": "#396, Russell's decision (R10, 2026-09-30): the sheet's first sentence names EVERY destination the deploy goes to, not only the primary. {destinations} is every destination, primary first then each additional in the order saved, in the words the schedule sheet has always used for one ('Netlify', 'Cloudflare Pages', a folder's path), joined 'A', 'A and B', 'A, B and C' - no comma before 'and', the same joining an immediate multi-destination deploy's result uses (deployWentOutTo). It is the list the scheduled run deploys to, read from the SAVED settings (actsUseTheSavedSettings, #335); if the settings are saved differently afterwards, the run goes where they say then (#323) and the Save says so (specialNames.settingsSaveScheduledDeployGoesWhereTheCourseDeploysNow). Each entry the file lists is named once, as the run deploys to each: the app never writes the same type twice, but a hand-edited file can, and the sentence then names both, because the run deploys to both."
+    },
+    "planClosing": {
+      "appliesOn": [
+        "mac",
+        "windows"
+      ],
+      "note": "The last two sentences of the plan, and of the Schedule a deploy sheet (a dialog on Windows), each pinned WHOLE. What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class} is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up.",
+      "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
+      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
+      "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead — which could be well after the {class} it was meant for. If that is more than {window} after the time you chose, Plantoir cancels the deploy and the site stays as it is."
     },
     "wording": {
       "note": "Since #322 the two never-deployed refusals are pinned WHOLE, rendered from these templates with {course}, {section} and {destination} filled in, and compared as a whole sentence rather than by a substring: both contain 'has never been deployed to', so a Contains check cannot tell the primary's refusal from an additional destination's. {destination} is 'Netlify' or 'Cloudflare Pages' - a folder keeps no first-deploy marker and never reaches either. The runner that reads these may still classify the OTHER refusals by a phrase.",
@@ -10303,6 +10367,7 @@
       "keepsItsDate": "was published before, so it keeps its date",
       "keepsTheDateItHas": "keeps the date it has",
       "datedAsTheFirstClass": "will have the date of {name}, the first class of the year",
+      "datedAsTheFirstClassForAMeeting": "will have the date of {name}, the club’s first meeting",
       "firstUsedIn": "first used in {name} — it will come with that class",
       "firstUsedInForAMeeting": "first used in {name} — it will come with that meeting",
       "classRow": "a class of its own — tick it to publish it now",
@@ -14032,6 +14097,8 @@
     },
     "classFolderBlocked": {
       "reason": "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can.",
+      "reasonForAMeeting": "“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
+      "folder": "{folder}, in a club's sentence only, is the name on the row the teacher pressed, as it is written there, whatever it is: All Meetings unless the club's folder has another name (#1031, ruling 221.13). An ordinary course's sentence names All Classes, as it always has.",
       "why": "Explains why the folder named All Classes can never be removed, in Course Settings or the New Course Wizard. Russell's decision, 2026-08-24: exactly that folder is never removable; every other per-section folder can be added or removed as before. The name is compared case-insensitively and is ClassFolder.fallbackName."
     },
     "lastPerSectionFolderBlocked": {
@@ -22457,7 +22524,7 @@
       "theDestinationList": "The courses the teacher teaches, by the code a teacher reads, minus the source course. A course kept for reference is never a destination: it is frozen."
     },
     "whatMayBeCopied": {
-      "rule": "A page directly inside a TOP-LEVEL shared folder of the source course, and nothing else.",
+      "rule": "A page directly inside a TOP-LEVEL shared folder of the source course, and nothing else. A page kept by Undo, or in a folder kept by Undo, is never one of them (keptByUndoOffTheWebsite.notListedAsAPage).",
       "nested": "Only the folder's own top level is listed. Measured: 0 of 452 real shared pages, 0 of 38 example-content payloads and 0 of 2,038 skeleton pages sit in a subfolder, and build_site.py's discover_shared_items scans the course root only. So a source subfolder path is never mirrored and no folder is ever created for one.",
       "theFolderItLandsIn": "A TOP-LEVEL shared folder of the DESTINATION that is both listed in shared_folders AND present on disk. A listed folder that is not on disk is not offered, because writing into it would mean creating it. The question starts on the source page's own folder when the destination has one of that name, and on the first otherwise."
     },
@@ -24478,6 +24545,106 @@
         ]
       },
       {
+        "name": "a page kept by Undo, and what is in a folder kept by Undo, are not offered",
+        "why": "#1068, ruling 218.3; keptByUndoOffTheWebsite.notListedAsAPage.",
+        "source": {
+          "folder": "ICS4U-2025",
+          "sharedFolders": [
+            "Concepts",
+            "Concepts (kept by Undo)"
+          ],
+          "pages": [
+            {
+              "path": "Concepts/Recursion.md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts/Recursion (kept by Undo).md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts/Recursion (kept by Undo) 2.md",
+              "text": "x"
+            },
+            {
+              "path": "Concepts (kept by Undo)/Loops.md",
+              "text": "x"
+            }
+          ],
+          "media": []
+        },
+        "destination": {
+          "folder": "ICS4U",
+          "sections": [
+            1
+          ],
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [],
+          "media": []
+        },
+        "offers": [
+          "Concepts/Recursion.md"
+        ]
+      },
+      {
+        "name": "a linked page is the course's own, never the one of its name in a folder kept by Undo",
+        "why": "#1068: a link to it brings the page the website has, as if the kept folder were not there.",
+        "source": {
+          "folder": "ICS4U-2025",
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [
+            {
+              "path": "Concepts/Recursion.md",
+              "text": "See [[Loops]]\n"
+            },
+            {
+              "path": "Concepts/Loops.md",
+              "text": "Body\n"
+            },
+            {
+              "path": "Archive (kept by Undo)/Loops.md",
+              "text": "An older body\n"
+            },
+            {
+              "path": "Tasks (kept by Undo)/Loops.md",
+              "text": "An older body\n"
+            }
+          ],
+          "media": []
+        },
+        "destination": {
+          "folder": "ICS4U",
+          "sections": [
+            1
+          ],
+          "sharedFolders": [
+            "Concepts"
+          ],
+          "pages": [],
+          "media": []
+        },
+        "copy": {
+          "page": "Concepts/Recursion.md",
+          "intoFolder": "Concepts",
+          "alsoCopiesLinkedPages": "yes"
+        },
+        "expect": {
+          "pages": [
+            "Concepts/Recursion.md",
+            "Concepts/Loops.md"
+          ],
+          "mediaCreated": [],
+          "mediaReused": [],
+          "mediaRenamed": {},
+          "skipped": [],
+          "linksLeadingNowhere": []
+        }
+      },
+      {
         "name": "a picture named only inside a comment is not carried",
         "why": "A %% comment is removed before the site is drawn (readingALink.commentIsNeverALink, #331), so a picture named only in the teacher's note is on no page a student sees, and copying it would add a file nothing uses.",
         "source": {
@@ -24644,6 +24811,7 @@
     "printingBlankName": "Name",
     "printingBlankDate": "Date",
     "printingBlankClassNumber": "Class #",
+    "printingBlankClassNumberForAMeeting": "Meeting #",
     "printingSchoolNameGoes": "School name prints",
     "printingCourseCodeGoes": "Course code prints",
     "printingTopLeft": "Top left",
@@ -24667,7 +24835,7 @@
     "sectionPreviewSearch": "Search",
     "sectionPreviewSidebar": ["All Classes", "Concepts", "Tasks"],
     "sectionPreviewSidebarForAMeeting": ["All Meetings", "Concepts", "Tasks"],
-    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added. The sectionPreview* keys are the sample words inside every section's preview (sectionPreviewLook): sectionPreviewWelcome and sectionPreviewStart are the two lines under the page's title, each with its Link words drawn as a link; sectionPreviewSearch is in the search box and sectionPreviewSidebar is the list under it. They are the same for every section, and for every course but for two things: a club reads the ForAMeeting twins (#1031), and {unitWord} is the course's own word for a unit (file-formats.json → `unit_word`: “Unit” when it has none), as the form holds it now: “Start with Module 2, Day 1.” (Russell 2026-12-23, Round 43 ruling 76; sectionPreviewLook.startLineCases).",
+    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks; in a club the last is printingBlankClassNumberForAMeeting, the word its paper prints too: printablePages.words.blankClassNumberForAMeeting, #1031); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added. The sectionPreview* keys are the sample words inside every section's preview (sectionPreviewLook): sectionPreviewWelcome and sectionPreviewStart are the two lines under the page's title, each with its Link words drawn as a link; sectionPreviewSearch is in the search box and sectionPreviewSidebar is the list under it. They are the same for every section, and for every course but for two things: a club reads the ForAMeeting twins (#1031), and {unitWord} is the course's own word for a unit (file-formats.json → `unit_word`: “Unit” when it has none), as the form holds it now: “Start with Module 2, Day 1.” (Russell 2026-12-23, Round 43 ruling 76; sectionPreviewLook.startLineCases).",
     "why": "#369 (2026-09-27): Course Settings' first settings row read “Language / region (Quartz locale)” from v1.1.0 to v1.4.0, naming the site builder in a label a teacher reads (CLAUDE.md rule 1), and it was the first row in plantoir.app's headline picture. The label scan that found it (userFacingLabelWords) found one more: “Quartz default (none chosen)” in the colour-scheme picker. The wizard said “Language / region”; both now say the same thing. REJECTED: keeping “locale” in brackets (a word only a developer uses); putting these in AssistWording (they are not the assistant's words)."
   },
   "clubShortLabel": {
@@ -26560,6 +26728,36 @@
       ]
     },
     "trailLine": "the build left {count} page(s) or folder(s) kept by Undo off the website",
+    "notListedAsAPage": {
+      "rule": "#1068, ruling 218.3 (2026-12-24): “Leave kept pages out of all of these: what an assistant lists, publishes or hides, Publish Pages, Hide Pages, and today’s class.” “Plantoir should not offer what it will not do.” A page kept by Undo, or anywhere inside a folder kept by Undo, is left out wherever a teacher or an assistant chooses pages, and is never counted as a class: list_pages; the pages publish_pages, unpublish_pages and a whole unit find, by title, by place or by date; the pages add_curriculum_mentions can write into; the section check; Publish Pages and Hide Pages, their units and folders and the counts beside them (class-planning.json, pagesToTick); Add Class, Make Room for Classes, class dates and Get Ready for the Start of the Year; the question about classes dated later; today's class (class-planning.json, todaysClassOnTheFrontPage) and the class the front page points at; and copying a page to another course (copyingAPageBetweenCourses), with the pages it brings along. A link is never followed to one, and one never makes the name of an ordinary page fit two pages.",
+      "askedForByName": "The ordinary answer for a page that is not there, never wording.howITeachIsNeverPublished: there is no sentence about kept pages here. A place inside a kept folder is a name of nothing too: it never falls back to the ordinary page of the same name.",
+      "askedForByNameCases": [
+        {"asked": "Unit 1, Day 2 (kept by Undo)", "why": "Its own name."},
+        {"asked": "section1/All Classes/Unit 1, Day 2 (kept by Undo)", "why": "Its place, beside its original."},
+        {"asked": "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "Its place inside a kept folder: its own name is the ordinary page's, which must not be published or hidden instead."},
+        {"asked": "Unit 1 (kept by Undo)/Unit 1, Day 2", "why": "The end of that place."}
+      ],
+      "askedForByNameCasesRead": "Each is asked of publish_pages and unpublish_pages, one at a time, in section 1 of a course whose folder All Classes holds “Unit 1, Day 2”, “Unit 1, Day 2 (kept by Undo)” and, in the folder “Unit 1 (kept by Undo)”, another “Unit 1, Day 2”. The answer is wording.noPageCalled with the name as it was asked, and no page is changed.",
+      "notNarrowed": "The walk that puts links right when a class or a folder is renamed is NOT narrowed, as howITeachPage.notListedAsAPage.notNarrowed: a link in a kept page still follows the class it names, so the page works when it is opened in Obsidian. The skip is made at each listing, never inside the shared walk.",
+      "cases": [
+        {"path": "section1/All Classes/Unit 1, Day 1.md", "listed": true, "aClass": true, "why": "An ordinary class page."},
+        {"path": "section1/All Classes/Unit 1, Day 1 (kept by Undo).md", "listed": false, "aClass": false, "why": "Kept beside its original."},
+        {"path": "section1/All Classes/Unit 1, Day 9 (kept by Undo) 2.md", "listed": false, "aClass": false, "why": "The newest class by its date, were it one."},
+        {"path": "section1/All Classes/Unit 1 (kept by Undo)/Unit 1, Day 3.md", "listed": false, "aClass": false, "why": "Its own name says nothing: the folder it is in does."},
+        {"path": "section1/All Classes/Unit 1 (kept by Undo) 2/Extra/Unit 1, Day 4.md", "listed": false, "aClass": false, "why": "At any depth."},
+        {"path": "section1/index (kept by Undo).md", "listed": false, "aClass": false, "why": "A front page kept beside the section's own."},
+        {"path": "Concepts/Loops (kept by Undo).md", "listed": false, "aClass": false, "why": "A page every section shares."},
+        {"path": "Concepts (kept by Undo)/Loops.md", "listed": false, "aClass": false, "why": "A shared folder kept at the top of the course."},
+        {"path": "How I Teach (kept by Undo).md", "listed": false, "aClass": false, "why": "Not THE page, and not listed either."},
+        {"path": "section1/All Classes/Unit 1, Day 2 (kept by Undo) notes.md", "listed": true, "aClass": true, "why": "A name the rule does not match is an ordinary page's."},
+        {"path": "Concepts/Kept by Undo.md", "listed": true, "aClass": false, "why": "The same, for a page that is not a class."}
+      ],
+      "casesRead": "Each path is relative to the course folder, one page at a time, in a course whose class folder is All Classes and whose shared folder is Concepts. `listed`: section 1's listing for an assistant shows it. `aClass`: it is among section 1's class pages.",
+      "appliesOn": [
+        "mac",
+        "windows"
+      ]
+    },
     "leftAlone": "What is kept inside `Media` is not looked for: the site shares the teacher's own Media folder instead of copying it."
   },
   "howITeachPage": {
@@ -32697,6 +32895,7 @@
       "blankName": "Name",
       "blankDate": "Date",
       "blankClassNumber": "Class #",
+      "blankClassNumberForAMeeting": "Meeting #",
       "pageLabel": "Page {n} of {total}",
       "answersPageLabel": "Answers {n} of {total}",
       "where": "print is the button on a printable page's date line, at its trailing edge, and it opens a menu (modes.menu): paper names the choice of portrait or landscape at its top, then questionsOnly, answersOnly and both, the three ways of printing, in that order - nothing prints until one is chosen (decision 29). preparing is said beside the button while the handout is made; openingInBrowser instead, in Plantoir's own preview, which hands the page to the teacher's web browser to print (previewPane); couldNotPrepare when nothing could be printed; incomplete when the handout was laid out but something in it would have been cut off or left out, so it was not printed (completeness). landscapeInDialog shows in the menu, under the papers, while Landscape is chosen: Safari does not take its orientation from the page, so its print window opens on Portrait and shrinks every landscape page onto a portrait sheet until Landscape is chosen there too (measured, Safari 26.6, #499), and that window covers the page while it is open, so the sentence is read before it opens (fix review S2). Chrome and Edge follow the page; the sentence is conditional, so it is true there too. answersTitle heads the answers, the page's title filled in, and ends the bottom-left corner of every answer page (footer); answersHeading heads them on a page with no title. questionLabel is how a question is RECOGNISED (a heading or a callout title reading `Question 3`); numberLabel is how it is numbered on paper, partMark a lettered part, partLabel an answer to a part, answerLabel an answer that sits under no question at all (labels, questionItems). The blanks and the two page labels print in the corners (corners, pageLabels).",
@@ -32782,7 +32981,7 @@
       "commandP": "⌘P (the browser's own Print) on a printable page prints questionsOnly, laid out by the browser rather than paginated by the page: no answers, question bodies left out, the Curriculum connection left out (curriculumConnection), everything else unfolded, the site's sidebars hidden, in light colours and in the handout's look (paperLook) (decision 7). Its page box writes margins and NO size, so the browser's own dialog decides portrait or landscape in every browser (paper). Its corners are printed where the browser supports them (Chrome and Edge do; Safari and Firefox print none), its bottom-left corner is the page's title then the settings' text (footer), and its page label counts the whole document. A page that is not printable prints exactly as it did before #454: every print rule is scoped to printable pages, and the class that marks one is set on each page load and taken off on the next (review B2)."
     },
     "corners": {
-      "rule": "One piece of text per corner, identical on every page (decision 4). topLeft holds what is placed at header_left and bottomLeft what is placed at footer_left (print_school_name_at, print_course_code_at); two in one corner read \"School · CODE\", school first, joined by \" · \". topRight is the blanks, in the order Name, Date, Class #, each its word and a line of underscores (blankLines gives each line's length), joined by blankJoin. bottomRight is always the page label (pageLabels). The course code is the one a teacher reads (`course_code` for a course kept for reference, the folder otherwise), in capitals. An empty school name is no school name.",
+      "rule": "One piece of text per corner, identical on every page (decision 4). topLeft holds what is placed at header_left and bottomLeft what is placed at footer_left (print_school_name_at, print_course_code_at); two in one corner read \"School · CODE\", school first, joined by \" · \". topRight is the blanks, in the order Name, Date, Class # (Meeting # in a course whose `class_noun` is meeting, #1031: the stored value stays class_number, and the words the build hands the page hold the course's own word under blankClassNumber and no ForAMeeting key, so an ordinary course's site is what it was), each its word and a line of underscores (blankLines gives each line's length), joined by blankJoin. bottomRight is always the page label (pageLabels). The course code is the one a teacher reads (`course_code` for a course kept for reference, the folder otherwise), in capitals. An empty school name is no school name.",
       "blankLines": { "name": 24, "date": 12, "class_number": 6 },
       "blankJoin": "     ",
       "cases": [
@@ -32795,6 +32994,7 @@
         { "name": "blanks of null are the default", "folder": "ICS3U", "settings": { "course_code": "ICS3U", "print_blanks": null }, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________", "bottomLeft": "ICS3U" }, "why": "The build reads a null print_blanks as absent (print_settings._blanks), so the paper prints Name and Date; an app reading it as no blanks draws a sketch the paper contradicts (Windows #496's plan review H3, 2026-10-15). An empty list is no blanks; null is not a list." },
         { "name": "blanks in any order, an unknown one and a repeat", "folder": "ICS3U", "settings": { "course_code": "ICS3U", "print_blanks": ["class_number", "name", "seat", "name"] }, "expect": { "topLeft": "", "topRight": "Name ________________________     Class # ______", "bottomLeft": "ICS3U" } },
         { "name": "all three blanks", "folder": "ICS3U", "settings": { "course_code": "ICS3U", "print_blanks": ["name", "date", "class_number"] }, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________     Class # ______", "bottomLeft": "ICS3U" } },
+        { "name": "all three blanks in a club", "folder": "CODING", "settings": { "course_code": "CODING", "class_noun": "meeting", "print_blanks": ["name", "date", "class_number"] }, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________     Meeting # ______", "bottomLeft": "CODING" }, "why": "#1031, ruling 221.15. The setting and the paper are drawn by two programs, the app and scripts/print_settings.py: this case holds both to the club's word." },
         { "name": "a course kept for reference prints the code a teacher reads", "folder": "ICS4U-2025", "settings": { "course_code": "ICS4U", "kept_for_reference": true }, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________", "bottomLeft": "ICS4U" } },
         { "name": "a course code in small letters prints in capitals", "folder": "ics3u", "settings": {}, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________", "bottomLeft": "ICS3U" } },
         { "name": "a school name of only spaces is none", "folder": "ICS3U", "settings": { "course_code": "ICS3U", "print_school_name": "   " }, "expect": { "topLeft": "", "topRight": "Name ________________________     Date ____________", "bottomLeft": "ICS3U" } },
@@ -33069,6 +33269,7 @@
           "except anything in a teacher-only folder",
           "Go through every line, on the rendered pages of every copy",
           "The school's name comes only from the course's settings or from the teacher in this conversation",
+          "when it is `meeting` (a club), the `class_number` blank prints as Meeting #",
           "say plainly that students who press Print will get the answers",
           "is never what the button offers",
           "The starters are finished sheets to imitate, not empty templates.",
@@ -56961,7 +57162,7 @@
       ]
     },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -57014,15 +57215,60 @@
         ]
       },
       "aPageLockedOrReadOnly": {
-        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause keeps the row, but for a full disk (aFullDisk).",
-        "sheet": ["title", "nothingChanged", "sentence"]
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. The section's own front page (ruling 221.6) says theFrontPage's sentence instead, which names the file as the Finder and File Explorer show it: “Front page” is Plantoir's name for it, and no file has that name. An assistant has no Try Again to choose, so it says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), a space between them, for the model and for the teacher alike. The two endings are two written sentences, never one made from the other. That the page is the front page is carried as data (on Windows through _meta too), never read out of the words wording.frontPage: a teacher may have a page of that name, and it is named as itself. cases: a page at path, made really locked or read-only, for each cause the platform has: says is the sentence, page what {page} is. Any other cause keeps the row, and asSentences for an assistant, but for a full disk (aFullDisk).",
+        "sheet": ["title", "nothingChanged", "sentence"],
+        "theFrontPage": {
+          "locked": {
+            "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+          },
+          "readOnly": {
+            "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again.",
+            "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
+          }
+        },
+        "asAnAssistant": {
+          "aPage": {
+            "locked": {
+              "mac": "“{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "“{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          },
+          "theFrontPage": {
+            "locked": {
+              "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          }
+        },
+        "cases": [
+          {"why": "A class page.", "path": "courses/ICS3U/section1/All Classes/Unit 3, Day 2.md", "says": "aPage", "page": "Unit 3, Day 2"},
+          {"why": "The section's own front page.", "path": "courses/ICS3U/section1/index.md", "says": "theFrontPage"},
+          {"why": "A page the teacher named Front page: it is named as itself.", "path": "courses/ICS3U/section1/Front page.md", "says": "aPage", "page": "Front page"},
+          {"why": "A unit's own index is not the front page.", "path": "courses/ICS3U/section1/Unit 3/index.md", "says": "aPage", "page": "index"}
+        ]
+      },
+      "aFileWithNoPermission": {
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "sentences": {
+          "windows": "Plantoir doesn’t have permission to change one of this course’s files."
+        }
       },
       "aFullDisk": {
-        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too: the row's words when a page was refused, the title and nothingChanged alone when the list was. Never tried again by itself (retry.cases).",
+        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. An assistant, which has no Try Again, says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), whichever was full, and never the row. Never tried again by itself (retry.cases).",
         "sheet": ["title", "nothingChanged", "sentence"],
         "sentences": {
           "mac": "This Mac’s disk is full. Make some room, then choose Try Again.",
           "windows": "Your PC’s disk is full. Make some room, then choose Try Again."
+        },
+        "asAnAssistant": {
+          "mac": "This Mac’s disk is full. Make some room, then ask again.",
+          "windows": "Your PC’s disk is full. Make some room, then ask again."
         },
         "cases": [
           {"stoppedBy": "page", "row": true},
@@ -57069,7 +57315,7 @@
         "tryAgainButton": "Try Again",
         "asSentences": "{title} {nothingChanged} {label}: {value}."
       },
-      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
       "whatCases": [
         {
           "name": "every page of a numbered course, which has no units",
@@ -61450,13 +61696,13 @@
     ]
   },
   "problemMessages": {
-    "rule": "Ruling 219 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's icon as the system draws it, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The caution triangle, the system's critical alert, is shown exactly when something of the teacher's could be lost: `critical` below. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
+    "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `awaits` is the one exception, and says whose answer it waits for. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet; ruling 220.16) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is, except the quit question, whose row is chosen as it is made. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet; ruling 220.16) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
     "messages": [
-      { "id": "quitWhileWorkIsUnderWay", "says": "shared-rules.json quittingWhileWorkIsUnderWay", "couldBeLost": "a website part way updated, until it is deployed again", "critical": false, "awaits": "Not critical until the owner answers question 5 of 2026-12-24 on ruling 219: the triangle never (a), only when a new password may not be saved (b), or always (c). This row is critical for c alone." },
-      { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "awaits": "The quit question when the password of a share is being changed, whatever else is under way. Not critical until the owner answers question 5, as the row above; critical for b and c." },
+      { "id": "quitWhileWorkIsUnderWay", "says": "shared-rules.json quittingWhileWorkIsUnderWay", "couldBeLost": "a website part way updated, until it is deployed again", "critical": false, "ruled": "221.5" },
+      { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "ruled": "221.5" },
       { "id": "deleteTheNewWebsiteToo", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteTitle", "couldBeLost": "the new website and the links students have saved to it; Undo cannot bring it back", "critical": true },
       { "id": "newWebsiteWasNotDeleted", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteNotDeletedTitle", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianBeforeUndoOrRedo", "says": "shared-rules.json undo.wording.undoObsidianHoldTitle", "couldBeLost": null, "critical": false },
@@ -61471,8 +61717,8 @@
       { "id": "backupsCloseToTheirLimit", "says": "course-management.json backups.spaceLimit.alert.title", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRemoveCourse", "says": "shared-rules.json undo.wording.removeCourseObsidianQuestion", "couldBeLost": null, "critical": false },
       { "id": "deployAfterAnUndo", "says": "After an Undo that left one section's website showing what was undone: Deploy or Cancel", "couldBeLost": null, "critical": false },
-      { "id": "deleteABackupForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the backup, on a drive with no Trash", "critical": false, "awaits": "Not critical until the owner answers question 4 of 2026-12-24 on ruling 219; then this line goes and critical is his answer." },
-      { "id": "deleteAnArchiveForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the archive, on a drive with no Trash", "critical": false, "awaits": "Not critical until the owner answers question 4 of 2026-12-24 on ruling 219; then this line goes and critical is his answer." },
+      { "id": "deleteABackupForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the backup, on a drive with no Trash", "critical": false, "ruled": "221.4" },
+      { "id": "deleteAnArchiveForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the archive, on a drive with no Trash", "critical": false, "ruled": "221.4" },
       { "id": "backUpFailed", "says": "course-management.json backups.sharedMedia.wording.backupCouldNotBeSavedTitle", "couldBeLost": null, "critical": false },
       { "id": "courseWasRestored", "says": "course-management.json backups.restoreWholeCourse.wording.restoredTitle", "couldBeLost": null, "critical": false },
       { "id": "sectionWasRestored", "says": "course-management.json backups.restoreOneSection.wording.doneTitle", "couldBeLost": null, "critical": false },

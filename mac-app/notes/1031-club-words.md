@@ -27,7 +27,7 @@
 - The build's own progress lines, file, folder, tool and JSON names, and the tools' descriptions (read by the model).
 - The wizard's starting points for an ordinary course. Help is not in this piece.
 
-## For the owner (unchanged; on `clubWords.staysClass`)
+## For the owner (ruled 2026-12-24 as 221.13 to 221.15 and built: `221-f-last-club-words.md`)
 
 1. `specialNames.classFolderBlocked.reason`: "“All Classes” holds your class pages and lessons...". Mechanical: "“All Classes” holds your meeting pages and lessons...", but a club's folder is All Meetings.
 2. `linksChecklist.wording.datedAsTheFirstClass`: "will have the date of {name}, the first class of the year". Mechanical: "...the first meeting of the year"; ruling 201 never says year for a club.
@@ -37,7 +37,6 @@
 
 - The section preview's sample line "Start with Week 2, Day 1" has the wrong shape for a club, which has no days.
 
-- In the New Course wizard the Mac follows the word chosen for a club; Windows always says meeting.
 - A club whose class folder is named All Classes, or whose word was changed later.
 - The build's console lines ("date of the class it shows", "Dated N pages from the first class") stay in the class form.
 

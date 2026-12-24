@@ -31,6 +31,8 @@ public class SpecialNamesContractTests
                      SpecialNames.LastGradedFolderBlockedWizard);
         Assert.Equal(Reason("classFolderBlocked"),
                      SpecialNames.ClassFolderBlocked);
+        Assert.Equal(SpecialNamesJson["classFolderBlocked"]!["reasonForAMeeting"]!.ToString(),
+                     SpecialNames.ClassFolderBlockedForAMeeting);
         Assert.Equal(Reason("lastPerSectionFolderBlocked"),
                      SpecialNames.LastPerSectionFolderBlocked);
         Assert.Equal(Reason("sectionIndexFileBlocked"),

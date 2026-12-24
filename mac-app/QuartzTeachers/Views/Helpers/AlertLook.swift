@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Every message Plantoir says in a system alert, and whether it shows the
-/// caution triangle (ruling 219): `contracts/shared-rules.json` →
-/// `problemMessages`, one case for each row.
+/// caution triangle (rulings 219 and 221): `contracts/shared-rules.json` →
+/// `problemMessages`, one case for each row. Every one shows Plantoir's icon.
 ///
 /// Apple, Alerts: "Use a caution symbol sparingly… Use the symbol only when
 /// extra attention is really needed, as when confirming an action that might
@@ -84,8 +84,8 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
 
     // MARK: - Computed properties
 
-    /// Whether something of the teacher's could be lost, so that the alert
-    /// shows the caution triangle.
+    /// Whether the alert shows the caution triangle: something of the
+    /// teacher's could be lost, and no ruling says it shows none.
     var isCritical: Bool {
         switch self {
         case .deleteTheNewWebsiteToo:
@@ -109,9 +109,12 @@ extension NSAlert {
 
     // MARK: - Functions
 
-    /// Gives this alert the look its message has in the contract.
+    /// Gives this alert the look its message has in the contract. The system
+    /// draws the icon by itself only on an alert that stands alone, so it is
+    /// set for one that is put on a window.
     func wearLook(of message: ProblemMessage) {
         alertStyle = message.alertStyle
+        icon = NSApp.applicationIconImage
     }
 }
 
@@ -123,22 +126,34 @@ extension View {
     /// line, and gives it their look. Messages that share an alert are all
     /// critical or none is.
     ///
-    /// `dialogSeverity` reaches EVERY dialog presented within the view it is
-    /// on, so it is applied only for a critical message, and a critical
+    /// Both modifiers reach EVERY dialog presented within the view they are
+    /// on. For the icon that does no harm: every alert has the same one. The
+    /// severity is applied only for a critical message, and a critical
     /// message's alert stands on a view of its own (as `MainWindowView`'s
-    /// `offerHost` does), never on a chain with others.
+    /// `offerHost` does), never on a chain with others. The severity alone
+    /// would show the triangle without the icon.
     @ViewBuilder
     func alertLook(_ messages: ProblemMessage...) -> some View {
         if AlertLook.isCritical(messages) {
-            dialogSeverity(DialogSeverity.critical)
+            dialogIcon(AlertLook.icon)
+                .dialogSeverity(DialogSeverity.critical)
         } else {
-            self
+            dialogIcon(AlertLook.icon)
         }
     }
 }
 
 /// The look of an alert that says any one of several messages.
 nonisolated enum AlertLook {
+
+    // MARK: - Computed properties
+
+    /// Plantoir's icon. macOS shows it by itself only on an alert that
+    /// stands alone, not on one that belongs to a window (ruling 221.1).
+    @MainActor
+    static var icon: Image {
+        return Image(nsImage: NSApp.applicationIconImage)
+    }
 
     // MARK: - Functions
 

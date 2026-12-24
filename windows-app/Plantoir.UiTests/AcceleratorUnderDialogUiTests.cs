@@ -167,7 +167,8 @@ public class AcceleratorUnderDialogUiTests
                                  string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
                 string chosen = Describe(second);
                 second.AsWindow().Close();
-                if (!Retry.WhileFalse(() => desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length == windowsBefore,
+                // A look UI Automation did not answer in time, as a window goes, is asked again.
+                if (!Retry.WhileFalse(() => DrivenApp.Once("Plantoir's windows", () => desktop.FindAllChildren(cf => cf.ByProcessId(pid)))?.Length == windowsBefore,
                                       TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result)
                     // What was there. On 2026-10-23 this showed the right window
                     // chosen and still open, so it was not a tooltip or a popup (#638).
@@ -182,6 +183,8 @@ public class AcceleratorUnderDialogUiTests
                 Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), TimeSpan.FromSeconds(10)).Result, "the folder picker would not close");
                 break;
         }
+        // The main window's element is not available either once Plantoir has ended: said for what it is.
+        Assert.False(app.HasExited, $"Plantoir ended as what {key} opened was closed");
         app.Window.Focus();
         Thread.Sleep(500);
     }

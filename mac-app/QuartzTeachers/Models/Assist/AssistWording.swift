@@ -1720,6 +1720,27 @@ nonisolated enum AssistWording {
         return "Remember \(count) \(noun.singular) \(dates) for \(place), from \(first) to \(last)."
     }
 
+    /// Where a list of dates came from: a line of the proposal, and of the
+    /// answer that shows a section's dates.
+    static func classDatesCameFrom(_ source: String) -> String {
+        return "Where they came from: \(source)."
+    }
+
+    /// The proposal's line about the dates it would replace.
+    ///
+    /// - Parameters:
+    ///   - count: how many dates are remembered now.
+    ///   - recorded: the day they were recorded, "2026-09-01", when it is known.
+    ///   - source: where those dates came from.
+    static func classDatesReplace(count: Int, recorded: String?, source: String) -> String {
+        let dates: String = count == 1 ? "date" : "dates"
+        var recordedNote: String = ""
+        if let recorded {
+            recordedNote = ", recorded \(recorded)"
+        }
+        return "This replaces the \(count) \(dates) already remembered\(recordedNote) — from \(source)."
+    }
+
     /// A column read with something in it that is not a date.
     ///
     /// - Parameter source: where the column came from, "the pasted dates".
@@ -2301,9 +2322,8 @@ nonisolated enum AssistWording {
     /// the thing a teacher opens; the console is a part of it.
     static let whereTheOutputIs: String = "The output is in that section's window in Plantoir."
 
-    /// The last words of make-room's reply when other classes moved, after
-    /// `otherClassesMoved`. Named rather than typed inline, so that reply
-    /// carries no copy of the undo caveat of its own (#185).
+    /// The last words of make-room's answer, after what it says of the new
+    /// pages (ruling 221.8), whether or not other classes moved.
     static let lookTheSectionOverBeforePublishing: String =
         "Look the section over in Plantoir before you deploy."
 

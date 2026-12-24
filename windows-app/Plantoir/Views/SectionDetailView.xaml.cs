@@ -858,6 +858,19 @@ public sealed partial class SectionDetailView : UserControl
             ReadTheCoverage();
     }
 
+    /// <summary>
+    /// Gives <paramref name="element"/> its tooltip, only when its words are
+    /// not the ones it has. A tooltip given again is a new one: the pointer
+    /// resting there is not told it, and one that shows goes. The pointer
+    /// reaching Deploy has the leases looked at (#828), and every look draws
+    /// this page again.
+    /// </summary>
+    private static void SetTheTip(FrameworkElement element, string? words)
+    {
+        if (Equals(ToolTipService.GetToolTip(element), words)) return;
+        ToolTipService.SetToolTip(element, words);
+    }
+
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     internal void RefreshPreviewTitle()
     {
@@ -923,7 +936,7 @@ public sealed partial class SectionDetailView : UserControl
         var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
                                            DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed, _sectionNumber);
         DeployButton.IsEnabled = deploy.Enabled;
-        ToolTipService.SetToolTip(DeployFrame, deploy.Tip);
+        SetTheTip(DeployFrame, deploy.Tip);
 
         bool running = _previewRunner.IsRunning;
         // #514: titled by what a press will do — the setting, or the other
@@ -934,7 +947,7 @@ public sealed partial class SectionDetailView : UserControl
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
         var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere);
-        ToolTipService.SetToolTip(PreviewButton, preview.Tip);
+        SetTheTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
         AutomationProperties.SetHelpText(PreviewButton, preview.HelpText);

@@ -76,20 +76,32 @@ public sealed partial class AssistWorkspace
     /// <param name="Folder">Its folder in the course, to tell apart two pages of one title.</param>
     public sealed record MenuPage(string Name, string Title, string Folder, bool IsClass, DateOnly? Date);
 
+    /// <summary>What Publish Pages… or Hide Pages… opens with (#900).</summary>
+    /// <param name="Offered">The pages to tick: hidden ones to publish, or visible ones to hide.</param>
+    /// <param name="Classes">EVERY class page of the section, offered or not, which the current unit is judged by (<c>class-planning.json</c> → <c>pagesToTick.whenTheSheetOpens</c>).</param>
+    public sealed record MenuPages(IReadOnlyList<MenuPage> Offered, IReadOnlyList<MenuPage> Classes);
+
     /// <summary>
     /// The pages Publish Pages… (hidden ones) or Hide Pages… (visible ones)
     /// offers for a section: classes first, by date then title, then the rest
     /// by folder then title — never the How I Teach page. A page whose flag
     /// cannot be read is offered to Publish Pages… too: publishing it writes
     /// the flag out in full, which is how such a page is mended (the mac's
-    /// <c>SectionVerbSheetModel.rows</c>). Read in-process, changing nothing.
+    /// <c>SectionVerbSheetModel.rows</c>). With them, every class page of the
+    /// section. Read in-process, changing nothing.
     /// </summary>
-    public IReadOnlyList<MenuPage> PagesToOffer(string courseCode, int section, bool publishing)
+    /// <remarks>
+    /// Each file is read ONCE and nothing is planned: the plan is made after
+    /// Continue, for the pages ticked. A page neither offered nor a class gets
+    /// no row, as on the mac, which reads its pages as the sheet opens too.
+    /// </remarks>
+    public MenuPages PagesToTick(string courseCode, int section, bool publishing)
     {
         var course = Course(courseCode);
         int number = Section(course, section);
         var classes = new List<MenuPage>();
         var others = new List<MenuPage>();
+        var everyClass = new List<MenuPage>();
         foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, number).Where(p => ListsAsAPage(course, p)))
         {
             string text;
@@ -97,13 +109,14 @@ public sealed partial class AssistWorkspace
             bool visible = !PageFrontmatter.IsDraft(text, number);
             bool certain = PageFrontmatter.Visibility(text, number) != PageVisibility.CannotTell;
             bool offered = publishing ? (!visible || !certain) : visible;
-            if (!offered) continue;
-            var planned = Plan(course, number, page, draft: !publishing, viaLink: false);
+            bool isClass = IsAClassPage(course, number, page);
+            if (!offered && !isClass) continue;
             string name = SectionVerbs.PageName(course.DirectoryPath, page);
             int slash = name.LastIndexOf('/');
-            var row = new MenuPage(name, planned.DisplayTitle ?? planned.Title, slash > 0 ? name[..slash] : "",
-                                   planned.IsClassPage, planned.Date);
-            (row.IsClass ? classes : others).Add(row);
+            var row = new MenuPage(name, PagePaths.DisplayTitle(page, text), slash > 0 ? name[..slash] : "", isClass,
+                                   PageFrontmatter.CreatedOn(text, number, PagePaths.IsSectionLocal(course.DirectoryPath, page)));
+            if (row.IsClass) everyClass.Add(row);
+            if (offered) (row.IsClass ? classes : others).Add(row);
         }
         var orderedClasses = classes
             .OrderBy(row => row.Date is null)
@@ -112,7 +125,7 @@ public sealed partial class AssistWorkspace
         var orderedOthers = others
             .OrderBy(row => row.Folder, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase);
-        return orderedClasses.Concat(orderedOthers).ToList();
+        return new MenuPages(orderedClasses.Concat(orderedOthers).ToList(), everyClass);
     }
 
     /// <summary>A class Make Room for Classes… can make room in front of.</summary>
@@ -192,7 +205,7 @@ public sealed partial class AssistWorkspace
     /// way has said since #165.
     /// </summary>
     internal static string ReasonItStopped(Exception error) => error is UnauthorizedAccessException
-        ? "Plantoir doesn’t have permission to change one of them."
+        ? UndoActionStep.NoPermissionToChangeAFile
         : error.Message;
 
     /// <summary>

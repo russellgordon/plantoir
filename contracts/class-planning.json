@@ -5050,6 +5050,72 @@
         "why": "The path names today's class's place from the site's root (`writtenAs`) — `All Classes/Thread 5/`, where it is filed. Copying “Thread 4/” as written would name a page that does not exist, and the front page would show nothing while the app reported it had moved."
       },
       {
+        "name": "today's class has a version kept by Undo beside it: the class itself is offered",
+        "today": "2026-09-30",
+        "classes": [
+          {
+            "title": "Unit 2, Day 4",
+            "created": "2026-09-29T07:00:00.000-0400",
+            "publish": true
+          },
+          {
+            "title": "Unit 2, Day 5 (kept by Undo)",
+            "created": "2026-09-30T07:00:00.000-0400",
+            "publish": true
+          },
+          {
+            "title": "Unit 2, Day 5",
+            "created": "2026-09-30T07:00:00.000-0400",
+            "publish": true
+          }
+        ],
+        "indexText": "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-29T07:00:00.000-0400\nenableToc: false\nexcludeBacklinks: true\n---\n# Most Recent Class\n\n![[Unit 2, Day 4]]\n",
+        "expectAsk": {
+          "show": "Unit 2, Day 5",
+          "shows": "Unit 2, Day 4"
+        },
+        "why": "A page kept by Undo is not a class (#1068, ruling 218.3; `shared-rules.json` → `keptByUndoOffTheWebsite.notListedAsAPage`): it carries the class's own date, and it is never on the website."
+      },
+      {
+        "name": "the only page dated today is one kept by Undo",
+        "today": "2026-09-30",
+        "classes": [
+          {
+            "title": "Unit 2, Day 4",
+            "created": "2026-09-29T07:00:00.000-0400",
+            "publish": true
+          },
+          {
+            "title": "Unit 2, Day 5 (kept by Undo) 2",
+            "created": "2026-09-30T07:00:00.000-0400",
+            "publish": true
+          }
+        ],
+        "indexText": "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-29T07:00:00.000-0400\nenableToc: false\nexcludeBacklinks: true\n---\n# Most Recent Class\n\n![[Unit 2, Day 4]]\n",
+        "expectAsk": null,
+        "why": "Plantoir does not offer what it will not do: a kept page on the front page would show students nothing."
+      },
+      {
+        "name": "the only page dated today is inside a folder kept by Undo",
+        "today": "2026-09-30",
+        "classes": [
+          {
+            "title": "Unit 2, Day 4",
+            "created": "2026-09-29T07:00:00.000-0400",
+            "publish": true
+          },
+          {
+            "title": "Unit 2, Day 5",
+            "created": "2026-09-30T07:00:00.000-0400",
+            "publish": true,
+            "folder": "All Classes/Unit 2 (kept by Undo)"
+          }
+        ],
+        "indexText": "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-29T07:00:00.000-0400\nenableToc: false\nexcludeBacklinks: true\n---\n# Most Recent Class\n\n![[Unit 2, Day 4]]\n",
+        "expectAsk": null,
+        "why": "What is inside a kept folder is treated as the kept folder is, whatever the page's own name says."
+      },
+      {
         "name": "an embed of one heading of the class",
         "today": "2026-09-30",
         "classes": [

@@ -86,6 +86,18 @@ public static class SpecialNames
     public const string ClassFolderBlocked =
         "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can.";
 
+    /// <summary>The same in a club (#1031, ruling 221.13); {folder} is the name on the row pressed.</summary>
+    public const string ClassFolderBlockedForAMeeting =
+        "“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.";
+
+    /// <summary>
+    /// Why <paramref name="folder"/>, the row pressed, cannot be removed: a
+    /// club reads its folder's own name; any other course reads the sentence
+    /// that names All Classes, whatever case its row is in.
+    /// </summary>
+    public static string ClassFolderBlockedFor(string folder, ClassNoun noun) =>
+        ClassPageSchemes.Say(noun, ClassFolderBlocked, ClassFolderBlockedForAMeeting.Replace("{folder}", folder));
+
     public const string LastPerSectionFolderBlocked =
         "Each section needs at least one folder for its class pages and lessons. Add another per-section folder first before removing this one.";
 
