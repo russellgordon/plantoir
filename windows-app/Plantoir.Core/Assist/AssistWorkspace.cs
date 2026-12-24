@@ -3753,6 +3753,8 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
+            if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
+                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
                 throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code));
             throw new AssistRefusal(
@@ -3931,6 +3933,8 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
+            if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
+                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code));
         }
     }

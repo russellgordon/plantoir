@@ -157,7 +157,7 @@ public sealed class RollOverRecordsTests : IDisposable
         return names;
     }
 
-    /// <summary>Every file under the course and the built output, with its bytes; readable while another program holds it.</summary>
+    /// <summary>Every file under the course and the built output, with its bytes, and every folder, so an empty one left behind is seen.</summary>
     private SortedDictionary<string, string> EveryFileAndItsBytes()
     {
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -165,6 +165,8 @@ public sealed class RollOverRecordsTests : IDisposable
         {
             foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
                 files[path] = Convert.ToHexString(File.ReadAllBytes(path));
+            foreach (string path in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
+                files[path] = "a folder";
         }
         return files;
     }
@@ -236,45 +238,136 @@ public sealed class RollOverRecordsTests : IDisposable
         Assert.Equal(before, EveryFileAndItsBytes());
     }
 
+    public static TheoryData<AssistSurface, bool, string> EveryRoute()
+    {
+        var rows = new TheoryData<AssistSurface, bool, string>();
+        foreach (AssistSurface surface in Surfaces)
+            foreach (bool datesAlreadyRight in new[] { false, true })
+                foreach (string website in new[] { "new", "same" }) rows.Add(surface, datesAlreadyRight, website);
+        return rows;
+    }
+
     /// <summary>
-    /// Another program that lets nobody read the record, or a record's folder
-    /// that cannot be listed: found while the rollover is planned, before any
-    /// step. The dates are already right, so no copy of the course is made
-    /// first. MUST FAIL with the plan made outside the refusal's catch.
+    /// Another program that lets nobody READ a file of the record, on every
+    /// route: met by the copy of the course where one is made first, and by
+    /// the plan where none is. The whole reply is the ruled sentence, and no
+    /// path is shown. MUST FAIL with the copy's failure said as a copy's, or
+    /// the plan made outside the refusal's catch.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ARecordThatCannotBeReadStopsTheRolloverInPlainWords(bool theFolder)
+    [MemberData(nameof(EveryRoute))]
+    public void ARecordThatCannotBeReadStopsTheRolloverInPlainWords(AssistSurface surface, bool datesAlreadyRight, string website)
+    {
+        Lay(Netlify);
+        if (datesAlreadyRight) PutTheDatesRight();
+        SortedDictionary<string, string> before = EveryFileAndItsBytes();
+        int entries = _history.Entries.Count;
+        CallToolResult said;
+        using (HeldOpen(Fragment, FileShare.None)) said = RollOver(surface, website);
+        Assert.Equal(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), Summary(said));
+        Assert.Equal(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), Body(said));
+        Assert.Equal(before, EveryFileAndItsBytes());
+        Assert.Equal(entries, _history.Entries.Count);
+    }
+
+    /// <summary>An ordinary re-date stopped by the same file still says its own sentence: the record is no part of it.</summary>
+    [Fact]
+    public void AReDateThatIsNotARolloverSaysNothingOfTheRecord()
+    {
+        string said;
+        using (HeldOpen(Fragment, FileShare.None))
+            said = Body(new PlantoirTools(Workspace(AssistSurface.LocalWindow)).ReDateClasses("ICS3U", 1).GetAwaiter().GetResult());
+        Assert.DoesNotContain(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), said);
+    }
+
+    /// <summary>A record's folder that cannot be listed, the dates already right: found while the rollover is planned.</summary>
+    [Fact]
+    public void ARecordWhoseFolderCannotBeListedStopsTheRolloverInPlainWords()
     {
         Lay(Netlify);
         PutTheDatesRight();
         SortedDictionary<string, string> before = EveryFileAndItsBytes();
         CallToolResult said;
-        using (theFolder ? Denied(Record, FileSystemRights.ListDirectory, InheritanceFlags.None) : HeldOpen(Fragment, FileShare.None))
-        {
-            said = RollOver(AssistSurface.LocalWindow, "new");
-        }
+        using (Denied(Record, FileSystemRights.ListDirectory, InheritanceFlags.None)) said = RollOver(AssistSurface.LocalWindow, "new");
         Assert.Equal(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), Summary(said));
         Assert.Equal(before, EveryFileAndItsBytes());
     }
 
-    /// <summary>roll_over_section, the outside assistant's own tool, says the same sentence whole.</summary>
-    [Fact]
-    public void RollOverSectionSaysTheSameSentence()
+    /// <summary>
+    /// A record of two files, the second one held: the first, already moved,
+    /// goes back, and the folder made for them goes. MUST FAIL with the first
+    /// left where it was moved to.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFirstFileOfTheRecordGoesBackWhenTheSecondCannotMove(bool datesAlreadyRight)
     {
+        string second = Path.Combine(Record, "20260602T120000Z-netlify.json");
+        File.WriteAllText(second, """{"places": ["Concepts/Another"]}""");
         Lay(Netlify);
+        if (datesAlreadyRight) PutTheDatesRight();
         SortedDictionary<string, string> before = EveryFileAndItsBytes();
+        CallToolResult said;
+        using (HeldOpen(second, FileShare.Read)) said = RollOver(AssistSurface.Menu, "new");
+        Assert.Equal(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), Summary(said));
+        Assert.Equal(before, EveryFileAndItsBytes());
+    }
+
+    /// <summary>The outside assistant's own tool, which always starts a new website.</summary>
+    private string RollOverSection()
+    {
         string timetable = Path.Combine(Folder, "timetable.csv");
         File.WriteAllText(timetable, "F,\nSep-8,1,\nSep-10,2,\n");
+        return new PlantoirTools(Workspace(AssistSurface.Outside))
+            .RollOverSection("ICS3U", 1, timetable, "F", default, startYear: 2026).GetAwaiter().GetResult();
+    }
+
+    /// <summary>roll_over_section says the same sentence whole, held for reading too, whether or not a date changes.</summary>
+    [Theory]
+    [InlineData(FileShare.Read, false)]
+    [InlineData(FileShare.Read, true)]
+    [InlineData(FileShare.None, false)]
+    [InlineData(FileShare.None, true)]
+    public void RollOverSectionSaysTheSameSentence(FileShare share, bool datesAlreadyRight)
+    {
+        Lay(Netlify);
+        if (datesAlreadyRight) PutTheDatesRight();
+        SortedDictionary<string, string> before = EveryFileAndItsBytes();
         string said;
-        using (HeldOpen(Fragment, FileShare.Read))
-        {
-            said = new PlantoirTools(Workspace(AssistSurface.Outside))
-                .RollOverSection("ICS3U", 1, timetable, "F", default, startYear: 2026).GetAwaiter().GetResult();
-        }
+        using (HeldOpen(Fragment, share)) said = RollOverSection();
         Assert.Equal(Sentence("rolloverCouldNotUpdateThePublishedPagesRecord"), said);
         Assert.Equal(before, EveryFileAndItsBytes());
+    }
+
+    /// <summary>
+    /// roll_over_section on a course that moved to Cloudflare (#960): last
+    /// year's Netlify record goes with the rest; one that cannot be read is
+    /// left and not mentioned; one another program holds stops it.
+    /// </summary>
+    [Theory]
+    [InlineData("free")]
+    [InlineData("cannotBeRead")]
+    [InlineData("locked")]
+    public void RollOverSectionOnACourseThatMovedHosts(string state)
+    {
+        DeployTo("cloudflare_pages");
+        if (state == "cannotBeRead") Directory.CreateDirectory(Netlify); else Lay(Netlify);
+        SortedDictionary<string, string> before = EveryFileAndItsBytes();
+        string said;
+        using (state == "locked" ? HeldOpen(Netlify, FileShare.Read) : null) said = RollOverSection();
+        if (state == "locked")
+        {
+            Assert.StartsWith("Nothing was changed", said);
+            Assert.Equal(before, EveryFileAndItsBytes());
+            return;
+        }
+        Assert.True(Directory.Exists(KeptRecord), "rolled over: " + said);
+        Assert.Equal(state == "free", File.Exists(KeptNetlify));
+        Assert.Contains(state == "free"
+            ? AssistWording.RolloverStartedANewWebsite($".netlify_sites/section1.previous-{Stamp}.json")
+            : AssistWording.RolloverHadNoWebsiteYet, said);
+        Assert.DoesNotContain(Sentence("rolloverCouldNotTell"), said);
     }
 
     /// <summary>
@@ -307,6 +400,13 @@ public sealed class RollOverRecordsTests : IDisposable
         var refused = new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse, path), "in use");
         Assert.Equal(isTheRecords, LinksChecklist.TheRecordCouldNotBeUpdated(refused, 1));
         Assert.False(LinksChecklist.TheRecordCouldNotBeUpdated(new IOException("in use"), 1));
+        if (path is null) return;
+        var held = new FileHeldOpenException(Path.Combine(Folder, path.Replace('/', '\\')), new IOException("in use"));
+        Assert.Equal(isTheRecords, LinksChecklist.TheRecordCouldNotBeUpdated(held, 1));
+        // As the copy made first says it: the cause is carried, never read from the words.
+        Assert.Equal(isTheRecords, LinksChecklist.TheRecordCouldNotBeUpdated(
+            Plantoir.Core.SharedMedia.SharedMediaProblem.CouldNotSave("in use", held), 1));
+        Assert.False(LinksChecklist.TheRecordCouldNotBeUpdated(Plantoir.Core.SharedMedia.SharedMediaProblem.CouldNotSave("in use"), 1));
     }
 
     // ---- A host the course no longer deploys to (#960) -------------------------------

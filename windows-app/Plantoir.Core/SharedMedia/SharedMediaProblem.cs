@@ -107,7 +107,8 @@ public sealed class SharedMediaProblem : Exception
 
     // ---- Initializer ---------------------------------------------------------------
 
-    private SharedMediaProblem(SharedMediaProblemCase problemCase, string? named, int count, string? programWords)
+    private SharedMediaProblem(SharedMediaProblemCase problemCase, string? named, int count, string? programWords, Exception? cause = null)
+        : base(null, cause)
     {
         Case = problemCase;
         Named = named;
@@ -142,9 +143,10 @@ public sealed class SharedMediaProblem : Exception
     public static SharedMediaProblem MediaHasTooManyEntries(int count) =>
         new(SharedMediaProblemCase.MediaHasTooManyEntries, null, count, null);
 
-    /// <summary>A program or the system failed; <paramref name="programWords"/> is its own message, for the trail only.</summary>
-    public static SharedMediaProblem CouldNotSave(string programWords) =>
-        new(SharedMediaProblemCase.CouldNotSave, null, 0, programWords);
+    /// <summary>A program or the system failed; <paramref name="programWords"/> is its own message, for the trail only.
+    /// <paramref name="cause"/> is kept as the inner exception, so a caller can tell a file another program holds from any other failure (#958).</summary>
+    public static SharedMediaProblem CouldNotSave(string programWords, Exception? cause = null) =>
+        new(SharedMediaProblemCase.CouldNotSave, null, 0, programWords, cause);
 
     public static SharedMediaProblem BackupFolderUnreadable() =>
         new(SharedMediaProblemCase.BackupFolderUnreadable, null, 0, null);

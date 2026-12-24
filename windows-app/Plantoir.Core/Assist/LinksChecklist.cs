@@ -279,11 +279,20 @@ public static class LinksChecklist
     /// its folder, or the folder it is set aside in (#958; the mac's
     /// <c>PublishedPagesRecord.couldNotBeUpdated</c>). On this platform that
     /// is also a file another program lets nobody read: the rollover stops
-    /// for it too, since it cannot be moved either.
+    /// for it too, since it cannot be moved either, and the copy of the
+    /// course made first, which reads it, is stopped there as well.
     /// </summary>
     internal static bool TheRecordCouldNotBeUpdated(Exception error, int section)
     {
-        if (error is not UndoStepRefusedException { Refusal.Path: { } refusedAt }) return false;
+        string? refusedAt = error switch
+        {
+            UndoStepRefusedException refused => refused.Refusal.Path,
+            Plantoir.Core.Models.FileHeldOpenException held => held.FilePath,
+            // The assistant's and the menu's copy is a small backup, which says any failure as its own problem.
+            Plantoir.Core.SharedMedia.SharedMediaProblem { InnerException: Plantoir.Core.Models.FileHeldOpenException held } => held.FilePath,
+            _ => null,
+        };
+        if (refusedAt is null) return false;
         foreach (string part in refusedAt.Split('/', '\\'))
         {
             if (part.StartsWith($"section{section}.published-pages", StringComparison.OrdinalIgnoreCase)) return true;

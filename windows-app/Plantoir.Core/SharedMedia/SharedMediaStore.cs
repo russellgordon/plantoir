@@ -165,7 +165,7 @@ public sealed partial class SharedMediaStore
         catch (Exception error)
         {
             NoteCouldNotBeSaved(courseCode, zipName, error.Message);
-            throw SharedMediaProblem.CouldNotSave(error.Message);
+            throw SharedMediaProblem.CouldNotSave(error.Message, error);
         }
     }
 
