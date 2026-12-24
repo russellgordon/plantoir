@@ -600,11 +600,11 @@ public sealed partial class SidebarPane : UserControl
         if (askedIn is null) return;
         var items = Workspace.BackupItems.ToList();
 
-        // Three columns (80 + 200 + 150 and two 12-point gaps, with the rows'
-        // padding) fit in 520, so the width the dialog had is kept.
-        var panel = new StackPanel { Spacing = 8, MinWidth = 520 };
+        // Four columns (80 + 200 + 150 + 180 and three 12-point gaps, with the
+        // rows' padding) need 680, more than a dialog's own widest.
+        var panel = new StackPanel { Spacing = 8, MinWidth = 680 };
 
-        int[] widths = { 80, 200, 150 };
+        int[] widths = { 80, 200, 150, 180 };
         Grid Columns()
         {
             var grid = new Grid { ColumnSpacing = 12 };
@@ -626,7 +626,7 @@ public sealed partial class SidebarPane : UserControl
                 BackupMaker.Menu m => $"{SubjectMenuLayout.Title(m.InMenu, Workspace.ClassNounOf(item.CourseCode))} menu, Section {m.SectionNumber}",
                 _ => "You",
             };
-            string[] cells = { item.CourseCode, item.WhenDescription, who };
+            string[] cells = { item.CourseCode, item.WhenDescription, who, item.KeptInAllBackups };
             for (int i = 0; i < cells.Length; i++)
             {
                 var cell = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis };
@@ -654,7 +654,7 @@ public sealed partial class SidebarPane : UserControl
             }
         }
 
-        // The header: Course and Made sort; Made By is a label. The
+        // The header: Course and Made sort; Made By and Kept are labels. The
         // ids are allBackupsSort…, never allBackups-…, which names a row.
         var header = Columns();
         header.Margin = new Thickness(16, 0, 12, 0);   // over the rows' own padding
@@ -693,6 +693,10 @@ public sealed partial class SidebarPane : UserControl
         var madeBy = new TextBlock { Text = "Made By", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(madeBy, 2);
         header.Children.Add(madeBy);
+        var kept = new TextBlock { Text = BackupItem.KeptLabel, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(kept, "allBackupsKeptHeader");
+        Grid.SetColumn(kept, 3);
+        header.Children.Add(kept);
         TitleTheHeaders();
         Fill();
         panel.Children.Add(header);
@@ -706,6 +710,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
+        dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
@@ -896,6 +901,45 @@ public sealed partial class SidebarPane : UserControl
             other.Workspace.ReloadBackupsOnly();
             other.SidebarPane.Refresh();
         }
+    }
+
+    /// <summary>
+    /// The one alert about the space backups use (#1063, <c>spaceLimit.alert</c>),
+    /// over this window, once no other dialog is up in it: most backups are
+    /// saved while one is. Answers whether the teacher answered it: one already
+    /// answered elsewhere, or whose folder this window no longer shows once its
+    /// turn comes, is not shown.
+    /// </summary>
+    /// <param name="newest">The figures it says, read when it is shown.</param>
+    internal async Task<bool> ShowTheBackupSpaceAlert(Func<BackupSpaceKeeper.News> newest)
+    {
+        // What follows the dialog that closed, a result or a second question,
+        // goes first: shown while this alert was up, it would be dropped.
+        do
+        {
+            await TheSlotIsFree();
+            await WhatIsQueuedHasRun();
+        }
+        while (EffectiveXamlRoot is { } root && PopupHoldingADialog(root) is not null);
+
+        BackupSpaceKeeper.News news = newest();
+        if (App.Settings.BackupSpaceLimitTold || _window.IsClosed || Workspace.WorkspacePath is not { } folder
+            || !WorkingFolder.IsTheSame(Plantoir.Core.Models.Workspace.CoursesDirectory(folder), news.CoursesDirectory)) return false;
+        var dialog = new ContentDialog
+        {
+            Title = BackupSpaceWording.AlertTitle,
+            Content = new TextBlock { Text = BackupSpaceWording.AlertMessage(news.InUse, news.Limit), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = BackupSpaceWording.OpenSettingsButton,
+            CloseButtonText = BackupSpaceWording.NotNowButton,
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        AutomationProperties.SetAutomationId(dialog, "backupSpaceAlert");
+        DialogButtons.EnablePrimary(dialog, true);
+        // folder-check: not needed — the answer opens Settings, and acts on no folder read before the dialog.
+        ContentDialogResult? answer = await ShowWhenTheSlotIsFree(dialog);
+        if (answer == ContentDialogResult.Primary) SettingsWindow.Show(SettingsSection.Backups);
+        // A window closed under it is no answer.
+        return answer is not null && !_window.IsClosed;
     }
 
     /// <summary>
@@ -1866,7 +1910,7 @@ public sealed partial class SidebarPane : UserControl
                     await BackUpCourse(course);
                 return;
             }
-            await ShowError(alert.Title, alert.Message);
+            await ShowError(alert.Title, alert.Message, waitForTheSlot: true);
             return;
         }
         // The zip ran off this thread: a window that shows another folder by
@@ -1885,8 +1929,11 @@ public sealed partial class SidebarPane : UserControl
                       "Anything you add from now on won't be in this backup.",
             CloseButtonText = "OK",
         };
+        // Never dropped because another is up, the alert about backup space included (#1063).
+        await TheSlotIsFree();
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         // folder-check: not needed — nothing follows this dialog but a discard.
-        await ShowDialogSafelyAsync(dialog);
+        await ShowWhenTheSlotIsFree(dialog);
         _ = when;
     }
 
@@ -1947,6 +1994,10 @@ public sealed partial class SidebarPane : UserControl
         // Greyed while a question is being asked or the course is zipped
         // (above); this only backs that up, as the mac's isBeingCopied does.
         if (RestoreWaits(item.CourseCode)) return;
+        // The backup the question is about, and then the one being put back:
+        // held from here until the restore has ended on every way out, so
+        // nothing Plantoir removes by itself takes it (#1063, #1145).
+        using IDisposable inUse = BackupHolds.Hold(item.FilePath);
         SetAskingWhichRestore(true);
         RestoreChoice choice;
         int section = 0;
@@ -2563,6 +2614,14 @@ public sealed partial class SidebarPane : UserControl
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
         }
+    }
+
+    /// <summary>Returns once everything already queued on the window's thread has run: its turn comes after theirs, never on a clock.</summary>
+    private Task WhatIsQueuedHasRun()
+    {
+        var hasRun = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => hasRun.TrySetResult())) hasRun.TrySetResult();
+        return hasRun.Task;
     }
 
     private static Microsoft.UI.Xaml.Controls.Primitives.Popup? PopupHoldingADialog(XamlRoot root)

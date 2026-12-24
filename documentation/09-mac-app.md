@@ -4649,7 +4649,7 @@ brought to match in stage 3.
 
   **The width changes with the pane too (#1028).** As in Safari's
   Settings, choosing a pane gives the window that pane's width: Assistant
-  650, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
+  650, Obsidian 580, Other Assistants 560, Preview, Deploying and Backups 540.
   Nothing is stored and the window has no resize handle. A wider pane
   grows the window to the right from its left edge, so the rule above
   holds across the screen as well (`leftAfterResize`,
@@ -14114,8 +14114,8 @@ does earn a line, it belongs with a `backup made` event rather than on its
 own, and both go in `contracts/shared-rules.json` → `activityTrail` together.
 
 **What a teacher is told about such a copy was left alone**, deliberately.
-`BackupItem.keptDescription` says "The assistant made this one; its five most
-recent are kept" — which is now not quite true of a zip the pruner is skipping.
+`BackupItem.keptDescription` says "Until there are five newer ones, or backups
+reach their space limit" — which is not quite true of a zip the pruner is skipping.
 Wording it separately would mean a new sentence a teacher reads, with a home
 in the contract and a test, to describe a case that only arises for a folder
 carried from a Mac whose calendar is not Gregorian; the common sentence would
@@ -14591,7 +14591,7 @@ MODEL line 4).
 **All Backups.** A first row in the Backups group, **All Backups**
 (`SidebarSelection.allBackups`, remembered with the window like every other
 selection), opens `AllBackupsView`: a table of every backup — Course, Made,
-Made By — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
+Made By, Kept — with ordinary macOS multiple selection (⌘-click, ⇧-click) and ONE
 button whose label carries the count ("Delete 3 Backups…"). It goes through a
 confirmation with the single delete's honesty: for good, nothing kept, the
 courses untouched. **A backup the open assistant conversation holds** (below)
@@ -14617,8 +14617,66 @@ a restore or an import, and the shared Media store's own accounting (its trail
 lines carry counts, no size, since 785b-7's lows). `backups.sizeCases` and the two `assist-wording.json` keys
 `backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
 with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
-Mac's two constants that fed them. #1063 (the cap)
-builds its own count against the store when it is built.
+Mac's two constants that fed them.
+
+**The limit on the space backups use (#1063).** Settings ▸ Backups is the one
+place it is shown, and the one alert about it. `BackupSpaceLimit` is the
+choice, `BackupSpace` the count and the rule (`backups.spaceLimit` in
+`contracts/course-management.json`), `BackupSpaceKeeper` the pass started
+after every saved copy, not awaited. What a backup uses is its zip and the
+shared pictures it lists, each picture once for the folder; removing one of
+two backups that list the same pictures frees only its zip. The passes of
+one working folder run one after another (`BackupSpaceKeeper.start` awaits the
+one before): two together each kept their own backup and took the other's, and
+left none. A pass measures off the main actor, then asks who holds a backup
+and moves files to the Trash in ONE turn of the main actor, so a hold taken
+during the measuring is seen. What is held is `heldPaths`
+(`spaceLimit.neverRemoved`); when it cannot be told (an Undo list, a lease or
+a record that does not read) nothing is removed. The strict readings are
+`UndoHeldByZip.zipsTheListMayNeed` and `WorkLeaseFiles.whatOtherProgramsMayNeed`,
+beside the lenient ones Delete Backup uses.
+A backup being read is held by the reading itself (`BackupsInUse`), never by a
+window: the assistant's Restore Section goes on after its window is closed.
+**Only the app removes.** The process an outside assistant talks to cannot see
+what the app's windows hold, so it starts no pass; the app's next one makes the
+room.
+**The keep-five rule asks the same question (#1145; `backups.pruneHolds`).**
+`CourseArchiver.pruneBackups` used to ask the Undo list only, so five newer
+copies deleted the one an open conversation, or a restore under way, still
+needed, outright. It now asks `heldPaths` about those past the five, in the
+turn it deletes in, and passes over a held one, which goes at a later pruning.
+A held one still counts among the five; one the Undo list names does not, as
+before. `backUpCourse` ends its own copy's record before it prunes, because a
+course being copied holds all of its backups and nothing would ever be pruned.
+In the process an outside assistant talks to it deletes nothing, like the
+pass, so the app does it instead (`pruneEveryCourse`): every course, when a
+window opens the folder and at the start of each pass. Without that a course
+only ever changed from Claude, Codex or GitHub Copilot kept every copy. The
+listing runs off the main actor and only the courses past five come back to
+it, so the window never waits.
+Until the teacher has answered the one alert nothing is removed (ruling
+181), judged when the backup is saved.
+A removed small backup's pictures are held as Delete Backup holds them
+(`SharedMediaStore.keepForUndo`, 61 days, `undo-space-<UUID>.json`), or it is
+not moved: without that the sweep took them a day later and a backup put back
+from the Trash had lost them.
+When the backups cannot be made to fit, nothing is removed: taking Plantoir's
+own away would cost the teacher ways back and still leave them over (R43-92).
+It is not a step on the Undo list, being no action of the teacher's; the Trash
+is the way back.
+A pass that would have moved one but could not tell which are still needed
+says so on the trail (`Outcome.couldNotTell`): an unreadable line on the Undo
+list can last 61 days, and the limit would look broken with nothing written.
+**Where a teacher reads how long a backup stays (ruling 200;
+`backups.howLongItStays`).** One backup's pane is three rows
+(`BackupItem.paneRows`, drawn by `FactsQuestionFacts`), and All Backups has a
+Kept column in place of a paragraph. Settings ▸ Backups has Show All Backups…
+(`BackupsSettingsView.showAllBackups`): it brings forward the window of the
+folder the pane counts, with All Backups selected, and leaves Settings open.
+It is grey with no folder open, or none of its backups, because All Backups is
+not in the sidebar then. Rejected: counting a picture no backup lists (the sweep takes
+it within a day or so, and backups would go to make room for it), and the
+delete door (it is an Undo step and speaks to the teacher).
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,
 as the single delete always did (the single delete is now its one-item case),

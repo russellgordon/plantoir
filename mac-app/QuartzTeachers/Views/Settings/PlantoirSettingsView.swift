@@ -12,8 +12,8 @@ import SwiftUI
 /// answer in one list, and the teacher would have to work out which was which
 /// every time they opened it.
 ///
-/// **Five panes since #855 — Assistant, Preview, Obsidian, Deploying and
-/// Other Assistants.** Four panes since #495 — Assistant, Preview, Obsidian
+/// **Six panes: Assistant, Preview, Obsidian, Deploying, Backups (#1063) and
+/// Other Assistants (#855).** Four panes since #495 — Assistant, Preview, Obsidian
 /// and Deploying.
 /// Three panes since #504 — Assistant, Preview and Deploying. Two panes,
 /// Assistant and Deploying, in a `TabView` since the HIG sweep
@@ -72,6 +72,13 @@ struct PlantoirSettingsView: View {
                     Label("Deploying", systemImage: "paperplane")
                 }
                 .tag(SettingsPane.deploying.rawValue)
+            // How much space backups may use (#1063, R43-92).
+            BackupsSettingsView()
+                .settingsPaneFitsItsContent(width: SettingsPane.backups.width, tallest: placement.tallest)
+                .tabItem {
+                    Label(BackupSpaceWording.paneTitle, systemImage: "clock.arrow.circlepath")
+                }
+                .tag(SettingsPane.backups.rawValue)
             // The outside assistants Plantoir can set up (#855, ruling 3):
             // last, because Plantoir works without any of them.
             OtherAssistantsSettingsView()

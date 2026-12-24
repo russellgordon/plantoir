@@ -31,7 +31,15 @@ public partial class App : Application
     private static long _activations;
 
     /// <summary>The next activation's number (UI thread only).</summary>
-    internal static long NextActivation() => ++_activations;
+    internal static long NextActivation()
+    {
+        long now = ++_activations;
+        AWindowCameToTheFront?.Invoke();
+        return now;
+    }
+
+    /// <summary>A folder window came in front: Settings ▸ Backups counts the front one's (#1063). Raised before that window has noted it, so a listener reads later.</summary>
+    internal static event Action? AWindowCameToTheFront;
 
     /// <summary>
     /// The working folder a Settings change joins (#899 Win-32, Round 24): the
@@ -48,6 +56,32 @@ public partial class App : Application
             windows.Add((folder, window.InFrontAt));
         }
         return AppSettings.FolderInFront(windows);
+    }
+
+    /// <summary>The window of <see cref="FrontmostWorkingFolder"/>: the one of that folder last in front; null with no folder window open.</summary>
+    internal static MainWindow? FrontmostFolderWindow()
+    {
+        if (FrontmostWorkingFolder() is not { } folder) return null;
+        MainWindow? front = null;
+        foreach (MainWindow window in _windows)
+        {
+            if (window.IsClosed || window.Workspace.State != WorkspaceState.Ready || window.Workspace.WorkspacePath != folder) continue;
+            if (front is null || window.InFrontAt > front.InFrontAt) front = window;
+        }
+        return front;
+    }
+
+    /// <summary>Whether windows are open on more than one working folder.</summary>
+    internal static bool SeveralFoldersAreOpen()
+    {
+        string? first = null;
+        foreach (MainWindow window in _windows)
+        {
+            if (window.IsClosed || window.Workspace.State != WorkspaceState.Ready || window.Workspace.WorkspacePath is not { } folder) continue;
+            if (first is null) first = folder;
+            else if (!WorkingFolder.IsTheSame(first, folder)) return true;
+        }
+        return false;
     }
 
     public App()
@@ -184,6 +218,7 @@ public partial class App : Application
         }
 
         Settings.FrontmostWorkingFolder = FrontmostWorkingFolder;
+        BackupSpaceNews.Listen(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
         // `app updated` (#337): the first launch of a new version, whoever
         // installed it. "By its own updater" when the installer left its

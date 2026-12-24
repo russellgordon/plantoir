@@ -162,6 +162,44 @@ public sealed class AppSettings
     /// <summary>The listeners of <see cref="PreviewOpensAtChanged"/>, each heard on its own thread (#949 E4).</summary>
     private static readonly ListenersOnTheirThreads<Action> s_previewOpensAtChanged = new();
 
+    /// <summary>
+    /// How much space one working folder's backups may use (#1063,
+    /// <c>backups.spaceLimit</c>), as stored (<see cref="Models.BackupSpaceLimit.Reading"/>).
+    /// It takes effect at the next backup Plantoir saves on its own. Changed
+    /// only through <see cref="ChangeBackupSpaceLimitAsync"/>.
+    /// </summary>
+    public string BackupSpaceLimit { get; set; } = Models.BackupSpaceLimit.OneGigabyte.Stored;
+
+    /// <summary>
+    /// Whether the one alert about that limit was answered: until then nothing
+    /// is removed for space (ruling 181). Plantoir's own note, so never a step
+    /// on the Undo list (the contract's <c>backupSpaceLimitTold</c>).
+    /// </summary>
+    public bool BackupSpaceLimitTold { get; set; } = false;
+
+    /// <summary>Raised after a new limit is stored, by the pane or by Undo. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
+    public static event Action? BackupSpaceLimitChanged
+    {
+        add => s_backupSpaceLimitChanged.Add(value);
+        remove => s_backupSpaceLimitChanged.Remove(value);
+    }
+
+    private static readonly ListenersOnTheirThreads<Action> s_backupSpaceLimitChanged = new();
+
+    /// <summary>File ▸ Settings ▸ Backups' change: one Undo step, announced; nothing when unchanged. Answers whether it changed.</summary>
+    public Task<bool> ChangeBackupSpaceLimitAsync(BackupSpaceLimit choice)
+    {
+        return ChangeInOrderAsync(
+            () => BackupSpaceLimit == choice.Stored
+                ? null
+                : new PlannedChange(nameof(BackupSpaceLimit), new Undo.UndoJson.Text(BackupSpaceLimit), new Undo.UndoJson.Text(choice.Stored)),
+            () =>
+            {
+                BackupSpaceLimit = choice.Stored;
+                s_backupSpaceLimitChanged.Raise(listener => listener());
+            });
+    }
+
     /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Answers whether it changed.</summary>
     public Task<bool> ChangePreviewOpensAtAsync(PreviewStartPage.Setting choice)
     {
@@ -548,6 +586,7 @@ public sealed class AppSettings
     internal static readonly IReadOnlyDictionary<string, string> SettingsStepMembers = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["previewOpensAt"] = nameof(PreviewOpensAt),
+        ["backupSpaceLimit"] = nameof(BackupSpaceLimit),
         ["obsidianFigureAddOns"] = nameof(ObsidianFigureAddOns),
         ["assistantModelChoice"] = nameof(AssistantModelChoice),
         ["assistantAsksBeforeChanging"] = nameof(AssistantAsksBeforeChanging),
@@ -704,6 +743,7 @@ public sealed class AppSettings
     {
         if (t_makingAStep) return;
         if (member == nameof(PreviewOpensAt)) s_previewOpensAtChanged.Raise(listener => listener());
+        else if (member == nameof(BackupSpaceLimit)) s_backupSpaceLimitChanged.Raise(listener => listener());
         else if (member == nameof(AsksBeforeStoppingADeploy)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Deploy));
         else if (member == nameof(AsksBeforeStoppingAShare)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Share));
         else if (member == nameof(CloudflareAccountId))

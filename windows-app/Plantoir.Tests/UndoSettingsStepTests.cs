@@ -209,12 +209,12 @@ public sealed class UndoSettingsStepTests : IDisposable
     }
 
     /// <summary>
-    /// The contract's table of Settings steps names exactly the seven keys
+    /// The contract's table of Settings steps names exactly the eight keys
     /// Windows puts through a step, and none of the keys left off the list.
     /// MUST FAIL with an off-the-list key put through the step.
     /// </summary>
     [Fact]
-    public void TheContractTableHoldsTheSevenKeys()
+    public void TheContractTableHoldsTheEightKeys()
     {
         JsonNode table = ContractLoader.LoadJson("shared-rules.json")["undo"]!["settingsSteps"]!;
         var contractKeys = new SortedSet<string>(StringComparer.Ordinal);
@@ -230,6 +230,7 @@ public sealed class UndoSettingsStepTests : IDisposable
             Assert.True(members.Add(member), member + " is named twice");
         }
         Assert.DoesNotContain(nameof(AppSettings.PlansAcceptedCount), members);
+        Assert.DoesNotContain(nameof(AppSettings.BackupSpaceLimitTold), members);
         Assert.DoesNotContain(nameof(AppSettings.ConfirmationMentioned), members);
         Assert.DoesNotContain(nameof(AppSettings.LastSettingsSection), members);
     }

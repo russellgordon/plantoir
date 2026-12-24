@@ -433,18 +433,18 @@ struct SidebarView: View {
             // default), and the whole course beside it.
             if let sectionNumber = workspace.backupRestoreOfferedSection {
                 Button(OneSectionRestoreWording.restoreSectionButton(section: sectionNumber)) {
-                    Task { await workspace.restoreOneSection(sectionNumber, from: item) }
+                    workspace.startRestoring(item, section: sectionNumber)
                 }
                 .keyboardShortcut(.defaultAction)
                 Button(OneSectionRestoreWording.restoreWholeCourseButton) {
-                    Task { await workspace.restoreBackup(item) }
+                    workspace.startRestoring(item, section: nil)
                 }
                 Button("Cancel", role: .cancel) {
                 }
                 .keyboardShortcut(.cancelAction)
             } else {
                 Button("Restore") {
-                    Task { await workspace.restoreBackup(item) }
+                    workspace.startRestoring(item, section: nil)
                 }
                 Button("Cancel", role: .cancel) {
                 }

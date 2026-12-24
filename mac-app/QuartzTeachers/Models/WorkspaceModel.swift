@@ -461,6 +461,10 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// The one alert about the space backups use, waiting for this window
+    /// (#1063, `BackupSpaceAlert`).
+    var backupSpaceNotice: BackupSpaceNotice?
+
     /// Which courses' sidebar disclosure triangles are open, and whether
     /// the Archived group is — per window, remembered with the folder so
     /// a restored window shows the same courses unfolded.
@@ -1426,6 +1430,9 @@ class WorkspaceModel {
         // rule's day of waiting needs before space comes back.
         if let coursesDirectoryURL {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+            // Copies an outside assistant saved while no window had the
+            // folder open come back to five (#1145). Not awaited.
+            CourseArchiver.startPruningEveryCourse(coursesDirectoryURL: coursesDirectoryURL)
         }
         WorkspaceModel.watchTheLeasesOfTheOpenFolders()
         // The first folder opened in a window takes the steps made with no
@@ -3351,6 +3358,22 @@ class WorkspaceModel {
     /// restore is under way, without a wait. Nil in the app.
     static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
 
+    /// Starts the restore the teacher answered the question with: the section,
+    /// or the whole course when `sectionNumber` is nil. The backup is in use
+    /// from the press, so the limit on backup space (#1063) cannot take it
+    /// between the question closing and the restore beginning.
+    func startRestoring(_ item: BackupItem, section sectionNumber: Int?) {
+        BackupsInUse.begin(item.fileURL)
+        Task {
+            if let sectionNumber {
+                await restoreOneSection(sectionNumber, from: item)
+            } else {
+                await restoreBackup(item)
+            }
+            BackupsInUse.end(item.fileURL)
+        }
+    }
+
     /// Puts a backed-up course back in place of the current one. The
     /// current version is ARCHIVED first — even a restore has an undo —
     /// and the backup itself stays until the teacher deletes it.
@@ -3366,6 +3389,10 @@ class WorkspaceModel {
     /// the swap (`wholeCourseRestoreRefusal`); and the free space asked
     /// before the archive, which is written to the same disk.
     func restoreBackup(_ item: BackupItem) async {
+        BackupsInUse.begin(item.fileURL)
+        defer {
+            BackupsInUse.end(item.fileURL)
+        }
         guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
             return
         }
@@ -3705,6 +3732,10 @@ class WorkspaceModel {
     /// slot. A section the Section menu or the assistant is changing right
     /// now is refused first (the #897 plan review, amendment 22).
     func restoreOneSection(_ sectionNumber: Int, from item: BackupItem) async {
+        BackupsInUse.begin(item.fileURL)
+        defer {
+            BackupsInUse.end(item.fileURL)
+        }
         guard let coursesDirectoryURL else {
             return
         }
@@ -4383,7 +4414,7 @@ class WorkspaceModel {
 
     /// Clears a selection or a confirmation that names a backup no longer in
     /// the list.
-    private func letGoOfBackupsThatAreGone() {
+    func letGoOfBackupsThatAreGone() {
         var listed: Set<String> = []
         for item in backupItems {
             listed.insert(item.id)
@@ -4396,6 +4427,20 @@ class WorkspaceModel {
         }
         if let request = backupDeleteForGoodRequest, !listed.contains(request.id) {
             backupDeleteForGoodRequest = nil
+        }
+    }
+
+    /// Every window on this folder lists the backups that are there now,
+    /// after Plantoir removed some by itself.
+    static func readTheBackupsAgain(inCoursesDirectory coursesDirectoryURL: URL) {
+        let folder: String = FolderIdentity.canonicalPath(coursesDirectoryURL.standardizedFileURL.path)
+        for model in WorkspaceModel.windowModels {
+            guard let theirs = model.coursesDirectoryURL,
+                  FolderIdentity.canonicalPath(theirs.standardizedFileURL.path) == folder else {
+                continue
+            }
+            model.backupItems = WorkspaceModel.findBackupItems(in: theirs)
+            model.letGoOfBackupsThatAreGone()
         }
     }
 

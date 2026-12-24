@@ -343,7 +343,7 @@ final class UndoSettingsStepTests: XCTestCase {
             XCTAssertNil(row["menuName"], "\(key): no action name (Russell: \"No, just Undo.\")")
         }
         XCTAssertEqual(keys, Set(AppSettings.keysThatAreSteps))
-        XCTAssertEqual(AppSettings.keysThatAreSteps.count, 7)
+        XCTAssertEqual(AppSettings.keysThatAreSteps.count, 8)
         for offList in [AppSettings.plansAcceptedKey, AppSettings.toldAboutTheSettingKey, AppSettings.cloudflareTokenEndsOnKey] {
             XCTAssertFalse(keys.contains(offList), "\(offList) is never on the list")
         }

@@ -445,7 +445,7 @@ internal sealed class UndoJournal
                 if (op.ContentsAfter is { } contentsAfter) namedOnTheList.Add(contentsAfter.Zip);
                 if (op.HeldBy is not { } heldBy) continue;
                 namedOnTheList.Add(heldBy.Zip);
-                // #949 E3g2: a removal names its archive in the held place by its move's from too (as ZipsNamedOnTheList does).
+                // #949 E3g2: a removal names its archive in the held place by its move's from too (as ZipsTheListMayNeed does).
                 namedOnTheList.Add(UndoHeldByZip.ZipReadAt(onTheList.Step, heldBy, backward: false));
                 if (heldBy.LeftOut is { } leftOut) namedOnTheList.Add(leftOut.Zip);
             }

@@ -505,7 +505,11 @@ public static class HeldBackups
     public static IDisposable HoldWhileOpen(string backupPath)
     {
         string full = Path.GetFullPath(backupPath);
-        lock (s_gate) s_held[full] = s_held.TryGetValue(full, out int n) ? n + 1 : 1;
+        // Inside the one lock of every removal Plantoir makes by itself (#1145, BackupHolds).
+        lock (BackupHolds.Gate)
+        {
+            lock (s_gate) s_held[full] = s_held.TryGetValue(full, out int n) ? n + 1 : 1;
+        }
         return new Hold(full);
     }
 

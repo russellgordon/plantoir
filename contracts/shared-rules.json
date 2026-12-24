@@ -745,6 +745,18 @@
         "why": "Added with 785b-3's review (THE MODEL, line 4, 2026-12-06): no program's or system's raw error text reaches a teacher's sentence, which says only that no backup was saved and to try again (backups.sharedMedia.wording.couldNotSave). The raw words are what a problem report needs, so they are written here instead. Written by the store's own writer (SharedMediaStore.writeSmallBackup on the mac). No appliesOn: Windows writes the same backups."
       },
       {
+        "event": "backups moved to the Trash for space",
+        "carries": "how many backups Plantoir made on its own were moved to the Trash to keep a working folder's backups under the limit, and each file's name; or that none were because the drive has no Trash, or because Plantoir could not tell which are still needed, or how many could not be moved - never a size",
+        "line": "moved {n} backups Plantoir made to the Trash to stay under the limit: {names} | moved no backups to the Trash: this drive has no Trash | moved no backups to the Trash: Plantoir could not tell which backups are still needed | could not move {n} backups to the Trash",
+        "why": "#1063. Plantoir removes these on its own, so 'my backup is gone' has to be answered. Nothing is written when nothing had to go. 'Could not tell' is written only by a pass that would otherwise have moved one (page eight, decision 5; spaceLimit.whenItCannotKnow). Windows says Recycle Bin."
+      },
+      {
+        "event": "backup space limit chosen in Settings",
+        "carries": "that the teacher changed how much space backups may use, never a size",
+        "line": "Settings ▸ Backups — changed how much space backups may use",
+        "why": "#1063, on the 'preview start page chosen in Settings' precedent."
+      },
+      {
         "carries": "how many pictures no backup needs were removed, and how many leftovers of a backup that stopped part way were removed; or that the sweep removed NONE, and why: a backup, by its file name, could not be read, or something Plantoir keeps for backups could not be read, never naming a folder or file inside what Plantoir keeps (785b-7 review 2) - never a size or a word of how pictures are kept (785b-7), and never a Media file's name",
         "event": "shared backup Media swept",
         "line": "removed {n} pictures no backup needs[; removed {j} left by a backup that stopped part way] | removed no pictures: {why}",
@@ -50376,6 +50388,7 @@
       "offTheList": [
         "assistantPlansAccepted",
         "assistantToldAboutConfirmationSetting",
+        "backupSpaceLimitTold",
         "cloudflareTokenEndsOn",
         "the deploy tokens (in the Keychain or the launcher's token store)",
         "the chosen Settings pane",
@@ -50409,6 +50422,10 @@
         {
           "key": "cloudflareAccountID",
           "pane": "deploying"
+        },
+        {
+          "key": "backupSpaceLimit",
+          "pane": "backups"
         }
       ]
     },

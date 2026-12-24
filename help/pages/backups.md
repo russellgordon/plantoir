@@ -58,6 +58,7 @@ Select {{control:sidebarAllBackupsRow}} to see every backup in a table:
 - {{control:allBackupsColumnCourse}}: the course the backup is of.
 - {{control:allBackupsColumnMade}}: when it was made.
 - {{control:allBackupsColumnMadeBy}}: {{control:allBackupsMadeByYou}}, or the Section or Classes menu, whichever made it, with the number of the section.
+- {{control:allBackupsColumnKept}}: {{control:allBackupsKeptUntilYouDeleteIt}}, or {{control:allBackupsKeptUntilReplaced}}.
 
 {{picture:backups-1}}
 alt: All Backups, a table of every backup with the course, when it was made and who made it.
@@ -74,6 +75,8 @@ A backup made before an assistant changed a course reads as made by the assistan
 {{assistant}}
 Of the backups made for an assistant, Plantoir also keeps the five most recent for each course, counted apart. It never deletes one that an open conversation with an assistant could still restore from.
 {{/assistant}}
+
+When backups pass the limit in Settings > Backups, Plantoir may move the oldest of these to the Trash, so fewer than five may be left.
 
 ## Restore a backup
 

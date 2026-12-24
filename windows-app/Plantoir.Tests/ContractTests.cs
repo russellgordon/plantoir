@@ -852,7 +852,7 @@ public class ContractTests
                             // In a course whose pages are meetings, a club, the menus are named as its menu bar titles them (#990).
                             var noun = ClassPageSchemes.NounReading(c["noun"]?.ToString());
                             Assert.Equal(words, menu.DescriptionFor(noun));
-                            Assert.Equal(c["kept"]!.ToString(), backup.KeptDescriptionFor(noun));
+                            Assert.Equal(c["kept"]!.ToString(), backup.KeptDescription);
                             Assert.Equal(name, "ICS3U_backup_2026-08-11_221530" + menu.NameSuffix + ".zip");
                         }
                     }

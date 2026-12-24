@@ -51,7 +51,9 @@ final class NoBackupShowsASizeTests: XCTestCase {
     }
 
     /// No screen, and nothing that feeds one, names or measures a backup's
-    /// size.
+    /// size, but the two Russell ruled for the limit on the space backups
+    /// use (#1063, R43-80 and R43-92): Settings ▸ Backups and its one alert.
+    /// Elsewhere only the names that put those two in place may appear.
     func testNoScreenNamesABackupsSize() throws {
         let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
         let viewsFolder: URL = productFolder.appendingPathComponent("Views", isDirectory: true)
@@ -72,13 +74,21 @@ final class NoBackupShowsASizeTests: XCTestCase {
             "they take",
             "\"It takes",
         ]
+        let placesOfTheLimit: [String] = ["BackupsSettingsView.swift", "BackupSpaceAlert.swift"]
+        let namesThatPutThemInPlace: [String] = [
+            "BackupSpaceWording.paneTitle", "BackupSpaceAlert", "BackupSpaceNotice", "BackupSpaceKeeper.start",
+        ]
         var findings: [String] = []
-        for fileURL in scannedFiles {
+        for fileURL in scannedFiles where !placesOfTheLimit.contains(fileURL.lastPathComponent) {
             let lines: [String] = try String(contentsOf: fileURL, encoding: .utf8).components(separatedBy: "\n")
             var lineNumber: Int = 0
             for line in lines {
                 lineNumber += 1
-                for token in forbiddenTokens where line.contains(token) {
+                var checkedLine: String = line
+                for name in namesThatPutThemInPlace {
+                    checkedLine = checkedLine.replacingOccurrences(of: name, with: "")
+                }
+                for token in forbiddenTokens where checkedLine.contains(token) {
                     findings.append("\(fileURL.lastPathComponent):\(lineNumber) holds \(token)")
                 }
             }

@@ -801,7 +801,11 @@ public static partial class CourseActivity
     public static IDisposable BeginRestore(string folderPath, string courseCode)
     {
         var record = new PublishRecord(folderPath, courseCode, 0);
-        lock (_gate) _restores.Add(record);
+        // Inside the one lock of every removal of a backup (#1063, BackupHolds).
+        lock (BackupHolds.Gate)
+        {
+            lock (_gate) _restores.Add(record);
+        }
         // #899 Win-37: each window re-applies what a long change greys, when
         // the restore begins and when it ends, however it ends (the token is
         // disposed on every exit; a second dispose raises nothing).

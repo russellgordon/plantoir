@@ -154,6 +154,32 @@ class AppSettings {
         }
     }
 
+    /// The key holding how much space one working folder's backups may use
+    /// (#1063, `backups.spaceLimit.key`).
+    static let backupSpaceLimitKey: String = "backupSpaceLimit"
+
+    /// How much space one working folder's backups may use: 1 GB until the
+    /// teacher chooses. It takes effect at the next backup Plantoir saves on
+    /// its own (`BackupSpaceKeeper`).
+    var backupSpaceLimit: BackupSpaceLimit {
+        didSet {
+            if backupSpaceLimit != oldValue {
+                rememberTheChoice(AppSettings.backupSpaceLimitKey, as: .string(backupSpaceLimit.rawValue))
+            }
+        }
+    }
+
+    /// The key holding whether the one alert about that limit was answered.
+    static let toldAboutBackupSpaceKey: String = "backupSpaceLimitTold"
+
+    /// Whether the teacher has been told, once, that their backups are close
+    /// to their limit. Plantoir's own note, so never a step on the Undo list.
+    var hasBeenToldAboutBackupSpace: Bool {
+        didSet {
+            defaults.set(hasBeenToldAboutBackupSpace, forKey: AppSettings.toldAboutBackupSpaceKey)
+        }
+    }
+
     /// The key holding where Preview opens (#504).
     static let previewOpensAtKey: String = "previewOpensAt"
 
@@ -234,6 +260,7 @@ class AppSettings {
     /// and window memory are never on the list. `contracts/shared-rules.json`
     /// -> `undo.settingsSteps` holds the same keys.
     static let keysThatAreSteps: [String] = [
+        AppSettings.backupSpaceLimitKey,
         AppSettings.previewOpensAtKey,
         AppSettings.obsidianFigureAddOnsKey,
         AppSettings.assistantModelChoiceKey,
@@ -294,6 +321,8 @@ class AppSettings {
         self.cloudflareTokenEndsOn = defaults.string(forKey: AppSettings.cloudflareTokenEndsOnKey) ?? ""
         self.assistantModelChoice = AppSettings.storedModelChoice(in: defaults)
         self.previewOpensAt = AppSettings.storedPreviewOpensAt(in: defaults)
+        self.backupSpaceLimit = AppSettings.storedBackupSpaceLimit(in: defaults)
+        self.hasBeenToldAboutBackupSpace = defaults.bool(forKey: AppSettings.toldAboutBackupSpaceKey)
         self.obsidianFigureAddOns = AppSettings.storedFigureAddOns(in: defaults)
         self.plansAccepted = defaults.integer(forKey: AppSettings.plansAcceptedKey)
         self.hasBeenToldAboutTheSetting = defaults.bool(forKey: AppSettings.toldAboutTheSettingKey)
@@ -479,6 +508,10 @@ class AppSettings {
         if modelChoice != assistantModelChoice {
             assistantModelChoice = modelChoice
         }
+        let spaceLimit: BackupSpaceLimit = AppSettings.storedBackupSpaceLimit(in: defaults)
+        if spaceLimit != backupSpaceLimit {
+            backupSpaceLimit = spaceLimit
+        }
         let opensAt: PreviewOpensAt = AppSettings.storedPreviewOpensAt(in: defaults)
         if opensAt != previewOpensAt {
             previewOpensAt = opensAt
@@ -511,6 +544,23 @@ class AppSettings {
     static func storedModelChoice(in defaults: UserDefaults) -> AssistModelChoice {
         let storedChoice: String = defaults.string(forKey: AppSettings.assistantModelChoiceKey) ?? ""
         return AssistModelChoice(rawValue: storedChoice) ?? .automatic
+    }
+
+    /// The limit as the store has it now, for a removal of backups: never a
+    /// copy another process's change has not reached.
+    var storedBackupSpaceLimitNow: BackupSpaceLimit {
+        return AppSettings.storedBackupSpaceLimit(in: defaults)
+    }
+
+    /// Whether the one alert about that limit was answered, as the store has
+    /// it now.
+    var storedToldAboutBackupSpace: Bool {
+        return defaults.bool(forKey: AppSettings.toldAboutBackupSpaceKey)
+    }
+
+    /// The limit on what backups use, as stored.
+    static func storedBackupSpaceLimit(in defaults: UserDefaults) -> BackupSpaceLimit {
+        return BackupSpaceLimit.reading(stored: defaults.string(forKey: AppSettings.backupSpaceLimitKey))
     }
 
     /// Where Preview opens, as stored.

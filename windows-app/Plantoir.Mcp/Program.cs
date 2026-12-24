@@ -46,6 +46,10 @@ if (string.IsNullOrWhiteSpace(folder))
     return 2;
 }
 
+// Only the app removes a backup by itself (#1063, #1145): this program cannot see
+// what the app's windows hold, so it prunes nothing and starts no space pass.
+Plantoir.Core.Models.BackupSpaceKeeper.ThisProcessServesAnAssistant();
+
 AssistWorkspace workspace;
 try
 {

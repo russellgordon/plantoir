@@ -385,12 +385,14 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
             "Preview": LayoutAndSmallBehaviourTests.exactHeight(of: PreviewSettingsView(), width: SettingsPane.preview.width),
             "Obsidian": LayoutAndSmallBehaviourTests.exactHeight(of: ObsidianSettingsView(), width: SettingsPane.obsidian.width),
             "Deploying": LayoutAndSmallBehaviourTests.exactHeight(of: DeployingSettingsView(), width: SettingsPane.deploying.width),
+            "Backups": LayoutAndSmallBehaviourTests.exactHeight(of: BackupsSettingsView(), width: SettingsPane.backups.width),
             "Other Assistants": LayoutAndSmallBehaviourTests.exactHeight(of: OtherAssistantsSettingsView(), width: SettingsPane.otherAssistants.width),
             "a view 151.5 points tall": LayoutAndSmallBehaviourTests.exactHeight(of: Color.clear.frame(height: 151.5), width: 580),
         ]
         print("LayoutAndSmallBehaviourTests: exact heights \(heights)")
         for (name, height) in heights {
-            XCTAssertGreaterThan(height, 100, "\(name) folded to nothing")
+            // Backups is one row, 78 pt (#1063).
+            XCTAssertGreaterThan(height, name == "Backups" ? 70 : 100, "\(name) folded to nothing")
             XCTAssertEqual(height, height.rounded(.up), "\(name) asks for part of a point")
         }
         XCTAssertEqual(heights["a view 151.5 points tall"], 152)

@@ -173,23 +173,11 @@ nonisolated enum SubjectMenuLayout {
     /// change from either (#990, Russell's ruling "name the real menu": "the
     /// few sentences that cover both say 'the Section or Classes menu'").
     static func eitherMenu(noun: ClassNoun) -> String {
-        return bothTitles(noun: noun, joinedBy: " or ")
-    }
-
-    /// "Section and Classes" ("Section and Meetings" in a club): the two
-    /// menus together, for the Backups list's sentence on how many copies
-    /// they keep between them.
-    static func bothMenus(noun: ClassNoun) -> String {
-        return bothTitles(noun: noun, joinedBy: " and ")
-    }
-
-    /// The two titles in the layout's order, joined.
-    private static func bothTitles(noun: ClassNoun, joinedBy joiner: String) -> String {
         var titles: [String] = []
         for menu in Menu.allCases {
             titles.append(title(of: menu, noun: noun))
         }
-        return titles.joined(separator: joiner)
+        return titles.joined(separator: " or ")
     }
 
     /// Where an item is, the way a teacher would say it: "Classes ▸ Add

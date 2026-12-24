@@ -606,6 +606,11 @@ struct CopyPageSheet: View {
                         coursesDirectoryPath: coursesDirectoryURL.path
                     )
                     backupFileName = backupURL.lastPathComponent
+                    // The limit on what backups use (#1063), as after every
+                    // copy Plantoir saves on its own. Not awaited.
+                    BackupSpaceKeeper.start(
+                        after: backupURL, for: .beforeAnAction, coursesDirectoryURL: coursesDirectoryURL
+                    )
                 } catch {
                     // NEVER the error's own words: they are the backup
                     // writer's machinery, which a teacher has never met, and
