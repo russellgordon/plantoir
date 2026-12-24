@@ -72,6 +72,7 @@ struct StoppedChangeAlert: ViewModifier {
                 Button(said?.leaveButton ?? "", role: .cancel) {
                     answer = .leave
                 }
+                .keyboardShortcut(.cancelAction)
                 Button(said?.tryAgainButton ?? "") {
                     answer = .tryAgain
                 }
