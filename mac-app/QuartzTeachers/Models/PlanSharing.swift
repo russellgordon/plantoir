@@ -601,7 +601,7 @@ nonisolated enum PlanSharing {
         if !address.isEmpty {
             rows.append(FactsQuestionRow(label: "Address", value: address))
         }
-        rows.append(FactsQuestionRow(label: "Stops working", value: "Within a minute"))
+        rows.append(FactsQuestionRow(label: "Stops working", value: "Usually within a minute"))
         rows.append(FactsQuestionRow(label: "Your plans", value: "Stay on this Mac"))
         return FactsQuestion(
             title: PlanSharingWording.stopTitle.replacingOccurrences(of: "{year}", with: yearLabel(year)),
