@@ -21,6 +21,9 @@ import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+
+import launcher_test_trail  # noqa: E402,F401
+
 REPOSITORY = Path(__file__).resolve().parent.parent
 
 MAIN = "https://plans.example/"
