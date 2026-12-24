@@ -98,6 +98,15 @@ try
   **For the director: the words shown therefore differ from the ruled example.**
 - HIG read live: Alerts, Sheets, Buttons, Undo and redo.
 
+- **A fault found on the way, older than this piece, fixed here.** The Mac never
+  recognised a restore record this program itself had left: it compared whole
+  lease bodies, and a lease body carries the moment it was made. So the sentence
+  that said to quit Plantoir and open it again was never shown; the teacher was
+  told the course was "being restored somewhere else". It now compares the
+  process id, as Windows does (`RestoreSettle.isTheSameProcess`).
+- The branch carries a cherry-pick of f7ff90dc0 (from `int/72`): a window test
+  in the base did not compile, so nothing could be built without it.
+
 ## Set aside, one line each, not built
 
 - An archive of a course you teach whose folder name a reference course has, or
