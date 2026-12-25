@@ -187,7 +187,7 @@ final class CurriculumConnectionFormTests: XCTestCase {
     /// Every `rewrite.cases` row: a page of a teacher's own, in both forms.
     func testEveryRewriteCaseTurnsBothWaysToTheByte() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 46, "rewrite.cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 47, "rewrite.cases has shrunk")
         for testCase in cases {
             assertTurnsBothWays(
                 listed: try XCTUnwrap(testCase["listed"] as? String),
@@ -200,7 +200,7 @@ final class CurriculumConnectionFormTests: XCTestCase {
     /// Every `rewrite.oneWayCases` row, and the same again changes nothing.
     func testEveryOneWayRewriteCase() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["oneWayCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 10, "rewrite.oneWayCases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 13, "rewrite.oneWayCases has shrunk")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let chosen: String = try XCTUnwrap(testCase["chosen"] as? String)
