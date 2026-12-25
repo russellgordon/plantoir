@@ -72,6 +72,7 @@ public sealed partial class CourseSettingsView
         CourseTabs.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         if (!shown && PlanningIsShowing) SettingsTabItem.IsSelected = true;
         _planning?.ShowTheDoors();
+        _window.LookAtTheTipsSoon();
     }
 
     /// <summary>
@@ -81,7 +82,16 @@ public sealed partial class CourseSettingsView
     /// </summary>
     private void CourseTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (sender.SelectedItem is { } chosen) ShowTheTab(planning: ReferenceEquals(chosen, PlanningTabItem));
+        if (sender.SelectedItem is not { } chosen) return;
+        bool planning = ReferenceEquals(chosen, PlanningTabItem);
+        if (planning) App.Tips.Used("planYourUnits");
+        ShowTheTab(planning);
+    }
+
+    /// <summary>Where this page's tip points (#851): the Planning tab, absent with no outside assistant installed.</summary>
+    internal IEnumerable<TipPlace> TipPlaces()
+    {
+        yield return TipPlace.At("planYourUnits", PlanningTabItem);
     }
 
     private void ShowTheTab(bool planning)

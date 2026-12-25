@@ -158,6 +158,15 @@ public static class TipRules
     }
 }
 
+/// <summary>The words round the tips that are not a tip's own (<c>tips.settingsSwitch</c>).</summary>
+public static class TipsWording
+{
+    /// <summary>The Settings section the switch is in, first in the list.</summary>
+    public const string PaneTitle = "General";
+
+    public const string SwitchLabel = "Show tips";
+}
+
 /// <summary>The four lines tips leave on the activity trail, spelled as <c>activityTrail.mustRecord</c> spells them.</summary>
 public static class TipTrail
 {

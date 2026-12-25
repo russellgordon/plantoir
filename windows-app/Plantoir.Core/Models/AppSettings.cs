@@ -582,7 +582,7 @@ public sealed class AppSettings
     private readonly ListenersOnTheirThreads<Action<StopQuestion>> _stopQuestionSettingChanged = new();
 
     /// <summary>
-    /// Which section File ▸ Settings… opened on last ("assistant", "preview", "deploying"),
+    /// Which section File ▸ Settings… opened on last ("general", "assistant", "preview", "deploying"),
     /// so it opens there again — the mac remembers its pane the same way
     /// (<c>SettingsPane.storageKey</c>). Open Settings… beside the Account ID
     /// always asks for Deploying.

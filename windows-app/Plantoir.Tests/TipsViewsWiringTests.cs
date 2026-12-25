@@ -1,0 +1,142 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #851: what the window does for tips, read from its source, since no unit
+/// test opens a window. The rules are <see cref="TipsContractTests"/>'; the
+/// real window is <c>TipsUiTests</c>.
+/// </summary>
+public sealed class TipsViewsWiringTests
+{
+    private static readonly string AppFolder = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+
+    private static JsonNode Contract => ContractLoader.LoadJson("shared-rules.json")["tips"]!;
+
+    private static string Source(params string[] path) => File.ReadAllText(Path.Combine([AppFolder, .. path]));
+
+    /// <summary>Every source file of the app, comments left out.</summary>
+    private static string EverySource()
+    {
+        var files = Directory.EnumerateFiles(AppFolder, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(AppFolder, path).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
+        return string.Join("\n", files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+    }
+
+    /// <summary>Every tip has its one place, but the one that comes with the first. MUST FAIL with a place taken away.</summary>
+    [Fact]
+    public void EveryTipHasOnePlaceInTheWindow()
+    {
+        var placed = Regex.Matches(EverySource(), @"TipPlace\.At\(""(\w+)""").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal);
+        Assert.Equal(TipRules.All.Where(tip => tip.Audience != TipAudience.WithTheFirst).Select(tip => tip.Id).Order(StringComparer.Ordinal), placed);
+    }
+
+    /// <summary>
+    /// Every tip with a ruled <c>usedWhen</c> has the one line that notices it,
+    /// and the one whose use is not ruled has none. MUST FAIL with a use not noticed.
+    /// </summary>
+    [Fact]
+    public void EveryUseThatIsRuledIsNoticedInOnePlace()
+    {
+        var noticed = Regex.Matches(EverySource(), @"App\.Tips\.Used\(""(\w+)""\)").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal);
+        var ruled = Contract["tips"]!.AsArray()
+            .Where(tip => tip!["usedWhen"] is not null && tip["usedOwed"] is null)
+            .Select(tip => (string)tip!["id"]!).Order(StringComparer.Ordinal);
+        Assert.Equal(ruled, noticed);
+    }
+
+    /// <summary>The switch is alone in General, and General is first. MUST FAIL with Assistant first again.</summary>
+    [Fact]
+    public void GeneralIsFirstInSettingsAndHoldsTheSwitchAlone()
+    {
+        Assert.Equal((string?)Contract["settingsSwitch"]!["pane"], TipsWording.PaneTitle);
+        Assert.Equal((string?)Contract["settingsSwitch"]!["label"], TipsWording.SwitchLabel);
+
+        string window = Source("Views", "SettingsWindow.cs");
+        Assert.Equal("_generalItem", Regex.Match(window, @"_navigation\.MenuItems\.Add\((\w+)\)").Groups[1].Value);
+        Assert.Contains("_ => SettingsSection.General,", window);
+
+        string pane = Source("Views", "GeneralSettingsPane.cs");
+        Assert.Equal(new[] { "label", "_showTips" }, Regex.Matches(pane, @"\.Children\.Add\((\w+)\)").Select(match => match.Groups[1].Value));
+        Assert.Contains("_putBack.ChooseAsync(on, _tips.TurnAsync)", pane);
+    }
+
+    /// <summary>In the Help menu in the contract's words, and never greyed: no rule stands over it. MUST FAIL with the item gone.</summary>
+    [Fact]
+    public void ShowTipsAgainIsInHelpAndNeverGreyed()
+    {
+        string words = (string)Contract["helpMenu"]!["item"]!;
+        Assert.Contains($"Add(help, \"{words}\", \"helpShowTipsAgain\", null, null, ShowTipsAgain);", Source("MainWindow.Menus.cs"));
+    }
+
+    /// <summary>
+    /// The window draws what the model says shows, and asks for a tip in one
+    /// line only, in front and with no dialog up. MUST FAIL with a tip asked
+    /// for while a dialog is up.
+    /// </summary>
+    [Fact]
+    public void AWindowAsksForATipOnlyInFrontWithNoDialogUp()
+    {
+        string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
+        Assert.Contains("else if (_isInFront) { if (DialogGate.IsOpen(_window.Content?.XamlRoot)) _ = LookWhenTheDialogHasGone(); "
+                        + "else if (App.Tips.ShowWhatIsDue(", source);
+        Assert.Single(Regex.Matches(EverySource(), @"\.ShowWhatIsDue\("));
+    }
+
+    /// <summary>A tip has the system's close button, which a TeachingTip closed by a click elsewhere has not, and waits on no clock.</summary>
+    [Fact]
+    public void ATipHasItsCloseButtonAndNoTimer()
+    {
+        string source = Source("Views", "WindowTips.cs");
+        Assert.Contains("IsLightDismissEnabled = false", source);
+        Assert.DoesNotContain("Task.Delay", source);
+        Assert.DoesNotContain("Timer", source);
+    }
+
+    /// <summary>A tip goes with its place: the window closes it when the place no longer stands. MUST FAIL with that line gone.</summary>
+    [Fact]
+    public void ATipGoesWhenItsPlaceGoes()
+    {
+        string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
+        Assert.Contains("if (!stillThere) foreach (Tip tip in showing) App.Tips.Close(tip, withItsButton: false);", source);
+        Assert.Contains("ReferenceEquals(place.Control, at.Control) && place.Stands", source);
+    }
+
+    /// <summary>
+    /// The tip about Revise With names an item Windows does not have until
+    /// #903, so it waits for that very item. MUST FAIL with the tip ready without it.
+    /// </summary>
+    [Fact]
+    public void TheReviseWithTipWaitsForTheItemItNames()
+    {
+        string source = Source("MainWindow.Tips.cs");
+        string title = Regex.Match(source, "SetUpAnAssistantTitle = \"([^\"]+)\"").Groups[1].Value;
+        Assert.Contains(title + " adds one.", TipRules.All.Single(tip => tip.Id == "revisePagesWithAnAssistant").Text);
+        Assert.Contains("canBeUsed: TheMenuOffersToSetUpAnAssistant", source);
+        Assert.Contains("stands: Workspace.Selection is SidebarSelection.SectionItem", source);
+        Assert.Contains("AutomationProperties.SetAutomationId(sub, prefix + \"ReviseWith\")", Source("MainWindow.Menus.cs"));
+    }
+
+    /// <summary>The pages the tips' buttons open are Help's, at the address Help's web copy uses.</summary>
+    [Fact]
+    public void TheButtonsOpenPagesHelpHas()
+    {
+        string outline = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "help", "outline.json"));
+        var pages = TipRules.All.Select(tip => tip.ButtonOpensHelpPage).OfType<string>().ToList();
+        Assert.Contains(PlantoirHelp.QuickStartPageId, pages);
+        foreach (string page in pages) Assert.Contains($"\"{page}\"", outline);
+        Assert.Equal("https://plantoir.app/help/printing.html", PlantoirHelp.PageAddress("printing"));
+        Assert.Equal(PlantoirHelp.PublishingAndDeployingTrailLine, PlantoirHelp.PageTrailLine("publish-and-deploy"));
+    }
+
+    /// <summary>One model for the run, held when the run is a test's or for pictures. MUST FAIL with a run never held.</summary>
+    [Fact]
+    public void TheAppMakesOneModelAndSaysWhichRunsAreHeld()
+    {
+        string source = EverySource();
+        Assert.Single(Regex.Matches(source, @"new Plantoir\.Core\.Models\.TipsModel\(|new TipsModel\("));
+        Assert.Contains("TipRules.IsHeld(AppDataRoot.IsRedirected, Environment.GetCommandLineArgs().Contains(\"--stage-scene\"), Environment.GetCommandLineArgs())", source);
+    }
+}
