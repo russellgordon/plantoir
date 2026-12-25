@@ -568,6 +568,28 @@ public sealed class DuplicateClassTests : IDisposable
             result.Message);
     }
 
+    /// <summary>
+    /// Ruling 222.16: a copy that room was made for is said once to be hidden.
+    /// The words are the ruling's own. Make Room's own answer keeps its
+    /// sentence (<c>InsertClassesTests.MakingRoomSaysANewPageIsHiddenUntilYouPublishIt</c>).
+    /// </summary>
+    [Fact]
+    public void ACopyThatMadeRoomSaysItIsHiddenOnce()
+    {
+        FourClasses();
+        var workspace = Open();
+
+        string answered = workspace.ApplyDuplicateClass(
+            workspace.PlanDuplicateClass("ICS3U", 1, "Unit 2, Day 1")).Message;
+
+        Assert.StartsWith(
+            "“Unit 2, Day 1” was copied to “Unit 2, Day 2”, dated 2026-09-14. It is hidden, so nothing changed on the site " +
+            "— write it, then publish when it is ready.\n\nMade room for 1 class at Unit 2, Day 2. Renamed ",
+            answered, StringComparison.Ordinal);
+        Assert.Contains(". " + AssistWording.LookTheSectionOverBeforePublishing, answered, StringComparison.Ordinal);
+        Assert.Equal(2, answered.Split("hidden").Length);
+    }
+
     // ---- Through the tool the card actually calls --------------------------
 
     [Fact]
