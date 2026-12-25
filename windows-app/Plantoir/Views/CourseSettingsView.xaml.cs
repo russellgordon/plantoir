@@ -1776,7 +1776,7 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The app's own list, read once: it never changes while Plantoir runs.</summary>
     private static readonly Lazy<IReadOnlyList<ColourScheme>> Schemes =
-        new(() => ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
+        new(() => ColourSchemeCatalog.Load(BundledToolchain.Root));
 
     /// <summary>
     /// One group for every section: the combo box that chooses one, a preview

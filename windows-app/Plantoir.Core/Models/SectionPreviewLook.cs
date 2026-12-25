@@ -11,6 +11,7 @@ namespace Plantoir.Core.Models;
 /// <param name="SiteTitle">At the top of the website's sidebar: "📚 ICS3U S2".</param>
 /// <param name="PageTitle">The front page's title.</param>
 /// <param name="Background">The scheme's LIGHT colours, in the dark theme too: it is a picture of a website.</param>
+/// <param name="Link">The link colour the published site wears, as <see cref="ColourSchemeCatalog"/> loads it (#1195).</param>
 /// <param name="UnitWord">The course's own word for a unit, in the second line of the page.</param>
 public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                         string Background, string Text, string Link,

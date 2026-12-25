@@ -235,7 +235,7 @@ final class SectionPreviewTests: XCTestCase {
     func testEveryCaseOfTheContract() throws {
         let block: [String: Any] = try SharedRulesContractTests.section("sectionPreviewLook")
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 9)
+        XCTAssertEqual(cases.count, 10)
         for one in cases {
             let name: String = try XCTUnwrap(one["name"] as? String)
             let expected: [String: String] = try XCTUnwrap(one["expect"] as? [String: String], name)
@@ -252,6 +252,79 @@ final class SectionPreviewTests: XCTestCase {
             ]
             XCTAssertEqual(made, expected, name)
         }
+    }
+
+    /// Every look a teacher can choose shows the link colour its website wears
+    /// (#1195, `contracts/scheme-colours.json`): as the app loads it, light and
+    /// dark, and, for a light one, in the section's picture and the swatches.
+    func testEveryLookShowsTheLinkColourItsWebsiteWears() throws {
+        let looks: [[String: String]] = try contractLooks()
+        XCTAssertEqual(looks.count, 86)
+        var lightLooksThatDiffer: Int = 0
+        for look in looks {
+            let schemeID: String = try XCTUnwrap(look["scheme"])
+            let link: String = try XCTUnwrap(look["link"], schemeID)
+            let scheme: ColourScheme = try XCTUnwrap(ColourSchemeCatalog.scheme(withID: schemeID), schemeID)
+            if look["look"] == "darkMode" {
+                XCTAssertEqual(scheme.darkModeColors["secondary"], link, "\(schemeID), dark")
+                continue
+            }
+            XCTAssertEqual(look["look"], "lightMode", schemeID)
+            XCTAssertEqual(scheme.lightModeColors["secondary"], link, "\(schemeID), light")
+            XCTAssertEqual(scheme.swatchHexValues.first, link, "\(schemeID), the first swatch")
+            let course: CourseConfiguration = CourseConfiguration(
+                values: [
+                    "course_code": "ICS3U", "section_numbers": [1], "color_schemes": ["section1": schemeID],
+                ],
+                lastSavedData: Data()
+            )
+            let picture: SectionPreviewLook = SectionPreviewLook(configuration: course, sectionNumber: 1)
+            XCTAssertEqual(picture.linkHex, link, "\(schemeID), the picture")
+            if link != look["written"] {
+                lightLooksThatDiffer += 1
+            }
+        }
+        XCTAssertEqual(lightLooksThatDiffer, 11, "the light looks whose own colour is too faint")
+    }
+
+    /// Only the link colour is not the scheme's own, and a scheme kept
+    /// unlisted has the colours of the one it is the same as.
+    func testEveryOtherColourIsTheSchemesOwn() throws {
+        let file: URL = repositoryRoot().appendingPathComponent("support/colour_schemes.json")
+        let written: [[String: Any]] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: file)) as? [[String: Any]]
+        )
+        XCTAssertEqual(ColourSchemeCatalog.schemes.count, written.count)
+        for entry in written {
+            let schemeID: String = try XCTUnwrap(entry["id"] as? String)
+            let colours: [String: [String: String]] = try XCTUnwrap(entry["colors"] as? [String: [String: String]], schemeID)
+            let scheme: ColourScheme = try XCTUnwrap(ColourSchemeCatalog.scheme(withID: schemeID), schemeID)
+            var light: [String: String] = try XCTUnwrap(colours["lightMode"], schemeID)
+            var dark: [String: String] = try XCTUnwrap(colours["darkMode"], schemeID)
+            light["secondary"] = scheme.lightModeColors["secondary"]
+            dark["secondary"] = scheme.darkModeColors["secondary"]
+            XCTAssertEqual(scheme.lightModeColors, light, schemeID)
+            XCTAssertEqual(scheme.darkModeColors, dark, schemeID)
+            if let namedID = scheme.sameAs {
+                let named: ColourScheme = try XCTUnwrap(ColourSchemeCatalog.scheme(withID: namedID), schemeID)
+                XCTAssertEqual(scheme.lightModeColors, named.lightModeColors, schemeID)
+                XCTAssertEqual(scheme.darkModeColors, named.darkModeColors, schemeID)
+            }
+        }
+    }
+
+    private func repositoryRoot() -> URL {
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private func contractLooks() throws -> [[String: String]] {
+        let file: URL = repositoryRoot().appendingPathComponent("contracts/scheme-colours.json")
+        let contract: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: file)) as? [String: Any]
+        )
+        return try XCTUnwrap(contract["looks"] as? [[String: String]])
     }
 
     func testTheSampleWordsAreTheContracts() throws {

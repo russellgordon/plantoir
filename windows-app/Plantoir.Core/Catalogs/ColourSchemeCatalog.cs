@@ -3,7 +3,11 @@ using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Catalogs;
 
-/// <summary>One colour scheme from support/colour_schemes.json.</summary>
+/// <summary>
+/// One colour scheme from support/colour_schemes.json. In both maps
+/// <c>secondary</c>, the link colour, is the one a published site wears, not
+/// always the one written in that file (#1195).
+/// </summary>
 public sealed record ColourScheme(string Id, string Name,
     IReadOnlyDictionary<string, string> LightModeColors,
     IReadOnlyDictionary<string, string> DarkModeColors)
@@ -29,22 +33,32 @@ public sealed record ColourScheme(string Id, string Name,
 public sealed record ColourSchemeRows(IReadOnlyList<string> Ids, IReadOnlyList<string> Names, int SelectedIndex);
 
 /// <summary>
-/// Loads support/colour_schemes.json — the same file the CLI picker reads.
+/// Loads support/colour_schemes.json — the same file the CLI picker reads —
+/// with each look's link colour from contracts/scheme-colours.json, the one a
+/// published site wears (#1195): this app works no colour out.
 /// Tolerates either a bare array or {"schemes": [...]}; all failures
 /// degrade to an empty catalog, never a crash.
 /// </summary>
 public static class ColourSchemeCatalog
 {
-    public static IReadOnlyList<ColourScheme> Load(string jsonPath)
+    /// <param name="recipeFolder">The folder that holds <c>support</c> and <c>contracts</c>.</param>
+    public static IReadOnlyList<ColourScheme> Load(string recipeFolder)
     {
-        try { return Parse(File.ReadAllBytes(jsonPath)); }
+        byte[] schemes;
+        try { schemes = File.ReadAllBytes(Path.Combine(recipeFolder, "support", "colour_schemes.json")); }
         catch { return Array.Empty<ColourScheme>(); }
+        byte[]? linkColours;
+        try { linkColours = File.ReadAllBytes(Path.Combine(recipeFolder, "contracts", "scheme-colours.json")); }
+        catch { linkColours = null; }
+        return Parse(schemes, linkColours);
     }
 
-    public static IReadOnlyList<ColourScheme> Parse(byte[] json)
+    /// <summary>Without <paramref name="linkColours"/> (contracts/scheme-colours.json) the link colours are the schemes' own.</summary>
+    public static IReadOnlyList<ColourScheme> Parse(byte[] json, byte[]? linkColours = null)
     {
         try
         {
+            var links = LinkColours(linkColours);
             JsonNode? root = JsonNode.Parse(json);
             JsonArray? array = root as JsonArray ?? (root as JsonObject)?["schemes"] as JsonArray;
             if (array is null) return Array.Empty<ColourScheme>();
@@ -54,11 +68,13 @@ public static class ColourSchemeCatalog
                 if (element is not JsonObject obj) continue;
                 if (obj["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out string? id)) continue;
                 string name = obj["name"] is JsonValue nameValue && nameValue.TryGetValue<string>(out string? n) ? n : id;
+                string? twinOf = obj["sameAs"] is JsonValue sameAs && sameAs.TryGetValue<string>(out string? twin) ? twin : null;
+                // An unlisted scheme has the looks of the one it is the same as.
                 schemes.Add(new ColourScheme(id, name,
-                    ColorMap(obj, "lightMode"), ColorMap(obj, "darkMode"))
+                    ColorMap(obj, "lightMode", twinOf ?? id, links), ColorMap(obj, "darkMode", twinOf ?? id, links))
                 {
                     IsListed = !(obj["listed"] is JsonValue listed && listed.TryGetValue<bool>(out bool isListed) && !isListed),
-                    SameAs = obj["sameAs"] is JsonValue sameAs && sameAs.TryGetValue<string>(out string? twin) ? twin : null,
+                    SameAs = twinOf,
                 });
             }
             return schemes;
@@ -107,12 +123,28 @@ public static class ColourSchemeCatalog
         return new ColourSchemeRows(ids, names, ids.IndexOf(sectionSchemeId));
     }
 
-    private static IReadOnlyDictionary<string, string> ColorMap(JsonObject scheme, string mode)
+    /// <summary>The link colour a published site wears, by scheme id and look (<c>scheme-colours.json</c> → <c>looks</c>).</summary>
+    private static IReadOnlyDictionary<(string Scheme, string Look), string> LinkColours(byte[]? json)
+    {
+        var links = new Dictionary<(string Scheme, string Look), string>();
+        if (json is null) return links;
+        try
+        {
+            foreach (JsonNode? look in JsonNode.Parse(json)!["looks"]!.AsArray())
+                links[(look!["scheme"]!.GetValue<string>(), look["look"]!.GetValue<string>())] = look["link"]!.GetValue<string>();
+        }
+        catch { links.Clear(); }
+        return links;
+    }
+
+    private static IReadOnlyDictionary<string, string> ColorMap(JsonObject scheme, string mode, string looksOf,
+        IReadOnlyDictionary<(string Scheme, string Look), string> links)
     {
         var map = new Dictionary<string, string>();
         if (scheme["colors"] is JsonObject colors && colors[mode] is JsonObject modeMap)
             foreach (var (key, value) in modeMap)
                 if (value is JsonValue v && v.TryGetValue<string>(out string? s)) map[key] = s;
+        if (map.ContainsKey("secondary") && links.TryGetValue((looksOf, mode), out string? link)) map["secondary"] = link;
         return map;
     }
 }

@@ -766,7 +766,7 @@ public sealed class NewCourseDialog : ContentDialog
             () => _emoji, v => _emoji = v, () => { }));
 
         var schemes = ColourSchemeCatalog.SchemesToList(_schemeId,
-            ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
+            ColourSchemeCatalog.Load(BundledToolchain.Root));
         var schemeBox = new ComboBox { MinWidth = 300 };
         int schemeIndex = 0;
         for (int i = 0; i < schemes.Count; i++)

@@ -1571,7 +1571,7 @@ dot's computed colour and opacity. The alternatives, same method:
 | `--darkgray` at .75 | 3.49 (desert-sandstone) | 7.30 | 0 / 86 |
 | `--darkgray` at .5 | 2.16 | 3.90 | 43 light: REJECTED |
 | `--gray` | 1.72 | 2.52 | 47: REJECTED |
-| `--secondary` / `--tertiary` | 1.74 / 1.46 | 1.06 / 2.59 | 6-17 schemes: REJECTED, and they already mean "link" and "here" |
+| `--secondary` / `--tertiary` | 1.74 / 1.46 | 1.06 / 2.59 | 6-17 schemes (`--secondary` measured before #1195, section V): REJECTED, and they already mean "link" and "here" |
 
 **Why the dot is out of the line (the first implementation's limit, gone).**
 The first implementation drew the dot as an inline-block `::before` with a
@@ -3016,7 +3016,7 @@ Quartz's box was measured across the 43 colour schemes of
 `support/colour_schemes.json`, light and dark: the unticked edge
 (`--lightgray`) 1.18-1.52:1 against `--light` everywhere (a control needs
 3:1); the ticked fill (`--secondary`) with its tick in `--light` as low as
-1.06:1; a ticked item's words (`--gray`) 1.76:1 in the default light scheme.
+1.06:1 (before #1195 made a too faint `--secondary` readable, section V); a ticked item's words (`--gray`) 1.76:1 in the default light scheme.
 Now the edge and the tick are `--darkgray` with no fill, and a ticked item's
 words and the line through them stay `--darkgray`: at least 6.06:1 in light
 mode (desert-sandstone) and 12.19:1 in dark. `scripts/test_task_box_contrast.py`
@@ -5828,17 +5828,28 @@ lightness moves 0.002 at a time until the ratio is met, so a moved colour
 ends between 4.50 and 4.56. `scripts/test_scheme_colours.py` measures every
 look with arithmetic of its own.
 
-**The apps still read the file as written.** The first swatch in the
-colour-scheme picker and the link in a section's picture in Course Settings
-(both light only) show the scheme's own colour, which differs from the site's
-in 11 light looks.
+**The apps show the same colour.** The first swatch under the colour-scheme
+picker in New Course and the links in a section's picture in Course Settings
+(both light only) show the colour the site wears; read as written, 11 light
+looks would differ. The apps work nothing out:
+`scripts/make_scheme_colours.py` runs the rule above over every listed scheme
+and writes `contracts/scheme-colours.json` (86 looks), which travels in both
+apps, and each app puts its `link` in place of the scheme's `secondary` where
+it loads the schemes (`ColourSchemeCatalog` on both). An unlisted scheme has
+the looks of the one its `sameAs` names. After a scheme or the rule changes,
+run the script and commit what it writes: `scripts/test_make_scheme_colours.py`
+fails until the file matches what the build gives a site. The apps' tests are
+`SectionPreviewTests` and `SectionPreviewLookTests`. If the file cannot be
+read, a scheme's own colour is shown.
 
 **Rejected.** Black becomes grey, with no other colour brought in (1b): grey
 links look much like the words around them. Mending the plots only (1c): links
 and folder names stay unreadable. 3 to 1, the level for buttons and charts:
 links and folder names are words, and 24 looks would still miss it. Editing
 `support/colour_schemes.json`: a scheme added later would not be covered, and
-the scheme's own colours would be lost.
+the scheme's own colours would be lost. The same arithmetic written again in
+Swift and in C#: three copies of a search whose answer turns on rounding, to
+be kept alike by hand.
 
 ## E. Summary: what is *not* customized
 
