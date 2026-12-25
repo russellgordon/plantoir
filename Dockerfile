@@ -400,6 +400,8 @@ COPY scripts/geogebra.py /opt/scripts/geogebra.py
 # Statistical plots (#1093): reads the ```plot blocks and does their arithmetic.
 # Imports geogebra.py and figures.py by bare name.
 COPY scripts/plots.py /opt/scripts/plots.py
+# And the description of each picture, which plantoir-figures.mjs draws.
+COPY scripts/plot_drawing.py /opt/scripts/plot_drawing.py
 # PhET simulations (#674), and the folder every file a page downloads the
 # first time it uses it is kept in (keptDownloads).
 COPY scripts/kept_downloads.py /opt/scripts/kept_downloads.py

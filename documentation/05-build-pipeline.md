@@ -3225,7 +3225,8 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    `<course's builds folder>/.figure-cache/<engine id>/<engine>-<key>.json`
    — shared by sections, outside the teacher's folder, kept when the website
    builder is remade. The **engine id** is SHA-256 over the lockfile, the
-   helper, `figureRules.js` and function-plot.js, so a changed engine empties
+   helper, `figureRules.js`, function-plot.js, and what draws statistical
+   plots (`plot-engine.mjs` and Vega's two files, #1093), so a changed engine empties
    the cache by itself (review S3: a hand-bumped version string missed svgo
    moving under the lockfile). Entries unused for 90 days are pruned;
    `--full-rebuild` clears this engine's. Writes go to a temporary file and
@@ -3251,7 +3252,13 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    failure). `\def\x{\x}\x` loops for ever and says nothing, measured;
    that is the case the clock exists for. A helper that ENDS rather than
    runs out of time is told apart since #718 — see "A diagram that crashes
-   the engine" below.
+   the engine" below. A third job, `statplot` (#1093), is a Vega-Lite
+   description written by `scripts/plot_drawing.py` from the finished numbers
+   of `scripts/plots.py`: the engine works out nothing, and a teacher's words
+   are only ever values of its rows. It is answered with the SVG, or with
+   `engineMissing` (Vega's files are missing or not the pinned ones) or
+   `drawingStopped`. A plot's key is the SHA-256 of the whole description, so
+   a CSV file whose numbers changed is drawn again.
 6. **What is answered.** TikZ: the SVG, or the reason from TeX's console —
    the first `! ` line, and `l.N`, which is the tidied fence's line N − 1
    (node-tikzjax puts a one-line preamble in front; measured), mapped back

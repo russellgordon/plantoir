@@ -35126,7 +35126,10 @@
         "support/figures/package-lock.json",
         "support/figures/plantoir-figures.mjs",
         "support/quartz/plugins/transformers/figureRules.js",
-        "function-plot/function-plot.js (the vendored copy)"
+        "function-plot/function-plot.js (the vendored copy)",
+        "support/figures/plot-engine.mjs",
+        "vega/vega.min.js (the vendored copy)",
+        "vega/vega-lite.min.js (the vendored copy)"
       ],
       "pruneDays": 90,
       "notCached": [

@@ -55,6 +55,9 @@ GRAPH_ENGINE = "function-plot"
 # 5,445 files) - which is why it is not called `tikz`, the name of the site's
 # fonts folder: one slip into GATED_ASSETS would otherwise ship it (review S8).
 TIKZ_ENGINE = "tikz-engine"
+# What draws statistical plots (#1093), Vega and Vega-Lite's folder under
+# VENDOR_DIR. NEVER copied into a site either.
+PLOT_ENGINE = "vega"
 FONTS_FOLDER = "tikz"
 WORKSPACE = "plantoir-figures"
 CACHE_FOLDER = ".figure-cache"
@@ -199,7 +202,9 @@ def describe_plot(plot: dict, said: dict) -> str:
 def engine_files(support_dir=None, vendor_dir=None) -> list:
     """What changes a drawing or a check when it changes (review S3): the
     lockfile (node-tikzjax and everything under it, svgo and jsdom among
-    them), the helper, the rules it shares with the site, and function-plot."""
+    them), the helper, the rules it shares with the site, function-plot, and
+    what draws statistical plots (#1093). plots.py and plot_drawing.py are not
+    here: a plot is kept by its whole description (plot_drawing.job)."""
     support = Path(support_dir) if support_dir is not None else toolchain_paths.SUPPORT_DIR
     vendor = Path(vendor_dir) if vendor_dir is not None else toolchain_paths.VENDOR_DIR
     return [
@@ -207,6 +212,9 @@ def engine_files(support_dir=None, vendor_dir=None) -> list:
         support / "figures" / "plantoir-figures.mjs",
         support / "quartz" / "plugins" / "transformers" / "figureRules.js",
         vendor / GRAPH_ENGINE / "function-plot.js",
+        support / "figures" / "plot-engine.mjs",
+        vendor / PLOT_ENGINE / "vega.min.js",
+        vendor / PLOT_ENGINE / "vega-lite.min.js",
     ]
 
 
@@ -433,6 +441,8 @@ def helper_command(output_dir) -> list:
         "--function-plot", str(toolchain_paths.VENDOR_DIR / GRAPH_ENGINE / "function-plot.js"),
         "--rules", str(Path(output_dir) / "quartz" / "plugins" / "transformers" / "figureRules.js"),
         "--quartz", str(toolchain_paths.QUARTZ_DIR),
+        "--plot-engine", str(toolchain_paths.VENDOR_DIR / PLOT_ENGINE),
+        "--toolchain", str(contracts.contracts_dir() / "toolchain.json"),
     ]
 
 

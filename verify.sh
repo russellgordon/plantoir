@@ -2629,6 +2629,8 @@ check_baked scripts/figures.py            /opt/scripts/figures.py
 check_baked scripts/geogebra.py           /opt/scripts/geogebra.py
 # Statistical plots (#1093): the reader of a block, and the arithmetic.
 check_baked scripts/plots.py              /opt/scripts/plots.py
+# And what describes each picture to the engine.
+check_baked scripts/plot_drawing.py       /opt/scripts/plot_drawing.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py
@@ -2726,6 +2728,17 @@ if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "3" ]]; then
   pass "The image carries Vega and Vega-Lite at /opt/vendor/vega, the pinned bytes, with their licences, and draws a plot with no network (#1093)"
 else
   fail "The image's plot engine did not draw, or a licence or the notices are missing ($PLOT_ENGINE_LICENCES of 3) (#1093): $PLOT_ENGINE_SAID"
+fi
+# Every kind of plot, drawn as a build draws it, in the image's own Node with no
+# network, and its numbers read back out of the SVG. A skip here is a failure.
+if docker run --rm --network none -e PLANTOIR_PLOT_ENGINE_REQUIRED=1 \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_plot_drawing.py" /opt/scripts/test_plot_drawing.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/testdata/plot-drawing" /opt/scripts/testdata/plot-drawing),readonly" \
+  "$DEV_TEST_IMAGE" python3 -B /opt/scripts/test_plot_drawing.py >/tmp/verify_plot_drawing_image.log 2>&1; then
+  pass "statistical plots drawn in the image with no network: every bar, box, point and leaf is the number worked out, the same bytes each time, hostile words drawn as words (scripts/test_plot_drawing.py, #1093)"
+else
+  fail "statistical plots drawn in the image with no network (scripts/test_plot_drawing.py, #1093)"
+  cat /tmp/verify_plot_drawing_image.log
 fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that
