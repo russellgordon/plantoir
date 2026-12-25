@@ -1769,8 +1769,9 @@ name_the_question() {
 
 # Called immediately before every question this script asks: $1 its id in
 # contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
-# instead (empty when nothing in Plantoir would), then the question's facts as name and value pairs. Under
-# --non-interactive there is nobody to answer it — the publish was set to
+# instead (empty when nothing in Plantoir would), then the question's facts as
+# name and value pairs. Under --non-interactive
+# there is nobody to answer it — the publish was set to
 # happen on its own, at half six, with the app closed — so it REFUSES and says
 # which question it could not ask, rather than waiting for an answer that will
 # never come or quietly taking a default.

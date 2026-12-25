@@ -123,7 +123,8 @@ name_the_question() {
 
 # Called immediately before every question this script asks: $1 its id in
 # contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
-# instead (empty when nothing in Plantoir would), then the question's facts as name and value pairs. Exit code 3 means
+# instead (empty when nothing in Plantoir would), then the question's facts as
+# name and value pairs. Exit code 3 means
 # "a question went unanswered" and nothing else, matching deploy.sh and
 # deploy.py's NEEDS_AN_ANSWER.
 #
