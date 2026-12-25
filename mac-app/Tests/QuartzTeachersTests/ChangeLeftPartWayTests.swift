@@ -844,6 +844,49 @@ final class ChangeLeftPartWayTests: XCTestCase {
         }
     }
 
+    /// The classes unticked at Deploy are hidden first (#475). That hide left
+    /// part way is the same table, with its buttons, and nothing is deployed.
+    func testAHideAtDeployLeftPartWayIsTheTableAndNothingIsDeployed() async throws {
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: true)
+        let asked: Asked = ChangeLeftPartWayTests.everyOtherChange[1]
+        XCTAssertEqual(asked.tool, "unpublish_pages")
+        let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .laterClassesAtDeploy, course: made.course, sectionNumber: 1,
+            title: AssistWording.laterClassesTitle(noun: .class), item: nil
+        )
+        var answers: [LaterClassesAnswer] = []
+        model.answerAtDeploy = { (answer: LaterClassesAnswer) in
+            answers.append(answer)
+            model.answerAtDeploy = nil
+        }
+        let closed: Closed = Closed()
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.stage = .working
+        model.showInTheTable(left)
+        XCTAssertEqual(answers, [.cancelled], "the deploy still waits, or goes on")
+        await host.settle()
+        let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(nowColumn(of: model), ["Hidden", "Published"])
+        try press("\u{1b}", code: 53, in: host)
+        XCTAssertTrue(closed.isPressed, "Escape did not leave")
+        XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertEqual(answers, [.cancelled])
+    }
+
+    /// The window at Deploy takes that way, before the answer as a sentence,
+    /// and a hide left part way never counts as done.
+    func testTheAnswerAtDeployShowsTheTable() throws {
+        let window: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Section/SectionDetailVerbs.swift")
+        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: window, encoding: .utf8))
+        let answer: String = try XCTUnwrap(code.components(separatedBy: "func answerAtDeploy(").last)
+        XCTAssertTrue(answer.contains("var stillShowing: Bool = outcome.leftPartWay != nil"))
+        let table: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.showInTheTable(left)"), "no table at Deploy")
+        let sentence: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.body = outcome.summary"))
+        XCTAssertLessThan(table.lowerBound, sentence.lowerBound)
+    }
+
     /// A button that did not work: the same step again, still with no alert,
     /// its rows as the pages are now.
     func testAButtonThatDidNotWorkShowsTheRowsAsTheyAreNow() async throws {
@@ -907,14 +950,14 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertNil(banner(of: made), "a banner for a change that is put back")
     }
 
-    /// Twenty rows show, and a longer list scrolls inside the table: the
-    /// sheet is no taller for it. The plan shown again after the table is
+    /// Sixteen rows show, and a longer list scrolls inside the table, so the
+    /// buttons stay on the smallest screen (`CopyPageChecklist.tallestSheet`). The plan shown again after the table is
     /// fitted to itself, and the wheel between them moves nothing.
-    func testTheTableShowsTwentyRowsAndTheSheetComesBackToItsSize() async throws {
+    func testTheTableShowsSixteenRowsAndTheSheetComesBackToItsSize() async throws {
         let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
         let left: UndoLeftPartWay = try await partWay(made).left
         var heights: [Int: CGFloat] = [:]
-        for count in [5, 20, 21] {
+        for count in [5, 16, 17, 40] {
             let model: SectionVerbSheetModel = publishPages(made)
             model.show(finished: outcome(of: try change(of: count, left: left)))
             heights[count] = PageTablesSheetTests.fittingSize(
@@ -923,9 +966,10 @@ final class ChangeLeftPartWayTests: XCTestCase {
         }
         print("ChangeLeftPartWayTests: the sheet's height by rows \(heights)")
         let five: CGFloat = try XCTUnwrap(heights[5])
-        let twenty: CGFloat = try XCTUnwrap(heights[20])
-        XCTAssertEqual(twenty - five, 15 * ListTableMetrics.rowHeight, accuracy: 0.5)
-        XCTAssertEqual(try XCTUnwrap(heights[21]), twenty, accuracy: 0.5, "21 rows make the sheet taller than 20")
+        let tallest: CGFloat = try XCTUnwrap(heights[16])
+        XCTAssertEqual(tallest - five, 11 * ListTableMetrics.rowHeight, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(heights[17]), tallest, accuracy: 0.5, "17 rows make the sheet taller than 16")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(heights[40]), CopyPageChecklist.tallestSheet)
 
         let model: SectionVerbSheetModel = publishPages(made)
         model.show(planned: AssistToolOutcome.planned("", plan: "the plan", table: AssistPlanTable(
@@ -940,15 +984,15 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let sheet: NSWindow = try XCTUnwrap(host.sheet)
         let plan: CGFloat = sheet.contentLayoutRect.height
         model.stage = .working
-        model.show(finished: outcome(of: try change(of: 20, left: left)))
+        model.show(finished: outcome(of: try change(of: 16, left: left)))
         await host.settle()
-        XCTAssertEqual(sheet.contentLayoutRect.height, twenty, accuracy: 0.5)
+        XCTAssertEqual(sheet.contentLayoutRect.height, tallest, accuracy: 0.5)
         let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host))
         let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
-        XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: 19)), "the twentieth row is not in view")
+        XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: 15)), "the sixteenth row is not in view")
         model.stage = .working
         await host.settle()
-        XCTAssertEqual(sheet.contentLayoutRect.height, twenty, accuracy: 0.5, "the sheet shrank to the wheel")
+        XCTAssertEqual(sheet.contentLayoutRect.height, tallest, accuracy: 0.5, "the sheet shrank to the wheel")
         model.stage = .planned
         await host.settle()
         XCTAssertEqual(sheet.contentLayoutRect.height, plan, accuracy: 0.5, "the plan is left in the table's sheet")
