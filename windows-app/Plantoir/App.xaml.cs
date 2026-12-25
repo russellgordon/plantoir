@@ -17,6 +17,15 @@ public partial class App : Application
     public static AppSettings Settings { get; private set; } = null!;
     private static readonly List<MainWindow> _windows = new();
 
+    /// <summary>Tips (#851): one for the run, over <see cref="Settings"/>. The first window asks first, once the launch has settled the teacher's first release.</summary>
+    public static Plantoir.Core.Models.TipsModel Tips => s_tips.Value;
+
+    private static readonly Lazy<Plantoir.Core.Models.TipsModel> s_tips = new(() => new Plantoir.Core.Models.TipsModel(
+        () => Settings,
+        Plantoir.Core.Assist.AppUpdates.Spell((System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly).GetName().Version ?? new Version(0, 0)),
+        Plantoir.Core.Models.TipRules.IsHeld(AppDataRoot.IsRedirected, Environment.GetCommandLineArgs().Contains("--stage-scene"), Environment.GetCommandLineArgs()),
+        () => DateTime.UtcNow));
+
     /// <summary>
     /// The update engine (#337), or null in a development build (no feed at
     /// all, decision 5). Constructed and started in every Release build since
@@ -248,11 +257,7 @@ public partial class App : Application
             bool byItself = Plantoir.Core.Assist.AppUpdates.ConsumeUpdatedByItselfMarker(AppDataRoot.Current, runningVersion);
             if (Plantoir.Core.Assist.AppUpdates.AppUpdatedLine(Settings.LastLaunchedVersion, running, byItsOwnUpdater: byItself) is { } line)
                 Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.AppUpdated, line);
-            if (Settings.LastLaunchedVersion != running)
-            {
-                Settings.LastLaunchedVersion = running;
-                Settings.Save();
-            }
+            Settings.NoteThisLaunch(running);
         }
         catch (Exception ex) { LogDiagnostic($"app updated: {ex.Message}"); }
 

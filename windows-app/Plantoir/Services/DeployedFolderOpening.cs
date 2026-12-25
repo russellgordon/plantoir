@@ -42,6 +42,7 @@ internal static class DeployedFolderOpening
             return;
         }
         var outcome = await DeployedFolderShows.Shared.OpenAsync(sectionFolder, course.Code, section, workingFolder, from, ExternalLinks.Open);
+        if (outcome.Address is not null) App.Tips.Used("seeTheWebsiteInYourFolder");
         if (outcome.Address is null && outcome.Why is not null && root is not null) await CouldNotOpen(root, DeployedFolderWording.CouldNotOpen);
     }
 

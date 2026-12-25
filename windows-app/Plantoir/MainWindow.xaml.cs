@@ -155,6 +155,7 @@ public sealed partial class MainWindow : Window
         Picker.Attach(this);
         Sidebar.Attach(this);
         BuildMenuBar();   // MainWindow.Menus.cs (#488)
+        AttachTheTips();   // MainWindow.Tips.cs (#851)
 
         Activated += (_, args) =>
         {

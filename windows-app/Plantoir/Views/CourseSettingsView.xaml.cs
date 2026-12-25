@@ -66,6 +66,7 @@ public sealed partial class CourseSettingsView : UserControl
         }
         ShowTheChosenSection();
         TakeOverThePlanningTab(earlier);
+        _window.TheTipsPlaceIsNow(earlier.PlanningTabItem, PlanningTabItem);
     }
 
     /// <param name="section">The section to open on, when the custom domain banner sent the teacher here (ruling 209.4).</param>

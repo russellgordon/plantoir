@@ -53,6 +53,69 @@ public sealed class AppSettings
     /// <summary>The version the last launch was, so the first launch of a new one writes `app updated` (#337).</summary>
     public string? LastLaunchedVersion { get; set; }
 
+    /// <summary>
+    /// Whether tips may show (#851, <c>tips.settingsSwitch</c>): on until a
+    /// teacher turns them off. An update never writes it. Changed only through
+    /// <see cref="ChangeTipsAreOnAsync"/>, which <see cref="TipsModel"/> calls.
+    /// </summary>
+    public bool TipsAreOn { get; set; } = true;
+
+    /// <summary>
+    /// Raised after <see cref="TipsAreOn"/> changed, from wherever: Settings,
+    /// Help ▸ Show Tips Again, an Undo or a Redo.
+    /// </summary>
+    public event Action? TipsAreOnChanged
+    {
+        add => _tipsAreOnChanged.Add(value);
+        remove => _tipsAreOnChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="TipsAreOnChanged"/>, each heard on its own thread.</summary>
+    private readonly ListenersOnTheirThreads<Action> _tipsAreOnChanged = new();
+
+    /// <summary>
+    /// Turns tips on or off as one Settings step (<c>undo.settingsSteps</c>,
+    /// key <c>tipsAreOn</c>). <paramref name="whenMade"/> runs once the step is
+    /// made, before anything hears of the change. Answers whether anything
+    /// changed; a step refused changes nothing.
+    /// </summary>
+    internal Task<bool> ChangeTipsAreOnAsync(bool on, Action? whenMade = null)
+    {
+        return ChangeInOrderAsync(
+            () => TipsAreOn == on
+                ? null
+                : new PlannedChange(nameof(TipsAreOn), new Undo.UndoJson.Bool(!on), new Undo.UndoJson.Bool(on)),
+            () =>
+            {
+                TipsAreOn = on;
+                whenMade?.Invoke();
+                _tipsAreOnChanged.Raise(listener => listener());
+            });
+    }
+
+    /// <summary>
+    /// What tips keep beside the switch: the teacher's first release, the tips
+    /// seen, the features used and when the last one was shown (#851). Plantoir's own note, so
+    /// never a Settings step. Replaced whole, never changed in place.
+    /// </summary>
+    public TipsKept TipsKept { get; set; } = new();
+
+    /// <summary>
+    /// This launch runs as <paramref name="running"/>. The first launch of a
+    /// version that has tips settles the teacher's first release from the
+    /// version last launched, BEFORE that is written over
+    /// (<c>tips.firstReleaseRule</c>). Saved only when something changed.
+    /// Called at launch, before any window or <see cref="TipsModel"/>.
+    /// </summary>
+    public void NoteThisLaunch(string running)
+    {
+        string firstRelease = TipRules.FirstRelease(TipsKept.FirstRelease, LastLaunchedVersion, running);
+        if (TipsKept.FirstRelease == firstRelease && LastLaunchedVersion == running) return;
+        TipsKept = TipsKept with { FirstRelease = firstRelease };
+        LastLaunchedVersion = running;
+        Save();
+    }
+
     /// <summary>The version the teacher chose Skip This Version for (#337).</summary>
     public string? SkippedUpdateVersion { get; set; }
 
@@ -519,7 +582,7 @@ public sealed class AppSettings
     private readonly ListenersOnTheirThreads<Action<StopQuestion>> _stopQuestionSettingChanged = new();
 
     /// <summary>
-    /// Which section File ▸ Settings… opened on last ("assistant", "preview", "deploying"),
+    /// Which section File ▸ Settings… opened on last ("general", "assistant", "preview", "deploying"),
     /// so it opens there again — the mac remembers its pane the same way
     /// (<c>SettingsPane.storageKey</c>). Open Settings… beside the Account ID
     /// always asks for Deploying.
@@ -644,6 +707,7 @@ public sealed class AppSettings
         ["asksBeforeStoppingADeploy"] = nameof(AsksBeforeStoppingADeploy),
         ["asksBeforeStoppingAShareOfUnitPlans"] = nameof(AsksBeforeStoppingAShare),
         ["cloudflareAccountID"] = nameof(CloudflareAccountId),
+        ["tipsAreOn"] = nameof(TipsAreOn),
     };
 
     /// <summary>
@@ -794,6 +858,7 @@ public sealed class AppSettings
     {
         if (t_makingAStep) return;
         if (member == nameof(PreviewOpensAt)) s_previewOpensAtChanged.Raise(listener => listener());
+        else if (member == nameof(TipsAreOn)) _tipsAreOnChanged.Raise(listener => listener());
         else if (member == nameof(BackupSpaceLimit)) s_backupSpaceLimitChanged.Raise(listener => listener());
         else if (member == nameof(AsksBeforeStoppingADeploy)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Deploy));
         else if (member == nameof(AsksBeforeStoppingAShare)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Share));

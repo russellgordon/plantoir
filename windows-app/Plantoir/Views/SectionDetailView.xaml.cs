@@ -1275,7 +1275,9 @@ public sealed partial class SectionDetailView : UserControl
     private void SectionTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_settingTheTab || _isTornDown) return;
-        SectionProblems.Show(TabOf(sender.SelectedItem), _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
+        SectionProblems.Tab chosen = TabOf(sender.SelectedItem);
+        if (chosen == SectionProblems.Tab.Coverage) App.Tips.Used("seeWhatYourCourseCovers");
+        SectionProblems.Show(chosen, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
         ShowTheProblems();
     }
 
@@ -3621,6 +3623,7 @@ public sealed partial class SectionDetailView : UserControl
         }
         BrowserButton.IsEnabled = enabled;
         SetTheTip(BrowserFrame, help);
+        _window.LookAtTheTipsSoon();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BrowserButton, DeployedFolderWording.MenuItem);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(BrowserButton, help);
         RefreshDeployedFolderNotice();
