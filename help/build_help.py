@@ -37,6 +37,7 @@ from helpbook.problems import HelpError, Problems  # noqa: E402
 from helpbook.render import HelpSource, PageRenderer, pages_in_form  # noqa: E402
 from helpbook.serve import serve  # noqa: E402
 from helpbook.web import build_web, web_page_ids  # noqa: E402
+from helpbook.webswitch import pc_page_ids, pc_writer, render_pc, what_the_pc_set_owes  # noqa: E402
 from helpbook.windowsbook import build_windows, render_windows, what_windows_owes  # noqa: E402
 
 
@@ -121,6 +122,9 @@ def main(arguments: Optional[List[str]] = None) -> int:
         mac_renderer = PageRenderer(source, "mac", pages_in_form(source, "mac"))
         mac_renderer.render_all()
         web_renderer = PageRenderer(source, "web", web_page_ids(source))
+        # The website's Mac and PC switch (#840): each Mac page of the web
+        # copy links to the same page of the PC set.
+        web_renderer.other_set_ids = pc_page_ids(source)
         web_renderer.render_all()
         check_windows_pages(source)
         report_windows_gaps(source)
@@ -131,7 +135,18 @@ def main(arguments: Optional[List[str]] = None) -> int:
         # What only the web copy may not say stops --web and --release-web, and
         # is a warning elsewhere, so the Xcode build is never failed by it.
         building_the_web: bool = options.web is not None or options.release_web is not None
+        pc_renderer = None
+        pc_owed: List[str] = []
+        if building_the_web:
+            # The PC pages of the web copy, rendered only when it is built.
+            pc_renderer, pc_gaps = render_pc(source, web_renderer.included_ids)
+            pc_owed = what_the_pc_set_owes(source, pc_renderer, pc_gaps)
+        findings_seen: set = set()
         for file, line, message in source.web_findings:
+            # A sentence both sets show is found once in each: say it once.
+            if (file, line, message) in findings_seen:
+                continue
+            findings_seen.add((file, line, message))
             if building_the_web:
                 problems.fail(file, line, "on the web copy: " + message)
             else:
@@ -167,9 +182,13 @@ def main(arguments: Optional[List[str]] = None) -> int:
         if options.mac is not None:
             print(build_mac(source, mac_renderer, Path(options.mac).resolve(), options.app_version))
         elif options.web is not None:
-            print(build_web(source, web_renderer, Path(options.web).resolve(), release=False))
+            web_out: Path = Path(options.web).resolve()
+            print(build_web(source, web_renderer, web_out, False, pc_writer(source, pc_renderer, web_out), pc_owed))
+            if len(pc_owed) > 0:
+                print("The PC pages of the web copy: " + str(len(pc_owed)) + " things to finish before a release (--release-web lists them)")
         elif options.release_web is not None:
-            print(build_web(source, web_renderer, Path(options.release_web).resolve(), release=True))
+            web_out = Path(options.release_web).resolve()
+            print(build_web(source, web_renderer, web_out, True, pc_writer(source, pc_renderer, web_out), pc_owed))
         elif options.windows is not None:
             print(build_windows(source, windows_renderer, Path(options.windows).resolve(), []))
         elif options.release_windows is not None:

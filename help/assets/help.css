@@ -30,6 +30,13 @@ header.top {
 
 header.top .home { font-weight: bold; }
 
+/* The website's Mac and PC switch (webswitch.py, #840): two words, the one
+ * being read marked, the other a link. Colours are the tokens above. */
+nav.platform-switch { display: flex; gap: 4px; font-size: 14px; }
+nav.platform-switch a,
+nav.platform-switch span { padding: 3px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+nav.platform-switch span[aria-current] { border-color: var(--green); color: var(--green-deep); font-weight: bold; }
+
 form.search { display: flex; gap: 6px; align-items: center; }
 form.search label { font-size: 14px; color: var(--ink-soft); }
 form.search input { font: inherit; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); color: var(--ink); min-width: 0; }
@@ -127,7 +134,7 @@ p.facts-checked { margin-top: 28px; color: var(--ink-soft); font-size: 14px; }
 @media print {
   :root { color-scheme: light; }
   body { background: #fff; color: #000; padding: 0; }
-  header.top, form.search, #help-results { display: none; }
+  header.top, form.search, nav.platform-switch, #help-results { display: none; }
   a { color: #000; }
   figure, table, pre, aside.note { break-inside: avoid; page-break-inside: avoid; }
   figure img { box-shadow: none; }

@@ -10,6 +10,7 @@
   "searchMoreOne": "{count} more page matches.",
   "searchMore": "{count} more pages match.",
   "factsChecked": "Facts checked on {date}.",
-  "factsCheckedAgainst": "Facts checked on {date} against {authority}."
+  "factsCheckedAgainst": "Facts checked on {date} against {authority}.",
+  "platformSwitchLabel": "Mac or PC"
  }
 }

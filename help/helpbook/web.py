@@ -15,7 +15,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from .folders import build_atomically, folder_size, human_size, place_picture
 from .problems import HelpError
@@ -108,13 +108,24 @@ def release_refusals(source: HelpSource, renderer: PageRenderer, included: Set[s
     return refusals
 
 
-def build_web(source: HelpSource, renderer: PageRenderer, out: Path, release: bool) -> str:
-    """`renderer` is a "web" renderer that has run render_all() and whose checks have passed."""
+def build_web(
+    source: HelpSource,
+    renderer: PageRenderer,
+    out: Path,
+    release: bool,
+    write_more: Optional[Callable[[Path], None]] = None,
+    more_refusals: Optional[List[str]] = None,
+) -> str:
+    """`renderer` is a "web" renderer that has run render_all() and whose checks have passed.
+    `write_more` adds the PC pages to the same folder, and `more_refusals` is
+    what stops THEM going live (webswitch.py, #840)."""
     included: Set[str] = renderer.included_ids
     pages_html: Dict[str, str] = renderer.pages_html
     contents_html: str = renderer.contents_html
     if release:
         refusals: List[str] = release_refusals(source, renderer, included)
+        if more_refusals is not None:
+            refusals.extend(more_refusals)
         if len(refusals) > 0:
             shown: List[str] = refusals[:20]
             more: str = ""
@@ -137,6 +148,8 @@ def build_web(source: HelpSource, renderer: PageRenderer, out: Path, release: bo
         (folder / "assets" / "search-index.js").write_text(search_index(source, renderer, included), encoding="utf-8")
         for name in sorted(renderer.pictures_used):
             place_picture(source.help_dir / "pictures" / name, folder / "pictures" / name, old_pictures / name)
+        if write_more is not None:
+            write_more(folder)
 
     build_atomically(out, write)
     return "web copy: " + str(len(pages_html)) + " pages, " + human_size(folder_size(out))

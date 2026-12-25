@@ -16,10 +16,12 @@ from . import BOOK_TITLE, CONTENTS_ANCHOR, LANGUAGE_TAG
 from .frontmatter import read_front_matter
 from .markdown import continues_steps, parse_body, split_inline, step_sequence, walk_blocks
 from .problems import HelpError, Problems
-from .tokens import Registries, fill_machine, read_json, split_fills
+from .tokens import Registries, fill_machine, machine_word, read_json, split_fills
 from .words import WordRules
 
 CONTENTS_FILE = "index.html"
+# The folder of the web copy that holds the PC pages (webswitch.py, #840).
+PC_FOLDER = "pc"
 # The forms Help is built in. An outline page may carry `platforms`, a list of
 # the forms it is in; without it, it is in all of them (#1007).
 FORMS = ("mac", "web", "windows")
@@ -110,7 +112,7 @@ class HelpSource:
         self.registries = Registries(repo, help_dir, self.today)
         self.words = WordRules.load(repo, help_dir)
         self.interface: Dict[str, str] = read_json(help_dir / "interface-words.json").get("words", {})
-        for key in ("stubSentence", "placeholderHeading", "searchLabel", "searchButton", "searchResultsHeading", "searchNoMatch", "searchMoreOne", "searchMore", "factsChecked", "factsCheckedAgainst"):
+        for key in ("stubSentence", "placeholderHeading", "searchLabel", "searchButton", "searchResultsHeading", "searchNoMatch", "searchMoreOne", "searchMore", "factsChecked", "factsCheckedAgainst", "platformSwitchLabel"):
             if not isinstance(self.interface.get(key), str) or self.interface[key].strip() == "":
                 raise HelpError("help/interface-words.json -> words needs `" + key + "`")
         withheld = read_json(help_dir / "withheld-on-the-web.json").get("terms", [])
@@ -220,11 +222,20 @@ def slug(text: str) -> str:
 
 class PageRenderer:
     """Renders pages for one form: "mac" (the Help book), "web", or "windows"
-    (the Windows app's Help, where EVERY page speaks Windows' words, #886)."""
+    (the Windows app's Help, where EVERY page speaks Windows' words, #886).
 
-    def __init__(self, source: HelpSource, form: str, included_ids: Set[str]) -> None:
+    `on_the_web` makes a "windows" renderer write the website's PC pages
+    (#840, the Mac and PC switch): Windows' words on every page, as in the
+    Windows app's Help, with what only the web copy has (the search form on
+    each page, the switch) and without what the web copy withholds (#804)."""
+
+    def __init__(self, source: HelpSource, form: str, included_ids: Set[str], on_the_web: bool = False) -> None:
         self.source = source
         self.form = form
+        self.is_web: bool = form == "web" or on_the_web
+        # The switch (webswitch.py): the ids of the pages the OTHER platform's
+        # set on the website holds, or None when this renderer shows no switch.
+        self.other_set_ids: Optional[Set[str]] = None
         self.included_ids = included_ids
         self.problems = source.problems
         self.registries = source.registries
@@ -246,7 +257,7 @@ class PageRenderer:
         """The withheld check, on what the web copy SHOWS: rendered text after
         every token is filled, code, alt text, titles and link targets. So no
         token, code span or link is a way round it (#804)."""
-        if self.form != "web" or page.assistant or self.registries.assistant_on_the_web:
+        if not self.is_web or page.assistant or self.registries.assistant_on_the_web:
             return
         # Inline tags join their words ("**Clau**de" reads "Claude"); other tags part them.
         joined: str = re.sub(r"</?(?:strong|em|b|i|code|span|kbd|a)\b[^>]*>", "", fragment)
@@ -311,10 +322,13 @@ class PageRenderer:
             if not self.source.pages_by_id[page_id].in_form(self.form):
                 # Not a page of this form: checks.py refuses the link wherever this form shows it.
                 return inner
+            if self.is_web and not self.source.pages_by_id[page_id].in_form("web"):
+                # The website's PC pages: a page the outline keeps off the web is in neither set.
+                return inner
             if page_id not in self.included_ids:
                 # Left out of this form (the assistant section on the web): the words stay, the link goes,
                 # and a link to the assistant section from an ordinary page belongs in an {{assistant}} run.
-                if self.form == "web" and not page.assistant:
+                if self.is_web and not page.assistant:
                     self.source.web_findings.append(
                         (file, line, "links to " + page_id + ", which the web copy leaves out (#804), outside an "
                          "{{assistant}} run: its words would show there without it")
@@ -331,6 +345,8 @@ class PageRenderer:
     def shown_runs(self) -> Tuple[str, ...]:
         """The runs this form shows a reader (hidden Windows runs excluded)."""
         if self.form == "windows":
+            if self.is_web and not self.registries.assistant_on_the_web:
+                return ("windows",)
             return ("windows", "assistant")
         if self.form == "mac" or self.registries.assistant_on_the_web:
             return ("mac", "assistant")
@@ -415,7 +431,7 @@ class PageRenderer:
                 inner_output: List[str] = []
                 if run_platform == "assistant":
                     # Kept in the apps' Help; on the web only once the switch is on (#804).
-                    if self.form != "web":
+                    if not self.is_web:
                         self._render_blocks(block["children"], page, platform, page_has_windows, inner_output, heading_ids)
                         output.extend(inner_output)
                     elif self.registries.assistant_on_the_web:
@@ -576,9 +592,35 @@ class PageRenderer:
         ]
         return "\n".join(lines)
 
-    def top_bar(self) -> str:
+    def platform_switch(self, file_name: str) -> str:
+        """The website's Mac and PC switch (#840): two words, the one being
+        read marked and the other a plain link to the same page in the other
+        platform's set, or to that set's contents when it has no such page.
+        A link, so it works with scripts turned off."""
+        if self.other_set_ids is None:
+            return ""
+        reading_windows: bool = self.form == "windows"
+        target: str = file_name
+        if file_name != CONTENTS_FILE and file_name[: -len(".html")] not in self.other_set_ids:
+            target = CONTENTS_FILE
+        other_href: str = ("../" if reading_windows else PC_FOLDER + "/") + target
+        mac_word: str = html.escape(machine_word("mac"))
+        windows_word: str = html.escape(machine_word("windows"))
+        if reading_windows:
+            words: str = '<a href="' + html.escape(other_href) + '">' + mac_word + '</a> <span aria-current="true">' + windows_word + "</span>"
+        else:
+            words = '<span aria-current="true">' + mac_word + '</span> <a href="' + html.escape(other_href) + '">' + windows_word + "</a>"
+        return (
+            '<nav class="platform-switch" aria-label="' + html.escape(self.source.interface["platformSwitchLabel"]) + '">'
+            + words + "</nav>"
+        )
+
+    def top_bar(self, file_name: str = CONTENTS_FILE) -> str:
         parts: List[str] = ['<header class="top">', '<a class="home" href="' + CONTENTS_FILE + '">' + html.escape(BOOK_TITLE) + "</a>"]
-        if self.form == "web":
+        switch: str = self.platform_switch(file_name)
+        if switch != "":
+            parts.append(switch)
+        if self.is_web:
             parts.append(
                 '<form class="search" role="search" action="' + CONTENTS_FILE + '" method="get">'
                 '<label for="help-search">' + html.escape(self.source.interface["searchLabel"]) + "</label>"
@@ -631,7 +673,7 @@ class PageRenderer:
             self.head(page.title, page.keywords, self.description(page), page.indexed),
             "<body>",
             '<a name="' + html.escape(page.id) + '"></a>',
-            self.top_bar(),
+            self.top_bar(page.id + ".html"),
             "<main>",
             "<h1>" + html.escape(page.title) + "</h1>",
         ]

@@ -11,6 +11,7 @@ then changes one thing and checks that the build refuses it.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import struct
@@ -83,6 +84,31 @@ class Fixture:
 
     def run(self, *arguments: str) -> Tuple[int, str]:
         return run_build(list(arguments), repo=self.repo, help_dir=self.help_dir)
+
+
+WINDOWS_WORDS_FILE = "windows-app/Plantoir.Core/Words.cs"
+
+
+def fill_every_windows_word(fixture: "Fixture") -> None:
+    """Fills the fixture's Windows columns, and writes its stub and the
+    Windows run its one {{mac}} run lacks, so that Windows' form of every
+    page owes nothing."""
+    fixture.replace("help/pages/first-steps.md", "{{/mac}}\n", "{{/mac}}\n\n{{windows}}\nWords for the PC only.\n{{/windows}}\n")
+    menus = json.loads(fixture.read("help/menu-paths.json"))
+    for menu_id in menus["entries"]:
+        menus["entries"][menu_id]["windows"] = "File ▸ " + menu_id
+        menus["entries"][menu_id]["windowsKey"] = "Ctrl+Y"
+    fixture.write("help/menu-paths.json", json.dumps(menus, ensure_ascii=False))
+    controls = json.loads(fixture.read("help/controls.json"))
+    words: str = ""
+    for control_id in controls["entries"]:
+        controls["entries"][control_id]["windows"] = {"label": "Windows " + control_id, "file": WINDOWS_WORDS_FILE}
+        words += 'public const string Word = "Windows ' + control_id + '";\n'
+    fixture.write(WINDOWS_WORDS_FILE, words)
+    for key_id in controls.get("keys", {}):
+        controls["keys"][key_id]["windows"] = "Ctrl+K"
+    fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
+    fixture.page("second-look", "Look at the {{machine}}.\n")
 
 
 def run_build(arguments: List[str], repo: Optional[Path] = None, help_dir: Optional[Path] = None) -> Tuple[int, str]:

@@ -584,6 +584,40 @@ left out, and absent from the search index, while `facts.json` →
 writing `site/help/` and calling `--release-web` before `--deploy`) is #840's
 P6, not this folder's.
 
+## The website's Mac and PC switch
+
+Ruled on 2026-11-14 (#840): "plantoir.app/help gets a Mac/Windows switch in
+v2.0.0, so Windows teachers see their own steps on the website too."
+
+`--web` and `--release-web` write two sets of pages (`helpbook/webswitch.py`).
+The Mac's are where they always were, `<id>.html`. The PC's are in
+`pc/<id>.html`, with their own `assets/` (and their own search index) and
+`pictures/`. Each page's top bar holds the switch: the two words Mac and PC,
+the one being read marked `aria-current`, the other a link to the same page
+of the other set, or to that set's contents when it has no such page. It is a
+link, so it works with scripts turned off. It does not choose for the
+visitor and does not remember a choice: both are Russell's to rule.
+
+- **A PC page is rendered as the Windows app's Help renders it**
+  (`PageRenderer(source, "windows", …, on_the_web=True)`): Windows' words on
+  every page, `{{windows}}` runs shown and `{{mac}}` runs left out, steps
+  counted as a PC shows them, Windows' own picture or none. What differs is
+  what the web copy differs in: the search form on each page, the switch, and
+  the withheld check with the assistant section left out while
+  `assistantOnTheWeb` is false.
+- **Two sets, not one page that swaps its runs.** A page's words outside its
+  runs differ by platform as well (a menu path, a control's label, a
+  shortcut, `{{machine}}`), and so can its step numbers. This replaces the
+  first answer on #886 (one rendered set, switched in the page).
+- **The PC set holds the pages that are both on the web and in Windows'
+  form.** A page whose `platforms` leave out `web` is in neither set.
+- **`--release-web` now refuses what Windows' form still owes** (each line
+  begins "the PC pages:"), because a name with no Windows words would go live
+  empty. `--web`, a developer's build, counts them and goes on. The Mac
+  pages still carry their hidden `{{windows}}` runs, as before.
+- `help/interface-words.json` → `platformSwitchLabel` is the switch's name
+  for a screen reader.
+
 ## The Windows form
 
 `--windows <out>` writes the folder the Windows app carries as `Help` beside
