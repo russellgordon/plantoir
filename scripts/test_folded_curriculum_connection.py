@@ -518,7 +518,10 @@ class ChangingAWholeCourseTests(unittest.TestCase):
                         written[path] = after
                 stopped = case.get("stoppedBy")
                 if stopped is not None:
-                    self.assertIn(stopped["path"], written, "the page in the way must be one to rewrite")
+                    if "folder" in stopped:
+                        self.assertTrue([path for path in written if path.startswith(stopped["folder"] + "/")])
+                    else:
+                        self.assertIn(stopped["path"], written, "the page in the way must be one to rewrite")
                     written = {}
                 self.assertEqual(written, case["written"])
                 before = case["setting"] or forms()["setting"]["absentMeans"]
@@ -545,6 +548,8 @@ class ChangingAWholeCourseTests(unittest.TestCase):
                     by = saves["wording"]["inUseBy"]
                     under.append([saves["wording"]["inUse"],
                                   by.replace("{page}", case["page"]).replace("{program}", case["program"])])
+                elif because == "cannotBeOpened":
+                    under.append(message["wording"]["folderCouldNotBeOpened"].replace("{folder}", case["folder"]))
                 elif because == "cannotBeRead":
                     under.append(message["wording"]["pageCouldNotBeRead"].replace("{page}", case["page"]))
                 else:
@@ -561,6 +566,34 @@ class ChangingAWholeCourseTests(unittest.TestCase):
         names = [case["name"] for case in undo["menuAnswerCases"]]
         for name in cited:
             self.assertIn(name, names)
+
+
+class WhyTheChoicesAreGreyTests(unittest.TestCase):
+    """`courseSettings.whyGreyed` (ruling 238.5)."""
+
+    def line(self, in_the_way: list, platform: str):
+        built = contracts.section("shared-rules", "undo", "wording")
+        wording = forms()["courseSettings"]["whyGreyed"]["wording"]
+        for cause, key in (("renameCourse", "renameCourseUnderWayMenuReason"),
+                           ("renameFolder", "renameFolderUnderWayMenuReason"),
+                           ("restoreCourse", "restoreCourseUnderWayMenuReason"),
+                           ("renameUnitWord", "unitWordRenameUnderWayMenuReason")):
+            if cause in in_the_way:
+                return built[key]
+        if "copy" in in_the_way:
+            return wording["copy"]
+        if "preview" in in_the_way and "deploy" in in_the_way:
+            return wording["previewAndDeploy"][platform]
+        for cause in ("preview", "deploy"):
+            if cause in in_the_way:
+                return wording[cause]
+        return None
+
+    def test_every_case_on_each_platform(self):
+        for case in forms()["courseSettings"]["whyGreyed"]["cases"]:
+            for platform in ([case["platform"]] if "platform" in case else ["mac", "windows"]):
+                with self.subTest(case=case["name"], platform=platform):
+                    self.assertEqual(self.line(case["inTheWay"], platform), case["line"])
 
 
 class PagesThatComeInTests(unittest.TestCase):
@@ -622,7 +655,15 @@ class TheRuledWordsTests(unittest.TestCase):
                           ("B1.1", "share findings clearly, in words and in pictures")])
         self.assertEqual(forms()["courseChange"]["message"]["wording"],  # 234.6
                          {"pageCouldNotBeRead": "“{page}” could not be read. The working folder may still be "
-                                                "syncing. Wait for it to finish, then choose Try Again."})
+                                                "syncing. Wait for it to finish, then choose Try Again.",
+                          "folderCouldNotBeOpened": "The folder “{folder}” could not be opened. The working folder may "  # 238
+                                                    "still be syncing. Wait for it to finish, then choose Try Again."})
+        self.assertEqual(settings["whyGreyed"]["wording"],  # 238.5
+                         {"copy": "Available once the copy is saved",
+                          "previewAndDeploy": {"mac": "Available once preview and deploy completed",
+                                               "windows": "Available once preview and deploy complete"},
+                          "preview": "Available once preview completed",
+                          "deploy": "Available once deploy completed"})
         self.assertEqual(forms()["assistant"]["onAClassPage"],  # 145
                          "Curriculum connections go on the activities a class page links to, not on the class page "
                          "itself, so nothing was added.")
