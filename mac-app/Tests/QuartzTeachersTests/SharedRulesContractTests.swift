@@ -2780,7 +2780,7 @@ final class SharedRulesContractTests: XCTestCase {
             (problems["busy"] as? String)?.replacingOccurrences(of: "{code}", with: "ICS3U")
         )
         XCTAssertEqual(
-            UnitWordRenameWording.problemRecordNotWritten(),
+            UnitWordRenameWording.notRenamedTitle + " " + UnitWordRenameWording.notRenamedWhatToDo,
             problems["recordNotWritten"] as? String
         )
 

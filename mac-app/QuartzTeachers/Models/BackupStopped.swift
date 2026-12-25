@@ -2,7 +2,7 @@ import Foundation
 
 /// What a teacher reads when the backup of a course that an action saves
 /// first could not be saved, so the action changed nothing (rulings 222.2,
-/// 223.1, 223.2 and 224.G4): a title and one sentence. In the contract as
+/// 223.1, 223.2, 224.G4 and 225.2): a title and one sentence. In the contract as
 /// `course-management.json` → `backups.stoppedByTheBackup`, which Windows
 /// says too. Never a path, and never the system's own message.
 nonisolated struct BackupStopped: Equatable, Sendable {
@@ -35,6 +35,7 @@ nonisolated struct BackupStopped: Equatable, Sendable {
         case nothingMoved
         case noPagesCreated
         case nothingCopied
+        case nothingRenamed
 
         // MARK: - Computed properties
 
@@ -52,6 +53,8 @@ nonisolated struct BackupStopped: Equatable, Sendable {
                 return "no pages were created"
             case .nothingCopied:
                 return "nothing was copied"
+            case .nothingRenamed:
+                return "nothing was renamed"
             }
         }
     }

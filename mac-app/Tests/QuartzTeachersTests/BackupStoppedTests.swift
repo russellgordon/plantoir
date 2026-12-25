@@ -2,7 +2,7 @@ import XCTest
 @testable import QuartzTeachers
 
 /// `contracts/course-management.json` → `backups.stoppedByTheBackup` on the
-/// Mac: the title, the sentence and the two buttons (rulings 222.2, 223.1, 223.2 and 224.G4).
+/// Mac: the title, the sentence and the two buttons (rulings 222.2, 223.1, 223.2, 224.G4 and 225.2).
 /// The row and the sentences for a file in use are Windows' alone.
 @MainActor
 final class BackupStoppedTests: XCTestCase {
@@ -32,13 +32,16 @@ final class BackupStoppedTests: XCTestCase {
     func testEachPlaceHasAnEndingTheMacSays() throws {
         let rule: [String: Any] = try WorkLeaseLivenessTests.contract("course-management.json", ["backups", "stoppedByTheBackup"])
         let places: [[String: Any]] = try XCTUnwrap(rule["places"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(places.count, 12)
+        XCTAssertGreaterThanOrEqual(places.count, 13)
         let nothingChanged: Set<String> = ["rollOverFromTheMenu", "getReadyForTheStartOfTheYear", "linksToHiddenPages"]
         for place in places {
             let name: String = try XCTUnwrap(place["place"] as? String)
             let ending: BackupStopped.NotDone = try XCTUnwrap(
                 BackupStopped.NotDone(rawValue: try XCTUnwrap(place["notDone"] as? String)), name
             )
+            if name == "renameUnitWord" {
+                XCTAssertEqual(ending, .nothingRenamed, name)
+            }
             if nothingChanged.contains(name) {
                 XCTAssertEqual(ending, .nothingChanged, name)
             }
