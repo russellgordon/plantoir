@@ -3016,8 +3016,8 @@ all XNU compares).
   `ICD20`. It offers the `O` code, and says so when that course is on disk. A
   course whose own code ends in a zero is taken as typed: with
   `courses/<CODE>` there, `deploy.sh` and `preview.sh` ask nothing, and
-  `preview.sh --stop` stops that course's own section (#1019; `deploy.ps1` and
-  `preview.ps1` owe the same).
+  `preview.sh --stop` stops that course's own section (#1019); so do
+  `deploy.ps1` and `preview.ps1`.
 - Verifies the built site exists at
   `courses/<CODE>/.merged_output/section<N>/public/` and tells you to run
   preview/`--build-only` first if not.

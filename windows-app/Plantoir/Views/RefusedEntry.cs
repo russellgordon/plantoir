@@ -64,6 +64,7 @@ public sealed class RefusedEntry : Grid
         HorizontalAlignment = box.HorizontalAlignment;
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Children.Add(box);
 
         _outline = new Border
@@ -85,7 +86,7 @@ public sealed class RefusedEntry : Grid
         {
             Sentence = NewSentence(sentenceId);
             Sentence.Margin = new Thickness(0, 4, 0, 0);
-            SetRow(Sentence, 1);
+            SetRow(Sentence, 2);
             Children.Add(Sentence);
         }
 
@@ -107,6 +108,14 @@ public sealed class RefusedEntry : Grid
         _overTheBox.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         Place();
         if (Sentence is not null) Say(Sentence, problem);
+    }
+
+    /// <summary>Puts <paramref name="part"/> directly under the box, above the sentence that says why it is refused.</summary>
+    public void PutUnderTheBox(FrameworkElement part)
+    {
+        SetRow(part, 1);
+        // Before the sentence, so a screen reader and Tab meet it first too.
+        Children.Insert(Sentence is null ? Children.Count : Children.IndexOf(Sentence), part);
     }
 
     /// <summary>A sentence under a marked box: red, with no sign. A screen reader hears it when it appears or changes.</summary>

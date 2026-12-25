@@ -11038,6 +11038,13 @@ question taken down by the quit question is put back unanswered (above,
 "The question"), and a console question whose run ended is closed with
 nothing sent.
 
+**"Did you mean ICS2O, with the letter O?" (#1019).** A code typed with 0 for O,
+or 1 for I or L, or the reverse, is offered corrected directly under New
+Course's code box, above why the code is refused (`RefusedEntry.PutUnderTheBox`):
+`CourseCodeSlip` in Core, `course-management.json` → `courseCode.didYouMean`.
+It follows the code and the province. **Use ICS2O** puts the code in the box and
+gives the box the keyboard, since the button goes; nothing else changes a code.
+
 **The New Course wizard.** Create Course is the default once the form is
 complete and no code list is drawn (`QuestionKeys.CreateCourseIsTheDefault`,
 the mac's `createCourseIsTheDefault`; the mac's `formIsComplete` is

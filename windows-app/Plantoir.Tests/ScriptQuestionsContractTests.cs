@@ -263,8 +263,7 @@ public sealed class ScriptQuestionsContractTests : IDisposable
     [InlineData("preview.ps1", "$COURSE")]
     public void TheCourseCodeQuestionStopsAndTakesNoDefault(string launcher, string variable)
     {
-        string body = "$ScriptDir = " + "'" + _root.Replace("'", "''") + "'\n" + variable + " = 'ICS30'\n" +
-            Lifted(launcher, "if (" + variable + " -match '^[A-Z]{3}[0-9]0$') {") + "Write-Host ('COURSE ' + " + variable + ")";
+        string body = TheZeroGuard(launcher, variable);
 
         var (exit, output) = Run(launcher, body, byTheApp: true, typed: "'y'");
         Assert.Equal(Rules["exitCode"]!.GetValue<int>(), exit);
@@ -279,6 +278,114 @@ public sealed class ScriptQuestionsContractTests : IDisposable
         Assert.Contains("COURSE ICS3O", byHand.Output);
         Assert.DoesNotContain("PLANTOIR_QUESTION", byHand.Output);
     }
+
+    /// <summary>The launcher's own guard for a code ending in a zero, given ICS30, then the code it went on with.</summary>
+    private string TheZeroGuard(string launcher, string variable) =>
+        "$ScriptDir = " + "'" + _root.Replace("'", "''") + "'\n" + variable + " = 'ICS30'\n" +
+        Lifted(launcher, "if (" + variable + " -match '^[A-Z]{3}[0-9]0$' -and ") + "Write-Host ('COURSE ' + " + variable + ")";
+
+    /// <summary>S3: the folder <c>courses\ICS30</c> is there, so the code is not a slip, though ICS3O is there too.</summary>
+    [Theory]
+    [InlineData("deploy.ps1", "$COURSE_CODE")]
+    [InlineData("preview.ps1", "$COURSE")]
+    public void ACourseWhoseOwnCodeEndsInAZeroIsNotAskedAbout(string launcher, string variable)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "courses", "ICS30"));
+        Directory.CreateDirectory(Path.Combine(_root, "courses", "ICS3O"));
+        File.WriteAllText(Path.Combine(_root, "courses", "ICS3O", "course_config.json"), "{}");
+        string body = TheZeroGuard(launcher, variable);
+
+        foreach (bool byTheApp in new[] { true, false })
+        {
+            foreach (bool nonInteractive in new[] { true, false })
+            {
+                Assert.Equal((0, "COURSE ICS30\nWENT ON\n"), Run(launcher, body, byTheApp, nonInteractive: nonInteractive));
+            }
+        }
+    }
+
+    /// <summary>Nothing in Plantoir answers it, so the refusal names the question and sends nobody there.</summary>
+    [Theory]
+    [InlineData("deploy.ps1", "$COURSE_CODE", " Nothing was deployed.")]
+    [InlineData("preview.ps1", "$COURSE", " Nothing was built.")]
+    public void TheZeroQuestionsRefusalSendsNobodyToPlantoir(string launcher, string variable, string nothingWasDone)
+    {
+        var (exit, output) = Run(launcher, TheZeroGuard(launcher, variable), byTheApp: false, nonInteractive: true);
+
+        Assert.Equal(Rules["exitCode"]!.GetValue<int>(), exit);
+        Assert.Contains("   Fix course code to 'ICS3O'? [Y/n]\n" + nothingWasDone + "\n", output);
+        Assert.DoesNotContain("I see setup data", output);
+    }
+
+    /// <summary>
+    /// The whole of <c>preview.ps1 ICS30 1 --stop</c>, run from another folder:
+    /// it stops ICS30's own section and leaves ICS3O's alone. Each stand-in is
+    /// a process with a build's arguments that waits for its input to close.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StopForThatCourseStopsItsOwnSection(bool byTheApp)
+    {
+        string folder = Path.Combine(_root, "folder");
+        string runtime = Path.Combine(_root, "runtime");
+        string elsewhere = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(Path.Combine(folder, "courses", "ICS30"));
+        Directory.CreateDirectory(runtime);
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(runtime, "manifest.json"), "{}");
+        File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "preview.ps1"), Path.Combine(folder, "preview.ps1"));
+
+        using Process its = ABuildOf("ICS30");
+        using Process another = ABuildOf("ICS3O");
+        try
+        {
+            var info = new ProcessStartInfo("powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(folder, "preview.ps1")}\" ICS30 1 --stop")
+            {
+                WorkingDirectory = elsewhere,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+            };
+            string variable = Rules["variable"]!.ToString();
+            info.EnvironmentVariables.Remove(variable);
+            if (byTheApp) info.EnvironmentVariables[variable] = Rules["value"]!.ToString();
+            info.EnvironmentVariables["PLANTOIR_RUNTIME"] = runtime;
+            using Process stop = Process.Start(info)!;
+            stop.StandardInput.Close();
+            Task<string> errors = stop.StandardError.ReadToEndAsync();
+            string output = stop.StandardOutput.ReadToEnd();
+            stop.WaitForExit();
+
+            Assert.True(stop.ExitCode == 0, output + errors.Result);
+            Assert.DoesNotContain("PLANTOIR_QUESTION", output);
+            Assert.DoesNotContain("ends with zero", output);
+            Assert.Contains("Stopping preview processes for ICS30 section 1", output);
+            Assert.True(its.WaitForExit(TimeSpan.FromSeconds(30)), "ICS30's own build was left running: " + output);
+            Assert.False(another.HasExited, "ICS3O's build was stopped: " + output);
+        }
+        finally
+        {
+            foreach (Process build in new[] { its, another })
+            {
+                if (!build.HasExited) build.Kill(entireProcessTree: true);
+                build.WaitForExit();
+            }
+        }
+    }
+
+    private static Process ABuildOf(string course) =>
+        Process.Start(new ProcessStartInfo("powershell.exe",
+            $"-NoProfile -Command \"[void][Console]::In.ReadLine() # build_site.py --course {course} --section 1 #\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+        })!;
 
     [Fact]
     public void ASectionTheSettingsDoNotListStopsThePreview()

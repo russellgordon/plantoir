@@ -181,6 +181,7 @@ function Write-QuestionName([string]$Id, [string[]]$Facts = @()) {
 # the scheduled wrapper reads it and leaves a note for the app to show the
 # teacher. Every other exit in this script is 0 or 1.
 #
+# $whatToDo is empty when nothing in Plantoir would answer it.
 # $id is the question's name in contracts/app-rules.json -> scriptQuestions, and
 # $facts its facts as name and value pairs. Run by the app, the question is
 # named first, and one the app has no answer for stops there with the same
@@ -194,7 +195,7 @@ function Assert-CanAsk([string]$id, [string]$question, [string]$whatToDo, [strin
   Write-Host ""
   Write-Host "This deploy was set to happen on its own, so nobody is here to answer:"
   Write-Host ("   {0}" -f $question)
-  Write-Host (" {0}" -f $whatToDo)
+  if ($whatToDo) { Write-Host (" {0}" -f $whatToDo) }
   Write-Host " Nothing was deployed."
   exit 3
 }
@@ -1197,18 +1198,18 @@ if (-not $NATIVE_RUNTIME) {
   exit 1
 }
 
-# Friendly guard: 'Open' course code ended with zero
-if ($COURSE_CODE -match '^[A-Z]{3}[0-9]0$') {
+# Friendly guard: 'Open' course code ended with zero. A course of that very
+# code is taken as typed: nothing is asked about it (#1019, S3).
+if ($COURSE_CODE -match '^[A-Z]{3}[0-9]0$' -and -not (Test-Path -LiteralPath (Join-Path $ScriptDir "courses\$COURSE_CODE") -PathType Container)) {
   $suggested = $COURSE_CODE.Substring(0, $COURSE_CODE.Length-1) + 'O'
   Write-Host ""
   Write-Host ("It looks like you entered '{0}' (ends with zero)." -f $COURSE_CODE)
   Write-Host "Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
   $suggestedCfg = Join-Path -Path $ScriptDir -ChildPath ("courses\{0}\course_config.json" -f $suggested)
-  $originalCfg  = Join-Path -Path $ScriptDir -ChildPath ("courses\{0}\course_config.json" -f $COURSE_CODE)
-  if ((Test-Path $suggestedCfg) -and -not (Test-Path $originalCfg)) {
+  if (Test-Path -LiteralPath $suggestedCfg) {
     Write-Host ("I see setup data for '{0}' on disk." -f $suggested)
   }
-  Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $suggested) "Deploy this section once from Plantoir, where you can answer it." @('course', $COURSE_CODE, 'suggested', $suggested)
+  Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $suggested) "" @('course', $COURSE_CODE, 'suggested', $suggested)
   $ans = Read-Host ("Fix course code to '{0}'? [Y/n]" -f $suggested)
   if (-not $ans) { $ans = 'Y' }
   if ($ans -match '^[Yy]$') {

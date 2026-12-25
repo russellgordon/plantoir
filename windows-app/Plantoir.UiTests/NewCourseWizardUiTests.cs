@@ -372,6 +372,55 @@ public class NewCourseWizardUiTests
     }
 
     /// <summary>
+    /// "Did you mean ICS2O, with the letter O?" (#1019): offered under the code
+    /// box, changing nothing until its button is pressed; pressed, the code is
+    /// in the box, the box has the keyboard and the offer is gone. It follows
+    /// the province, and typing on takes it away.
+    /// </summary>
+    [UiFact]
+    public void ACodeThatLooksLikeASlipIsOfferedCorrected()
+    {
+        JsonNode rules = EndToEnd.Contract("course-management.json")["courseCode"]!["didYouMean"]!;
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        AutomationElement Box() => app.Find("newCourseCodeBox", "the course-code picker")
+            .FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))!;
+        AutomationElement OfferOf(string typed)
+        {
+            JsonNode said = rules["cases"]!.AsArray().First(c => c!["typed"]!.ToString() == typed && c["province"]!.ToString() == "ON")!;
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("courseCodeDidYouMean", TimeSpan.Zero)?.Name == said["expectSentence"]!.ToString()
+                                               && app.FindOrNull("useTheCodeMeantButton", TimeSpan.Zero)?.Name == said["expectButton"]!.ToString(),
+                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
+                        $"{typed} was never offered corrected");
+            return app.Find("useTheCodeMeantButton", "the button that uses the code meant");
+        }
+        void NothingIsOffered(string when) =>
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("useTheCodeMeantButton", TimeSpan.Zero) is null,
+                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, $"{when}, and the offer is still there");
+
+        PutCodeIn(app, "MPMID");
+        OfferOf("MPMID");
+        PutCodeIn(app, "MPMIDX");
+        NothingIsOffered("typed on");
+
+        PutCodeIn(app, "ICS20");
+        OfferOf("ICS20");
+        app.Find("newCourseProvinceBox", "the province").AsComboBox().Select(1);
+        NothingIsOffered("British Columbia chosen");
+        app.Find("newCourseProvinceBox", "the province").AsComboBox().Select(0);
+        AutomationElement use = OfferOf("ICS20");
+        Assert.Equal("ICS20", Box().Patterns.Value.Pattern.Value.Value);
+        Assert.True(use.BoundingRectangle.Top >= Box().BoundingRectangle.Bottom, "the offer is not under the code box");
+
+        use.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => Box().Patterns.Value.Pattern.Value.Value == "ICS2O",
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, "the code meant never reached the box");
+        NothingIsOffered("used");
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault,
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, "the code box does not have the keyboard");
+    }
+
+    /// <summary>
     /// #1176: every part below the code is greyed until a code is typed, and
     /// again once the box is emptied; the province and the code never are.
     /// </summary>

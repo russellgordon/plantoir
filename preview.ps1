@@ -215,6 +215,7 @@ function Write-QuestionName([string]$Id, [string[]]$Facts = @()) {
 # runs, so it has to look for --non-interactive twice; this one parses every
 # flag above, before asking anything, exactly as deploy.ps1 does.
 #
+# $whatToDo is empty when nothing in Plantoir would answer it.
 # $id is the question's name in contracts/app-rules.json -> scriptQuestions, and
 # $facts its facts as name and value pairs. Run by the app, the question is
 # named first, and one the app has no answer for stops there with the same
@@ -228,21 +229,24 @@ function Assert-CanAsk([string]$id, [string]$question, [string]$whatToDo, [strin
     Write-Host ""
     Write-Host "This build was set to happen on its own, so nobody is here to answer:"
     Write-Host ("   {0}" -f $question)
-    Write-Host (" {0}" -f $whatToDo)
+    if ($whatToDo) { Write-Host (" {0}" -f $whatToDo) }
     Write-Host " Nothing was built."
     exit 3
 }
 
 # ---- Guardrail: course codes ending with zero vs letter O ----
-if ($COURSE -match '^[A-Z]{3}[0-9]0$') {
+# A course of that very code is taken as typed: nothing is asked about it, and
+# --stop stops that course's own section (#1019, S3). This runs before the
+# script moves to its own folder, so the course is looked for beside the script.
+if ($COURSE -match '^[A-Z]{3}[0-9]0$' -and -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "courses\$COURSE") -PathType Container)) {
     $SUGGESTED = $COURSE.Substring(0, $COURSE.Length - 1) + 'O'
     Write-Host ""
     Write-Host "It looks like you entered '$COURSE' (ends with zero)."
     Write-Host "Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
-    if ((Test-Path -LiteralPath ("courses/{0}/course_config.json" -f $SUGGESTED)) -and -not (Test-Path -LiteralPath ("courses/{0}/course_config.json" -f $COURSE))) {
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "courses\$SUGGESTED\course_config.json")) {
         Write-Host "I see setup data for '$SUGGESTED' on disk."
     }
-    Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED) "Preview this section once from Plantoir, where you can answer it." @('course', $COURSE, 'suggested', $SUGGESTED)
+    Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED) "" @('course', $COURSE, 'suggested', $SUGGESTED)
     $ans = Read-Host ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED)
     if (($ans -eq '') -or ($ans -match '^(?i:y)$')) {
         $COURSE = $SUGGESTED
