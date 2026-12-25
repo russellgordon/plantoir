@@ -4285,6 +4285,11 @@ public sealed partial class AssistWorkspace
             throw RefusalForARolloverThatStopped(error, PartWayWhat.TheSectionsClassDates, course.Code, section, released, plan.Changing);
         }
 
+        // Said of pages whose dates were written, as a publish says it. Before
+        // today's undo closes, so a page let go meanwhile is one of its files (#1175).
+        var (behind, _) = TheFrontPageAfterTheStep(
+            isARollover || classesGivenADate + materialsGivenADate > 0 ? AReDateOf(course, isARollover) : null, course, section);
+
         // Onto a new website from the window, today's undo keeps the mac's
         // TWO entries, in its order: the re-date's, then the website's own
         // holding the records and set-aside leftovers (AssistToolRunner
@@ -4324,6 +4329,7 @@ public sealed partial class AssistWorkspace
         return new AssistResult(true, detail, backup)
         {
             ForTheTeacher = noun == ClassNoun.Meeting ? teacherSummary : null,
+            FrontPageStillShows = behind,
         };
     }
 
@@ -6701,7 +6707,7 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
     /// </summary>
     public int NamedPagesChanged { get; init; }
 
-    /// <summary>The pages were published or hidden and the front page could not follow (#1175); null when it did.</summary>
+    /// <summary>The pages were moved and the front page could not follow (#1175); null when it did.</summary>
     public FrontPageStillShows? FrontPageStillShows { get; init; }
 
     /// <summary>The class the front page's own line names once a publish or hide is done, read from the page; null when it names none.</summary>

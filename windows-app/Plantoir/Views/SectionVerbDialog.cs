@@ -1676,8 +1676,8 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>
-    /// The pages were published or hidden, and the front page could not follow
-    /// (#1175, ruling 222.3): which class it still shows, why, and how to put
+    /// The change was made, and the front page could not follow
+    /// (#1175, rulings 222.3 and 223.4): which class it still shows, why, and how to put
     /// it right. Try Again is the default button and changes the front page
     /// alone; Done goes on to the change's own answer.
     /// </summary>

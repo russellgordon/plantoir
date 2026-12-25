@@ -22,7 +22,7 @@ internal abstract record FrontPageFollowing
 
 /// <summary>
 /// What a teacher reads when a change moved a section's pages and the front
-/// page could not follow (#1175, rulings 222.3 and 223.5; the mac's
+/// page could not follow (#1175, rulings 222.3, 223.4 and 223.5; the mac's
 /// <c>FrontPageStillShows</c>): which class it still shows, why, and how to
 /// put it right. The pages stay as the change left them, so this never says
 /// that nothing was changed. In the contract as <c>class-planning.json</c> →
@@ -37,10 +37,39 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
 {
     // ---- Types ---------------------------------------------------------------------
 
+    /// <summary>The changes that move a section's pages.</summary>
+    public enum Act { PublishedOrHid, ReDated, RolledOver, MadeReady }
+
     /// <summary>What was done to the pages.</summary>
-    /// <param name="Hidden">They were hidden, not published.</param>
-    /// <param name="IsSeveral">Not one page alone, pages that links led to counted.</param>
-    public readonly record struct After(bool Hidden, bool IsSeveral);
+    /// <param name="Hidden">They were hidden, not published. False for the three changes of ruling 223.4.</param>
+    /// <param name="IsSeveral">Not one page alone, pages that links led to counted. False for those three.</param>
+    public readonly record struct After(bool Hidden, bool IsSeveral)
+    {
+        public Act Act { get; private init; }
+
+        /// <summary>What the sentence names: the course's plural noun for Re-date Classes, the code as the sidebar shows it for the other two; null for a publish or a hide.</summary>
+        public string? Named { get; private init; }
+
+        public static After ReDated(ClassNoun noun) => ReDatedThe(ClassPageSchemes.Say(noun, "classes", "meetings"));
+
+        /// <param name="shownCourse"><see cref="ReferenceCourse.ShownCode"/>.</param>
+        public static After RolledOver(string shownCourse) => new() { Act = Act.RolledOver, Named = shownCourse };
+
+        /// <param name="shownCourse"><see cref="ReferenceCourse.ShownCode"/>.</param>
+        public static After MadeReady(string shownCourse) => new() { Act = Act.MadeReady, Named = shownCourse };
+
+        private static After ReDatedThe(string nouns) => new() { Act = Act.ReDated, Named = nouns };
+
+        /// <summary>As <see cref="FrontPageStillShows.FromJson"/> reads one; null when the act is not known or names nothing it should, never taken for a publish.</summary>
+        internal static After? From(string act, string? named, bool hidden, bool isSeveral) => (act, named) switch
+        {
+            (nameof(FrontPageStillShows.Act.PublishedOrHid), _) => new After(hidden, isSeveral),
+            (nameof(FrontPageStillShows.Act.ReDated), { } nouns) => ReDatedThe(nouns),
+            (nameof(FrontPageStillShows.Act.RolledOver), { } shown) => RolledOver(shown),
+            (nameof(FrontPageStillShows.Act.MadeReady), { } shown) => MadeReady(shown),
+            _ => null,
+        };
+    }
 
     // ---- The contract's words --------------------------------------------------------
 
@@ -53,7 +82,13 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public const string OneHiddenAnyOther = "The page was hidden, but the front page could not be changed.";
     public const string SeveralHiddenReadOnly = "The pages were hidden, but the front page is read-only.";
     public const string SeveralHiddenAnyOther = "The pages were hidden, but the front page could not be changed.";
-    public const string ItIsReadOnly = "It is read-only.";
+    public const string ReDatedReadOnly = "The {nouns} were re-dated, but the front page is read-only.";
+    public const string ReDatedAnyOther = "The {nouns} were re-dated, but the front page could not be changed.";
+    public const string RolledOverReadOnly = "{course} Section {section} was rolled over, but the front page is read-only.";
+    public const string RolledOverAnyOther = "{course} Section {section} was rolled over, but the front page could not be changed.";
+    public const string MadeReadyReadOnly = "{course} Section {section} is ready for the start of the year, but the front page is read-only.";
+    public const string MadeReadyAnyOther = "{course} Section {section} is ready for the start of the year, but the front page could not be changed.";
+    public const string ItIsReadOnly = ""It is read-only.";
     public const string DoneButton = "Done";
     public const string TryAgainButton = "Try Again";
 
@@ -64,7 +99,19 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public string Title => TitleFor(StillShows);
 
     /// <summary>What was done, and why the front page did not follow.</summary>
-    private string WhatWasDone => (Change.Hidden, Change.IsSeveral, IsReadOnly) switch
+    private string WhatWasDone => Change.Act switch
+    {
+        Act.ReDated => (IsReadOnly ? ReDatedReadOnly : ReDatedAnyOther).Replace("{nouns}", Change.Named, StringComparison.Ordinal),
+        Act.RolledOver => NamingTheSection(IsReadOnly ? RolledOverReadOnly : RolledOverAnyOther),
+        Act.MadeReady => NamingTheSection(IsReadOnly ? MadeReadyReadOnly : MadeReadyAnyOther),
+        _ => PublishedOrHidden,
+    };
+
+    private string NamingTheSection(string template) => template
+        .Replace("{section}", Section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+        .Replace("{course}", Change.Named, StringComparison.Ordinal);
+
+    private string PublishedOrHidden => (Change.Hidden, Change.IsSeveral, IsReadOnly) switch
     {
         (false, false, true) => OnePublishedReadOnly,
         (false, false, false) => OnePublishedAnyOther,
@@ -105,6 +152,8 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     /// <summary>As it travels in <c>_meta</c> (<see cref="AssistToolAnswer.FrontPageStillShowsKey"/>).</summary>
     public JsonObject ToJson() => new()
     {
+        ["act"] = Change.Act.ToString(),
+        ["named"] = Change.Named,
         ["hidden"] = Change.Hidden,
         ["isSeveral"] = Change.IsSeveral,
         ["stillShows"] = StillShows,
@@ -116,10 +165,12 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     /// <summary>Back out of a <c>_meta</c> value; null when missing or not this shape.</summary>
     public static FrontPageStillShows? FromJson(JsonNode? node)
     {
-        if (node is not JsonObject sent || !Read(sent["hidden"], out bool hidden) || !Read(sent["isSeveral"], out bool isSeveral)
+        if (node is not JsonObject sent || !Read(sent["act"], out string? act) || !Read(sent["hidden"], out bool hidden) || !Read(sent["isSeveral"], out bool isSeveral)
             || !Read(sent["stillShows"], out string? shown) || !Read(sent["isReadOnly"], out bool isReadOnly)
             || !Read(sent["course"], out string? course) || !Read(sent["section"], out int section)) return null;
-        return new FrontPageStillShows(new After(hidden, isSeveral), shown!, isReadOnly, course!, section);
+        _ = Read(sent["named"], out string? named);   // null for a publish or a hide
+        return After.From(act!, named, hidden, isSeveral) is { } change
+            ? new FrontPageStillShows(change, shown!, isReadOnly, course!, section) : null;
     }
 
     private static bool Read<T>(JsonNode? node, out T? value)

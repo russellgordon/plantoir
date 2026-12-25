@@ -6,7 +6,7 @@ using Plantoir.Core.Undo;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// A front page that could not follow a publish or a hide (#1175,
+/// A front page that could not follow a change of its section's pages (#1175,
 /// <c>class-planning.json</c> → <c>sectionIndexPointer.whenItCannotFollow</c>):
 /// told apart from one with nothing to change, and tried again by itself.
 /// </summary>
@@ -15,7 +15,7 @@ public sealed partial class AssistWorkspace
     // ---- Stored properties -------------------------------------------------------------
 
     /// <summary>
-    /// The sections whose front page was REFUSED after a publish or a hide in
+    /// The sections whose front page was REFUSED after a change of the pages in
     /// this conversation, and the class each still showed. Showing a class
     /// other than the newest is ordinary by itself ("Show on Front Page" at
     /// Preview puts today's there while later ones are published), so a
@@ -99,6 +99,14 @@ public sealed partial class AssistWorkspace
         }
     }
 
+    /// <summary>
+    /// Roll Over goes through the re-date's own path: which of the two the
+    /// front page did not follow (the mac's <c>reDateForTheFrontPage</c>).
+    /// </summary>
+    public static FrontPageStillShows.After AReDateOf(Course course, bool isARollover) =>
+        isARollover ? FrontPageStillShows.After.RolledOver(ReferenceCourse.ShownCode(course))
+                    : FrontPageStillShows.After.ReDated(course.Configuration.ClassNoun);
+
     private void Remember(FrontPageStillShows? behind, Course course, int section)
     {
         if (behind is null) _refusedFrontPages.TryRemove(FrontPageKey(course.Code, section), out _);
@@ -110,14 +118,20 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// The key in a tools/call request's <c>_meta</c> that names the front
     /// pages the window has put right itself: Try Again writes from the app, so
-    /// the menu's server would go on remembering the refusal.
+    /// the menu's server would go on remembering the refusal. And each one Get
+    /// Ready's sheet was refused, which the app writes too: one window's
+    /// commands are one conversation.
     /// </summary>
     public const string FrontPagesPutRightMetaKey = "plantoirFrontPagesPutRight";
 
     /// <summary>One front page, as <see cref="FrontPagesPutRightMetaKey"/> lists it.</summary>
     public static JsonNode FrontPagePutRight(string courseCode, int section) => new JsonObject { ["course"] = courseCode, ["section"] = section };
 
-    /// <summary>In the menu's server: forgets the refusal of each front page listed. Anything not this shape is passed over.</summary>
+    /// <summary>One front page that was refused outside the menu's server, with the class it still shows.</summary>
+    public static JsonNode FrontPageRefused(string courseCode, int section, string stillShows) =>
+        new JsonObject { ["course"] = courseCode, ["section"] = section, ["stillShows"] = stillShows };
+
+    /// <summary>In the menu's server: forgets the refusal of each front page listed, or remembers it where a class is named. Anything not this shape is passed over.</summary>
     public void HearOfFrontPagesPutRight(JsonNode? listed)
     {
         if (listed is not JsonArray pages) return;
@@ -125,7 +139,10 @@ public sealed partial class AssistWorkspace
         {
             if (page is JsonObject one && one["course"] is JsonValue course && course.TryGetValue(out string? code)
                 && one["section"] is JsonValue number && number.TryGetValue(out int section))
-                _refusedFrontPages.TryRemove(FrontPageKey(code, section), out _);
+            {
+                if (one["stillShows"] is JsonValue named && named.TryGetValue(out string? shown)) _refusedFrontPages[FrontPageKey(code, section)] = shown;
+                else _refusedFrontPages.TryRemove(FrontPageKey(code, section), out _);
+            }
         }
     }
 
@@ -181,12 +198,28 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
         if (ClassLeftOnTheFrontPage(course.Code, section) is null) return (null, false);
+        BackUpBeforeTheFrontPage(course, section);
+        return ChangeTheFrontPageOnly(change, course, section);
+    }
+
+    private void BackUpBeforeTheFrontPage(Course course, int section)
+    {
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error)
         {
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
-        return ChangeTheFrontPageOnly(change, course, section);
+    }
+
+    /// <summary>
+    /// A front page left behind earlier in this conversation, once a rollover
+    /// with the dates already right has made its step: what is still so. Never
+    /// throws for a file, since the record and the website are in.
+    /// </summary>
+    private FrontPageStillShows? TheFrontPageAfterARolloverOfTheRest(Course course, int section)
+    {
+        try { return ChangeTheFrontPageOnly(AReDateOf(course, isARollover: true), course, section).StillBehind; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private (FrontPageStillShows? StillBehind, bool Written) ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section)

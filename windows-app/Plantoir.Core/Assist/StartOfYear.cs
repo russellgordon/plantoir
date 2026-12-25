@@ -393,10 +393,13 @@ public static class StartOfYearWording
         if (planCode is not null)
         {
             lines.Add("");
-            lines.Add("Plan code: " + planCode);
+            lines.Add(PlanCodeLine(planCode));
         }
         return string.Join("\n", lines);
     }
+
+    /// <summary>The line a plan ends with, whose code the change asks for.</summary>
+    public static string PlanCodeLine(string planCode) => "Plan code: " + planCode;
 
     private static string Line(StartOfYearPlan plan, StartOfYearDraft draft) =>
         Fill(DraftLine, ("name", plan.NameOf(draft.Page)), ("reason", Reason(plan, draft)));

@@ -440,6 +440,7 @@ public sealed class AssistToolRunner
     internal async Task BringThePreviewUpToDate()
     {
         if (PreviewIsShowing?.Invoke() != true || ShowPreviewInApp is null || ThisSectionIsBeingDeployed()) return;
+        if (CourseIsBeingCopied?.Invoke() == true) return;   // stopped, it could not start again
         if (StopPreviewInAppAsync is not null) await StopPreviewInAppAsync.Invoke();
         else StopPreviewInApp?.Invoke();
         ShowPreviewInApp.Invoke();

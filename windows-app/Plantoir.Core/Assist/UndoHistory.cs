@@ -34,7 +34,7 @@ public sealed class UndoHistory
         /// <summary>The course and section the entry's own words leave out ("ICS3U Section 1"); null when nobody named them.</summary>
         internal string? Where { get; init; }
 
-        /// <summary>The course and section of a publish or a hide, whose own words name them already ("ICS3U Section 1"); null for any other entry.</summary>
+        /// <summary>The course and section of an entry a front page that follows late can join (#1175), where <see cref="Where"/> does not say them ("ICS3U Section 1"); null for any other entry.</summary>
         internal string? About { get; init; }
 
         /// <summary><see cref="Description"/> in the course's own noun (#1031); null where the two are the same words.</summary>
@@ -278,8 +278,8 @@ public sealed class UndoHistory
         }
         lock (_listGate)
         {
-            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, ForTheTeacher = _forTheTeacher });
-            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
+            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, About = _about, ForTheTeacher = _forTheTeacher });
+            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second) { About = _about ?? _where });
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
         _open = null;
@@ -301,6 +301,7 @@ public sealed class UndoHistory
             // The earliest before and the latest after, as one operation that writes a file twice.
             files[path] = files.TryGetValue(path, out var state) ? state with { After = after } : new FileState(before, after);
             _entries[^1] = newest with { Files = files };
+            _open?.Remove(path);   // that change's, not the one being recorded meanwhile
         }
     }
 

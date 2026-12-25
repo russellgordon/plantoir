@@ -476,6 +476,7 @@ public class QuestionDialogScanTests
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheSaveStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheBackupStopped(", "dialog.Title = stopped.Title;")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFrontPageIsBehind(", "dialog.Title = behind.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
@@ -505,7 +506,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(11, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(12, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

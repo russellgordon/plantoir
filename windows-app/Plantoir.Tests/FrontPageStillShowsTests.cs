@@ -10,8 +10,8 @@ using Plantoir.Mcp;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// Pages published or hidden with a front page that could not follow (#1175,
-/// rulings 222.3 and 223.5): the teacher is told which class it still shows
+/// A section's pages changed with a front page that could not follow (#1175,
+/// rulings 222.3, 223.4 and 223.5): the teacher is told which class it still shows
 /// and how to put it right, and Try Again changes the front page only. The
 /// words and cases are <c>class-planning.json</c> →
 /// <c>sectionIndexPointer.whenItCannotFollow</c>. The mac's
@@ -83,6 +83,12 @@ public sealed class FrontPageStillShowsTests : IDisposable
         Assert.Equal(sentences["oneHidden"]!["anyOther"]!.ToString(), FrontPageStillShows.OneHiddenAnyOther);
         Assert.Equal(sentences["severalHidden"]!["readOnly"]!.ToString(), FrontPageStillShows.SeveralHiddenReadOnly);
         Assert.Equal(sentences["severalHidden"]!["anyOther"]!.ToString(), FrontPageStillShows.SeveralHiddenAnyOther);
+        Assert.Equal(sentences["reDated"]!["readOnly"]!.ToString(), FrontPageStillShows.ReDatedReadOnly);
+        Assert.Equal(sentences["reDated"]!["anyOther"]!.ToString(), FrontPageStillShows.ReDatedAnyOther);
+        Assert.Equal(sentences["rolledOver"]!["readOnly"]!.ToString(), FrontPageStillShows.RolledOverReadOnly);
+        Assert.Equal(sentences["rolledOver"]!["anyOther"]!.ToString(), FrontPageStillShows.RolledOverAnyOther);
+        Assert.Equal(sentences["madeReady"]!["readOnly"]!.ToString(), FrontPageStillShows.MadeReadyReadOnly);
+        Assert.Equal(sentences["madeReady"]!["anyOther"]!.ToString(), FrontPageStillShows.MadeReadyAnyOther);
         Assert.Equal(Rule["steps"]!["readOnly"]!["windows"]!.ToString(), SaveThatStopped.TheFrontPageIsReadOnlySteps);
         Assert.Equal(Rule["steps"]!["asAnAssistant"]!["readOnly"]!["windows"]!.ToString(), SaveThatStopped.TheFrontPageIsReadOnlyStepsAskAgain);
         Assert.Equal(Rule["itIs"]!["readOnly"]!.ToString(), FrontPageStillShows.ItIsReadOnly);
@@ -92,7 +98,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
         Assert.Equal(["tryAgainButton", "doneButton"], Rule["buttonOrder"]!["windows"]!.AsArray().Select(name => name!.ToString()));
     }
 
-    /// <summary>Every case that is Windows' or both platforms' for a publish or a hide, on the sheet, from an assistant, and whole across to the window. MUST FAIL with a hide said as a publish.</summary>
+    /// <summary>Every case that is Windows' or both platforms', the three changes of ruling 223.4 among them, on the sheet, from an assistant, and whole across to the window. MUST FAIL with a hide said as a publish.</summary>
     [Fact]
     public void EveryCaseOfAPublishOrAHideIsSaidAsTheContractSays()
     {
@@ -100,16 +106,17 @@ public sealed class FrontPageStillShowsTests : IDisposable
         foreach (JsonNode? each in Rule["cases"]!.AsArray())
         {
             if (each!["platform"]?.ToString() == "mac") continue;
-            FrontPageStillShows.After? change = each["change"]!.ToString() switch
+            FrontPageStillShows.After after = each["change"]!.ToString() switch
             {
                 "onePublished" => new(Hidden: false, IsSeveral: false),
                 "severalPublished" => new(Hidden: false, IsSeveral: true),
                 "oneHidden" => new(Hidden: true, IsSeveral: false),
                 "severalHidden" => new(Hidden: true, IsSeveral: true),
-                "reDated" or "rolledOver" or "madeReady" => null,   // ruling 223.4, a piece of its own
+                "reDated" => FrontPageStillShows.After.ReDated(each["nouns"]!.ToString() == "meetings" ? ClassNoun.Meeting : ClassNoun.Class),
+                "rolledOver" => FrontPageStillShows.After.RolledOver(each["course"]!.ToString()),
+                "madeReady" => FrontPageStillShows.After.MadeReady(each["course"]!.ToString()),
                 string other => throw new Xunit.Sdk.XunitException("a change this test does not know: " + other),
             };
-            if (change is not { } after) continue;
             run++;
             var behind = new FrontPageStillShows(after, each["shows"]!.ToString(), each["cause"]!.ToString() == "readOnly", Code, 1);
             var sheet = new List<string> { behind.AsQuestion.Title };
@@ -120,7 +127,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
             Assert.Equal(("Try Again", "Done"), (behind.AsQuestion.Action, behind.AsQuestion.Cancel));
             Assert.Equal(behind, FrontPageStillShows.FromJson(JsonNode.Parse(behind.ToJson().ToJsonString())));
         }
-        Assert.Equal(5, run);
+        Assert.Equal(8, run);
         Assert.Null(FrontPageStillShows.FromJson(new JsonObject { ["stillShows"] = "Unit 1, Day 1" }));
     }
 
@@ -446,6 +453,387 @@ public sealed class FrontPageStillShowsTests : IDisposable
         Assert.Contains("publish: false", File.ReadAllText(Class(3)));
     }
 
+    // ---- Functions: Re-date Classes, Roll Over and Get Ready (ruling 223.4) ------------------
+
+    /// <summary>
+    /// Each of the three says it, over its own answer, with the cause as it
+    /// is, and Try Again then changes the front page alone: no page written
+    /// again, no second Undo step. MUST FAIL with any one of them silent, or a rollover said as a re-date.
+    /// </summary>
+    [Theory]
+    [InlineData("reDated", true)]
+    [InlineData("reDated", false)]
+    [InlineData("rolledOver", true)]
+    [InlineData("rolledOver", false)]
+    [InlineData("madeReady", true)]
+    [InlineData("madeReady", false)]
+    public async Task EachOfTheThreeSaysItAndTryAgainChangesTheFrontPageOnly(string way, bool isReadOnly)
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        string shown = ReadyFor(way), right = way == "madeReady" ? "Unit 1, Day 1" : "Unit 1, Day 3";
+        AssistWorkspace workspace = Open(AssistSurface.Menu);
+        FrontPageStillShows? said;
+        string answer;
+        using (isReadOnly ? null : new FileStream(FrontPage, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            ReadOnly(isReadOnly);
+            (said, answer) = await Do(way, workspace);
+        }
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(said);
+        Assert.Equal((shown, isReadOnly), (behind.StillShows, behind.IsReadOnly));
+        string sentence = way switch
+        {
+            "reDated" => "The classes were re-dated",
+            "rolledOver" => "ICS3U Section 1 was rolled over",
+            _ => "ICS3U Section 1 is ready for the start of the year",
+        } + (isReadOnly ? ", but the front page is read-only." : ", but the front page could not be changed.");
+        Assert.StartsWith(sentence, behind.AsQuestion.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Finder", behind.AsQuestion.Message + behind.AsSentences, StringComparison.Ordinal);
+        Assert.DoesNotContain("still shows", answer, StringComparison.Ordinal);
+        if (way == "rolledOver") Assert.Contains(AssistWording.RolloverKeptTheSameWebsite, answer, StringComparison.Ordinal);
+        Assert.Equal(1, Steps());
+
+        // As the window has it: whole, across from the server.
+        behind = Assert.IsType<FrontPageStillShows>(FrontPageStillShows.FromJson(JsonNode.Parse(behind.ToJson().ToJsonString())));
+        SectionVerbs verbs = Verbs();
+        if (isReadOnly) Assert.Equal(behind, await verbs.TryTheFrontPageAgain(behind, "the item"));
+        Assert.Contains($"![[{shown}]]", File.ReadAllText(FrontPage));
+
+        ReadOnly(false);
+        string[] before = [File.ReadAllText(Class(1)), File.ReadAllText(Class(2)), File.ReadAllText(Class(3))];
+        Assert.Null(await verbs.TryTheFrontPageAgain(behind, "the item"));
+        Assert.Contains($"![[{right}]]", File.ReadAllText(FrontPage));
+        Assert.Equal(before, new[] { File.ReadAllText(Class(1)), File.ReadAllText(Class(2)), File.ReadAllText(Class(3)) });
+        Assert.Equal(1, Steps());
+    }
+
+    /// <summary>A club's are meetings. MUST FAIL with the class word said of one.</summary>
+    [Fact]
+    public async Task AClubsMeetingsWereReDated()
+    {
+        string config = Path.Combine(CourseFolder, "course_config.json");
+        File.WriteAllText(config, File.ReadAllText(config).Replace("\"unit_word\"", "\"class_noun\": \"meeting\", \"unit_word\"", StringComparison.Ordinal));
+        ReadyFor("reDated");
+        ReadOnly(true);
+        (FrontPageStillShows? behind, _) = await Do("reDated", Open(AssistSurface.Menu));
+        Assert.StartsWith("The meetings were re-dated, but the front page is read-only.", behind!.AsQuestion.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>With no class named on the front page, none of the three mentions it.</summary>
+    [Theory]
+    [InlineData("reDated")]
+    [InlineData("rolledOver")]
+    [InlineData("madeReady")]
+    public async Task AFrontPageWithNoClassOnItIsNotMentionedByTheThree(string way)
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor(way);
+        File.WriteAllText(FrontPage, "---\ntitle: Section 1\npublish: true\n---\nWelcome.\n");
+        ReadOnly(true);
+        (FrontPageStillShows? behind, _) = await Do(way, Open(AssistSurface.Menu));
+        Assert.Null(behind);
+    }
+
+    /// <summary>Undo of the change puts the front page back too, when it followed late.</summary>
+    [Fact]
+    public async Task UndoOfGetReadyPutsALateFrontPageBack()
+    {
+        ReadyFor("madeReady");
+        ReadOnly(true);
+        (FrontPageStillShows? behind, _) = await Do("madeReady", Open(AssistSurface.Menu));
+        ReadOnly(false);
+        Assert.Null(await Verbs().TryTheFrontPageAgain(behind!, "the item"));
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+        Assert.Equal(UndoOutcomeKind.Undone, new UndoForThisProcess(ListFolder, null).Door().Undo().Kind);
+        Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+        Assert.Contains("publish: true", File.ReadAllText(Class(3)));
+    }
+
+    /// <summary>
+    /// An assistant is told under the whole answer, the website's part
+    /// included; asked again while it is behind, a re-date says only that and a
+    /// rollover the website and then that, neither "already"; the plan says
+    /// the title; and once the checkbox is cleared the front page follows. MUST
+    /// FAIL with "already" said while it is behind.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow, false)]
+    [InlineData(AssistSurface.LocalWindow, true)]
+    [InlineData(AssistSurface.Outside, false)]
+    [InlineData(AssistSurface.Outside, true)]
+    public async Task AnAssistantReDatesOrRollsOverAndAskingAgainPutsItRight(AssistSurface surface, bool rollsOver)
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor("reDated");
+        string behind = BehindDay1 + " It is read-only. " + Rule["steps"]!["asAnAssistant"]!["readOnly"]!["windows"];
+        string already = AssistWording.EveryPageIsAlreadyOnItsDay(Code, "1");
+        (string website, string rollover) = rollsOver ? ("same", "yes") : ("", "");
+        var tools = new PlantoirTools(Open(surface));
+        ReadOnly(true);
+        CallToolResult first = await tools.ReDateClasses(Code, 1, website: website, rollover: rollover);
+        Assert.EndsWith("\n\n" + behind, Read(first).Summary.Replace("\r\n", "\n"));
+        Assert.EndsWith("\n\n" + behind, first.Detail().Replace("\r\n", "\n"));
+        Assert.Equal(rollsOver, SaysTheWebsite(Read(first).Summary));
+
+        AssistToolAnswer again = Read(await tools.ReDateClasses(Code, 1, website: website, rollover: rollover));
+        Assert.DoesNotContain(already, again.Summary + again.Detail, StringComparison.Ordinal);
+        if (rollsOver)
+        {
+            Assert.True(SaysTheWebsite(again.Summary), again.Summary);
+            Assert.EndsWith("\n\n" + behind, again.Summary.Replace("\r\n", "\n"));
+        }
+        else Assert.Equal(behind, again.Summary);
+        AssistToolAnswer plan = Read(await tools.PlanReDateClasses(Code, 1, website: website, rollover: rollover));
+        Assert.True(plan.IsPlan);
+        Assert.StartsWith(BehindDay1, plan.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain(already, plan.Summary + plan.Detail, StringComparison.Ordinal);
+
+        ReadOnly(false);
+        AssistToolAnswer last = Read(await tools.ReDateClasses(Code, 1, website: website, rollover: rollover));
+        Assert.StartsWith(already, last.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("still shows", last.Summary, StringComparison.Ordinal);
+        Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>The rollover command says it last, asked once or again. MUST FAIL with it silent there.</summary>
+    [Fact]
+    public async Task RollOverSectionSaysItLast()
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor("rolledOver");
+        string behind = BehindDay1 + " It is read-only. " + Rule["steps"]!["asAnAssistant"]!["readOnly"]!["windows"];
+        string timetable = Path.Combine(_folder, "timetable.csv");
+        File.WriteAllText(timetable, "F,\nSep-15,1,\nSep-17,2,\nSep-21,3,\n");
+        var tools = new PlantoirTools(Open(AssistSurface.Outside));
+        ReadOnly(true);
+        string first = await tools.RollOverSection(Code, 1, timetable, "F", default, startYear: 2026);
+        Assert.EndsWith("\n\n" + behind, first.Replace("\r\n", "\n"));
+        string again = await tools.RollOverSection(Code, 1, timetable, "F", default, startYear: 2026);
+        Assert.EndsWith("\n\n" + behind, again.Replace("\r\n", "\n"));
+        Assert.True(SaysTheWebsite(first) && SaysTheWebsite(again), again);
+        Assert.DoesNotContain(AssistWording.EveryPageIsAlreadyOnItsDay(Code, "1"), again, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Get Ready through an assistant: said under the answer; its plan asked
+    /// for again is the title and the code the change asks for. MUST FAIL with
+    /// the plan saying that there is nothing to do.
+    /// </summary>
+    [Fact]
+    public void AnAssistantGetsReadyAndItsPlanAskedAgainCarriesTheCode()
+    {
+        string shown = ReadyFor("madeReady");
+        string title = FrontPageStillShows.TitleFor(shown);
+        string behind = title + " It is read-only. " + Rule["steps"]!["asAnAssistant"]!["readOnly"]!["windows"];
+        AssistWorkspace workspace = Open(AssistSurface.Outside);
+        var tools = new PlantoirTools(workspace);
+        ReadOnly(true);
+        CallToolResult first = tools.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code);
+        Assert.EndsWith("\n\n" + behind, first.Detail().Replace("\r\n", "\n"));
+
+        CallToolResult plan = tools.PlanPrepareForStartOfYear(Code, 1);
+        string code = workspace.PlanStartOfYear(Code, 1).Code;
+        Assert.True(Read(plan).IsPlan);
+        Assert.Equal(title, Read(plan).Summary);
+        Assert.Equal(title + "\n\nPlan code: " + code, plan.Detail());
+        Assert.Equal(behind, tools.PrepareForStartOfYear(Code, 1, code).Detail());
+
+        ReadOnly(false);
+        Assert.DoesNotContain("still shows", tools.PrepareForStartOfYear(Code, 1, code).Detail(), StringComparison.Ordinal);
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+        Assert.False(Read(tools.PlanPrepareForStartOfYear(Code, 1)).IsPlan);
+    }
+
+    /// <summary>
+    /// Roll Over from the menu with the dates right already, after an earlier
+    /// command of the window left the front page behind (the mac's review,
+    /// M1): it is tried, and while it is still refused it is said over an
+    /// answer that keeps the website. MUST FAIL with the front page not tried there.
+    /// </summary>
+    [Fact]
+    public async Task ARolloverWithTheDatesRightTriesAFrontPageLeftBehind()
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor("reDated");
+        var tools = new PlantoirTools(Open(AssistSurface.Menu));
+        ReadOnly(true);
+        await tools.ReDateClasses(Code, 1);
+        AssistToolAnswer refused = Read(await tools.ReDateClasses(Code, 1, website: "same", rollover: "yes"));
+        Assert.Equal(FrontPageStillShows.After.RolledOver(Code), Assert.IsType<FrontPageStillShows>(refused.FrontPageStillShows).Change);
+        Assert.Contains(AssistWording.EveryPageIsAlreadyOnItsDay(Code, "1"), refused.Summary, StringComparison.Ordinal);
+        Assert.Contains(AssistWording.RolloverKeptTheSameWebsite, refused.Summary, StringComparison.Ordinal);
+
+        ReadOnly(false);
+        Assert.Null(Read(await tools.ReDateClasses(Code, 1, website: "same", rollover: "yes")).FrontPageStillShows);
+        Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>
+    /// That rollover's own step refused: the front page is not written before
+    /// it, so nothing was changed is true (the mac's review, L1). MUST FAIL with the front page tried first.
+    /// </summary>
+    [Fact]
+    public async Task ARefusedRolloverLeavesTheFrontPageAlone()
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor("reDated");
+        var tools = new PlantoirTools(Open(AssistSurface.Menu));
+        ReadOnly(true);
+        await tools.ReDateClasses(Code, 1);
+        ReadOnly(false);
+        string answered = LinksChecklist.AnsweredPathFor(CourseFolder, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(answered)!);
+        File.WriteAllText(answered, """{"offered": [], "leftUnticked": []}""");
+        using (new FileStream(answered, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            AssistToolAnswer refused = Read(await tools.ReDateClasses(Code, 1, website: "same", rollover: "yes"));
+            Assert.DoesNotContain(AssistWording.RolloverKeptTheSameWebsite, refused.Summary, StringComparison.Ordinal);
+            Assert.True(File.Exists(answered));
+            Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+        }
+        await tools.ReDateClasses(Code, 1, website: "same", rollover: "yes");
+        Assert.False(File.Exists(answered));
+        Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>
+    /// Try Again after Get Ready looks for a folder being renamed and for a
+    /// deploy, as Go does, and says the same again (the mac's review, L2). MUST
+    /// FAIL with neither looked for.
+    /// </summary>
+    [Theory]
+    [InlineData("rename")]
+    [InlineData("deploy")]
+    public async Task TryAgainAfterGetReadyWaitsForARenameAndADeploy(string work)
+    {
+        ReadyFor("madeReady");
+        ReadOnly(true);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await Do("madeReady", Open(AssistSurface.Menu))).Behind);
+        ReadOnly(false);
+        SectionVerbs verbs = Verbs();
+        CourseActivity.FolderRenameClaim? rename = null;
+        IDisposable? deploy = null;
+        if (work == "rename") rename = CourseActivity.BeginFolderRename(_folder, Code);
+        else deploy = CourseActivity.BeginPublish(_folder, Code, 1);
+        try
+        {
+            Assert.Equal(behind, await verbs.TryTheFrontPageAgain(behind, "the item"));
+            Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+        }
+        finally
+        {
+            if (rename is not null) CourseActivity.EndFolderRename(rename);
+            deploy?.Dispose();
+        }
+        Assert.Null(await verbs.TryTheFrontPageAgain(behind, "the item"));
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>A copy of the course being saved: the preview is not stopped, since it could not start again (L2). MUST FAIL with it stopped.</summary>
+    [Fact]
+    public async Task ThePreviewIsLeftWhileTheCourseIsCopied()
+    {
+        bool isCopying = true;
+        int stopped = 0, started = 0;
+        var runner = new AssistToolRunner(new ServerOfTheMenu(Open(AssistSurface.Menu)), Code, 1, AssistSurface.Menu)
+        {
+            CourseNoun = ClassNoun.Class, PreviewIsShowing = () => true, CourseIsBeingCopied = () => isCopying,
+            StopPreviewInAppAsync = () => { stopped++; return Task.CompletedTask; }, ShowPreviewInApp = () => started++,
+        };
+        await runner.BringThePreviewUpToDate();
+        Assert.Equal((0, 0), (stopped, started));
+        isCopying = false;
+        await runner.BringThePreviewUpToDate();
+        Assert.Equal((1, 1), (stopped, started));
+    }
+
+    /// <summary>
+    /// Get Ready writes from the window, before or after its server has
+    /// started: the refusal is that conversation's too (the mac's review, L3),
+    /// until Try Again puts it right. MUST FAIL with the server not told.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheMenusServerKnowsOfAFrontPageGetReadyWasRefused(bool theServerIsRunning)
+    {
+        const string Item = "Section ▸ Publish Class for a Date…";
+        string shown = ReadyFor("madeReady");
+        AssistWorkspace server = Open(AssistSurface.Menu);
+        await using var verbs = new SectionVerbs(_folder, _ => Task.FromResult<IToolServer?>(new ServerOfTheMenu(server)),
+            (course, section, tools) => new AssistToolRunner(tools, course, section, AssistSurface.Menu) { CourseNoun = ClassNoun.Class });
+        Task<AssistToolAnswer> Plan() => verbs.Perform(SectionVerbs.PublishClassOn(Code, 1, new DateOnly(2026, 9, 8), plan: true),
+                                                       Item, Code, 1, SubjectMenuLayout.Menu.Section);
+        if (theServerIsRunning) Assert.False((await Plan()).IsPlan);
+        ReadOnly(true);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await Do("madeReady", Open(AssistSurface.Menu))).Behind);
+        await verbs.TheFrontPageWasRefused(behind);
+        AssistToolAnswer plan = await Plan();
+        Assert.Equal((true, FrontPageStillShows.TitleFor(shown)), (plan.IsPlan, plan.Summary));
+
+        ReadOnly(false);
+        Assert.Null(await verbs.TryTheFrontPageAgain(behind, Item));
+        Show(day: 3);   // chosen since
+        Assert.False((await Plan()).IsPlan);
+        Assert.Null(server.ClassLeftOnTheFrontPage(Code, 1));
+    }
+
+    /// <summary>Put right before any server was started: there is nothing to tell it.</summary>
+    [Fact]
+    public async Task AFrontPagePutRightBeforeTheServerStartsIsNotTold()
+    {
+        ReadyFor("madeReady");
+        AssistWorkspace server = Open(AssistSurface.Menu);
+        await using var verbs = new SectionVerbs(_folder, _ => Task.FromResult<IToolServer?>(new ServerOfTheMenu(server)),
+            (course, section, tools) => new AssistToolRunner(tools, course, section, AssistSurface.Menu) { CourseNoun = ClassNoun.Class });
+        ReadOnly(true);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await Do("madeReady", Open(AssistSurface.Menu))).Behind);
+        await verbs.TheFrontPageWasRefused(behind);
+        ReadOnly(false);
+        Assert.Null(await verbs.TryTheFrontPageAgain(behind, "the item"));
+        Show(day: 3);
+        await verbs.Perform(SectionVerbs.PublishClassOn(Code, 1, new DateOnly(2026, 9, 8), plan: true), "the item", Code, 1, SubjectMenuLayout.Menu.Section);
+        Assert.Null(server.ClassLeftOnTheFrontPage(Code, 1));
+    }
+
+    /// <summary>
+    /// An outside assistant's own undo takes back a front page that followed
+    /// late with the change it belongs to, a re-date or a rollover. MUST FAIL with the late page not joined.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TodaysUndoTakesALateFrontPageBackWithAReDate(bool rollsOver)
+    {
+        using var scheduler = new FakeScheduler(_folder);
+        ReadyFor("reDated");
+        string before = File.ReadAllText(FrontPage);
+        (string website, string rollover) = rollsOver ? ("same", "yes") : ("", "");
+        var history = new UndoHistory();
+        var tools = new PlantoirTools(Open(AssistSurface.Outside, history));
+        ReadOnly(true);
+        await tools.ReDateClasses(Code, 1, website: website, rollover: rollover);
+        int entries = history.Entries.Count;
+        Assert.True(entries > 0);
+        ReadOnly(false);
+        await tools.ReDateClasses(Code, 1, website: website, rollover: rollover);
+        Assert.Equal(entries, history.Entries.Count);
+        Assert.Equal(before, history.Entries[^1].Files[FrontPage].Before);
+    }
+
+    /// <summary>What crossed from the server naming a change this window does not know, or no course, is nothing: never a publish.</summary>
+    [Fact]
+    public void AnUnknownChangeIsNotReadAsAPublish()
+    {
+        JsonObject sent = new FrontPageStillShows(FrontPageStillShows.After.RolledOver(Code), "Unit 1, Day 1", true, Code, 1).ToJson();
+        Assert.NotNull(FrontPageStillShows.FromJson(sent));
+        sent["act"] = "Archived";
+        Assert.Null(FrontPageStillShows.FromJson(sent));
+        sent["act"] = "RolledOver";
+        sent["named"] = null;
+        Assert.Null(FrontPageStillShows.FromJson(sent));
+    }
+
     // ---- Functions: at Deploy --------------------------------------------------------------
 
     /// <summary>
@@ -568,6 +956,10 @@ public sealed class FrontPageStillShowsTests : IDisposable
     [InlineData("Views/SectionDetailView.xaml.cs", "_deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;")]
     [InlineData("Views/SectionDetailView.xaml.cs", "if (run is { IsPreparing: true }) run.IsPreparing = false;\n            AFrontPageLeftBehindMayBeSaid();")]
     [InlineData("Views/SectionDetailView.xaml.cs", "if (answer != LaterClassesAnswer.GoAhead) AFrontPageLeftBehindMayBeSaid();")]
+    [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await theFrontPageWasRefused(behind);")]
+    [InlineData("Views/StartOfYearDialog.cs", "args.Cancel = true;\n                await TryAgainOnTheFrontPage(leftBehind);")]
+    [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),")]
+    [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TheFrontPageWasRefusedInGetReady(folder, behind),")]
     [InlineData("Services/McpClient.cs", "meta[Plantoir.Core.Assist.AssistWorkspace.FrontPagesPutRightMetaKey] = putRight;")]
     [InlineData("../Plantoir.Mcp/Program.cs", "workspace.HearOfFrontPagesPutRight(context.Params?.Meta?[AssistWorkspace.FrontPagesPutRightMetaKey]);")]
     public void TheWindowsSayIt(string file, string text)
@@ -576,6 +968,42 @@ public sealed class FrontPageStillShowsTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// The section as each of the three finds it, every class published: with
+    /// dates of a new year on file and an older class on the front page, or,
+    /// for Get Ready, the last class on it. The class it shows.
+    /// </summary>
+    private string ReadyFor(string way)
+    {
+        for (int day = 1; day <= 3; day++) Write(day, published: true);
+        Show(day: way == "madeReady" ? 3 : 1);
+        if (way == "madeReady") return "Unit 1, Day 3";
+        Assert.True(TimetableMemory.Write(_folder, Code, 1, [new(2026, 9, 15), new(2026, 9, 17), new(2026, 9, 21)], "test", new DateOnly(2026, 9, 1)));
+        return "Unit 1, Day 1";
+    }
+
+    /// <summary>One of the three, as the window makes it: the front page it left behind, and its own answer.</summary>
+    private static async Task<(FrontPageStillShows? Behind, string Answer)> Do(string way, AssistWorkspace workspace)
+    {
+        if (way == "madeReady")
+        {
+            StartOfYearOutcome outcome = workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code,
+                                                                         StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction());
+            Assert.True(outcome.Changed, outcome.Message);
+            return (outcome.FrontPageStillShows, outcome.Message);
+        }
+        var tools = new PlantoirTools(workspace);
+        AssistToolAnswer answer = Read(way == "rolledOver" ? await tools.ReDateClasses(Code, 1, website: "same", rollover: "yes")
+                                                            : await tools.ReDateClasses(Code, 1));
+        return (answer.FrontPageStillShows, answer.Summary);
+    }
+
+    /// <summary>One of the sentences on what became of a website that no deploy has reached yet.</summary>
+    private static bool SaysTheWebsite(string answer) =>
+        answer.Contains(AssistWording.RolloverKeptTheSameWebsite, StringComparison.Ordinal)
+        || answer.Contains(AssistWording.MenuRollOverNotDeployedYet, StringComparison.Ordinal)
+        || answer.Contains(AssistWording.RolloverHadNoWebsiteYet, StringComparison.Ordinal);
 
     private static string SourceOf(string file) =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", file)).Replace("\r\n", "\n");
@@ -666,6 +1094,8 @@ public sealed class FrontPageStillShowsTests : IDisposable
         public string? CourseOfTheNextCalls { get; set; }
         public bool TheNextCallsTryAgain { get; set; }
         public void TheFrontPageWasPutRight(string courseCode, int section) => _putRight.Add(AssistWorkspace.FrontPagePutRight(courseCode, section));
+
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) => _putRight.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
 
         public Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
         {

@@ -417,7 +417,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             var proposal = workspace.PlanStartOfYear(course, section);
             // A plan with nothing to do, or no first class, is an answer, not a proposal.
-            return proposal.Plan.First is null || proposal.Plan.NothingToDo
+            // With only the front page left behind, it is one (#1175).
+            return proposal.Plan.First is null || (proposal.Plan.NothingToDo && proposal.ClassLeftOnTheFrontPage is null)
                 ? Answering(proposal.TeacherText, proposal.Text)
                 : Proposing(proposal.Text, proposal.TeacherText);
         });
@@ -439,7 +440,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         => Guarded(() =>
         {
             var outcome = workspace.PrepareForStartOfYear(course, section, planCode, StartOfYearAskedFrom.AnOutsideAssistant);
-            if (outcome.Changed) return Answering(outcome.Message);
+            if (outcome.Changed) return WithTheFrontPage(outcome.FrontPageStillShows, Answering(outcome.Message));
+            // Nothing was left to hide, and the front page is still behind: only that (#1175).
+            if (outcome.FrontPageStillShows is { } behind) return Answering(behind.AsSentences);
             // Not Changed: refused before anything changed, or stopped part way
             // (#899 W7b2-5: the part-way sentence names what was kept). Either
             // way the sentence, then the plan as it stands NOW with its code,
@@ -1402,8 +1405,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // description promises it cuts the section loose, and a Claude Code
             // session calling it has chosen already. The QUESTION belongs to
             // the card phrasing, which reaches re_date_classes instead.
-            var text = new StringBuilder(result.Message);
-            text.Append("\n" + SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, releasedWithTheDates: !plan.ChangesNothing, newWebsite));
+            var (aboutTheWebsite, behind) = plan.ChangesNothing
+                ? RollOverWithTheDatesAlreadyRight(found, section, "new", "yes", address_word, newWebsite)
+                : (SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, newWebsite), result.FrontPageStillShows);
+            // "Already" is not said while the front page is behind (#1175).
+            var text = new StringBuilder(plan.ChangesNothing && behind is not null ? "" : result.Message + "\n");
+            text.Append(aboutTheWebsite);
             text.Append("\n\nNothing was hidden. Preview the section and check the dates and structure look right, " +
                         "then decide what students should see.");
             if (plan.Problems.Count > 0)
@@ -1412,7 +1419,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 text.AppendLine("Worth looking at:");
                 foreach (string problem in plan.Problems) text.AppendLine("  • " + problem);
             }
-            return text.ToString();
+            // Under what became of the website, never in its place (ruling 223.4).
+            return behind is null ? text.ToString() : FrontPageStillShows.Under(text.ToString().TrimEnd(), behind);
         }
         catch (AssistRefusal refusal) { return refusal.Message; }
     }
@@ -1522,7 +1530,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // default configuration that makes the release unreachable.
                 if (plan.ChangesNothing)
                 {
-                    if (!isRollover) return Answering(already);
+                    if (!isRollover) return PlanWithNothingToDo(already, found.Code, number);
+                    // The front page this conversation left behind is said in place
+                    // of "already", and tried when this goes ahead (#1175).
+                    if (!workspace.SpeaksFromTheMenu && workspace.ClassLeftOnTheFrontPage(found.Code, number) is { } shown)
+                        already = FrontPageStillShows.TitleFor(shown);
                     // A ROLLOVER with no answer yet, on a section whose dates
                     // are already right. Found by review, and it is the mirror
                     // of the trap above: with confirmation ON - the default -
@@ -1576,11 +1588,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // first, refused before anything is written when it cannot be
                 // made; then the record and the website.
                 workspace.BackUpBeforeARolloverFromTheMenu(course, section);
-                string settledFromTheMenu = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, addressWord, releasedWithTheDates: false,
+                // A front page an earlier command of this window left behind is
+                // tried too, and said over this answer (#1175).
+                var (settledFromTheMenu, stillBehind) = RollOverWithTheDatesAlreadyRight(
+                    found, number, website, rollover, addressWord,
                     TheWebsiteReleased(found, number, website, rollover, addressWord));
                 string saidFromTheMenu = settledFromTheMenu.Length == 0 ? already : already + "\n\n" + settledFromTheMenu;
-                return Answering(saidFromTheMenu, saidFromTheMenu);
+                return WithTheFrontPage(stillBehind, Answering(saidFromTheMenu, saidFromTheMenu));
             }
 
             if (plan.ChangesNothing)
@@ -1593,10 +1607,17 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // no-op: the reply talked about dates, never mentioned the
                 // website, and left the section pinned to last year's. An offer
                 // that looks like it worked is worse than no offer at all.
-                string aboutTheWebsiteOnly = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, addressWord, releasedWithTheDates: false,
-                    TheWebsiteReleased(found, number, website, rollover, addressWord));
-                if (aboutTheWebsiteOnly.Length == 0) return Answering(already);
+                //
+                // So is a front page an earlier change of this conversation left
+                // behind (#1175): "already" is not said while it still is.
+                var (aboutTheWebsiteOnly, left) = isRollover
+                    ? RollOverWithTheDatesAlreadyRight(found, number, website, rollover, addressWord,
+                                                       TheWebsiteReleased(found, number, website, rollover, addressWord))
+                    : ("", workspace.TryTheFrontPageWhenAskedAgain(found.Code, number, AssistWorkspace.AReDateOf(found, isARollover: false)).StillBehind);
+                if (left is not null && !workspace.SpeaksFromTheMenu)
+                    return aboutTheWebsiteOnly.Length == 0 ? Answering(left.AsSentences)
+                        : WithTheFrontPage(left, Answering(ForTheTeacher(aboutTheWebsiteOnly, found), aboutTheWebsiteOnly));
+                if (aboutTheWebsiteOnly.Length == 0) return WithTheFrontPage(left, Answering(already));
                 return Answering(already + "\n\n" + ForTheTeacher(aboutTheWebsiteOnly, found),
                                  already + "\n\n" + aboutTheWebsiteOnly);
             }
@@ -1616,15 +1637,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // summary is the one line the teacher reads in the chat window, and
             // this is the part they have to answer. Put only in `detail` it
             // would work over MCP and be invisible in the app.
-            string aboutTheWebsite = SettleTheWebsiteAfterARollover(found, number, website, rollover, addressWord,
-                                                                    releasedWithTheDates: !plan.ChangesNothing, newWebsite);
+            string aboutTheWebsite = SettleTheWebsiteAfterARollover(found, number, website, rollover, addressWord, newWebsite);
             if (aboutTheWebsite.Length > 0)
             {
                 summary += "\n\n" + ForTheTeacher(aboutTheWebsite, found);
                 detail += "\n\n" + aboutTheWebsite;
             }
 
-            return Answering(summary, detail);
+            // Last, over or under what became of the website, never in its place (ruling 223.4).
+            return WithTheFrontPage(result.FrontPageStillShows, Answering(summary, detail));
         }
         catch (AssistRefusal refusal)
         {
@@ -1876,6 +1897,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         newWebsite?.Released ?? new AssistWorkspace.SiteRelease([], [], []);
 
     /// <summary>
+    /// A rollover whose dates are right already: the published-pages record and
+    /// the website in a step of their own, since there is no re-date write for
+    /// them to join, then a front page left behind earlier. What to say of the
+    /// website, and the front page when it is still behind (#1175).
+    /// </summary>
+    private (string AboutTheWebsite, FrontPageStillShows? Behind) RollOverWithTheDatesAlreadyRight(
+        Course course, int sectionNumber, string website, string rollover, string addressWord, AssistWorkspace.WebsiteRelease? newWebsite)
+    {
+        FrontPageStillShows? behind = workspace.ReleasePublishedPagesForARollover(course, sectionNumber, newWebsite);
+        return (SettleTheWebsiteAfterARollover(course, sectionNumber, website, rollover, addressWord, newWebsite), behind);
+    }
+
+    /// <summary>
     /// What a rollover says about the website, and what it does about it.
     /// Returns the empty string for an ORDINARY re-date, which must never be
     /// asked.
@@ -1891,18 +1925,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// rather than silent.</para>
     /// </remarks>
     private string SettleTheWebsiteAfterARollover(
-        Course course, int sectionNumber, string website, string rollover, string addressWord, bool releasedWithTheDates,
+        Course course, int sectionNumber, string website, string rollover, string addressWord,
         AssistWorkspace.WebsiteRelease? newWebsite)
     {
         if (!IsARollover(website, rollover)) return "";
 
         // EVERY rollover, same website or new (#392): the published-pages
         // record and the checklist's answers belong to last year's classes.
-        // Normally released INSIDE the re-date's own undo entry (ApplyReDate);
-        // only a turn whose dates were already right (the website answered on
-        // a second turn) releases here, in an entry of its own, because there
-        // is no re-date write for it to join.
-        if (!releasedWithTheDates) workspace.ReleasePublishedPagesForARollover(course, sectionNumber, newWebsite);
+        // Released already: INSIDE the re-date's own undo entry (ApplyReDate),
+        // or by RollOverWithTheDatesAlreadyRight.
 
         if (workspace.SpeaksFromTheMenu) return SettleTheWebsiteFromTheMenu(course, sectionNumber, website, newWebsite);
 

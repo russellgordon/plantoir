@@ -212,11 +212,14 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>Whether the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
     public bool TheNextCallsTryAgain { get; set; }
 
-    /// <summary>The front pages the window has put right since the last call (#1175), sent in the next call's <c>_meta</c>.</summary>
+    /// <summary>The front pages the window has put right, or was refused by itself, since the last call (#1175), in that order, sent in the next call's <c>_meta</c>.</summary>
     private readonly System.Collections.Concurrent.ConcurrentQueue<JsonNode> _frontPagesPutRight = new();
 
     public void TheFrontPageWasPutRight(string courseCode, int section) =>
         _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPagePutRight(courseCode, section));
+
+    public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
 
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,

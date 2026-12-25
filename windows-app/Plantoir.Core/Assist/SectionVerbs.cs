@@ -307,6 +307,8 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.MenuOfTheNextCalls = SubjectMenuLayout.ContractName(menu ?? SubjectMenuLayout.Menu.Section);
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
+                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown);
+                    _refusedWithNoServer.Clear();
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -344,12 +346,12 @@ public sealed class SectionVerbs : IAsyncDisposable
     }
 
     /// <summary>
-    /// Try Again on a front page that could not follow a publish or a hide
+    /// Try Again on a front page that could not follow a change of the pages
     /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
     /// section held as <see cref="Perform"/> holds it. Nothing but the front
     /// page is written, and no server is needed. Null once it is right.
     /// </summary>
-    /// <param name="item">Where the item that published or hid the pages is in the menus.</param>
+    /// <param name="item">Where the item that moved the pages is in the menus.</param>
     public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
     {
         await _oneAtATime.WaitAsync();
@@ -359,7 +361,8 @@ public sealed class SectionVerbs : IAsyncDisposable
         try
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
-            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            var (stillBehind, written) = await Task.Run(() => MustWait(behind) ? (behind, false) : workspace.TryTheFrontPageAgain(behind));
+            if (stillBehind is null) _refusedWithNoServer.Remove((behind.CourseCode, behind.Section));
             if (stillBehind is null && _server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(behind.CourseCode, behind.Section);
             if (written) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
             NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
@@ -372,6 +375,34 @@ public sealed class SectionVerbs : IAsyncDisposable
             _oneAtATime.Release();
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Get Ready's sheet looks for a folder being renamed and for a deploy, by
+    /// any program, as its Go does: the front page is left, and the same
+    /// message stays. A menu's own command was held off by its menu item.
+    /// </summary>
+    private bool MustWait(FrontPageStillShows behind) =>
+        behind.Change.Act == FrontPageStillShows.Act.MadeReady
+        && (CourseActivity.FolderRenameRefusal(_folder, behind.CourseCode) is not null || CourseActivity.IsBeingDeployed(_folder, behind.CourseCode));
+
+    /// <summary>The front pages refused while this window had no server, which is told of them when it starts. Read and changed only in turn (<see cref="_oneAtATime"/>).</summary>
+    private readonly Dictionary<(string Course, int Section), string> _refusedWithNoServer = new();
+
+    /// <summary>
+    /// Get Ready's sheet, which needs no server, was refused the front page
+    /// (#1175): this window's commands are one conversation, so its server
+    /// remembers it as one of its own.
+    /// </summary>
+    public async Task TheFrontPageWasRefused(FrontPageStillShows behind)
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows);
+            else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
+        }
+        finally { _oneAtATime.Release(); }
     }
 
     /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>

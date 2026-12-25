@@ -141,11 +141,25 @@ public sealed partial class MainWindow
     /// ended: the front page alone is changed. What is still so, null once it
     /// is right.
     /// </summary>
-    internal async Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind)
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.HidePages);
+
+    /// <summary>The same for Get Ready's sheet, which says it itself (ruling 223.4).</summary>
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterGetReady(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.GetReadyForTheStartOfTheYear);
+
+    /// <summary>Get Ready's sheet was refused the front page: this window's commands know of it from now on.</summary>
+    internal async Task TheFrontPageWasRefusedInGetReady(string folder, FrontPageStillShows behind)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
+        await verbs.TheFrontPageWasRefused(behind);
+    }
+
+    private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item)
     {
         // Another working folder may have a course of the same code.
         if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
-        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(Item.HidePages, Workspace.ClassNounOf(behind.CourseCode)));
+        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)));
     }
 
     /// <summary>
