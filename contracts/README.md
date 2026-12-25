@@ -2133,11 +2133,13 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Ruling 222.4 (2026-12-24)** adds one list, AUTHORED: `class-planning.json` → `publishingAClassByItsDate.cases` (5), run by `ClassPlanningContractTests` on both platforms. Added by hand, not re-taken with the walker.
 
+**#566, ruling 232.1 (2026-12-25)** adds `mermaidDiagrams.buildMessages` (three messages, the shared Python's own words, shown by both apps as the build's text: nothing to copy) and `mermaidDiagrams.marker` (`PLANTOIR_DIAGRAMS:`, whose reader and trail line BOTH apps owe; `marker.trail.owed`), and one case to `transcriptStripping.machineLines`.
+
 **Rulings 223.3, 223.12 and 223.13 (2026-12-24)** add no list. `assist-wording.json` gains eleven generated sentences: a plan's first line and a whole unit's two (`planPublishingPages`, `planHidingPages`, `planPublishingAUnit`, `planHidingAUnit`, `planClassesWouldBePublished`, `planClassesWouldBeHidden`, `planLinkedPagesArePublishedToo`), the answer when a day had more than one class (`publishedTheClassesOn` and its meeting form), and the two that name a backup by when it was made (`backupCouldNotBeRead`; `backedUpFirstThenTheWayBack`, said only on the Mac). `planNothingWouldChange` changes. Windows says these through members of the same names.
 
 **Rulings 222.12 and 223.19 (2026-12-24)** add one list, AUTHORED: `schedule-rules.json` → `rowsBeforeRemembering.cases` (10), run by `ScheduleRulesContractTests` on both platforms. Added by hand, not re-taken with the walker.
 
-**#566, first piece (2026-12-25)** adds one list, AUTHORED: `shared-rules.json` → `mermaidDiagrams.siteCarriesEngine.cases` (14), run by `scripts/test_mermaid_assets.py`, which Windows' `PythonToolchainTests` runs too. Neither app reads it: the build decides. **#566, ruling 232.1** adds `mermaidDiagrams.buildMessages` (three messages, the shared Python's own words, shown by both apps as the build's text: nothing to copy) and `mermaidDiagrams.marker` (`PLANTOIR_DIAGRAMS:`, whose reader and trail line BOTH apps owe; `marker.trail.owed`), and one case to `transcriptStripping.machineLines`. Added by hand, not re-taken with the walker.
+**#566, first piece (2026-12-25)** adds one list, AUTHORED: `shared-rules.json` → `mermaidDiagrams.siteCarriesEngine.cases` (14), run by `scripts/test_mermaid_assets.py`, which Windows' `PythonToolchainTests` runs too. Neither app reads it: the build decides. Added by hand, not re-taken with the walker.
 
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
