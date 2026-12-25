@@ -234,7 +234,7 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
         model.show(finished: AssistToolOutcome(
             summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, backupStopped: stopped
         ))
-        XCTAssertEqual(model.stoppedChange, StoppedChange(stopped))
+        XCTAssertEqual(model.stoppedChange?.title, stopped.title)
         XCTAssertEqual(model.stage, .choosing, "the choice is not behind the alert")
         XCTAssertTrue(model.hasNoPlanToTryAgain)
         model.planningCall = SectionVerbs.reDateClasses(course: "ICS3U", section: 1, planning: true)

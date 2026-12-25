@@ -51,6 +51,7 @@ Contract: `course-management.json` → `backups.stoppedByTheBackup.places` has n
 
 - At Deploy's question about later classes, unticked classes are hidden first. If that backup fails, nothing is hidden or deployed, and the sheet says the two sentences itself, with one button and no Try Again. A page that could not be saved is said the same way there today.
 - An assistant's Roll Over where every date is right already saves no backup at all, so there is none to fail.
+- The record of which website a section deploys to cannot be read (its permissions were changed): the backup cannot hold it, so an assistant's Roll Over now stops at the backup, as the menu's did. The advice, free space, is then not the cause. "I could not read the file that records which website…" is still said when the conversation has its backup already.
 - A teacher deletes the conversation's backup while the chat is open: later changes in it still count that backup.
 
 ## Tests
