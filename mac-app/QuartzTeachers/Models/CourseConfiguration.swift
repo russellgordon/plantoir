@@ -527,15 +527,12 @@ class CourseConfiguration {
         set { values["locale"] = newValue }
     }
 
-    /// True when the course code has no numeric grade in position four
-    /// (e.g. "CODING") — the scripts treat these as clubs.
+    /// Whether this is a club, by its code (`ClubCodeRule`, one rule for the
+    /// whole app): Course Settings offers the short label to a club alone.
+    /// Until #1185 this looked at the fourth character only, so every British
+    /// Columbia course was offered it, and 1,091 of Ontario's.
     var isClub: Bool {
-        let code: String = courseCode
-        if code.count < 4 {
-            return true
-        }
-        let characters: [Character] = Array(code)
-        return !characters[3].isNumber
+        return ClubCodeRule.isClub(courseCode)
     }
 
     var sectionNumbers: [Int] {

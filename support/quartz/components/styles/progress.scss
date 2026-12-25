@@ -13,6 +13,34 @@
     color: var(--darkgray);
   }
 
+  // The two menus (#595): the browser's own controls, in the page's face, each
+  // beside its word; the date boxes on a line of their own.
+  & .plantoir-progress-menus,
+  & .plantoir-progress-custom-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  & .plantoir-progress-menus {
+    margin: 1rem 0;
+  }
+
+  & .plantoir-progress-custom-dates {
+    width: 100%;
+  }
+
+  & .plantoir-progress-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+
+    & > select,
+    & > input {
+      font: inherit;
+    }
+  }
+
   & .plantoir-progress-totals {
     list-style: none;
     padding-left: 0;
@@ -182,5 +210,38 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+// On paper (#595, myProgress.page.printing). The page prints as it stands,
+// and a page that is not printable keeps the dark theme's colours there: a
+// browser darkens the WORDS for white paper and never an edge, so in the dark
+// theme each item's box all but vanished (measured: no edge darker than 200 of
+// 255). The marks print in the ink the page's own boxes do (tasks.scss).
+$progress-paper-ink: #4e4e4e;
+
+@media print {
+  :root[saved-theme="dark"] .plantoir-progress {
+    // White behind it for a browser told to print background graphics, whose
+    // dark page would hide the ink; with them off no fill is printed.
+    & .plantoir-progress-mark {
+      border-color: $progress-paper-ink;
+      background-color: #fff;
+    }
+
+    & li.plantoir-progress-item[data-ticked="true"] > .plantoir-progress-mark::after {
+      color: $progress-paper-ink;
+    }
+
+    & li.plantoir-progress-item[data-ticked="true"] > a {
+      text-decoration-color: $progress-paper-ink;
+    }
+
+    // The two menus and the date boxes, drawn by the browser: in its light
+    // look, not grey words on a dark block.
+    & .plantoir-progress-choice > select,
+    & .plantoir-progress-choice > input {
+      color-scheme: light;
+    }
   }
 }

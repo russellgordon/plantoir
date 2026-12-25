@@ -107,9 +107,15 @@ extension SectionDetailView {
     }
 
     /// Section ▸ Publish Pages… and the rest: what each one opens or does.
+    ///
+    /// Not while the working folder is away (#1068, ruling 225.5): the window
+    /// says so, and Try Again comes back here.
     func performVerb(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) {
         if !verbMayRunNow(item, afterTheDates: afterTheDates) {
             NSSound.beep()
+            return
+        }
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
@@ -117,10 +123,16 @@ extension SectionDetailView {
         }
         switch item {
         case .publishPages, .hidePages:
-            verbSheet = SectionVerbSheetModel.choosingPages(
+            let model: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
                 publishing: item == .publishPages, course: course, sectionNumber: sectionNumber,
                 workspaceURL: workspace.workspaceURL
             )
+            // No page to list, from a folder that has just gone, is not a
+            // section with none.
+            if model.pageRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
+            verbSheet = model
         case .publishClassForADate:
             let model: SectionVerbSheetModel = SectionVerbSheetModel(
                 kind: .publishClass, course: course, sectionNumber: sectionNumber,
@@ -159,6 +171,9 @@ extension SectionDetailView {
                 item: item
             )
             model.classRows = SectionVerbSheetModel.classRows(course: course, sectionNumber: sectionNumber)
+            if model.classRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
             model.chosenClass = model.classRows.first?.title ?? ""
             verbSheet = model
         case .addClass:
@@ -216,6 +231,10 @@ extension SectionDetailView {
         if !SectionVerbs.hasNoTimetable(forSection: sectionNumber, in: course) {
             return false
         }
+        // No dates on file, in a folder that has just gone.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+            return true
+        }
         let noun: ClassNoun = course.configuration.classNoun
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .classDates, course: course, sectionNumber: sectionNumber, title: "", item: .classDates
@@ -264,6 +283,19 @@ extension SectionDetailView {
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
             refreshEditedMarker()
+            if let away = outcome.folderAway {
+                if working != nil && verbSheet?.id == working?.id {
+                    verbSheet = nil
+                }
+                // Kept until nothing is on the window, its own sheet
+                // included: an alert asked for while a sheet is closing can
+                // be lost.
+                folderAwayToSay = {
+                    workspace.say(away, goingOnWith: { performVerb(item) })
+                }
+                showAVerbResultIfWaiting()
+                return
+            }
             if SectionDetailView.theTeacherHasSeenTheAnswer(
                 outcome, item: item, courseCode: course.code, sectionNumber: sectionNumber
             ) {
@@ -321,10 +353,17 @@ extension SectionDetailView {
     }
 
     /// An answer that waited for the window to be free, shown now that it is:
-    /// a folder the last preview or deploy could not open first (#870), then
-    /// a front page left behind at Deploy (#1175), then a function's own.
+    /// the working folder being away first, which says why nothing else could
+    /// be done (#1068), then a folder the last preview or deploy could not
+    /// open (#870), then a front page left behind at Deploy (#1175), then a
+    /// function's own.
     func showAVerbResultIfWaiting() {
         if somethingIsUpOnThisWindow {
+            return
+        }
+        if let sayTheFolderIsAway = folderAwayToSay {
+            folderAwayToSay = nil
+            sayTheFolderIsAway()
             return
         }
         // A build's sheet waits while Coverage shows (`alertsWait`); an answer
@@ -841,9 +880,15 @@ extension SectionDetailView {
     /// are hidden first, so the preview is left showing what the deployed
     /// site will (Russell's ruling 2). While they could not be hidden the
     /// deploy waits (`LaterClassesAtDeployAnswer.swift`, ruling 225.10), and
-    /// Try Again comes back here.
+    /// Try Again comes back here. With every class left ticked nothing is
+    /// hidden, and the folder is asked for here, before they are kept (#1068).
     func answerAtDeploy(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
         if model.laterHidden.isEmpty {
+            if let folderPath = workspace.workspaceURL?.path, let away = workspace.lookForTheFolder(folderPath) {
+                // Keeping the ticked classes would make the folder anew.
+                model.stoppedChange = StoppedChange.theFolderIsAway(away)
+                return
+            }
             model.letTheDeployGoAhead()
             verbSheet = nil
             return

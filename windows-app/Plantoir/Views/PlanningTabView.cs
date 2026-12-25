@@ -202,7 +202,7 @@ public sealed class PlanningTabView : UserControl
         _back.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoBack) core.GoBack(); });
         _forward.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoForward) core.GoForward(); });
         _reload.Click += (_, _) => LookAgain(pressed: true);
-        _browser.Click += async (_, _) => await OpenInTheBrowser();
+        _browser.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await OpenInTheBrowser(); };
         ToolTipService.SetToolTip(_browser, null);   // the frame's, whether or not the button can be pressed
         _browserFrame.Child = _browser;
         foreach (FrameworkElement button in new FrameworkElement[] { _back, _forward, _reload, _browserFrame })
@@ -231,9 +231,9 @@ public sealed class PlanningTabView : UserControl
     /// <summary>Under the empty tab's sentence, side by side while there is room and one under the other when there is not, Claude's first (<c>planAUnit.shownWhen</c>).</summary>
     private void BuildTheDoors()
     {
-        _planWithClaude.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Claude);
-        _planWithCodex.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Codex);
-        _planWithCopilot.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Copilot);
+        _planWithClaude.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await PlanAUnitWith(FixWithAssistant.Assistant.Claude); };
+        _planWithCodex.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await PlanAUnitWith(FixWithAssistant.Assistant.Codex); };
+        _planWithCopilot.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await PlanAUnitWith(FixWithAssistant.Assistant.Copilot); };
         _empty.Children.Add(new WrapRow(new UIElement[] { _planWithClaude, _planWithCodex, _planWithCopilot }, Array.Empty<UIElement>(), spacing: 8, isCentred: true)
         {
             Margin = new Thickness(0, 8, 0, 0),
@@ -331,6 +331,8 @@ public sealed class PlanningTabView : UserControl
     internal async void LookAgain(bool pressed = false, bool cameBack = false)
     {
         if (WorkingFolderDrive.IsAway(_workingFolder)) return;
+        // Pressed: said when the folder is not there (#1068, ruling 225.5). A look of its own says nothing.
+        if (pressed && !await MainWindow.TheFolderIsThereAsync(XamlRoot)) return;
         int thisLook = ++_looks;
         if (pressed) _reloadPressed = true;
         string planning = _planningFolder, course = _course.DirectoryPath;

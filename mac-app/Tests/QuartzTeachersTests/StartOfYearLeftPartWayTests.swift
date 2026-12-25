@@ -52,6 +52,24 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
             }
         }
 
+        /// The drive goes as the first page goes in: the page is written,
+        /// what it held cannot be read, and nothing more can be saved.
+        static func theDriveGoes() {
+            let isGone: Mutex<Bool> = Mutex(false)
+            UndoKillPoints.beforeTheRename = { (_: Int, url: URL) in
+                try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+                isGone.withLock { (gone: inout Bool) in
+                    gone = true
+                }
+            }
+            UndoKillPoints.fileInUseAtSwap = { (_: Int) -> Bool in
+                return isGone.withLock { (gone: inout Bool) -> Bool in
+                    return gone
+                }
+            }
+            UndoKillPoints.putBackFailsAt = { (_: Int) -> Bool in true }
+        }
+
         static func open() {
             UndoKillPoints.fileInUseAtSwap = nil
             UndoKillPoints.putBackFailsAt = nil

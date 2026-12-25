@@ -106,7 +106,7 @@
       },
       {
         "event": "working folder not reopened",
-        "carries": "the reason (gone, inTrash, driveNotConnected, unreadable, privacyDenied, outsideHome, coursesOutsideHome — reopeningTheLastWorkingFolder.wording's keys), which folder it was (the window's own, the last working folder, or — since #457, on the mac — 'a folder chosen from Open Recent', which cannot be opened for one of the first five reasons; one out of the builder's reach is refused as a chosen folder is) and the remembered path (redacted)",
+        "carries": "the reason (gone, inTrash, driveNotConnected, unreadable, privacyDenied, outsideHome, coursesOutsideHome — reopeningTheLastWorkingFolder.wording's keys), which folder it was (the window's own, the last working folder, or — since #457, on the mac — 'a folder chosen from Open Recent', which cannot be opened for one of the first five reasons; one out of the builder's reach is refused as a chosen folder is; or, since #1068, 'a command that needs it', gone or driveNotConnected only: aCommandWhileTheFolderIsAway) and the remembered path (redacted)",
         "why": "\"Plantoir forgot my folder\" is the report #311 exists to prevent; when it happens anyway, the reason and the path are what can no longer be looked for afterwards — the drive gets plugged back in, the Trash emptied, the permission granted."
       },
       {
@@ -33406,6 +33406,52 @@
       "Leaving gone folders out of the menu: asking the disk while the menu bar is drawn is the trap Canopy recorded (no I/O in the commands tree); choosing one says why instead."
     ]
   },
+  "aCommandWhileTheFolderIsAway": {
+    "note": "Ruling 225.5 (Russell, 2026-12-24, page eleven, 5a): \"Show this message when it has not seen it yet, or the folder is gone for another reason.\" The other half of subjectMenus.whileTheFolderIsAway, which greys these commands once Plantoir has seen that the drive is gone. For every command that needs the working folder, on both computers.",
+    "rule": "A command that needs the working folder first asks whether the folder can be opened, at ONE door in each app, and begins only when it can. When the folder is gone the message is said and nothing of the command is done: no sheet opens, nothing is written, and nothing is said about the course. The door asks the disk; it does not use the last look the greying uses.",
+    "whichIsSaid": "driveNotConnected when the folder is on a drive that is not connected; gone when the drive is there, or the folder is on none, and there is no folder at its path any more. A folder that opens is never away. A folder that is there and may not be read is neither: the command goes on as it did.",
+    "title": "openRecent.wording.title",
+    "wording": {
+      "driveNotConnected": {
+        "what": "It is on a drive that isn’t connected.",
+        "whatToDo": "Connect the drive, then choose Try Again."
+      },
+      "gone": {
+        "what": "It can’t be found.",
+        "whatToDo": "If you moved it, choose File ▸ Open Working Folder…, then choose it again."
+      }
+    },
+    "wordingHow": "what and whatToDo are two paragraphs under the title.",
+    "buttons": {
+      "driveNotConnected": {
+        "mac": ["Cancel", "Try Again"],
+        "windows": ["Try Again", "Cancel"],
+        "default": "Try Again"
+      },
+      "gone": {
+        "mac": ["OK"],
+        "windows": ["OK"],
+        "default": "OK"
+      }
+    },
+    "buttonsWhy": "In the order they stand, from the left. There is only OK for a folder that was moved, because trying again would not help.",
+    "tryAgain": "Asks the door again and, when the folder is there, goes on with the command that was chosen, after the message has closed. When it is still away the message is said again, by what is true now.",
+    "whenItGoesBetween": "A command that began while the folder was there can find it gone: a page list, a plan or a write that changed nothing. Before such a command says anything about the course, the door is asked again; when the folder is gone this message is said instead, over the sheet if one is open. Try Again keeps what was chosen in the sheet; Cancel and OK close it, because the File menu cannot be used while it is open. A change stopped part of the way, a page or a backup that could not be saved, and another program's change keep their own messages.",
+    "keepTheirOwn": {
+      "backUpNow": "It says that the backup could not be made.",
+      "preview": "Cannot Preview Yet, from Preview itself."
+    },
+    "needNoFolder": "subjectMenus.whileTheFolderIsAway.staysLive: those never ask the door. The question about today's class before a preview may stay silent, because the preview then speaks for itself.",
+    "notThisMessage": "An assistant's answers in its own window. The working folder that could not be reopened at launch, or chosen from Open Recent: they keep their own sentences.",
+    "trail": "One line each time it is said: activityTrail.mustRecord's \"working folder not reopened\", as Open Recent's, with the occasion \"a command that needs it\" and the reason (gone or driveNotConnected).",
+    "cases": [
+      { "why": "The folder is where it was.", "driveIsConnected": true, "folder": "there", "says": null },
+      { "why": "The drive was unplugged.", "driveIsConnected": false, "folder": "missing", "says": "driveNotConnected" },
+      { "why": "The folder was moved, renamed or put in the Trash: there is nothing at its path.", "driveIsConnected": true, "folder": "missing", "says": "gone" },
+      { "why": "A file stands where the folder was.", "driveIsConnected": true, "folder": "a file", "says": "gone" },
+      { "why": "The folder is there and may not be read: no message of this rule.", "driveIsConnected": true, "folder": "not allowed", "says": null }
+    ]
+  },
   "sidebarDeleteKey": {
     "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action does what the menu bar, the row's context menu and the − button do. Since #1002 (Round 42 number 3) removing a course or a section asks nothing, unless the course is open in Obsidian: it goes to Archived at once and Edit > Undo takes it back. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does. Only on a row that is in the list (rowInTheList, ruling 213.10); minusButton and renameKey are the sidebar's other two.",
     "rule": "Delete on the row → the item. Inside a text field the key edits the text, never this: it is not a key equivalent on the menu item, because a menu key equivalent is matched before the field editor and would take ⌫ (and ⌘⌫, delete to the start of the line) from every field in the window.",
@@ -33796,7 +33842,7 @@
         ]
       },
       "handoutsSkill": {
-        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by the assistant only, neither app reads it and both leave it alone; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page. #859 (the owner's rulings of 2026-12-18 and 2026-12-20): sections 15 to 17 say how working is set out, what each reserved colour means and what a package for working alone holds; the starter carries `\\eqout`, `\\tint` and the three tints, and no shipped starter or pattern runs a working along one line (scripts/test_handout_starters.py).",
+        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by the assistant only, neither app reads it and both leave it alone; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page. #859 (the owner's rulings of 2026-12-18 and 2026-12-20): sections 15 to 17 say how working is set out, what each reserved colour means and what a package for working alone holds; the starter carries `\\eqout`, `\\tint` and the three tints, and no shipped starter or pattern runs a working along one line (scripts/test_handout_starters.py). #859 (the owner's rulings of 2026-11-15, 2026-11-16 and 2026-12-20 to 2026-12-23): a quiz's or test's solutions, the marking key (`Name - Solutions`, its marks printed in grey through \\markflag and \\markernote) and the students' copy (`Name - Full Solutions`, a source of its own, the paper itself filled in, on as many pages) alike, are never on a course page or in `Media`, at any time, while students do get a practice test's full solutions; a question set has three roles (a writer, a checker, an adversarial reviewer) and a question-and-answer audit of six checks apart from solving the answers again; a summary is short, two pages or four, and a section of it may run over a page (this replaces the rule of 2026-12-20 that it never does); a warmup may take two pages, and its key's pages match through \\answerroom.",
         "skill": "plantoir-handouts",
         "starters": [
           "starters/Handout.tex",
@@ -33824,7 +33870,8 @@
             "\\sidenote",
             "\\method",
             "\\eqout",
-            "\\tint"
+            "\\tint",
+            "\\answerroom"
           ],
           "starters/Quiz.tex": [
             "\\partindent",
@@ -33832,7 +33879,10 @@
             "\\qpart",
             "\\partbox",
             "\\eqout",
-            "\\tint"
+            "\\tint",
+            "\\answerroom",
+            "\\markflag",
+            "\\markernote"
           ]
         },
         "patterns": [
@@ -33869,13 +33919,15 @@
           "shrink a copy of each picture to 720 pixels wide and look at it",
           "about 85 characters before the block scrolls sideways",
           "sized by the amount and difficulty of its work, never by its length",
-          "with its answers opened, in light and in dark appearance"
+          "with its answers opened, in light and in dark appearance",
+          "**Never link to, show or print a quiz's or test's solutions on a page**"
         ],
         "plantoir-printing": [
           "A text block prints wrapped whether or not it says `wrap`.",
           "say plainly that students who press Print will get the answers",
           "is never what the button offers",
-          "Worked solutions on a page are set out as"
+          "Worked solutions on a page are set out as",
+          "are never linked from a page either"
         ],
         "plantoir-handouts": [
           "**A lettered part hangs under its first word.**",
@@ -33922,7 +33974,25 @@
           "No number on a warmup repeats a card's question that day",
           "**No \"harder\" or \"easier\" labels**",
           "**A notation or a layout is taught directly**",
-          "Task cards are left out, because they need discussion"
+          "Task cards are left out, because they need discussion",
+          "never copied into `Media`, never linked from a course page, never a page's `printPdf`",
+          "Never make it by rewriting the marking key.",
+          "**The marking key is printed in grey on the Solutions copy.**",
+          "filled in the way a student who earns full marks would fill it in",
+          "**An adversarial reviewer** attacks it",
+          "**An answer that shows what the question never asked for**",
+          "**A step the question gives no way into.**",
+          "**Copies that do not match**",
+          "**A new idea is met on a graph first**",
+          "**answers the question as printed.**",
+          "**A summary is short.**",
+          "**Aim for two pages, or four.**",
+          "a section may run over a page",
+          "**A graph keeps its table of values whenever the table fits**",
+          "**Room comes before page count.**",
+          "**Show a method's layout, never describe it in words**",
+          "**Supporting notes look the same in every question**",
+          "does not check either download"
         ],
         "plantoir-app-recordings": [
           "and wait for the teacher's go-ahead",
@@ -33949,7 +34019,9 @@
           "it reads keys, not prose: a name typed inside a value is not something it can find",
           "the checker refuses any key the format does not define",
           "and each solutions PDF into that unit's `Answer Keys` folder",
-          "The working in every solution is set out as"
+          "The working in every solution is set out as",
+          "**Solutions are two files, never one**",
+          "runs the question-and-answer audit"
         ],
         "plantoir-unit-planning": [
           "you can also write the unit's test from the plan",
@@ -42423,7 +42495,7 @@
     ]
   },
   "myProgress": {
-    "note": "My Progress (#545, v1.8.2): one page per section, for the student alone, counting the task boxes they have ticked (#519) under each page's success-criteria heading, by page and by the class that first linked the page directly. Nothing is sent anywhere. Three halves: scripts/my_progress.py (before Quartz runs: whether the section gets the page, the page, its Key Links entry, quartz/plantoir_progress.json), support/quartz/plugins/emitters/plantoirProgress.ts with progressRules.ts (the manifest, from the built pages' stamps) and support/quartz/components/scripts/progress.inline.ts (the student's ticks added up in the browser). All in the shared toolchain, so Windows inherits the page with the build; scripts/test_my_progress.py runs the Python cases on both platforms and scripts/check_progress_rules_against_the_site.py runs the site's cases in the image. The Course Settings switch and heading list are settings, below. Left for #595: the date and unit filter, the print check and the skill notes. documentation/06-quartz-customizations.md -> L.",
+    "note": "My Progress (#545, v1.8.2): one page per section, for the student alone, counting the task boxes they have ticked (#519) under each page's success-criteria heading, by page and by the class that first linked the page directly. Nothing is sent anywhere. Three halves: scripts/my_progress.py (before Quartz runs: whether the section gets the page, the page, its Key Links entry, quartz/plantoir_progress.json), support/quartz/plugins/emitters/plantoirProgress.ts with progressRules.ts (the manifest, from the built pages' stamps) and support/quartz/components/scripts/progress.inline.ts (the student's ticks added up in the browser). All in the shared toolchain, so Windows inherits the page with the build; scripts/test_my_progress.py runs the Python cases on both platforms and scripts/check_progress_rules_against_the_site.py runs the site's cases in the image. The Course Settings switch and heading list are settings, below. The two menus are filter, below (#595). documentation/06-quartz-customizations.md -> L.",
     "why": "Russell, 2026-10-16: a student who ticks the items under a page's success criteria should see, in one place and for their eyes only, how they are doing across every page they have worked through.",
     "config": {
       "keys": {
@@ -43464,14 +43536,223 @@
     },
     "manifest": {
       "plan": "quartz/plantoir_progress.json, written by the build on EVERY build (sorted keys, the same bytes for the same input): {version, page (whether the section gets the page), reason (built | switchedOff | noSuccessCriteria | teachersOwnPage), slug, headings (normalised), words, notes, classes: [{path, title, date, unit, unitOrder}] in the date pass's order, firstClassOf: {page path: class path}, gate: [page paths the build read as having counted items]}. Paths are the page's place in the site's content with forward slashes, in Unicode's composed form - the name Quartz knows the file by (relativePath).",
-      "file": "public/progress-manifest.json, written by the emitter only when `page` is true: {version, words, units: [{label, classes: [{label, date, pages: [{title, slug, items: [{id, checked, text, anchor, group?}]}]}]}], other: {label, pages}}; `text` and `anchor` are sections.rule's (#603), read off the built page, so the page lists each page's items with no fetch beyond the manifest's own. Only pages with at least one counted item; a class with no such page, and a unit with no class left, are left out. Hidden pages (publish: false) are skipped by the emitter itself, since a rebuild in a preview hands it every page (#545 plan review F8). The dates are carried for #595's filter and not shown in v1.8.2 (ruling Q6).",
+      "file": "public/progress-manifest.json, written by the emitter only when `page` is true: {version, words, units: [{label, classes: [{label, date, pages: [{title, slug, items: [{id, checked, text, anchor, group?}]}]}]}], other: {label, pages}}; `text` and `anchor` are sections.rule's (#603), read off the built page, so the page lists each page's items with no fetch beyond the manifest's own. Only pages with at least one counted item; a class with no such page, and a unit with no class left, are left out. Hidden pages (publish: false) are skipped by the emitter itself, since a rebuild in a preview hands it every page (#545 plan review F8). The dates are carried for the Dates menu (filter) and not shown (ruling Q6).",
       "why": "A preview is ONE `quartz build --serve` process, so a Python pass after the build would never run there: the manifest is an emitter's, re-run with every page on each rebuild. Ids come from the built pages' stamps, never the Markdown (#519's comment on #545, review F1)."
     },
     "page": {
       "rule": "`My Progress.md` at the top of the build's content, written AFTER the page list the app reads and after every pass that reads links, so the app never lists it as the teacher's and no date pass, coverage map or links checklist meets it: title My Progress (Russell, 2026-10-19, wherever the words appear), the first class's date as every build-written page carries, words.description as its `description:` (the meta description and search summary, #545 fixes review 4 - not page text, so still no date line), `publish: true`, `excludeBacklinks: true`, and one EMPTY element (`data-plantoir-progress`) carrying words.placeholder and words.unreadable as attributes (dateLine). No link of any kind. Read-only: no box on it can be ticked; each row links back to its page.",
-      "shown": "The intro (words.intro), then the totals - words.overall then each table's - then words.noTicksYet while nothing on the page has been touched, then one CLOSED table per unit and Other pages last, each summary its label and count; inside, one CLOSED level per class (#603, v1.8.3 - Russell: every level folded on load, no exception), its summary the class's name and words.count summed over its pages, as a unit's carries the unit's; inside that, a table of a row per page: its title linking back to it and words.count. Each page's title is the summary of its own CLOSED list (#603: the browser's open-and-close marker, as each table's), which opens to that page's items in page order: a box-like mark, ticked or not - words.itemTicked or words.itemNotTicked for a screen reader - from rollUp's `ticked`, then the item's words as a link to the page at its success-criteria heading (the page's top when the heading has no id). Read-only: the mark is no box to tick. A click on the title still follows its link. A plain click on a marker, or Enter or Space on a focused summary, opens or closes that level alone; Option-click (Alt), as in the Finder (Russell, #603), opens or closes that level and every level inside it together. Every count - the totals at the top, each unit's, each class's and each page's - sits in a pill (Quartz's tag-chip look, regular weight), so it reads apart from the title beside it; an item's words are body text (regular weight, the page's text colour), still a link (Russell's smoke test, #603: readability over consistency with the page's name, which keeps the link look). Which levels are open is REMEMBERED, per site, in this browser beside the ticks (`plantoir:progress-open:<site root>`: a JSON list of the open levels' names - `unit:<label>`, `class:<unit label><NUL><class label>`, `page:<slug>`), written on every open or close and never sent anywhere: drawn again on every page shown (Back, the site's links and a reload included), every level is as the student left it; a first visit, or storage refused, finds every level closed. A manifest that cannot be read (a site opened from a folder on disk) shows words.unreadable.",
+      "shown": "The intro (words.intro), then the two menus (filter, #595), then the totals - words.overall then each table's - then words.noTicksYet while nothing on the page has been touched, then one CLOSED table per unit and Other pages last, each summary its label and count; inside, one CLOSED level per class (#603, v1.8.3 - Russell: every level folded on load, no exception), its summary the class's name and words.count summed over its pages, as a unit's carries the unit's; inside that, a table of a row per page: its title linking back to it and words.count. Each page's title is the summary of its own CLOSED list (#603: the browser's open-and-close marker, as each table's), which opens to that page's items in page order: a box-like mark, ticked or not - words.itemTicked or words.itemNotTicked for a screen reader - from rollUp's `ticked`, then the item's words as a link to the page at its success-criteria heading (the page's top when the heading has no id). Read-only: the mark is no box to tick. A click on the title still follows its link. A plain click on a marker, or Enter or Space on a focused summary, opens or closes that level alone; Option-click (Alt), as in the Finder (Russell, #603), opens or closes that level and every level inside it together. Every count - the totals at the top, each unit's, each class's and each page's - sits in a pill (Quartz's tag-chip look, regular weight), so it reads apart from the title beside it; an item's words are body text (regular weight, the page's text colour), still a link (Russell's smoke test, #603: readability over consistency with the page's name, which keeps the link look). Which levels are open is REMEMBERED, per site, in this browser beside the ticks (`plantoir:progress-open:<site root>`: a JSON list of the open levels' names - `unit:<label>`, `class:<unit label><NUL><class label>`, `page:<slug>`), written on every open or close and never sent anywhere: drawn again on every page shown (Back, the site's links and a reload included), every level is as the student left it; a first visit, or storage refused, finds every level closed. A manifest that cannot be read (a site opened from a folder on disk) shows words.unreadable.",
       "dateLine": "The page shows NO date line and no reading time (Russell's Q6: no dates on the page). Quartz's ContentMeta draws its line only for a page with text, so the page carries none: the placeholder sentence is the element's `data-placeholder`, shown by the page's styles until the script draws (`:empty::before`), never page text. Measured in a real build: no `content-meta` in My-Progress.html.",
-      "printing": "Not checked in v1.8.2: #595 owns the print check. #519's ruling Q1 (paper shows the student's ticks) means this page is no exception."
+      "printing": "The page prints as it stands (#595): the browser's own Print command, no Print button and no `printable: true`, with the student's own ticks (#519's ruling Q1). Every word the page shows is on the paper; what is inside a level left closed is not. Each item's mark and its tick print in ink in the light and the dark theme: in the dark theme they take the same dark grey the page's own boxes do on paper (taskBoxes.print, #4e4e4e), because a browser darkens the words for white paper and never an edge (measured: no edge darker than 200 of 255). The two menus and the date boxes print in the browser's light look. browser-checks/my_progress.mjs prints the page both ways, open and closed, and reads the marks' ink back."
+    },
+    "filter": {
+      "why": "Accepted by Russell, 2026-10-16 (#545): a filter by a span of dates and by unit. The words and the menus are his ruling 230.5 (2026-12-25, page sixteen, 5a).",
+      "menus": "Under words.intro, two of the browser's own menus, each with its word in front of it. The unit menu (words.unitMenu): words.allUnits, then each unit table on the page, in order. The dates menu (words.datesMenu): words.allDates, words.last7Days, words.last30Days, a separator, words.customDates. The page opens on the first item of each, on every visit: the choice is NOT remembered (which levels are open still is, page.shown, and a level the choice leaves out keeps its place in that memory). With words.customDates two date boxes appear under the menus (words.customFrom, words.customTo), holding the days of the first and the last class on the page. A club has no units, so it has the dates menu alone. A page with no class on it (everything under Other pages) has neither.",
+      "rule": "What does not match is left out of the tables, the totals and the counts alike. The unit menu keeps one unit's table; the dates menu keeps the classes whose own calendar day (the first ten characters of the class's date, never moved to the student's time zone) is in the span, both ends included. Other pages belong to no class, so to no unit and no day: they show only with every unit and every date. Nothing left: words.noMatches (a club: words.noMatchesWithoutUnits) in place of the totals and the tables. words.noTicksYet follows the whole page, never the choice.",
+      "words": "The build fills {unit} with the course's own word for a unit and {units} with its plural (Unit, Units; Thread, Threads), in quartz/plantoir_progress.json, so the page's script puts nothing together. A club's plan has an empty unitMenu, which is how the page knows to draw no unit menu, and its noMatches is noMatchesWithoutUnits.",
+      "plurals": {
+        "rule": "s; es after s, x, z, ch and sh; ies for a y after a consonant.",
+        "cases": [
+          {
+            "word": "Unit",
+            "plural": "Units"
+          },
+          {
+            "word": "Thread",
+            "plural": "Threads"
+          },
+          {
+            "word": "Module",
+            "plural": "Modules"
+          },
+          {
+            "word": "Class",
+            "plural": "Classes"
+          },
+          {
+            "word": "Study",
+            "plural": "Studies"
+          },
+          {
+            "word": "Day",
+            "plural": "Days"
+          }
+        ]
+      },
+      "readers": "scripts/test_my_progress.py runs plurals.cases and the plan's words; scripts/check_progress_rules_against_the_site.py runs spanCases through progressRules.dateSpan and cases through progressRules.keepChosen in Node; browser-checks/my_progress.mjs chooses in a browser.",
+      "spanCases": [
+        {
+          "name": "every date",
+          "dates": "allDates",
+          "today": "2026-11-10",
+          "from": "",
+          "to": "",
+          "span": null
+        },
+        {
+          "name": "the last 7 days, today one of them",
+          "dates": "last7Days",
+          "today": "2026-11-10",
+          "from": "",
+          "to": "",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-10"
+          }
+        },
+        {
+          "name": "the last 30 days, over a new year",
+          "dates": "last30Days",
+          "today": "2027-01-05",
+          "from": "",
+          "to": "",
+          "span": {
+            "from": "2026-12-07",
+            "to": "2027-01-05"
+          }
+        },
+        {
+          "name": "custom dates",
+          "dates": "customDates",
+          "today": "2026-11-10",
+          "from": "2026-11-02",
+          "to": "2026-11-09",
+          "span": {
+            "from": "2026-11-02",
+            "to": "2026-11-09"
+          }
+        },
+        {
+          "name": "a date box left empty is open on that side",
+          "dates": "customDates",
+          "today": "2026-11-10",
+          "from": "2026-11-02",
+          "to": "",
+          "span": {
+            "from": "2026-11-02",
+            "to": ""
+          }
+        }
+      ],
+      "units": [
+        {
+          "label": "Unit 1",
+          "classes": [
+            {
+              "label": "Unit 1, Day 1",
+              "date": "2026-11-02T09:00:00.000-0500",
+              "pages": [
+                "Fractions"
+              ]
+            },
+            {
+              "label": "Unit 1, Day 2",
+              "date": "2026-11-04T23:30:00.000-0500",
+              "pages": [
+                "Decimals",
+                "Ratios"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Unit 2",
+          "classes": [
+            {
+              "label": "Unit 2, Day 1",
+              "date": "2026-11-09T09:00:00.000-0500",
+              "pages": [
+                "Slope"
+              ]
+            }
+          ]
+        }
+      ],
+      "otherPages": [
+        "Study Skills"
+      ],
+      "cases": [
+        {
+          "name": "everything",
+          "unit": "",
+          "span": null,
+          "expect": [
+            "Fractions",
+            "Decimals",
+            "Ratios",
+            "Slope",
+            "Study Skills"
+          ]
+        },
+        {
+          "name": "one unit",
+          "unit": "Unit 1",
+          "span": null,
+          "expect": [
+            "Fractions",
+            "Decimals",
+            "Ratios"
+          ],
+          "why": "Other pages belong to no unit"
+        },
+        {
+          "name": "a span, both ends included",
+          "unit": "",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-09"
+          },
+          "expect": [
+            "Decimals",
+            "Ratios",
+            "Slope"
+          ],
+          "why": "Other pages have no day; the class at 23:30 is on its own day wherever the student is"
+        },
+        {
+          "name": "a unit and a span together",
+          "unit": "Unit 1",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-10"
+          },
+          "expect": [
+            "Decimals",
+            "Ratios"
+          ]
+        },
+        {
+          "name": "open at the start",
+          "unit": "",
+          "span": {
+            "from": "",
+            "to": "2026-11-02"
+          },
+          "expect": [
+            "Fractions"
+          ]
+        },
+        {
+          "name": "open at the end",
+          "unit": "",
+          "span": {
+            "from": "2026-11-05",
+            "to": ""
+          },
+          "expect": [
+            "Slope"
+          ]
+        },
+        {
+          "name": "nothing matches",
+          "unit": "Unit 1",
+          "span": {
+            "from": "2026-11-09",
+            "to": "2026-11-10"
+          },
+          "expect": []
+        }
+      ]
     },
     "keyLinks": {
       "rule": "In the BUILD's copy of Key Links only (the teacher's page is never touched): `- [[My Progress]]` as the FIRST bullet (Russell, 2026-10-19), with that bullet's indent; a page with no bullet gets it as a line of its own at the end. A copy that already links My Progress - `[[My Progress]]`, `[[My Progress|…]]` or `[[My Progress#…]]`, in any case; never a page whose name only begins with those words (#545 implementation review 1) - is left exactly as it is. Only when the section gets the page. The coverage map keeps its place after the last bullet.",
@@ -43684,7 +43965,7 @@
       ]
     },
     "words": {
-      "note": "What a student reads on the page, held against userFacingLabelWords.forbidden by scripts/test_my_progress.py. {done} and {total} are filled in.",
+      "note": "What a student reads on the page, held against userFacingLabelWords.forbidden by scripts/test_my_progress.py. {done} and {total} are filled in by the page; {unit} and {units} by the build (filter.words).",
       "title": "My Progress",
       "intro": "The boxes you’ve ticked under each page’s success criteria, counted. Only this browser knows them; nothing is sent anywhere.",
       "overall": "Overall",
@@ -43698,7 +43979,18 @@
       "placeholder": "Counting the boxes you’ve ticked…",
       "itemTicked": "Ticked",
       "itemNotTicked": "Not ticked",
-      "description": "Your own progress on this section’s success criteria, kept in your browser only."
+      "description": "Your own progress on this section’s success criteria, kept in your browser only.",
+      "unitMenu": "{unit}:",
+      "allUnits": "All {units}",
+      "datesMenu": "Dates:",
+      "allDates": "All Dates",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "customDates": "Custom Dates",
+      "customFrom": "From:",
+      "customTo": "To:",
+      "noMatches": "No pages match these choices. To see everything, choose All {units} and All Dates.",
+      "noMatchesWithoutUnits": "No pages match these choices. To see everything, choose All Dates."
     },
     "notes": {
       "note": "What a teacher reads on a `plantoir: note:` line from the emitter, after the page's place in the site, when the build's gate and the site's own reading of a page disagree (#545 plan review F3): a tick is never dropped without a word.",
@@ -43712,7 +44004,7 @@
       "A dash the site's parser turns into a typographic one (-- into –) in a heading is a different word to the course's list.",
       "A page reached only through another page, or only from a hidden or undated class, is under Other pages, not under a class (the date pass's own rule).",
       "One of the 39 example courses has task items under one of the default headings: GLC2O, whose seven task pages each close with tick boxes under a Success criteria heading since #878 (2026-11-13; measured with my_progress.page_has_counted_items over every page of every payload: GLC2O's seven, its held-back task template, and no other), so a course made from GLC2O gets the page. The other 38 have none (104 headings matched on #545's plan review, all over tables), so none of them gets the page until its pages say so.",
-      "Class dates are in the manifest and not on the page (ruling Q6); the date and unit filter is #595's.",
+      "Class dates are in the manifest and not on the page (ruling Q6); the Dates menu (filter) reads them.",
       "Three shapes the two readings still read differently, each said on a `plantoir: note:` line (notes) when a real page has it (#545 implementation review 3, measured): a heading written in HTML (`<h2>Success criteria</h2>`) - the site counts its section, the build's gate does not; a task line inside a `$$` maths block - the gate counts it, the site draws maths; a callout whose TITLE holds `[!quiz]` - the gate reads it as a quiz, the site does not."
     ],
     "rejected": [
@@ -62966,6 +63258,7 @@
       { "id": "couldNotRename", "says": "{course} could not be renamed.", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
+      { "id": "commandNeedsTheFolder", "says": "shared-rules.json openRecent.wording.title", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },
       { "id": "obsidianAddOnsOffer", "says": "shared-rules.json obsidianAddOnsForFigures.wording.offerTitle", "couldBeLost": null, "critical": false },
       { "id": "reopenObsidian", "says": "shared-rules.json obsidianAddOnsForFigures.wording.reopenTitle", "couldBeLost": null, "critical": false },

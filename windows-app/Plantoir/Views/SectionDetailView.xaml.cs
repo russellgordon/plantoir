@@ -276,8 +276,8 @@ public sealed partial class SectionDetailView : UserControl
         HiddenPagesReview.Content = LinksChecklistWording.Review;
         HiddenPagesDismiss.Content = SectionProblemsWording.Dismiss;
         _problemsView = new SectionProblemsView(course, sectionNumber, () => _window.Workspace.WorkspacePath,
-                                                row => _ = RepairFromTheProblemsTabAsync(row),
-                                                assistant => _ = FixWithAsync(assistant))
+                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row)),
+                                                assistant => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(assistant)))
         {
             Visibility = Visibility.Collapsed,
         };
@@ -1464,15 +1464,32 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>Dismiss on the hidden pages' line: one step on the Undo list, "Undo Dismiss" (ruling 152).</summary>
-    private void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
+    private async void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
     {
-        if (_window.Workspace.WorkspacePath is not { } folder || TheFolderIsAway) return;
+        if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder || TheFolderIsAway) return;
+        _reviewIsUp = true;   // one press at a time, Review…'s with it
         try
         {
-            new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
-                .DismissTheHiddenPagesLine(_course.Code, _sectionNumber);
+            WhereTheFolderIs asked = await _window.AskForTheFolderAsync();
+            while (asked != WhereTheFolderIs.Away)
+            {
+                bool isAnswered = false;
+                try
+                {
+                    isAnswered = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
+                        .DismissTheHiddenPagesLine(_course.Code, _sectionNumber);
+                }
+                catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
+                if (isAnswered) break;
+                // Not answered: the folder may have gone since (#1068, ruling 225.5).
+                asked = await _window.AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+            }
+            // Read from a folder that is not there, the line would go without being answered.
+            if (asked == WhereTheFolderIs.Away) return;
         }
         catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
+        finally { _reviewIsUp = false; }
         ReadTheHiddenPages();
     }
 
@@ -1567,8 +1584,19 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (_reviewIsUp || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         _reviewIsUp = true;
+        bool isAway = false;
         try
         {
+            WhereTheFolderIs asked = await _window.AskForTheFolderAsync();
+            // Nothing found, in a folder that has just gone, says nothing of the section (#1068, ruling 225.5).
+            while (asked != WhereTheFolderIs.Away
+                   && (LinksChecklistShowing.Offer(_course, _sectionNumber) is null || !LinksChecklistShowing.IsFresh(_course, _sectionNumber)))
+            {
+                asked = await _window.AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+            }
+            isAway = asked == WhereTheFolderIs.Away;
+            if (isAway) return;
             if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
             string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
                 ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, sheet => ShowHealthDialogAsync(() => sheet))
@@ -1581,7 +1609,9 @@ public sealed partial class SectionDetailView : UserControl
         finally
         {
             _reviewIsUp = false;
-            ReadTheHiddenPages();   // Publish answered it, or the build since has nothing to list
+            // Publish answered it, or the build since has nothing to list. From a folder that is not there the line would go unanswered.
+            if (!isAway)
+                ReadTheHiddenPages();
         }
     }
 
@@ -3167,13 +3197,13 @@ public sealed partial class SectionDetailView : UserControl
     /// through this window's runner
     /// (<see cref="MainWindow.HideClassesForTheDeploy"/>) — backed up,
     /// undoable — with no preview either side, so the preview is left as the
-    /// deployed site will be (Russell's ruling 2 on #694); then it records the
-    /// TICKED as kept at their dates (<see cref="LaterClassesKept"/>). A hide
+    /// deployed site will be (Russell's ruling 2 on #694); then, and never before
+    /// the deploy goes ahead, it records the TICKED as kept at their dates
+    /// (<see cref="LaterClassesKept"/>). A hide
     /// stopped with nothing changed keeps the deploy waiting on Try Again or
     /// Cancel (ruling 225.10). An unticked class
     /// still visible afterwards stops the deploy, and the teacher is shown what
-    /// the hide said. Return with every row ticked keeps them all and hides
-    /// nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
+    /// the hide said. Return with every row ticked keeps them all and hides nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
     /// </remarks>
     internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)
     {
@@ -3261,13 +3291,22 @@ public sealed partial class SectionDetailView : UserControl
 
             // Ticked goes out and is kept; unticked is hidden first (#726).
             var (keeping, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, boxes.Select(row => row.Box.IsChecked == true).ToList());
+            // Nothing to hide, so nothing below asks for the folder: the record
+            // would make one that was moved anew, empty (#1068, ruling 225.5).
+            if (hiding.Count == 0 && await _window.AskForTheFolderAsync() == WhereTheFolderIs.Away)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
+                    ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
+                return LaterClassesAnswer.Cancelled;
+            }
             if (hiding.Count > 0)
             {
                 var places = hiding.Select(page => page.Place).ToList();
-                // Stopped with nothing changed, the deploy waits: Try Again hides the same classes, Cancel ends both (ruling 225.10).
+                // Stopped with nothing changed, the deploy waits: Try Again hides the same classes, Cancel ends both
+                // (ruling 225.10), and so does OK for a working folder that was moved (ruling 225.5).
                 var (hid, givenUp) = await ClassesDatedLater.HideUntilAnswered(
                     tryingAgain => _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain),
-                    stopped => HideStoppedAtDeployDialog.AskInTurn(_window, stopped));
+                    stopped => HideStoppedAtDeployDialog.AskInTurn(_window, stopped), _window.AskForTheFolderAsync);
                 if (givenUp)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
@@ -3285,7 +3324,7 @@ public sealed partial class SectionDetailView : UserControl
                 }
                 // One class, hidden while another program saved it: said, and the deploy goes on (ruling 223.7).
                 if (hid?.AnotherProgramChangedAPage is { } raced) await AnotherProgramChangedAPageDialog.SayInTurn(_window, raced);
-                if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
+                if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: ClassesDatedLater.TheHideWasDone(hid),
                         ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed, _course.Code, _sectionNumber);
@@ -3303,11 +3342,11 @@ public sealed partial class SectionDetailView : UserControl
                 }
             }
 
-            // Only now, so a hide that stopped, or a Cancel after it, keeps
-            // nothing. ONE step of the record (#899 W7b2-7), made by this sheet;
-            // a record that cannot be written costs the question once more.
+            // Only now that the deploy goes ahead (#1068, the Mac's order): a hide
+            // that stopped, or a Cancel after it, keeps nothing, and the record cannot
+            // make a folder that was moved anew. ONE step of the record (#899 W7b2-7),
+            // made by this sheet; one that cannot be written costs the question once more.
             LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
-
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
                 ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
             return LaterClassesAnswer.GoAhead;
@@ -3321,7 +3360,7 @@ public sealed partial class SectionDetailView : UserControl
 
     // ---- Deploy ----------------------------------------------------------
 
-    private async void Deploy_Click(object sender, RoutedEventArgs e) => await DeployAsync();
+    private void Deploy_Click(object sender, RoutedEventArgs e) => _window.WhenTheFolderIsThere(() => _ = DeployAsync());
 
     /// <summary>
     /// The whole Deploy flow, returning the sentence that describes what
@@ -3863,7 +3902,7 @@ public sealed partial class SectionDetailView : UserControl
     /// to skip, going straight to Obsidian (the plan's finding 0.9).
     /// </summary>
     private void Obsidian_Click(object sender, RoutedEventArgs e) =>
-        _ = _window.SidebarPane.OpenInObsidian(_course, _sectionNumber);
+        _window.WhenTheFolderIsThere(() => _ = _window.SidebarPane.OpenInObsidian(_course, _sectionNumber));
 
     // ---- What the menu bar reads and presses (#488) ---------------------
 

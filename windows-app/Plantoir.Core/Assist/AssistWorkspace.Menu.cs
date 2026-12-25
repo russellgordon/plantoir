@@ -103,8 +103,9 @@ public sealed partial class AssistWorkspace
         var everyClass = new List<MenuPage>();
         foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, number).Where(p => ListsAsAPage(course, p)))
         {
-            string text;
-            try { text = File.ReadAllText(page); } catch { continue; }
+            string? text;
+            try { text = PageToRewrite.TextAt(page); } catch { continue; }
+            if (text is null) continue; // not UTF-8: ticking it would change nothing (#1187)
             bool visible = !PageFrontmatter.IsDraft(text, number);
             bool certain = PageFrontmatter.Visibility(text, number) != PageVisibility.CannotTell;
             bool offered = publishing ? (!visible || !certain) : visible;

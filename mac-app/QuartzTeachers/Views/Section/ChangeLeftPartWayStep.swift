@@ -158,24 +158,48 @@ extension SectionVerbSheetModel {
 
     // MARK: - Functions
 
-    /// Says `left` in the table. A deploy waiting for the hide of its
-    /// unticked classes (#475) is cancelled: they are not all hidden. With the sheet gone already, its window
-    /// closed while the change was at work, nobody can answer: Not Now.
+    /// Says `left`, with its three buttons: in the table, or, for one page
+    /// alone and a change that counts, in the alert over what the teacher last
+    /// read (`whenPuttingBackFails`). Of the hide at Deploy too.
+    func showThatItIsLeftPartWay(_ left: ChangeLeftPartWay) {
+        if left.isSaidInATable {
+            showInTheTable(left)
+            return
+        }
+        guard canBeAnswered(left) else {
+            return
+        }
+        stoppedChange = StoppedChange(left)
+        stage = stageLastRead
+    }
+
+    /// Says `left` in the table.
     func showInTheTable(_ left: ChangeLeftPartWay) {
-        cancelTheDeploy()
-        guard !sheetHasGone else {
-            ChangesLeftPartWay.shared.notNow(left)
+        guard canBeAnswered(left) else {
             return
         }
         hasShownPagesLeftPartWay = true
-        waitsForAnAnswer = true
         stage = .leftPartWay(left)
+    }
+
+    /// Whether the three buttons of `left` can be answered, and then they wait
+    /// for it. A deploy waiting for the hide of its unticked classes (#475) is
+    /// cancelled: they are not all hidden. With the sheet gone already, its
+    /// window closed while the change was at work, nobody can answer: Not Now.
+    private func canBeAnswered(_ left: ChangeLeftPartWay) -> Bool {
+        cancelTheDeploy()
+        guard !sheetHasGone else {
+            ChangesLeftPartWay.shared.notNow(left)
+            return false
+        }
+        waitsForAnAnswer = true
+        return true
     }
 
     /// Not Now: the section's banner stands, and Plantoir keeps trying.
     /// Once only, and nothing when another button was pressed.
     func notNow() {
-        guard waitsForAnAnswer, let left = leftPartWay else {
+        guard waitsForAnAnswer, let left = leftPartWay ?? stoppedChange?.leftPartWay else {
             return
         }
         waitsForAnAnswer = false

@@ -331,7 +331,7 @@ public class PageTickTreeTests
         Assert.True(start >= 0 && end > start, "PagesToTick is not where this test reads it");
         string body = source[start..end];
         Assert.DoesNotContain("Plan(", body);
-        Assert.Equal(2, body.Split("File.ReadAllText(").Length);
+        Assert.Equal(2, body.Split("PageToRewrite.TextAt(").Length);
         Assert.Contains("if (!offered && !isClass) continue;", body);
     }
 

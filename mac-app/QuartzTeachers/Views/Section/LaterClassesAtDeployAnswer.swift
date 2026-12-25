@@ -4,7 +4,8 @@ import Foundation
 /// left ticked are kept at their dates, and the ones the teacher unticked are
 /// hidden first. When that hide is stopped with nothing changed, the deploy
 /// waits, and the system's alert over the question offers Cancel and Try Again
-/// (ruling 225.10). `shared-rules.json` → `classesDatedLater.answers`.
+/// (ruling 225.10), or OK alone when the working folder was moved (ruling
+/// 225.5). `shared-rules.json` → `classesDatedLater.answers`.
 extension SectionVerbSheetModel {
 
     // MARK: - Computed properties
@@ -55,7 +56,9 @@ extension SectionVerbSheetModel {
         let outcome: AssistToolOutcome = await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain)
         verbs.toolRunner.previewFollowsAChange = true
 
-        let isStoppedWithNothingChanged: Bool = outcome.saveStopped != nil || outcome.backupStopped != nil
+        // The working folder being away counts: a folder that is not there
+        // shows no class, which must not read as every unticked class hidden.
+        let isStoppedWithNothingChanged: Bool = outcome.isStoppedWithNothingChanged
         if isStoppedWithNothingChanged && answerAtDeploy != nil {
             // The deploy goes on waiting, and nothing is written about the
             // answer until there is one.
@@ -67,17 +70,14 @@ extension SectionVerbSheetModel {
         run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: aDeployFollows)
         if !aDeployFollows {
             cancelTheDeploy()
-            if let left = outcome.leftPartWay, left.isSaidInATable {
-                showInTheTable(left)
+            if outcome.leftPartWay != nil {
+                // Said as Hide Pages… says it, one page alone included, with
+                // the same three buttons (ruling 224.G3).
+                show(finished: outcome)
                 return nil
             }
             body = outcome.summary
             stage = .finished
-            if let left = outcome.leftPartWay {
-                // One page alone: this sheet has no buttons for it, so the
-                // banner has them.
-                ChangesLeftPartWay.shared.notNow(left)
-            }
             return nil
         }
         return outcome

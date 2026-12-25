@@ -131,8 +131,13 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
 
     private static async Task Until(Func<bool> isSo, string otherwise)
     {
-        for (int look = 0; look < 500 && !isSo(); look++) await Task.Delay(20);
-        Assert.True(isSo(), otherwise);
+        // The look that finds it so is the answer: looked at again, a try may have begun.
+        for (int look = 0; look < 500; look++)
+        {
+            if (isSo()) return;
+            await Task.Delay(20);
+        }
+        Assert.Fail(otherwise);
     }
 
     /// <summary>A button has told of the version of Day 1, and it is where the teacher can see it.</summary>

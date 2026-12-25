@@ -81,7 +81,13 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         let beforeTheHide: String = String(answer[..<hides.lowerBound])
         let afterTheHide: String = String(answer[hides.upperBound...])
         // Before the hide it goes ahead only where no hide follows.
-        XCTAssertTrue(beforeTheHide.contains("if model.laterHidden.isEmpty {\n            model.letTheDeployGoAhead()"))
+        // There the folder is asked for first: keeping the ticked classes
+        // would make one that was moved anew (#1068).
+        let nothingToHide: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "if model.laterHidden.isEmpty {"))
+        let asksTheFolder: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "workspace.lookForTheFolder(folderPath)"))
+        let nothingFollows: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "model.letTheDeployGoAhead()"))
+        XCTAssertLessThan(nothingToHide.lowerBound, asksTheFolder.lowerBound)
+        XCTAssertLessThan(asksTheFolder.lowerBound, nothingFollows.lowerBound)
         XCTAssertEqual(beforeTheHide.components(separatedBy: "letTheDeployGoAhead()").count - 1, 1)
         let stays: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "guard let hide else {"))
         let goesAhead: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "model.letTheDeployGoAhead()"))

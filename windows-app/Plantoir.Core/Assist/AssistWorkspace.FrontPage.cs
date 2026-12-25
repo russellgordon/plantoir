@@ -55,7 +55,8 @@ public sealed partial class AssistWorkspace
         {
             var course = Course(behind.CourseCode);
             int section = Section(course, behind.Section);
-            _ = ReadTheFrontPage(SectionIndex.PathFor(course, section));   // throws when it cannot be read, which IndexChangeFor does not tell
+            // Throws, or is null, when it cannot be read, which IndexChangeFor does not tell.
+            if (ReadTheFrontPage(SectionIndex.PathFor(course, section)) is null) return null;
             return ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
                    && string.Equals(shown, behind.StillShows, StringComparison.OrdinalIgnoreCase);
         }
@@ -149,13 +150,13 @@ public sealed partial class AssistWorkspace
     private FrontPageFollowing FollowTheNewestClass(IndexChange index, Course course, int section) =>
         ApplyIndexChange(index, SiblingTimeAndOffset(course, section, ClassPages(course, section)));
 
-    /// <summary>The front page's text: as the step being planned will leave it, else the disk's, a page held for a moment asked for again.</summary>
-    private string ReadTheFrontPage(string path)
+    /// <summary>The front page's text: as the step being planned will leave it, else the disk's, a page held for a moment asked for again. Null when it is not UTF-8: it is never written back (#1187).</summary>
+    private string? ReadTheFrontPage(string path)
     {
-        if (PlanningThrough is { } step) return step.ReadText(path);
+        if (PlanningThrough is { } step) return step.ReadTextIfUtf8(path);
         HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
         if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
-        return TextIn(read) ?? throw new FileNotFoundException(null, path);
+        return PageToRewrite.TextOf(read.Data ?? throw new FileNotFoundException(null, path));
     }
 
     /// <summary>Told by the system's error and the file as it now is, as <see cref="SaveThatStopped"/> tells it.</summary>

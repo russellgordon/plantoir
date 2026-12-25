@@ -67,6 +67,9 @@ internal sealed class SectionVerbDialog
     /// <summary>The front page that could not follow a change that was made, and that change's own answer (#1175); null at every other stage.</summary>
     private (FrontPageStillShows Behind, string Answer)? _frontPage;
 
+    /// <summary>The call the folder was away for, made again by Try Again (#1068, ruling 225.5); null at every other stage.</summary>
+    private Func<Task>? _waitsForTheFolder;
+
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
 
@@ -206,7 +209,9 @@ internal sealed class SectionVerbDialog
     // ---- Opening it, per item ---------------------------------------------------
 
     /// <summary>Publish Pages… or Hide Pages…: a searchable tree of boxes, by unit and then by folder (#900).</summary>
-    public static Task ChoosePages(XamlRoot root, SectionVerbs verbs, Course course, int section, bool publishing)
+    /// <param name="askForTheFolder">The window's door, asked before a list with nothing in it is believed (#1068, ruling 225.5).</param>
+    public static async Task ChoosePages(XamlRoot root, SectionVerbs verbs, Course course, int section, bool publishing,
+                                         Func<Task<WhereTheFolderIs>> askForTheFolder)
     {
         string sectionText = section.ToString();
         var item = publishing ? Item.PublishPages : Item.HidePages;
@@ -222,9 +227,17 @@ internal sealed class SectionVerbDialog
         }
         if (pages.Offered.Count == 0)
         {
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await ChoosePages(root, verbs, course, section, publishing, askForTheFolder);
+                    return;
+            }
             view.ShowResult(publishing ? AssistWording.MenuNoHiddenPages(course.Code, sectionText)
                                        : AssistWording.MenuNoVisiblePages(course.Code, sectionText));
-            return view.Show();
+            await view.Show();
+            return;
         }
         view._verbButton = publishing ? AssistWording.MenuPublishButton : AssistWording.MenuHideButton;
         view._planCall = () =>
@@ -238,7 +251,7 @@ internal sealed class SectionVerbDialog
                 : SectionVerbs.HidePages(course.Code, section, names, plan: true);
         };
         view.BuildChecklist(pages, publishing);
-        return view.Show();
+        await view.Show();
     }
 
     /// <summary>Publish Class for a Date…: a day, the section's next class day from its dates (tomorrow with none).</summary>
@@ -281,7 +294,9 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>Make Room for Classes…: the class a new one goes in front of, and how many (1–10).</summary>
-    public static Task ChooseWhereToMakeRoom(XamlRoot root, SectionVerbs verbs, Course course, int section)
+    /// <param name="askForTheFolder">The window's door, as <see cref="ChoosePages"/>'.</param>
+    public static async Task ChooseWhereToMakeRoom(XamlRoot root, SectionVerbs verbs, Course course, int section,
+                                                   Func<Task<WhereTheFolderIs>> askForTheFolder)
     {
         string sectionText = section.ToString();
         bool meeting = course.Configuration.ClassNoun == ClassNoun.Meeting;
@@ -291,6 +306,16 @@ internal sealed class SectionVerbDialog
         view._verbButton = AssistWording.MenuMakeRoomButton;
         try { view._classRows = Reader(verbs.Folder).ClassesToMakeRoomBefore(course.Code, section); }
         catch (Exception ex) { App.LogDiagnostic($"Section menu could not list the classes: {ex.Message}"); }
+        if (view._classRows.Count == 0)
+        {
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await ChooseWhereToMakeRoom(root, verbs, course, section, askForTheFolder);
+                    return;
+            }
+        }
         view._classes = new ComboBox { MinWidth = 260 };
         foreach (var row in view._classRows) view._classes.Items.Add(row.Title);
         if (view._classRows.Count > 0) view._classes.SelectedIndex = 0;
@@ -315,7 +340,7 @@ internal sealed class SectionVerbDialog
         panel.Children.Add(view._howMany);
         view.ShowChoosing(panel);
         DialogButtons.EnablePrimary(view._dialog, view._classRows.Count > 0);
-        return view.Show();
+        await view.Show();
     }
 
     // ---- Classes ▸ Add Class… (#927, the mac's #897 piece A) ---------------------
@@ -1664,6 +1689,30 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>
+    /// The working folder went while this dialog was open (#1068, ruling
+    /// 225.5), so nothing the call found is said of the course. Try Again goes
+    /// on with what was chosen here; Cancel, or OK for a folder that was moved,
+    /// closes, because the File menu cannot be used under a dialog.
+    /// </summary>
+    private void ShowThatTheFolderIsAway(FolderThatIsAway away, Func<Task> again)
+    {
+        away.NoteThatItWasSaid();
+        _stage = Stage.Stopped;
+        _waitsForTheFolder = again;
+        SetContent(FolderAwayDialog.Body(away));
+        FolderAwayDialog.SetTheButtons(_dialog, away);   // Working puts the item's own title back
+    }
+
+    /// <summary>Try Again: the folder asked for again, then the same call, or the message by what is true now.</summary>
+    private async Task TryTheFolderAgain(Func<Task> again)
+    {
+        _waitsForTheFolder = null;
+        ShowWorking(AssistWording.MenuWorking);
+        if (await FolderThatIsAway.LookAsync(_verbs.Folder) is { } away) ShowThatTheFolderIsAway(away, again);
+        else await again();
+    }
+
+    /// <summary>
     /// A change of several pages could not be saved and every page was put
     /// back (#1068; page four, drawing 25): what was not done, that nothing
     /// was changed, and the page in the way; or that another change is still
@@ -1936,6 +1985,7 @@ internal sealed class SectionVerbDialog
         {
             if (await AnotherProgramChangedAPageDialog.ShowTheFiles(_dialog, told, "sectionVerbAnotherProgram", words => SetContent(words)) && _stage == Stage.Told) _dialog.Hide();
         }
+        else if (_stage == Stage.Stopped && _waitsForTheFolder is { } again) await TryTheFolderAgain(again);
         else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
         // A copy of a class refused at its plan: the plan is made again, and shown unless it was read.
@@ -1978,6 +2028,11 @@ internal sealed class SectionVerbDialog
         ShowWorking(AssistWording.MenuWorking);
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
+        if (answer.FolderAway is { } away)
+        {
+            ShowThatTheFolderIsAway(away, () => RunPlan(planCall, alreadyRead));
+            return;
+        }
         if (answer.IsPlan)
         {
             if (alreadyRead is not null && _pendingCall is { } pending && RollOverLastStep.IsThePlanThatWasRead(alreadyRead, answer))
@@ -2029,7 +2084,15 @@ internal sealed class SectionVerbDialog
         // The server names the copy it saved; a change refused before it reached the server names none.
         if (answer.ConversationBackupPath is not null && answer.BackupStopped is null) _hasSavedACopy = true;
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
-        if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
+        if (answer.FolderAway is { } away)
+        {
+            ShowThatTheFolderIsAway(away, () =>
+            {
+                _isTryingAgain = tryingAgain == AssistWorkspace.TryingAgainWithItsCopy;   // a new copy is told by what stopped it before
+                return RunChange(call);
+            });
+        }
+        else if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);

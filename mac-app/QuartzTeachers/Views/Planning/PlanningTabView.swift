@@ -139,7 +139,10 @@ struct PlanningTabView: View {
                             .accessibilityIdentifier("planningWebView")
                     }
                     // Sharing the plans (#709), below the plan it shares.
-                    PlanShareBar(course: course, folder: folder, folderIsAway: workspace.folderIsAway)
+                    PlanShareBar(
+                        course: course, folder: folder, folderIsAway: workspace.folderIsAway,
+                        whenTheFolderIsThere: workspace.whenTheFolderIsThere
+                    )
                 }
             }
         }
@@ -263,14 +266,18 @@ struct PlanningTabView: View {
             .disabled(!(model.controller?.canGoForward ?? false))
             .accessibilityIdentifier("planningForward")
             Button(PlanningWording.reload, systemImage: "arrow.clockwise") {
-                lookAgain(reloadingThePage: true)
+                workspace.whenTheFolderIsThere {
+                    lookAgain(reloadingThePage: true)
+                }
             }
             .labelStyle(.iconOnly)
             .help(PlanningWording.reload)
             .disabled(workspace.folderIsAway)
             .accessibilityIdentifier("planningReload")
             Button(PlanInTheBrowser.buttonTitle, systemImage: "safari") {
-                openInBrowser()
+                workspace.whenTheFolderIsThere {
+                    openInBrowser()
+                }
             }
             .labelStyle(.iconOnly)
             // While the drive is not connected the page is not gone from the
@@ -443,6 +450,9 @@ struct PlanningTabView: View {
     /// refusal Revise With ▸ makes at the click; and, once it has opened,
     /// says so on the trail.
     func planAUnit(with assistant: FixWithAssistant.Assistant) {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { planAUnit(with: assistant) }) {
+            return
+        }
         let item: CourseActivity.ReviseItem = CourseActivity.reviseItem(for: assistant)
         if let refusal = workspace.reviseRefusal(item: item, courseCode: course.code, sectionNumber: nil) {
             reviseRefusal = refusal

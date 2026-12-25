@@ -586,7 +586,10 @@ class HelpOnTheSiteTests(unittest.TestCase):
             def fine(command, **_keywords):
                 return self.Finished(0)
             found = build.help_problems(False, False, out, run=fine)
-            self.assertEqual(found, ["/help/deploy-tokens.html is an address the apps open, and the Help build did not write it"])
+            missing = "is an address the apps open, and the Help build did not write it"
+            self.assertEqual(found, [f"/help/deploy-tokens.html {missing}",
+                                     f"/help/windows/publish-and-deploy.html {missing}",
+                                     f"/help/windows/deploy-tokens.html {missing}"])
             # --check writes nothing, so it looks for no file.
             self.assertEqual(build.help_problems(True, False, out, run=fine), [])
 
@@ -597,7 +600,7 @@ class HelpOnTheSiteTests(unittest.TestCase):
             for entry in section["pages"]:
                 ids.add(entry["id"])
         for page_id in build.HELP_PAGES_THE_APPS_OPEN:
-            self.assertIn(page_id, ids)
+            self.assertIn(page_id.removeprefix("windows/"), ids)
 
     def test_the_real_help_checks_out(self):
         self.assertEqual(build.help_problems(True, False, notes=[]), [])

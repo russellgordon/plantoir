@@ -201,6 +201,14 @@ final class StoppedChangeAlertTests: XCTestCase {
         return keys
     }
 
+    /// The same for the alert over a host's sheet; none while it is not up.
+    static func keysOverTheSheet(of host: SheetHost) -> [String: String] {
+        guard let alert = host.sheet?.attachedSheet else {
+            return [:]
+        }
+        return keys(in: alert)
+    }
+
     /// Everything the alert says, but for its buttons.
     static func words(in window: NSWindow) -> [String] {
         var words: [String] = []

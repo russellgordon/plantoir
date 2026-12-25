@@ -248,9 +248,12 @@ final class SectionVerbSheetModel: Identifiable {
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
-    /// The table of pages left part way has been shown, and its three buttons
-    /// wait for an answer (`ChangeLeftPartWayStep`).
+    /// The table of pages left part way has been shown
+    /// (`ChangeLeftPartWayStep`).
     var hasShownPagesLeftPartWay: Bool = false
+
+    /// The three buttons of a change left part way, the table's or the
+    /// alert's, wait for an answer.
     var waitsForAnAnswer: Bool = false
 
     /// The sheet is no longer on its window.
@@ -1142,7 +1145,7 @@ struct SectionVerbSheet: View {
                     settle(left, wish)
                 }
             )
-            // The table of pages left part way, gone without an answer, is
+            // A change left part way, its sheet gone without an answer, is
             // Not Now. #475's question at Deploy, gone without one — the
             // window closed under it, say — is a Cancel: nothing deploys.
             .modifier(ToldWhenItsSheetGoes(model: model))
@@ -1159,6 +1162,8 @@ struct SectionVerbSheet: View {
             model.letGoOfTheStop()
             return
         }
+        // Not Now is done by the alert itself: the sheet going is not another.
+        model.waitsForAnAnswer = false
         cancel()
     }
 

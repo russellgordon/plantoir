@@ -336,6 +336,7 @@ public class QuestionDialogScanTests
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
         ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // after a deploy; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
+        ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)
         ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
 
@@ -512,6 +513,10 @@ public class QuestionDialogScanTests
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFrontPageIsBehind(", "dialog.Title = behind.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(dialog, away);")]
+    [InlineData("Views/FolderAwayDialog.cs", "internal static StackPanel Body(", "Text = away.Paragraphs[index]")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);")]

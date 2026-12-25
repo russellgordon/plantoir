@@ -91,6 +91,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
     override func tearDown() async throws {
         StartOfYearLeftPartWayTests.Door.open()
+        UndoKillPoints.beforeTheRename = nil
         ChangesLeftPartWay.shared.forgetAll()
         for host in hosts {
             if let sheet = host.sheet, let alert = sheet.attachedSheet {
@@ -261,6 +262,47 @@ final class DeployOffersTryAgainTests: XCTestCase {
             lines.append(line.components(separatedBy: " — ").last ?? line)
         }
         return lines
+    }
+
+    /// Unit 2, Day 6 alone, unticked, and the drive goes as it is hidden: only
+    /// part of it is done, and nothing can be put back.
+    private func oneClassAloneLeftPartWay(
+        whenItStarts: (Asking) -> Void = { (_: Asking) in }
+    ) async throws -> (AssistFixture.Made, Asking, SheetHost) {
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
+        whenItStarts(asking)
+        StartOfYearLeftPartWayTests.Door.theDriveGoes()
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [.cancelled], "the deploy was not cancelled")
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+        return (made, asking, shown)
+    }
+
+    private func theDriveIsBack(in made: AssistFixture.Made) throws {
+        StartOfYearLeftPartWayTests.Door.open()
+        UndoKillPoints.beforeTheRename = nil
+        // What the page held is kept beside it, hidden, until a button works.
+        let folder: URL = ClassPages.folderURL(forSection: 1, in: made.course)
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o644], ofItemAtPath: folder.appendingPathComponent(name).path
+            )
+        }
+    }
+
+    private func banner(of made: AssistFixture.Made) -> ChangeLeftPartWay? {
+        return ChangesLeftPartWay.shared.change(
+            folderPath: made.root.path, courseCode: made.course.code, sectionNumber: 1
+        )
+    }
+
+    private func press(_ title: String, in alert: NSWindow) {
+        for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == title {
+            button.performClick(nil)
+        }
     }
 
     // MARK: - Tests: the backup
@@ -538,6 +580,103 @@ final class DeployOffersTryAgainTests: XCTestCase {
         await shown.settle()
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
     }
+
+    // MARK: - Tests: one class alone, left part way (ruling 224.G3)
+
+    /// The alert Hide Pages… has, over the question: the class by its name,
+    /// the likely cause and the three buttons. Finish hides the class, as one
+    /// change on Edit > Undo, and deploys nothing.
+    func testOneClassAloneHasTheThreeButtonsAndFinishHidesIt() async throws {
+        let (made, asking, shown): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay()
+        let alert: NSWindow = try await alert(over: shown, "one class alone")
+        XCTAssertEqual(
+            StoppedChangeAlertTests.keys(in: alert), ["Not Now": "\u{1b}", "Put Everything Back": "", "Finish": "\r"]
+        )
+        let words: [String] = StoppedChangeAlertTests.words(in: alert)
+        XCTAssertTrue(words.contains("Plantoir could not finish hiding “Unit 2, Day 6”."), "\(words)")
+        XCTAssertTrue(words.joined(separator: "|").contains("Likely cause: The drive was disconnected"), "\(words)")
+        XCTAssertNil(banner(of: made), "the banner is up behind the message")
+
+        try theDriveIsBack(in: made)
+        try press("\r", code: 36, in: alert)
+        let isClosed: Bool = await until(shown) { return shown.sheet == nil }
+        XCTAssertTrue(isClosed, "Finish left the sheet up")
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages"])
+        XCTAssertNil(banner(of: made))
+        XCTAssertEqual(asking.answers, [.cancelled], "a deploy that was cancelled went on")
+    }
+
+    /// Put Everything Back: the class is published as before, and there is
+    /// nothing to undo.
+    func testPutEverythingBackLeavesTheOneClassPublished() async throws {
+        let (made, asking, shown): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay()
+        let alert: NSWindow = try await alert(over: shown, "one class alone")
+        try theDriveIsBack(in: made)
+        press("Put Everything Back", in: alert)
+        let isClosed: Bool = await until(shown) { return shown.sheet == nil }
+        XCTAssertTrue(isClosed, "Put Everything Back left the sheet up")
+        XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(try changesOnTheUndoList(), [])
+        XCTAssertNil(banner(of: made))
+        XCTAssertEqual(asking.answers, [.cancelled])
+    }
+
+    /// Escape: the section's banner stands, and the sheet closes. Its closing
+    /// is not Not Now a second time, or a change put right meanwhile would
+    /// have its banner back.
+    func testNotNowLeavesTheOneClassToTheBannerOnce() async throws {
+        let (made, asking, shown): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay()
+        let alert: NSWindow = try await alert(over: shown, "one class alone")
+        var titleOnTheBanner: String? = nil
+        asking.closeTheSheet = {
+            titleOnTheBanner = self.banner(of: made)?.title
+            ChangesLeftPartWay.shared.forgetAll()
+            shown.presentation.isShown = false
+        }
+        try press("\u{1b}", code: 53, in: alert)
+        let isClosed: Bool = await until(shown) { return asking.model.sheetHasGone && shown.sheet == nil }
+        XCTAssertTrue(isClosed, "Not Now left the sheet up")
+        XCTAssertEqual(titleOnTheBanner, "Plantoir could not finish hiding “Unit 2, Day 6”.")
+        XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 0, "Not Now twice")
+    }
+
+    /// A button that cannot work yet says the same again; the window closed
+    /// under it, no button pressed, is Not Now.
+    func testTheOneClassIsSaidAgainAndTheWindowClosingIsNotNow() async throws {
+        let (made, asking, shown): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay()
+        let first: NSWindow = try await alert(over: shown, "one class alone")
+        let firstStop: StoppedChange = try XCTUnwrap(asking.model.stoppedChange)
+        press("Put Everything Back", in: first)
+        let isSaidAgain: Bool = await until(shown) {
+            guard let stop = asking.model.stoppedChange else {
+                return false
+            }
+            return stop != firstStop
+        }
+        XCTAssertTrue(isSaidAgain, "Put Everything Back could not work, and nothing says so")
+        XCTAssertEqual(asking.model.stoppedChange?.leftPartWay?.title, "Plantoir could not finish hiding “Unit 2, Day 6”.")
+        _ = try await alert(over: shown, "one class alone, again")
+        XCTAssertNil(banner(of: made))
+        shown.window.close()
+        let isOnTheBanner: Bool = await until(shown) { return self.banner(of: made) != nil }
+        XCTAssertTrue(isOnTheBanner, "the window closed, and nothing says it any more")
+        XCTAssertEqual(asking.answers, [.cancelled])
+    }
+
+    /// The window closed while the class was being hidden: nobody is there to
+    /// answer, so the section's banner says it.
+    func testTheWindowClosedWhileTheOneClassWasBeingHiddenIsNotNow() async throws {
+        let (made, asking, _): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay(
+            whenItStarts: { (asking: Asking) in
+                asking.model.sheetHasGone = true
+            }
+        )
+        XCTAssertNotNil(banner(of: made), "nothing says it")
+        XCTAssertNil(asking.model.stoppedChange, "an alert with no window")
+    }
+
+    // MARK: - Tests: put back by another window
 
     /// Finish at the table finds the pages put back by another window. The
     /// deploy is over; Try Again hides the same classes, says unticked when it

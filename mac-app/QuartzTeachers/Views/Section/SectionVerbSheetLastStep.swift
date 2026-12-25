@@ -80,6 +80,11 @@ extension SectionVerbSheetModel {
     /// Try Again compares the next one with (`hasShown`).
     func show(finished outcome: AssistToolOutcome) {
         letGoOfTheStop()
+        if let away = outcome.folderAway {
+            stoppedChange = StoppedChange.theFolderIsAway(away)
+            stage = stageLastRead
+            return
+        }
         if kind == .rollOver, let stop = outcome.rollOverStoppedAt {
             rollOverStoppedAt = stop
             stoppedChange = StoppedChange(rollOver: stop, course: courseName, section: sectionNumber, noun: noun)
@@ -99,12 +104,7 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
-            if left.isSaidInATable {
-                showInTheTable(left)
-                return
-            }
-            stoppedChange = StoppedChange(left)
-            stage = stageLastRead
+            showThatItIsLeftPartWay(left)
             return
         }
         body = outcome.summary
@@ -152,8 +152,8 @@ extension SectionVerbSheetModel {
         // First: a button that worked with another program's version kept
         // still has its page rows, and nothing of it is left part way.
         let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil
-        if !hasWorked && stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
-            showInTheTable(stillLeft)
+        if !hasWorked && !stillLeft.wasPutBackElsewhere {
+            showThatItIsLeftPartWay(stillLeft)
             return false
         }
         stoppedChange = StoppedChange(stillLeft)
