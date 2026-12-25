@@ -1443,6 +1443,45 @@ final class FrontPageStillShowsTests: XCTestCase {
         }
     }
 
+    /// The window closed with the message up counts as Done; with the message
+    /// that holds a deploy up it is the deploy's Cancel, and nothing is kept.
+    func testTheSheetGoneWithItsMessageUpRemembersTheFrontPage() async throws {
+        for holdsTheDeploy in [false, true] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+            try lock(frontPage(of: made.course))
+            let outcome: AssistToolOutcome = await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Unit 3, Day 3"]], on: made.runner
+            )
+            let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+            )
+            model.show(finished: outcome)
+            XCTAssertNotNil(model.stoppedChange?.frontPage)
+            model.stoppedChange?.holdsTheDeploy = holdsTheDeploy
+            XCTAssertNil(remembered(in: made.course))
+            model.theSheetWentAway()
+            XCTAssertEqual(
+                remembered(in: made.course), holdsTheDeploy ? nil : "Unit 3, Day 1", "holds the deploy: \(holdsTheDeploy)"
+            )
+        }
+    }
+
+    /// The same for Get Ready's sheet, which is told when it goes.
+    func testGetReadysSheetGoneWithItsMessageUpRemembersTheFrontPage() async throws {
+        let made: AssistFixture.Made = try aYearToGetReady(surface: .menu)
+        try lock(frontPage(of: made.course))
+        let model: StartOfYearSheetModel = await getReady(made)
+        XCTAssertNotNil(model.stoppedChange?.frontPage)
+        XCTAssertNil(remembered(in: made.course))
+        model.theSheetWentAway()
+        XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 3")
+        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift"
+        ))
+        XCTAssertTrue(view.contains("ToldWhenItsSheetGoes("), "nothing tells the sheet that it has gone")
+        XCTAssertTrue(view.contains("theSheetWentAway: model.theSheetWentAway"))
+    }
+
     /// A later change that the front page follows forgets it.
     func testAFrontPageThatFollowsALaterChangeIsForgotten() async throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)

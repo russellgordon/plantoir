@@ -309,6 +309,14 @@ final class StartOfYearSheetModel {
         }
         stoppedChange = nil
     }
+
+    /// The sheet has gone with its message up: a front page left behind is
+    /// remembered as at Done.
+    func theSheetWentAway() {
+        if stoppedChange?.frontPage != nil {
+            letGoOfTheStop()
+        }
+    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
@@ -449,6 +457,10 @@ struct StartOfYearSheet: View {
         .onAppear {
             model.load()
         }
+        // The window it hangs from is known once the message is up.
+        .modifier(ToldWhenItsSheetGoes(
+            stage: model.stoppedChange != nil, theSheetWentAway: model.theSheetWentAway
+        ))
         .stoppedChangeAlert(model.stoppedChange, leave: {
             if model.stoppedChange?.closesItsSheet == false {
                 model.letGoOfTheStop()

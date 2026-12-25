@@ -21,6 +21,13 @@ What it does and where is in `documentation/09-mac-app.md` ("A front page a chan
 
 - Undo, then Redo, of the change while the front page is still locked: it is not remembered again.
 - Plantoir quit while the message is up: neither Done nor closed, so nothing is remembered from the menu.
+- No published class, or no front page file: the Mac forgets, Windows keeps (review ML2, not built).
+- The window closes while the change is still being made, and the front page is then refused: no message came up, so nothing is remembered.
+
+## After the review (ML1, ML3): written, not built
+
+- The sheet gone with its message up remembers the front page, from the menus and Get Ready. Not the message that holds a deploy: that is its Cancel. To run: `FrontPageStillShowsTests`, `ChangeLeftPartWayTests`, `DeployOffersTryAgainTests`, `StartOfYearTests`, `StartOfYearLeftPartWayTests`, `StoppedChangeAlertTests`, `SectionVerbsTests`, `SheetConventionScanTests`, `SheetTitleScanTests`.
+- Row 23 takes the call out of `deployAndWait`; rows 24 to 26 are for the sheet.
 
 ## Tests
 
