@@ -22007,6 +22007,22 @@ Deleting `.lock` is safe only because no later change uses that folder:
 `UndoJournal.isMadeOnce` never makes it again, and a lock granted on a file
 already removed is refused (`theListIsGone`).
 
+**Changing the form of a course's Curriculum connections (#1070, piece A,
+rulings 93, 107 and 231)** is that change. `CurriculumConnectionPage` is the
+rewrite of one page, `in_a_box` and `in_full` of
+`scripts/test_folded_curriculum_connection.py` step for step, on UTF-16 lines:
+`"\r\n"` is one `Character` in Swift, and `String(data:encoding:)` drops a
+byte-order mark. `CurriculumConnectionChange.make` reads every page, then plans
+the pages and the setting into one step. A class page is passed over before it
+is read; a page that is not UTF-8 is left; one that cannot be read stops the
+change. A page that may be let go in a moment has the few seconds of
+`JournaledStep.Patience`, and each try is a whole new change, so one that
+stopped part way is put back before the next. `CurriculumConnectionChoice` is
+what the two buttons bind to: it waits for settings still being written BEFORE
+the change takes its claim, since a write of the settings waits for the claim.
+Two stops have no words yet (`connectionForms.owed`: aPageThatCannotBeRead,
+aChangeLeftPartWay) and are thrown.
+
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:
 the topmost window in `NSApp.orderedWindows` that has a folder open

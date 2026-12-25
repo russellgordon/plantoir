@@ -89,7 +89,18 @@ enum ChangeOutsideUndo {
     /// either, as it does not refuse Rename Unit Word: the door finds a page
     /// it wrote meanwhile changed, and puts everything back.
     static func somethingElseIsUnderWay(courseCode: String, workingFolder: URL) async -> Bool {
-        let folderPath: String = workingFolder.path
+        if isBusyInThisCopy(courseCode: courseCode, folderPath: workingFolder.path) {
+            return true
+        }
+        // 5 and 6. What is read from disk.
+        return await isHeldOnDisk(courseCode: courseCode, workingFolder: workingFolder)
+    }
+
+    /// The part of the question that reads no file, so a control that offers
+    /// such a change can ask it as it draws, and is greyed for what the
+    /// change would be refused for. Another change outside Undo is not asked
+    /// about here: that is the claim's answer.
+    static func isBusyInThisCopy(courseCode: String, folderPath: String) -> Bool {
         // 1. A folder or the course being renamed, a whole restore, the word
         // for a unit.
         if CourseActivity.longChangeHoldReason(folderPath: folderPath, courseCode: courseCode) != nil {
@@ -111,8 +122,7 @@ enum ChangeOutsideUndo {
                 return true
             }
         }
-        // 5 and 6. What is read from disk.
-        return await isHeldOnDisk(courseCode: courseCode, workingFolder: workingFolder)
+        return false
     }
 
     /// Another program's lease of the course, then a step of the course in
