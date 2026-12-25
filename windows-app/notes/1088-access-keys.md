@@ -39,6 +39,12 @@ Also read: the letters show when Alt is pressed and LET GO, not while it is held
 - **L1:** a click made with Alt held is remembered, and the letters that Alt's release then brings are taken away again.
 - **L2:** Help is among the menus that re-read the keyboard as they close.
 
+## The window reds of VM C, 2026-12-24 21:20, are not this branch's
+
+That run was of ca87d3e26, which is `issue/1139-real-presses`. Neither commit of this branch is in it, and no access key is in its app. So it says nothing about the letters, for or against: this branch has still never been built. Nothing was changed here because of it. The tree (11d788380) is merged; the 19 rows still match once each.
+
+The clerk's list is `vm-tools/guest/1088-win-proof.json`. `RealPressUiTests` is not in it: that class is only on #1139's branch.
+
 ## For the clerk
 
 Unit: `MenuAccessKeysTests HelpMenuWordsTests SubjectMenuLayoutContractTests SubjectMenuLayoutTests SubjectMenusContractTests AcceleratorDialogGateTests EditMenuTakenBoxTests EditMenuWindowTests ReviseWithPresenceTests ReferenceGroupRowTests HarnessSourceRuleTests`.
