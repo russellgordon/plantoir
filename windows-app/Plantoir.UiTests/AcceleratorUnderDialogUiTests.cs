@@ -64,8 +64,6 @@ public class AcceleratorUnderDialogUiTests
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         var desktop = app.Window.Automation.GetDesktop();
-        int pid = app.Window.Properties.ProcessId.Value;
-        int windowsBefore = desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length;
 
         app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));       // F2 renames the SELECTED course
 
@@ -78,7 +76,7 @@ public class AcceleratorUnderDialogUiTests
             Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains($"{key} passed"),
                                          TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
                         $"{key}, pressed with no dialog up, never reached its handler — so its absence under a dialog would prove nothing. Recorded: {string.Join(", ", Arrivals(app))}");
-            CloseWhatTheKeyOpened(app, key, pid, windowsBefore);
+            CloseWhatTheKeyOpened(app, key);
         }
 
         // ---- The measurement, under a confirmation.
@@ -113,7 +111,10 @@ public class AcceleratorUnderDialogUiTests
         // ---- The behaviour, whatever the measurement.
         Assert.DoesNotContain(under, line => line.EndsWith(" passed", StringComparison.Ordinal));   // nothing ACTED under the dialog
         Assert.Null(desktop.FindFirstDescendant(cf => cf.ByName("Rename ICS3U")));   // the rename dialog's title
-        Assert.Equal(windowsBefore, desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length);   // no new window, no picker
+        // No second window and no picker, asked by what they ARE: the pointer rests on the
+        // course's row, and a tooltip is a top-level element of the process too (#770).
+        Assert.Single(OwnWindows(app));
+        Assert.True(EndToEnd.FolderPickerIsGone(app), "the folder picker opened under the confirmation");
         Assert.NotNull(desktop.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName("OK"))));
         ok!.AsButton().Invoke();
     }
@@ -125,6 +126,23 @@ public class AcceleratorUnderDialogUiTests
         return $"[{Read(() => element.Properties.ClassName.ValueOrDefault ?? "")} \"{Read(() => element.Properties.Name.ValueOrDefault ?? "")}\" " +
                $"0x{Read(() => element.Properties.NativeWindowHandle.ValueOrDefault.ToInt64().ToString("X"))} " +
                $"{Read(() => element.Properties.ControlType.ValueOrDefault.ToString())}]";
+    }
+
+    /// <summary>
+    /// Plantoir's own windows, by handle: the top-level elements of the main window's class, so
+    /// that a tooltip or a menu's popup is never taken for one. Asked again when the tree does
+    /// not answer; no answer is never "none".
+    /// </summary>
+    private static List<IntPtr> OwnWindows(DrivenApp app)
+    {
+        var found = Retry.WhileNull(() => DrivenApp.Once("Plantoir's windows", () =>
+        {
+            if (app.HasExited) return new List<IntPtr>();   // it has none, and the caller says that it ended
+            string mainClass = app.Window.Properties.ClassName.Value;
+            return app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId).And(cf.ByClassName(mainClass)))
+                .Select(top => top.Properties.NativeWindowHandle.Value).ToList();
+        }), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+        return found ?? throw new Xunit.Sdk.XunitException("UI Automation never said which windows Plantoir has");
     }
 
     /// <summary>The window Ctrl+N opened, once its sidebar is there, or null.</summary>
@@ -145,7 +163,7 @@ public class AcceleratorUnderDialogUiTests
     }
 
     /// <summary>Shut whatever the key opened in the control, and wait until it has gone.</summary>
-    private static void CloseWhatTheKeyOpened(DrivenApp app, string key, int pid, int windowsBefore)
+    private static void CloseWhatTheKeyOpened(DrivenApp app, string key)
     {
         var desktop = app.Desktop;
         switch (key)
@@ -164,18 +182,21 @@ public class AcceleratorUnderDialogUiTests
                 var second = Retry.WhileNull(() => SecondWindowShowingItsCourses(app),
                                              TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
                              ?? throw new Xunit.Sdk.XunitException("Ctrl+N arrived but no second window came to show its courses. Now: " +
-                                 string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
+                                 string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(Describe)));
                 string chosen = Describe(second);
+                IntPtr closed = second.Properties.NativeWindowHandle.Value;
                 second.AsWindow().Close();
-                // A look UI Automation did not answer in time, as a window goes, is asked again.
-                if (!Retry.WhileFalse(() => DrivenApp.Once("Plantoir's windows", () => desktop.FindAllChildren(cf => cf.ByProcessId(pid)))?.Length == windowsBefore,
-                                      TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result)
+                // Waited for by its own handle, never by a count, which a tooltip changes (#770).
+                bool gone = Retry.WhileFalse(() => app.HasExited || !OwnWindows(app).Contains(closed),
+                                             TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result;
+                // First: a Plantoir that has ended has no windows either, and that is not a close.
+                Assert.False(app.HasExited, $"Plantoir ended as its second window was closed: {chosen}");
+                if (!gone)
                     // What was there. On 2026-10-23 this showed the right window
                     // chosen and still open, so it was not a tooltip or a popup (#638).
                     throw new Xunit.Sdk.XunitException(
-                        $"the second window would not close. Before Ctrl+N the process had {windowsBefore} top-level " +
-                        $"element(s); closed: {chosen}; the main window is 0x{app.Window.Properties.NativeWindowHandle.ValueOrDefault.ToInt64():X}. " +
-                        "Now: " + string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
+                        $"the second window would not close: {chosen}; the main window is 0x{app.Window.Properties.NativeWindowHandle.ValueOrDefault.ToInt64():X}. " +
+                        "Now: " + string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(Describe)));
                 break;
             case "Ctrl+O":
                 var picker = EndToEnd.OpenFolderPicker(app);
