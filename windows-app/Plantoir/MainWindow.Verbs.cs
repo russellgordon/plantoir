@@ -112,7 +112,8 @@ public sealed partial class MainWindow
     /// preview stopped or started either side, since the deploy builds the
     /// site straight after. Null when the window has no folder.
     /// </summary>
-    internal async Task<AssistToolAnswer?> HideClassesForTheDeploy(string code, int section, IReadOnlyList<string> places)
+    /// <param name="tryingAgain">Try Again, as <see cref="ClassesDatedLater.HideUntilAnswered"/> says it: with the copy the stopped attempt saved, or a new one in its place (#1068).</param>
+    internal async Task<AssistToolAnswer?> HideClassesForTheDeploy(string code, int section, IReadOnlyList<string> places, string? tryingAgain)
     {
         if (Verbs() is not { } verbs) return null;
         // Its "ran from a menu" line names Hide Pages…, whose call it is, and
@@ -123,7 +124,7 @@ public sealed partial class MainWindow
                                          SectionVerbDialog.MenuPath(Item.HidePages, noun), code, section,
                                          SubjectMenuLayout.MenuContaining(Item.HidePages),
                                          ClassesDatedLater.UntickedAtDeployCounts(places.Count, noun),
-                                         previewFollows: false);
+                                         previewFollows: false, tryingAgain: tryingAgain, untickedAtDeploy: true);
         ApplyMenuEnablement();
         return answer;
     }
@@ -133,6 +134,34 @@ public sealed partial class MainWindow
     {
         if (Verbs() is { } verbs) await SectionVerbDialog.ShowTheHideLeftPartWay(this, verbs, course, section, title, places, left);
         else ChangesLeftPartWay.Current.NotNow(left);
+    }
+
+    /// <summary>
+    /// Try Again on the front page that could not follow the classes unticked
+    /// at Deploy (#1175), which the section's page says once that deploy has
+    /// ended: the front page alone is changed. What is still so, null once it
+    /// is right.
+    /// </summary>
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.HidePages);
+
+    /// <summary>The same for Get Ready's sheet, which says it itself (ruling 223.4).</summary>
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterGetReady(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.GetReadyForTheStartOfTheYear);
+
+    /// <summary>How the front page followed Get Ready: this window's commands remember one left behind, and forget it once it is right (null).</summary>
+    internal async Task RememberTheFrontPageAfterGetReady(string folder, string courseCode, int section, FrontPageStillShows? behind)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
+        if (behind is null) await verbs.TheFrontPageWasPutRight(courseCode, section);
+        else await verbs.TheFrontPageWasRefused(behind);
+    }
+
+    private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item)
+    {
+        // Another working folder may have a course of the same code.
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
+        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)));
     }
 
     /// <summary>
@@ -177,10 +206,10 @@ public sealed partial class MainWindow
             switch (item)
             {
                 case Item.PublishPages:
-                    await SectionVerbDialog.ChoosePages(root, verbs, course, number, publishing: true);
+                    await SectionVerbDialog.ChoosePages(root, verbs, course, number, publishing: true, AskForTheFolderAsync);
                     break;
                 case Item.HidePages:
-                    await SectionVerbDialog.ChoosePages(root, verbs, course, number, publishing: false);
+                    await SectionVerbDialog.ChoosePages(root, verbs, course, number, publishing: false, AskForTheFolderAsync);
                     break;
                 case Item.PublishClassForADate:
                     await SectionVerbDialog.ChooseADay(root, verbs, course, number);
@@ -189,6 +218,11 @@ public sealed partial class MainWindow
                     var rebuilt = await verbs.Perform(SectionVerbs.RebuildPreview(code, number),
                                                       SectionVerbDialog.MenuPath(item, course.Configuration.ClassNoun), code, number,
                                                       SubjectMenuLayout.MenuContaining(item));
+                    if (rebuilt.FolderAway is not null)
+                    {
+                        if (await TheFolderIsThereAsync()) await RunSectionVerb(item);
+                        break;
+                    }
                     // Rebuilding is watched happening; only a refusal is said,
                     // and one the window has already shown is not said twice (M3).
                     if (rebuilt.Summary != AssistWording.PreviewIsRebuilding(code, number.ToString()) && !rebuilt.ShownInTheWindow)
@@ -215,7 +249,7 @@ public sealed partial class MainWindow
                     break;
                 case Item.MakeRoomForClasses:
                     if (!await ClassDatesFirst(folder, course, number, item, root)) return;
-                    await SectionVerbDialog.ChooseWhereToMakeRoom(root, verbs, course, number);
+                    await SectionVerbDialog.ChooseWhereToMakeRoom(root, verbs, course, number, AskForTheFolderAsync);
                     break;
                 case Item.ClassDates:
                     SectionVerbs.NoteOpened(SectionVerbDialog.MenuPath(item, course.Configuration.ClassNoun), code, number);
@@ -245,6 +279,12 @@ public sealed partial class MainWindow
     private async Task<bool> ClassDatesFirst(string folder, Course course, int section, Item item, XamlRoot root)
     {
         if (TimetableMemory.Read(folder, course.Code, section, recording: false) is not null) return true;
+        // No dates on file, in a folder that has just gone, is not a section with none (#1068, ruling 225.5).
+        switch (await AskForTheFolderAsync())
+        {
+            case WhereTheFolderIs.Away: return false;
+            case WhereTheFolderIs.BackAgain: return await ClassDatesFirst(folder, course, section, item, root);
+        }
         bool meeting = course.Configuration.ClassNoun == ClassNoun.Meeting;
         string reason = item switch
         {

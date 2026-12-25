@@ -1425,7 +1425,7 @@ public static class CourseRestorer
     /// publish), and a page whose rewrite fails is counted, not passed over.
     /// Identity is the path, so a page renamed since counts as made since.
     /// </summary>
-    private static (int NotPutBack, int NotSaved, int MadeSinceHidden) RestorePerSectionKeysFromTheMenu(int sectionNumber, string courseDir, string payload)
+    internal static (int NotPutBack, int NotSaved, int MadeSinceHidden) RestorePerSectionKeysFromTheMenu(int sectionNumber, string courseDir, string payload)
     {
         int notPutBack = 0, notSaved = 0, madeSinceHidden = 0;
         foreach (string page in SharedMarkdownPages(courseDir))
@@ -1435,10 +1435,11 @@ public static class CourseRestorer
             if (!File.Exists(backedUpPage))
             {
                 if (!OneSectionRestore.IsPublishable(relative)) continue;
-                string madeSince;
-                try { madeSince = File.ReadAllText(page); }
+                string? madeSince;
+                try { madeSince = PageToRewrite.TextAt(page); }
                 catch (IOException) { continue; }
                 catch (UnauthorizedAccessException) { continue; }
+                if (madeSince is null) continue;
                 var hiding = HidingAPageMadeSinceTheBackup(sectionNumber, madeSince);
                 if (hiding.NoRoomForAKey) { notPutBack++; continue; }
                 if (hiding.Text is not { } hidden) continue;
@@ -1447,14 +1448,16 @@ public static class CourseRestorer
                 catch (UnauthorizedAccessException) { notSaved++; }
                 continue;
             }
-            string liveText, backupText;
+            string? liveText;
+            string backupText;
             try
             {
                 backupText = File.ReadAllText(backedUpPage);
-                liveText = File.ReadAllText(page);
+                liveText = PageToRewrite.TextAt(page);
             }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
+            if (liveText is null) continue; // not UTF-8 (#1187)
             var (rewritten, couldNotBePutBack) = SettingPerSectionKeys(sectionNumber, liveText, backupText);
             if (couldNotBePutBack) notPutBack++;
             if (rewritten == liveText) continue;
@@ -1497,7 +1500,7 @@ public static class CourseRestorer
             try { liveBytes = File.ReadAllBytes(page); }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
-            string liveText = ReadAsText(liveBytes);
+            if (PageToRewrite.TextOf(liveBytes) is not { } liveText) continue; // not UTF-8: left as it is (#1187)
             if (!File.Exists(backedUpPage))
             {
                 if (!OneSectionRestore.IsPublishable(relative)) continue;
@@ -1543,7 +1546,7 @@ public static class CourseRestorer
             }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
-            string liveText = ReadAsText(liveBytes);
+            if (PageToRewrite.TextOf(liveBytes) is not { } liveText) continue; // not UTF-8: left as it is (#1187)
             var (rewritten, couldNotBePutBack) = SettingPerSectionKeys(sectionNumber, liveText, backupText);
             if (couldNotBePutBack) notPutBack++;
             if (rewritten == liveText) continue;
@@ -1573,13 +1576,6 @@ public static class CourseRestorer
             afterEachPage?.Invoke();
         }
         return (notSaved, madeSinceHidden);
-    }
-
-    /// <summary>A page's bytes as <see cref="File.ReadAllText(string)"/> reads them (a BOM taken as the encoding).</summary>
-    private static string ReadAsText(byte[] bytes)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
     }
 
     /// <summary>
@@ -2184,22 +2180,24 @@ public static class CourseRestorer
     /// Every shared page of the course gets this section's per-section keys
     /// back as the backup had them, and nothing else about it changes.
     /// </summary>
-    private static int RestorePerSectionKeys(int sectionNumber, string courseDir, string payload)
+    internal static int RestorePerSectionKeys(int sectionNumber, string courseDir, string payload)
     {
         int notPutBack = 0;
         foreach (string page in SharedMarkdownPages(courseDir))
         {
             string relative = Path.GetRelativePath(courseDir, page);
             string backedUpPage = Path.Combine(payload, relative);
-            string liveText, backupText;
+            string? liveText;
+            string backupText;
             try
             {
                 if (!File.Exists(backedUpPage)) continue;
                 backupText = File.ReadAllText(backedUpPage);
-                liveText = File.ReadAllText(page);
+                liveText = PageToRewrite.TextAt(page);
             }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
+            if (liveText is null) continue; // not UTF-8 (#1187)
             var (rewritten, couldNotBePutBack) = SettingPerSectionKeys(sectionNumber, liveText, backupText);
             if (couldNotBePutBack) notPutBack++;
             if (rewritten != liveText)

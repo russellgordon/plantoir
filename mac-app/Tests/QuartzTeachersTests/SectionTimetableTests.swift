@@ -212,6 +212,11 @@ final class SectionTimetableTests: XCTestCase {
             dates: ["2027-01-05"], source: "block D, semester 2", forSection: 1, in: course
         )
         XCTAssertTrue(third.description.contains("This replaces the 2 dates"))
+
+        // And that is the end of it: no sentence on where Plantoir keeps the
+        // dates (ruling 225.4), whether or not they replace others.
+        XCTAssertTrue(third.description.hasSuffix(" — from block H."), third.description)
+        XCTAssertTrue(first.description.hasSuffix("\n\n" + AssistWording.classDatesCameFrom("block H")), first.description)
     }
 
     // MARK: - From an assistant, with no backup

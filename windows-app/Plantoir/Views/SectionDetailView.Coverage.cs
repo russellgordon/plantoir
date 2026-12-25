@@ -112,7 +112,8 @@ public sealed partial class SectionDetailView
     /// <param name="afterThisRunsMarker">This page's own preview has just printed its problems line: its map step has run.</param>
     private async void ReadTheCoverage(bool afterThisRunsMarker = false)
     {
-        if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
+        // A folder that is not there says nothing about its map: the tab stays as it was (#1068).
+        if (_isTornDown || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         try
         {
             _coverageView?.LookForObsidian();
@@ -210,7 +211,7 @@ public sealed partial class SectionDetailView
             why = CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code, _sectionNumber) ? CourseActivity.AvailableOnceDeployCompleted
                 : other.Kind == WorkLease.Building ? SectionButtons.BuildingElsewhere(_course.Code)
                 : WhyAPreviewIsDeclined(folder, other);
-        return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone, why);
+        return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone || TheFolderIsAway, why);
     }
 
     // ---- Make the Map (Again) (refresh, sequenceRule) ----------------------------------
@@ -241,6 +242,8 @@ public sealed partial class SectionDetailView
     private async void MakeTheMapAgain()
     {
         if (_isTornDown || !IsLoaded || _window.Workspace.WorkspacePath is not { } folder) return;
+        // Before the preview is stopped, which could not be started again (#1068, ruling 225.5).
+        if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;
         bool APreviewIsUp() => _lease is not null || _previewRunner.IsRunning;
         bool restarts = APreviewIsUp();
         try
@@ -341,10 +344,17 @@ public sealed partial class SectionDetailView
     /// Opens the expectation's page through the window's one Obsidian route, or
     /// says above the map why not. The record is read again first, so a map on
     /// screen that is older than its record is replaced, and nothing opens.
+    /// While the folder's drive is not connected (#1068) it does nothing, as the
+    /// greyed Open in Obsidian does: the page is not gone from the course.
     /// </summary>
     private void OpenTheCode(CoverageLink link)
     {
-        if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
+        if (!_isTornDown && !TheFolderIsAway) _window.WhenTheFolderIsThere(() => OpenTheCodeNow(link));
+    }
+
+    private void OpenTheCodeNow(CoverageLink link)
+    {
+        if (_isTornDown || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         if (!FolderActions.ObsidianIsInstalled)
         {
             NoteTheClick(CoverageTabTrail.DidNotOpenText(link.Code, "whyNoObsidian"));

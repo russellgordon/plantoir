@@ -209,8 +209,20 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>The course of the section the next calls are for (#1027), sent in each call's <c>_meta</c> while set.</summary>
     public string? CourseOfTheNextCalls { get; set; }
 
-    /// <summary>Whether the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
-    public bool TheNextCallsTryAgain { get; set; }
+    /// <summary>How the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
+    public string? TheNextCallsTryAgain { get; set; }
+
+    /// <summary>Whether the next calls hide the classes unticked at Deploy (#1068), sent in each call's <c>_meta</c> while set.</summary>
+    public bool TheNextCallsHideWhatWasUnticked { get; set; }
+
+    /// <summary>The front pages the window has put right, or was refused by itself, since the last call (#1175), in that order, sent in the next call's <c>_meta</c>.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentQueue<JsonNode> _frontPagesPutRight = new();
+
+    public void TheFrontPageWasPutRight(string courseCode, int section) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPagePutRight(courseCode, section));
+
+    public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
 
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,
@@ -224,7 +236,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // The server saves its copies itself but removes none (#1145), so the
         // app does that for it once the call has ended, however it ended.
         var copies = await Task.Run(() => Plantoir.Core.Models.BackupSpaceKeeper.CopiesSavedByAServer.Before(_coursesDirectory));
-        JsonNode? result;
+        JsonNode? result = null;
         try
         {
             result = await Call("tools/call",
@@ -236,7 +248,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         }
         finally
         {
-            _ = Task.Run(copies.StartTheirPasses);
+            // The copy its new one took the place of (#1068) goes the same way.
+            string? replaced = result?["_meta"]?[Plantoir.Core.Assist.AssistToolAnswer.ReplacedCopyKey]?.GetValue<string>();
+            _ = Task.Run(() => copies.StartTheirPasses(replaced));
         }
 
         if (result?["content"] is not JsonArray content)
@@ -272,14 +286,24 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
             meta[Plantoir.Core.Assist.ChangesLeftPartWay.MetaKey] = stillLeft;
             parameters["_meta"] = meta;
         }
+        if (method == "tools/call" && !_frontPagesPutRight.IsEmpty)
+        {
+            var putRight = new JsonArray();
+            while (_frontPagesPutRight.TryDequeue(out JsonNode? page)) putRight.Add(page);
+            var meta = parameters["_meta"] as JsonObject ?? new JsonObject();
+            meta[Plantoir.Core.Assist.AssistWorkspace.FrontPagesPutRightMetaKey] = putRight;
+            parameters["_meta"] = meta;
+        }
         if (method == "tools/call" && MenuOfTheNextCalls is { } menu)
         {
             var meta = parameters["_meta"] as JsonObject ?? new JsonObject();
             meta[Plantoir.Core.Assist.AssistWorkspace.MenuMetaKey] = menu;
             if (CourseOfTheNextCalls is { } course)
                 meta[Plantoir.Core.Assist.AssistWorkspace.CourseMetaKey] = course;
-            if (TheNextCallsTryAgain)
-                meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = "yes";
+            if (TheNextCallsTryAgain is { } again)
+                meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = again;
+            if (TheNextCallsHideWhatWasUnticked)
+                meta[Plantoir.Core.Assist.AssistWorkspace.UntickedAtDeployMetaKey] = "yes";
             parameters["_meta"] = meta;
         }
 

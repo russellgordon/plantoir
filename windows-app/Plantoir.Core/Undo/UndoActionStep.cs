@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
@@ -43,6 +44,9 @@ internal class UndoStepRefusedException(UndoRefusal refusal, string message) : I
 
     /// <summary>The list could not take the step because the disk is full: it keeps what the pages held, and every file of a folder a step takes in (#595, #1068; the mac's <c>theListHadNoRoom</c>).</summary>
     internal bool TheListHadNoRoom { get; init; }
+
+    /// <summary>The disk was full, at the Undo list or at a file of the step. Told by the system's error, never by its words (ruling 222.1).</summary>
+    internal bool IsForAFullDisk => TheListHadNoRoom || Refusal.DiskIsFull;
 }
 
 /// <summary>
@@ -898,13 +902,26 @@ internal sealed class UndoActionStep
         return before is not null;
     }
 
-    /// <summary>The file's text as the step will leave it: what is planned, else the disk's.</summary>
-    internal string ReadText(string fullPath)
+    /// <summary>
+    /// A page's text as the step will leave it, to be written back changed:
+    /// what is planned, else the disk's. A plan leaves out a page that is not
+    /// UTF-8, so one met here became so after the plan was made: refused as one
+    /// that could not be read, never written back without the letters that
+    /// cannot be (#1187, the mac's <c>readTextOrThrow</c>).
+    /// </summary>
+    internal string ReadText(string fullPath) =>
+        PageToRewrite.TextOf(BytesAsLeft(fullPath)) ?? throw CouldNotReadNow(fullPath);
+
+    /// <summary>A page's text as the step will leave it, for a plan; null when it is not UTF-8, so the plan leaves the page out (#1187).</summary>
+    internal string? ReadTextIfUtf8(string fullPath) => PageToRewrite.TextOf(BytesAsLeft(fullPath));
+
+    /// <summary>The file's bytes as the step will leave it; one the step removes, or that is not there, throws.</summary>
+    private byte[] BytesAsLeft(string fullPath)
     {
         string key = Path.GetFullPath(fullPath);
         if (_after.TryGetValue(key, out byte[]? planned))
-            return planned is null ? throw new FileNotFoundException("A file this change removes.", fullPath) : TextOf(planned)!;
-        return File.ReadAllText(PlaceOnDiskNow(key));
+            return planned ?? throw new FileNotFoundException("A file this change removes.", fullPath);
+        return File.ReadAllBytes(PlaceOnDiskNow(key));
     }
 
     /// <summary>The section's front page is kept true by its rule after the step (<c>recompute</c>, <c>sectionFrontPage</c>).</summary>
@@ -1314,7 +1331,7 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>
-    /// Said for want of permission, here and by <c>AssistWorkspace.ReasonItStopped</c>:
+    /// Said for want of permission, of a file that is not a page of the teacher's, here and by <c>AssistWorkspace.ReasonItStopped</c>:
     /// <c>shared-rules.json</c> → <c>undo.savesOfSeveralPages.aFileWithNoPermission</c> (ruling 221.12).
     /// </summary>
     internal const string NoPermissionToChangeAFile = "Plantoir doesn’t have permission to change one of this course’s files.";

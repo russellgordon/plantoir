@@ -181,7 +181,7 @@ public sealed partial class AssistWorkspace
     {
         var course = Course(offer.Course);
         int section = Section(course, offer.Section);
-        var pages = PlaceIndex(course);
+        var pages = PagesTheRowsMayPublish(course, offer.Rows);
 
         var kept = offer.Rows.Where(r => pages.TryGetValue(LinksChecklist.Key(r.Place), out var path) && !IsVisible(path, section))
                               .ToList();
@@ -417,7 +417,7 @@ public sealed partial class AssistWorkspace
 
     private LinksChecklistPublished PlanThePages(LinksChecklistSheet sheet, Course course, int section, UndoActionStep step)
     {
-        var pages = PlaceIndex(course);
+        var pages = PagesTheRowsMayPublish(course, sheet.Rows);
         var going = sheet.Going;
         var coming = sheet.ComingWith;
         var changedSince = new List<string>();
@@ -475,7 +475,7 @@ public sealed partial class AssistWorkspace
             foreach (var cls in stillHiddenClasses)
             {
                 string start = Path.GetFullPath(pages[LinksChecklist.Key(cls.Place)]);
-                if (PageFrontmatter.CreatedOn(step.ReadText(start), section, true) is not { } classDay) continue;
+                if (step.ReadTextIfUtf8(start) is not { } classText || PageFrontmatter.CreatedOn(classText, section, true) is not { } classDay) continue;
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { start };
                 var queue = new Queue<string>(new[] { start });
                 while (queue.Count > 0)
@@ -498,7 +498,7 @@ public sealed partial class AssistWorkspace
             if (!Hidden(key)) continue;   // made visible or gone since: dropped, not written again
             string full = Path.GetFullPath(pages[key]);
             if (brought.Contains(full)) continue;   // a ticked class brings it: the CLASS's date wins
-            var planned = Plan(course, section, full, draft: false, viaLink: false);
+            if (Plan(course, section, full, draft: false, viaLink: false) is not { } planned) continue;
             string text = step.ReadText(full);
             var (updated, edit) = PageFrontmatter.SetDraft(text, planned.FrontmatterKey, false, section);
             // Declined: not even the date is written — a hidden page with a new date is no publish.
@@ -555,10 +555,18 @@ public sealed partial class AssistWorkspace
     /// The rollover's release of the published-pages record (#392) when the
     /// dates are already right, so no re-date step is made: a <c>rollOver</c>
     /// step of its own holding only the release (#949 S7b1), never an entry
-    /// on the old list. Nothing to release: no step.
+    /// on the old list. Nothing to release: no step. A front page left behind
+    /// earlier in this conversation is tried once the step is made, never
+    /// before it, for the step can still be refused; it joins that earlier
+    /// change (#1175).
     /// </summary>
-    public void ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
+    /// <returns>The front page when it is still behind; null otherwise.</returns>
+    public FrontPageStillShows? ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
+        bool triesTheFrontPage = ClassLeftOnTheFrontPage(course.Code, section) is not null;
+        // Before anything is written. The menu saved its own a moment ago.
+        if (triesTheFrontPage && !SpeaksFromTheMenu) BackUpBeforeTheFrontPage(course, section);
+        FrontPageStillShows? behind = null;
         // A rollover onto a new website plans its records into this same
         // step (#949 S7b2a). A refusal is said as the mac says it here
         // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
@@ -588,6 +596,7 @@ public sealed partial class AssistWorkspace
             // website first, then the page record. From the menu the mac
             // keeps ONE entry (menuRolloverWithTheDatesAlreadyRight, 5247-5290).
             using var recording = UndoHistory.Record(_undo, "set aside the old record of published pages");
+            recording.IsAbout(course.Code, section);
             try
             {
                 MakeTheRolloverStep(step, course.Code, newWebsite);
@@ -600,12 +609,15 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
             }
+            if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
                 recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         }
+        else if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
         if (newWebsite is not null) newWebsite.Released = released;
+        return behind;
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>
@@ -808,6 +820,22 @@ public sealed partial class AssistWorkspace
             .GroupBy(path => LinksChecklist.Key(PlaceOf(course, Relative(path))), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+    /// <summary>
+    /// <see cref="PlaceIndex"/> without a row's page that is not UTF-8, which
+    /// the sheet could never publish: the row is taken as one whose page has
+    /// gone (#1187, the mac's <c>LinksChecklistPublisher.pagesByPlace</c>).
+    /// </summary>
+    private Dictionary<string, string> PagesTheRowsMayPublish(Course course, IEnumerable<LinksChecklistRow> rows)
+    {
+        var pages = PlaceIndex(course);
+        foreach (var row in rows)
+        {
+            string key = LinksChecklist.Key(row.Place);
+            if (pages.TryGetValue(key, out string? path) && !CanBeChanged(path)) pages.Remove(key);
+        }
+        return pages;
+    }
+
     private string PlaceOf(Course course, string relativeToFolder)
     {
         string full = PagePaths.ResolveInside(_folder, relativeToFolder);
@@ -824,7 +852,7 @@ public sealed partial class AssistWorkspace
     /// <summary><see cref="IsVisible"/>, the page read as <paramref name="step"/> will leave it.</summary>
     private static bool IsVisibleThrough(UndoActionStep step, string path, int section)
     {
-        try { return PageFrontmatter.Visibility(step.ReadText(path), section) == PageVisibility.Visible; }
+        try { return step.ReadTextIfUtf8(path) is { } text && PageFrontmatter.Visibility(text, section) == PageVisibility.Visible; }
         catch { return false; }
     }
 

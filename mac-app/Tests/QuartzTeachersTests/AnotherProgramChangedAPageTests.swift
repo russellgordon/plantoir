@@ -5,8 +5,8 @@ import XCTest
 @testable import QuartzTeachers
 
 /// Another program saved a page at the moment Plantoir did (#1068; rulings
-/// 223.7, 223.9, 224.G2 and 224.G3): the teacher is told once, with the
-/// page's name and a button that shows it. `shared-rules.json` →
+/// 223.7, 223.9 and 224.G1 to 224.G3): the teacher is told once, with the
+/// page's name and a button that shows it, or for several pages a table. `shared-rules.json` →
 /// `undo.savesOfSeveralPages.whenAnotherProgramChangedAPage`.
 @MainActor
 final class AnotherProgramChangedAPageTests: XCTestCase {
@@ -80,6 +80,10 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
             "okButton": AnotherProgramChangedAPage.Wording.okButton,
         ]
         XCTAssertEqual(mine, words)
+        let several: [String: Any] = try XCTUnwrap(rules()["severalVersionsKept"] as? [String: Any])
+        XCTAssertNil(several["appliesOn"], "it is said on both platforms")
+        XCTAssertEqual(AnotherProgramChangedAPage.Wording.keptBesideYours, several["sentence"] as? String)
+        XCTAssertEqual(AnotherProgramChangedAPage.Wording.alsoKeptColumn, several["column"] as? String)
     }
 
     /// Whether another program wrote is read from what is kept beside the page.
@@ -481,20 +485,156 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         XCTAssertTrue(code.contains("sayWhatWasKept(await ChangesLeftPartWay.shared.putEverythingBack(change))"))
         XCTAssertTrue(code.contains("sayWhatWasKept(await ChangesLeftPartWay.shared.finish(change))"))
         XCTAssertTrue(code.contains(".stoppedChangeAlert(anotherProgramsChange"))
+        XCTAssertTrue(code.contains("if kept.isSaidInATable {\n            versionsKept = kept"))
+        XCTAssertTrue(code.contains(".versionsKeptSheet($versionsKept"))
     }
 
-    /// Two versions kept have no words here: ruling 224.G1's table.
-    func testTwoVersionsKeptAreNotSaidAsOne() {
-        var kept: [UndoKeptVersion] = []
-        for day in 1...2 {
-            kept.append(UndoKeptVersion(
-                page: "Unit 1, Day \(day)", relativePath: "\(day).md", fileURL: URL(fileURLWithPath: "/x/\(day).md"),
-                kept: URL(fileURLWithPath: "/x/\(day) (kept by Undo).md")
-            ))
+    // MARK: - Tests: versions of several pages (ruling 224.G1)
+
+    /// How many in the title, and a row for each by its own name, in the
+    /// Finder's order (`severalVersionsKept`).
+    func testVersionsOfSeveralPagesAreTheContractsTable() throws {
+        let several: [String: Any] = try XCTUnwrap(rules()["severalVersionsKept"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(several["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            var kept: [UndoKeptVersion] = []
+            for name in try XCTUnwrap(testCase["kept"] as? [String]) {
+                kept.append(aVersion(named: name, ofPage: kept.count))
+            }
+            let said: AnotherProgramChangedAPage = try XCTUnwrap(
+                AnotherProgramChangedAPage(keptAfterAButton: kept), "nothing is said"
+            )
+            XCTAssertTrue(said.isSaidInATable)
+            XCTAssertEqual(said.title, testCase["expectTitle"] as? String)
+            var rows: [String] = []
+            for row in said.tableRows {
+                rows.append(row.page)
+                XCTAssertEqual(row.says, "")
+            }
+            XCTAssertEqual(rows, testCase["expectRows"] as? [String])
+            XCTAssertEqual(said.filesToShow.count, kept.count)
         }
-        XCTAssertNil(AnotherProgramChangedAPage(keptAfterAButton: kept))
-        XCTAssertNotNil(AnotherProgramChangedAPage(keptAfterAButton: [kept[0]]))
         XCTAssertNil(AnotherProgramChangedAPage(keptAfterAButton: []))
+    }
+
+    /// One page is 223.9's message: also beside a kept file that is no page.
+    func testOnePageIsNeverATable() throws {
+        let page: UndoKeptVersion = aVersion(named: "Unit 1, Day 1 (kept by Undo)", ofPage: 1)
+        let record: UndoKeptVersion = UndoKeptVersion(
+            page: nil, relativePath: "dates.json", fileURL: URL(fileURLWithPath: "/x/dates.json"),
+            kept: URL(fileURLWithPath: "/x/dates (kept by Undo).json")
+        )
+        let said: AnotherProgramChangedAPage = try XCTUnwrap(AnotherProgramChangedAPage(keptAfterAButton: [record, page]))
+        XCTAssertFalse(said.isSaidInATable)
+        XCTAssertEqual(said.title, "Another program changed “Page 1” at the same moment.")
+        XCTAssertEqual(said.paragraphsUnderTheTitle, [AnotherProgramChangedAPageTests.keptRow])
+        XCTAssertEqual(said.tableRows, [])
+        XCTAssertNil(AnotherProgramChangedAPage(keptAfterAButton: [record]))
+        let second: UndoKeptVersion = aVersion(named: "Unit 1, Day 1 (kept by Undo) 2", ofPage: 1)
+        let twice: AnotherProgramChangedAPage = try XCTUnwrap(AnotherProgramChangedAPage(keptAfterAButton: [page, second]))
+        XCTAssertFalse(twice.isSaidInATable, "one page counted as two")
+    }
+
+    /// Either button of the sheet: the next step of the same sheet, with no
+    /// alert over it, said once. Return is OK, and the sheet closes.
+    func testAButtonShowsTheVersionsOfTwoPagesInTheSheet() async throws {
+        for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+            let closed: Closed = Closed()
+            let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteIntoTwice()
+            let (model, host): (SectionVerbSheetModel, SheetHost) = aSheet(on: made, closed: closed)
+            model.showInTheTable(left)
+            await host.settle()
+            let hasNothingToSay: Bool = await model.settle(left, wish)
+            XCTAssertFalse(hasNothingToSay, "nothing is said of two versions kept")
+            await host.settle()
+            let kept: AnotherProgramChangedAPage = try XCTUnwrap(model.versionsKept, "no step says it")
+            XCTAssertEqual(kept.title, "Another program changed 2 pages at the same moment.")
+            let table: NSTableView = try XCTUnwrap(versionsTable(in: host.sheet), "no table")
+            XCTAssertEqual(table.numberOfRows, 2)
+            XCTAssertNil(host.sheet?.attachedSheet, "an alert over the sheet as well")
+            XCTAssertNil(model.stoppedChange, "said twice")
+            XCTAssertNil(model.leftPartWay)
+            XCTAssertNil(banner(of: made))
+            XCTAssertEqual(closed.times, 0)
+            try pressReturn(in: XCTUnwrap(host.sheet))
+            let isClosed: Bool = await until { return closed.times > 0 }
+            XCTAssertTrue(isClosed, "Return is not OK")
+            XCTAssertEqual(closed.times, 1)
+            XCTAssertNil(banner(of: made), "a banner for a change that is settled")
+            XCTAssertEqual(try isPublished("Unit 1, Day 3", in: made), wish == .everythingMade)
+            let again: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+            XCTAssertNil(again?.anotherProgramsVersion, "told a second time")
+            try noHiddenFileIsLeft(in: made)
+        }
+    }
+
+    /// From the banner no sheet is open, so it is one of its own; Plantoir's
+    /// own try says nothing and leaves it for the button.
+    func testTheBannerShowsTheVersionsOfTwoPagesInASheet() async throws {
+        let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteIntoTwice()
+        ChangesLeftPartWay.shared.notNow(left)
+        let standing: ChangeLeftPartWay = try XCTUnwrap(banner(of: made))
+        let silently: [UndoKeptVersion]? = await standing.left.settleOffTheMainActor(.everythingBack, silently: true)
+        XCTAssertNil(silently, "Plantoir's own try spoke for the button")
+        let after: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(standing)
+        let kept: AnotherProgramChangedAPage = try XCTUnwrap(after?.anotherProgramsVersion, "the button says nothing")
+        XCTAssertTrue(kept.isSaidInATable)
+        XCTAssertNil(banner(of: made))
+
+        let state: BannerState = BannerState()
+        state.hasBanner = false
+        let host: SheetHost = SheetHost(BannerLikeTheSections(state: state))
+        hosts.append(host)
+        await host.settle()
+        state.versionsKept = kept
+        let isUp: Bool = await until { return self.versionsTable(in: host.sheet?.attachedSheet) != nil }
+        XCTAssertTrue(isUp, "no sheet with the table")
+        let sheet: NSWindow = try XCTUnwrap(host.sheet?.attachedSheet)
+        XCTAssertEqual(versionsTable(in: sheet)?.numberOfRows, 2)
+        try pressReturn(in: sheet)
+        let isLetGo: Bool = await until { return state.versionsKept == nil && state.timesGone > 0 }
+        XCTAssertTrue(isLetGo, "Return is not OK")
+        XCTAssertEqual(state.timesGone, 1)
+    }
+
+    /// Show in Finder selects them all, and closes; one that has gone is left
+    /// out, and with every one gone nothing is shown.
+    func testShowInFinderSelectsEveryVersionStillThere() async throws {
+        let shown: Shown = Shown()
+        FolderActions.showInFinderRecorder = { (files: [URL]) in
+            for file in files {
+                shown.names.append(file.lastPathComponent)
+            }
+        }
+        FolderActions.goneRecorder = { (names: [String]) in
+            XCTFail("a sentence of one page's for \(names)")
+        }
+        defer {
+            FolderActions.goneRecorder = nil
+        }
+        let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteIntoTwice()
+        let after: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(left)
+        let kept: AnotherProgramChangedAPage = try XCTUnwrap(after?.anotherProgramsVersion)
+        let closed: Closed = Closed()
+        let buttons: VersionsKeptButtons = VersionsKeptButtons(kept: kept, close: {
+            closed.times += 1
+        })
+        var stillThere: [String] = ["Unit 1, Day 1 (kept by Undo).md", "Unit 1, Day 2 (kept by Undo).md"]
+        while true {
+            shown.names = []
+            closed.times = 0
+            buttons.pressShowInFinder()
+            XCTAssertEqual(shown.names.sorted(), stillThere)
+            XCTAssertEqual(closed.times, 1)
+            guard let next = stillThere.first else {
+                break
+            }
+            stillThere.removeFirst()
+            try FileManager.default.removeItem(
+                at: ClassPages.folderURL(forSection: 1, in: made.course).appendingPathComponent(next)
+            )
+        }
     }
 
     // MARK: - Tests: a hidden file's name
@@ -530,6 +670,56 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         let outcome: AssistToolOutcome = await change(["Unit 1"], publishes: true, on: made)
         openTheDoor()
         return (made, try XCTUnwrap(outcome.leftPartWay, outcome.detail))
+    }
+
+    /// The same, with another program's version beside Day 2 as well.
+    private func aUnitAnotherProgramWroteIntoTwice() async throws -> (AssistFixture.Made, ChangeLeftPartWay) {
+        let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteInto()
+        try AnotherProgramChangedAPageTests.keepAVersion(
+            beside: AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course), of: left
+        )
+        return (made, left)
+    }
+
+    /// Another program's version of `page`, hidden beside it under the name
+    /// the step of `left` gives one.
+    static func keepAVersion(beside page: URL, of left: ChangeLeftPartWay) throws {
+        let name: String = "." + page.lastPathComponent + UndoSwap.stagedMarker + "\(left.left.seq)-9-orig"
+        try "Another program's words.\n".write(
+            to: page.deletingLastPathComponent().appendingPathComponent(name), atomically: true, encoding: .utf8
+        )
+    }
+
+    private func aVersion(named name: String, ofPage number: Int) -> UndoKeptVersion {
+        return UndoKeptVersion(
+            page: "Page \(number)", relativePath: "\(number).md", fileURL: URL(fileURLWithPath: "/x/\(number).md"),
+            kept: URL(fileURLWithPath: "/x/\(name).md")
+        )
+    }
+
+    /// The table whose one column is Also kept, if `window` shows it.
+    private func versionsTable(in window: NSWindow?) -> NSTableView? {
+        guard let content = window?.contentView else {
+            return nil
+        }
+        var views: [NSView] = [content]
+        while let view = views.popLast() {
+            if let table = view as? NSTableView, PageTablesSheetTests.titles(of: table) == ["Also kept"] {
+                return table
+            }
+            views.append(contentsOf: view.subviews)
+        }
+        return nil
+    }
+
+    private func pressReturn(in window: NSWindow) throws {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
+            )))
+        }
     }
 
     private func theVersionIsInSight(in made: AssistFixture.Made) throws {
@@ -611,19 +801,7 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
     /// The page goes in, then what it held cannot be read and nothing more
     /// can be saved.
     private func theDriveGoes() {
-        let isGone: Mutex<Bool> = Mutex(false)
-        UndoKillPoints.beforeTheRename = { (_: Int, url: URL) in
-            try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
-            isGone.withLock { (gone: inout Bool) in
-                gone = true
-            }
-        }
-        UndoKillPoints.fileInUseAtSwap = { (_: Int) -> Bool in
-            return isGone.withLock { (gone: inout Bool) -> Bool in
-                return gone
-            }
-        }
-        UndoKillPoints.putBackFailsAt = { (_: Int) -> Bool in true }
+        StartOfYearLeftPartWayTests.Door.theDriveGoes()
     }
 
     private func theDriveIsBack(in made: AssistFixture.Made) throws {
@@ -725,6 +903,8 @@ private final class BannerState {
 
     var hasBanner: Bool = true
     var stopped: StoppedChange?
+    var versionsKept: AnotherProgramChangedAPage?
+    var timesGone: Int = 0
 }
 
 /// The banner's stack with its alert, arranged as `changeLeftPartWayNotice`.
@@ -732,7 +912,7 @@ private struct BannerLikeTheSections: View {
 
     // MARK: - Stored properties
 
-    var state: BannerState
+    @Bindable var state: BannerState
 
     // MARK: - Body
 
@@ -746,6 +926,9 @@ private struct BannerLikeTheSections: View {
             .stoppedChangeAlert(state.stopped, leave: {
                 state.stopped = nil
             }, tryAgain: {
+            })
+            .versionsKeptSheet($state.versionsKept, whenGone: {
+                state.timesGone += 1
             })
             Text("The section")
                 .frame(width: 400, height: 300)

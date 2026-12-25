@@ -19,6 +19,12 @@ public sealed partial class WorkspacePickerView : UserControl
 
     public void Attach(MainWindow window) => _window = window;
 
+    private bool _isSettingUp;
+
+    /// <summary>Set Up This Folder is greyed while the folder's drive is not connected (#1068, ruling 225.5), and while it runs. The window says when the drive goes or is back.</summary>
+    internal void ShowWhetherTheFolderIsThere() =>
+        InitializeButton.IsEnabled = !_isSettingUp && !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
     public void Refresh()
     {
         var workspace = _window.Workspace;
@@ -28,6 +34,7 @@ public sealed partial class WorkspacePickerView : UserControl
         Header.Visibility = offerInitialize ? Visibility.Collapsed : Visibility.Visible;
         InitializeOffer.Visibility = offerInitialize ? Visibility.Visible : Visibility.Collapsed;
         InitializeButton.Visibility = offerInitialize ? Visibility.Visible : Visibility.Collapsed;
+        ShowWhetherTheFolderIsThere();
         ChooseButton.Content = offerInitialize ? "Choose a Different Folder…" : "Choose Folder…";
 
         if (offerInitialize && workspace.WorkspacePath is { } path)
@@ -50,7 +57,9 @@ public sealed partial class WorkspacePickerView : UserControl
 
     private async void Initialize_Click(object sender, RoutedEventArgs e)
     {
-        InitializeButton.IsEnabled = false;
+        if (!await _window.TheFolderIsThereAsync() || _isSettingUp) return;   // #1068, ruling 225.5; a second press while the disk was asked
+        _isSettingUp = true;
+        ShowWhetherTheFolderIsThere();
         ChooseButton.IsEnabled = false;
         InitializeButton.Content = "Setting up…";
         try
@@ -63,7 +72,8 @@ public sealed partial class WorkspacePickerView : UserControl
         }
         finally
         {
-            InitializeButton.IsEnabled = true;
+            _isSettingUp = false;
+            ShowWhetherTheFolderIsThere();
             ChooseButton.IsEnabled = true;
             InitializeButton.Content = "Set Up This Folder";
         }

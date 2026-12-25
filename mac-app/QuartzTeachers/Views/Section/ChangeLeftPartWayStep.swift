@@ -131,8 +131,16 @@ extension SectionVerbSheetModel {
         return nil
     }
 
+    /// The versions the sheet is telling of, or nil at any other step.
+    var versionsKept: AnotherProgramChangedAPage? {
+        if case .versionsKept(let kept) = stage {
+            return kept
+        }
+        return nil
+    }
+
     /// Whether the sheet is fitted to what it shows, smaller as well as
-    /// larger: at the answer (#654), at the table of pages, and at the plan
+    /// larger: at the answer (#654), at either table of pages, and at the plan
     /// or choice shown again after that table. Not while it works, so the
     /// sheet does not shrink to the wheel and grow again.
     var fitsItsContent: Bool {
@@ -141,6 +149,8 @@ extension SectionVerbSheetModel {
             return true
         case .working:
             return false
+        case .versionsKept:
+            return true
         case .choosing, .askingAboutLaterClasses, .planned, .leftPartWay:
             return hasShownPagesLeftPartWay
         }
@@ -148,33 +158,59 @@ extension SectionVerbSheetModel {
 
     // MARK: - Functions
 
-    /// Says `left` in the table. A deploy waiting for the hide of its
-    /// unticked classes (#475) is cancelled: they are not all hidden. With the sheet gone already, its window
-    /// closed while the change was at work, nobody can answer: Not Now.
+    /// Says `left`, with its three buttons: in the table, or, for one page
+    /// alone and a change that counts, in the alert over what the teacher last
+    /// read (`whenPuttingBackFails`). Of the hide at Deploy too.
+    func showThatItIsLeftPartWay(_ left: ChangeLeftPartWay) {
+        if left.isSaidInATable {
+            showInTheTable(left)
+            return
+        }
+        guard canBeAnswered(left) else {
+            return
+        }
+        stoppedChange = StoppedChange(left)
+        stage = stageLastRead
+    }
+
+    /// Says `left` in the table.
     func showInTheTable(_ left: ChangeLeftPartWay) {
-        answerAtDeploy?(.cancelled)
-        guard !sheetHasGone else {
-            ChangesLeftPartWay.shared.notNow(left)
+        guard canBeAnswered(left) else {
             return
         }
         hasShownPagesLeftPartWay = true
-        waitsForAnAnswer = true
         stage = .leftPartWay(left)
+    }
+
+    /// Whether the three buttons of `left` can be answered, and then they wait
+    /// for it. A deploy waiting for the hide of its unticked classes (#475) is
+    /// cancelled: they are not all hidden. With the sheet gone already, its
+    /// window closed while the change was at work, nobody can answer: Not Now.
+    private func canBeAnswered(_ left: ChangeLeftPartWay) -> Bool {
+        cancelTheDeploy()
+        guard !sheetHasGone else {
+            ChangesLeftPartWay.shared.notNow(left)
+            return false
+        }
+        waitsForAnAnswer = true
+        return true
     }
 
     /// Not Now: the section's banner stands, and Plantoir keeps trying.
     /// Once only, and nothing when another button was pressed.
     func notNow() {
-        guard waitsForAnAnswer, let left = leftPartWay else {
+        guard waitsForAnAnswer, let left = leftPartWay ?? stoppedChange?.leftPartWay else {
             return
         }
         waitsForAnAnswer = false
         ChangesLeftPartWay.shared.notNow(left)
     }
 
-    /// The sheet has gone. Without a button pressed, that is Not Now.
+    /// The sheet has gone. Without a button pressed, that is Not Now, and a
+    /// deploy still waiting on the sheet's question is cancelled.
     func theSheetWentAway() {
         sheetHasGone = true
+        cancelTheDeploy()
         notNow()
     }
 }

@@ -12,10 +12,10 @@ public static class PlantoirHelp
 
     /// <summary>
     /// Help ▸ Publishing and Deploying (#991, HIG D14): that page in the web
-    /// copy of Help, <c>/help/&lt;id&gt;.html</c>, an address that never moves
+    /// copy of Help, the PC's own (#1189): <c>/help/windows/&lt;id&gt;.html</c>
     /// (<c>help/README.md</c>); the id is <c>help/outline.json</c>'s.
     /// </summary>
-    public const string PublishingAndDeployingPage = "https://plantoir.app/help/publish-and-deploy.html";
+    public const string PublishingAndDeployingPage = "https://plantoir.app/help/windows/publish-and-deploy.html";
 
     /// <summary>Its trail line, the mac's (<c>PlantoirHelpPage.open</c>).</summary>
     public const string PublishingAndDeployingTrailLine = "opened Plantoir Help at the page publish-and-deploy";

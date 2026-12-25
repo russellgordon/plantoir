@@ -477,7 +477,8 @@ enum LinksChecklistPublisher {
 
     /// Press Publish: check, plan, write, and say so on the trail.
     /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped press
-    /// saved, used while it is still there.
+    /// saved, used while it is still there. `copyToReplace` is one saved
+    /// before another change finished: the new copy is saved in its place.
     /// `whenTheCopyIsSaved` is called with the safety copy once it is saved, before
     /// the step waits for the Undo list (#899 mac-c): the sheet's wheel goes
     /// on turning, unspoken, while it waits.
@@ -489,6 +490,7 @@ enum LinksChecklistPublisher {
         workspaceURL: URL,
         shownComingWith: Set<String>,
         copyAlreadySaved: URL? = nil,
+        copyToReplace: URL? = nil,
         whenTheCopyIsSaved: @MainActor (URL) -> Void = { (_: URL) -> Void in }
     ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
@@ -525,9 +527,11 @@ enum LinksChecklistPublisher {
             safetyCopy = copyAlreadySaved
         } else {
             do {
-                safetyCopy = try await saveTheSafetyCopy(
-                    of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
-                )
+                safetyCopy = try await CourseArchiver.$copyToReplace.withValue(copyToReplace) {
+                    return try await saveTheSafetyCopy(
+                        of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
+                    )
+                }
             } catch {
                 return .backupStopped(BackupStopped(course: course.displayCode, notDone: .nothingChanged, error: error))
             }

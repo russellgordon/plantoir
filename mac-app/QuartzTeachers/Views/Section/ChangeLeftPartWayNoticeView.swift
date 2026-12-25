@@ -10,7 +10,8 @@ struct ChangeLeftPartWayNoticeView: View {
 
     let title: String
 
-    /// False while the course is being deployed or a button is at work.
+    /// False while the course is being deployed, a button is at work or the
+    /// folder's drive is not connected.
     let canPress: Bool
 
     let putEverythingBack: () -> Void
@@ -48,7 +49,8 @@ extension SectionDetailView {
     // MARK: - Computed properties
 
     /// This section's own change left part way, or nothing; and what there is
-    /// to say once a button here has worked, in an alert on the window.
+    /// to say once a button here has worked, on the window: an alert, or for
+    /// several pages a sheet with a table.
     var changeLeftPartWayNotice: some View {
         VStack(spacing: 0) {
             changeLeftPartWayBanner
@@ -60,6 +62,10 @@ extension SectionDetailView {
             showAVerbResultIfWaiting()
         }, tryAgain: {
         })
+        .versionsKeptSheet($versionsKept, whenGone: {
+            showAnythingWaiting()
+            showAVerbResultIfWaiting()
+        })
     }
 
     @ViewBuilder
@@ -70,7 +76,7 @@ extension SectionDetailView {
            ) {
             ChangeLeftPartWayNoticeView(
                 title: change.title,
-                canPress: ChangesLeftPartWay.shared.canBeSettledNow(change),
+                canPress: ChangesLeftPartWay.shared.canBeSettledNow(change) && !workspace.folderIsAway,
                 putEverythingBack: {
                     Task { @MainActor in
                         sayWhatWasKept(await ChangesLeftPartWay.shared.putEverythingBack(change))
@@ -88,7 +94,12 @@ extension SectionDetailView {
     // MARK: - Functions
 
     private func sayWhatWasKept(_ change: ChangeLeftPartWay?) {
-        if let kept = change?.anotherProgramsVersion {
+        guard let kept = change?.anotherProgramsVersion else {
+            return
+        }
+        if kept.isSaidInATable {
+            versionsKept = kept
+        } else {
             anotherProgramsChange = StoppedChange(kept)
         }
     }

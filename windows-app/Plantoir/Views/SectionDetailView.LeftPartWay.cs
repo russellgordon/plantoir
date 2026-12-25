@@ -37,7 +37,7 @@ public sealed partial class SectionDetailView
         ChangeLeftPartWayText.Text = change.Title;
         ChangeLeftPartWayFinish.Content = ChangeLeftPartWay.FinishButton;
         ChangeLeftPartWayPutBack.Content = ChangeLeftPartWay.PutEverythingBackButton;
-        bool canBe = ChangesLeftPartWay.Current.CanBeSettledNow(change);
+        bool canBe = ChangesLeftPartWay.Current.CanBeSettledNow(change) && !TheFolderIsAway;   // #1068, ruling 225.5
         ChangeLeftPartWayFinish.IsEnabled = canBe;
         ChangeLeftPartWayPutBack.IsEnabled = canBe;
         ChangeLeftPartWayNotice.Visibility = Visibility.Visible;

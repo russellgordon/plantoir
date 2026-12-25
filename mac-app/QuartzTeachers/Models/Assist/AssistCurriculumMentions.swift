@@ -412,7 +412,11 @@ enum AssistCurriculumMentions {
             courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
         )
         step.write(after, to: plan.fileURL)
-        try await step.makeOffTheMainActor()
+        do {
+            try await step.makeOffTheMainActor()
+        } catch {
+            throw step.sayingWhenTheListHadNoRoom(error)
+        }
 
         let word: String = plan.adding.count == 1 ? "expectation" : "expectations"
         return AssistChange(

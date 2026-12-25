@@ -119,7 +119,7 @@ public sealed partial class CourseSettingsView
 
     private void LookAtThePlansAgain()
     {
-        if (PlanningIsShowing) _planning!.LookAgain();
+        if (PlanningIsShowing && !TheFolderIsAway) _planning!.LookAgain();
     }
 
     /// <summary>This page took the place of <paramref name="earlier"/>: its Planning tab goes on where it was.</summary>

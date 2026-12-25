@@ -108,6 +108,51 @@ public static class ClassesDatedLater
     }
 
     /// <summary>
+    /// Hides the unticked classes, and while that was stopped with nothing
+    /// changed (the backup, a page, or another change still being made) asks
+    /// what to do: the deploy waits, and Try Again hides the same classes
+    /// (ruling 225.10; <c>classesDatedLater.answers</c>). So it does while the
+    /// working folder is away, which the window's door says (ruling 225.5).
+    /// </summary>
+    /// <remarks>
+    /// One copy of the course belongs to the whole chain (<c>theCopyOfTheCourse</c>),
+    /// as in Hide Pages' own dialog: after a page, the copy already saved; after
+    /// another change, which that copy does not hold, a new one in its place,
+    /// asked for until it is saved.
+    /// </remarks>
+    /// <param name="hide">The hide, told how it is a Try Again: <see cref="AssistWorkspace.TryingAgainWithItsCopy"/>, <see cref="AssistWorkspace.TryingAgainWithANewCopy"/>, or null when it is none, or no copy has been saved.</param>
+    /// <param name="triesAgain">Says why it stopped. True for Try Again; anything else, its window closed among them, is Cancel.</param>
+    /// <param name="askForTheFolder">The window's door, which says that the folder is away and offers Try Again itself. Null: a folder that is away ends it.</param>
+    /// <returns>The last answer, null when there was none, and whether the teacher cancelled.</returns>
+    public static async Task<(AssistToolAnswer? Answer, bool Cancelled)> HideUntilAnswered(
+        Func<string?, Task<AssistToolAnswer?>> hide, Func<FactsQuestion, Task<bool>> triesAgain,
+        Func<Task<WhereTheFolderIs>>? askForTheFolder = null)
+    {
+        string? tryingAgain = null;
+        bool hasSavedACopy = false;
+        bool stoppedForAnotherChange = false;
+        while (true)
+        {
+            AssistToolAnswer? answer = await hide(tryingAgain);
+            if (answer?.FolderAway is not null)
+            {
+                // The same try again, with the copy it was told of.
+                if (askForTheFolder is null || await askForTheFolder() == WhereTheFolderIs.Away) return (answer, true);
+                continue;
+            }
+            FactsQuestion? stopped = answer?.BackupStopped?.AsQuestion ?? answer?.SaveStopped?.AsQuestion;
+            if (stopped is null) return (answer, false);
+            if (!await triesAgain(stopped)) return (answer, true);
+            // The server names the copy it saved. A stopped backup saved none, and leaves the one there is waiting to be replaced.
+            if (answer is { ConversationBackupPath: not null, BackupStopped: null }) hasSavedACopy = true;
+            if (answer?.SaveStopped is { } save) stoppedForAnotherChange = save.IsForAnotherChange;
+            tryingAgain = !hasSavedACopy ? null
+                : stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
+                : answer?.SaveStopped is not null ? AssistWorkspace.TryingAgainWithItsCopy : null;
+        }
+    }
+
+    /// <summary>
     /// The counts the "ran from a menu" line of the hide at Deploy carries —
     /// the mac's words (<c>SectionDetailVerbs.swift</c>), not the contract's.
     /// </summary>
@@ -132,9 +177,10 @@ public static class ClassesDatedLater
             {
                 if (string.Equals(Path.GetFileName(path), "index.md", StringComparison.OrdinalIgnoreCase)) continue;
                 if (PagePaths.IsKeptByUndo(course.DirectoryPath, path)) continue;   // #1068: never a class
-                string text;
-                try { text = readPage is null ? File.ReadAllText(path) : readPage(path); }
+                string? text;
+                try { text = readPage is null ? PageToRewrite.TextAt(path) : readPage(path); }
                 catch { continue; }
+                if (text is null) continue; // not UTF-8 (#1187)
                 bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, path);
                 found.Add(new Page(
                     PlaceOf(course.DirectoryPath, path),
@@ -201,6 +247,18 @@ public static class ClassesDatedLater
         bool stillVisible = pagesNow.Any(page => page.Visible && asked.Any(one => one.Place == page.Place));
         return answered && !stillVisible ? null : CancelledLine(route, flagged, noun);
     }
+
+    /// <summary>Whether that hide was stopped before it hid anything, and said why itself (the mac's <c>isStoppedWithNothingChanged</c>).</summary>
+    public static bool WasStoppedWithNothingHidden(AssistToolAnswer? hid) =>
+        hid is not null && (hid.FolderAway is not null || hid.BackupStopped is not null || hid.SaveStopped is not null);
+
+    /// <summary>
+    /// Whether that hide did its work. Not when the folder was away, nor when
+    /// the backup or the saving stopped it: every unticked class is still
+    /// visible then, and a folder that has gone shows none of them, so reading
+    /// the pages again cannot say so.
+    /// </summary>
+    public static bool TheHideWasDone(AssistToolAnswer? hid) => hid is not null && !WasStoppedWithNothingHidden(hid);
 
     /// <summary>
     /// <c>laterClassesHeldADeployBack</c>: an assistant's deploy refused while

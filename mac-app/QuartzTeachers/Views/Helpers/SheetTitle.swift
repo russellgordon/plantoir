@@ -15,9 +15,9 @@ import SwiftUI
 ///
 /// **A title with an explanation under it cannot use the band** — two lines
 /// of caption will not fit 52 points. Those sheets (Add Section, Keep a Copy
-/// for Reference, Class Dates, Special Folders and a credential request) put
-/// the explanation in the title block and give it a bottom padding that
-/// matches the top. Adding an explanation to a banded sheet means moving it
+/// for Reference, Special Folders and a credential request, and Class Dates
+/// only when another command asked for the dates) put the explanation in the
+/// title block and give it a bottom padding that matches the top. Adding an explanation to a banded sheet means moving it
 /// to that shape, not enlarging the band.
 ///
 /// The words stay each sheet's own — sentence case, as Russell ruled for the
@@ -87,12 +87,19 @@ struct SheetTitle<Explanation: View>: View {
 
     // MARK: - Initializer
 
-    /// A title with an explanation under it — the two-line shape.
-    init(_ title: String, identifier: String? = nil, @ViewBuilder explanation: () -> Explanation) {
+    /// A title with an explanation under it — the two-line shape. A sheet
+    /// that explains itself only sometimes (Class Dates) passes
+    /// `showsExplanation`; without one its title sits in the band.
+    init(
+        _ title: String,
+        identifier: String? = nil,
+        showsExplanation: Bool = true,
+        @ViewBuilder explanation: () -> Explanation
+    ) {
         self.title = title
         self.identifier = identifier
         self.explanation = explanation()
-        self.hasExplanation = true
+        self.hasExplanation = showsExplanation
     }
 }
 
@@ -125,9 +132,12 @@ extension View {
     func sheetTitle<Explanation: View>(
         _ title: String,
         identifier: String? = nil,
+        showsExplanation: Bool = true,
         @ViewBuilder explanation: () -> Explanation
     ) -> some View {
-        let block: SheetTitle<Explanation> = SheetTitle(title, identifier: identifier, explanation: explanation)
+        let block: SheetTitle<Explanation> = SheetTitle(
+            title, identifier: identifier, showsExplanation: showsExplanation, explanation: explanation
+        )
         return VStack(alignment: .leading, spacing: 0) {
             block
             self

@@ -463,6 +463,19 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// A command stopped because the working folder is away, for the
+    /// window's alert (#1068, ruling 225.5: `whenTheFolderIsThere`).
+    var commandStoppedByTheFolder: StoppedChange?
+
+    /// The command itself, which Try Again goes on with.
+    @ObservationIgnored var commandWaitingForTheFolder: (@MainActor () -> Void)?
+
+    /// Try Again was chosen, and the command has not gone on yet.
+    @ObservationIgnored var goesOnWhenTheMessageHasClosed: Bool = false
+
+    /// Asks the disk whether a folder is away. A test hands in its own.
+    @ObservationIgnored var lookForTheFolder: (String) -> FolderThatIsAway? = FolderThatIsAway.look(atPath:)
+
     /// The one alert about the space backups use, waiting for this window
     /// (#1063, `BackupSpaceAlert`).
     var backupSpaceNotice: BackupSpaceNotice?
@@ -1403,6 +1416,9 @@ class WorkspaceModel {
         /// folder that could NOT be opened: one that can goes through
         /// `chooseWorkspace` and writes "working folder opened".
         case openRecent = "a folder chosen from Open Recent"
+        /// A command chosen in a window whose folder is away (#1068, ruling
+        /// 225.5). Only ever written for a folder that could NOT be opened.
+        case command = "a command that needs it"
     }
 
     /// Reopens a folder remembered from last time — THE route by which a
@@ -2432,6 +2448,50 @@ class WorkspaceModel {
         }
     }
 
+    /// What was last found of the drives working folders are on, one answer
+    /// for every window. A test hands in its own.
+    @ObservationIgnored var driveLooks: DeployFolderLooks = DeployFolderLooks.workingFolderDrives
+
+    /// Whether this window's folder is on a drive that is not connected, as
+    /// the last look found it (#1068, ruling 225.5): every command that needs
+    /// the folder is greyed meanwhile. Read by the folder the window has NOW,
+    /// so a late answer about another folder says nothing here.
+    var folderIsAway: Bool {
+        guard let workspaceURL else {
+            return false
+        }
+        return driveLooks.driveIsAway(ofFolder: workspaceURL.path)
+    }
+
+    /// Looks at the folder's drive again and returns at once, never waiting
+    /// for the drive.
+    func lookAtTheFoldersDrive() {
+        guard let workspaceURL else {
+            return
+        }
+        driveLooks.look(atFolder: workspaceURL.path)
+    }
+
+    /// The folder the list of courses on screen was read from.
+    @ObservationIgnored var folderTheListIsOf: URL?
+
+    /// A reading of the folder was asked for while its drive was away.
+    @ObservationIgnored var readingIsOwed: Bool = false
+
+    /// The folder's drive was found gone, or back (#1068, ruling 225.5): Edit
+    /// ▸ Undo and Redo are judged again, and a folder whose list could not be
+    /// read meanwhile is read once it is back.
+    func theFoldersDriveWentOrCameBack() {
+        UndoMenuReading.postFolderDriveChanged()
+        if folderIsAway {
+            return
+        }
+        if readingIsOwed || workspaceIsUnrecognized || workspaceCanBeInitialized {
+            reloadCourses(keepingUnsavedEdits: true)
+        }
+        goOnWithTheStoppedCommand()
+    }
+
     /// Whether this window's folder is still getting ready (#476): its tools
     /// being copied, or a copy that failed and has not been retried. Read
     /// straight off `ToolchainReadiness.shared` so every window and section
@@ -2559,6 +2619,14 @@ class WorkspaceModel {
     /// course whose settings hold edits nobody saved keeps its object, as
     /// after a recovery (the reading after an Edit ▸ Undo, #899 M4).
     func reloadCourses(keepingUnsavedEdits keepsUnsavedEdits: Bool = false) {
+        // A drive that is not connected says nothing about its courses: the
+        // list stays, and is read when the drive is back (#1068).
+        if folderIsAway && folderTheListIsOf == workspaceURL {
+            readingIsOwed = true
+            return
+        }
+        readingIsOwed = false
+        folderTheListIsOf = nil
         let earlierCourses: [Course] = courses
         courses = []
         archivedItems = []
@@ -2574,6 +2642,9 @@ class WorkspaceModel {
         let fileManager: FileManager = FileManager.default
         let previewScriptURL: URL = workspaceURL.appendingPathComponent("preview.sh")
         if !fileManager.fileExists(atPath: previewScriptURL.path) {
+            // The drive may have gone unnoticed (a network drive says
+            // nothing): once found gone, its return is heard.
+            lookAtTheFoldersDrive()
             if folderIsEffectivelyEmpty(workspaceURL) {
                 // A brand-new folder: offer to set it up rather than
                 // presenting an error.
@@ -2687,6 +2758,7 @@ class WorkspaceModel {
             }
         }
         courses = loadedCourses
+        folderTheListIsOf = workspaceURL
         referenceShelf = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         // A reference course says it is frozen; this is what makes that still
         // true after a restore, after a second Mac has had the folder, or
@@ -3136,6 +3208,9 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
+        if folderIsAway {
+            return true
+        }
         var facts: WholeCourseRestore.FromArchivedFacts = WholeCourseRestore.FromArchivedFacts()
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)
         facts.longChange = longChangeIsUnderWay(courseCode) || isBeingCopied(courseCode)
@@ -3208,6 +3283,9 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
+        if folderIsAway {
+            return true
+        }
         return SubjectMenuRules.startOfYearGroupWaits(
             deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
             folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
@@ -3243,11 +3321,12 @@ class WorkspaceModel {
     }
 
     /// Whether Back Up Now and Remove wait for this course: a copy of it is
-    /// being zipped, or an Undo or Redo is moving part of it. Asked by the
+    /// being zipped, an Undo or Redo is moving part of it, or the folder's
+    /// drive is not connected (#1068). Asked by the
     /// row's right-click menu, which leaves them out, and the menu bar, which
     /// dims them (#1014).
     func copyOrRemovalWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || isBeingUndone(courseCode)
+        return folderIsAway || isBeingCopied(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
@@ -3496,7 +3575,7 @@ class WorkspaceModel {
         guard let course = courseThatCanBeRenamed else {
             return
         }
-        if renameIsUnavailableReason != nil {
+        if renameIsUnavailableReason != nil || folderIsAway {
             return
         }
         if !courseRowIsInTheList(course.code) {

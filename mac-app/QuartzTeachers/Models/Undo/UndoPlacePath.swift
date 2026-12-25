@@ -149,6 +149,10 @@ nonisolated enum UndoPlacePath {
             if FileManager.default.fileExists(atPath: folder) {
                 continue
             }
+            if let answered = UndoKillPoints.makingAFolderFails?(folder) {
+                errno = answered
+                return false
+            }
             if mkdir(folder, 0o755) == 0 {
                 made.append(folder)
             } else if errno != EEXIST {

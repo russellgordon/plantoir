@@ -164,6 +164,7 @@ public sealed class EditMenuUndo
             DeployOffer = choice.DeployOffer,
             NewWebsiteQuestion = choice.NewWebsiteQuestion,
             RemovalBanners = choice.RemovalBanners,
+            ChoseCancel = choice.ChoseCancel,
         };
     }
 

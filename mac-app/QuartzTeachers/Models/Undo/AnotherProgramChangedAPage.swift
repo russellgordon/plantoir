@@ -1,10 +1,11 @@
 import Foundation
 
 /// What a teacher reads, once, when another program saved a page at the moment
-/// Plantoir did (#1068; rulings 223.7, 223.9 and 224.G2): the page's name, and
-/// a button that shows it in the Finder. `shared-rules.json` →
+/// Plantoir did (#1068; rulings 223.7, 223.9, 224.G1 and 224.G2): the page's
+/// name, and a button that shows it in the Finder. Versions of two or more
+/// pages are a table. `shared-rules.json` →
 /// `undo.savesOfSeveralPages.whenAnotherProgramChangedAPage`.
-nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
+nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable, Identifiable {
 
     // MARK: - Types
 
@@ -31,6 +32,10 @@ nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
         static let showButton: String = "Show in Finder"
         static let okButton: String = "OK"
 
+        /// `severalVersionsKept`: the sentence, and the table's heading.
+        static let keptBesideYours: String = "The pages as the other program saved them are kept beside yours."
+        static let alsoKeptColumn: String = "Also kept"
+
         // MARK: - Functions
 
         static func reachedAsPublished(_ page: String) -> String {
@@ -43,6 +48,10 @@ nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
 
         static func changedAtTheSameMoment(_ page: String) -> String {
             return "Another program changed “\(page)” at the same moment."
+        }
+
+        static func severalChanged(_ count: Int) -> String {
+            return "Another program changed \(count) pages at the same moment."
         }
     }
 
@@ -58,9 +67,44 @@ nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
     /// when both programs saved the same thing.
     let versionsKept: [URL]
 
+    /// How many pages they are versions of: one page may have two.
+    let pagesChanged: Int
+
     // MARK: - Computed properties
 
+    /// The files it tells of, which no other telling has.
+    var id: [URL] {
+        return filesToShow
+    }
+
+    /// Versions of two or more pages: a table, not an alert (ruling 224.G1).
+    var isSaidInATable: Bool {
+        return moment == .afterAButton && pagesChanged > 1
+    }
+
+    /// The table's rows: each version by its own name, in the Finder's order.
+    var tableRows: [PageListRow] {
+        guard isSaidInATable else {
+            return []
+        }
+        var names: [String] = []
+        for version in versionsKept {
+            names.append(version.deletingPathExtension().lastPathComponent)
+        }
+        names.sort { (first: String, second: String) -> Bool in
+            return first.localizedStandardCompare(second) == .orderedAscending
+        }
+        var rows: [PageListRow] = []
+        for name in names {
+            rows.append(PageListRow(position: rows.count, page: name))
+        }
+        return rows
+    }
+
     var title: String {
+        if isSaidInATable {
+            return Wording.severalChanged(pagesChanged)
+        }
         switch moment {
         case .asItWasPublished:
             return Wording.reachedAsPublished(page)
@@ -122,11 +166,12 @@ nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
 
     // MARK: - Initializer
 
-    init(moment: Moment, page: String, pageURL: URL, versionsKept: [URL]) {
+    init(moment: Moment, page: String, pageURL: URL, versionsKept: [URL], pagesChanged: Int = 1) {
         self.moment = moment
         self.page = page
         self.pageURL = pageURL
         self.versionsKept = versionsKept
+        self.pagesChanged = pagesChanged
     }
 
     /// One page alone, published or hidden while another program saved it.
@@ -137,16 +182,23 @@ nonisolated struct AnotherProgramChangedAPage: Equatable, Sendable {
         )
     }
 
-    /// Nil unless one version of one page was kept: more than one is ruling
-    /// 224.G1's, a table of its own.
+    /// What a button that worked has to tell; nil when no version of a page
+    /// was kept.
     init?(keptAfterAButton kept: [UndoKeptVersion]) {
         var ofPages: [UndoKeptVersion] = []
+        var versionsKept: [URL] = []
+        var pages: Set<String> = []
         for version in kept where version.page != nil {
             ofPages.append(version)
+            versionsKept.append(version.kept)
+            pages.insert(version.relativePath)
         }
-        guard ofPages.count == 1, let only = ofPages.first, let page = only.page else {
+        guard let first = ofPages.first, let page = first.page else {
             return nil
         }
-        self.init(moment: .afterAButton, page: page, pageURL: only.fileURL, versionsKept: [only.kept])
+        self.init(
+            moment: .afterAButton, page: page, pageURL: first.fileURL,
+            versionsKept: versionsKept, pagesChanged: pages.count
+        )
     }
 }

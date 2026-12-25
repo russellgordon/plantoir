@@ -97,6 +97,9 @@ final class SectionProblems {
     /// Reads every section of `course` again: one section's record decides
     /// another's rows (`rowState`), so a course is read whole.
     func reload(folder: URL, course: Course) {
+        if !courseFolderCanBeSeen(course) {
+            return
+        }
         for sectionNumber in course.sectionNumbers {
             let url: URL = SectionProblemsRecord.url(courseFolder: course.directoryURL, sectionNumber: sectionNumber)
             let read: SectionProblemsRecord? = SectionProblemsRecord.read(url)
@@ -109,6 +112,13 @@ final class SectionProblems {
             }
             workOutWhatIsUnanswered(read, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
         }
+    }
+
+    /// Whether the course's folder is there to be read. A folder that is not
+    /// says nothing about its sections, so the band keeps the lines it shows
+    /// (#1068, ruling 225.5) rather than losing them to a drive that has gone.
+    private func courseFolderCanBeSeen(_ course: Course) -> Bool {
+        return FileManager.default.fileExists(atPath: course.directoryURL.path)
     }
 
     /// Reads every course's records.
@@ -153,6 +163,9 @@ final class SectionProblems {
     /// read when one can have changed and never while a view is drawn
     /// (`linksChecklist.offeredWhen.whenItIsRead`).
     func reloadTheHiddenPages(folder: URL, course: Course, sectionNumber: Int) {
+        if !courseFolderCanBeSeen(course) {
+            return
+        }
         let offer: LinksChecklistOffer? = LinksChecklistOffer.read(
             courseDirectory: course.directoryURL, section: sectionNumber
         )?.offer

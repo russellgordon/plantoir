@@ -3226,8 +3226,8 @@ first linked the page directly. Nothing is sent anywhere. The rules are
 `contracts/shared-rules.json` → `myProgress` (and `myProgressBuilt` for the
 trail line); this section says how it is built and why. The Course
 Settings switch and list of headings are `myProgress.settings` (#595;
-[`08`](08-course-config-reference.md)). Left for #595: the date and unit
-filter, the print check, the skill notes.
+[`08`](08-course-config-reference.md)); the page on paper is L8 and
+its two menus L9 (#595).
 
 ### L1. The files
 
@@ -3534,6 +3534,58 @@ off (`overflow-anchor: none`, which Safari never had): the heading at the
 window's top once settled, five runs out of five; a reader who scrolls up
 at once is left there. Must-fail: the script's listener disabled in the
 built bundle.
+
+### L8. The page on paper (#595)
+
+My Progress prints as it stands, under the browser's own Print command: it is
+not a `printable: true` page, so #501's block (F9) takes the sidebars away and
+nothing else changes. Measured 2026-12-25 (M4 Pro, Chrome for Testing 155,
+EXC2O with Progress Fixture, background graphics off): in the light theme
+everything was already right. In the DARK theme the words were darkened by the
+browser for white paper, but each item's box was an edge, which it never
+darkens: no edge darker than 200 of 255, so a ticked and an unticked item
+differed by a faint tick and a strike-through alone. `progress.scss` now gives
+the marks, their ticks and the strike-through #4e4e4e there, as `tasks.scss`
+does the page's own boxes. REJECTED: opening every level for paper (the
+paper would then not be what the student sees, and a course's whole list is
+many sheets); a Print button (nothing on the page needs one).
+`browser-checks/my_progress.mjs` prints it in both themes, open and closed:
+every word shown is on the paper whole, nothing from a closed level is, and
+each mark is in ink with its tick inside it only when ticked. The reading of
+a box's ink is `browser-checks/lib/paper_ink.mjs`, shared with
+`task_boxes.mjs`. Must-fail: the four dark marks, before the rule.
+
+### L9. The two menus (#595; ruling 230.5, 2026-12-25)
+
+"Unit: All Units" and "Dates: All Dates", under the page's first sentence:
+the browser's own `<select>`s and date boxes, so each browser opens them its
+own way. `myProgress.filter` holds the words, the rule and the cases.
+
+- **One manifest, cut down, drawn by the same code.** `keepChosen` in
+  `progressRules.ts` answers a manifest with only what the menus leave, and
+  the page draws that one, so the totals, each count and the tables cannot
+  disagree. Only `.plantoir-progress-results` is drawn again on a choice; the
+  menus stay put, so the keyboard's place in them is kept.
+- **A class's day is the first ten characters of its date**, never moved to
+  the student's time zone; "last 7 days" ends today where the student is.
+  Other pages have no class, so they show only with both menus on All.
+- **The course's own word** ("Thread: All Threads") is filled in by the build
+  (`my_progress.words_for`), its plural included, and travels in the
+  manifest's words. A club's word is empty: no unit menu, and a sentence for no
+  matches that does not name one.
+- **Custom Dates opens on the first and the last class on the page**, so
+  no class disappears before the student has set a day; Other pages, which
+  have no day, do.
+- **The totals, or the sentence in their place, are one `role="status"`** that
+  stays put while its content changes, so a screen reader says the counts a
+  choice changed and not the tables under them.
+- **The choice is not remembered; which levels are open still is.** A level the
+  menus leave out is not drawn, so `rememberOpen` keeps its earlier answer
+  instead of reading "not open".
+
+On paper the menus print in the browser's light look (`color-scheme: light`
+under `@media print`): in the dark theme they printed as grey words on a dark
+block (seen, 2026-12-25).
 
 ## M. Pictures laid out before they scroll into view (#609, v1.8.4)
 

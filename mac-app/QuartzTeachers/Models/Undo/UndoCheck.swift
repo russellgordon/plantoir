@@ -1118,15 +1118,35 @@ nonisolated enum UndoSwap {
         /// Makes the folder a place goes in, noting each level it made, by
         /// `mkdir` on the place's String, so each new folder has exactly
         /// the bytes of its name (#899 U4d-0a). False when the folder is
-        /// still not there.
+        /// still not there, with `errno` saying why.
         @discardableResult
         func makeTheFolder(for place: String) -> Bool {
             var made: [String] = []
             let isThere: Bool = UndoPlacePath.makeFolders(UndoPlacePath.parent(of: place), made: &made)
+            let failure: Int32 = errno
             for folder in made {
                 foldersMade.append(folder)
             }
+            // For the caller, whatever the lines above did to it.
+            errno = failure
             return isThere
+        }
+
+        /// Puts what is at `from` at `place` by the rename that never
+        /// replaces, making the folder it goes in first: nil when it went.
+        /// A disk too full to make that folder is said as a full disk: the
+        /// rename after it would only say that there is no such folder (#1068).
+        func putInPlace(_ from: String, at place: String, namedAs path: String) -> UndoRefusal? {
+            if !makeTheFolder(for: place) {
+                let failure: Int32 = errno
+                if FullDisk.isWhat(failure) {
+                    return UndoSwap.refusal(forAFailedPlacingOf: path, failure: failure)
+                }
+            }
+            if !UndoPlacePath.renameExclusively(from, onto: place) {
+                return UndoSwap.refusal(forAFailedPlacingOf: path, failure: errno)
+            }
+            return nil
         }
 
         /// Removes every folder `makeTheFolder` made that is still empty,
@@ -1177,9 +1197,7 @@ nonisolated enum UndoSwap {
                 // Staging writes a NEW file, which no other program can be
                 // holding, so this is never `fileIsInUse`: the disk is full
                 // or the folder will not take a new file.
-                if case UndoJournalError.couldNotStoreContent(let failure) = error {
-                    stagingFailure = failure
-                }
+                stagingFailure = UndoSwap.stagingErrorNumber(of: error)
                 _ = UndoSwap.removeStaged(stagedURL)
                 return nil
             }
@@ -1465,15 +1483,27 @@ nonisolated enum UndoSwap {
             }
             if case .makeTree(let listing, let contents) = target.change {
                 let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
-                makeTheFolder(for: target.place)
+                // The error number the folder was turned down with, so a full
+                // disk is said as one (#1068).
+                var treeFailure: Int32 = 0
+                var isMade: Bool = makeTheFolder(for: target.place)
+                if !isMade {
+                    treeFailure = errno
+                }
                 _ = UndoSwap.removeStaged(stagedURL)
-                let failsHere: Bool = UndoKillPoints.stagingWriteFailsAt?(targetIndex) == true
-                if failsHere || !UndoTreeReading.make(listing, contents: contents, at: stagedURL) {
+                if isMade && UndoKillPoints.stagingWriteFailsAt?(targetIndex) == true {
+                    isMade = false
+                    treeFailure = ENOSPC
+                }
+                if isMade {
+                    isMade = UndoTreeReading.make(listing, contents: contents, at: stagedURL, failure: &treeFailure)
+                }
+                if !isMade {
                     _ = UndoSwap.removeStaged(stagedURL)
                     staged.append(nil)
                     tidy()
                     removeTheFoldersMade()
-                    return .refused(.couldNotWrite(path: target.relativePath))
+                    return .refused(.couldNotWrite(path: target.relativePath, diskIsFull: FullDisk.isWhat(treeFailure)))
                 }
                 staged.append(stagedURL)
                 continue
@@ -1568,10 +1598,8 @@ nonisolated enum UndoSwap {
                 } else if atFrom != .holdsTheContent || atTarget != .free {
                     refusal = .changedSince(firstPath: namedAs, others: 0)
                 } else {
-                    makeTheFolder(for: target.place)
-                    if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedPlacingOf: namedAs, failure: errno)
-                    } else {
+                    refusal = putInPlace(from.path, at: target.place, namedAs: namedAs)
+                    if refusal == nil {
                         followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
                             foldersLeftOutOfAMove.append(UndoPlacePath.url(root: target.placeURL, relative: inside))
@@ -1605,10 +1633,8 @@ nonisolated enum UndoSwap {
                 } else if atThePlace != .absent {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
-                    makeTheFolder(for: target.place)
-                    if !UndoPlacePath.renameExclusively(stagedFolder.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
-                    } else {
+                    refusal = putInPlace(stagedFolder.path, at: target.place, namedAs: target.relativePath)
+                    if refusal == nil {
                         // Read once where it now is (row 1's review, LOW 2):
                         // a folder that cannot be read just now cannot be
                         // told changed, so it goes back with cannotTellNow;
@@ -1746,9 +1772,8 @@ nonisolated enum UndoSwap {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
                     if makesItsFolder {
-                        makeTheFolder(for: target.place)
-                    }
-                    if !UndoPlacePath.renameExclusively(from, onto: target.place) {
+                        refusal = putInPlace(from, at: target.place, namedAs: target.relativePath)
+                    } else if !UndoPlacePath.renameExclusively(from, onto: target.place) {
                         refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
                     }
                 }
@@ -2215,6 +2240,20 @@ nonisolated enum UndoSwap {
             return refusal(forAFailedChangeOf: path, failure: failure)
         }
         return .couldNotWrite(path: path)
+    }
+
+    /// The error number a staging write was turned down with, whether at the
+    /// write or as it was pushed to the disk; 0 when none was given.
+    static func stagingErrorNumber(of error: Error) -> Int32 {
+        guard let journalError = error as? UndoJournalError else {
+            return 0
+        }
+        switch journalError {
+        case .couldNotStoreContent(let failure), .couldNotSync(let failure):
+            return failure
+        default:
+            return 0
+        }
     }
 
     /// Removes `url`; 0 when it went, otherwise the error number the system
