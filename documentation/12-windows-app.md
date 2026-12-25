@@ -9437,6 +9437,13 @@ Since #770 (2026-12-23) the test closes the second window only once it shows
 its courses, as `RenameFolderWindowCloseUiTests` does, whose close works;
 before, it asked as soon as UI Automation saw the window. That a Close asked
 that early is lost is the likeliest cause, not a proven one.
+Since 2026-12-25 it no longer counts the process's top-level elements, either
+to see that window go or, under the confirmation, to see that nothing opened:
+a tooltip is one of them, and the pointer rests on the course's row. It asks
+for the window by its handle and for Plantoir's windows by their class, and a
+Plantoir that ended is said first, for it has no windows either.
+`HarnessSourceRuleTests.NoTestCountsTheProcesssTopLevelElements` keeps the
+count out of every UI test.
 The neighbouring UI tests the change touches (reference courses, Copy a Page,
 import for reference, Course Settings' Save, the sidebar's names) ran 13 of
 14; `ImportForReferenceUiTests.AnOldWorkingFolderIsImportedShelvedByYearAndLocked`

@@ -117,7 +117,7 @@ import { extname, join, normalize } from "node:path"
 import { gzipSync } from "node:zlib"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { realPointer } from "./lib/real_press.mjs"
-import { refusedSketchSays } from "./lib/refused_sketch.mjs"
+import { dragMoved, MESSAGE_CEILING_MS, refusedSketchSays, sketchOpens } from "./lib/refused_sketch.mjs"
 
 const [chromePath, siteFolder, pageA, pageB, sketchFile, quizPage] = process.argv.slice(2)
 if (!chromePath || !siteFolder || !pageA || !pageB || !sketchFile) {
@@ -226,8 +226,10 @@ function finish(code, message) {
 }
 
 const problems = []
-const timer = setTimeout(() => finish(1, "FAIL: the sketches were not checked within 300 s\n" + problems.join("\n")), 300000)
+// Only for a check that never ends: a loaded Mac must not meet it (#819).
+const timer = setTimeout(() => finish(1, "FAIL: the sketches were not checked within 900 s\n" + problems.join("\n")), 900000)
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+const clock = { now: () => performance.now(), pause }
 
 const WATCH = `window.__plantoirCheck = { violations: [], beforeprint: 0 };
 document.addEventListener("securitypolicyviolation", (event) => window.__plantoirCheck.violations.push(event.violatedDirective + " " + (event.blockedURI || "inline")));
@@ -317,13 +319,16 @@ async function connect(chunk) {
     await pressOn(index, `f.closest(".plantoir-quiz").querySelector(".plantoir-quiz-check")`, "Check")
     return true
   }
-  const waitFor = async (expression, tries = 120) => {
-    for (let attempt = 0; attempt < tries; attempt += 1) {
+  // Waits for the state itself. One ceiling for every wait, above the page's
+  // own 60 s (#819): it is met only by a state that never comes.
+  const waitFor = async (expression) => {
+    const started = clock.now()
+    for (;;) {
       const value = await evaluate(expression)
       if (value === true) return true
+      if (clock.now() - started >= MESSAGE_CEILING_MS) return false
       await pause(250)
     }
-    return false
   }
   // Taps the sketch at `index` on this page and waits for it to open.
   // Answers {opened, ms, bytes} - the time from the tap to the canvas, and
@@ -334,7 +339,7 @@ async function connect(chunk) {
     tapped = true
     fetchedSinceTap = []
     const before = bytes
-    const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`, 40)
+    const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`)
     if (!ready) return { opened: false, ms: null, bytes: 0, why: "no such sketch on the page" }
     if (watch === null) {
       await pressOn(index, `f.querySelector(".pl-geogebra-open")`, `sketch ${index}'s Open button`, { onPress: "window.__plantoirTap = performance.now()" })
@@ -343,9 +348,11 @@ async function connect(chunk) {
       if (pressed.why) return { opened: false, ms: null, bytes: 0, why: pressed.why }
       await watch.during()
     }
-    const opened = await waitFor(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; if (f && f.classList.contains("pl-geogebra-loaded") && f.querySelector(".pl-geogebra-applet canvas")) { window.__plantoirOpened = performance.now(); return true } return false })()`)
+    const { opened, why: message } = await sketchOpens({
+      read: async () => await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; if (!f) return { loaded: false, message: "" }; const loaded = f.classList.contains("pl-geogebra-loaded") && !!f.querySelector(".pl-geogebra-applet canvas"); if (loaded) window.__plantoirOpened = performance.now(); return { loaded, message: loaded ? "" : f.querySelector(".pl-geogebra-message").textContent } })()`),
+      clock,
+    })
     const ms = opened ? Math.round(await evaluate("window.__plantoirOpened - window.__plantoirTap")) : null
-    const message = opened ? "" : await evaluate(`document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-message").textContent`)
     // What a host that compresses (Netlify, Cloudflare) would send for it.
     let compressed = 0
     for (const url of new Set(fetchedSinceTap)) {
@@ -401,8 +408,8 @@ async function connect(chunk) {
         const atPress = await opening(0)
         if (!atPress.region || !atPress.visible || !atPress.opening) found.push(`${phase}: right after the press, the first sketch's card does not show its words: ${JSON.stringify(atPress)}`)
         // Then the box laid out under the card, its engine held.
-        const laidOut = await waitFor(`(() => { const box = document.querySelectorAll("figure.pl-geogebra")[0].querySelector(":scope > .pl-geogebra-applet"); return !box.hidden })()`, 120)
-        for (let attempt = 0; attempt < 120 && held.length === 0; attempt += 1) await pause(250)
+        const laidOut = await waitFor(`(() => { const box = document.querySelectorAll("figure.pl-geogebra")[0].querySelector(":scope > .pl-geogebra-applet"); return !box.hidden })()`)
+        for (const from = clock.now(); held.length === 0 && clock.now() - from < MESSAGE_CEILING_MS;) await pause(250)
         if (!laidOut || held.length === 0) found.push(`${phase}: the first sketch's box was ${laidOut ? "" : "not "}laid out and ${held.length} of the engine's requests were held, so the state while it opens could not be read`)
         during = await opening(0)
         // Each theme set explicitly, the page's attribute and the browser's
@@ -475,7 +482,7 @@ async function connect(chunk) {
         return { opening: state.opening, loaded: state.loaded, said: state.message === contract.words.site.couldNotLoad, message: state.message }
       },
       asked: () => filesRefused,
-      clock: { now: () => performance.now(), pause },
+      clock,
     })
     for (const note of answer.notes) console.log(`NOTE: ${phase}: with its file refused, ${note}`)
     fetchMode = "pass"
@@ -491,7 +498,7 @@ async function connect(chunk) {
   // value through the applet before and after (#755). The knob is found
   // from the slider's own XML: its place on the graphics view in pixels, its
   // width, and its range.
-  const dragSlider = async (index, name) => {
+  const dragSlider = async (index, name, { moves = true } = {}) => {
     // The page may still be scrolling (the tap's own focus, smoothly): the
     // knob is found once the page has stood still for three frames.
     await evaluate(`new Promise((resolve) => { let last = -1, still = 0, frames = 0; const look = () => { frames += 1; still = scrollY === last ? still + 1 : 0; last = scrollY; if (still >= 3 || frames > 300) resolve(true); else requestAnimationFrame(look) }; requestAnimationFrame(look) })`)
@@ -507,8 +514,11 @@ async function connect(chunk) {
       await pause(30)
     }
     await mouse("mouseReleased", knob.toX, 0)
-    await pause(100)
-    const after = await evaluate(`(() => { const box = document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-applet"); return window[box.id.replace(/-box$/, "")].getValue(${JSON.stringify(name)}) })()`)
+    const value = async () => await evaluate(`(() => { const box = document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-applet"); return window[box.id.replace(/-box$/, "")].getValue(${JSON.stringify(name)}) })()`)
+    // A drag that should move it is waited for; one that must not (the
+    // must-fail) has nothing to wait for and is given a second.
+    if (!moves) await pause(1000)
+    const after = moves ? await dragMoved({ read: value, before: knob.before, clock }) : await value()
     return { before: knob.before, after }
   }
   // What the sketch at `index` holds, through the applet: its objects, the
@@ -520,6 +530,8 @@ async function connect(chunk) {
   const dragPoint = async (index, name) => {
     const point = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; f.scrollIntoView({ block: "center", behavior: "instant" }); const box = f.querySelector(".pl-geogebra-applet"); const api = window[box.id.replace(/-box$/, "")]; if (!api || !api.exists(${JSON.stringify(name)})) return { why: "no such point" }; const system = /<coordSystem ([^>]*)\\/>/.exec(api.getXML() || ""); if (!system) return { why: "no coordinate system in the XML" }; const read = (key) => Number((new RegExp("\\\\b" + key + '="([^"]*)"').exec(system[1]) || [])[1]); let canvas = null; for (const each of Array.from(box.querySelectorAll("canvas"))) { if (canvas === null || each.width * each.height > canvas.width * canvas.height) canvas = each } if (canvas === null) return { why: "no canvas" }; const r = canvas.getBoundingClientRect(); const scale = r.width / canvas.offsetWidth; const at = (x, y) => [r.left + (read("xZero") + x * read("scale")) * scale, r.top + (read("yZero") - y * read("yscale")) * scale]; const x = api.getXcoord(${JSON.stringify(name)}), y = api.getYcoord(${JSON.stringify(name)}); const [fromX, fromY] = at(x, y); const [toX, toY] = at(x + 2, y + 2); return { fromX, fromY, toX, toY } })()`)
     if (!point || point.why || point.thrown) return { why: point?.why ?? point?.thrown ?? "no answer" }
+    const held = async () => JSON.stringify(await construction(index))
+    const before = await held()
     const mouse = (type, x, y, buttons) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 })
     await mouse("mouseMoved", point.fromX, point.fromY, 0)
     await pause(50)
@@ -530,7 +542,7 @@ async function connect(chunk) {
       await pause(30)
     }
     await mouse("mouseReleased", point.toX, point.toY, 0)
-    await pause(100)
+    await dragMoved({ read: held, before, clock })
     return { done: true }
   }
   // Presses GeoGebra's reset icon (showResetIcon: the two arrows in a circle)
@@ -554,16 +566,16 @@ async function connect(chunk) {
     return { x: Math.round(icon.x), y: Math.round(icon.y) }
   }
   // Waits for the sketch at `index` to hold `wanted` again after a reset:
-  // its own construction is what is waited on, never a clock; 10 s is only
-  // the bound past which it never will.
+  // its own construction is what is waited on, never a clock; the ceiling is
+  // only the bound past which it never will.
   const constructionComesBack = async (index, wanted) => {
-    let now = null
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      now = await construction(index)
+    const started = clock.now()
+    for (;;) {
+      const now = await construction(index)
       if (JSON.stringify(now) === JSON.stringify(wanted)) return { back: true, now }
+      if (clock.now() - started >= MESSAGE_CEILING_MS) return { back: false, now }
       await pause(250)
     }
-    return { back: false, now }
   }
   // 11 (#792): GeoGebra's reset icon pressed for real on the sketch at
   // `index`, after `change` has moved something a student can move. The
@@ -597,10 +609,10 @@ async function connect(chunk) {
   // built, and kept that half as its start.
   const keysWhileLinesRun = async (phase, index) => {
     tapped = true
-    const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`, 40)
+    const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`)
     if (!ready) return { why: "no such sketch on the page" }
     await pressOn(index, `f.querySelector(".pl-geogebra-open")`, `sketch ${index}'s Open button`)
-    const loaded = await waitFor(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; return !!f && f.classList.contains("pl-geogebra-loaded") && !!f.querySelector(".pl-geogebra-applet canvas") })()`, 240)
+    const loaded = await waitFor(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; return !!f && f.classList.contains("pl-geogebra-loaded") && !!f.querySelector(".pl-geogebra-applet canvas") })()`)
     if (!loaded) return { why: "it did not open" }
     const ran = `document.querySelectorAll("figure.pl-geogebra")[${index}].dataset.geogebraCommands === "ran"`
     const key = async (type, key, code, keyCode, modifiers, text) => send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers, ...(text ? { text } : {}) })
@@ -616,14 +628,14 @@ async function connect(chunk) {
       pressedBeforeRan = true
     }
     if (!pressedBeforeRan) return { why: "its lines had run before a key could be pressed, so the keys prove nothing" }
-    if (!(await waitFor(ran, 120))) return { why: "its lines did not finish running" }
+    if (!(await waitFor(ran))) return { why: "its lines did not finish running" }
     const wanted = await evaluate(`JSON.parse(document.querySelectorAll("figure.pl-geogebra")[${index}].dataset.geogebra).commands.length`)
     const count = async () => { const now = await construction(index); return now.names === "threw" ? -1 : now.names === "" ? 0 : now.names.split(",").length }
     const built = await count()
     const pressed = await pressReset(index)
     if (pressed.why) return { why: `its reset icon could not be pressed: ${pressed.why}` }
     let afterReset = -1
-    for (let attempt = 0; attempt < 40; attempt += 1) {
+    for (const from = clock.now(); clock.now() - from < MESSAGE_CEILING_MS;) {
       afterReset = await count()
       if (afterReset === wanted) break
       await pause(250)
@@ -634,7 +646,7 @@ async function connect(chunk) {
     const target = urlOf(page)
     const changed = await evaluate(`(() => { if (typeof window.spaNavigate !== "function") return false; window.spaNavigate(new URL(${JSON.stringify(target)})); return true })()`)
     if (!changed) return { changed: false, frame: false }
-    const arrived = await waitFor(`location.href === ${JSON.stringify(target)} && document.querySelectorAll("figure.pl-geogebra").length > 0`, 40)
+    const arrived = await waitFor(`location.href === ${JSON.stringify(target)} && document.querySelectorAll("figure.pl-geogebra").length > 0`)
     return { changed: arrived, frame: await frameUnderHtml() }
   }
 
@@ -658,7 +670,7 @@ async function connect(chunk) {
       tapped = false
       engineRequests = 0
       await send("Page.navigate", { url: urlOf(pageA) })
-      await waitFor(`document.readyState === "complete" && document.querySelectorAll("figure.pl-geogebra").length > 0`, 40)
+      await waitFor(`document.readyState === "complete" && document.querySelectorAll("figure.pl-geogebra").length > 0`)
       await pause(500)
       if (engineRequests !== 0) problems.push(`${phase}: ${engineRequests} requests for GeoGebra before any tap`)
       const first = await opensInItsBox(phase)
@@ -667,7 +679,7 @@ async function connect(chunk) {
       const commands = await tap(1)
       if (!commands.opened) problems.push(`${phase}: the sketch made from commands on ${pageA} did not open (${commands.why})`)
       // 7: which of its lines GeoGebra refused, and in what words.
-      const ran = await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].dataset.geogebraCommands === "ran"`, 80)
+      const ran = await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].dataset.geogebraCommands === "ran"`)
       // What each sketch holds as it opened, for the reset (11, #792).
       const fileAtStart = await construction(0)
       const linesAtStart = await construction(1)
@@ -706,7 +718,7 @@ async function connect(chunk) {
       if (fileReset) problems.push(fileReset)
       resetSaid = linesReset || fileReset ? "" : `, the reset icon pressed for real on both, each back as it opened (${(linesAtStart.names.match(/,/g) ?? []).length + 1} objects and a = ${linesAtStart.a}; ${fileAtStart.names}) and dragged again`
       const removedTheOldWay = await evaluate(`(async () => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const box = f.querySelector(".pl-geogebra-applet"); const api = window[box.id.replace(/-box$/, "")]; const came = new Promise((resolve) => { const watcher = new MutationObserver(() => { const dialog = box.querySelector(".dialogComponent"); if (dialog === null) return; dialog.remove(); for (const shade of Array.from(document.querySelectorAll(".gwt-PopupPanelGlass"))) shade.remove(); watcher.disconnect(); resolve(true) }); watcher.observe(box, { childList: true, subtree: true }); setTimeout(() => { watcher.disconnect(); resolve(false) }, 10000) }); api.setErrorDialogsActive(true); api.evalCommand(${JSON.stringify(contract.commands.endOfLine)}); api.setErrorDialogsActive(false); return await came })()`)
-      const mustFail = removedTheOldWay === true ? await dragSlider(1, "a") : { why: "no dialog came to remove" }
+      const mustFail = removedTheOldWay === true ? await dragSlider(1, "a", { moves: false }) : { why: "no dialog came to remove" }
       if (mustFail.why) problems.push(`${phase}: the must-fail could not run: ${mustFail.why}`)
       else if (mustFail.after !== mustFail.before) problems.push(`${phase}: must-fail did not fail: with a dialog removed from the page the way the loader did before #755, the drag still moved a from ${mustFail.before} to ${mustFail.after}, so the drag check proves nothing`)
       dragSaid = `slider a dragged ${drag.before} to ${drag.after} (${usable?.shades} shades left), and ${mustFail.before} to ${mustFail.after} after a dialog removed the old way`
@@ -768,7 +780,7 @@ async function connect(chunk) {
         // tap, as on the first page, and are Quartz's, not GeoGebra's.
         tapped = false
         await send("Page.navigate", { url: urlOf(quizPage) })
-        await waitFor(`document.readyState === "complete" && document.querySelectorAll(".plantoir-quiz figure.pl-geogebra").length >= 2 && document.querySelector(".plantoir-quiz-check") !== null`, 40)
+        await waitFor(`document.readyState === "complete" && document.querySelectorAll(".plantoir-quiz figure.pl-geogebra").length >= 2 && document.querySelector(".plantoir-quiz-check") !== null`)
         await pause(500)
         const atLoad = engineRequests
         if (atLoad !== 0) problems.push(`${phase}: ${atLoad} requests for GeoGebra when the quiz page loaded`)
@@ -779,7 +791,7 @@ async function connect(chunk) {
         if (!explained || !explained.explain || explained.visible) problems.push(`${phase}: the explanation's sketch is not hidden inside the explanation before the answer: ${JSON.stringify(explained)}`)
         // Answer the explanation's question rightly, as a student would.
         const answered = await answerRightly(1)
-        const shown = answered === true && await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
+        const shown = answered === true && await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`)
         await pause(500)
         const afterAnswer = engineRequests
         if (!shown) problems.push(`${phase}: answering the question did not show its explanation's sketch`)
@@ -798,10 +810,10 @@ async function connect(chunk) {
         // size and still running commands (stage 5 review, item 2).
         await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; window.__plantoirExplained = f.querySelector(".pl-geogebra-applet"); return true })()`)
         await pointer.press(`document.querySelector(".plantoir-quiz-start-again")`, "Start again")
-        const hiddenAgain = await waitFor(`!document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
+        const hiddenAgain = await waitFor(`!document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`)
         if (!hiddenAgain) problems.push(`${phase}: Start again did not hide the explanation's sketch`)
         await answerRightly(1)
-        const shownAgain = await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
+        const shownAgain = await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`)
         await pause(500)
         const again = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const box = f.querySelector(".pl-geogebra-applet"); const size = box ? box.getBoundingClientRect() : { width: 0, height: 0 }; const canvas = box ? box.querySelector("canvas") : null; const drawn = canvas ? canvas.getBoundingClientRect() : { width: 0, height: 0 }; let ran = null; try { const api = window[box.id.replace(/-box$/, "")]; api.evalCommand("plantoirShownAgain = 5"); ran = api.getValue("plantoirShownAgain") } catch (error) { ran = String(error) } return { same: box === window.__plantoirExplained, connected: !!box && box.isConnected, width: Math.round(size.width), height: Math.round(size.height), canvasWidth: Math.round(drawn.width), canvasHeight: Math.round(drawn.height), ran } })()`)
         if (!shownAgain || !again || !again.same || !again.connected || again.width === 0 || again.height === 0 || again.canvasWidth === 0 || again.canvasHeight === 0 || again.ran !== 5) {

@@ -4531,7 +4531,12 @@ the figure went 435.58 → 829.17 → 433.58 px, a 393.6 px jump and back.
   waits 75 s, past the page's own 60 s `GIVE_UP_MS`; it once waited about 20 s
   after a press it never confirmed, and failed a gate now and then on a busy
   Mac with an empty message. With the refusal held back 25 s in a real Chrome
-  the old wait fails with that same line and this one passes. On dev's loader it
+  the old wait fails with that same line and this one passes. Since
+  2026-12-25 every wait in the check has that one ceiling: opening a sketch
+  was waited for about 30 s, half the page's own limit, and a drag was read
+  0.1 s after the pointer let go. A sketch is now waited for until it opens
+  or the page says it could not, and a drag until the sketch shows it; the
+  must-fail drag, which must move nothing, is still read after a set time. On dev's loader it
   fails twelve ways per phase, the 393.6 px jump among them. The box-under-card
   reading cannot fail in Chromium, which kept the ratio without the fix;
   the same reading in headless WebKit (outside the gate, Playwright) fails
