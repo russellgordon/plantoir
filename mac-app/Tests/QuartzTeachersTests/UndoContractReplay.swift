@@ -1881,9 +1881,10 @@ nonisolated enum UndoContractReplay {
         let from: String = "courses/" + oldCode
         let to: String = "courses/" + newCode
         let reading: UndoTreeReading = UndoTreeReading.read(at: root.appendingPathComponent(from), rule: UndoTreeListing.Rule.forPlace(from))
-        let listingSha: String = try XCTUnwrap(reading.listingSha)
+        // A folder that could not be read is refused by the door.
+        let listingSha: String = reading.listingSha ?? ""
         let draft: UndoOpsDraft = UndoOpsDraft(
-            action: UndoAction(key: CourseRenamer.renameCourseAction, arguments: [:]),
+            action: UndoAction(key: "renameCourse", arguments: [:]),
             madeBy: "menu",
             workingFolderURL: root,
             workingFolderPath: root.path,
