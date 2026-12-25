@@ -579,6 +579,7 @@ final class ScheduledDeployAsSetNowTests: XCTestCase {
     /// The run puts a front page left behind right, in the course folder it
     /// finds, and leaves one still locked as it is (#1175, ruling 230.2).
     func testTheRunPutsAFrontPageLeftBehindRight() throws {
+        try writeSettings([:])
         let made: Course = try course()
         try FileManager.default.createDirectory(
             at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
