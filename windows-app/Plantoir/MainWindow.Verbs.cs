@@ -136,9 +136,10 @@ public sealed partial class MainWindow
     /// has ended, in the words Hide Pages… has. Try Again changes the front page
     /// alone, and the message comes back only for that press.
     /// </summary>
-    internal async Task SayTheFrontPageIsBehindAfterADeploy(FrontPageStillShows behind)
+    internal async Task SayTheFrontPageIsBehindAfterADeploy(string folder, FrontPageStillShows behind)
     {
-        if (Verbs() is not { } verbs) return;
+        // Another working folder may have a course of the same code.
+        if (!WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
         string item = SectionVerbDialog.MenuPath(Item.HidePages, Workspace.ClassNounOf(behind.CourseCode));
         FrontPageStillShows? still = behind;
         while (still is { } now)

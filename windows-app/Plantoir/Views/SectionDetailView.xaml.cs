@@ -3049,7 +3049,8 @@ public sealed partial class SectionDetailView : UserControl
     /// </summary>
     private void SayAFrontPageLeftBehind()
     {
-        if (_deployRun.TakeTheFrontPageLeftBehind() is { } behind) _ = _window.SayTheFrontPageIsBehindAfterADeploy(behind);
+        if (_deployRun.TakeTheFrontPageLeftBehind() is { } behind && _folderThisSectionRegisteredIn is { } folder)
+            _ = _window.SayTheFrontPageIsBehindAfterADeploy(folder, behind);
     }
 
     /// <summary>

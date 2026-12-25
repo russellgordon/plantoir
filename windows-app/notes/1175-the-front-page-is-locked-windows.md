@@ -51,7 +51,7 @@ Microsoft's guidance, read live on 2026-12-24 (learn.microsoft.com, Windows apps
 - An older class chosen by hand: left alone, by H1.
 - Another program holds the front page so that it cannot even be read: which class it shows is unknown, so nothing is said.
 - After Try Again has worked from the menu, the same older class is put back by hand, then a class already published is asked for by its date: that window's server still remembers the refusal and offers the front page again.
-- The assistant's question at Deploy was answered but its deploy never reached a section window: the message is dropped at that section's next question.
+- The assistant's question at Deploy was answered but its deploy never reached a section window, or the window opened another working folder while it deployed: the message is dropped at that section's next question.
 - Re-date, Roll Over and Get Ready stay silent: ruling 223.4, its own piece.
 
 ## Proof
