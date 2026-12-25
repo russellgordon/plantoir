@@ -104,7 +104,9 @@ public static class ReferenceReplacer
         /// <summary>Whether Obsidian holds the course folder.</summary>
         public required Func<string, bool> ObsidianHoldsIt { get; init; }
 
-        internal Func<Course, string, BackupOccasion, string> BackUp { get; init; } = CourseArchiver.BackUpCourse;
+        /// <summary>The old course's backup, which takes the place of none: it is never deleted (<c>referenceCourses.replacing.rule</c>), each try's own.</summary>
+        internal Func<Course, string, BackupOccasion, string> BackUp { get; init; } =
+            (course, coursesDirectory, occasion) => CourseArchiver.BackUpCourse(course, coursesDirectory, occasion);
 
         internal Func<string, string, BackupCheck> CheckTheBackUp { get; init; } = ReferenceReplacer.CheckTheBackUp;
 

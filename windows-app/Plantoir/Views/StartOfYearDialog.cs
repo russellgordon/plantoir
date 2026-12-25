@@ -29,7 +29,8 @@ public static class StartOfYearDialog
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
                                                  string? notice = null,
-                                                 Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null)
+                                                 Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null,
+                                                 string? copyToReplace = null)
     {
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
@@ -187,16 +188,17 @@ public static class StartOfYearDialog
             try
             {
                 bool? changed = false;
-                if (copyForTryAgain is not null || backupStopped is not null)
+                if (copyForTryAgain is not null || notSaved is not null || backupStopped is not null)
                     changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
                 changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below
                 // Null: the working folder is still away, so what stopped it before is said again.
                 if (changed is not null)
                 {
-                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) gone =
-                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
+                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy, string? ToReplace) gone =
+                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain, copyToReplace));
                     copyForTryAgain = gone.Copy;
+                    copyToReplace = gone.ToReplace;
                     said = gone.Said;
                     notSaved = gone.NotSaved;
                     backupStopped = gone.NotBackedUp;
@@ -220,7 +222,8 @@ public static class StartOfYearDialog
         await show(dialog);
         leftIsFollowed?.Dispose();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);
+            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown,
+                                    copyToReplace: copyToReplace);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.
@@ -335,21 +338,21 @@ public static class StartOfYearDialog
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
-    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
-                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved)
+    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy, string? ToReplace) GoAndSayWhereItStopped(string folder, Course course, int section,
+                                                                                         AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved, string? copyToReplace)
     {
 #if DEBUG
         // A UI test's (#912 C): Go holds here, its mark begun, before it changes anything.
         StartOfYearGoing.HoldForTests();
 #endif
-        string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out ChangeLeftPartWay? left,
+        string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, ref copyToReplace, out ChangeLeftPartWay? left,
                           out SaveThatStopped? notSaved, out BackupStopped? notBackedUp);
-        return (said, left, notSaved, notBackedUp, copyAlreadySaved);
+        return (said, left, notSaved, notBackedUp, copyAlreadySaved, copyToReplace);
     }
 
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet says.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
-                              ref string? copyForTryAgain, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved,
+                              ref string? copyForTryAgain, ref string? copyToReplace, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved,
                               out BackupStopped? notBackedUp)
     {
         left = null;
@@ -375,10 +378,11 @@ public static class StartOfYearDialog
         try
         {
             outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-                new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+                new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);
         }
-        catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }
+        catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain, copyToReplace); }
         copyForTryAgain = outcome.CopyForTryAgain;
+        copyToReplace = outcome.CopyToReplace;
         // Part way: rows and buttons, never the assistants' sentences.
         if (outcome.LeftPartWay is { } partWay)
         {

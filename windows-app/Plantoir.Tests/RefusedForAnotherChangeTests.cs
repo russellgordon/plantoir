@@ -312,9 +312,9 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         AssistRefusal refusal;
         using (HoldTheList(list)) refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
 
-        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, "ICS3U", listIsBusy: true)), refusal.Message);
-        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
-        Assert.Null(refusal.SaveStopped);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, 1, "ICS3U", listIsBusy: true)), refusal.Message);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, 1, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
+        Assert.Equal(RefusedForAnotherChange.AddClass(noun, 1, "ICS3U", listIsBusy: true), refusal.SaveStopped?.Title);
         Assert.Equal(before, Directory.GetFiles(classes));
     }
 

@@ -88,6 +88,7 @@ extension SectionVerbSheetModel {
         }
         if let stopped = outcome.saveStopped {
             saveStopped = stopped
+            wasStoppedForAnotherChange = stopped.isForAnotherChange
             stoppedChange = StoppedChange(stopped)
             stage = stageLastRead
             return
@@ -143,6 +144,7 @@ extension SectionVerbSheetModel {
         stoppedChange = StoppedChange(stillLeft)
         if stillLeft.wasPutBackElsewhere {
             saveStopped = stillLeft.notMade
+            wasStoppedForAnotherChange = false
         }
         stage = stageLastRead
         return false

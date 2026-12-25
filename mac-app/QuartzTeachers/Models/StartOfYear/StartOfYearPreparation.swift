@@ -72,6 +72,8 @@ enum StartOfYearPreparation {
     /// The copy is Plantoir's own, saved before an action (785b-4).
     /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped Go
     /// saved, used while it is still there and the plan is the one shown.
+    /// `copyToReplace` is one saved before another change finished: the new
+    /// copy is saved in its place.
     /// `whenTheCopyIsSaved` is awaited once the copy is saved, before
     /// anything is planned again or written: a test holds a Go there.
     static func carryOut(
@@ -81,6 +83,7 @@ enum StartOfYearPreparation {
         workspaceURL: URL,
         today: CalendarDay,
         copyAlreadySaved: URL? = nil,
+        copyToReplace: URL? = nil,
         backUp: (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         },
@@ -149,7 +152,9 @@ enum StartOfYearPreparation {
             backupURL = copyAlreadySaved
         } else {
             do {
-                backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
+                backupURL = try await CourseArchiver.$copyToReplace.withValue(copyToReplace) {
+                    return try await backUp(course, coursesDirectoryURL, .beforeAnAction)
+                }
             } catch {
                 noteNotDone("backupFailed", course: course, section: sectionNumber)
                 return .backupStopped(BackupStopped(course: course.displayCode, notDone: .nothingChanged, error: error))

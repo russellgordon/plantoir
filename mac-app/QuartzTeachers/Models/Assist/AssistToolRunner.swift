@@ -142,12 +142,14 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
-    /// The menu's runner: whether the running call is a Try Again of the
-    /// change just put back (#1068), set for one call by `SectionVerbs`.
+    /// The menu's runner: whether the running call goes on with the change
+    /// just put back, as Try Again does (#1068), set for one call by `SectionVerbs`.
     @ObservationIgnored var isTryingAgain: Bool = false
 
-    /// The menu's runner: the copy the last change saved, which its Try Again uses.
-    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL)?
+    /// The menu's runner: the copy the last change saved, which its Try Again
+    /// uses, or replaces when it was saved before another change finished and
+    /// so does not hold that one (`missesAChange`).
+    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL, missesAChange: Bool)?
 
     /// The most recent backup this conversation made, for a window that wants
     /// to offer the teacher a way back to where the chat started. Nil until
@@ -198,6 +200,11 @@ final class AssistToolRunner {
     /// argument and not in any schema: the menu sets it in code, around that
     /// one call.
     @ObservationIgnored var previewFollowsAChange: Bool = true
+
+    /// Whether the running hide is of the classes a teacher unticked at
+    /// Deploy: what could not be hidden is then called that, never the pages
+    /// ticked (ruling 226.1). Set in code around that one call, as above.
+    @ObservationIgnored var hidesWhatWasUntickedAtDeploy: Bool = false
 
     /// How many times this runner has written the teacher's files WITHOUT
     /// adding an undo entry (#531): Make Room for Classes (which records none
@@ -2035,12 +2042,20 @@ final class AssistToolRunner {
         }
         // Try Again after a change that was put back (#1068): the copy that
         // attempt saved still holds the course as it is, so none is added.
+        // One stopped by another change does not hold that change, so a new
+        // one is saved in its place (`theCopyOfTheCourse`); it is remembered
+        // until then, for a new one that cannot be saved.
+        var copyToReplace: URL? = nil
         if surface == .menu {
             if isTryingAgain, let copy = copyOfTheLastMenuChange, copy.courseCode == code,
                FileManager.default.fileExists(atPath: copy.fileURL.path) {
-                return true
+                if !copy.missesAChange {
+                    return true
+                }
+                copyToReplace = copy.fileURL
+            } else {
+                copyOfTheLastMenuChange = nil
             }
-            copyOfTheLastMenuChange = nil
         }
         if let underWay = backupsInFlight[code] {
             let sharedURL: URL? = await underWay.value
@@ -2049,12 +2064,15 @@ final class AssistToolRunner {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return false
         }
+        let replacedURL: URL? = copyToReplace
         let saving: Task<URL?, Never> = Task { @MainActor in
             let backupURL: URL
             do {
-                backupURL = try await self.savingACopy(
-                    of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
-                )
+                backupURL = try await CourseArchiver.$copyToReplace.withValue(replacedURL) {
+                    return try await self.savingACopy(
+                        of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
+                    )
+                }
             } catch {
                 self.backupProblems[code] = error
                 return nil
@@ -2100,7 +2118,7 @@ final class AssistToolRunner {
         if surface == .menu {
             conversationBackups[code] = backupURL
             conversationBackupURL = backupURL
-            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL)
+            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL, missesAChange: false)
             return
         }
         if conversationBackups[code] != nil {
@@ -2305,7 +2323,8 @@ final class AssistToolRunner {
             }
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
                 for: named, classes: ClassPages.list(forSection: sectionNumber, in: course),
-                unitWord: course.configuration.unitWord, fromASheet: surface == .menu
+                unitWord: course.configuration.unitWord, fromASheet: surface == .menu,
+                untickedAtDeploy: hidesWhatWasUntickedAtDeploy, noun: course.configuration.classNoun
             )
             return refusedWhenTheSaveStopped(
                 error, change: plan.publishes ? .published(asked) : .hidden(asked), course: course,
@@ -2618,6 +2637,11 @@ final class AssistToolRunner {
                 error, nothing: nothing, what: what.said(noun: .class), sectionNumber: sectionNumber
             )
             return AssistToolOutcome.refused(said, showingTheTeacher: what.inTheCoursesWords(said, noun: noun))
+        }
+        if stopped.isForAnotherChange {
+            // Saved before the other change finished, so it does not hold it:
+            // Try Again saves a new one in its place (`theCopyOfTheCourse`).
+            copyOfTheLastMenuChange?.missesAChange = true
         }
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
@@ -4615,12 +4639,12 @@ final class AssistToolRunner {
     }
 
     private func planAddNextClass(_ arguments: [String: Any]) -> AssistToolOutcome {
+        if let waiting = addClassWaitsForARename(arguments) {
+            return waiting
+        }
         // The Section menu's own duplicate (#897), read on `.menu` only.
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return planMenuDuplicate(fromTheMenu, arguments)
-        }
-        if let waiting = addClassWaitsForARename(arguments) {
-            return waiting
         }
         // Duplicating renames pages the teacher's links point at, so it is
         // described rather than planned-then-described: one description, from
@@ -5351,6 +5375,15 @@ final class AssistToolRunner {
         )
     }
 
+    /// How many classes a call to add them asks for: its `days`, on the end
+    /// of a numbered unit, or the one next class (`nextClassPlan`).
+    private func howManyClassesAreAskedFor(_ arguments: [String: Any]) -> Int {
+        guard Int(text("unit", in: arguments)) != nil, let howMany = number("days", in: arguments), howMany > 0 else {
+            return 1
+        }
+        return howMany
+    }
+
     /// Every class added waits for the course's Unit word rename (#899
     /// u7-19c and u7-19d, Round 21 number 4): the next class in the current
     /// unit, days on the end of a unit, a class in a new unit and a copy,
@@ -5365,9 +5398,23 @@ final class AssistToolRunner {
         }
         let course: Course = located.course
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
-            return AssistToolOutcome.refused(RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
-            )))
+            // This attempt saves no backup, so its Try Again makes one. One of
+            // an earlier attempt is then replaced; an earlier change's is let go.
+            if isTryingAgain {
+                copyOfTheLastMenuChange?.missesAChange = true
+            } else {
+                copyOfTheLastMenuChange = nil
+            }
+            let change: SaveThatStopped.Change = .added(count: howManyClassesAreAskedFor(arguments))
+            let stopped: SaveThatStopped = SaveThatStopped.forAnotherChange(
+                change, noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+            )
+            let forTheModel: SaveThatStopped = SaveThatStopped.forAnotherChange(
+                change, course: course.displayCode, listIsBusy: false
+            )
+            return AssistToolOutcome(
+                summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
+            )
         }
         let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
         if surface != .menu || !inANewUnit {
@@ -5929,26 +5976,9 @@ final class AssistToolRunner {
                     said, showingTheTeacher: dates.inTheCoursesWords(said, noun: asked.located.course.configuration.classNoun)
                 )
             } catch {
-                // An ordinary re-date refused because the list was held by
-                // another change (#899 u7-24, Round 27 number 2): its own
-                // sentence; the model reads the class form, the teacher the
-                // course's own word. A rollover keeps its words.
-                if !rolling && RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode,
-                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 if !rolling {
                     return refusedWhenTheSaveStopped(
-                        error, change: .reDated, course: asked.located.course,
+                        error, change: .reDated(section: asked.located.sectionNumber), course: asked.located.course,
                         what: .theSectionsClassDates, sectionNumber: asked.located.sectionNumber
                     )
                 }
@@ -7057,23 +7087,8 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker("makeRoomForClasses")
                 )
             } catch {
-                // Refused because the list was held by another change
-                // (#899 u7-24, Round 27 number 2): its own sentence.
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode,
-                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 return refusedWhenTheSaveStopped(
-                    error, change: .madeRoom, course: asked.located.course,
+                    error, change: .madeRoom(section: asked.located.sectionNumber), course: asked.located.course,
                     what: .theClassesYouMadeRoomAmong, sectionNumber: asked.located.sectionNumber
                 )
             }
@@ -7414,13 +7429,13 @@ final class AssistToolRunner {
     }
 
     private func addNextClass(_ arguments: [String: Any], actionKey: String = "addNextClass") async -> AssistToolOutcome {
+        if let waiting = addClassWaitsForARename(arguments) {
+            return waiting
+        }
         // The Section menu's own duplicate and new unit (#897), read on
         // `.menu` only: every other surface goes on exactly as before.
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return await duplicateAsTheNextClassFromTheMenu(arguments, asked: fromTheMenu)
-        }
-        if let waiting = addClassWaitsForARename(arguments) {
-            return waiting
         }
         if let duplicated = await duplicateClassRequested(arguments) {
             return duplicated
@@ -7470,21 +7485,6 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker(stepKey)
                 )
             } catch {
-                // Refused because the list was held by another change: Add
-                // Class's own ruled sentence, the model reading the class
-                // form, the teacher the course's own word.
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                            noun: .class, course: course.displayCode, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                            noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 return refusedWhenTheSaveStopped(
                     error, change: .added(count: asked.plan.classes.count), course: asked.located.course,
                     nothing: "Nothing was created", what: .theClassesYouAskedFor, sectionNumber: asked.located.sectionNumber

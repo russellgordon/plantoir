@@ -33,6 +33,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         /// <summary>Whether they were asked for in a sheet: one page has its own name either way, and the pages it brings along have not.</summary>
         public bool IsFromASheet { get; init; }
 
+        /// <summary>Whether they were unticked in the question about classes dated later at Deploy, not ticked (ruling 226.1).</summary>
+        public bool IsUntickedAtDeploy { get; init; }
+
         /// <summary>Whether the pages were ticked in a sheet, rather than named to an assistant.</summary>
         public bool IsWhatWasTicked => IsFromASheet || What == PagesYouTicked;
     }
@@ -45,8 +48,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         public sealed record Published(WhatWasAsked Asked) : Change;
         public sealed record Hidden(WhatWasAsked Asked) : Change;
         public sealed record Duplicated : Change;
-        public sealed record MadeRoom : Change;
-        public sealed record ReDated : Change;
+        public sealed record MadeRoom(int Section) : Change;
+        public sealed record ReDated(int Section) : Change;
         /// <param name="Count">How many classes were asked for.</param>
         public sealed record Added(int Count) : Change;
         public sealed record MadeReady(string CourseCode, int Section) : Change;
@@ -72,17 +75,19 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
         /// <summary>
         /// What is said in place of the title when another change is still
-        /// being made (ruling 220.2); null for the three whose callers say
-        /// their own sentence before they come here.
+        /// being made (rulings 220.2 and 223.10), in the course's own word.
         /// </summary>
         /// <param name="course">The course's code as the sidebar shows it.</param>
-        public string? ForAnotherChange(string course, bool listIsBusy) => this switch
+        public string ForAnotherChange(string course, ClassNoun noun, bool listIsBusy) => this switch
         {
             Published(var asked) => RefusedForAnotherChange.PublishPages(asked.What, course, listIsBusy),
             Hidden(var asked) => RefusedForAnotherChange.HidePages(asked.What, course, listIsBusy),
             Duplicated => RefusedForAnotherChange.DuplicatePage(course, listIsBusy),
             MadeReady(var shownCourse, var section) => RefusedForAnotherChange.GetReadyForTheStartOfTheYear(section, shownCourse, listIsBusy),
-            _ => null,
+            MadeRoom(var section) => RefusedForAnotherChange.MakeRoomForClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
+            ReDated(var section) => RefusedForAnotherChange.RedateClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
+            Added(var count) => RefusedForAnotherChange.AddClass(noun, count, course, listIsBusy),
+            _ => throw new UnreachableException(),
         };
     }
 
@@ -94,6 +99,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string SeveralHidden = "{what} were not hidden.";
     public const string PagesYouTicked = "The pages you ticked";
     public const string PagesYouNamed = "The pages you named";
+    /// <summary>At Deploy (ruling 226.1).</summary>
+    public const string ClassesYouUnticked = "The {nouns} you unticked";
     public const string NotDuplicated = "The page was not duplicated.";
     public const string RoomNotMade = "Room was not made for {nouns}.";
     public const string NotReDated = "The {nouns} were not re-dated.";
@@ -178,9 +185,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         // Told by its type, never by its text: a busy list names no course.
         if (error is UndoStepAnotherChangeException another)
         {
-            return change.ForAnotherChange(course, another.ListIsBusy) is { } sentence
-                ? new SaveThatStopped(sentence, null) { IsForAnotherChange = true }
-                : new SaveThatStopped(change.TitleFor(noun), null);
+            return SaidForAnotherChange(change, noun, course, another.ListIsBusy);
         }
         if (error is not UndoStepRefusedException refused) return null;
         string path = refused.Refusal.Path ?? "";
@@ -199,6 +204,10 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
             DiskIsFull = refused.TheListHadNoRoom || refused.Refusal.DiskIsFull,
         };
     }
+
+    /// <summary>A change not begun, or not made, because another change is still being made.</summary>
+    internal static SaveThatStopped SaidForAnotherChange(Change change, ClassNoun noun, string course, bool listIsBusy) =>
+        new(change.ForAnotherChange(course, noun, listIsBusy), null) { IsForAnotherChange = true };
 
     /// <summary>The row for the page at a step's path; null for anything a teacher does not see as a page.</summary>
     internal static FactsQuestionRow? RowFor(string path, string? program)
@@ -236,17 +245,24 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
     /// <summary>
     /// The pages asked for, as the title names them: one page by its own name,
-    /// a whole unit by its own, and otherwise the pages ticked or named.
+    /// a whole unit by its own, and otherwise the pages ticked or named, or the
+    /// classes unticked at Deploy.
     /// </summary>
     /// <param name="pages">The pages asked for, by path from the course folder.</param>
     /// <param name="classes">Every class page of the section, by the same path, with its unit; null where the name carries none.</param>
     internal static WhatWasAsked WhatWasAskedFor(IReadOnlyCollection<string> pages, IReadOnlyDictionary<string, int?> classes,
-                                                 string unitWord, bool fromASheet)
+                                                 string unitWord, bool fromASheet, bool untickedAtDeploy = false, ClassNoun noun = ClassNoun.Class)
     {
         var asked = new HashSet<string>(pages, StringComparer.OrdinalIgnoreCase);
-        if (asked.Count == 1) return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false) { IsFromASheet = fromASheet };
+        if (asked.Count == 1)
+            return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false) { IsFromASheet = fromASheet, IsUntickedAtDeploy = untickedAtDeploy };
         if (TheWholeUnit(asked, classes) is { } unit)
             return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false) { IsAWholeUnit = true, IsFromASheet = fromASheet };
+        if (untickedAtDeploy)
+        {
+            string unticked = ClassesYouUnticked.Replace("{nouns}", noun == ClassNoun.Meeting ? "meetings" : "classes", StringComparison.Ordinal);
+            return new WhatWasAsked(unticked, true) { IsFromASheet = fromASheet, IsUntickedAtDeploy = true };
+        }
         return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true) { IsFromASheet = fromASheet };
     }
 

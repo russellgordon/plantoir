@@ -96,7 +96,12 @@ final class SectionVerbs {
     /// The plan twin's answer: what the change WOULD do, with nothing
     /// written — the sheet's plan: `planTable` for the three page plans
     /// (#524), the card's text, `forTheCard`, for the rest.
-    func plan(_ call: AssistToolCall) async -> AssistToolOutcome {
+    /// `isTryingAgain` is the plan Try Again makes first (#1068).
+    func plan(_ call: AssistToolCall, isTryingAgain: Bool = false) async -> AssistToolOutcome {
+        toolRunner.isTryingAgain = isTryingAgain
+        defer {
+            toolRunner.isTryingAgain = false
+        }
         return await toolRunner.run(call: call)
     }
 
@@ -107,7 +112,8 @@ final class SectionVerbs {
     /// ticked" — and never a page's title.
     ///
     /// `isTryingAgain` is Try Again after a change that was put back, with
-    /// the plan the teacher already read (#1068): it uses that attempt's copy.
+    /// the plan the teacher already read, or after another change stopped it
+    /// (#1068): it uses that attempt's copy, or saves one in its place.
     func perform(
         _ call: AssistToolCall,
         item: SubjectMenuRules.Item,

@@ -393,6 +393,7 @@ public sealed class ChangesInTurnTests : IDisposable
         _workspace.MenuOfTheChange = SubjectMenuLayout.Menu.Classes;
         _workspace.MenuCourseOfTheCall = "MPM2D";
         _workspace.IsTryingAgain = true;
+        _workspace.HidesWhatWasUntickedAtDeploy = true;
         _workspace.MenuDomainsOfTheCall = new System.Text.Json.Nodes.JsonObject();
 
         Beside(apart, () =>
@@ -400,6 +401,7 @@ public sealed class ChangesInTurnTests : IDisposable
             Assert.Equal(SubjectMenuLayout.Menu.Section, _workspace.MenuOfTheChange);
             Assert.Null(_workspace.MenuCourseOfTheCall);
             Assert.False(_workspace.IsTryingAgain);
+            Assert.False(_workspace.HidesWhatWasUntickedAtDeploy);
             Assert.Null(_workspace.MenuDomainsOfTheCall);
         });
 
@@ -409,6 +411,7 @@ public sealed class ChangesInTurnTests : IDisposable
             Assert.Equal(SubjectMenuLayout.Menu.Classes, _workspace.MenuOfTheChange);
             Assert.Equal("MPM2D", _workspace.MenuCourseOfTheCall);
             Assert.True(_workspace.IsTryingAgain);
+            Assert.True(_workspace.HidesWhatWasUntickedAtDeploy);
             Assert.NotNull(_workspace.MenuDomainsOfTheCall);
         });
     }

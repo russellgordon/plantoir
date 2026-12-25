@@ -107,7 +107,10 @@ public static partial class CourseArchiver
     /// written by <see cref="SharedMediaStore.WriteSmallBackup"/>, named by
     /// <see cref="BackupName"/>.
     /// </remarks>
-    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
+    /// <param name="replacing">The backup the new one takes the place of (#1068, <c>savesOfSeveralPages.theCopyOfTheCourse</c>):
+    /// deleted once the new one is saved, and never when it could not be. In the process an assistant or the menus talk to
+    /// it stays, and the app deletes it once the call has ended.</param>
+    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion, string? replacing = null)
     {
         // A course being copied into a backup holds every Undo of it (#949 E2, the mac's u7-12b).
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(coursesDirectory)) ?? coursesDirectory;
@@ -131,10 +134,12 @@ public static partial class CourseArchiver
             }
             // Held while the course still counts as being copied, so the backup
             // just made is never free between the two (#1145).
-            justMade = BackupHolds.Hold(backupPath);
+            justMade = BackupHolds.HoldUntilItsPass(backupPath);
         }
         using (justMade)
         {
+            // Before the fives, so the backup this one replaces is not counted.
+            if (replacing is not null) RemoveTheReplaced(replacing, coursesDirectory);
             // This copy's own record has ended: in force, the course would hold
             // every backup it has, and nothing would ever be pruned.
             PruneBackups(course.Code, coursesDirectory);
@@ -143,6 +148,39 @@ public static partial class CourseArchiver
             BackupSpaceKeeper.Start(backupPath, occasion, coursesDirectory);
         }
         return backupPath;
+    }
+
+    /// <summary>
+    /// Deletes a backup a newer one takes the place of (#1068), unless
+    /// something still needs it: the question the five newest ask
+    /// (<see cref="BackupHolds.HeldPaths"/>), asked and answered inside the one
+    /// lock. Its own space pass is no hold: the pass passes over a file that has
+    /// gone. A pass reading its list at that moment is asked again. Answers whether it went.
+    /// </summary>
+    internal static bool RemoveTheReplaced(string replaced, string coursesDirectory)
+    {
+        if (BackupSpaceKeeper.ServesAnAssistant || !File.Exists(replaced)) return false;
+        string folder = Path.GetDirectoryName(Path.GetFullPath(replaced)) ?? "";
+        string courseCode = Path.GetFileName(folder);
+        if (!BackupHolds.Comparable(BackupsDirectory(coursesDirectory, courseCode)).Equals(BackupHolds.Comparable(folder), StringComparison.OrdinalIgnoreCase)) return false;
+        if (BackupItem.From(replaced, courseCode) is not { } backup) return false;
+        bool went = false;
+        try
+        {
+            HeldFiles.RemoveAskingAgain(() =>
+            {
+                lock (BackupHolds.Gate)
+                {
+                    if (BackupHolds.HeldPaths([backup], coursesDirectory, countingThoseWaitingForTheirPass: false) is not { } held
+                        || held.Contains(BackupHolds.Comparable(replaced))) return;
+                    File.Delete(replaced);
+                    went = true;
+                }
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        if (went) BackupSpaceKeeper.SayThatABackupWent(coursesDirectory);
+        return went;
     }
 
     /// <summary>

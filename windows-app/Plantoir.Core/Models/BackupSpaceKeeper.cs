@@ -124,7 +124,7 @@ public static class BackupSpaceKeeper
         if (!Runs) return Task.FromResult(new Outcome());
         bool told = toldWhenSaved ?? ReadStored()?.Told ?? false;
         bool removes = occasion.IsPlantoirsOwn && told;
-        IDisposable justMade = BackupHolds.Hold(backupPath);
+        IDisposable justMade = BackupHolds.HoldUntilItsPass(backupPath);
         return AfterThePassBefore(coursesDirectory, () =>
         {
             try { return KeepUnderTheLimit(removes, coursesDirectory); }
@@ -178,6 +178,10 @@ public static class BackupSpaceKeeper
         }
         return mine;
     }
+
+    /// <summary>A backup went outside a pass (one a newer one replaced, #1068): every window on the folder reads its backups again. With no lock held.</summary>
+    internal static void SayThatABackupWent(string coursesDirectory) =>
+        Ended?.Invoke(new News(coursesDirectory, true, false, 0, BackupSpaceLimit.OneGigabyte));
 
     // ---- Functions: one pass -------------------------------------------------------
 
@@ -344,10 +348,13 @@ public static class BackupSpaceKeeper
         public static CopiesSavedByAServer Before(string coursesDirectory) => new(coursesDirectory);
 
         /// <summary>After the call, however it ended. Answers how many passes were started.</summary>
-        public int StartTheirPasses()
+        /// <param name="replaced">The backup the server's new one takes the place of (#1068), deleted here for it, before the fives are counted.</param>
+        public int StartTheirPasses(string? replaced = null)
         {
             // Let go of last: by then each one's own pass holds it.
             using IDisposable whatItSaves = _whatItSaves;
+            if (replaced is not null && CourseArchiver.RemoveTheReplaced(replaced, _coursesDirectory))
+                SharedMediaSweeping.Start(_coursesDirectory);
             int started = 0;
             foreach (BackupItem backup in Backups(_coursesDirectory))
             {
