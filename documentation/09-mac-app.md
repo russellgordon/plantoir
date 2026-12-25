@@ -8218,22 +8218,26 @@ SHOWS so a republish that changes nothing does not rebuild the menu bar
 views own: the SIDEBAR (the selection, and every sheet a row's menu opens) and
 the SECTION WINDOW (its preview and deploy runners). Each publishes its own
 value — `SidebarMenuCommands`, `SectionSiteCommands` — and `MenuSituation` puts
-them together. The sidebar's carries a `perform(item)` closure that reads the
-selection when it RUNS: equality ignores the closure, so an "equal" republish
-keeps the old one, and a closure that had captured its row would act on a row
-the teacher has left.
+them together.
 
-**The section window's value carries no closure at all** (#523). It did, and
-each one belonged to that section's window. Two sections in the same state
-compared equal, so moving from one to the other left the menu holding the
-first section's closure: Publish Pages… set a sheet on a window that had gone,
-and nothing happened until something else changed the value (the row's
-right-click menu did, by running a function). Section ▸ and Classes ▸ now ask,
-as the row's menu always has: `WorkspaceModel.askTheSelectedSection` reads the
-selection when the command is chosen and leaves a `sectionVerbRequest`, and
-the window showing that section takes it. Rejected: adding the section to
-`==`, which leaves a closure that can still outlive its window. Pinned by
-`SectionCommandActsTheFirstTimeTests`, which presses the real menu item.
+**Neither value carries an action** (#523). Both used to carry a
+`perform(item)` closure, left out of `==`, and a value equal to the one before
+it is not published again. So the menu could keep a closure whose view was not
+the one in front, in two ways. Moving between two sections in the same state
+kept the first section's, whose window had gone: Publish Pages… did nothing
+until something else changed the value. With two windows in the same state,
+bringing one forward kept the OTHER window's sidebar: Course ▸ and Section ▸
+commands, Remove Section among them, acted on the row selected in the window
+behind, with the Undo step in that window's folder. Now a command is asked,
+when it is chosen, of the front window's `WorkspaceModel`, a reference that is
+never equal to another window's. `askTheSelectedSection` leaves a
+`sectionVerbRequest`, taken by the view showing that section (the row's menu
+uses the same request); `askTheSidebar` leaves a `sidebarCommandRequest`,
+taken by that window's sidebar only while the row it was chosen for is still
+selected. Rejected: adding the window and the section to `==`, which leaves a
+closure that can still outlive its view. Pinned by
+`SectionCommandActsTheFirstTimeTests`, which presses the real menu items, with
+two windows too. Every command and its route: `mac-app/notes/523.md`.
 
 **Which items can be used is decided in one pure place**,
 `SubjectMenuRules.enabledItems(situation)`, and its cases are the contract:

@@ -832,6 +832,10 @@ class WorkspaceModel {
     /// (`SectionDetailView.takeAVerbRequestIfItIsMine`).
     var sectionVerbRequest: SectionVerbRequest?
 
+    /// A command of the Course or Section menu for this window's sidebar to
+    /// run (`askTheSidebar`, #523).
+    var sidebarCommandRequest: SidebarCommandRequest?
+
     /// This window's runner for the Section menu's functions, made the first
     /// time one is used (`sectionVerbs()`), so its undo list is the window's.
     private(set) var sectionVerbsIfMade: SectionVerbs?
@@ -1712,6 +1716,12 @@ class WorkspaceModel {
             item: item, courseCode: course.code, sectionNumber: number,
             from: .sectionMenu, previewOpensAt: previewOpensAt
         )
+    }
+
+    /// Course ▸ and the rest of Section ▸: hands `item` to THIS window's
+    /// sidebar, for the row selected now (#523).
+    func askTheSidebar(for item: SubjectMenuRules.Item) {
+        sidebarCommandRequest = SidebarCommandRequest(item: item, selection: selection)
     }
 
     /// Drops a request whose section is no longer selected.

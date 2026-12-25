@@ -160,7 +160,7 @@ struct CourseMenu: Commands {
 
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
-            sidebar?.perform(item)
+            workspace?.askTheSidebar(for: item)
         }
     }
 }
@@ -449,8 +449,9 @@ struct SectionMenu: Commands {
     /// buttons run through the section window (`SectionVerbs`) — never
     /// through a model, so a teacher who declined the assistant has every
     /// one of them; the rest go to the sidebar's code, as the row's context
-    /// menu does. The section window is ASKED, by the selection at this
-    /// moment, never called through something it published earlier (#523).
+    /// menu does. Both are ASKED, in the front window and for the row
+    /// selected at this moment, never called through something a view
+    /// published earlier (#523).
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
             switch item {
@@ -460,7 +461,7 @@ struct SectionMenu: Commands {
                  .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
                 workspace?.askTheSelectedSection(for: item)
             default:
-                sidebar?.perform(item)
+                workspace?.askTheSidebar(for: item)
             }
         }
     }
