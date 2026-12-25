@@ -35,6 +35,7 @@ internal sealed class UndoLists
         Trail = trail;
         _clock = clock ?? TimeProvider.System;
         Maintainers = maintainers ?? new UndoSectionFrontPage();
+        OutsideUndo = new OutsideUndoLists(this, _clock);
     }
 
     // ---- Computed properties --------------------------------------------------------
@@ -45,6 +46,9 @@ internal sealed class UndoLists
     internal string Root { get; }
     internal Action<UndoTrailLine>? Trail { get; }
     internal IUndoMaintainers Maintainers { get; }
+
+    /// <summary>The whole-course changes made outside Undo (#1070): never among <see cref="EveryList"/>.</summary>
+    internal OutsideUndoLists OutsideUndo { get; }
 
     // ---- Functions ------------------------------------------------------------------
 
@@ -58,10 +62,17 @@ internal sealed class UndoLists
     internal UndoForThisProcess ForWorkingFolder(string? workingFolder)
     {
         if (workingFolder is null) return NoFolder();
-        string identity = new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).ReadOrMake()
-            ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder's identifier could not be read or made.");
-        return Made(UndoJournalLocation.FolderFor(Root, identity));
+        return Made(UndoJournalLocation.FolderFor(Root, IdentityMadeFor(workingFolder)));
     }
+
+    /// <summary>The folder's id, made when it has none yet; throws as <see cref="ForWorkingFolder"/> says.</summary>
+    internal string IdentityMadeFor(string workingFolder) =>
+        new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).ReadOrMake()
+            ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder's identifier could not be read or made.");
+
+    /// <summary>The folder's id as it is, making nothing; null when it has none or it cannot be read.</summary>
+    internal string? ExistingIdentityOf(string workingFolder) =>
+        new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).Read().Identifier;
 
     /// <summary>
     /// The list a working folder already has, read without making anything: null
@@ -70,8 +81,7 @@ internal sealed class UndoLists
     /// </summary>
     internal UndoJournal? ExistingJournalFor(string workingFolder)
     {
-        FolderIdentityFile.Answer answer = new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).Read();
-        if (answer.Identifier is not { } identity) return null;
+        if (ExistingIdentityOf(workingFolder) is not { } identity) return null;
         string folder = UndoJournalLocation.FolderFor(Root, identity);
         return Directory.Exists(folder) ? Made(folder).Journal : null;
     }
@@ -134,6 +144,8 @@ internal sealed class UndoLists
     /// </summary>
     internal IReadOnlyList<string> RecoverEveryListAtLaunch(Action<string>? diagnostic = null)
     {
+        // What a killed Plantoir left of a whole-course change outside Undo (#1070).
+        OutsideUndo.SettleEveryList(diagnostic);
         var recovered = new List<string>();
         IReadOnlyList<UndoForThisProcess> lists;
         try { lists = EveryList(); }

@@ -446,6 +446,19 @@ public static partial class CourseArchiver
     }
 
     /// <summary>
+    /// Remove Course's and Remove Section's refusal while a whole-course
+    /// change outside Undo is being made in the course (#1070), or null: asked
+    /// at the click, and again before anything is archived, since the question
+    /// about Obsidian may have been up meanwhile. <see cref="MakeTheRemoval"/>
+    /// asks once more after the zip.
+    /// </summary>
+    public static string? RemovalWaits(string workingFolder, string courseCode, int? section) =>
+        !CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode) ? null
+        : RefusedForAnotherChange.Said(section is { } number
+            ? RefusedForAnotherChange.RemoveSection(number, courseCode, listIsBusy: false)
+            : RefusedForAnotherChange.RemoveCourse(courseCode, listIsBusy: false));
+
+    /// <summary>
     /// Archive a whole course, then take its folder out as one step on the
     /// shared Undo list (#949 S2; the step's door does the delete).
     /// </summary>
@@ -471,6 +484,7 @@ public static partial class CourseArchiver
                                                   ICollection<int>? deploysTurnedOff = null)
     {
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (RemovalWaits(workingFolder, course.Code, section: null) is { } waits) throw new RemovalRefusedForAnotherChange(waits);
         var deploys = DeploysReadFirst(workingFolder, course.Code, section: null);
         string archivePath;
         HeldBeside held;
@@ -560,6 +574,9 @@ public static partial class CourseArchiver
         string? heldArchive = null;
         try
         {
+            // Asked again after the zip (#1070): a whole-course change outside
+            // Undo can begin meanwhile. The archive stays; the step is not made.
+            if (CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode)) throw new UndoStepAnotherChangeException(false);
             JsonObject heldBy = HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held);
             heldArchive = HoldTheArchiveForItsMove(step, workingFolder, archivePath);
             step.TakeOutTree(folderPath, heldBy);
@@ -845,6 +862,7 @@ public static partial class CourseArchiver
         if (ReferenceCourse.IsKeptForReference(course))
             throw new InvalidOperationException(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course)));
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (RemovalWaits(workingFolder, course.Code, sectionNumber) is { } waits) throw new RemovalRefusedForAnotherChange(waits);
         var deploys = DeploysReadFirst(workingFolder, course.Code, sectionNumber);
         string sectionDir = course.SectionDirectory(sectionNumber);
         string archivePath;

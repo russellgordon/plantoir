@@ -73,7 +73,7 @@ public class SameWordsAsTheMacTests
         string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "CourseSettingsView.xaml.cs"));
         InOrder(mac, "FormSectionHeader(\"Content Structure\")", "FormSectionHeader(\"Marks\")", "MyProgressSettingsView(course: course)",
                 "FormSectionHeader(\"Sidebar Visibility\")", "ChosenSectionSettingsView(");
-        InOrder(windows, "SectionHeaderWithCaption(\"Content Structure\"", "SectionHeaderWithCaption(\"Marks\"", "SectionHeaderWithCaption(CourseSettingsWording.MyProgressHeader",
+        InOrder(windows, "SectionHeaderWithCaption(\"Content Structure\"", "ExampleCaption(CurriculumFoldersOffer.Caption)", "Form.Children.Add(_connectionsRow.Root)", "SectionHeaderWithCaption(\"Marks\"", "SectionHeaderWithCaption(CourseSettingsWording.MyProgressHeader",
                 "SectionHeaderWithCaption(\"Sidebar Visibility\"", "        BuildSectionSettings();");
         Assert.DoesNotContain("TabIndex", windows);
 

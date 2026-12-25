@@ -30,6 +30,12 @@ internal enum UndoJournalFailure
     /// review's M2).
     /// </summary>
     ListNotReadable,
+
+    /// <summary>
+    /// The list of a whole-course change outside Undo has been taken away (#1070,
+    /// <see cref="UndoJournal.IsMadeOnce"/>): the change has ended, and nothing of it is made again.
+    /// </summary>
+    ListIsGone,
 }
 
 /// <summary>The list could not be written; <see cref="Failure"/> says why.</summary>
@@ -244,6 +250,9 @@ internal sealed class UndoLock : IDisposable
     private const uint GenericWrite = 0x40000000;
     private const uint ShareAll = 0x1 | 0x2 | 0x4;
     private const uint OpenAlways = 4;
+    private const uint OpenExisting = 3;
+    private const int ErrorFileNotFound = 2;
+    private const int ErrorPathNotFound = 3;
     private const uint FileAttributeNormal = 0x80;
     private const uint FileFlagOverlapped = 0x40000000;
     private const uint LockfileExclusiveLock = 0x2;
@@ -276,16 +285,21 @@ internal sealed class UndoLock : IDisposable
     /// <param name="refuseAtOnce">A test's seam (#1077): given the request's number (1 for the first), true
     /// answers that request as the PC's fault did, refused at once with <c>ERROR_LOCK_VIOLATION</c>, without
     /// asking the system. Never set outside tests.</param>
+    /// <param name="makingIt">False for a list made once (#1070): a lock file that is not there is never made again, and the
+    /// take answers <see cref="UndoJournalFailure.ListIsGone"/>.</param>
     internal static UndoLock Take(string lockPath, TimeSpan wait, UndoProcessMemory memory,
-                                  Action? whenQueued = null, Func<int, bool>? refuseAtOnce = null)
+                                  Action? whenQueued = null, Func<int, bool>? refuseAtOnce = null,
+                                  bool makingIt = true)
     {
         string folder = Path.GetDirectoryName(Path.GetFullPath(lockPath))!;
         SafeFileHandle handle = CreateFileW(LongPath(lockPath), GenericRead | GenericWrite, ShareAll, IntPtr.Zero,
-                                            OpenAlways, FileAttributeNormal | FileFlagOverlapped, IntPtr.Zero);
+                                            makingIt ? OpenAlways : OpenExisting, FileAttributeNormal | FileFlagOverlapped, IntPtr.Zero);
         if (handle.IsInvalid)
         {
             int error = Marshal.GetLastWin32Error();
             handle.Dispose();
+            if (!makingIt && error is ErrorFileNotFound or ErrorPathNotFound)
+                throw new UndoJournalException(UndoJournalFailure.ListIsGone, "The list has been taken away.", new Win32Exception(error));
             throw new UndoJournalException(UndoJournalFailure.CouldNotOpenTheLock,
                 "The list's lock could not be opened.", new Win32Exception(error));
         }

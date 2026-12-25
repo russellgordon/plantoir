@@ -100,6 +100,32 @@ public static class CoursePageCopy
             : null;
     }
 
+    /// <summary>
+    /// Whether Copy is greyed because a whole-course change outside Undo is
+    /// being made in the source or the destination (#1070): with no line, as
+    /// everything such a change greys. The press says why.
+    /// </summary>
+    public static bool AnotherChangeGreysCopy(string workspacePath, Course source, Course? destination) =>
+        CourseActivity.CourseIsChangingOutsideUndo(workspacePath, source.Code)
+        || (destination is not null && CourseActivity.CourseIsChangingOutsideUndo(workspacePath, destination.Code));
+
+    /// <summary>
+    /// Copy a Page's refusal while a whole-course change outside Undo is being
+    /// made in the source or the destination (#1070), naming whichever is
+    /// changing, the source first; or null. Asked at the press and again
+    /// after the backup, since a change can begin meanwhile.
+    /// </summary>
+    public static string? WhyAnotherChangeWaits(string workspacePath, Course source, Course destination, string page)
+    {
+        foreach (Course course in new[] { source, destination })
+        {
+            if (!CourseActivity.CourseIsChangingOutsideUndo(workspacePath, course.Code)) continue;
+            return Undo.RefusedForAnotherChange.Said(Undo.RefusedForAnotherChange.CopyPage(
+                Path.GetFileNameWithoutExtension(page), ReferenceCourse.ShownCode(course), listIsBusy: false));
+        }
+        return null;
+    }
+
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>
     public static List<string> FoldersOffered(Course destination) => FoldersOnDisk(destination);
 
@@ -546,6 +572,8 @@ public static class CoursePageCopy
         public int CopiedHiddenBecauseUnreadable { get; set; }
         /// <summary>Set when nothing was written because the act was refused (a contract wording key).</summary>
         public string? Refusal { get; set; }
+        /// <summary>Set when nothing was written because a whole-course change outside Undo began during the backup (#1070): the sentence itself.</summary>
+        public string? RefusedForAChange { get; set; }
         public string? BackupName { get; set; }
     }
 
@@ -607,12 +635,28 @@ public static class CoursePageCopy
             outcome.Refusal = "theCopyOfTheCourseCouldNotBeSaved";
             return outcome;
         }
+        string workingFolder = HowITeachSettingsRow.WorkingFolderOf(Path.GetFullPath(destination.DirectoryPath));
+        if (WhyAnotherChangeWaits(workingFolder, request.Source, destination, request.Page) is { } changing)
+        {
+            outcome.RefusedForAChange = changing;
+            return outcome;
+        }
 
         // Re-read immediately before composing: a section added in another
         // window since the plan would otherwise get nothing said about it.
+        // The form of its Curriculum connections too, as the settings have it now (#1070).
+        CourseConfiguration settings;
         IReadOnlyList<int> sections;
-        try { sections = CourseConfiguration.Load(destination.ConfigFilePath).SectionNumbers; }
-        catch { sections = destination.SectionNumbers; }
+        try
+        {
+            settings = CourseConfiguration.Load(destination.ConfigFilePath);
+            sections = settings.SectionNumbers;
+        }
+        catch
+        {
+            settings = destination.Configuration;
+            sections = destination.SectionNumbers;
+        }
 
         outcome.Skipped.AddRange(plan.Skipped);
         outcome.LinksLeadingNowhere.AddRange(plan.LinksLeadingNowhere);
@@ -636,6 +680,7 @@ public static class CoursePageCopy
             string source;
             try { source = File.ReadAllText(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
+            source = PagesThatComeIn.CopiedPage(source, page.DestinationRelative, settings);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)
                                                 && m.Kind != MediaKind.Created)

@@ -245,6 +245,15 @@ public static partial class CourseActivity
     /// </summary>
     public const string AvailableOnceDeployCompleted = "Available once deploy completed";
 
+    /// <summary>The reason under an item greyed while this course is previewed (<c>courseSettings.whyGreyed.wording.preview</c>).</summary>
+    public const string AvailableOncePreviewCompleted = "Available once preview completed";
+
+    /// <summary>The same while it is both previewed and deployed (<c>whyGreyed.wording.previewAndDeploy.windows</c>).</summary>
+    public const string AvailableOncePreviewAndDeployComplete = "Available once preview and deploy complete";
+
+    /// <summary>The same while a copy of it is being saved (<c>whyGreyed.wording.copy</c>).</summary>
+    public const string AvailableOnceTheCopyIsSaved = "Available once the copy is saved";
+
     /// <summary>
     /// Whether Review… on a section's page is greyed (#991): the same facts as
     /// the menu bar's Publish Pages That Links Lead To…, through the same rule
@@ -273,8 +282,8 @@ public static partial class CourseActivity
         if (LongChangeMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         bool previewing = IsPreviewing(folderPath, courseCode);
         bool publishing = IsPublishing(folderPath, courseCode);
-        if (previewing && publishing) return "Available once preview and deploy complete";
-        if (previewing) return "Available once preview completed";
+        if (previewing && publishing) return AvailableOncePreviewAndDeployComplete;
+        if (previewing) return AvailableOncePreviewCompleted;
         if (publishing) return AvailableOnceDeployCompleted;
         // Said in the app's voice, naming the thing the teacher started rather
         // than the process that holds the lease — and since #468 naming WHICH
