@@ -240,6 +240,35 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         Assert.Contains("created: 2027-09-07", File.ReadAllText(keyLinks), StringComparison.Ordinal);
     }
 
+    /// <summary>An old class that a re-date of other classes does not name still begins the year on its own day.</summary>
+    [Fact]
+    public void ReDatingOnlyTheSecondClassKeepsTheYearsFirstDayFromAnOldFirstClass()
+    {
+        Class("Unit 1, Day 1", "2027-09-07");
+        InAnOldEncoding(ClassPath("Unit 1, Day 1"));
+        string keyLinks = Path.Combine(CourseFolder, "section1", "Key Links.md");
+        File.WriteAllText(keyLinks, "---\ntitle: Key Links\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        var workspace = Open();
+
+        workspace.ApplyReDate(workspace.PlanReDate("ICS3U", 1, TheNextYearsDates(), new[] { "Unit 1, Day 2" }, new[] { 2 }));
+
+        Assert.Contains("created: 2027-09-09", File.ReadAllText(ClassPath("Unit 1, Day 2")), StringComparison.Ordinal);
+        Assert.Contains("created: 2027-09-07", File.ReadAllText(keyLinks), StringComparison.Ordinal);
+    }
+
+    /// <summary>The old class in the middle holds its day: a new class goes on the day after the last one.</summary>
+    [Fact]
+    public void AddingAClassNeverTakesAnOldClassesDay()
+    {
+        InAnOldEncoding(ClassPath("Unit 1, Day 2"));
+
+        NewClass next = Assert.Single(Open().PlanAddNextClass("ICS3U", 1).Classes);
+        IReadOnlyList<NewClass> several = Open().PlanAddClasses("ICS3U", 1, unit: 3, firstDay: 1, count: 2).Classes;
+
+        Assert.Equal(("Unit 2, Day 2", new DateOnly(2026, 9, 14)), (next.Title, next.Date));
+        Assert.Equal(new[] { new DateOnly(2026, 9, 14), new DateOnly(2026, 9, 16) }, several.Select(each => each.Date));
+    }
+
     [Fact]
     public void GettingReadyForTheStartOfTheYearLeavesAnOldClassOutAndHidesTheRest()
     {
