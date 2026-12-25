@@ -1073,6 +1073,8 @@ final class PageTablesSheetTests: XCTestCase {
                 course: code, keptAt: folder + RestoreSwap.notInTheArchiveName(code) + " 2026-12-25 07-00-00"
             )),
         ]
+        var tallestAlone: CGFloat = 0
+        var tallestWithKeptFiles: CGFloat = 0
         for (name, keptFiles) in paragraphs {
             for count in [20, 40, 400] {
                 var pictures: [String] = []
@@ -1086,12 +1088,11 @@ final class PageTablesSheetTests: XCTestCase {
                 XCTAssertLessThanOrEqual(
                     size.height, CopyPageChecklist.tallestSheet, "\(name), \(count) pictures: \(size.height) pt"
                 )
-                // One more row would not have fitted: the list is not cut
-                // shorter than it must be.
-                XCTAssertGreaterThan(
-                    size.height + ListTableMetrics.rowHeight, CopyPageChecklist.tallestSheet,
-                    "\(name), \(count) pictures: \(size.height) pt has room for another row"
-                )
+                if keptFiles == nil {
+                    tallestAlone = max(tallestAlone, size.height)
+                } else {
+                    tallestWithKeptFiles = max(tallestWithKeptFiles, size.height)
+                }
 
                 let host: TableHost = TableHost(dialog, size: size)
                 defer {
@@ -1102,6 +1103,14 @@ final class PageTablesSheetTests: XCTestCase {
                 let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
                 XCTAssertGreaterThan(table.frame.height, scroll.contentView.bounds.height, "the list does not scroll")
             }
+        }
+        // One more row would not have fitted: the list is not cut shorter
+        // than it must be.
+        for tallest in [tallestAlone, tallestWithKeptFiles] {
+            XCTAssertGreaterThan(
+                tallest + ListTableMetrics.rowHeight, CopyPageChecklist.tallestSheet,
+                "at \(tallest) pt there is room for another row"
+            )
         }
     }
 

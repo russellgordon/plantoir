@@ -14694,7 +14694,9 @@ MODEL line 4).
   kept-folder sentences of `sentenceForWhatWasKept` as their own paragraph
   when files were kept (the backup alert is then not shown: one dialog),
   a read-only one-column table headed `picturesMissingColumn` with a row
-  per picture by its folder inside Media and its name, Copy List
+  per picture by its folder inside Media and its name (fourteen rows, or ten
+  under a kept-folder paragraph, then it scrolls inside itself, which keeps
+  the sheet within `CopyPageChecklist.tallestSheet`, #1188), Copy List
   (`copyListButton`, bottom left, every row on the clipboard at once, one
   per line, `PicturesMissingReport.listToCopy`) and OK, the default,
   bottom right. `WorkspaceModel.picturesMissingAfterARestore` holds it and
