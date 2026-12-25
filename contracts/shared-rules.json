@@ -35800,7 +35800,7 @@
           "name, value, fileRow": "the problem's own; the `value` of tooManyParts is written with commas, 3,034,363",
           "kind": "kindNames, from the plot's type",
           "file, bars": "those lines of the block, as typed",
-          "column": "the line that names the column with the mistake: column, xColumn or yColumn",
+          "column": "the line that names the column with the mistake: column, xColumn, yColumn or groupColumn",
           "barCount": "how many names `bars` has",
           "seconds": "figureFences.timing.perDiagramSeconds",
           "interval": "that line of the block, as typed"
@@ -36039,6 +36039,7 @@
         {"name": "a student who did not say how", "source": "page twenty-two", "body": "type: bar\nfile: Commute Survey.csv\ncolumn: How\nyLabel: Students", "text": "Student,Minutes,How\n1,12,Bus\n2,15,\n3,4,Walking\n", "table": {"header": [null], "rows": [["Bus, Walking"]]}, "drawn": {"groups": [{"name": "Bus", "heights": [1]}, {"name": "Walking", "heights": [1]}]}, "problem": null},
         {"name": "a word in a column of points", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "text": "Student,Hours,Mark\n1,1,52\n2,2,absent\n", "problem": {"reason": "notANumber", "line": 4, "fileRow": 3, "value": "absent"}},
         {"name": "a word in the column: the line is the column's", "source": "page twenty-two", "body": "type: histogram\nfile: Commute Survey.csv\ncolumn: Minutes", "text": "Student,Minutes\n1,12\n2,absent\n", "problem": {"reason": "notANumber", "line": 3, "fileRow": 3, "value": "absent"}},
+        {"name": "the column of groups is empty: the line and the column are its own", "source": "director", "body": "type: boxplot\nfile: Commute Survey.csv\ncolumn: Minutes\ngroupColumn: How", "text": "Student,Minutes,How\n1,12,\n2,4,\n", "problem": {"reason": "noData", "line": 4}, "namesColumn": "How"},
         {"name": "a spreadsheet that was not saved as CSV", "source": "page twenty-two", "body": "type: histogram\nfile: Commute Survey.xlsx\ncolumn: Minutes", "base64": "UEsDBBQABgAIAAAAIQA=", "problem": {"reason": "notCsvFile", "line": 2, "value": "Commute Survey.xlsx"}}
       ],
       "whereCases": [
@@ -36085,7 +36086,7 @@
     },
     "description": {
       "rule": "The picture itself is hidden from a screen reader, and the figure's caption is read in its place, as for a diagram. It is the teacher's `alt` line when there is one, as typed. Without one it gives the kind, the labels, how many values, and the lowest and the highest, and NEVER the median, the quartiles, the outliers, the heights of bars or the equation of the line. Vega-Lite's own spoken descriptions give them, so they are switched off. The Data line is ordinary page text and is read as such.",
-      "shape": "The kind, then a colon and the title when there is one, then a full stop; then each of `parts` whose label or numbers there are, each with a full stop. Numbers as typed.",
+      "shape": "The kind, then a colon and the title when there is one; then each of `parts` whose label or numbers there are; each with a full stop, unless it already ends in a full stop, a question mark or an exclamation mark. Numbers as typed.",
       "source": "page twenty-two",
       "writersPart": "What is left out when a label is not given: that part. A box with no name: its part without the name.",
       "kinds": {
@@ -36128,6 +36129,8 @@
         {"name": "bar chart", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "says": "Bar chart: Getting to school. Students. 4 bars: Bus, Walk, Car, Bike."},
         {"name": "probability histogram", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "says": "Probability histogram. Heads in 4 tosses, from 0 to 4. Probability."},
         {"name": "the numbers hidden", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6."},
+        {"name": "a title that is a question", "source": "director", "owed": "oneStopAtTheEnd", "body": "type: dotplot\ntitle: How long is the trip?\nxLabel: Minutes\n---\n12, 15, 15, 17, 18", "says": "Dot plot: How long is the trip? Minutes. 5 values, from 12 to 18."},
+        {"name": "a label that ends in a full stop", "source": "director", "owed": "oneStopAtTheEnd", "body": "type: dotplot\ntitle: Getting to school\nxLabel: Time in min.\n---\n12, 15, 15, 17, 18", "says": "Dot plot: Getting to school. Time in min. 5 values, from 12 to 18."},
         {"name": "the teacher's own", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Most trips take 10 to 30 minutes. One takes 52."}
       ]
     },
@@ -36164,6 +36167,7 @@
     ],
     "ruledNotBuilt": [
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
+      {"id": "oneStopAtTheEnd", "ruled": "the director, from the review of P3a (P3a-L1)", "line": "A title or a label that ends its own sentence gets no second full stop."},
       {"id": "dataOnPaper", "ruled": "236, the page's note on paper", "line": "Only the plot prints."}
     ]
   },
