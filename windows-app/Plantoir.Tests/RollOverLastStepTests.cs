@@ -286,11 +286,14 @@ public sealed class RollOverLastStepTests : IDisposable
 
     // ---- 4. When it cannot finish -----------------------------------------------------------
 
+    /// <summary>The contract's case that needs a deny rule to bite.</summary>
+    private const string TheFolderOfPublishedPages = "theFolderOfPublishedPages";
+
     private IDisposable Holding(string held) => held switch
     {
         "theWebsiteRecord" => RollOverRecordsTests.HeldOpen(Netlify, FileShare.Read),
         "aFileOfPublishedPages" => RollOverRecordsTests.HeldOpen(Fragment, FileShare.Read),
-        "theFolderOfPublishedPages" => RollOverRecordsTests.NothingCanLeave(Record),
+        TheFolderOfPublishedPages => RollOverRecordsTests.NothingCanLeave(Record),
         "theAnswers" => RollOverRecordsTests.HeldOpen(LinksChecklist.AnsweredPathFor(Course, 1), FileShare.Read),
         "theClassesKept" => RollOverRecordsTests.HeldOpen(LaterClassesKept.PathFor(Course, 1), FileShare.Read),
         "aClassPage" => RollOverRecordsTests.HeldOpen(Day2, FileShare.Read),
@@ -303,6 +306,8 @@ public sealed class RollOverLastStepTests : IDisposable
         JsonArray cases = Sheet["whenItCannotFinish"]!["cases"]!.AsArray();
         for (int index = 0; index < cases.Count; index++)
         {
+            // Facts of its own, below: a theory's row cannot be skipped where a deny rule does not bite.
+            if (cases[index]!["held"]!.ToString() == TheFolderOfPublishedPages) continue;
             rows.Add(index, false);
             // With the dates right no class page is written, so one that is held stops nothing.
             if (cases[index]!["held"]!.ToString() != "aClassPage") rows.Add(index, true);
@@ -311,13 +316,31 @@ public sealed class RollOverLastStepTests : IDisposable
     }
 
     /// <summary>
-    /// Every case of <c>whenItCannotFinish</c>: not one file is changed, the
+    /// Every case of <c>whenItCannotFinish</c> but the held folder, which has
+    /// facts of its own below: not one file is changed, the
     /// answer names the record, and once it is let go the same plan is made
     /// again and carried out. MUST FAIL with the record not named, or a file moved.
     /// </summary>
     [Theory]
     [MemberData(nameof(WhatIsHeld))]
-    public void AHeldFileStopsItWithNothingChanged(int index, bool datesAlreadyRight)
+    public void AHeldFileStopsItWithNothingChanged(int index, bool datesAlreadyRight) => AssertItStopsWithNothingChanged(index, datesAlreadyRight);
+
+    /// <summary>
+    /// The contract's held folder: a fact for each state of the dates, so an
+    /// account the deny rule does not stop (an administrator's token, as over
+    /// SSH) counts each as skipped.
+    /// </summary>
+    [ClosedFolderFact]
+    public void AHeldFolderStopsItWithNothingChanged() => AssertTheHeldFolderStopsIt(datesAlreadyRight: false);
+
+    [ClosedFolderFact]
+    public void AHeldFolderStopsItWithNothingChangedWithTheDatesRight() => AssertTheHeldFolderStopsIt(datesAlreadyRight: true);
+
+    private void AssertTheHeldFolderStopsIt(bool datesAlreadyRight) =>
+        AssertItStopsWithNothingChanged(
+            RollOverRecordsTests.IndexOfTheOneCase(Sheet["whenItCannotFinish"]!["cases"]!, "held", TheFolderOfPublishedPages), datesAlreadyRight);
+
+    private void AssertItStopsWithNothingChanged(int index, bool datesAlreadyRight)
     {
         JsonNode contractCase = Sheet["whenItCannotFinish"]!["cases"]![index]!;
         Lay(Netlify, LastYear);
