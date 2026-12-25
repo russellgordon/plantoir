@@ -1,3 +1,4 @@
+import Darwin
 import XCTest
 @testable import QuartzTeachers
 
@@ -67,6 +68,8 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         UnitWordRenamer.afterThePlanIsRead = nil
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.hook = nil
+        UndoKillPoints.stagingWriteFailsAt = nil
+        UndoOnAnExFATDriveTests.unmount()
         UndoJournalLocation.folderOverride = nil
         ActivityTrail.store = previousTrail
         for folder in madeFolders {
@@ -436,7 +439,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
             XCTFail("a rename in a folder that cannot be written went ahead")
         } catch let problem as UnitWordRenameProblem {
             XCTAssertEqual(problem.localizedDescription, accepted)
-            XCTAssertTrue(problem.theFolderCouldNotBeWritten, "the sheet would not say it in the alert")
+            XCTAssertEqual(problem.nothingRenamedBecause, .theFolderCouldNotBeWritten, "the sheet would not say it in the alert")
             XCTAssertFalse(problem.changedTheCourse)
         }
         try assertNothingChanged(configBefore: configBefore)
@@ -449,7 +452,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
     func testTheAlertSaysTheAcceptedSentenceWhole() throws {
         let words: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["specialNames", "renameUnitWord", "problems"])
         let accepted: String = try XCTUnwrap(words["recordNotWritten"] as? String)
-        let stopped: StoppedChange = StoppedChange.unitWordNotRenamed()
+        let stopped: StoppedChange = StoppedChange.unitWordNotRenamed(because: .theFolderCouldNotBeWritten)
         XCTAssertEqual(([stopped.title] + stopped.paragraphs).joined(separator: " "), accepted)
         XCTAssertTrue(stopped.title.hasSuffix("."), stopped.title)
         XCTAssertEqual(stopped.paragraphs.count, 1)
@@ -457,7 +460,153 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         let sheet: URL = AlertLookTests.appFolder().appendingPathComponent("Views/CourseSettings/UnitWordRenameSheet.swift")
         let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: sheet, encoding: .utf8))
         XCTAssertTrue(code.contains(".stoppedChangeAlert(stoppedChange"), "the sheet has no alert for it")
-        XCTAssertTrue(code.contains("stoppedChange = StoppedChange.unitWordNotRenamed()"), "nothing raises the alert")
+        XCTAssertTrue(code.contains("stoppedChange = StoppedChange.unitWordNotRenamed(because: reason)"), "nothing raises the alert")
+    }
+
+    // MARK: - 2e: a full disk, wherever it filled (rulings 224.3 and 225.2)
+
+    /// Every case of the contract's `aFullDisk` that is this Mac's: a full
+    /// disk says so at the backup, at the Undo list and at a page; any other
+    /// cause keeps its own words; and nothing is changed. MUST FAIL with the
+    /// full disk not asked about at each of the three.
+    func testEachStopSaysWhichOfTheThreeStoppedIt() async throws {
+        let words: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["specialNames", "renameUnitWord", "problems"])
+        let fullDisk: [String: Any] = try XCTUnwrap(words["aFullDisk"] as? [String: Any])
+        let titles: [String: String] = try XCTUnwrap(fullDisk["title"] as? [String: String])
+        let buttons: [String: [String]] = try XCTUnwrap(fullDisk["buttons"] as? [String: [String]])
+        let backup: [String: Any] = try WorkLeaseLivenessTests.contract(
+            "course-management.json", ["backups", "stoppedByTheBackup", "wording"]
+        )
+        var casesRun: Int = 0
+        for oneCase in try XCTUnwrap(fullDisk["cases"] as? [[String: Any]]) {
+            if let onlyOn = oneCase["onlyOn"] as? String, onlyOn != "mac" {
+                continue
+            }
+            let place: String = try XCTUnwrap(oneCase["stoppedAt"] as? String)
+            let diskIsFull: Bool = try XCTUnwrap(oneCase["diskIsFull"] as? Bool)
+            let what: String = place + ", full: \(diskIsFull)"
+            let stopped: StoppedChange = try await whatIsSaid(whenStoppedAt: place, diskIsFull: diskIsFull)
+            let said: String = ([stopped.title] + stopped.paragraphs).joined(separator: " ")
+            switch oneCase["says"] as? String {
+            case "aFullDisk":
+                XCTAssertEqual(stopped.title, titles["mac"], what)
+                XCTAssertEqual(stopped.paragraphs, [try XCTUnwrap(fullDisk["sentence"] as? String)], what)
+            case "recordNotWritten":
+                XCTAssertEqual(said, words["recordNotWritten"] as? String, what)
+            case "stoppedByTheBackup":
+                XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was renamed.", what)
+                XCTAssertEqual(stopped.paragraphs, [try XCTUnwrap(backup["anyOther"] as? String)], what)
+            default:
+                XCTFail("\(what): no such words")
+            }
+            XCTAssertEqual([stopped.leaveButton, stopped.tryAgainButton], buttons["mac"], what)
+            casesRun += 1
+        }
+        XCTAssertEqual(casesRun, 6)
+    }
+
+    /// The backup: a drive that is gone is not a full disk, and a picture
+    /// that cannot be read keeps the sentence that names it. MUST FAIL with
+    /// every failure of the backup said as a full disk.
+    func testTheBackupsOtherReasonsAreNotAFullDisk() {
+        let goneReasons: [Error] = [
+            NSError(domain: NSPOSIXErrorDomain, code: Int(ENXIO)), CocoaError(.fileNoSuchFile), CocoaError(.fileWriteVolumeReadOnly),
+        ]
+        for reason in goneReasons {
+            let stopped: StoppedChange = StoppedChange.unitWordNotRenamed(course: "ICS3U", backupStoppedBy: reason)
+            XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was renamed.", "\(reason)")
+            XCTAssertEqual(stopped.paragraphs, [BackupStopped.Wording.anyOther], "\(reason)")
+        }
+        let aPicture: SharedMediaStore.Problem = .mediaNameCannotBeKept("a\\b.png")
+        let stopped: StoppedChange = StoppedChange.unitWordNotRenamed(course: "ICS3U", backupStoppedBy: aPicture)
+        XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was renamed.")
+        XCTAssertEqual(stopped.paragraphs, [aPicture.localizedDescription])
+    }
+
+    /// What the sheet's alert says of a rename stopped at `place`, in a course
+    /// of its own that is checked to be as it was.
+    private func whatIsSaid(whenStoppedAt place: String, diskIsFull: Bool) async throws -> StoppedChange {
+        if place == "theBackup" {
+            let reason: Error = SharedMediaStore.problem(ofSystemError: diskIsFull ? ENOSPC : EIO)
+            return StoppedChange.unitWordNotRenamed(course: "ICS3U", backupStoppedBy: reason)
+        }
+        try freshStart()
+        let course: Course = try buildCourse()
+        let configBefore: Data = try Data(contentsOf: configURL)
+        let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
+        let backupURL: URL = root.appendingPathComponent("a-backup.zip")
+        let classes: URL = courseURL.appendingPathComponent("section1/All Classes")
+        defer {
+            UndoKillPoints.stagingWriteFailsAt = nil
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: classes.path)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: listFolder.path)
+        }
+        switch (place, diskIsFull) {
+        case ("theUndoList", true):
+            try putTheListOnAFullDisk()
+        case ("theUndoList", false):
+            try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: listFolder.path)
+        case ("aPage", true):
+            // Every write: the first files of the step are moves, which write nothing.
+            UndoKillPoints.stagingWriteFailsAt = { _ in true }
+        case ("aPage", false):
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: classes.path)
+        default:
+            XCTFail("no way to stop a rename at \(place)")
+        }
+        var stopped: StoppedChange? = nil
+        do {
+            _ = try await UnitWordRenamer.carryOut(plan, in: course, backupURL: backupURL)
+            XCTFail("\(place), full: \(diskIsFull): the rename went ahead")
+        } catch let problem as UnitWordRenameProblem {
+            XCTAssertFalse(problem.changedTheCourse)
+            let reason: UnitWordNotRenamed = try XCTUnwrap(
+                problem.nothingRenamedBecause, "\(place), full: \(diskIsFull): \(problem.sentence)"
+            )
+            let said: StoppedChange = StoppedChange.unitWordNotRenamed(because: reason)
+            XCTAssertEqual(problem.sentence, ([said.title] + said.paragraphs).joined(separator: " "))
+            stopped = said
+        }
+        UndoOnAnExFATDriveTests.unmount()
+        XCTAssertEqual(try Data(contentsOf: configURL), configBefore, place)
+        XCTAssertEqual(text("section1/All Classes/Unit 1, Day 1.md"),
+                       UndoUnitWordRenameStepTests.classPage("Unit 1, Day 1", linkingTo: "Unit 1, Day 2"), place)
+        XCTAssertFalse(exists("section1/All Classes/Module 1, Day 1.md"), place)
+        XCTAssertEqual(text("Concepts/Loops.md"), UndoUnitWordRenameStepTests.loops, place)
+        XCTAssertTrue(trailText().contains("ICS3U · the word for a unit was not renamed: "), place)
+        return try XCTUnwrap(stopped)
+    }
+
+    /// The list in a small disk of its own with no room left on it: never the
+    /// Mac's own disk.
+    private func putTheListOnAFullDisk() throws {
+        let parent: URL = root.appendingPathComponent(".small-disk", isDirectory: true)
+        let mountPoint: URL = parent.appendingPathComponent("disk", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        let imageURL: URL = parent.appendingPathComponent("small.dmg")
+        let made: Int32? = UndoOnAnExFATDriveTests.runHdiutil(
+            ["create", "-size", "16m", "-fs", "HFS+", "-volname", "PlantoirSmall", imageURL.path]
+        )
+        if made != 0 {
+            throw XCTSkip("hdiutil could not make a disk image here (\(UndoOnAnExFATDriveTests.said(made))), so no disk was filled")
+        }
+        UndoOnAnExFATDriveTests.mountedAt.withLock { (stored: inout URL?) in
+            stored = mountPoint
+        }
+        let mounted: Int32? = UndoOnAnExFATDriveTests.runHdiutil(
+            ["attach", "-nobrowse", "-noverify", "-mountpoint", mountPoint.path, imageURL.path]
+        )
+        if mounted != 0 {
+            throw XCTSkip("hdiutil could not mount a disk image here (\(UndoOnAnExFATDriveTests.said(mounted))), so no disk was filled")
+        }
+        var about: statfs = statfs()
+        XCTAssertEqual(statfs(mountPoint.path, &about), 0)
+        try XCTSkipIf(Int64(about.f_bavail) * Int64(about.f_bsize) > 32 * 1_048_576, "the small disk is not mounted")
+        let list: URL = mountPoint.appendingPathComponent("list", isDirectory: true)
+        try FileManager.default.createDirectory(at: list, withIntermediateDirectories: true)
+        UndoJournalLocation.folderOverride = list
+        ReferenceImportDiskFullTests.fillTheDisk(with: mountPoint.appendingPathComponent("holiday.mov"))
     }
 
     /// 3. A page already at a planned new name: refused before anything

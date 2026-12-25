@@ -95,7 +95,6 @@ public sealed class UnitWordRenameContractTests : IDisposable
     {
         var words = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["renameUnitWord"]!;
         var problems = words["problems"]!;
-        var preview = words["preview"]!;
         Assert.Equal(words["fieldLabel"]!.ToString(), UnitWordRenameWording.FieldLabel);
         Assert.Equal(words["renameButton"]!.ToString(), UnitWordRenameWording.RenameButton);
         Assert.Equal(words["sheetTitle"]!.ToString(), UnitWordRenameWording.SheetTitle("{word}"));
@@ -103,7 +102,6 @@ public sealed class UnitWordRenameContractTests : IDisposable
         // #274: a numbered course's caption and its disabled Rename….
         Assert.Equal(words["rowCaptionNumbered"]!.ToString(), UnitWordRenameWording.RowCaptionNumbered("{word}"));
         Assert.Equal(words["renameLockedNumbered"]!.ToString(), UnitWordRenameWording.RenameLockedNumbered);
-        Assert.Equal(words["proseIsLeftAlone"]!.ToString(), UnitWordRenameWording.ProseIsLeftAlone);
         Assert.Equal(words["lookingOver"]!.ToString(), UnitWordRenameWording.LookingOver);
         Assert.Equal(problems["empty"]!.ToString(), UnitWordRenameWording.ProblemEmpty);
         Assert.Equal(problems["unchanged"]!.ToString(), UnitWordRenameWording.ProblemUnchanged);
@@ -115,14 +113,6 @@ public sealed class UnitWordRenameContractTests : IDisposable
         Assert.Equal(problems["aFullDisk"]!["sentence"]!.ToString(), UnitWordRenameWording.DiskIsFullSentence);
         Assert.Equal(problems["aPageInUse"]!["title"]!.ToString(), UnitWordRenameWording.PageInUseTitle("{page}"));
         Assert.Equal(problems["busy"]!.ToString(), UnitWordRenameWording.ProblemBusy("{code}"));
-        Assert.Equal(preview["pagesNone"]!.ToString(), UnitWordRenameWording.Pages(0, new[] { 1 }, "{code}", "{old}", "{new}"));
-        Assert.Equal(preview["pagesOne"]!.ToString().Replace("{sections}", "Section 1"),
-            UnitWordRenameWording.Pages(1, new[] { 1 }, "{code}", "{old}", "{new}"));
-        Assert.Equal(preview["pagesMany"]!.ToString().Replace("{pages}", "4").Replace("{sections}", "Sections 1, 2 and 4"),
-            UnitWordRenameWording.Pages(4, new[] { 1, 2, 4 }, "{code}", "{old}", "{new}"));
-        Assert.Equal(preview["linksNone"]!.ToString(), UnitWordRenameWording.Links(0));
-        Assert.Equal(preview["linksOne"]!.ToString(), UnitWordRenameWording.Links(1));
-        Assert.Equal(preview["linksMany"]!.ToString().Replace("{count}", "3"), UnitWordRenameWording.Links(3));
         Assert.Equal(words["donePublish"]!.ToString(), UnitWordRenameWording.DonePublish);
         Assert.Equal(words["doneBackup"]!.ToString(), UnitWordRenameWording.DoneBackup);
         Assert.Equal(words["interruptedRename"]!["message"]!.ToString(), UnitWordRenameWording.InterruptedRename("{old}", "{new}"));
@@ -138,6 +128,38 @@ public sealed class UnitWordRenameContractTests : IDisposable
                 words["doneLinksNotWrittenOne"]!.ToString(),
                 words["donePublish"]!.ToString(), words["doneBackup"]!.ToString()),
             UnitWordRenameWording.Done("Unit", "Module", outcome));
+    }
+
+    /// <summary>What would be renamed, as rows (ruling 225.1): the labels, the fixed values, and every case, in order.</summary>
+    [Fact]
+    public void TheRowsAreTheContractsInEveryCase()
+    {
+        var rows = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["renameUnitWord"]!["rows"]!;
+        var labels = rows["labels"]!;
+        var values = rows["values"]!;
+        Assert.Equal(labels["classPages"]!.ToString(), UnitWordRenameWording.ClassPagesLabel);
+        Assert.Equal(labels["newNames"]!.ToString(), UnitWordRenameWording.NewNamesLabel);
+        Assert.Equal(labels["newClassPages"]!.ToString(), UnitWordRenameWording.NewClassPagesLabel);
+        Assert.Equal(labels["links"]!.ToString(), UnitWordRenameWording.LinksLabel);
+        Assert.Equal(labels["notChanged"]!.ToString(), UnitWordRenameWording.NotChangedLabel);
+        Assert.Equal(values["pagesNone"]!.ToString(), UnitWordRenameWording.None);
+        Assert.Equal(values["linksNone"]!.ToString(), UnitWordRenameWording.None);
+        Assert.Equal(values["notChanged"]!.ToString(), UnitWordRenameWording.NotChanged);
+        Assert.Equal(values["links"]!.ToString().Replace("{count}", "3"), UnitWordRenameWording.LinksToChange(3));
+
+        var cases = rows["cases"]!.AsArray();
+        Assert.True(cases.Count >= 7, $"{cases.Count} cases");
+        foreach (var testCase in cases)
+        {
+            var survey = new UnitWordSurvey(
+                testCase!["pages"]!.GetValue<int>(),
+                testCase["sections"]!.AsArray().Select(section => section!.GetValue<int>()).ToList(),
+                testCase["links"]!.GetValue<int>());
+            var expected = testCase["rows"]!.AsArray().Select(row => $"{row!["label"]}: {row["value"]}");
+            var actual = UnitWordRenameWording.Rows(survey, testCase["word"]!.ToString(), testCase["typed"]!.ToString())
+                .Select(row => $"{row.DrawnLabel} {row.Value}");
+            Assert.Equal(string.Join("\n", expected), string.Join("\n", actual));
+        }
     }
 
     [Fact]

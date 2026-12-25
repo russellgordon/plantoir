@@ -201,7 +201,10 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
         let rule: [String: Any] = try WorkLeaseLivenessTests.contract("course-management.json", ["backups", "stoppedByTheBackup"])
         let wording: [String: Any] = try XCTUnwrap(rule["wording"] as? [String: Any])
         let endings: [String: String] = try XCTUnwrap(wording["notDone"] as? [String: String])
-        var checked: Set<String> = ["rollOverFromTheMenu", "getReadyForTheStartOfTheYear", "linksToHiddenPages"]
+        // The last is `UndoUnitWordRenameStepTests` and `StoppedChangeAlertTests`.
+        var checked: Set<String> = [
+            "rollOverFromTheMenu", "getReadyForTheStartOfTheYear", "linksToHiddenPages", "renameUnitWord",
+        ]
         var titles: [String: String] = [:]
         for change in try NoChangeWithoutItsBackupTests.everyChange() {
             titles[change.place] = change.title

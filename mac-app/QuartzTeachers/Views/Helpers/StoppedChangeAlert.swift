@@ -20,7 +20,8 @@ struct StoppedChange: Identifiable, Equatable {
     let title: String
     let paragraphs: [String]
 
-    /// Cancel, Done after Roll Over, or Not Now. It closes the sheet as well.
+    /// Cancel, Done after Roll Over, or Not Now. It closes the sheet as well,
+    /// but for Rename of the unit word (ruling 225.3).
     let leaveButton: String
 
     /// Try Again, or Finish: the default.
@@ -111,12 +112,19 @@ struct StoppedChange: Identifiable, Equatable {
 
     // MARK: - Functions
 
-    /// A course's word for a unit, not renamed because a place could not be
-    /// written to (ruling 211.25E).
-    static func unitWordNotRenamed() -> StoppedChange {
-        return StoppedChange(
-            title: UnitWordRenameWording.notRenamedTitle, paragraphs: [UnitWordRenameWording.notRenamedWhatToDo]
-        )
+    /// A course's word for a unit, not renamed because the disk is full or a
+    /// place could not be written to (rulings 224.3 and 211.25E).
+    static func unitWordNotRenamed(because reason: UnitWordNotRenamed) -> StoppedChange {
+        return StoppedChange(title: reason.title, paragraphs: [reason.whatToDo])
+    }
+
+    /// The same, stopped by `error` at the backup saved first (ruling 225.2).
+    /// A full disk keeps its own words there too.
+    static func unitWordNotRenamed(course: String, backupStoppedBy error: Error) -> StoppedChange {
+        if FullDisk.isTheReason(for: error) {
+            return unitWordNotRenamed(because: .theDiskIsFull)
+        }
+        return StoppedChange(BackupStopped(course: course, notDone: .nothingRenamed, error: error))
     }
 }
 
@@ -248,7 +256,8 @@ extension View {
     // MARK: - Functions
 
     /// Says `stopped`, when there is one, in the system's alert over this
-    /// sheet, which stays as it was behind it. `leave` closes the sheet.
+    /// sheet, which stays as it was behind it. `leave` closes the sheet, but
+    /// for Rename of the unit word, which goes back to it (ruling 225.3).
     func stoppedChangeAlert(
         _ stopped: StoppedChange?, leave: @escaping () -> Void, tryAgain: @escaping () -> Void,
         settle: @escaping (ChangeLeftPartWay, UndoSettleWish) -> Void = { (_: ChangeLeftPartWay, _: UndoSettleWish) in }

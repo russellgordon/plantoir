@@ -2182,17 +2182,17 @@ public sealed partial class AssistWorkspace
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
-        // PAST TENSE, and "unpublished" rather than "hid". This clause is
+        // PAST TENSE, and "hid", never "hidden" (ruling 225.G1). This clause is
         // read back inside AssistWording.Undid — "Earlier, you {change}. Then
         // you asked me to undo that…" — so a gerund here puts a broken
         // sentence in front of the teacher at the one moment they are
         // checking that the right thing was put back.
         // The label names what the plan WILL write: a page the writer declined
-        // at plan time is named in the reply, not "unpublished" here (#308).
+        // at plan time is named in the reply, not "hid" here (#308).
         var declinedAtPlan = new HashSet<string>(plan.CannotBeAddedTo.Select(p => p.RelativePath), StringComparer.OrdinalIgnoreCase);
         var labelled = plan.Named.Where(p => !declinedAtPlan.Contains(p.RelativePath)).ToList();
         using var recording = UndoHistory.Record(_undo,
-            $"{(plan.Hiding ? "unpublished" : "published")} " +
+            $"{PublishPlan.WhatYouDid(publishing: !plan.Hiding)} " +
             $"{Humanize((labelled.Count > 0 ? labelled : plan.Named.ToList()).Select(p => "“" + p.Title + "”"))} " +
             $"in {course.Code} Section {section}");
 
@@ -2518,9 +2518,9 @@ public sealed partial class AssistWorkspace
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
-        string verb = publishing ? "published" : "unpublished";
+        string done = publishing ? "published" : "hidden";
         using var recording = UndoHistory.Record(_undo,
-            $"{verb} {course.Configuration.UnitWord} {unit} in {course.Code} Section {section}");
+            $"{PublishPlan.WhatYouDid(publishing)} {course.Configuration.UnitWord} {unit} in {course.Code} Section {section}");
 
         bool changedAnything;
         var changed = new List<string>();
@@ -2631,7 +2631,7 @@ public sealed partial class AssistWorkspace
         // As in Apply: the rest of the unit was right already, and one page of it was saved by another program too (ruling 223.7).
         AnotherProgramChangedAPage? raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
 
-        string summary = $"{course.Configuration.UnitWord} {unit} was {verb}." +
+        string summary = $"{course.Configuration.UnitWord} {unit} was {done}." +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
@@ -5676,7 +5676,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.Insertion.SectionNumber); }
         catch (Exception error)
         {
-            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingMoved, error);
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingCopied, error);
         }
 
         var step = NewUndoStep("duplicateClass", course.Code, section);

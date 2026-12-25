@@ -2,7 +2,7 @@
   "note" : "Generated from mac-app AssistWording by `Plantoir --write-contracts`. Do not hand-edit; see contracts/README.md.",
   "placeholders" : {
     "assistant" : "the outside assistant whose session holds the course, as the menus name it: Claude, Codex or GitHub Copilot; two doors joined with or in menu order; all three when the hold names none (#783). Filled from the assist lease's fifth line by shared-rules.json -> doorCourseHold.naming",
-    "change" : "what was done, as a past-tense clause naming it: \"unpublished Unit 4, Day 23\". Never a bare count — the teacher asked about a class, not about a number of files.",
+    "change" : "what was done, as a past-tense clause naming it: \"hid Unit 4, Day 23\". Never a bare count — the teacher asked about a class, not about a number of files.",
     "copy" : "what the copy is called, e.g. Unit 3, Day 3",
     "course" : "a course code, e.g. ICS3U",
     "example" : "something a teacher can type next, built from the section's own pages: Publish (or Hide) and the lowest unit that has class pages, named the course's way (Publish Unit 3, Hide Module 2); in a numbered course its first class page (Publish Week 1). See pagesNamingNoPage in assist-cases.json",
@@ -177,6 +177,7 @@
     "finishTheClaudeSessionToDeleteItsBackup" : "Finish the {assistant} session working on {course} first. It made this backup, so it was kept.",
     "finishTheClaudeSessionToDeleteItsBackups" : "Finish the {assistant} session working on {course} first. It made these backups, so they were kept.",
     "giveDatesButton" : "Add Dates…",
+    "hiddenSoTheDeployShipsWithoutIt" : "hidden, so the deploy would ship without it.",
     "howITeachAlreadyWritten" : "Nothing was saved: {course} already has a How I Teach page, and a teacher's own page is never replaced without their agreement. Use plan_write_how_i_teach, show the teacher what it says, and pass the mark it gives as replacing only if they agree to replace their page.",
     "howITeachAnotherChange" : "Another change reached the How I Teach page as it was saved. The page holds the new text. The likely cause is Obsidian, or a sync service. Open the page in Obsidian to check it.",
     "howITeachBriefing" : "These courses have a How I Teach page — the teacher's own account of how the course is taught. Read it with read_how_i_teach before drafting or revising anything in that course, and keep to it:\n  {course}",
