@@ -9,7 +9,6 @@ public static class AlertTitles
 {
     public const string SectionNotDeployed = "This section can't be deployed.";
     public const string SectionNotDeployedYet = "This section can't be deployed yet.";
-    public const string CourseBusy = "Course is busy.";
     public const string BackupKept = "This backup is kept.";
     public const string BackupsKept = "These backups are kept.";
     public const string NotScheduled = "That couldn't be scheduled.";

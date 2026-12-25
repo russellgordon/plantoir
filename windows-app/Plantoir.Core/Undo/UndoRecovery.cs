@@ -1478,6 +1478,12 @@ internal static class UndoRecovery
             // changed by hand is left exactly as it is. The other ops go by the
             // plan as before.
             List<UndoOp> opsToPutBack = endPaths.Count > 0 ? OpsToPutBack(step, endPaths, root) : [];
+            // A deploy set for later whose moment has gone by is never set
+            // again: it stays off and the rest goes back, rather than nothing
+            // going back for it (#1180, the mac's settle).
+            opsToPutBack.RemoveAll(op => op.Kind == UndoOp.External && op.StandsApart
+                                         && (startedFromBefore ? op.ValueBefore : op.ValueAfter) is { } wanted
+                                         && UndoScheduledDeployPlaces.MomentHasGoneBy(wanted, DateTimeOffset.Now));
             int folderFilesPutBack = 0;
             if (opsToPutBack.Any(op => op.Kind == UndoOp.FolderDeploy))
             {
@@ -1610,6 +1616,7 @@ internal static class UndoRecovery
                         events.Add(Interrupted(step.Seq, phaseWord, "couldNotPutBack", PathsOnly(leftPartWay)));
                         events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
                         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
+                        Plantoir.Core.Models.BuildOutputLocation.BringTheSiteToItsCourse(step.Ops, root);
                         if (!Write(events, step, writer, out UndoJournalException? notWritten))
                         {
                             SayTheSettleFailed(record, journal, trail, notWritten);
@@ -1661,9 +1668,13 @@ internal static class UndoRecovery
             }
         }
         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
-        // Finished, not put back: a renamed course's built site goes with its folder, as the door carries it (#1156).
+        // A renamed course's built site goes with its folder before the step is
+        // closed: finished, as the door carries it (#1156); closed any other
+        // way, to wherever the folder is now (#1158).
         if (outcome == UndoRecoveryOutcome.Completed)
             Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(step.Ops, backward: phase == UndoPhase.Undoing, root);
+        else
+            Plantoir.Core.Models.BuildOutputLocation.BringTheSiteToItsCourse(step.Ops, root);
         if (setAside.Count > 0) events = UndoRestoreSetAside.ClosingWithFilesSetAside(events, phaseWord, setAside, record.SetAsideReason);
         if (outcome == UndoRecoveryOutcome.Completed && phase == UndoPhase.Begin && setAside.Count == 0)
         {

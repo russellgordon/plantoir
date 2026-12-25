@@ -42,7 +42,7 @@
 
 ## Tests to run
 
-`vm-tools/guest/224-d-win-proof.json`; must-fail rows `vm-tools/guest/224-d-win-mustfail.json`, never run. New: `AnotherProgramChangedAPageTests`, and four window tests in `ChangeLeftPartWayTableUiTests` (for one page alone, a Debug build's server saves another program's content into the page: `<file>.saves` beside the file of `--menu-change-stops-part-way-for-tests`). Changed because the rule changed: `ChangeLeftPartWayTests` (`OnePageByItselfHasNoTitleHere` is gone), `PublishStoppedPartWayTests`, `UndoRecoveryTests`, `UndoRecoveryContractTests` (the changed `recoveryCases` row).
+`vm-tools/guest/224-d-win-proof.json`; must-fail rows `vm-tools/guest/224-d-win-mustfail.json` (24 and 25, the window rows, not run yet). New: `AnotherProgramChangedAPageTests`, and four window tests in `ChangeLeftPartWayTableUiTests` (for one page alone, a Debug build's server saves another program's content into the page: `<file>.saves` beside the file of `--menu-change-stops-part-way-for-tests`). Changed because the rule changed: `ChangeLeftPartWayTests` (`OnePageByItselfHasNoTitleHere` is gone), `PublishStoppedPartWayTests`, `UndoRecoveryTests`, `UndoRecoveryContractTests` (the changed `recoveryCases` row).
 
 **First build, 2026-12-25 (8ab73d47e on the PC): 705 of 709 passed; must-fail rows 1 to 23 red.** Three tests were wrong, the product was not, and they are corrected (written, not built):
 

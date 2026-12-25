@@ -280,6 +280,41 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         int shown = after.IndexOf("NoticeAfterRenaming(outcome)", StringComparison.Ordinal);
         int giveBack = after.IndexOf("run.Dispose();", StringComparison.Ordinal);
         Assert.True(giveBack >= 0 && giveBack < shown, "the claim goes back before the notice on both paths");
-        Assert.Contains("await ShowError(CourseRenamer.CouldNotRenameTitleFor(course.Code, CourseNameCatalogs.Shared), ex.Message, waitForTheSlot: true);", after);
+        Assert.Contains("await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), ex.Message, waitForTheSlot: true);", after);
+    }
+
+    /// <summary>
+    /// 9. Every refusal of a rename, the four at the click and the failure
+    /// after it, has the one title that names the course by the code it still
+    /// has (ruling 225.9), and OK alone: no report is offered. MUST FAIL with
+    /// "Course is busy." back at any of them, or the new code in the title.
+    /// </summary>
+    [Fact]
+    public void EveryRefusalOfARenameNamesTheCourse()
+    {
+        string pane = WindowsSource("Plantoir", "Views", "SidebarPane.xaml.cs");
+        int start = pane.IndexOf("public async Task OpenRenameCourseDialog(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        string rename = pane.Substring(start);
+
+        foreach (string message in new[]
+        {
+            "unitWord);",
+            "renaming);",
+            "$\"{course.Code} is previewing or deploying right now. Stop that first, then rename.\");",
+            "held);",
+            "ex.Message, waitForTheSlot: true);",
+        })
+        {
+            Assert.Contains("await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), " + message, rename);
+        }
+        Assert.Equal(6, rename.Split("CourseRenamer.CouldNotRenameTitle(").Length);
+        Assert.DoesNotContain("AlertTitles.CourseBusy", rename);
+
+        int shown = pane.IndexOf("private async Task ShowError(", StringComparison.Ordinal);
+        string showError = pane.Substring(shown, start - shown);
+        string dialog = showError.Substring(0, showError.IndexOf("await ShowDialogSafelyAsync(dialog);", StringComparison.Ordinal));
+        Assert.Contains("CloseButtonText = \"OK\",", dialog);
+        Assert.DoesNotContain("PrimaryButtonText", dialog);
     }
 }

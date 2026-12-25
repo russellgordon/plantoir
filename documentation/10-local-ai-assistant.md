@@ -8824,10 +8824,13 @@ before changing it:
   still not the test — a flag one door drops and another keeps is not an
   identity), and stripping it in `AssistAgent` (the window would then have to
   know a sentence it never says).
-- **A backup that cannot be made does not stop the save** — the mac's choice,
-  with "with no backup, because one could not be made" on the trail. Every other
-  Windows write refuses instead; this one follows the mac because the page is
-  never on the site and the undo entry still holds the previous text.
+- **A backup that cannot be made stops the save** (ruling 224.2, 2026-12-24),
+  as it stops every other write, on both platforms: "ICS3U could not be backed
+  up, so the page was not changed." and what to do (`course-management.json` →
+  `backups.stoppedByTheBackup`, place `writeHowITeach`). Until then the page was
+  saved and only the trail said that there was no backup; the trail's line now
+  always names one. A page already written without its mark is still answered
+  first, and a backup the conversation has already still counts.
 - **The PLAN refuses a course kept for reference (#540, 2026-10-16).**
   `ReferenceWriteGate` refuses every non-read-only tool on such a course, the
   write included. `plan_write_how_i_teach` is read-only, so the gate never sees

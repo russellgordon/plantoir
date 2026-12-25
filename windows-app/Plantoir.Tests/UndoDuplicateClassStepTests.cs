@@ -97,7 +97,8 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
     /// The copy refused once the room is planned (a page of the teacher's own
     /// took a rename's new name after the plan was shown, so the place for the
     /// copy still holds a lesson): the room alone is made, in ONE step under
-    /// the same key, and the answer is as before.
+    /// the same key, and the answer names the other class that kept its name
+    /// too (ruling 223.11), never the copy's place a second time.
     /// </summary>
     [Fact]
     public void TheCopyRefusedAfterTheRoomIsPlannedMakesTheRoomAloneInOneStep()
@@ -110,7 +111,9 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
 
         var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan));
 
-        Assert.Equal(ClassChangeWording.ThePlaceForTheCopyIsStillTaken("Unit 1, Day 2", workspace.ConversationBackupPath), refused.Message);
+        Assert.Equal(ClassChangeWording.ThePlaceForTheCopyIsStillTaken("Unit 1, Day 2", workspace.ConversationBackupPath)
+                     + " " + AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3" }), refused.Message);
+        Assert.Equal(refused.Message, refused.ForTheTeacher);
         // Day 2 keeps its own lesson (re-dated under its old name, as Make
         // Room dates a class whose rename did not happen), never the copy.
         string standing = File.ReadAllText(Page("Unit 1, Day 2"));
