@@ -61,10 +61,18 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
             "drawn": {"interval": 2.5, "bars": [
                 {"from": 0, "to": 2.5, "count": 1},
                 {"from": 2.5, "to": 5, "count": 1},
-                {"from": 5, "to": 7.5, "count": 1}]},
+                {"from": 5, "to": 7.5, "count": 1}], "polygon": None},
             "table": {"header": ["Mark"], "rows": [["1, 2.5, 6"]]},
             "leftOut": [],
         })
+
+    def test_a_frequency_polygon(self):
+        body = "type: histogram\ninterval: 0.1\npolygon: Yes\n---\n0.1, 0.3, 0.3"
+        self.assertEqual(typed(body)["drawn"]["polygon"],
+                         [[0.05, 0], [0.15, 1], [0.25, 0], [0.35, 2], [0.45, 0]])
+        self.assertIsNone(typed(body.replace("Yes", "no"))["drawn"]["polygon"])
+        # With no interval of the teacher's, the points stand on the one picked.
+        self.assertEqual(typed("type: histogram\npolygon: yes\n---\n7, 7")["drawn"]["polygon"], [[6.5, 0], [7.5, 2], [8.5, 0]])
 
     def test_box_plots(self):
         result = typed("type: boxplot\n---\nBus: 0, 2, 4, 6, 8, 20\n1, 2")

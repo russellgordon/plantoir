@@ -155,15 +155,6 @@ class TheRules:
             stem, leaf, number = TheRules.key(texts)
             words = rules("stemAndLeaf", "key", "words" if "unit" in given else "wordsWithNoUnit")
             return {"key": words.format(stem=stem, leaf=leaf, number=number, unit=given.get("unit"))}
-        values = [Fraction(one) for one in texts]
-        interval = Fraction(given["interval"])
-        return {"interval": interval, "polygon": TheRules.polygon(values, interval)}
-
-    @staticmethod
-    def polygon(values, interval):
-        start, counts = plots.bars(values, interval)
-        return [[start + interval * (Fraction(index) - Fraction(1, 2)), count]
-                for index, count in enumerate([0] + counts + [0])]
 
     @staticmethod
     def sentence(reason, facts):
@@ -439,7 +430,7 @@ class PlotContractTests(unittest.TestCase):
     def test_the_points_of_a_frequency_polygon(self):
         for case in rules("histogram", "polygon", "cases"):
             values = [Fraction(str(value)) for value in case["numbers"]]
-            self.same(TheRules.polygon(values, Fraction(str(case["interval"]))), case["points"])
+            self.same(plots.polygon(values, Fraction(str(case["interval"]))), case["points"])
 
     def test_the_line_of_best_fit_and_the_residuals(self):
         for case in rules("bestFit", "cases"):

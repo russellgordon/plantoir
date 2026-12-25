@@ -553,6 +553,19 @@ def bars(values: list, interval: Fraction):
     return first * interval, counts
 
 
+def polygon(values: list, interval: Fraction) -> list:
+    """[[x, how many]] of a frequency polygon: the middle of the top of each
+    bar, and 0 in the middle of the empty interval at each end
+    (plotFences.histogram.polygon)."""
+    start, counts = bars(values, interval)
+    points = []
+    middle = start - interval / 2
+    for count in [0, *counts, 0]:
+        points.append([middle, count])
+        middle += interval
+    return points
+
+
 def median(ordered: list) -> Fraction:
     middle = len(ordered) // 2
     if len(ordered) % 2 == 1:
@@ -675,7 +688,8 @@ def _interval(settings: dict, values: list) -> Fraction:
 
 
 def _draw_histogram(settings: dict, data: dict) -> dict:
-    """{"interval", "bars": [{"from", "to", "count"}]}, an empty bar too."""
+    """{"interval", "bars": [{"from", "to", "count"}], "polygon"}, an empty bar
+    too. `polygon` is the points to join in place of the bars, or None."""
     values = _numbers(data["numbers"])
     interval = _interval(settings, values)
     start, counts = bars(values, interval)
@@ -683,7 +697,8 @@ def _draw_histogram(settings: dict, data: dict) -> dict:
     for index, count in enumerate(counts):
         left = start + index * interval
         found.append({"from": left, "to": left + interval, "count": count})
-    return {"interval": interval, "bars": found}
+    joined = polygon(values, interval) if _word(settings, "polygon") == "yes" else None
+    return {"interval": interval, "bars": found, "polygon": joined}
 
 
 def _draw_boxplot(settings: dict, data: dict) -> dict:
