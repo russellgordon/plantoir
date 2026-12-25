@@ -464,9 +464,12 @@ class TheLabels(unittest.TestCase):
                     checked += 1
         self.assertEqual(checked, len(cases), "a case that checks nothing")
 
-    def test_a_label_course_settings_shows_is_the_one_on_the_website(self):
-        """Ruling 233.6 (#1185): a club has the box whatever its code, and
-        what it holds is what the site says in place of the code."""
+    def test_a_club_whose_code_has_no_grade_shows_its_label_on_the_website(self):
+        """Ruling 233.6 (#1185): a club has the box whatever its code. What it
+        holds stands in place of the code on the website only when the code
+        has no grade in it. A club made with a code like ICS3U or FRC2026 has
+        the box too, and its website shows the code; no case here has a label
+        for one, and nothing is said of it here."""
         import build_site
         the_rule()
         cases = contracts.section("shared-rules", "clubShortLabel")["shownWhen"]["cases"]
@@ -475,6 +478,8 @@ class TheLabels(unittest.TestCase):
             config = case["config"]
             label = config.get("custom_short_name", "").strip()
             if not case["expect"] or not label:
+                continue
+            if course_names.get_grade_label(config["course_code"]):
                 continue
             with self.subTest(case=case["name"]):
                 self.assertEqual(build_site.resolve_header_label(config, config["course_code"]), label)

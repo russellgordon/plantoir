@@ -26,8 +26,8 @@ A club gets a website the same way a course does, from the {{control:newCourseOr
 
 1. Choose {{menu:newCourse}} to open the {{control:newCourseOrClub}} {{sheet}}.
 2. In the {{control:newCourseSheetCourseCode}} field, type a short code for the club, such as CODING. A club's name typed there is accepted.
-3. Check that {{control:newCourseSheetThisIsAClub}} is on. Plantoir turns it on already for a code that is not a course code, such as CODING. The fields are then labelled {{control:newCourseSheetClubCode}} and {{control:newCourseSheetClubName}}.
-4. Fill in the {{control:newCourseSheetClubShortLabel}} field. It shows while {{control:newCourseSheetThisIsAClub}} is on. It also shows for a code that is not shaped like a course code, whichever way the switch is set. The short label is shown beside the club's emoji, and holds 12 characters at most.
+3. Check that {{control:newCourseSheetThisIsAClub}} is on. Plantoir turns it on already for most longer codes that are not a course's, such as CODING. If it is off, as it is for a three-letter code such as CHS, turn it on. The fields are then labelled {{control:newCourseSheetClubCode}} and {{control:newCourseSheetClubName}}.
+4. Fill in the {{control:newCourseSheetClubShortLabel}} field. It shows while {{control:newCourseSheetThisIsAClub}} is on. For the codes that turn the switch on by themselves, it also shows with the switch off. The short label is shown beside the club's emoji, and holds 12 characters at most.
 
 {{picture:club-1}}
 alt: The New Course or Club {{sheet}} with This is a club turned on, and the Meetings part with the club's words.
