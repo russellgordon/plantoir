@@ -443,9 +443,10 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
 
     // MARK: - Every other command
 
-    /// Read from the source, since no control can be clicked in a window that
-    /// is never on screen: each button and row menu goes through the one door,
-    /// and so does each list that a folder just gone would empty.
+    /// Read from the source: every button and row menu goes through the one
+    /// door, and so does each list that a folder just gone would empty. The
+    /// ones pressed in their real views are in
+    /// `CommandWhileTheFolderIsAwayPressedTests`.
     func testEachCommandGoesThroughTheDoor() throws {
         let begins: String = "workspace.whenTheFolderIsThere {"
         let stops: String = "workspace.stopsBecauseTheFolderIsAway("
@@ -480,16 +481,5 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         for (file, text, times) in expected {
             XCTAssertEqual(try source(file).components(separatedBy: text).count - 1, times, "\(file): \(text)")
         }
-    }
-
-    /// The unticked classes at Deploy, with the folder away: nothing was
-    /// hidden, so the deploy does not go ahead.
-    func testDeployDoesNotGoAheadWhenNothingCouldBeHidden() throws {
-        let verbs: String = try source("Views/Section/SectionDetailVerbs.swift")
-        let start: Range<String.Index> = try XCTUnwrap(verbs.range(of: "func answerAtDeploy("))
-        let body: String = String(verbs[start.upperBound...])
-        let guarded: Range<String.Index> = try XCTUnwrap(body.range(of: "if outcome.folderAway != nil {"))
-        let readAgain: Range<String.Index> = try XCTUnwrap(body.range(of: "var stillShowing"))
-        XCTAssertLessThan(guarded.lowerBound, readAgain.lowerBound)
     }
 }

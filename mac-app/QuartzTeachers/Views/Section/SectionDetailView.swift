@@ -284,6 +284,11 @@ struct SectionDetailView: View {
     /// dropped (#457 batch B's review, note 4).
     @State var pendingVerbResult: SectionVerbSheetModel?
 
+    /// Says that the working folder is away, for a function with no sheet of
+    /// its own (#1068): waits, as `pendingVerbResult` does, until nothing is
+    /// on the window (`showAVerbResultIfWaiting`).
+    @State var folderAwayToSay: (@MainActor () -> Void)?
+
     @Environment(WorkspaceModel.self) var workspace
 
     // MARK: - Computed properties

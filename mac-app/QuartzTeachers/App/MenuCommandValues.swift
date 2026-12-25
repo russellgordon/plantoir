@@ -164,7 +164,9 @@ enum MenuRoute {
 
     /// Whether `item` needs the working folder of `window`, and that
     /// folder's drive is not connected (#1068, ruling 225.5). By the last
-    /// look: a drive is never asked at a press, since it may not answer.
+    /// look. The door that follows (`whenTheFolderIsThere`) asks the disk
+    /// itself, for a folder that went since, so a slow network drive can hold
+    /// the window for a moment there.
     static func waitsForTheDrive(_ item: SubjectMenuRules.Item, in window: NSWindow?) -> Bool {
         guard let window else {
             return false
