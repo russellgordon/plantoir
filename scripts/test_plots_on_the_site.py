@@ -4,9 +4,10 @@ Statistical plots in a course page (#1093, piece D): the pages themselves.
 
 A course is built with build_site.py, the Quartz and the plot engine that are
 really installed, and its pages are read back. A plot is its drawing with a
-closed Data line under it; a plot that could not be drawn is the block as the
-teacher typed it, and the build finishes; and a plot brings no script and no
-outside address.
+closed Data line under it, and a screen reader is given its description; in
+place of a plot that could not be drawn stands one sentence, nothing the
+teacher typed in it is anywhere on the site, and the build finishes; and a plot
+brings no script and no outside address.
 
 It needs that Quartz: test_raw_html_pages.py says where it runs and where it
 is skipped. verify.sh runs it in the image with no network.
@@ -27,6 +28,10 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import contracts  # noqa: E402
+import plot_words  # noqa: E402
 
 BUS = "12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"
 POINTS = "1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83"
@@ -37,16 +42,17 @@ SCATTER = "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel
 RESIDUALS = "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n" + POINTS
 DOTS = "type: dotplot\ntitle: Friday’s quiz\nxLabel: Quiz mark out of 10\n---\n5, 6, 6, 7, 7, 10"
 
-# What each of these pages must keep: the block, as typed.
+# Blocks that cannot be drawn, each with a word (TYPED) that is nowhere else.
+TYPED = "typed-7f3a"
 NOT_DRAWN = {
-    "a mistake in the data": HISTOGRAM.replace("15, 17", "fifteen, 17"),
-    "a file that is not there": "type: dotplot\nfile: Not There.csv\ncolumn: Minutes",
-    "a kind that waits": "type: normal\ntitle: A normal curve",
-    "a setting that waits": "type: histogram\n---\n12, 15",
-    "a picture that waits": SCATTER.replace("---", "line: best fit\n---"),
-    "a slip that asks for a million bars": "type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22",
-    "hostile words": "type: dotplot\ntitle: </code></pre><script>alert(1)</script>\n---\nsix",
+    "a mistake in the data": HISTOGRAM.replace("Getting to school", TYPED).replace("15, 17", "fifteen, 17"),
+    "a file that is not there": f"type: dotplot\ntitle: {TYPED}\nfile: Not There.csv\ncolumn: Minutes",
+    "a line that is missing": f"type: normal\ntitle: {TYPED}",
+    "a slip that asks for a million bars": f"type: histogram\ntitle: {TYPED}\ninterval: 5\n---\n12, 15, 15171820, 22",
+    "hostile words": f"type: dotplot\ntitle: </code></pre><script>alert(1)</script>{TYPED}\n---\nsix",
 }
+# What is typed in them and could give an answer away.
+NEVER_ON_THE_SITE = [TYPED, "15171820", "fifteen, 17", "Not There.csv"]
 
 
 def fence(body: str, language="plot") -> str:
@@ -81,6 +87,7 @@ PAGES = {
     "In a quiz": "> [!quiz] What is the mode?\n> - [ ] 6\n> - [x] 7\n\n" + fence(DOTS),
     "Everything": (fence(HISTOGRAM) + "\n" + fence("graph TD\n  A[Ask] --> B[Answer]", "mermaid") + "\n"
                    + fence("file: Lines.ggb\nalt: Two lines", "geogebra") + "\n" + fence("y = x", "functionplot")),
+    "Failed beside a quiz": "> [!quiz] What is the mode?\n> - [ ] 6\n> - [x] 7\n\n" + fence(NOT_DRAWN["a mistake in the data"]),
     "No plots": "Only words here.\n",
 }
 NOT_DRAWN_TEXT = ""
@@ -107,7 +114,7 @@ def words_of(markup: str) -> str:
 class BuiltSite:
     """A course of `pages`, built as a teacher's is, and what came of it."""
 
-    def __init__(self, root: Path, pages: dict, contracts=None):
+    def __init__(self, root: Path, pages: dict):
         root = root.resolve()
         course = root / "courses" / "PLT1H"
         lessons = course / "Lessons"
@@ -129,8 +136,6 @@ class BuiltSite:
         for name, text in pages.items():
             (lessons / f"{name}.md").write_text(f"---\ntitle: {name}\n---\n{text}", encoding="utf-8")
         environment = toolchain(root)
-        if contracts is not None:
-            environment["PLANTOIR_CONTRACTS_DIR"] = str(contracts)
         run = subprocess.run(
             [sys.executable, "-B", str(HERE / "build_site.py"), "--course=PLT1H", "--section=1", "--build-only"],
             env=environment, cwd=root, capture_output=True, text=True, encoding="utf-8",
@@ -159,41 +164,15 @@ class WithQuartz(unittest.TestCase):
         return Path(temporary.name)
 
 
-class WordsForAPlotThatFailedTests(WithQuartz):
-    """The day plotFences.errors has its sentences, with no change to the code."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        folder = cls.a_folder()
-        import contracts
-        shutil.copytree(contracts.contracts_dir(), folder / "contracts")
-        shared = folder / "contracts" / "shared-rules.json"
-        rules = json.loads(shared.read_text(encoding="utf-8"))
-        for reason in rules["plotFences"]["errors"]["reasons"]:
-            reason["words"] = "WORDS FOR " + reason["reason"]
-        rules["plotFences"]["errors"]["whatStudentsSee"] = {"words": "WORDS FOR STUDENTS"}
-        for check in rules["siteHealth"]["checks"]:
-            if check["name"] == "figuresCouldNotBeDrawn":
-                check["kinds"]["statplot"] = "KIND"
-        shared.write_text(json.dumps(rules), encoding="utf-8")
-        cls.site = BuiltSite(folder / "site", {"Lesson": fence(NOT_DRAWN["a mistake in the data"])}, folder / "contracts")
-
-    def test_students_see_the_sentence_and_then_the_block(self) -> None:
-        self.assertEqual(self.site.ended, 0, self.site.said[-3000:])
-        found = re.search(r'<figure class="pl-figure pl-statplot pl-figure-failed".*</figure>', self.site.pages["Lesson"], re.DOTALL)
-        self.assertIsNotNone(found)
-        self.assertRegex(found.group(0), r'^<figure[^>]*>\s*<p class="pl-figure-message">WORDS FOR STUDENTS</p>.*<pre')
-        self.assertIn("fifteen", found.group(0))
-
-    def test_the_problems_tab_gets_the_kind_the_line_and_the_reason(self) -> None:
-        self.assertIn("“Lessons/Lesson”, KIND 1, line 11: WORDS FOR notANumber", self.site.said)
-
-
 class PlotsOnTheSiteTests(WithQuartz):
 
     @classmethod
     def setUpClass(cls) -> None:
-        site = BuiltSite(cls.a_folder(), PAGES)
+        folder = cls.a_folder()
+        cls.described = contracts.section("shared-rules", "plotFences", "description", "cases")
+        cls.typed = dict(PAGES)
+        cls.typed["Every description"] = "\n".join(fence(case["body"]) for case in cls.described)
+        site = BuiltSite(folder, cls.typed)
         cls.said, cls.ended, cls.pages, cls.public = site.said, site.ended, site.pages, site.public
         keep = os.environ.get("PLANTOIR_KEEP_THE_SITE", "").strip()
         if keep and cls.public is not None:
@@ -207,6 +186,10 @@ class PlotsOnTheSiteTests(WithQuartz):
 
     def plots(self, name: str) -> list:
         return re.findall(r'<figure class="pl-figure pl-statplot".*?</figure>', self.article(name), re.DOTALL)
+
+    def caption(self, plot: str) -> str:
+        found, = re.findall(r'<figcaption class="pl-sr-only">(.*?)</figcaption>', plot, re.DOTALL)
+        return words_of(found)
 
     def data_line(self, plot: str):
         """(rows of the table as lists of (tag, words), the markup), or None."""
@@ -226,7 +209,7 @@ class PlotsOnTheSiteTests(WithQuartz):
 
     def test_the_site_builds(self) -> None:
         self.assertEqual(self.ended, 0, self.said[-3000:])
-        self.assertEqual(sorted(self.pages), sorted(PAGES), self.said[-3000:])
+        self.assertEqual(sorted(self.pages), sorted(self.typed), self.said[-3000:])
 
     def test_each_kind_is_its_drawing_then_the_data_then_the_caption(self) -> None:
         for name, marks, how_many in (("Histogram", "bars_marks", 4), ("Box plots", "boxes_marks", 2),
@@ -271,7 +254,12 @@ class PlotsOnTheSiteTests(WithQuartz):
     def test_the_table_has_the_plots_title_as_its_caption(self) -> None:
         self.assertIn('<caption class="pl-sr-only">Getting to school</caption>', self.plots("Histogram")[0])
         self.assertNotIn("<caption", self.plots("No labels")[0])
-        self.assertNotIn("<figcaption", self.plots("No labels")[0])
+
+    def test_a_screen_reader_is_given_the_description(self) -> None:
+        """Every case of plotFences.description, on a page."""
+        self.assertEqual([self.caption(plot) for plot in self.plots("Every description")],
+                         [case["says"] for case in self.described])
+        self.assertEqual(self.caption(self.plots("No labels")[0]), "Dot plot. 3 values, from 1.50 to 3.")
 
     def test_data_hide_leaves_no_line_and_no_numbers_anywhere_on_the_site(self) -> None:
         plot, = self.plots("Hidden data")
@@ -280,24 +268,29 @@ class PlotsOnTheSiteTests(WithQuartz):
 
     def test_every_plot_on_a_page_is_drawn_in_its_place(self) -> None:
         plots = self.plots("Two plots")
-        self.assertEqual([words_of(re.search(r"<figcaption.*?</figcaption>", plot).group(0)) for plot in plots],
-                         ["Getting to school", "Friday’s quiz", "Getting to school"])
+        self.assertEqual([self.caption(plot).split(".")[0] for plot in plots],
+                         ["Histogram: Getting to school", "Dot plot: Friday’s quiz", "Histogram: Getting to school"])
         for plot in plots:
             self.assertIn("<svg", plot)
             self.assertEqual(re.findall(r'\sid="', plot), [], "two drawings on a page could share an id")
         self.assertEqual(len(self.plots("In a callout")), 1)
 
-    def test_search_reads_the_title_and_never_the_lettering_or_the_numbers(self) -> None:
-        index = json.loads((self.public / "static" / "contentIndex.json").read_text(encoding="utf-8"))
-        content = {}
-        for entry in index.values():
-            content[entry["title"]] = entry["content"]
+    def test_search_reads_the_description_and_never_the_lettering_or_the_numbers(self) -> None:
+        content = self.search_text()
+        histogram = "Histogram: Getting to school. Minutes. 11 values, from 12 to 52."
+        self.assertIn(histogram, content["Histogram"])
+        self.assertIn("Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6.", content["Hidden data"])
         for name in ("Histogram", "Hidden data"):
-            self.assertIn("Getting to school", content[name])
             self.assertNotIn("12, 15", content[name])
-            self.assertNotIn("Students", content[name])
-        self.assertIn("Friday’s quiz", content["In a quiz"])
-        self.assertNotIn("Quiz mark", content["In a quiz"])
+            self.assertNotIn("Data", content[name])
+        self.assertNotIn("Students", content["Histogram"])
+        # A page with a quiz makes its search text again (plantoirQuizzes.ts).
+        self.assertIn("Dot plot: Friday’s quiz. Quiz mark out of 10. 6 values, from 5 to 10.", content["In a quiz"])
+        self.assertNotIn("5, 6, 6", content["In a quiz"])
+
+    def search_text(self) -> dict:
+        index = json.loads((self.public / "static" / "contentIndex.json").read_text(encoding="utf-8"))
+        return {entry["title"]: html.unescape(entry["content"]) for entry in index.values()}
 
     def test_the_file_of_a_plot_never_reaches_the_site(self) -> None:
         self.assertEqual([path.name for path in self.public.rglob("*.csv")], [])
@@ -327,37 +320,50 @@ class PlotsOnTheSiteTests(WithQuartz):
         plot, = self.plots("Hostile")
         self.assertNotRegex(article, r"<img|<b>")
         self.assertEqual(self.data_line(plot)[0][0], [("th col", HOSTILE)])
-        self.assertEqual(words_of(re.search(r"<figcaption.*?</figcaption>", plot, re.DOTALL).group(0)), HOSTILE)
+        self.assertEqual(self.caption(plot), f"Dot plot: {HOSTILE}. {HOSTILE}. 2 values, from 5 to 6.")
 
     # ---- A plot that could not be drawn
 
-    def test_the_block_stays_as_typed_and_the_rest_of_the_page_is_there(self) -> None:
+    def failed_figures(self, name: str) -> list:
+        return re.findall(r'<figure class="pl-figure pl-statplot pl-figure-failed"[^>]*>(.*?)</figure>', self.article(name), re.DOTALL)
+
+    def test_students_see_the_sentence_alone_and_the_rest_of_the_page(self) -> None:
         article = self.article("Not drawn")
         self.assertIn("Before them all.", article)
         self.assertIn("After them all.", article)
-        shown = []
-        for block in re.findall(r"<pre\b.*?</pre>", article, re.DOTALL):
-            lines = []
-            for line in re.split(r"<span data-line[^>]*>", block)[1:]:
-                lines.append(html.unescape(re.sub(r"<[^>]+>", "", line)).strip("\n"))
-            shown.append("\n".join(lines))
-        self.assertEqual(shown, list(NOT_DRAWN.values()))
+        sentence = contracts.section("shared-rules", "plotFences", "errors", "whatStudentsSee", "words")
+        alone = f'<p class="pl-figure-message">{sentence}</p>'
+        self.assertEqual(self.failed_figures("Not drawn"), [alone] * len(NOT_DRAWN))
+        self.assertEqual(self.failed_figures("Failed beside a quiz"), [alone])
+        self.assertNotIn("<pre", article)
         self.assertEqual(len(self.plots("Not drawn")), 1, "the plot after them was lost")
-        self.assertNotIn("pl-figure-message", article)
 
-    def test_the_build_names_each_ones_line_and_reason(self) -> None:
-        said = re.findall(r"^plantoir: error: Lessons/Not drawn\.md: plot block (\d), line (\d+): (\w+)$",
+    def test_nothing_typed_in_a_plot_that_failed_is_anywhere_on_the_site(self) -> None:
+        looked_at = 0
+        for path in self.public.rglob("*"):
+            if not path.is_file():
+                continue
+            looked_at += 1
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            for typed in NEVER_ON_THE_SITE:
+                self.assertNotIn(typed, text, path.relative_to(self.public))
+        self.assertGreater(looked_at, len(PAGES))
+        self.assertIn("After them all.", self.search_text()["Not drawn"])
+
+    def test_the_build_says_each_ones_line_and_sentence(self) -> None:
+        said = re.findall(r"^plantoir: error: Lessons/Not drawn\.md: plot block (\d), line (\d+): (.+)$",
                           self.said, re.MULTILINE)
         typed = ("---\ntitle: Not drawn\n---\n" + PAGES["Not drawn"]).split("\n")
         opens = []
         for number, line in enumerate(typed, start=1):
             if line == "```plot":
                 opens.append(number)
-        reasons = [("notANumber", 7), ("fileNotFound", 2), ("drawingStopped", 0), ("drawingStopped", 0),
-                   ("drawingStopped", 0), ("tooManyParts", 0), ("notANumber", 4)]
+        problems = [("notANumber", {"value": "fifteen"}, 7), ("fileNotFound", {"file": "Not There.csv"}, 3),
+                    ("settingMissing", {"name": "mean"}, 0), ("tooManyParts", {"kind": "histogram", "interval": "5", "value": "3034363"}, 0),
+                    ("notANumber", {"value": "six"}, 4)]
         expected = []
-        for index, (reason, line) in enumerate(reasons):
-            expected.append((str(index + 1), str(opens[index] + line), reason))
+        for index, (reason, facts, line) in enumerate(problems):
+            expected.append((str(index + 1), str(opens[index] + line), plot_words.words_for(reason, facts)))
         self.assertEqual(said, expected)
 
     # ---- Light, dark and paper
@@ -366,16 +372,17 @@ class PlotsOnTheSiteTests(WithQuartz):
         css = (self.public / "index.css").read_text(encoding="utf-8")
         # Lettering: Quartz greys every svg <text>, whatever the drawing says.
         self.assertRegex(css, r"\.pl-figure\.pl-statplot\s*>?\s*svg text\{[^}]*fill:var\(--dark\)")
-        self.assertRegex(css, r"\.pl-figure\.pl-statplot[^{}]*\.yLabel_marks text\{[^}]*fill:var\(--darkgray\)")
+        for quieter in ("xLabel", "yLabel", "key"):
+            self.assertRegex(css, rf"\.pl-figure\.pl-statplot[^{{}}]*\.{quieter}_marks text[^{{}}]*\{{[^}}]*fill:var\(--darkgray\)")
         paper = re.findall(r"@media print\{(?:[^{}]*\{[^{}]*\})*?[^{}]*\.pl-figure\.pl-statplot\{([^}]*)\}", css)
         self.assertTrue(paper, "no style for a plot on paper")
         self.assertIn("--secondary:var(--dark)", "".join(paper))
         # What nobody sees has no box on paper, or a handout is refused when a
         # plot falls at the end of a sheet (print_handout.mjs prints one there).
+        # The Data line is among it, open or closed.
         self.assertRegex(css, r"@media print\{(?:[^{}]*\{[^{}]*\})*?\.pl-figure\.pl-statplot\s*>\s*\.pl-sr-only,"
-                              r"\s*\.pl-statplot-data:not\(\[open\]\)\s*>\s*:not\(summary\)\{display:none\}")
-        # The Data line is as wide as the drawing, so it begins under it, on
-        # paper too.
+                              r"\s*\.pl-figure\.pl-statplot\s*>\s*\.pl-statplot-data\{display:none\}")
+        # The Data line is as wide as the drawing, so it begins under it.
         self.assertRegex(css, r"\.pl-statplot-data\{[^}]*max-width:min\(100%, ?400px\)")
         self.assertRegex(css, r"\.pl-statplot-data\{[^}]*margin:[^;}]*auto")
         # No colour of its own in a drawing: each follows the page.

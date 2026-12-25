@@ -13,7 +13,7 @@ the Data line opens to.
 **One guard.** Whatever goes wrong while one plot is read, worked out or drawn
 - a mistake in the block, a kind or a setting the owner has not settled, an
 engine that fails, a fault nobody foresaw - that plot alone is not drawn. The
-build carries on, the page keeps the block as the teacher typed it, and the
+build carries on, students see one sentence in place of the plot, and the
 plot is listed with its reason and its line. A mistake keeps its own reason
 (plotFences.errors.reasons); everything else is `drawingStopped`, or
 `engineMissing` or `tookTooLong` when the engine said so.

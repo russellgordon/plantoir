@@ -135,7 +135,8 @@
   }
 
   > svg .xLabel_marks text,
-  > svg .yLabel_marks text {
+  > svg .yLabel_marks text,
+  > svg .key_marks text {
     fill: var(--darkgray);
   }
 
@@ -160,10 +161,6 @@
       text-align: left;
     }
   }
-
-  pre {
-    text-align: left;
-  }
 }
 
 @media print {
@@ -185,13 +182,13 @@
     --secondary: var(--dark);
   }
 
-  // What nobody sees of a plot takes no room on paper: the table a closed Data
-  // line hides, and the title for a screen reader (the drawing holds it as
-  // words too). A browser still gives both a box, which the handout's own check
-  // (print.inline.ts, checkComplete) took for a piece cut off at the end of a
-  // sheet, and refused to print the page.
+  // On paper a plot is its picture alone: never the Data line, open or closed
+  // (plotFences.dataLine.onPaper), nor what a screen reader reads. Both are
+  // taken out of the layout, not only hidden: a hidden thing keeps a box, which
+  // the handout's own check (print.inline.ts, checkComplete) took for a piece
+  // cut off at the end of a sheet, and refused to print the page.
   .pl-figure.pl-statplot > .pl-sr-only,
-  .pl-statplot-data:not([open]) > :not(summary) {
+  .pl-figure.pl-statplot > .pl-statplot-data {
     display: none;
   }
 

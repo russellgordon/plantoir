@@ -233,8 +233,8 @@ class PlotContractTests(unittest.TestCase):
         self.assertEqual(plot_words.description(worked, axes), case["says"])
 
     def test_nothing_of_the_data_line_is_on_paper(self):
-        """The mark `dataOnPaper`, as the style says it. That a handout with an
-        open line prints is seen on a built page (the browser checks)."""
+        """As the style says it. That a handout with an open line prints is seen
+        on a built page (the browser checks)."""
         style = Path(__file__).resolve().parent.parent / "support/quartz/components/styles/figures.scss"
         if not style.is_file():
             self.skipTest("the site's styles are not beside the scripts here")

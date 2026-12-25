@@ -22,16 +22,17 @@
 // byte-identical guarantee for sites without figures rests on this.
 //
 // A statistical plot (```plot, #1093; scripts/plot_pages.py) goes the same way:
-// its title first, then its drawing and, under it, a closed line that opens to
-// the numbers as typed. One that could not be drawn stays the plain code block
-// it was, as typed, with the sentence for students before it once there is one.
+// its description first, then its drawing and, under it, a closed line that
+// opens to the numbers as typed. In place of one that could not be drawn stands
+// the sentence for students, alone: the block's lines hold the numbers, which
+// may be the answer to a question (plotFences.errors.whatStudentsSee).
 //
 // The words come from the manifest, which the build writes from the contract
 // (contracts/shared-rules.json -> figureFences.words.site).
 
 import { Root as MdRoot, Code } from "mdast"
 import { Element, Root as HtmlRoot, ElementContent } from "hast"
-import { SKIP, visit } from "unist-util-visit"
+import { visit } from "unist-util-visit"
 import { fromHtml } from "hast-util-from-html"
 import { readFileSync, statSync } from "fs"
 import { join } from "path"
@@ -42,7 +43,14 @@ import { ENGINES, keyOf, altOf } from "./figureRules.js"
 
 type Entry = { ok: boolean; alt?: string; svg?: string; plot?: Record<string, unknown> }
 type Table = { header: (string | null)[]; rows: (string | null)[][] }
-type Plot = { ok: boolean; svg?: string; title?: string | null; table?: Table | null; rowsAreNamed?: boolean }
+type Plot = {
+  ok: boolean
+  svg?: string
+  title?: string | null
+  description?: string
+  table?: Table | null
+  rowsAreNamed?: boolean
+}
 type Manifest = {
   words: Record<string, string>
   figures: Record<string, Record<string, Entry>>
@@ -50,7 +58,7 @@ type Manifest = {
   // site's content, NFC), then by block: the same block on two pages can name
   // two CSV files.
   plots?: Record<string, Record<string, Plot>>
-  plotWords?: { data: string; failed: string | null }
+  plotWords?: { data: string; failed: string }
 }
 // The teacher's word for the block, and the engine's name, which is the class:
 // `pl-plot` is the box a graph is drawn in.
@@ -165,37 +173,26 @@ function plotsOf(known: Manifest, file: { data: { relativePath?: unknown } }): R
   return known.plots?.[page] ?? {}
 }
 
-// What stands where a plot's block was. A plot whose drawing is not there to be
-// placed is not taken off the page: null, and the block stays.
-function placeOfPlot(node: Code, key: string, plot: Plot, failed: string | null): Code | null {
-  const drawn = plot.ok && plot.svg !== undefined && readSvg(plot.svg, 1) !== null
-  if (!drawn && failed === null) {
-    return null
-  }
-  const placed: Record<string, unknown> = {
+// What stands where a plot's block was: the figure with what a screen reader
+// says of the plot, or, for one that has no drawing to place, the sentence.
+function placeOfPlot(key: string, plot: Plot | undefined, failed: string): Code {
+  const drawn = plot?.ok === true && plot.svg !== undefined && readSvg(plot.svg, 1) !== null
+  const classes = ["pl-figure", `pl-${PLOT_ENGINE}`]
+  const inside = drawn
+    ? element("figcaption", { className: ["pl-sr-only"] }, [text(plot.description ?? "")])
+    : element("p", { className: ["pl-figure-message"] }, [text(failed)])
+  return {
     type: "plantoirFigure",
     data: {
       hName: "figure",
       hProperties: {
-        className: drawn ? ["pl-figure", `pl-${PLOT_ENGINE}`] : ["pl-figure", `pl-${PLOT_ENGINE}`, "pl-figure-failed"],
+        className: drawn ? classes : [...classes, "pl-figure-failed"],
         dataFigureEngine: PLOT_ENGINE,
         dataFigureKey: key,
       },
+      hChildren: [inside],
     },
-  }
-  if (drawn) {
-    // The one thing said of it that the teacher typed. A description of the
-    // plot waits for its words (plotFences.description).
-    const title = plot.title ?? ""
-    const caption = title === "" ? [] : [element("figcaption", { className: ["pl-sr-only"] }, [text(title)])]
-    placed.data = { ...(placed.data as object), hChildren: caption }
-  } else {
-    placed.children = [
-      { type: "paragraph", data: { hProperties: { className: ["pl-figure-message"] } }, children: [{ type: "text", value: failed }] },
-      node,
-    ]
-  }
-  return placed as unknown as Code
+  } as unknown as Code
 }
 
 // The numbers as typed, as a table: a label the teacher gave is a heading, a
@@ -239,12 +236,10 @@ export const PlantoirFigures: QuartzTransformerPlugin = () => ({
         visit(tree, "code", (node: Code, index, parent) => {
           const engine = node.lang ?? ""
           if (engine === PLOT_LANGUAGE && parent !== undefined && index !== undefined) {
-            const plotKey: string = keyOf(node.value)
-            const plot = plots[plotKey]
-            const placed = plot === undefined ? null : placeOfPlot(node, plotKey, plot, known.plotWords?.failed ?? null)
-            if (placed !== null) {
-              parent.children[index] = placed
-              return SKIP
+            // No words: the build prepared no plot at all, and the block stays.
+            if (known.plotWords !== undefined) {
+              const plotKey: string = keyOf(node.value)
+              parent.children[index] = placeOfPlot(plotKey, plots[plotKey], known.plotWords.failed)
             }
             return
           }

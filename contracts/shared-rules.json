@@ -35852,7 +35852,6 @@
         "words": "This plot couldn’t be drawn.",
         "message": 34,
         "source": "page twenty-two",
-        "owed": "failedPlotWords",
         "where": "In a <figure class=\"pl-figure pl-statplot pl-figure-failed\">: the sentence ALONE, as for a diagram, and never the block, because its lines hold the numbers. Nothing the teacher typed in it is anywhere on the site, search included."
       }
     },
@@ -36064,8 +36063,7 @@
         "cases": [
           {"name": "closed", "open": false, "wordPrints": false, "numbersPrint": false, "pageIsPrinted": true},
           {"name": "open, 60 points", "open": true, "wordPrints": false, "numbersPrint": false, "pageIsPrinted": true}
-        ],
-        "owed": "dataOnPaper"
+        ]
       },
       "residualHeading": {
         "rule": "No heading: the column holds the numbers typed.",
@@ -36165,10 +36163,7 @@
     "owed": [
       {"id": "noFileLine", "line": "A plot names a column and not its file: what does the Problems row say? No page gave a sentence."}
     ],
-    "ruledNotBuilt": [
-      {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
-      {"id": "dataOnPaper", "ruled": "236, the page's note on paper", "line": "Only the plot prints."}
-    ]
+    "ruledNotBuilt": []
   },
   "keptDownloads": {
     "rule": "#674 (v2.0.0), for every kind of file a class site carries that is too large or not Plantoir's to put in the website builder, downloaded on the teacher's computer the first time a page students can see uses one, and KEPT (Russell's rulings of 2026-11-13 on #674, and on #679 for the sounds a tune names). One rule for every kind (scripts/kept_downloads.py), so #679's sounds use the same folder, the same record, the same checks and the same stop, adding only a kind of its own here. A build that needs a file it has not kept and cannot download STOPS before the site is made (stop), and says so in a sentence the apps lift (app-rules.json -> failureExplanations): a site that says it built and is missing what a page promises is the fault this prevents.",

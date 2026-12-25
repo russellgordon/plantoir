@@ -3265,8 +3265,11 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    the bars and stems a plot asks for are counted before any is made, and more
    than `plotFences.limits.most` is the mistake `tooManyParts`. A CSV file in
    something the teacher left off the website (`excluded_items`) is read from
-   the course folder, since the build has no copy. A plot that is not drawn stays
-   the block as typed until `failedPlotWords` is built. What is said of a plot
+   the course folder, since the build has no copy. In place of a plot that
+   is not drawn stands `errors.whatStudentsSee`, alone, and nothing typed in the
+   block is on the site or in its search: its lines hold the numbers. (A graph
+   keeps its lines under its sentence; a plot does not, ruling 236.5.) On paper a
+   plot is its picture alone, its Data line open or closed. What is said of a plot
    has one home, `scripts/plot_words.py`, which holds no sentence: it takes the
    contract's (`plotFences.errors` and `description`). The finished sentence
    rides on the problem to the `plantoir: error:` line and the Problems tab
