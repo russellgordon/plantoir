@@ -3644,9 +3644,11 @@ final class AssistToolRunner {
         case .success(let found):
             if found.plan.changesNothing {
                 if surface != .menu, let wouldShow = whatTheFrontPageWouldShow(located: found.located) {
-                    // With its code, which the write asks for (#1175).
+                    // With its code, which the write asks for, for the
+                    // model; the teacher's card is the sentence alone (#1175).
                     return AssistToolOutcome.planned(
-                        wouldShow, plan: wouldShow + "\n\n" + StartOfYearPlanner.planCodeLine(found.plan.fingerprint)
+                        wouldShow, plan: wouldShow + "\n\n" + StartOfYearPlanner.planCodeLine(found.plan.fingerprint),
+                        card: wouldShow
                     )
                 }
                 let nothing: String = StartOfYearWording.nothingToDo(
@@ -3708,17 +3710,23 @@ final class AssistToolRunner {
         }
 
         if plan.changesNothing {
-            ActivityTrail.note(
-                .startOfTheYearNotDone,
-                ActivityTrail.startOfYearNotDoneLine(source: source, reason: "nothingToDo"),
-                course: course.code, section: sectionNumber
-            )
             let nothing: String = StartOfYearWording.nothingToDo(
                 first: plan.firstClass.displayTitle, nouns: plan.noun.plural
             )
-            return await everythingIsAsAsked(
+            let writesBefore: Int = writesWithNoNewUndoEntry
+            let answer: AssistToolOutcome = await everythingIsAsAsked(
                 nothing, change: .madeReady(course: course.displayCode), forSection: sectionNumber, in: course
             )
+            // Not when a front page left behind has just been changed (#1175):
+            // the line says that nothing was.
+            if writesWithNoNewUndoEntry == writesBefore {
+                ActivityTrail.note(
+                    .startOfTheYearNotDone,
+                    ActivityTrail.startOfYearNotDoneLine(source: source, reason: "nothingToDo"),
+                    course: course.code, section: sectionNumber
+                )
+            }
+            return answer
         }
 
         // The copy, the write and its trail line are the run a quit waits
