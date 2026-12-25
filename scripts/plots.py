@@ -140,12 +140,13 @@ def read_block(body: str) -> dict:
     kinds = {}
     for item in rules("kinds"):
         kinds[item["type"]] = item
-    kind = settings.get("type")
-    if kind is None:
+    kind = None
+    if "type" not in settings:
         problems.append({"reason": "settingMissing", "line": None, "name": "type"})
-    elif kind not in kinds:
-        problems.append({"reason": "unknownKind", "line": lines_of["type"], "value": kind})
-        kind = None
+    elif settings["type"].lower() in kinds:
+        kind = settings["type"].lower()
+    else:
+        problems.append({"reason": "unknownKind", "line": lines_of["type"], "value": settings["type"]})
 
     block = {"type": kind, "settings": settings, "data": None, "problem": None, "awaits": None}
     block["awaits"] = _what_waits(kinds.get(kind), lines_of)
@@ -191,11 +192,13 @@ def _settings_and_rows(body: str):
     """
     (settings, lines_of, problems, rows): `lines_of` has the line of every
     setting written, one left empty too, which `settings` leaves out; `rows`
-    is [(line, text)] of what is under the dashes.
+    is [(line, text)] of what is under the dashes. Capitals do not matter in a
+    setting's name, and both dictionaries have it as the contract spells it
+    (plotFences.onlyOneMeaning).
     """
-    known = set()
+    spelt = {}
     for setting in rules("settings"):
-        known.add(setting["name"])
+        spelt[setting["name"].lower()] = setting["name"]
     settings = {}
     lines_of = {}
     problems = []
@@ -215,9 +218,11 @@ def _settings_and_rows(body: str):
             name, value = text.split(":", 1)
             name = figures.js_trim(name)
             value = figures.js_trim(value)
-            if name not in known:
+            if name.lower() not in spelt:
                 problems.append({"reason": "unknownSetting", "line": line, "name": name})
-            elif name in lines_of:
+                continue
+            name = spelt[name.lower()]
+            if name in lines_of:
                 problems.append({"reason": "settingTwice", "line": line, "name": name})
             else:
                 lines_of[name] = line
@@ -256,7 +261,7 @@ def _problems_with_settings(kind, settings: dict, lines_of: dict) -> list:
 def _is_a_value(allowed, text: str) -> bool:
     """`allowed` is the contract's: a list of words, or what it must be."""
     if isinstance(allowed, list):
-        return text in allowed
+        return text.lower() in allowed
     if allowed == "text":
         return True
     if allowed == "number above 0":
@@ -582,7 +587,7 @@ def _draw_boxplot(settings: dict, data: dict) -> dict:
     """{"boxes": [{"name" (or None), "q1", "median", "q3", "fences",
     "whiskers", "outliers"}]}, the first at the top. `fences` are the limits
     an outlier is past, and are not drawn."""
-    outliers = settings.get("outliers", _default("outliers"))
+    outliers = _word(settings, "outliers")
     boxes = []
     for group in data["groups"]:
         found = {"name": group["name"]}
@@ -627,7 +632,11 @@ _DRAW = {
 }
 
 
-def _default(name: str):
+def _word(settings: dict, name: str):
+    """What a setting that takes a word from a list says, or the contract's
+    default when it is not given."""
+    if name in settings:
+        return settings[name].lower()
     for setting in rules("settings"):
         if setting["name"] == name:
             return setting["default"]
@@ -638,7 +647,7 @@ def _table(kind: str, settings: dict, data: dict):
     """What the Data line opens to, as typed, or None when it is hidden
     (plotFences.dataLine): {"header", "rows"}. A heading with no label is
     None, and a list of numbers is one cell."""
-    if settings.get("data") == "hide":
+    if _word(settings, "data") == "hide":
         return None
     across = settings.get("xLabel")
     if "numbers" in data:

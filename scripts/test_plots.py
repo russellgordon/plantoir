@@ -168,6 +168,27 @@ class ReadingABlock(PlotsTestCase):
         self.problem("type: dotplot\r\n---\r\n1, 2\r\nthree\r\n",
                      {"reason": "notANumber", "line": 4, "value": "three"})
 
+    def test_capitals_do_not_matter_where_one_thing_can_be_meant(self):
+        """A setting's name, and a word from a fixed list. `settings` has the
+        name as the contract spells it, and the value as typed."""
+        result = typed("TYPE: BoxPlot\nXLABEL: Minutes\nOutliers: No\nDATA: Hide\n---\nBus: 0, 2, 4, 6, 8, 20")
+        self.assertEqual(result["type"], "boxplot")
+        self.assertEqual(result["settings"], {"type": "BoxPlot", "xLabel": "Minutes", "outliers": "No", "data": "Hide"})
+        self.assertEqual(result["xLabel"], "Minutes")
+        self.assertEqual(result["drawn"]["boxes"][0]["whiskers"], [0, 20])
+        self.assertIsNone(result["table"])
+        self.assertIsNotNone(typed("type: scatter\nline: Best Fit\n---\n0, 1\n2, 2")["drawn"]["line"])
+
+    def test_the_same_setting_in_two_spellings_is_there_twice(self):
+        self.problem("type: dotplot\nxlabel: Mark\nxLabel: Mark\n---\n1",
+                     {"reason": "settingTwice", "line": 3, "name": "xLabel"})
+
+    def test_a_misspelt_word_is_never_guessed_at(self):
+        self.problem("type: boxplot\nOutlier: no\n---\n1", {"reason": "unknownSetting", "line": 2, "name": "Outlier"})
+        self.problem("type: Box Plot\n---\n1", {"reason": "unknownKind", "line": 1, "value": "Box Plot"})
+        self.problem("type: boxplot\noutliers: Nope\n---\n1",
+                     {"reason": "badValue", "line": 2, "name": "outliers", "value": "Nope"})
+
     def test_a_decimal_comma_is_two_numbers_or_a_mistake(self):
         """`1,5` for 1.5 cannot be told from two numbers in a list. In a point
         it can: there are three."""

@@ -35671,8 +35671,7 @@
     "onlyOneMeaning": {
       "rule": "Where there is only one thing the teacher can have meant, the plot is drawn and nothing is said: `xlabel:` is `xLabel:`, and `shade: 38 to 24` is 24 to 38. A misspelt word is never guessed at. `settings` in what plots.py answers has the name as the contract spells it, and the value as typed.",
       "source": "page twenty-two",
-      "writersPart": "The same for the capitals of a word from a fixed list: a kind, yes, no, hide, best fit.",
-      "owed": "onlyOneMeaning"
+      "writersPart": "The same for the capitals of a word from a fixed list: a kind, yes, no, hide, best fit."
     },
     "numbers": {
       "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign, no fraction except as a probability, and nothing longer than `longest` characters. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
@@ -35744,7 +35743,7 @@
       {"name": "no type", "source": "writer", "body": "title: Trips\n---\n1, 2", "problem": {"reason": "settingMissing", "line": null, "name": "type"}},
       {"name": "a kind there is not", "source": "writer", "body": "title: Trips\ntype: pie\n---\n1, 2", "problem": {"reason": "unknownKind", "line": 2, "value": "pie"}},
       {"name": "a setting there is not", "source": "writer", "body": "type: boxplot\noutlier: no\n---\n1, 2", "problem": {"reason": "unknownSetting", "line": 2, "name": "outlier"}},
-      {"name": "a setting's capitals differ", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\n---\n1, 2", "type": "dotplot", "settings": {"type": "dotplot", "xLabel": "Mark"}, "data": {"numbers": ["1", "2"]}, "problem": null, "owed": "onlyOneMeaning"},
+      {"name": "a setting's capitals differ", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\n---\n1, 2", "type": "dotplot", "settings": {"type": "dotplot", "xLabel": "Mark"}, "data": {"numbers": ["1", "2"]}, "problem": null},
       {"name": "a setting given twice", "source": "writer", "body": "type: dotplot\ntitle: A\ntitle: B\n---\n1", "problem": {"reason": "settingTwice", "line": 3, "name": "title"}},
       {"name": "a setting of another kind", "source": "writer", "body": "type: dotplot\ninterval: 5\n---\n1", "problem": {"reason": "settingNotForThisKind", "line": 2, "name": "interval"}},
       {"name": "the dashes forgotten", "source": "writer", "body": "type: dotplot\n5, 6, 6", "problem": {"reason": "notASetting", "line": 2}},
@@ -36171,7 +36170,6 @@
     "ruledNotBuilt": [
       {"id": "messages", "ruled": "236.5", "line": "The Problems row says each reason in its own words, with the line; a row of a file has the line of the block that names the column."},
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
-      {"id": "onlyOneMeaning", "ruled": "236.5, the page's words above question 5", "line": "Capitals, and a shaded part typed backwards, are read and nothing is said."},
       {"id": "descriptionWords", "ruled": "236.4", "line": "What a screen reader says with no alt: line."},
       {"id": "altSetting", "ruled": "236.1, item 11", "line": "alt: is the teacher's own description."},
       {"id": "normalSettings", "ruled": "236.1, item 1 the other way", "line": "mean:, standard deviation: and shade:. Never sd:."},
