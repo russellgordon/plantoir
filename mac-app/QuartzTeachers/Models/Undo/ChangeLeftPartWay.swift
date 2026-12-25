@@ -496,15 +496,17 @@ final class ChangesLeftPartWay {
 
     /// Nil when the change is wholly made, with nothing to say; otherwise
     /// what to say, as for `putEverythingBack`.
-    func finish(_ change: ChangeLeftPartWay) async -> ChangeLeftPartWay? {
-        return await settle(change, .everythingMade)
+    ///
+    /// `thePreviewFollows` is false at Deploy, which builds the site itself.
+    func finish(_ change: ChangeLeftPartWay, thePreviewFollows: Bool = true) async -> ChangeLeftPartWay? {
+        return await settle(change, .everythingMade, thePreviewFollows: thePreviewFollows)
     }
 
     /// `silently` is Plantoir's own try behind the banner: it leaves the
     /// change alone while another program's version is beside a page, since
     /// nobody pressed anything to be told of it (`banner.note`).
     private func settle(
-        _ change: ChangeLeftPartWay, _ wish: UndoSettleWish, silently: Bool = false
+        _ change: ChangeLeftPartWay, _ wish: UndoSettleWish, silently: Bool = false, thePreviewFollows: Bool = true
     ) async -> ChangeLeftPartWay? {
         let folderPath: String = change.left.root.path
         if CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: change.left.course) {
@@ -538,7 +540,9 @@ final class ChangesLeftPartWay {
                 }
             }
         }
-        await showTheSectionAsItIsNow(change)
+        if thePreviewFollows {
+            await showTheSectionAsItIsNow(change)
+        }
         if let said = AnotherProgramChangedAPage(keptAfterAButton: versionsKept) {
             var settled: ChangeLeftPartWay = change
             settled.anotherProgramsVersion = said

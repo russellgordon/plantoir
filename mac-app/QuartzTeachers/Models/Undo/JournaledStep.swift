@@ -207,6 +207,9 @@ nonisolated final class JournaledStep: Sendable {
     /// (`theListHadNoRoom`).
     private let noRoomInTheList: Mutex<Bool> = Mutex(false)
 
+    /// Where the step stands on its list, once it is made.
+    private let madeAs: Mutex<UndoStepOnItsList?> = Mutex(nil)
+
     // MARK: - Computed properties
 
     /// Why `make()` threw `couldNotRecordTheStep`, when it was a full disk
@@ -215,6 +218,14 @@ nonisolated final class JournaledStep: Sendable {
     var theListHadNoRoom: Bool {
         return noRoomInTheList.withLock { (hadNoRoom: inout Bool) -> Bool in
             return hadNoRoom
+        }
+    }
+
+    /// The step on its list, for whoever may take it back; nil until it is
+    /// made, and for a change that changed nothing.
+    var stepOnItsList: UndoStepOnItsList? {
+        return madeAs.withLock { (made: inout UndoStepOnItsList?) -> UndoStepOnItsList? in
+            return made
         }
     }
 
@@ -1252,9 +1263,13 @@ nonisolated final class JournaledStep: Sendable {
             whenItCannotBegin: noteWhetherTheListHadRoom
         )
         switch outcome {
-        case .applied, .changedNothing:
+        case .applied(let seq):
+            noteThatItWasMade(seq, in: journal)
             return nil
-        case .appliedOverAnotherChange(_, let landing):
+        case .changedNothing:
+            return nil
+        case .appliedOverAnotherChange(let seq, let landing):
+            noteThatItWasMade(seq, in: journal)
             return landing
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and
@@ -1268,6 +1283,7 @@ nonisolated final class JournaledStep: Sendable {
                 changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
             )
             if let left, finishes(left) {
+                noteThatItWasMade(left.seq, in: journal)
                 return nil
             }
             if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) != nil {
@@ -1366,6 +1382,12 @@ nonisolated final class JournaledStep: Sendable {
         let diskIsFull: Bool = FullDisk.isTheReason(for: problem)
         noRoomInTheList.withLock { (hadNoRoom: inout Bool) in
             hadNoRoom = diskIsFull
+        }
+    }
+
+    private func noteThatItWasMade(_ seq: Int, in journal: UndoJournal) {
+        madeAs.withLock { (made: inout UndoStepOnItsList?) in
+            made = UndoStepOnItsList(seq: seq, list: journal)
         }
     }
 
@@ -1501,7 +1523,10 @@ nonisolated final class JournaledStep: Sendable {
             whenItCannotBegin: noteWhetherTheListHadRoom
         )
         switch outcome {
-        case .applied, .appliedOverAnotherChange, .changedNothing:
+        case .applied(let seq), .appliedOverAnotherChange(let seq, _):
+            noteThatItWasMade(seq, in: journal)
+            return
+        case .changedNothing:
             return
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and

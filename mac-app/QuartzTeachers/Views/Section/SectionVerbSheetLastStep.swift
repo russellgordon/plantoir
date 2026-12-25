@@ -145,9 +145,15 @@ extension SectionVerbSheetModel {
         stage = .working
         let stillLeft: ChangeLeftPartWay?
         if wish == .everythingMade {
-            stillLeft = await ChangesLeftPartWay.shared.finish(left)
+            stillLeft = await ChangesLeftPartWay.shared.finish(
+                left, thePreviewFollows: kind != .laterClassesAtDeploy
+            )
         } else {
             stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        }
+        let isDone: Bool = stillLeft == nil || stillLeft?.anotherProgramsVersion != nil
+        if wish == .everythingMade && isDone {
+            noteThatFinishWorked(left)
         }
         guard let stillLeft else {
             return true

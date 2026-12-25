@@ -1645,7 +1645,8 @@ enum AssistPublishPlanner {
         by maker: UndoStepMaker? = nil,
         planningAlso: ((JournaledStep) -> Void)? = nil
     ) async throws -> (
-        change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following, raced: UndoRaceOnOnePage?
+        change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following, raced: UndoRaceOnOnePage?,
+        step: UndoStepOnItsList?
     ) {
         // ONE step through the door (#899, U3): every page planned first,
         // then written together, all or none (`JournaledStep`).
@@ -1695,7 +1696,9 @@ enum AssistPublishPlanner {
         let change: AssistChange = AssistPublishPlanner.change(
             for: plan, forSection: sectionNumber, saved: saved, movedTitles: planned.movedTitles
         )
-        return (change: change, leftAlone: planned.leftAlone, frontPage: frontPage, raced: raced)
+        return (
+            change: change, leftAlone: planned.leftAlone, frontPage: frontPage, raced: raced, step: step.stepOnItsList
+        )
     }
 
     /// What `planWrites` planned: the files as today's history keeps them,

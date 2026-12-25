@@ -8,7 +8,7 @@ import SwiftUI
 /// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
 /// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
 /// A front page that could not follow a change that was made says which class
-/// it still shows (`FrontPageStillShows`, ruling 222.3).
+/// it still shows (`FrontPageStillShows`, ruling 222.3); at Deploy with Cancel.
 /// A page another program changed at the same moment is said here too, with
 /// Show in Finder and OK (`AnotherProgramChangedAPage`). The working folder
 /// being away is said here as well, over a sheet or on the window itself
@@ -39,6 +39,10 @@ struct StoppedChange: Identifiable, Equatable {
     /// page's alone.
     var frontPage: FrontPageStillShows?
 
+    /// A deploy waits for that front page: Cancel in place of Done, and the
+    /// sheet goes with it (ruling 227.2).
+    var holdsTheDeploy: Bool = false
+
     /// The page another program changed: nothing stopped, and there is
     /// nothing to try again.
     var anotherProgram: AnotherProgramChangedAPage?
@@ -47,10 +51,10 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// Whether the sheet goes with the alert. It stays for one page published
     /// or hidden, and for a front page left behind, whose sheet has its own
-    /// answer to read.
+    /// answer to read, but not at Deploy, which has none.
     var closesItsSheet: Bool {
         if frontPage != nil {
-            return false
+            return holdsTheDeploy
         }
         guard let anotherProgram else {
             return true
@@ -114,6 +118,17 @@ struct StoppedChange: Identifiable, Equatable {
         leaveButton = FrontPageStillShows.Wording.doneButton
         tryAgainButton = FrontPageStillShows.Wording.tryAgainButton
         frontPage = behind
+    }
+
+    /// The classes unticked at Deploy are hidden, the front page is behind,
+    /// and nothing is deployed yet (`whenItCannotFollow.atDeploy`).
+    init(holdingTheDeploy behind: FrontPageStillShows) {
+        title = behind.title
+        paragraphs = behind.paragraphsUnderTheTitle
+        leaveButton = FrontPageStillShows.Wording.cancelButton
+        tryAgainButton = FrontPageStillShows.Wording.tryAgainButton
+        frontPage = behind
+        holdsTheDeploy = true
     }
 
     /// Roll Over, at the record or the page that stopped it.

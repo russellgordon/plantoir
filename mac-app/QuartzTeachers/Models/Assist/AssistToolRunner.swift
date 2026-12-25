@@ -2316,7 +2316,7 @@ final class AssistToolRunner {
         // start for a reason. A preview left serving while the pages beneath
         // it are rewritten serves a half-changed site, and the teacher's next
         // refresh is a race they cannot see they are in.
-        _ = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
+        let previewWasStopped: Bool = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
 
         // The app-wide list (#899): the pages are written through the door
         // as ONE step (`JournaledStep`). Today's history below is unchanged.
@@ -2324,9 +2324,11 @@ final class AssistToolRunner {
         var leftAlone: [String] = []
         let frontPage: SectionIndexPointer.Following
         let raced: UndoRaceOnOnePage?
+        let step: UndoStepOnItsList?
         do {
             let applied: (
-                change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following, raced: UndoRaceOnOnePage?
+                change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following, raced: UndoRaceOnOnePage?,
+                step: UndoStepOnItsList?
             ) = try await AssistPublishPlanner.apply(
                 plan, forSection: sectionNumber, in: course,
                 by: undoMaker(planningAlso == nil ? (plan.publishes ? "publishPages" : "hidePages") : "publishClassForADate"),
@@ -2337,6 +2339,7 @@ final class AssistToolRunner {
             frontPage = applied.frontPage
             rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
             raced = applied.raced
+            step = applied.step
         } catch {
             // "Nothing was changed", as before #412 and true again since U3
             // of #899: the pages are ONE step through the door, written all
@@ -2418,7 +2421,7 @@ final class AssistToolRunner {
         for pageChange in plan.changes where !declinedNow.contains(pageChange.page.displayTitle) {
             pagesWritten.append(pageChange.page.title)
         }
-        return saying(
+        var said: AssistToolOutcome = saying(
             FrontPageStillShows.from(
                 frontPage,
                 change: plan.publishes
@@ -2433,6 +2436,13 @@ final class AssistToolRunner {
                 detail: detail
             ))
         )
+        if !plan.publishes, surface == .menu, let step {
+            said.hideMade = AssistToolOutcome.HideMade(
+                step: step, pagesHidden: pagesWritten.count, previewWasStopped: previewWasStopped,
+                isTheNewestChange: true
+            )
+        }
+        return said
     }
 
     // MARK: - A front page that could not follow (#1175)
@@ -2561,6 +2571,13 @@ final class AssistToolRunner {
         guard let course = course(withCode: behind.courseCode) else {
             return .behind(behind)
         }
+        if SectionIndexPointer.lookAgain(at: behind, in: course) == .couldNotBeRead {
+            // Not to be read is not put right: the same again, with the cause
+            // it has now.
+            var unreadable: FrontPageStillShows = behind
+            unreadable.problem = .notTold
+            return .behind(unreadable)
+        }
         let tried: FrontPageStillShows.TriedAgain = await changeTheFrontPageOnly(
             after: behind.change, forSection: behind.sectionNumber, in: course
         )
@@ -2569,6 +2586,70 @@ final class AssistToolRunner {
         }
         stillBehind.isAllThatWasLeft = behind.isAllThatWasLeft
         return .behind(stillBehind)
+    }
+
+    /// The section's front page as it is now, or `couldNotBeRead` when the
+    /// course is not there.
+    func frontPageAsRead(courseCode: String, sectionNumber: Int) -> SectionIndexPointer.AsRead {
+        guard let course = course(withCode: courseCode) else {
+            return .couldNotBeRead
+        }
+        return SectionIndexPointer.asRead(forSection: sectionNumber, in: course)
+    }
+
+    /// Whether the front page has followed the classes hidden at Deploy
+    /// (#1068, rulings 227.2 and 228.2), where the hide's own answer says
+    /// nothing of it and after a Finish: it is tried once more, with no Undo
+    /// step. One that cannot be read shows what it showed `before` the hide.
+    func theFrontPageAfterTheHideAtDeploy(
+        courseCode: String, sectionNumber: Int, pagesHidden: Int, before: SectionIndexPointer.AsRead
+    ) async -> FrontPageStillShows.AtDeploy {
+        guard let course = course(withCode: courseCode) else {
+            return .cannotTell
+        }
+        let change: FrontPageStillShows.Change = .hidden(isSeveral: pagesHidden != 1)
+        switch (SectionIndexPointer.asRead(forSection: sectionNumber, in: course), before) {
+        case (.nothingToFollow, _):
+            return .hasFollowed
+        case (.text, _):
+            let tried: FrontPageStillShows.TriedAgain = await changeTheFrontPageOnly(
+                after: change, forSection: sectionNumber, in: course
+            )
+            guard let behind = tried.stillBehind else {
+                return .hasFollowed
+            }
+            return .behind(behind)
+        case (.couldNotBeRead, .text(let shownBefore)):
+            guard let due = SectionIndexPointer.anotherClassShown(
+                on: shownBefore, forSection: sectionNumber, in: course
+            ) else {
+                return .hasFollowed
+            }
+            let behind: FrontPageStillShows = FrontPageStillShows(
+                change: change, stillShows: due.shown, problem: .notTold,
+                courseCode: course.code, sectionNumber: sectionNumber
+            )
+            rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
+            return .behind(behind)
+        case (.couldNotBeRead, .nothingToFollow), (.couldNotBeRead, .couldNotBeRead):
+            return .cannotTell
+        }
+    }
+
+    /// The hide made for a deploy was taken back: this window's commands no
+    /// longer have it, nor the front page it was refused.
+    func theHideAtDeployWasTakenBack(courseCode: String, sectionNumber: Int, isTheNewestChange: Bool) {
+        if isTheNewestChange {
+            history.forgetTheNewestChange(courseCode: courseCode, sectionNumber: sectionNumber)
+        }
+        if let course = course(withCode: courseCode) {
+            rememberTheFrontPage(leftBehind: nil, forSection: sectionNumber, in: course)
+        }
+    }
+
+    /// The preview a hide at Deploy stopped, once nothing is deployed.
+    func startThePreviewStoppedAtDeploy(courseCode: String, sectionNumber: Int) {
+        restartThePreviewNothingChanged(true, course: course(withCode: courseCode), sectionNumber: sectionNumber)
     }
 
     private func changeTheFrontPageOnly(
@@ -2581,7 +2662,10 @@ final class AssistToolRunner {
         if let written = frontPage.savedFile {
             writesWithNoNewUndoEntry += 1
             history.addToTheNewestChange(written, courseCode: course.code, sectionNumber: sectionNumber)
-            _ = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+            // At Deploy the deploy builds the site itself.
+            if previewFollowsAChange {
+                _ = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+            }
         }
         if case .changed(_, let nowShows) = frontPage, let nowShows {
             return .nowShows(nowShows)

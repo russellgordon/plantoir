@@ -204,6 +204,48 @@ final class SectionVerbs {
         return tried
     }
 
+    /// The front page as it is before the classes unticked at Deploy are
+    /// hidden, for `theFrontPageAfterTheHideAtDeploy`.
+    func frontPageAsRead(courseCode: String, sectionNumber: Int) -> SectionIndexPointer.AsRead {
+        return toolRunner.frontPageAsRead(courseCode: courseCode, sectionNumber: sectionNumber)
+    }
+
+    /// Whether it has followed them (`AssistToolRunner`), with no preview
+    /// built beside the deploy.
+    func theFrontPageAfterTheHideAtDeploy(
+        courseCode: String, sectionNumber: Int, pagesHidden: Int, before: SectionIndexPointer.AsRead
+    ) async -> FrontPageStillShows.AtDeploy {
+        toolRunner.previewFollowsAChange = false
+        SectionMenuActivity.begin(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
+        defer {
+            SectionMenuActivity.end(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
+            toolRunner.previewFollowsAChange = true
+        }
+        return await toolRunner.theFrontPageAfterTheHideAtDeploy(
+            courseCode: courseCode, sectionNumber: sectionNumber, pagesHidden: pagesHidden, before: before
+        )
+    }
+
+    /// Cancel at Deploy over a front page that could not follow (ruling
+    /// 227.2): every page the hide hid is published as it was. When they
+    /// cannot be, the Undo list and everything else stay as they are.
+    func takeBackTheHideAtDeploy(
+        _ hide: AssistToolOutcome.HideMade, courseCode: String, sectionNumber: Int
+    ) async {
+        let isTakenBack: Bool = await UndoTakenBack.takeBack(
+            hide.step, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber
+        )
+        if isTakenBack {
+            toolRunner.theHideAtDeployWasTakenBack(
+                courseCode: courseCode, sectionNumber: sectionNumber, isTheNewestChange: hide.isTheNewestChange
+            )
+            lastChange = currentLastChange()
+        }
+        if hide.previewWasStopped {
+            toolRunner.startThePreviewStoppedAtDeploy(courseCode: courseCode, sectionNumber: sectionNumber)
+        }
+    }
+
     /// How the front page followed Get Ready, whose sheet runs apart from
     /// these commands: left behind, or nil once it is right. The window's
     /// next command then tries it, as after any other of them (#1175).

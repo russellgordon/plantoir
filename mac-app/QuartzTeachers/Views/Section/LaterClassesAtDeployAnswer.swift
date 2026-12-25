@@ -2,13 +2,31 @@ import Foundation
 
 /// What the question at Deploy does once it is answered (#475): the classes
 /// left ticked are kept at their dates, and the ones the teacher unticked are
-/// hidden first. When that hide is stopped with nothing changed, the deploy
-/// waits, and the system's alert over the question offers Cancel and Try Again
+/// hidden first. The deploy waits until they are, and until the front page has
+/// followed (rulings 227.2 and 228.2). When that hide is stopped, the system's alert over the question offers Cancel and Try Again
 /// (ruling 225.10), or OK alone when the working folder was moved (ruling
 /// 225.5). `shared-rules.json` → `classesDatedLater.answers`.
 extension SectionVerbSheetModel {
 
+    // MARK: - Types
+
+    /// What the window does once the hide at Deploy, Finish or Try Again is
+    /// over.
+    enum AfterTheHideAtDeploy: Equatable {
+        /// Every unticked class is hidden and the front page has followed.
+        case goesOn
+        /// The sheet says something, or it has gone.
+        case waits
+        /// Nothing is deployed, and there is nothing to read: the sheet closes.
+        case isOver
+    }
+
     // MARK: - Computed properties
+
+    /// The deploy still waits for its answer, and a Cancel has not begun.
+    private var waitsForTheHide: Bool {
+        return answerAtDeploy != nil && !isTakingBackTheHide
+    }
 
     /// Whether a class the teacher unticked can still be seen by students,
     /// judged by the day the question was put: one asked about before midnight
@@ -25,70 +43,161 @@ extension SectionVerbSheetModel {
         return false
     }
 
-    /// The menu item whose change the front page could not follow, for the
-    /// trail's line on Try Again. The question at Deploy has none of its own:
-    /// it hides with Hide Pages…'s call (#1175).
-    var itemTheFrontPageFollows: SubjectMenuRules.Item? {
-        if kind == .laterClassesAtDeploy {
-            return .hidePages
-        }
-        return item
-    }
-
     // MARK: - Functions
 
     /// Hides the classes the teacher unticked, with Hide Pages…'s own call
     /// (`unpublish_pages`: a copy of the course first, and Undo takes it
-    /// back), and answers its outcome, or nil when they are not all hidden and
-    /// the sheet says why. Try Again comes here too: the same classes, since
-    /// the ticks behind the alert cannot be changed.
+    /// back). The deploy goes on once they are hidden and the front page has
+    /// followed (rulings 227.2 and 228.2); otherwise it waits, and the sheet
+    /// says why. Try Again comes here too: the same classes, since the ticks
+    /// behind the alert cannot be changed.
     ///
     /// The preview is not started for it: the deploy builds the site itself
     /// straight after.
-    ///
-    /// A front page that could not follow the hide is kept by `run`, and said
-    /// over the window once the deploy is over, or once this sheet has gone
-    /// when nothing is deployed (#1175).
-    func hideTheUntickedClasses(
-        with verbs: SectionVerbs, for run: SectionDeployRun, isTryingAgain: Bool = false
-    ) async -> AssistToolOutcome? {
+    func hideTheUntickedClasses(with verbs: SectionVerbs, isTryingAgain: Bool = false) async -> AfterTheHideAtDeploy {
+        if hideAtDeploy == nil {
+            frontPageBeforeTheHide = verbs.frontPageAsRead(courseCode: course.code, sectionNumber: sectionNumber)
+        }
         verbs.toolRunner.previewFollowsAChange = false
         let outcome: AssistToolOutcome = await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain)
         verbs.toolRunner.previewFollowsAChange = true
+        if let made = outcome.hideMade {
+            hideAtDeploy = made
+        }
+        if let another = outcome.anotherProgramChanged {
+            anotherProgramAtDeploy = another
+        }
 
+        if outcome.leftPartWay != nil {
+            // Said as Hide Pages… says it, one page alone included, with
+            // the same three buttons (ruling 224.G3).
+            show(finished: outcome)
+            return .waits
+        }
         // The working folder being away counts: a folder that is not there
         // shows no class, which must not read as every unticked class hidden.
-        let isStoppedWithNothingChanged: Bool = outcome.isStoppedWithNothingChanged
-        if isStoppedWithNothingChanged && answerAtDeploy != nil {
-            // The deploy goes on waiting, and nothing is written about the
-            // answer until there is one.
-            show(finished: outcome)
-            return nil
-        }
-        let aDeployFollows: Bool = !isStoppedWithNothingChanged && outcome.leftPartWay == nil
-            && !anUntickedClassIsStillShowing
-        run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: aDeployFollows)
-        if !aDeployFollows {
-            cancelTheDeploy()
-            if outcome.leftPartWay != nil {
-                // Said as Hide Pages… says it, one page alone included, with
-                // the same three buttons (ruling 224.G3).
+        if outcome.isStoppedWithNothingChanged {
+            if waitsForTheHide {
                 show(finished: outcome)
-                return nil
             }
-            body = outcome.summary
-            stage = .finished
-            return nil
+            return .waits
         }
-        return outcome
+        return await lookBeforeTheDeployGoesOn(
+            with: verbs, saidBehind: outcome.frontPageStillShows, summary: outcome.summary
+        )
     }
 
-    /// Try Again with the deploy over: a hide left part way was put back by
-    /// another window, so the same classes are hidden again, and the sheet
-    /// says what came of it, as after Hide Pages…. Nothing is deployed, so the
-    /// preview follows this one.
-    func hideAgainWithTheDeployOver(with verbs: SectionVerbs, isTryingAgain: Bool) async {
-        show(finished: await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain))
+    /// Finish worked: the deploy goes on as after a hide that worked at once.
+    /// The front page may still have to follow, and its message comes then.
+    func goOnAfterFinish(with verbs: SectionVerbs) async -> AfterTheHideAtDeploy {
+        finishHasWorkedAtDeploy = false
+        letGoOfTheStop()
+        stage = .working
+        return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: nil, summary: "")
+    }
+
+    /// Try Again on the front page: the front page alone, then the deploy goes
+    /// on. While it still cannot follow, the same message again.
+    func tryTheFrontPageAgainAtDeploy(
+        _ behind: FrontPageStillShows, with verbs: SectionVerbs
+    ) async -> AfterTheHideAtDeploy {
+        letGoOfTheStop()
+        stage = .working
+        var stillBehind: FrontPageStillShows?
+        if FolderThatIsAway.look(atPath: verbs.folderPath) == nil {
+            verbs.toolRunner.previewFollowsAChange = false
+            stillBehind = await verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
+            verbs.toolRunner.previewFollowsAChange = true
+        }
+        return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: stillBehind, summary: "")
+    }
+
+    /// Finish at Deploy: which step a Cancel at the front page then takes
+    /// back. Nothing for any other sheet, or once the question is answered.
+    func noteThatFinishWorked(_ left: ChangeLeftPartWay) {
+        guard waitsForTheHide else {
+            return
+        }
+        finishHasWorkedAtDeploy = true
+        hideAtDeploy = AssistToolOutcome.HideMade(
+            step: left.left.stepOnItsList, pagesHidden: left.left.pagesChanged.count,
+            previewWasStopped: left.previewWasStopped, isTheNewestChange: false
+        )
+    }
+
+    /// The one way to the deploy after a hide: the folder is there, no
+    /// unticked class can be seen, and the front page has followed, in that
+    /// order. `saidBehind` is the front page the hide or Try Again has just
+    /// been refused.
+    private func lookBeforeTheDeployGoesOn(
+        with verbs: SectionVerbs, saidBehind: FrontPageStillShows?, summary: String
+    ) async -> AfterTheHideAtDeploy {
+        guard waitsForTheHide else {
+            // The window closed while the hide was at work: nobody is there to
+            // be told of the front page, so it is as if Cancel was chosen.
+            if saidBehind != nil {
+                await takeBackTheHide(with: verbs)
+            }
+            return .waits
+        }
+        takesBackTheHide = { [weak self] in
+            await self?.takeBackTheHide(with: verbs)
+        }
+        if let away = FolderThatIsAway.look(atPath: verbs.folderPath) {
+            stoppedChange = StoppedChange.theFolderIsAway(away)
+            stage = stageLastRead
+            return .waits
+        }
+        if anUntickedClassIsStillShowing {
+            // Not a front page: what was hidden stays, and the sheet says so.
+            takesBackTheHide = nil
+            cancelTheDeploy()
+            guard !summary.isEmpty else {
+                return .isOver
+            }
+            body = summary
+            stage = .finished
+            return .waits
+        }
+        if let saidBehind {
+            sayTheFrontPageHoldsTheDeploy(saidBehind)
+            return .waits
+        }
+        // A hide that moved nothing leaves the front page the teacher chose.
+        guard let hideAtDeploy else {
+            return .goesOn
+        }
+        let followed: FrontPageStillShows.AtDeploy = await verbs.theFrontPageAfterTheHideAtDeploy(
+            courseCode: course.code, sectionNumber: sectionNumber, pagesHidden: hideAtDeploy.pagesHidden,
+            before: frontPageBeforeTheHide
+        )
+        guard waitsForTheHide else {
+            return .waits
+        }
+        switch followed {
+        case .hasFollowed:
+            return .goesOn
+        case .behind(let behind):
+            sayTheFrontPageHoldsTheDeploy(behind)
+            return .waits
+        case .cannotTell:
+            cancelTheDeploy()
+            return .isOver
+        }
+    }
+
+    /// The message with Cancel, over the question as it was answered.
+    private func sayTheFrontPageHoldsTheDeploy(_ behind: FrontPageStillShows) {
+        stoppedChange = StoppedChange(holdingTheDeploy: behind)
+        stage = stageLastRead
+    }
+
+    private func takeBackTheHide(with verbs: SectionVerbs) async {
+        guard let hide = hideAtDeploy else {
+            return
+        }
+        hideAtDeploy = nil
+        await verbs.takeBackTheHideAtDeploy(hide, courseCode: course.code, sectionNumber: sectionNumber)
     }
 
     /// Hide Pages…'s own call for the classes unticked in the question. After
@@ -118,9 +227,10 @@ extension SectionVerbSheetModel {
     /// Nothing when the question has gone meanwhile, its window closed: that
     /// was a Cancel.
     func letTheDeployGoAhead() {
-        guard let answerAtDeploy else {
+        guard waitsForTheHide, let answerAtDeploy else {
             return
         }
+        takesBackTheHide = nil
         let kept: [ClassesDatedLater.Flagged] = laterKept
         ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
         noteTheAnswerAtDeploy(hidden: laterHidden.count, kept: kept.count, cancelled: false)
@@ -129,8 +239,26 @@ extension SectionVerbSheetModel {
 
     /// The deploy does not go ahead: Cancel at the question or at the alert
     /// over it, the sheet gone, or classes that could not all be hidden and
-    /// cannot be tried again. Nothing more once the question is answered.
+    /// cannot be tried again. Classes hidden for it already are published
+    /// again first, so whoever asked for the deploy is told once the pages are
+    /// as they were. Nothing more once the question is answered.
     func cancelTheDeploy() {
+        guard waitsForTheHide else {
+            return
+        }
+        guard let takeBack = takesBackTheHide else {
+            answerThatNothingIsDeployed()
+            return
+        }
+        takesBackTheHide = nil
+        isTakingBackTheHide = true
+        Task { @MainActor in
+            await takeBack()
+            self.answerThatNothingIsDeployed()
+        }
+    }
+
+    private func answerThatNothingIsDeployed() {
         guard let answerAtDeploy else {
             return
         }

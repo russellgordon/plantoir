@@ -1229,29 +1229,29 @@ final class FrontPageStillShowsTests: XCTestCase {
 
     // MARK: - Tests: Deploy
 
-    /// The classes unticked at Deploy are hidden and the front page is
-    /// locked: kept by the section's run while it deploys, and handed over
-    /// once when the deploy is over.
-    func testARunKeepsTheFrontPageUntilItsDeployIsOver() {
-        let left: FrontPageStillShows = behind(.hidden(isSeveral: true), .locked)
-        let run: SectionDeployRun = SectionDeployRun()
-        run.keepTheFrontPage(leftBehind: left, aDeployFollows: true)
-        XCTAssertNil(run.frontPageToShow, "said before the deploy began")
-        run.isPreparing = true
-        run.noteTheDeployIsOver()
-        XCTAssertNil(run.frontPageToShow, "said while another deploy of the section runs")
-        run.isPreparing = false
-        XCTAssertEqual(run.frontPageToShow, left)
-        run.noteTheFrontPageShown()
-        XCTAssertNil(run.frontPageToShow, "said twice")
-
-        run.keepTheFrontPage(leftBehind: left, aDeployFollows: false)
-        XCTAssertEqual(run.frontPageToShow, left, "nothing is deployed, so there is nothing to wait for")
-        run.keepTheFrontPage(leftBehind: nil, aDeployFollows: false)
-        XCTAssertNil(run.frontPageToShow, "the front page followed this time")
+    /// Every Mac case of `atDeploy`, whole, with its buttons: Cancel in place
+    /// of Done, and the sheet goes with it.
+    func testAtDeployTheContractsWordsAndButtons() throws {
+        let atDeploy: [String: Any] = try XCTUnwrap(rule()["atDeploy"] as? [String: Any])
+        XCTAssertEqual(atDeploy["cancelButton"] as? String, FrontPageStillShows.Wording.cancelButton)
+        var casesRun: Int = 0
+        for each in try XCTUnwrap(atDeploy["cases"] as? [[String: Any]]) where each["platform"] as? String != "windows" {
+            let name: String = try XCTUnwrap(each["change"] as? String)
+            XCTAssertEqual(each["cause"] as? String, "locked")
+            let said: StoppedChange = StoppedChange(holdingTheDeploy: FrontPageStillShows(
+                change: try XCTUnwrap(change(name)), stillShows: try XCTUnwrap(each["shows"] as? String),
+                problem: .locked, courseCode: "ICS3U", sectionNumber: 1
+            ))
+            XCTAssertEqual([said.title] + said.paragraphs, each["sheet"] as? [String], name)
+            XCTAssertEqual([said.leaveButton, said.tryAgainButton], each["buttons"] as? [String], name)
+            XCTAssertTrue(said.closesItsSheet, name)
+            casesRun += 1
+        }
+        XCTAssertEqual(casesRun, 2)
+        XCTAssertFalse(StoppedChange(behind(.severalPublished, .locked)).closesItsSheet, "Publish Pages… lost its answer")
     }
 
-    /// Looked at again before it is said: still behind only while the page
+    /// Looked at again: still behind only while the page
     /// shows the class it named and that is not the newest visible one.
     func testAFrontPageLeftBehindIsLookedAtAgain() throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)
@@ -1277,25 +1277,6 @@ final class FrontPageStillShowsTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: place)
         let left: FrontPageStillShows = behind(.hidden(isSeveral: false), .locked)
         XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .couldNotBeRead)
-    }
-
-    /// Deploy's own path: the hide is given the section's own run, which keeps
-    /// what it says of the front page (run in `DeployOffersTryAgainTests`), and
-    /// every way out of the deploy lets it be said.
-    func testDeployHandsOverWhatTheHideSaid() throws {
-        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
-            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
-        ))
-        let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
-        XCTAssertTrue(answer.contains("let run: SectionDeployRun = deployRun\n"), "another section's run, once she has gone there")
-        XCTAssertTrue(answer.contains("with: verbs, for: run, isTryingAgain: isTryingAgain"))
-        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
-            "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
-        ))
-        let deploy: String = try DeployAsksAboutLaterClassesTests.body(of: "    func deployAndWait(", in: view)
-        let over: Range<String.Index> = try XCTUnwrap(deploy.range(of: "run.noteTheDeployIsOver()"))
-        let firstWayOut: Range<String.Index> = try XCTUnwrap(deploy.range(of: "SectionDetailView.deployIsUnderWay("))
-        XCTAssertLessThan(over.lowerBound, firstWayOut.lowerBound, "a deploy refused early never says it")
     }
 
     /// An outside assistant's own undo takes the front page back with the

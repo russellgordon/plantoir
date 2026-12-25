@@ -281,6 +281,26 @@ final class SectionVerbSheetModel: Identifiable {
     var answerAtDeploy: ((LaterClassesAnswer) -> Void)?
     var route: String = ""
 
+    /// The hide of the classes unticked at Deploy, once made, by Finish too:
+    /// what a Cancel then takes back (`LaterClassesAtDeployAnswer.swift`).
+    var hideAtDeploy: AssistToolOutcome.HideMade?
+
+    /// The section's front page as it was before that hide.
+    var frontPageBeforeTheHide: SectionIndexPointer.AsRead = .couldNotBeRead
+
+    /// How a Cancel publishes those classes again, while the deploy waits
+    /// with them hidden; and whether it is doing so.
+    var takesBackTheHide: (() async -> Void)?
+    var isTakingBackTheHide: Bool = false
+
+    /// Finish has worked at Deploy, so closing what it said goes on with the
+    /// deploy.
+    var finishHasWorkedAtDeploy: Bool = false
+
+    /// The page another program saved during that hide, said once the deploy
+    /// goes on.
+    var anotherProgramAtDeploy: AnotherProgramChangedAPage?
+
     // MARK: - Computed properties
 
     var noun: ClassNoun {
@@ -915,6 +935,10 @@ struct SectionVerbSheet: View {
     var tryAgain: () -> Void = {
     }
 
+    /// Finish has worked at Deploy: the deploy goes on.
+    var goOnWithTheDeploy: () -> Void = {
+    }
+
     /// The window's runner, read for the copy being saved before a change
     /// while the sheet waits (#351) — read here, in the sheet's own body, so
     /// the line follows it.
@@ -1164,7 +1188,7 @@ struct SectionVerbSheet: View {
         }
         // Not Now is done by the alert itself: the sheet going is not another.
         model.waitsForAnAnswer = false
-        cancel()
+        closeOrGoOn()
     }
 
     // MARK: - Parts
@@ -1591,7 +1615,7 @@ struct SectionVerbSheet: View {
                 }
             )
         } else if let kept = model.versionsKept {
-            VersionsKeptButtons(kept: kept, close: cancel)
+            VersionsKeptButtons(kept: kept, close: closeOrGoOn)
         } else {
             stepButtons
         }
@@ -1643,8 +1667,18 @@ struct SectionVerbSheet: View {
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) {
         Task { @MainActor in
             if await model.settle(left, wish) {
-                cancel()
+                closeOrGoOn()
             }
+        }
+    }
+
+    /// Nothing is left to read: the sheet closes, and after a Finish at Deploy
+    /// the deploy goes on.
+    func closeOrGoOn() {
+        if model.finishHasWorkedAtDeploy {
+            goOnWithTheDeploy()
+        } else {
+            cancel()
         }
     }
 

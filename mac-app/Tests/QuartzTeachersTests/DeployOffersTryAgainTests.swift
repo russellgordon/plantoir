@@ -9,6 +9,10 @@ import XCTest
 /// The real sheet, the menu's real runner and real pages; the window's own
 /// few lines are read from its source (`DeployAsksAboutLaterClassesTests`).
 ///
+/// So does a front page that could not follow (ruling 227.2): Cancel there
+/// publishes the classes again. After a change left part way Finish goes on
+/// with the deploy (ruling 228.2).
+///
 /// MUST FAIL with Done back, with the deploy cancelled before Try Again, with
 /// the deploy going on after Cancel, with a class recorded as kept after a
 /// Cancel, and with the trail's line written at each try.
@@ -26,9 +30,9 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
         let model: SectionVerbSheetModel
         let verbs: SectionVerbs
-        let run: SectionDeployRun = SectionDeployRun()
         var answers: [LaterClassesAnswer] = []
         var tries: Int = 0
+        var endings: [SectionVerbSheetModel.AfterTheHideAtDeploy] = []
         var closeTheSheet: () -> Void = {
         }
 
@@ -47,17 +51,39 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
         func hide(isTryingAgain: Bool = false) async {
             model.stage = .working
-            let hide: AssistToolOutcome? = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
-                return await model.hideTheUntickedClasses(with: verbs, for: run, isTryingAgain: isTryingAgain)
-            }
+            await end(await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+                return await model.hideTheUntickedClasses(with: verbs, isTryingAgain: isTryingAgain)
+            })
             tries += 1
-            if hide != nil {
+        }
+
+        func end(_ ending: SectionVerbSheetModel.AfterTheHideAtDeploy) async {
+            endings.append(ending)
+            switch ending {
+            case .waits:
+                return
+            case .goesOn:
                 model.letTheDeployGoAhead()
+                closeTheSheet()
+            case .isOver:
                 closeTheSheet()
             }
         }
 
+        func goOn() {
+            Task { @MainActor in
+                await end(await model.goOnAfterFinish(with: verbs))
+            }
+        }
+
         func tryAgain() {
+            if let behind = model.stoppedChange?.frontPage {
+                Task { @MainActor in
+                    await end(await model.tryTheFrontPageAgainAtDeploy(behind, with: verbs))
+                    tries += 1
+                }
+                return
+            }
             let theSaveStopped: Bool = model.saveStopped != nil
             model.letGoOfTheStop()
             Task { @MainActor in
@@ -87,11 +113,14 @@ final class DeployOffersTryAgainTests: XCTestCase {
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("deploy-offers-try-again-list-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
+        // Undo, and so Cancel, moves a step only when it can keep the front page true.
+        UndoMaintainers.registerTheAppsFrontPage()
     }
 
     override func tearDown() async throws {
         StartOfYearLeftPartWayTests.Door.open()
         UndoKillPoints.beforeTheRename = nil
+        UndoMaintainers.forget("sectionFrontPage")
         ChangesLeftPartWay.shared.forgetAll()
         for host in hosts {
             if let sheet = host.sheet, let alert = sheet.attachedSheet {
@@ -148,6 +177,9 @@ final class DeployOffersTryAgainTests: XCTestCase {
             },
             tryAgain: {
                 asking.tryAgain()
+            },
+            goOnWithTheDeploy: {
+                asking.goOn()
             }
         ))
         hosts.append(host)
@@ -214,12 +246,60 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
     /// The section's front page, locked while it shows Unit 2, Day 6.
     private func lockTheFrontPage(of made: AssistFixture.Made) throws -> URL {
-        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
-        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[Unit 2, Day 6]]\n"
-            .write(to: page, atomically: true, encoding: .utf8)
+        let page: URL = try writeTheFrontPage(showing: "Unit 2, Day 6", of: made)
         lockedPages.append(page)
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
         return page
+    }
+
+    private func writeTheFrontPage(showing title: String, of made: AssistFixture.Made) throws -> URL {
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[\(title)]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        return page
+    }
+
+    /// Unit 2, Day 6 unticked and hidden, the front page locked while it still
+    /// shows it: the message is up. With what the class held before.
+    private func aFrontPageThatHoldsTheDeploy() async throws -> (AssistFixture.Made, Asking, SheetHost, Data) {
+        let made: AssistFixture.Made = try aSection()
+        let before: Data = try Data(contentsOf: AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course))
+        _ = try lockTheFrontPage(of: made)
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
+        await asking.hide()
+        XCTAssertTrue(asking.model.stoppedChange?.holdsTheDeploy ?? false, "the front page does not hold the deploy")
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        return (made, asking, shown, before)
+    }
+
+    /// Another window's Hide Pages… or Publish Pages….
+    private func change(_ title: String, hiding: Bool, in made: AssistFixture.Made) async throws {
+        let others: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: StubSiteWork())
+        let place: String = "section1/All Classes/" + title
+        let call: AssistToolCall = hiding
+            ? SectionVerbs.hidePages(course: made.course.code, section: 1, names: [place], planning: false)
+            : SectionVerbs.publishPages(course: made.course.code, section: 1, names: [place], planning: false)
+        _ = await others.perform(
+            call, item: hiding ? .hidePages : .publishPages, courseCode: made.course.code, sectionNumber: 1
+        )
+        XCTAssertEqual(try isHidden(title, in: made), hiding, "the other window's change was not made")
+    }
+
+    private func cancelAndWait(_ asking: Asking) async {
+        asking.model.cancelTheDeploy()
+        while asking.answers.isEmpty {
+            await Task.yield()
+        }
+    }
+
+    private func writeALinkedPage(in made: AssistFixture.Made) throws {
+        try AssistFixture.write(
+            page: "Unit 2, Day 6", publish: "true", date: "2026-09-14", body: "See [[Notes]].", in: made.course
+        )
+        try "---\ntitle: Notes\npublish: true\n---\nNotes.\n".write(
+            to: made.course.directoryURL.appendingPathComponent("Concepts/Notes.md"), atomically: true, encoding: .utf8
+        )
     }
 
     /// The keys of the changes on the Undo list, the first made first.
@@ -275,9 +355,8 @@ final class DeployOffersTryAgainTests: XCTestCase {
         whenItStarts(asking)
         StartOfYearLeftPartWayTests.Door.theDriveGoes()
         await asking.hide()
-        XCTAssertEqual(asking.answers, [.cancelled], "the deploy was not cancelled")
+        XCTAssertEqual(asking.answers, asking.model.sheetHasGone ? [.cancelled] : [], "the deploy did not wait")
         XCTAssertEqual(kept(in: made), [])
-        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
         return (made, asking, shown)
     }
 
@@ -432,40 +511,298 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertNotEqual(lastBackup, secondBackup, "the backup made before the other change finished was used again")
     }
 
+    // MARK: - Tests: the front page (ruling 227.2)
+
     /// Another change stops the hide, Try Again hides the class, and the front
-    /// page cannot follow: the deploy goes on, the section's run keeps the
-    /// message until it is over, and the front page's own Try Again saves no
-    /// backup and leaves the change's (#1175 with `theCopyOfTheCourse`). MUST
-    /// FAIL with the front page not handed to the run.
-    func testTheFrontPageLeftBehindByTheHideIsKeptAndItsTryAgainSavesNoBackup() async throws {
+    /// page is locked: nothing is deployed, and the message has Cancel and Try
+    /// Again. Still locked, it is said again; then Return changes the front
+    /// page alone, with no backup and no step of its own, and the deploy goes
+    /// on. MUST FAIL with the deploy not waiting, and with Done back.
+    func testTheDeployWaitsForTheFrontPageAndTryAgainGoesOn() async throws {
         let made: AssistFixture.Made = try aSection()
         let frontPage: URL = try lockTheFrontPage(of: made)
         let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
         let theOtherChange: Int32 = try holdTheListsLock()
         await asking.hide()
         close(theOtherChange)
         XCTAssertNotNil(asking.model.saveStopped, "the other change did not stop the hide")
-        XCTAssertNil(asking.run.frontPageLeftBehind, "nothing was hidden, so no front page was left behind")
-        let firstBackup: Set<String> = backups(of: made)
 
         await asking.hide(isTryingAgain: true)
-        XCTAssertEqual(asking.answers, [.goAhead])
-        let behind: FrontPageStillShows = try XCTUnwrap(asking.run.frontPageLeftBehind, "nothing says the front page is behind")
-        XCTAssertEqual(behind.stillShows, "Unit 2, Day 6")
-        XCTAssertNil(asking.run.frontPageToShow, "said before the deploy is over")
-        asking.run.noteTheDeployIsOver()
-        XCTAssertEqual(asking.run.frontPageToShow, behind)
+        let first: NSWindow = try await alert(over: shown, "the front page")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “Unit 2, Day 6”."), words)
+        XCTAssertTrue(words.contains("The page was hidden, but the front page is locked."), words)
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(asking.answers, [], "the deploy did not wait")
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(asking.model.stage, .askingAboutLaterClasses, "the question is not behind the alert")
         let theChangesBackup: Set<String> = backups(of: made)
         XCTAssertEqual(theChangesBackup.count, 1)
-        XCTAssertNotEqual(theChangesBackup, firstBackup)
 
-        let stillBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
-        XCTAssertEqual(stillBehind, behind)
+        try press("\r", code: 36, in: first)
+        let isTriedAgain: Bool = await until(shown) { return asking.tries == 3 }
+        XCTAssertTrue(isTriedAgain, "Return did not try again")
+        let second: NSWindow = try await alert(over: shown, "still locked")
+        XCTAssertEqual(asking.answers, [])
+
         try RollOverLastStepTests.putRight(frontPage)
-        let nowBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
-        XCTAssertNil(nowBehind)
+        try press("\r", code: 36, in: second)
+        let hasGoneOn: Bool = await until(shown) { return !asking.answers.isEmpty && shown.sheet == nil }
+        XCTAssertTrue(hasGoneOn, "Try Again did not go on with the deploy")
+        XCTAssertEqual(asking.answers, [.goAhead])
         XCTAssertTrue(try String(contentsOf: frontPage, encoding: .utf8).contains("![[Unit 2, Day 5]]"))
         XCTAssertEqual(backups(of: made), theChangesBackup, "the front page alone saved a backup, or took the change's")
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
+        XCTAssertEqual(kept(in: made), [DeployOffersTryAgainTests.dayFive])
+        XCTAssertEqual(askedLines(), ["2 flagged, 1 hidden, 1 kept published"])
+        XCTAssertTrue(asking.verbs.toolRunner.previewFollowsAChange)
+    }
+
+    /// Escape: the class is published as it was, byte for byte, its step is on
+    /// neither list, and the deploy is told once, when that is done.
+    func testCancelAtTheFrontPagePublishesTheClassAgain() async throws {
+        let (made, asking, shown, before): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        var isHiddenAtTheAnswer: Bool = true
+        let tells: ((LaterClassesAnswer) -> Void)? = asking.model.answerAtDeploy
+        asking.model.answerAtDeploy = { (answer: LaterClassesAnswer) in
+            isHiddenAtTheAnswer = (try? self.isHidden("Unit 2, Day 6", in: made)) ?? true
+            tells?(answer)
+        }
+        try press("\u{1b}", code: 53, in: try await alert(over: shown, "the front page"))
+        let isOver: Bool = await until(shown) { return !asking.answers.isEmpty && shown.sheet == nil }
+        XCTAssertTrue(isOver, "Cancel left the question up, or the deploy waiting")
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertFalse(isHiddenAtTheAnswer, "told before the class was published again")
+        XCTAssertEqual(try Data(contentsOf: AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)), before)
+        XCTAssertEqual(try changesOnTheUndoList(), [])
+        XCTAssertEqual(try UndoJournalLocation.theOneListOfATest().read().offer(now: Date()).redo, .nothing, "Redo has it")
+        XCTAssertNil(asking.verbs.lastChange, "the window's commands still have it")
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
+    /// The window closing under the message is Cancel.
+    func testTheWindowClosedUnderTheFrontPagePublishesTheClassAgain() async throws {
+        let (made, asking, shown, before): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        _ = try await alert(over: shown, "the front page")
+        shown.window.close()
+        let isTold: Bool = await until(shown) { return !asking.answers.isEmpty }
+        XCTAssertTrue(isTold, "the deploy waits for ever")
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(try Data(contentsOf: AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)), before)
+        XCTAssertEqual(try changesOnTheUndoList(), [])
+    }
+
+    /// The window closed while the class was being hidden, and then the front
+    /// page could not follow: nobody can be told, so the class is published.
+    func testTheWindowClosedBeforeTheFrontPageWasRefused() async throws {
+        let made: AssistFixture.Made = try aSection()
+        _ = try lockTheFrontPage(of: made)
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        asking.model.theSheetWentAway()
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(try changesOnTheUndoList(), [])
+    }
+
+    /// Another change was made meanwhile, on a page the hide did not write:
+    /// Cancel still publishes the class again, and that change stays.
+    func testCancelTakesTheHideBackUnderALaterChange() async throws {
+        let (made, asking, _, before): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        try await change("Unit 2, Day 3", hiding: true, in: made)
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "hidePages"])
+        await cancelAndWait(asking)
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(try Data(contentsOf: AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)), before)
+        XCTAssertTrue(try isHidden("Unit 2, Day 3", in: made), "the later change was undone")
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages"])
+    }
+
+    /// The later change wrote the class itself: nothing is moved, and the
+    /// Undo list keeps both.
+    func testCancelLeavesAClassALaterChangeWrote() async throws {
+        let (made, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        try await change("Unit 2, Day 6", hiding: false, in: made)
+        await cancelAndWait(asking)
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "publishPages"])
+    }
+
+    /// The class was changed by hand under the message: it cannot be put
+    /// back, and nothing leaves the Undo list for it.
+    func testACancelThatCannotPutTheClassBackKeepsTheUndoList() async throws {
+        let (made, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)
+        let edited: String = try String(contentsOf: page, encoding: .utf8) + "\nAdded by hand.\n"
+        try edited.write(to: page, atomically: true, encoding: .utf8)
+        await cancelAndWait(asking)
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), edited)
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages"], "a refused taking back cleared the list")
+    }
+
+    /// A page that only the class links to is hidden with it: several pages.
+    func testALinkedPageHiddenTooIsCounted() async throws {
+        let made: AssistFixture.Made = try aSection()
+        try writeALinkedPage(in: made)
+        _ = try lockTheFrontPage(of: made)
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        await asking.hide()
+        XCTAssertEqual(asking.model.stoppedChange?.frontPage?.change, .hidden(isSeveral: true))
+        XCTAssertEqual(asking.model.hideAtDeploy?.pagesHidden, 2)
+    }
+
+    /// A front page that cannot be read has not followed when it showed the
+    /// class; one that showed the right class already holds nothing up; and
+    /// one that could not be read before either ends it, the class published
+    /// again. MUST FAIL with "cannot be read" taken for "nothing to change".
+    func testAFrontPageThatCannotBeRead() async throws {
+        for (shows, isUnreadableBefore, expected) in [
+            ("Unit 2, Day 6", false, SectionVerbSheetModel.AfterTheHideAtDeploy.waits),
+            ("Unit 2, Day 5", false, .goesOn),
+            ("Unit 2, Day 6", true, .isOver),
+        ] {
+            let name: String = "\(shows), \(isUnreadableBefore)"
+            let made: AssistFixture.Made = try aSection()
+            let frontPage: URL = try writeTheFrontPage(showing: shows, of: made)
+            lockedPages.append(frontPage)
+            if isUnreadableBefore {
+                try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: frontPage.path)
+            }
+            let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+            asking.verbs.toolRunner.backUpACourse = { (course: Course, folder: URL, _: BackupOccasion) in
+                // After the first look at it, and before the hide.
+                try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: frontPage.path)
+                return folder.appendingPathComponent("_backups/\(course.code)/not-made.zip")
+            }
+            await asking.hide()
+            XCTAssertEqual(asking.endings, [expected], name)
+            switch expected {
+            case .waits:
+                let behind: FrontPageStillShows? = asking.model.stoppedChange?.frontPage
+                XCTAssertEqual(behind?.stillShows, "Unit 2, Day 6", name)
+                XCTAssertEqual(behind?.problem, .notTold, name)
+                XCTAssertEqual(asking.answers, [], name)
+                let again: SectionVerbSheetModel.AfterTheHideAtDeploy = await asking.model.tryTheFrontPageAgainAtDeploy(
+                    try XCTUnwrap(behind), with: asking.verbs
+                )
+                XCTAssertEqual(again, .waits, "Try Again took a front page that cannot be read for one put right")
+                XCTAssertTrue(asking.model.stoppedChange?.holdsTheDeploy ?? false)
+            case .goesOn:
+                XCTAssertEqual(asking.answers, [.goAhead], name)
+            case .isOver:
+                await cancelAndWait(asking)
+                XCTAssertEqual(asking.answers, [.cancelled], name)
+                XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made), name)
+            }
+        }
+    }
+
+    /// The class was hidden in another way meanwhile, so the hide moves
+    /// nothing: the front page the teacher chose is not written.
+    func testAHideThatMovedNothingLeavesTheFrontPageAlone() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let frontPage: URL = try writeTheFrontPage(showing: "Unit 2, Day 3", of: made)
+        let chosen: Data = try Data(contentsOf: frontPage)
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)
+        try String(contentsOf: page, encoding: .utf8).replacingOccurrences(of: "publish: true", with: "publish: false")
+            .write(to: page, atomically: true, encoding: .utf8)
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [.goAhead])
+        XCTAssertEqual(try Data(contentsOf: frontPage), chosen)
+    }
+
+    /// The working folder goes under the message: Try Again says that, in its
+    /// own words, and once it is back the front page is looked at again.
+    func testTheFolderGoneAfterTheHideIsSaidAndLookedAtAgain() async throws {
+        let (made, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        let behind: FrontPageStillShows = try XCTUnwrap(asking.model.stoppedChange?.frontPage)
+        let elsewhere: URL = made.root.deletingLastPathComponent().appendingPathComponent("moved-\(UUID().uuidString)")
+        try FileManager.default.moveItem(at: made.root, to: elsewhere)
+        let ending: SectionVerbSheetModel.AfterTheHideAtDeploy = await asking.model.tryTheFrontPageAgainAtDeploy(
+            behind, with: asking.verbs
+        )
+        try FileManager.default.moveItem(at: elsewhere, to: made.root)
+        XCTAssertEqual(ending, .waits)
+        XCTAssertEqual(
+            asking.model.stoppedChange?.title, FolderAwayWording.title(folderName: made.root.lastPathComponent)
+        )
+        XCTAssertEqual(asking.answers, [], "the folder going was taken for an answer")
+
+        asking.model.letGoOfTheStop()
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [], "deployed with the front page behind")
+        XCTAssertNotNil(asking.model.stoppedChange?.frontPage, "the front page was not looked at again")
+    }
+
+    /// Finish works and the front page is locked: that message comes next, and
+    /// its Cancel takes back the whole hide.
+    func testFinishThatMeetsALockedFrontPageStillWaits() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)
+        let before: Data = try Data(contentsOf: page)
+        _ = try lockTheFrontPage(of: made)
+        let asking: Asking = try asking(
+            unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made
+        )
+        let shown: SheetHost = sheet(of: asking)
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+        ]).shut()
+        await asking.hide()
+        StartOfYearLeftPartWayTests.Door.open()
+        XCTAssertNotNil(asking.model.leftPartWay, "no table: \(asking.model.stage)")
+        await shown.settle()
+        try press("\r", code: 36, in: try XCTUnwrap(shown.sheet))
+        let next: NSWindow = try await alert(over: shown, "the front page after Finish")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: next), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        XCTAssertEqual(asking.model.stoppedChange?.frontPage?.change, .hidden(isSeveral: true))
+        XCTAssertTrue(try isHidden("Unit 2, Day 5", in: made))
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(asking.answers, [], "Finish went on over the front page")
+        try press("\u{1b}", code: 53, in: next)
+        let isOver: Bool = await until(shown) { return !asking.answers.isEmpty }
+        XCTAssertTrue(isOver)
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertFalse(try isHidden("Unit 2, Day 5", in: made))
+        XCTAssertEqual(try Data(contentsOf: page), before)
+        XCTAssertEqual(try changesOnTheUndoList(), [])
+    }
+
+    /// Finish keeps another program's version: that is said first, and OK goes
+    /// on with the deploy; after Put Everything Back OK only closes.
+    func testClosingWhatFinishSaidGoesOn() throws {
+        let made: AssistFixture.Made = try aSection()
+        for (hasWorked, expected) in [(true, "goes on"), (false, "closes")] {
+            let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: .laterClassesAtDeploy, course: made.course, sectionNumber: 1, title: "", item: nil
+            )
+            model.finishHasWorkedAtDeploy = hasWorked
+            var done: String = ""
+            SectionVerbSheet(model: model, pressDefault: {}, cancel: {
+                done = "closes"
+            }, goOnWithTheDeploy: {
+                done = "goes on"
+            }).closeOrGoOn()
+            XCTAssertEqual(done, expected)
+        }
+    }
+
+    /// Deploy is grey in every window of the section while the question, or
+    /// the message over it, is up.
+    func testDeployIsGreyInAnotherWindowWhileTheQuestionIsUp() {
+        let run: SectionDeployRun = SectionDeployRun()
+        for waits in [false, true] {
+            run.waitsForAnAnswer = waits
+            XCTAssertEqual(SectionDetailView.deployIsAvailable(
+                run: run, folderPath: nil, courseCode: "ICS3U", sectionNumber: 1, isBeingCopied: false,
+                folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
+            ), !waits)
+        }
     }
 
     // MARK: - Tests: a page
@@ -534,7 +871,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
     }
 
     /// Some were hidden and then it stopped: the table, with Deploy's own
-    /// title; the deploy is cancelled and nothing is kept.
+    /// title; the deploy waits for the answer, and nothing is kept.
     func testOnlySomeHiddenSaysTheClassesUnticked() async throws {
         let made: AssistFixture.Made = try aSection()
         let asking: Asking = try asking(
@@ -548,9 +885,9 @@ final class DeployOffersTryAgainTests: XCTestCase {
         StartOfYearLeftPartWayTests.Door.open()
         let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
         XCTAssertEqual(left.title, "Only some of the classes you unticked were hidden.")
-        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(asking.answers, [], "the deploy did not wait")
         XCTAssertEqual(kept(in: made), [])
-        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+        XCTAssertEqual(askedLines(), [])
         XCTAssertNil(asking.model.stoppedChange)
         await shown.settle()
         XCTAssertNil(shown.sheet?.attachedSheet, "an alert over the table")
@@ -561,12 +898,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
     /// over the table of both, since there is no "some" of one class.
     func testOneClassWithItsLinkedPageIsNamedOverTheTable() async throws {
         let made: AssistFixture.Made = try aSection()
-        try AssistFixture.write(
-            page: "Unit 2, Day 6", publish: "true", date: "2026-09-14", body: "See [[Notes]].", in: made.course
-        )
-        try "---\ntitle: Notes\npublish: true\n---\nNotes.\n".write(
-            to: made.course.directoryURL.appendingPathComponent("Concepts/Notes.md"), atomically: true, encoding: .utf8
-        )
+        try writeALinkedPage(in: made)
         let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
         let shown: SheetHost = sheet(of: asking)
         StartOfYearLeftPartWayTests.Door([
@@ -576,7 +908,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
         StartOfYearLeftPartWayTests.Door.open()
         let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
         XCTAssertEqual(left.title, "Plantoir could not finish hiding “Unit 2, Day 6”.")
-        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(asking.answers, [], "the deploy did not wait")
         await shown.settle()
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
     }
@@ -585,7 +917,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
     /// The alert Hide Pages… has, over the question: the class by its name,
     /// the likely cause and the three buttons. Finish hides the class, as one
-    /// change on Edit > Undo, and deploys nothing.
+    /// change on Edit > Undo, and the deploy goes on (ruling 228.2).
     func testOneClassAloneHasTheThreeButtonsAndFinishHidesIt() async throws {
         let (made, asking, shown): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay()
         let alert: NSWindow = try await alert(over: shown, "one class alone")
@@ -602,9 +934,11 @@ final class DeployOffersTryAgainTests: XCTestCase {
         let isClosed: Bool = await until(shown) { return shown.sheet == nil }
         XCTAssertTrue(isClosed, "Finish left the sheet up")
         XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
-        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages"])
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
         XCTAssertNil(banner(of: made))
-        XCTAssertEqual(asking.answers, [.cancelled], "a deploy that was cancelled went on")
+        XCTAssertEqual(asking.answers, [.goAhead], "Finish did not go on with the deploy")
+        XCTAssertEqual(kept(in: made), [DeployOffersTryAgainTests.dayFive])
+        XCTAssertEqual(askedLines(), ["2 flagged, 1 hidden, 1 kept published"])
     }
 
     /// Put Everything Back: the class is published as before, and there is
@@ -638,6 +972,8 @@ final class DeployOffersTryAgainTests: XCTestCase {
         let isClosed: Bool = await until(shown) { return asking.model.sheetHasGone && shown.sheet == nil }
         XCTAssertTrue(isClosed, "Not Now left the sheet up")
         XCTAssertEqual(titleOnTheBanner, "Plantoir could not finish hiding “Unit 2, Day 6”.")
+        XCTAssertEqual(asking.answers, [.cancelled], "deployed after Not Now")
+        XCTAssertNil(asking.model.hideAtDeploy, "Not Now took back what was hidden")
         XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 0, "Not Now twice")
     }
 
@@ -669,7 +1005,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
     func testTheWindowClosedWhileTheOneClassWasBeingHiddenIsNotNow() async throws {
         let (made, asking, _): (AssistFixture.Made, Asking, SheetHost) = try await oneClassAloneLeftPartWay(
             whenItStarts: { (asking: Asking) in
-                asking.model.sheetHasGone = true
+                asking.model.theSheetWentAway()
             }
         )
         XCTAssertNotNil(banner(of: made), "nothing says it")
@@ -678,13 +1014,10 @@ final class DeployOffersTryAgainTests: XCTestCase {
 
     // MARK: - Tests: put back by another window
 
-    /// Finish at the table finds the pages put back by another window. The
-    /// deploy is over; Try Again hides the same classes, says unticked when it
-    /// is stopped again, and then says what it did. No deploy follows.
-    func testTryAgainAfterTheTableHidesTheClassesAndDeploysNothing() async throws {
-        // Recovery settles only a step whose front page it can keep true.
-        UndoMaintainers.registerTheAppsFrontPage()
-        defer { UndoMaintainers.forget("sectionFrontPage") }
+    /// Finish at the table finds the pages put back by another window. Try
+    /// Again hides the same classes, says unticked when it is stopped again,
+    /// and once they are hidden the deploy goes on.
+    func testTryAgainAfterTheTableHidesTheClassesAndGoesOn() async throws {
         let made: AssistFixture.Made = try aSection()
         let asking: Asking = try asking(
             unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made
@@ -704,32 +1037,18 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
 
         try lock("Unit 2, Day 6", in: made)
-        await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
-            await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
-        }
+        XCTAssertEqual(asking.answers, [], "the deploy did not wait")
+        await asking.hide(isTryingAgain: true)
         XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
 
-        // It works, and the front page cannot follow: said over this sheet,
-        // whose Try Again needs the item the question itself has not got.
         try RollOverLastStepTests.putRight(AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course))
-        let frontPage: URL = try lockTheFrontPage(of: made)
-        await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
-        let behind: FrontPageStillShows = try XCTUnwrap(asking.model.stoppedChange?.frontPage)
-        XCTAssertNil(asking.run.frontPageLeftBehind, "it would be said a second time")
-        XCTAssertEqual(asking.model.itemTheFrontPageFollows, .hidePages, "Try Again only closes the sheet")
-        try RollOverLastStepTests.putRight(frontPage)
-        await asking.model.tryTheFrontPageAgain(behind) {
-            return await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages)
-        }
-        XCTAssertEqual(backups(of: made).count, 1, "one backup belongs to the hide, the front page included")
-        XCTAssertNil(asking.model.stoppedChange)
-        XCTAssertEqual(asking.model.stage, .finished)
-        XCTAssertFalse(asking.model.body.isEmpty, "nothing says what was done")
+        await asking.hide(isTryingAgain: true)
+        XCTAssertEqual(backups(of: made).count, 1, "one backup belongs to the hide")
         XCTAssertTrue(try isHidden("Unit 2, Day 5", in: made))
         XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
-        XCTAssertEqual(asking.answers, [.cancelled], "a deploy that was cancelled went on")
+        XCTAssertEqual(asking.answers, [.goAhead])
         XCTAssertEqual(kept(in: made), [])
-        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+        XCTAssertEqual(askedLines(), ["2 flagged, 2 hidden, 0 kept published"])
         XCTAssertFalse(asking.verbs.toolRunner.hidesWhatWasUntickedAtDeploy)
     }
 

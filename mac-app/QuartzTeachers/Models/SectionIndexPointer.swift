@@ -108,6 +108,19 @@ enum SectionIndexPointer {
         case couldNotBeRead
     }
 
+    /// A section's front page as it is on the disk.
+    nonisolated enum AsRead: Equatable, Sendable {
+        case text(String)
+
+        /// None there, or one that is not UTF-8, which is left as it is:
+        /// there is nothing to follow the classes.
+        case nothingToFollow
+
+        /// It is there, and another program or the system does not let it be
+        /// read now. It may show any class, so it has never followed.
+        case couldNotBeRead
+    }
+
     /// What the front page needs, worked out and not written.
     private struct WhatIsDue {
 
@@ -467,15 +480,40 @@ enum SectionIndexPointer {
     /// Whether the front page still shows the class `behind` names in place
     /// of the right one. Nothing is written.
     static func lookAgain(at behind: FrontPageStillShows, in course: Course) -> LookedAtAgain {
-        let indexURL: URL = SectionIndexPointer.indexURL(forSection: behind.sectionNumber, in: course)
-        guard let text = try? String(contentsOf: indexURL, encoding: .utf8) else {
+        switch asRead(forSection: behind.sectionNumber, in: course) {
+        case .couldNotBeRead:
+            return .couldNotBeRead
+        case .nothingToFollow:
+            return .noLongerBehind
+        case .text(let text):
+            let due: AnotherClassShown? = anotherClassShown(on: text, forSection: behind.sectionNumber, in: course)
+            guard let shown = due?.shown, shown.lowercased() == behind.stillShows.lowercased() else {
+                return .noLongerBehind
+            }
+            return .stillBehind
+        }
+    }
+
+    /// Reads the front page, telling one that cannot be read now from one
+    /// that is not there.
+    static func asRead(forSection sectionNumber: Int, in course: Course) -> AsRead {
+        do {
+            let data: Data = try Data(contentsOf: indexURL(forSection: sectionNumber, in: course))
+            guard let text = String(data: data, encoding: .utf8) else {
+                return .nothingToFollow
+            }
+            return .text(text)
+        } catch CocoaError.fileReadNoSuchFile {
+            return .nothingToFollow
+        } catch {
             return .couldNotBeRead
         }
-        let due: WhatIsDue? = whatIsDue(forSection: behind.sectionNumber, in: course, frontPage: text)
-        guard let shown = due?.anotherClassShown?.shown, shown.lowercased() == behind.stillShows.lowercased() else {
-            return .noLongerBehind
-        }
-        return .stillBehind
+    }
+
+    /// The same as `anotherClassShown(forSection:in:)`, of a front page that
+    /// holds `text`.
+    static func anotherClassShown(on text: String, forSection sectionNumber: Int, in course: Course) -> AnotherClassShown? {
+        return whatIsDue(forSection: sectionNumber, in: course, frontPage: text)?.anotherClassShown
     }
 
     /// Nil when the front page is as it should be, shows no class at all, or

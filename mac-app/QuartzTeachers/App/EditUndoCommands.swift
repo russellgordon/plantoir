@@ -1054,7 +1054,7 @@ final class EditUndoCommandsModel {
         // question is about that alone.
         var namedSeq: Int? = nil
         switch named {
-        case .numbered(let seq):
+        case .numbered(let seq), .takingBack(let seq):
             namedSeq = seq
         case .noStep:
             return UndoObsidianHold.Answer.notTheNamedStep

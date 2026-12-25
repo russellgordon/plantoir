@@ -30,6 +30,9 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
         static let doneButton: String = "Done"
         static let tryAgainButton: String = "Try Again"
 
+        /// `atDeploy.cancelButton`, in place of Done.
+        static let cancelButton: String = "Cancel"
+
         // MARK: - Functions
 
         static func title(class className: String) -> String {
@@ -109,6 +112,17 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
         }
     }
 
+    /// Whether the front page followed the classes hidden at Deploy (ruling
+    /// 227.2).
+    enum AtDeploy: Equatable, Sendable {
+        case hasFollowed
+        case behind(FrontPageStillShows)
+
+        /// It could not be read before the hide nor after it, or the course
+        /// is not there: which class it shows is not known.
+        case cannotTell
+    }
+
     // MARK: - Stored properties
 
     let change: Change
@@ -117,7 +131,7 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     let stillShows: String
 
     /// Whether the page itself is locked or read-only.
-    let problem: UndoWriteProblem
+    var problem: UndoWriteProblem
 
     /// The section, for Try Again.
     let courseCode: String

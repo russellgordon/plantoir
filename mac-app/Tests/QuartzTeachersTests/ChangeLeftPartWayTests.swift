@@ -884,7 +884,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
     }
 
     /// The classes unticked at Deploy are hidden first (#475). That hide left
-    /// part way is the same table, with its buttons, and nothing is deployed.
+    /// part way is the same table, with its buttons; the deploy waits, and
+    /// Escape, Not Now, deploys nothing.
     func testAHideAtDeployLeftPartWayIsTheTableAndNothingIsDeployed() async throws {
         let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: true)
         let asked: Asked = ChangeLeftPartWayTests.everyOtherChange[1]
@@ -903,7 +904,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let host: SheetHost = sheet(of: model, closed: closed)
         model.stage = .working
         model.showInTheTable(left)
-        XCTAssertEqual(answers, [.cancelled], "the deploy still waits, or goes on")
+        XCTAssertEqual(answers, [], "the deploy did not wait for the answer")
         await host.settle()
         let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
         XCTAssertEqual(table.numberOfRows, 2)
@@ -911,6 +912,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
         try press("\u{1b}", code: 53, in: host)
         XCTAssertTrue(closed.isPressed, "Escape did not leave")
         XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertFalse(model.finishHasWorkedAtDeploy)
+        model.theSheetWentAway()
         XCTAssertEqual(answers, [.cancelled])
     }
 

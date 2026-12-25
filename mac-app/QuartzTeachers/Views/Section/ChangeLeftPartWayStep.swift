@@ -197,11 +197,10 @@ extension SectionVerbSheetModel {
     }
 
     /// Whether the three buttons of `left` can be answered, and then they wait
-    /// for it. A deploy waiting for the hide of its unticked classes (#475) is
-    /// cancelled: they are not all hidden. With the sheet gone already, its
-    /// window closed while the change was at work, nobody can answer: Not Now.
+    /// for it, as does a deploy waiting for its unticked classes (ruling
+    /// 228.2). With the sheet gone already, its window closed while the change
+    /// was at work, nobody can answer: Not Now.
     private func canBeAnswered(_ left: ChangeLeftPartWay) -> Bool {
-        cancelTheDeploy()
         guard !sheetHasGone else {
             ChangesLeftPartWay.shared.notNow(left)
             return false
