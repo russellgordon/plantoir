@@ -901,15 +901,16 @@ internal sealed class UndoActionStep
 
     /// <summary>
     /// A page's text as the step will leave it, to be written back changed:
-    /// what is planned, else the disk's. A page that is not UTF-8 is refused
-    /// as one that could not be read, never written back without the letters
-    /// that cannot be (#1187, the mac's <c>readTextOrThrow</c>).
+    /// what is planned, else the disk's. A plan leaves out a page that is not
+    /// UTF-8, so one met here became so after the plan was made: refused as one
+    /// that could not be read, never written back without the letters that
+    /// cannot be (#1187, the mac's <c>readTextOrThrow</c>).
     /// </summary>
     internal string ReadText(string fullPath) =>
         PageToRewrite.TextOf(BytesAsLeft(fullPath)) ?? throw CouldNotReadNow(fullPath);
 
-    /// <summary>A page's text as the step will leave it, only to be looked at and never written back: a letter that cannot be read is a placeholder.</summary>
-    internal string ReadTextToLookAt(string fullPath) => TextOf(BytesAsLeft(fullPath))!;
+    /// <summary>A page's text as the step will leave it, for a plan; null when it is not UTF-8, so the plan leaves the page out (#1187).</summary>
+    internal string? ReadTextIfUtf8(string fullPath) => PageToRewrite.TextOf(BytesAsLeft(fullPath));
 
     /// <summary>The file's bytes as the step will leave it; one the step removes, or that is not there, throws.</summary>
     private byte[] BytesAsLeft(string fullPath)

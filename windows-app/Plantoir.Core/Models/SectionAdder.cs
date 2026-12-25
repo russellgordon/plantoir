@@ -315,15 +315,11 @@ public static class SectionAdder
         }
     }
 
-    /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it cannot be read as text (today's fallback copy).</summary>
+    /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it is not UTF-8, as the mac's <c>replicatedMarkdown</c>.</summary>
     internal static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
     {
-        string text;
-        try { text = File.ReadAllText(sourcePath); }
-        catch
-        {
-            return File.ReadAllBytes(sourcePath);
-        }
+        byte[] bytes = File.ReadAllBytes(sourcePath);
+        if (PageToRewrite.TextOf(bytes) is not { } text) return bytes; // not UTF-8 (#1187)
 
         bool isRootIndex = normalizedRelative == "index.md";
         bool isTopLevelPerSectionFile = course.Configuration.PerSectionFiles.Contains(normalizedRelative);

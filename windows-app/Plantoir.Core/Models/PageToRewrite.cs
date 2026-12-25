@@ -7,8 +7,9 @@ namespace Plantoir.Core.Models;
 /// changed (#1187). A page that is not UTF-8 has letters this app cannot read;
 /// <c>File.ReadAllText</c> puts a placeholder for each, and writing the page
 /// back would lose them. So it has no text here, and its page is left alone,
-/// as the mac's <c>String(data:encoding: .utf8)</c> gives nil. A byte-order
-/// mark is taken as the encoding and dropped, as <c>File.ReadAllText</c> does.
+/// as the mac's <c>String(data:encoding: .utf8)</c> gives nil. UTF-8's own
+/// byte-order mark is dropped, as <c>File.ReadAllText</c> does; UTF-16 is not
+/// UTF-8, with its mark or without.
 ///
 /// <para>A page only looked at is read the ordinary way: a placeholder in
 /// what is never written loses nothing.</para>
@@ -25,7 +26,7 @@ internal static class PageToRewrite
     /// <summary>The page's text, or null when it holds letters that cannot be read.</summary>
     internal static string? TextOf(byte[] bytes)
     {
-        using var reader = new StreamReader(new MemoryStream(bytes), StrictUtf8, detectEncodingFromByteOrderMarks: true);
+        using var reader = new StreamReader(new MemoryStream(bytes), StrictUtf8, detectEncodingFromByteOrderMarks: false);
         try { return reader.ReadToEnd(); }
         catch (DecoderFallbackException) { return null; }
     }
