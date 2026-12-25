@@ -823,6 +823,55 @@ class DialogClosingTextPinTests(unittest.TestCase):
             self.assertNotIn(f'box.addEventListener("{kind}"', unguarded)
 
 
+class SecondTapTextPinTests(unittest.TestCase):
+    """#818: after a tap that failed or ran out of time, the next one asks
+    again for whichever of GeoGebra's files has not come.
+
+    A TEXT PIN on the loader's source, like the classes beside it, and the
+    guard the Windows suite can run. What the loader does is proved in a real
+    browser by browser-checks/geogebra_second_tap.mjs, from verify.sh."""
+
+    LOADER = DialogClosingTextPinTests.LOADER
+    source = DialogClosingTextPinTests.source
+    function = DialogClosingTextPinTests.function
+
+    def test_a_tap_after_one_that_gave_up_asks_again(self):
+        load = self.function("loadDeploy")
+        self.assertIn("const again = gaveUp\n", load)
+        self.assertIn("if (deploy !== null && !again) {", load,
+                      "a second tap waits for the first tap's request, which may never be answered (#818)")
+        self.assertIn("askAgain(FILES.deploy)", load)
+        self.assertIn("askAgain(FILES.starter.arrived() ? FILES.engine : FILES.starter)", load)
+
+    def test_running_out_of_time_is_what_makes_the_next_tap_ask_again(self):
+        text = self.source()
+        start = text.index("const timer = window.setTimeout(() => {\n    if (!settled && !fetchingSketch) {")
+        self.assertIn("gaveUp = true", text[start:text.index("}, GIVE_UP_MS)", start)])
+
+    def test_it_is_asked_at_an_address_of_its_own_and_the_later_one_never_runs(self):
+        again = self.function("askAgain")
+        self.assertIn("anew(last.src)", again)
+        self.assertIn("?again=${timesAsked}", self.function("anew"))
+        self.assertIn("retire(other)", again)
+        self.assertIn("adoptNode(script)", self.function("retire"))
+
+    def test_an_engine_that_came_but_opened_nothing_is_started_afresh(self):
+        load = self.function("loadGeoGebra")
+        self.assertIn("if (gaveUp && engineReady()) {", load)
+        # Never with a sketch open: its engine would go with the frame.
+        self.assertIn("open.size === 0 && !(await startAfresh())", load)
+        afresh = self.function("startAfresh")
+        self.assertIn('"renderGGBElement"', afresh)
+        self.assertIn("anew(missing.href)", afresh)
+        self.assertIn("missing.onload = null", afresh)
+        self.assertIn("anew(place(part))", self.function("askForPartsAnew"))
+
+    def test_the_starter_outlives_the_sketchs_box(self):
+        keep = self.function("keepStarter")
+        self.assertIn("document.head.appendChild(starter)", keep)
+        self.assertIn("applet.inject(box.id)\n    keepStarter(box)", self.source())
+
+
 class ResetKeepsTheSketchTextPinTests(unittest.TestCase):
     """#792: GeoGebra's reset icon puts a sketch back to how it opened.
 

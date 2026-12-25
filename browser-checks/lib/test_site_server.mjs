@@ -68,6 +68,25 @@ try {
   } finally {
     await server.close()
   }
+
+  // A check that answers a request itself, as a poor connection would (#818).
+  const asked = []
+  const poor = await startSiteServer(site, {
+    first: (path, request, response) => {
+      asked.push(path)
+      if (asked.length > 1) return false
+      response.writeHead(503).end()
+      return true
+    },
+  })
+  try {
+    const spoiled = await fetch(poor.origin + "/Rendered-Check/Python")
+    expect("a request a check takes over is answered by the check alone", spoiled.status === 503)
+    const after = await fetch(poor.origin + "/Rendered-Check/Python")
+    expect("and one it leaves is answered by the site", after.status === 200 && (await after.text()) === "<p>python</p>" && asked.length === 2, asked.join(" "))
+  } finally {
+    await poor.close()
+  }
 } finally {
   rmSync(site, { recursive: true, force: true })
 }

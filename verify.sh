@@ -6819,6 +6819,13 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     fail "GeoGebra sketches did not open under the Netlify policy, after a page change or cross-origin isolated, or were refused, left the site, were published twice, or once their lines had run were shaded over or would not take a drag, or did not come back as they opened after a press on the reset icon, or were left half built by keys pressed while their lines ran (browser-checks/geogebra_applet.mjs, #578, #755, #792), or did not say inside the box that they were opening, or moved the page while they opened (#756)"
     cat /tmp/verify_geogebra_applet.log
   fi
+  # #818: a sketch whose first tap failed or ran out of time, tapped again.
+  if run_check node browser-checks/geogebra_second_tap.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html >/tmp/verify_geogebra_second_tap.log 2>&1; then
+    pass "a GeoGebra sketch that failed or ran out of time opens on the next tap, whichever of the files it needs was refused, never answered, late or slow, and one already open goes on working - $(grep '^OK: ' /tmp/verify_geogebra_second_tap.log | head -1 | sed 's/^OK: //') (#818, browser-checks/geogebra_second_tap.mjs)"
+  else
+    fail "a GeoGebra sketch that did not open does not open on the next tap, though the page says to try again (browser-checks/geogebra_second_tap.mjs, #818)"
+    cat /tmp/verify_geogebra_second_tap.log
+  fi
   rm -rf "$GEOGEBRA_SITE"
   # #515: the sidebar's page dot, on the rows the browser draws.
   if run_check node browser-checks/sidebar_page_marker.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Discussions/Marker-Fixture-Long.html" \
