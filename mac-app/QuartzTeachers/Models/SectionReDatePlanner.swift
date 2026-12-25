@@ -276,12 +276,16 @@ enum SectionReDatePlanner {
     /// ONE step through the door (#899, U3): every page re-dated together,
     /// all or none; the front page is the rule's (`recompute`). Given a step
     /// (Roll Over), the caller adds to it and makes it, and repoints the
-    /// front page itself once the step is made.
+    /// front page itself once the step is made; `frontPage` is then nothing
+    /// to change, and otherwise how the front page followed (#1175).
     static func apply(
         _ plan: SectionReDatePlan, forSection sectionNumber: Int, in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("reDateClasses"),
         into outerStep: JournaledStep? = nil
-    ) async throws -> (change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int) {
+    ) async throws -> (
+        change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int,
+        frontPage: SectionIndexPointer.Following
+    ) {
         let step: JournaledStep = outerStep
             ?? JournaledStep(course: course, section: sectionNumber, maker: maker)
         let tail: String = ClassPages.siblingTimeAndOffset(
@@ -344,9 +348,11 @@ enum SectionReDatePlanner {
         // Nothing is written before every page is planned, so a page that
         // cannot be read stops it with nothing changed: `StoppedAfterWriting`
         // is no longer thrown from here.
+        var frontPage: SectionIndexPointer.Following = .nothingToChange
         if outerStep == nil {
             try await step.makeTryingAgain()
-            if let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course).savedFile {
+            frontPage = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course)
+            if let repointed = frontPage.savedFile {
                 saved.append(repointed)
             }
         }
@@ -364,7 +370,8 @@ enum SectionReDatePlanner {
         )
         return (
             change: change, leftAlone: leftAlone,
-            classesReDated: classesReDated, pagesTheyUseReDated: pagesTheyUseReDated
+            classesReDated: classesReDated, pagesTheyUseReDated: pagesTheyUseReDated,
+            frontPage: frontPage
         )
     }
 }

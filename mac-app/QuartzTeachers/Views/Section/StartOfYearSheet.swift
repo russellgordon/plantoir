@@ -146,8 +146,18 @@ final class StartOfYearSheetModel {
 
     /// Press Try Again: the same plan from the start, held to the pages as
     /// they are now, so one that has changed is shown before it is carried out.
+    /// Where only the front page is behind, it alone is tried (#1175).
     func tryAgain() async {
         switch stage {
+        case .done(let done):
+            guard let behind = stoppedChange?.frontPage else {
+                return
+            }
+            stoppedChange = nil
+            stage = .working
+            let stillBehind: FrontPageStillShows? = await StartOfYearPreparation.tryTheFrontPageAgain(behind, in: course)
+            stage = .done(done)
+            say(stillBehind)
         case .saveStopped(_, let plan), .backupStopped(_, let plan):
             await carryOut(plan)
         default:
@@ -170,6 +180,7 @@ final class StartOfYearSheetModel {
         switch outcome {
         case .done(let done):
             stage = .done(done)
+            say(done.frontPageStillShows)
         case .changedSinceShown(let fresh):
             notice = StartOfYearWording.changedSinceShown
             stage = .ready(fresh)
@@ -215,6 +226,18 @@ final class StartOfYearSheetModel {
         stoppedChange = StoppedChange(left)
     }
 
+    /// Get Ready is done, and the front page is behind: the alert is over
+    /// the answer (#1175).
+    private func say(_ behind: FrontPageStillShows?) {
+        if let behind {
+            stoppedChange = StoppedChange(behind)
+        }
+    }
+
+    /// The alert's Done, where the sheet stays with its answer to read.
+    func letGoOfTheStop() {
+        stoppedChange = nil
+    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
@@ -354,6 +377,10 @@ struct StartOfYearSheet: View {
             model.load()
         }
         .stoppedChangeAlert(model.stoppedChange, leave: {
+            if model.stoppedChange?.closesItsSheet == false {
+                model.letGoOfTheStop()
+                return
+            }
             dismiss()
         }, tryAgain: {
             Task { @MainActor in

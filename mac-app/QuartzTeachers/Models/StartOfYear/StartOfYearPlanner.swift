@@ -861,11 +861,13 @@ enum StartOfYearPlanner {
     /// the build reads the per-section key first. So any such page that the
     /// reader still calls visible has that key set to false as well — the
     /// answer asked of the BUILT SITE's reader, not assumed.
+    ///
+    /// `frontPage` is how the front page followed (#1175).
     static func apply(
         _ plan: StartOfYearPlan,
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("getReadyForTheStartOfTheYear")
-    ) async throws -> (change: AssistChange, leftAlone: [String]) {
+    ) async throws -> (change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following) {
         // ONE step through the door (#899, U3): the pages hidden, the stray
         // keys set, all or none; the front page is the rule's (`recompute`),
         // repointed once after the step, which is where the two repoints of
@@ -899,7 +901,10 @@ enum StartOfYearPlanner {
         // Repointed once every page is written, so a class that carried the
         // stray key is not still embedded (the review's H2, measured: the
         // first repoint ran before that pass).
-        if let repointed = SectionIndexPointer.repointIndex(forSection: plan.sectionNumber, in: course).savedFile {
+        let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
+            forSection: plan.sectionNumber, in: course
+        )
+        if let repointed = frontPage.savedFile {
             StartOfYearPlanner.merge(repointed, into: &files)
         }
         let change: AssistChange = AssistChange(
@@ -910,7 +915,7 @@ enum StartOfYearPlanner {
             files: files,
             kind: .startOfYear
         )
-        return (change: change, leftAlone: applied.leftAlone)
+        return (change: change, leftAlone: applied.leftAlone, frontPage: frontPage)
     }
 
     // MARK: - Private helpers

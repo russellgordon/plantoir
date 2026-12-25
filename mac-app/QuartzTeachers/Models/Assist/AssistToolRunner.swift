@@ -142,7 +142,7 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
-    /// The front pages a publish or a hide of this conversation was refused
+    /// The front pages a change of this conversation was refused
     /// (#1175), by section, each with the class it still showed. Asked again,
     /// only these are tried: any other front page that shows an older class
     /// than the newest is as the teacher wants it.
@@ -2453,12 +2453,19 @@ final class AssistToolRunner {
     /// that and is agreed to like any other; the write then changes the front
     /// page alone. Nil anywhere else, and from the menu.
     private func planForTheFrontPageOnly(located: Located) -> AssistToolOutcome? {
+        guard let behind = frontPageOnlyOfThePlan(located: located) else {
+            return nil
+        }
+        return AssistToolOutcome.planned(behind, plan: behind)
+    }
+
+    /// What such a plan says: which class the front page still shows.
+    private func frontPageOnlyOfThePlan(located: Located) -> String? {
         guard surface != .menu,
               let shown = classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) else {
             return nil
         }
-        let behind: String = FrontPageStillShows.Wording.title(class: shown)
-        return AssistToolOutcome.planned(behind, plan: behind)
+        return FrontPageStillShows.Wording.title(class: shown)
     }
 
     /// A plan for pages that are all as asked: nothing to agree to, but for
@@ -3551,6 +3558,12 @@ final class AssistToolRunner {
             return AssistToolOutcome.couldNotRead(problem.message)
         case .success(let found):
             if found.plan.changesNothing {
+                if let behind = frontPageOnlyOfThePlan(located: found.located) {
+                    // With its code, which the write asks for (#1175).
+                    return AssistToolOutcome.planned(
+                        behind, plan: behind + "\n\n" + StartOfYearPlanner.planCodeLine(found.plan.fingerprint)
+                    )
+                }
                 let nothing: String = StartOfYearWording.nothingToDo(
                     first: found.plan.firstClass.displayTitle, nouns: found.plan.noun.plural
                 )
@@ -3618,22 +3631,26 @@ final class AssistToolRunner {
             let nothing: String = StartOfYearWording.nothingToDo(
                 first: plan.firstClass.displayTitle, nouns: plan.noun.plural
             )
-            return AssistToolOutcome.wrote(nothing, detail: nothing)
+            return await everythingIsAsAsked(
+                nothing, change: .madeReady(course: course.displayCode), forSection: sectionNumber, in: course
+            )
         }
 
         // The copy, the write and its trail line are the run a quit waits
         // for; the preview is brought up to date after it has ended, as Go
         // starts its preview without waiting (#912 eve-b review, M1).
-        let carriedOut: (outcome: AssistToolOutcome, wasWritten: Bool) = await carryingOutTheStartOfYear(
+        let carriedOut: (
+            outcome: AssistToolOutcome, wasWritten: Bool, frontPage: FrontPageStillShows?
+        ) = await carryingOutTheStartOfYear(
             plan, arguments: arguments, in: course, sectionNumber: sectionNumber, source: source
         )
         if !carriedOut.wasWritten {
             return carriedOut.outcome
         }
         let preview: String = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
-        return AssistToolOutcome.wrote(
+        return saying(carriedOut.frontPage, after: AssistToolOutcome.wrote(
             carriedOut.outcome.summary, detail: carriedOut.outcome.detail + "\n\n" + preview
-        )
+        ))
     }
 
     /// Saves the copy, writes the start-of-year plan and puts it on the
@@ -3642,11 +3659,11 @@ final class AssistToolRunner {
     /// `defer` ends the run on every way out, before the caller brings the
     /// preview up to date, so a quit never waits for a site build or for a
     /// window to open. `wasWritten` is false for a refusal, whose outcome is
-    /// the whole answer.
+    /// the whole answer. `frontPage` is the one that could not follow (#1175).
     private func carryingOutTheStartOfYear(
         _ plan: StartOfYearPlan, arguments: [String: Any], in course: Course,
         sectionNumber: Int, source: String
-    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool) {
+    ) async -> (outcome: AssistToolOutcome, wasWritten: Bool, frontPage: FrontPageStillShows?) {
         // From here a quit waits for this run to finish, its copy included,
         // exactly as it waits for the sheet's Go (#912 eve-b; round 7 Q8,
         // "Quit waits for the whole of Go, the copy included, asking
@@ -3677,7 +3694,7 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "backupFailed"),
                 course: course.code, section: sectionNumber
             )
-            return (AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code)), false)
+            return (AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code)), false, nil)
         }
         // The conversation's way back, if it had none yet: the Restore banner
         // offers the copy from before this conversation changed anything.
@@ -3697,7 +3714,7 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: problem.reason),
                 course: course.code, section: sectionNumber
             )
-            return (AssistToolOutcome.refused(problem.message), false)
+            return (AssistToolOutcome.refused(problem.message), false, nil)
         }
         if case .success(let afterTheBackup) = replanned,
            afterTheBackup.plan.fingerprint != plan.fingerprint {
@@ -3710,7 +3727,7 @@ final class AssistToolRunner {
             let refusal: AssistToolOutcome = AssistToolOutcome(
                 summary: said, detail: said + "\n\n" + afterTheBackup.plan.describe(), shouldContinue: false
             )
-            return (refusal, false)
+            return (refusal, false, nil)
         }
 
         let previewCanBeRebuilt: Bool = whatBlocksABuild(of: course) == nil
@@ -3718,12 +3735,16 @@ final class AssistToolRunner {
 
         let change: AssistChange
         var leftAlone: [String] = []
+        let frontPage: SectionIndexPointer.Following
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try await StartOfYearPlanner.apply(
+            let applied: (
+                change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following
+            ) = try await StartOfYearPlanner.apply(
                 plan, in: course, by: undoMaker("getReadyForTheStartOfTheYear")
             )
             change = applied.change
             leftAlone = applied.leftAlone
+            frontPage = applied.frontPage
         } catch {
             let asked: SaveThatStopped.Change = .madeReady(course: course.displayCode, section: sectionNumber)
             if var left = ChangeLeftPartWay.from(error, change: asked, course: course, section: sectionNumber) {
@@ -3735,7 +3756,7 @@ final class AssistToolRunner {
                     course: course.code, section: sectionNumber
                 )
                 _ = saidOnTheBannerFromTheAssistant(left)
-                return (AssistToolOutcome.refused(left.asSentences), false)
+                return (AssistToolOutcome.refused(left.asSentences), false, nil)
             }
             if ChangeLeftPartWay.isSomeOfItMade(error) {
                 ActivityTrail.note(
@@ -3746,7 +3767,7 @@ final class AssistToolRunner {
                 )
                 return (AssistToolOutcome.refused(ChangeLeftPartWay.Wording.onlyPartlyReady(
                     course: course.displayCode, section: String(sectionNumber)
-                )), false)
+                )), false, nil)
             }
             ActivityTrail.note(
                 .startOfTheYearNotDone,
@@ -3757,13 +3778,14 @@ final class AssistToolRunner {
                 error, change: .madeReady(course: course.displayCode, section: sectionNumber),
                 course: course.displayCode, workingFolder: course.workingFolderURL
             ) {
-                return (AssistToolOutcome.refused(stopped.asSentences), false)
+                return (AssistToolOutcome.refused(stopped.asSentences), false, nil)
             }
             // Stopped before the step: the title and that nothing was changed.
             let stopped: SaveThatStopped = SaveThatStopped(title: asked.title(noun: .class), row: nil)
-            return (AssistToolOutcome.refused(stopped.asSentences), false)
+            return (AssistToolOutcome.refused(stopped.asSentences), false, nil)
         }
         history.record(change)
+        rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
 
         let written: Int = max(0, plan.changeCount - leftAlone.count)
         ActivityTrail.note(
@@ -3788,7 +3810,10 @@ final class AssistToolRunner {
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
         detail += "\n\nundo_last_change takes this back while this session lasts. "
                 + AssistWording.backedUpFirstThenTheWayBack(backupURL.lastPathComponent)
-        return (AssistToolOutcome.wrote(said, detail: detail), true)
+        let behind: FrontPageStillShows? = FrontPageStillShows.from(
+            frontPage, change: .madeReady(course: course.displayCode), course: course, sectionNumber: sectionNumber
+        )
+        return (AssistToolOutcome.wrote(said, detail: detail), true, behind)
     }
 
     /// What to call the pages a class-page add created, for the sentence an
@@ -5551,11 +5576,17 @@ final class AssistToolRunner {
             let isRollover: Bool = isARollover(arguments)
             let websiteAnswer: String = isRollover ? self.websiteAnswer(arguments, asked.located) : ""
             if asked.plan.changesNothing {
-                let already: String = AssistWording.everyPageIsAlreadyOnItsDay(
+                var already: String = AssistWording.everyPageIsAlreadyOnItsDay(
                     course: asked.located.course.code, section: asked.located.sectionNumber
                 )
                 guard isRollover else {
-                    return AssistToolOutcome.wrote(already, detail: already)
+                    return planWithNothingToDo(already, located: asked.located)
+                }
+                // The front page this conversation left behind is said in
+                // place of "already" (#1175), and tried when this goes ahead.
+                let behind: String? = frontPageOnlyOfThePlan(located: asked.located)
+                if let behind {
+                    already = behind
                 }
                 guard websiteAnswer == "new" || websiteAnswer == "same" else {
                     // A rollover that has not answered yet, on a section whose
@@ -5595,6 +5626,9 @@ final class AssistToolRunner {
                 if websiteAnswer != "new", surface != .menu,
                    let noWebsite = noWebsiteToKeep(asked.located.course, sectionNumber: asked.located.sectionNumber) {
                     websitePlan = noWebsite.planned
+                }
+                if let behind {
+                    websitePlan = behind + "\n\n" + websitePlan
                 }
                 // Classes ▸ Roll Over… (#957): the sheet says the dates need
                 // nothing, then a row for each other change. What the model
@@ -5941,6 +5975,21 @@ final class AssistToolRunner {
                 // never mentioned the website, and left the section pinned to
                 // last year's. An offer that looks like it worked is worse than
                 // no offer at all.
+                //
+                // The front page an earlier change of this conversation left
+                // behind is tried first (#1175), so it joins that change, and
+                // "already" is not said while it still cannot be written.
+                var behind: FrontPageStillShows? = nil
+                if classLeftOnTheFrontPage(
+                    forSection: asked.located.sectionNumber, in: asked.located.course
+                ) != nil {
+                    behind = await changeTheFrontPageOnly(
+                        after: AssistToolRunner.reDateForTheFrontPage(
+                            isARollover: isARollover(arguments), in: asked.located.course
+                        ),
+                        forSection: asked.located.sectionNumber, in: asked.located.course
+                    )
+                }
                 var said: String = already
                 // The record and the website are ONE step (#899 U3b), made
                 // before either is said or recorded.
@@ -5996,7 +6045,16 @@ final class AssistToolRunner {
                         aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
                     )
                 }
-                return AssistToolOutcome.wrote(said, detail: detail)
+                if let behind, surface != .menu {
+                    if aboutTheWebsite.isEmpty {
+                        return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
+                    }
+                    let teacherWebsite: String = AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                    )
+                    return saying(behind, after: AssistToolOutcome.wrote(teacherWebsite, detail: aboutTheWebsite))
+                }
+                return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
             }
 
             let backedUp: Bool = await backUpOnceForThisConversation(
@@ -6029,9 +6087,11 @@ final class AssistToolRunner {
             var released: [AssistSavedFile] = []
             var planned: PlannedWebsite = PlannedWebsite()
             var schedule: ScheduledPublishOutcome = .noneWasSet
+            var frontPage: SectionIndexPointer.Following = .nothingToChange
             do {
                 let applied: (
-                    change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int
+                    change: AssistChange, leftAlone: [String], classesReDated: Int, pagesTheyUseReDated: Int,
+                    frontPage: SectionIndexPointer.Following
                 ) = try await SectionReDatePlanner.apply(
                     asked.plan, forSection: asked.located.sectionNumber, in: asked.located.course,
                     by: undoMaker(rolling ? "rollOver" : "reDateClasses"),
@@ -6041,6 +6101,7 @@ final class AssistToolRunner {
                 leftAlone = applied.leftAlone
                 classesReDated = applied.classesReDated
                 pagesTheyUseReDated = applied.pagesTheyUseReDated
+                frontPage = applied.frontPage
                 if let step {
                     // A rollover sets aside the section's published-pages
                     // record (#379, plan review finding 12): a new year's
@@ -6105,9 +6166,10 @@ final class AssistToolRunner {
                 // re-date's own step repoints it (`SectionReDatePlanner.apply`),
                 // and today's undo holds it in the same place among the files.
                 var files: [AssistSavedFile] = change.files
-                if let repointed = SectionIndexPointer.repointIndex(
+                frontPage = SectionIndexPointer.repointIndex(
                     forSection: asked.located.sectionNumber, in: asked.located.course
-                ).savedFile {
+                )
+                if let repointed = frontPage.savedFile {
                     files.append(repointed)
                 }
                 for file in released {
@@ -6120,6 +6182,9 @@ final class AssistToolRunner {
                     files: files, appliesToTheWholeCourse: change.appliesToTheWholeCourse, kind: change.kind
                 )
             }
+            rememberHowTheFrontPageFollowed(
+                frontPage, forSection: asked.located.sectionNumber, in: asked.located.course
+            )
             // From the menu, the website is settled HERE, before the preview
             // is rebuilt, and its markers join the same change (#897 piece B,
             // the plan review's amendment 10): one entry, which Undo Last
@@ -6200,8 +6265,26 @@ final class AssistToolRunner {
                 )
                 detail += "\n\n" + aboutTheWebsite
             }
-            return AssistToolOutcome.wrote(said, detail: detail)
+            // Last, over or under what became of the website, never in its
+            // place (#1175, ruling 223.4).
+            return saying(
+                FrontPageStillShows.from(
+                    frontPage,
+                    change: AssistToolRunner.reDateForTheFrontPage(isARollover: rolling, in: asked.located.course),
+                    course: asked.located.course, sectionNumber: asked.located.sectionNumber
+                ),
+                after: AssistToolOutcome.wrote(said, detail: detail)
+            )
         }
+    }
+
+    /// Roll Over goes through the re-date's own path: which of the two the
+    /// front page did not follow.
+    private static func reDateForTheFrontPage(isARollover: Bool, in course: Course) -> FrontPageStillShows.Change {
+        if isARollover {
+            return .rolledOver(course: course.displayCode)
+        }
+        return .reDated(noun: course.configuration.classNoun)
     }
 
     /// The line a teacher reads after a re-date (#343). When every class was

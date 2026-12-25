@@ -419,6 +419,43 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertEqual(model.body, "Published 3 pages.")
     }
 
+    /// Get Ready is done and the front page is locked (ruling 223.4): the
+    /// alert is over its answer; Return tries the front page again; Escape is
+    /// Done, which leaves the answer to be read.
+    func testGetReadysAnswerStaysUnderTheFrontPagesAlert() async throws {
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try made(surface: .mcp)
+        _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+        let last: String = try XCTUnwrap((year["expectDraft"] as? [String])?.first)
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-20T07:00:00.000-0400\n---\n![[\(last)]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
+        )
+        let shown: SheetHost = host(StartOfYearSheet(model: model))
+        try lock(page)
+        await model.goAhead()
+        let first: NSWindow = try await alert(over: shown, "Get Ready's front page")
+        let firstStop: StoppedChange = try XCTUnwrap(model.stoppedChange)
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “\(last)”."), words)
+        XCTAssertTrue(words.contains(firstStop.paragraphs.joined(separator: "\n\n")), words)
+
+        try pressReturn(in: first)
+        let stoppedAgain: Bool = await until(shown) { return model.stoppedChange != nil && model.stoppedChange != firstStop }
+        XCTAssertTrue(stoppedAgain, "Return did not try again")
+        try pressEscape(in: try await alert(over: shown, "the front page again"))
+        let gone: Bool = await until(shown) { return model.stoppedChange == nil && shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        XCTAssertNotNil(shown.sheet, "Done closed the answer")
+        guard case .done = model.stage else {
+            return XCTFail("the answer is gone: \(model.stage)")
+        }
+    }
+
     /// Classes unticked at Deploy were hidden and the front page is locked
     /// (#1175): said over the section once its deploy is over, never while it
     /// runs; Try Again with the page still locked says it again; Done puts it

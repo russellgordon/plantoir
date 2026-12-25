@@ -104,7 +104,7 @@ struct StoppedChange: Identifiable, Equatable {
         leftPartWay = change
     }
 
-    /// The pages were published or hidden, and the front page is behind.
+    /// The change was made, and the front page is behind.
     init(_ behind: FrontPageStillShows) {
         title = behind.title
         paragraphs = behind.paragraphsUnderTheTitle

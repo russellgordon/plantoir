@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a teacher reads when a change moved a section's pages and the front
-/// page could not follow (#1175, rulings 222.3 and 223.5): which class it
+/// page could not follow (#1175, rulings 222.3, 223.4 and 223.5): which class it
 /// still shows, why, and how to put it right. The pages stay as the change
 /// left them, so this never says that nothing was changed.
 /// In the contract as `class-planning.json` →
@@ -38,12 +38,41 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
         static func title(class className: String) -> String {
             return "The section’s front page still shows “\(className)”."
         }
+
+        static func reDated(nouns: String, _ problem: UndoWriteProblem) -> String {
+            return "The \(nouns) were re-dated, " + butTheFrontPage(problem)
+        }
+
+        static func rolledOver(course: String, section: String, _ problem: UndoWriteProblem) -> String {
+            return "\(course) Section \(section) was rolled over, " + butTheFrontPage(problem)
+        }
+
+        static func madeReady(course: String, section: String, _ problem: UndoWriteProblem) -> String {
+            return "\(course) Section \(section) is ready for the start of the year, " + butTheFrontPage(problem)
+        }
+
+        /// How each of the three sentences above ends.
+        private static func butTheFrontPage(_ problem: UndoWriteProblem) -> String {
+            switch problem {
+            case .locked:
+                return "but the front page is locked."
+            case .readOnly:
+                return "but the front page is read-only."
+            case .notTold:
+                return "but the front page could not be changed."
+            }
+        }
     }
 
     /// The change that moved the pages.
     enum Change: Equatable, Sendable {
         case published(isSeveral: Bool)
         case hidden(isSeveral: Bool)
+        case reDated(noun: ClassNoun)
+
+        /// Roll Over and Get Ready name the course as the sidebar shows it.
+        case rolledOver(course: String)
+        case madeReady(course: String)
     }
 
     // MARK: - Stored properties
@@ -81,6 +110,12 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
             return isSeveral ? Wording.severalHiddenReadOnly : Wording.oneHiddenReadOnly
         case (.hidden(let isSeveral), .notTold):
             return isSeveral ? Wording.severalHiddenAnyOther : Wording.oneHiddenAnyOther
+        case (.reDated(let noun), _):
+            return Wording.reDated(nouns: noun.plural, problem)
+        case (.rolledOver(let course), _):
+            return Wording.rolledOver(course: course, section: String(sectionNumber), problem)
+        case (.madeReady(let course), _):
+            return Wording.madeReady(course: course, section: String(sectionNumber), problem)
         }
     }
 
