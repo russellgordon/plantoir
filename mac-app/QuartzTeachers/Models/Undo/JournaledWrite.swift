@@ -1292,6 +1292,9 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// A change made outside Undo (#1070) has ended, and the folder of its
     /// list has not gone yet.
     case beforeAnOutsideUndoListGoes
+    /// That folder is being taken away, and this many of its parts have
+    /// gone.
+    case whileAnOutsideUndoListGoes(Int)
 }
 
 nonisolated enum UndoKillPoints {

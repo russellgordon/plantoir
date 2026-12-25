@@ -141,14 +141,26 @@ nonisolated enum OutsideUndoLists {
     @discardableResult
     static func takeAway(_ list: UndoJournal) -> Bool {
         do {
+            var parts: [URL] = []
             for name in try UndoJournal.namesListed(in: list.folderURL)
             where name != ".lock" && UndoJournal.segmentNumber(inName: name) == nil {
-                try FileManager.default.removeItem(at: list.folderURL.appendingPathComponent(name))
+                parts.append(list.folderURL.appendingPathComponent(name))
             }
             for number in try list.segmentNumbers() {
-                try FileManager.default.removeItem(at: list.segmentURL(number: number))
+                parts.append(list.segmentURL(number: number))
             }
-            try FileManager.default.removeItem(at: list.folderURL)
+            parts.append(list.lockFileURL)
+            parts.append(list.folderURL)
+            var gone: Int = 0
+            for part in parts {
+                if UndoKillPoints.stopsHere(.whileAnOutsideUndoListGoes(gone)) {
+                    return false
+                }
+                if FileManager.default.fileExists(atPath: part.path) {
+                    try FileManager.default.removeItem(at: part)
+                }
+                gone += 1
+            }
         } catch {
             if !FileManager.default.fileExists(atPath: list.folderURL.path) {
                 UndoFoldCache.forgetAListGone(list.folderURL)
@@ -175,57 +187,94 @@ nonisolated enum OutsideUndoLists {
     @MainActor
     @discardableResult
     static func settle(
-        _ list: UndoJournal, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+        _ list: UndoJournal, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
+        whatIsLeft: LockedValue<[Int: UndoRefusal]?>? = nil
     ) async -> Int {
         if isBeingMadeHere(list) {
             return 0
         }
         await noteWhatThisProcessLeft(on: list)
         let settled: Int = await UndoRecoveryLeases.recoverHolding(
-            list, resolveRoot: resolveRoot, settlingStepsLeftHere: true
+            list, resolveRoot: resolveRoot, settlingStepsLeftHere: true, whatIsLeft: whatIsLeft
         )
         await removeIfItHasEnded(list)
         return settled
     }
 
     /// Settles every change left in the working folder at `root`, whose
-    /// identifier is `id`, or only those of `courseCode`. Answers how many
-    /// were settled.
+    /// identifier is `id`. Answers how many were settled.
     @MainActor
     @discardableResult
-    static func settleEveryChange(
-        inWorkingFolderAt root: URL, id: String, ofCourse courseCode: String? = nil
-    ) async -> Int {
-        let resolveRoot: @Sendable (UndoWorkingFolder) -> URL? = { (folder: UndoWorkingFolder) -> URL? in
+    static func settleEveryChange(inWorkingFolderAt root: URL, id: String) async -> Int {
+        var settled: Int = 0
+        for list in lists(forWorkingFolderID: id) {
+            settled += await settle(list, resolveRoot: place(root, ofFolderWithID: id))
+        }
+        return settled
+    }
+
+    private static func place(_ root: URL, ofFolderWithID id: String) -> @Sendable (UndoWorkingFolder) -> URL? {
+        return { (folder: UndoWorkingFolder) -> URL? in
             if folder.id.lowercased() == id.lowercased() {
                 return root
             }
             return nil
         }
-        var settled: Int = 0
+    }
+
+    /// Settles every change of `courseCode` left in the working folder at
+    /// `root`, before its next one begins, and throws when one is still in
+    /// flight: `ChangeOutsideUndoProblem.couldNotBePutBack` for one nobody
+    /// is making any more, with what stopped it; `anotherChangeIsUnderWay`
+    /// for a live process's, and for a list that is held or cannot be read.
+    @MainActor
+    static func settleWhatIsLeft(ofCourse courseCode: String, courseDirectory: URL, inWorkingFolderAt root: URL, id: String) async throws {
         for list in lists(forWorkingFolderID: id) {
-            if let courseCode, await !holdsAChangeInFlight(list, ofCourse: courseCode) {
+            if await !holdsAChangeInFlight(list, ofCourse: courseCode) {
                 continue
             }
-            settled += await settle(list, resolveRoot: resolveRoot)
+            let whatIsLeft: LockedValue<[Int: UndoRefusal]?> = LockedValue(nil)
+            await settle(list, resolveRoot: place(root, ofFolderWithID: id), whatIsLeft: whatIsLeft)
+            if await !holdsAChangeInFlight(list, ofCourse: courseCode) {
+                continue
+            }
+            guard let refusals = whatIsLeft.value, await nobodyIsMakingIt(list) else {
+                throw JournaledStepError.anotherChangeIsUnderWay
+            }
+            var stoppedBy: URL = courseDirectory
+            for seq in refusals.keys.sorted() {
+                if let refusal = refusals[seq] {
+                    let path: String = JournaledStep.path(in: refusal)
+                    if !path.isEmpty {
+                        stoppedBy = root.appendingPathComponent(path)
+                        break
+                    }
+                }
+            }
+            throw ChangeOutsideUndoProblem.couldNotBePutBack(stoppedBy: stoppedBy)
         }
-        return settled
     }
 
-    /// Whether a change of `courseCode` is still in flight in this working
-    /// folder: one that could not be settled now, or a live process's. A
-    /// list that cannot be read may hold one, so it counts.
+    /// Whether the change in flight on `list` can be read and was left by a
+    /// process that is gone, or by this one.
     @concurrent
-    static func aChangeIsStillInFlight(ofCourse courseCode: String, workingFolderID id: String) async -> Bool {
-        for list in lists(forWorkingFolderID: id) {
-            if await holdsAChangeInFlight(list, ofCourse: courseCode) {
-                return true
+    private static func nobodyIsMakingIt(_ list: UndoJournal) async -> Bool {
+        guard let fold = try? list.read(), fold.barriers.isEmpty else {
+            return false
+        }
+        for record in fold.inFlight {
+            guard record.isReadable, let process = record.process else {
+                return false
+            }
+            if process != list.process && list.processIsAlive(process) {
+                return false
             }
         }
-        return false
+        return true
     }
 
-    /// The same of one list.
+    /// Whether a change of `courseCode` is in flight on `list`. A list that
+    /// cannot be read may hold one, so it counts.
     @concurrent
     private static func holdsAChangeInFlight(_ list: UndoJournal, ofCourse courseCode: String) async -> Bool {
         guard let fold = try? list.read() else {

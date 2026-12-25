@@ -230,13 +230,17 @@ nonisolated enum UndoRecovery {
     /// Returns how many steps it settled (none left alone), so a reading
     /// that waited for it reads the folder again only when it settled
     /// something (#899 u7-10c).
+    ///
+    /// `whatIsLeft` is given what stopped each step it tried and had to
+    /// leave, by its number, once the list was locked and read (#1070).
     @discardableResult
     @concurrent
     static func recoverAndRederive(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPlaces(),
-        settlingStepsLeftHere: Bool = false
+        settlingStepsLeftHere: Bool = false,
+        whatIsLeft: LockedValue<[Int: UndoRefusal]?>? = nil
     ) async -> Int {
         var settled: [UndoRecoveryResult] = []
         do {
@@ -245,6 +249,7 @@ nonisolated enum UndoRecovery {
                     writer, resolveRoot: resolveRoot, places: places,
                     leavingStepsThatRederive: false, settlingStepsLeftHere: settlingStepsLeftHere
                 )
+                whatIsLeft?.value = writer.leftByRecovery
                 if settlingStepsLeftHere {
                     UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
                 }

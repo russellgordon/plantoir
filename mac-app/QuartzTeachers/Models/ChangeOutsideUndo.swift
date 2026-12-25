@@ -1,5 +1,18 @@
 import Foundation
 
+/// Why a change outside Undo did not begin, when it is not another change
+/// still being made (#1070). No sentence here: whoever offers the change
+/// words it.
+nonisolated enum ChangeOutsideUndoProblem: Error, Equatable {
+
+    /// An earlier change of the course stopped part way, nothing is making
+    /// it any more, and it cannot be put back yet: `stoppedBy` is the page
+    /// or folder in the way, or the course's folder when that is not known.
+    /// Each new try puts it back first, so clearing the way and trying
+    /// again is the way out.
+    case couldNotBePutBack(stoppedBy: URL)
+}
+
 /// A change of a whole course that is not on Edit > Undo, made so that a
 /// crash cannot split it (#1070, piece K; ruling 231).
 ///
@@ -25,7 +38,9 @@ enum ChangeOutsideUndo {
     ///
     /// Throws `JournaledStepError.anotherChangeIsUnderWay`, with no page
     /// read, whatever stands in the way (`RefusedForAnotherChange` says it),
-    /// and the door's own errors when a page cannot be written. After
+    /// `ChangeOutsideUndoProblem` when an earlier change of the course still
+    /// cannot be put back, and the door's own errors when a page cannot be
+    /// written. After
     /// `leftPartWay` or `couldNotFinish` the list is kept, and the next
     /// opening of the folder, launch or change of the course settles it.
     static func make<Planned>(
@@ -37,6 +52,10 @@ enum ChangeOutsideUndo {
     ) async throws -> Planned {
         // 1. The claim first, then the questions, then the first page: two
         // that meet both see each other.
+        //
+        // While it is held the course counts as being undone, so nothing in
+        // `planning` may wait for Course Settings to finish saving or for
+        // `CourseActivity.untilNoUndoMoveMeets`: it would wait for itself.
         guard let claim = CourseActivity.beginChangeOutsideUndo(
             folderPath: workingFolder.path, courseCode: courseCode
         ) else {
@@ -50,10 +69,9 @@ enum ChangeOutsideUndo {
         }
         // 2. What a process that is gone left of an earlier one.
         if let id = FolderIdentityFile.existingIdentifier(forWorkingFolder: workingFolder) {
-            await OutsideUndoLists.settleEveryChange(inWorkingFolderAt: workingFolder, id: id, ofCourse: courseCode)
-            if await OutsideUndoLists.aChangeIsStillInFlight(ofCourse: courseCode, workingFolderID: id) {
-                throw JournaledStepError.anotherChangeIsUnderWay
-            }
+            try await OutsideUndoLists.settleWhatIsLeft(
+                ofCourse: courseCode, courseDirectory: courseDirectory, inWorkingFolderAt: workingFolder, id: id
+            )
         }
         // 3. The plan, and the change.
         let step: JournaledStep = JournaledStep(

@@ -627,13 +627,234 @@ final class ChangeOutsideUndoTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: second.folderURL.path))
     }
 
-    /// The launch hands recovery the changes left on this computer.
-    func testTheLaunchReadsTheChangesOutsideUndo() throws {
-        let source: String = try String(
-            contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().appendingPathComponent("QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift"),
-            encoding: .utf8
+    /// A removal cut short, as one that fails part way leaves it: the folder
+    /// is there and `.lock` has gone. It is not made again.
+    func testAListWhoseLockHasGoneIsNotMadeAgain() async throws {
+        try await kill("TST1O", at: .beforeAnOutsideUndoListGoes)
+        let list: UndoJournal = try XCTUnwrap(changesLeft().first)
+        try FileManager.default.removeItem(at: list.lockFileURL)
+        XCTAssertThrowsError(try list.withLock { _ in }) { error in
+            XCTAssertEqual(error as? UndoJournalError, .theListIsGone)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: list.lockFileURL.path), "the lock was made again")
+    }
+
+    /// The app's own launch finds and settles what is on this computer.
+    func testTheAppsLaunchSettlesTheChangesLeftOnThisComputer() async throws {
+        let before: [String: String] = files(of: "TST1O")
+        try await kill("TST1O", at: .beforeSwap(2))
+        UndoLaunchRecovery.forgetForATest()
+        UndoLaunchRecovery.startAtLaunch(isRunningTests: false)
+        await UndoLaunchRecovery.untilItHasRun()
+        XCTAssertTrue(UndoLaunchRecovery.hasRun)
+        XCTAssertEqual(files(of: "TST1O"), before)
+        XCTAssertEqual(try changesLeft().count, 0)
+    }
+
+    /// Killed again while it is being settled: the next launch settles it.
+    func testKilledWhileSettlingItIsStillWholeOrAbsent() async throws {
+        let points: [UndoKillPoint] = [.afterRecoveryTidied, .beforeSwap(0), .beforeSwap(1), .afterTheLastSwap]
+        for point in points {
+            try buildCourse("TST1O")
+            let before: [String: String] = files(of: "TST1O")
+            try await kill("TST1O", at: .beforeSwap(2))
+            let reached: LockedValue<Bool> = LockedValue(false)
+            UndoKillPoints.hook = { (met: UndoKillPoint) -> Bool in
+                if met == point {
+                    reached.value = true
+                }
+                return met == point
+            }
+            try await launch()
+            UndoKillPoints.hook = nil
+            XCTAssertTrue(reached.value, "\(point) was never reached")
+            XCTAssertEqual(try changesLeft().count, 1, "\(point): the way back went with a settling cut short")
+
+            try await launch()
+
+            XCTAssertEqual(files(of: "TST1O"), before, "\(point): not absent")
+            XCTAssertEqual(try changesLeft().count, 0, "\(point): the folder is still there")
+            XCTAssertEqual(hiddenFiles(of: "TST1O"), [], "\(point)")
+        }
+    }
+
+    /// The removal of the folder killed between any two of its parts: the
+    /// pages stay as made, and the next launch takes the rest. With only the
+    /// events gone it reads as a folder in which nothing began: after a day.
+    func testARemovalCutShortIsFinishedByTheNextLaunch() async throws {
+        var part: Int = 0
+        var wasCutShort: Bool = true
+        while wasCutShort && part < 10 {
+            try buildCourse("TST1O")
+            try await kill("TST1O", at: .beforeAnOutsideUndoListGoes)
+            let list: UndoJournal = try XCTUnwrap(changesLeft().first)
+            let cutHere: Int = part
+            UndoKillPoints.hook = { (met: UndoKillPoint) -> Bool in
+                return met == .whileAnOutsideUndoListGoes(cutHere)
+            }
+            try await launch()
+            UndoKillPoints.hook = nil
+            wasCutShort = try !changesLeft().isEmpty
+            if wasCutShort {
+                let segmentsLeft: [Int] = try list.segmentNumbers()
+                if segmentsLeft.isEmpty {
+                    let twoDaysAgo: Date = Date(timeIntervalSinceNow: -2 * 86_400)
+                    for name in try UndoJournal.namesListed(in: list.folderURL) {
+                        try FileManager.default.setAttributes(
+                            [.modificationDate: twoDaysAgo], ofItemAtPath: list.folderURL.appendingPathComponent(name).path
+                        )
+                    }
+                    try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: list.folderURL.path)
+                }
+                try await launch()
+                part += 1
+            }
+            XCTAssertTrue(isWhole("TST1O"), "cut at part \(cutHere): \(files(of: "TST1O"))")
+            XCTAssertEqual(try changesLeft().count, 0, "cut at part \(cutHere)")
+        }
+        XCTAssertGreaterThanOrEqual(part, 4, "content, the events, .lock and the folder are cut between")
+        XCTAssertFalse(wasCutShort)
+    }
+
+    // MARK: - Tests: one that cannot be put back yet
+
+    /// Its own answer, naming the page in the way, never "another change";
+    /// and the next try, with the way clear, puts it back and is made.
+    func testOneThatCannotBePutBackYetNamesThePageInTheWay() async throws {
+        try await kill("TST1O", at: .beforeSwap(2))
+        let partWay: [String: String] = files(of: "TST1O")
+        UndoKillPoints.fileInUseAtSwap = { (index: Int) -> Bool in
+            return index == 0
+        }
+        var asked: Bool = false
+        do {
+            try await ChangeOutsideUndo.make(
+                courseCode: "TST1O", courseDirectory: courseURL("TST1O"), workingFolder: root, action: "changeTheForm"
+            ) { (_: JournaledStep) in
+                asked = true
+            }
+            XCTFail("it began on a course half changed")
+        } catch {
+            XCTAssertFalse(RefusedForAnotherChange.isAnotherChangeUnderWay(error), "nothing is still being made")
+            guard case ChangeOutsideUndoProblem.couldNotBePutBack(let stoppedBy) = error else {
+                return XCTFail("\(error)")
+            }
+            var isAFileOfTheChange: Bool = false
+            for name in ChangeOutsideUndoTests.pages + [ChangeOutsideUndoTests.settings]
+            where stoppedBy.path == courseURL("TST1O").appendingPathComponent(name).path {
+                isAFileOfTheChange = true
+            }
+            XCTAssertTrue(isAFileOfTheChange, stoppedBy.path)
+        }
+        XCTAssertFalse(asked, "a page was read")
+        XCTAssertEqual(files(of: "TST1O"), partWay)
+        XCTAssertFalse(CourseActivity.courseIsChangingOutsideUndo(folderPath: root.path, courseCode: "TST1O"))
+
+        UndoKillPoints.fileInUseAtSwap = nil
+        try await change("TST1O")
+        XCTAssertTrue(isWhole("TST1O"))
+        XCTAssertEqual(try changesLeft().count, 0)
+    }
+
+    // MARK: - Tests: two working folders
+
+    /// A second working folder opened while the first is being settled waits
+    /// for its own settling, and is settled.
+    func testASecondFolderOpenedMeanwhileIsSettledToo() async throws {
+        let firstRoot: URL = root
+        let before: [String: String] = files(of: "TST1O")
+        try await kill("TST1O", at: .beforeSwap(2))
+        let secondRoot: URL = root.appendingPathExtension("second")
+        defer {
+            root = firstRoot
+            if let id = FolderIdentityFile.existingIdentifier(forWorkingFolder: secondRoot) {
+                try? FileManager.default.removeItem(at: OutsideUndoLists.folderURL(forWorkingFolderID: id))
+            }
+            try? FileManager.default.removeItem(at: secondRoot)
+        }
+        root = secondRoot
+        try buildCourse("TST1O")
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: secondRoot)
+        try await kill("TST1O", at: .beforeSwap(2))
+
+        // Nothing is awaited between the two, so the first is still running.
+        let first: Task<Void, Never> = try XCTUnwrap(
+            UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: firstRoot, opening: true)
         )
-        XCTAssertTrue(source.contains("outsideUndo: OutsideUndoLists.everyList(),"))
+        let second: Task<Void, Never> = try XCTUnwrap(
+            UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: secondRoot, opening: true)
+        )
+        XCTAssertNotNil(
+            UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: firstRoot, opening: false),
+            "another reading of the first no longer waits for it"
+        )
+        await first.value
+        await second.value
+        XCTAssertEqual(files(of: "TST1O"), before, "the second folder was left half changed")
+        XCTAssertEqual(try changesLeft().count, 0)
+        root = firstRoot
+        XCTAssertEqual(files(of: "TST1O"), before)
+        XCTAssertEqual(try changesLeft().count, 0)
+    }
+
+    // MARK: - Tests: what would archive or copy a course half changed
+
+    func course(_ code: String) throws -> Course {
+        let settings: URL = courseURL(code).appendingPathComponent(ChangeOutsideUndoTests.settings)
+        return Course(code: code, directoryURL: courseURL(code), configuration: try CourseConfiguration(contentsOf: settings))
+    }
+
+    func testNoRemovalGoesAheadBesideIt() async throws {
+        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let changing: Course = try course("TST1O")
+        let other: Course = try course("TST2O")
+        let before: [String: String] = files(of: "TST1O")
+        let claim: CourseActivity.ChangeOutsideUndoClaim = try XCTUnwrap(
+            CourseActivity.beginChangeOutsideUndo(folderPath: root.path, courseCode: "TST1O")
+        )
+        let whole: ScheduledDeployCleanup.RemovalResult = await ScheduledDeployCleanup.removeCourse(
+            changing, coursesDirectoryURL: courses, runner: SilentLaunchControl()
+        )
+        XCTAssertFalse(whole.didRemove)
+        XCTAssertEqual(whole.problem, RefusedForAnotherChange.said(
+            RefusedForAnotherChange.removeCourse(course: changing.displayCode, listIsBusy: false)
+        ))
+        let section: ScheduledDeployCleanup.RemovalResult = await ScheduledDeployCleanup.removeSection(
+            1, from: changing, coursesDirectoryURL: courses, runner: SilentLaunchControl()
+        )
+        XCTAssertFalse(section.didRemove)
+        XCTAssertEqual(section.problem, RefusedForAnotherChange.said(
+            RefusedForAnotherChange.removeSection(section: 1, course: changing.displayCode, listIsBusy: false)
+        ))
+        let group: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
+            withID: "g-1", named: "From colleagues", courses: [other, changing],
+            coursesDirectoryURL: courses, runner: SilentLaunchControl()
+        )
+        XCTAssertEqual(group.problem, RefusedForAnotherChange.said(
+            RefusedForAnotherChange.removeGroup(group: "From colleagues", listIsBusy: false)
+        ))
+        XCTAssertEqual(files(of: "TST1O"), before)
+        CourseActivity.endChangeOutsideUndo(claim)
+    }
+
+    func testNoPageIsCopiedOutOfItOrIntoIt() throws {
+        let changing: Course = try course("TST1O")
+        let other: Course = try course("TST2O")
+        let expected: String = RefusedForAnotherChange.said(
+            RefusedForAnotherChange.copyPage(page: "Loops", course: changing.displayCode, listIsBusy: false)
+        )
+        let claim: CourseActivity.ChangeOutsideUndoClaim = try XCTUnwrap(
+            CourseActivity.beginChangeOutsideUndo(folderPath: root.path, courseCode: "TST1O")
+        )
+        XCTAssertEqual(CopyPageSheet.whyAnotherChangeRefuses(
+            page: "Loops", workspacePath: root.path, source: changing, destination: other
+        ), expected)
+        XCTAssertEqual(CopyPageSheet.whyAnotherChangeRefuses(
+            page: "Loops", workspacePath: root.path, source: other, destination: changing
+        ), expected)
+        CourseActivity.endChangeOutsideUndo(claim)
+        XCTAssertNil(CopyPageSheet.whyAnotherChangeRefuses(
+            page: "Loops", workspacePath: root.path, source: other, destination: changing
+        ))
     }
 }

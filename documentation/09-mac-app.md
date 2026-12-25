@@ -21996,7 +21996,10 @@ The claim (`CourseActivity.beginChangeOutsideUndo`) is taken first, then
 everything that could be at work on the course is asked, then the first page
 is read, so two that meet always see each other. While it runs the course is
 greyed as for an Undo, with no line of its own, and other programs read a
-`build` lease. Rejected: the folder's own list (it would cut Redo and need a
+`build` lease. An earlier change that still cannot be put back has an answer
+of its own (`ChangeOutsideUndoProblem.couldNotBePutBack`, with the page or
+folder in the way): nothing is still being made, and waiting would not help.
+Rejected: the folder's own list (it would cut Redo and need a
 step no menu may show); the outside assistant's throwaway list in the
 temporary folder (nothing finds it after a crash); one list per folder for
 all such changes (the first to end would take a second's way back with it).
