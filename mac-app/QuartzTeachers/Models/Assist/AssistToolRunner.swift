@@ -2432,6 +2432,12 @@ final class AssistToolRunner {
         }
     }
 
+    /// The same, told by Get Ready's sheet, which does not run through this
+    /// runner though it is a command of the same window.
+    func rememberTheFrontPage(leftBehind behind: FrontPageStillShows?, forSection sectionNumber: Int, in course: Course) {
+        frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)] = behind?.stillShows
+    }
+
     private static func frontPageKey(forSection sectionNumber: Int, in course: Course) -> String {
         return "\(course.code.lowercased())/\(sectionNumber)"
     }
@@ -5918,6 +5924,16 @@ final class AssistToolRunner {
                 sectionNumber: located.sectionNumber, pages: []
             )
         }
+        // The front page an earlier change made in this window left behind
+        // (#1175): tried once the step is made and before it is recorded, so
+        // it joins that earlier change, as an assistant's rollover does.
+        var behind: FrontPageStillShows? = nil
+        if classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) != nil {
+            behind = await changeTheFrontPageOnly(
+                after: .rolledOver(course: located.course.displayCode),
+                forSection: located.sectionNumber, in: located.course
+            )
+        }
         let settled: (said: String, files: [AssistSavedFile]) = finishTheWebsite(
             planned, course: located.course, sectionNumber: located.sectionNumber,
             recordsItsOwnChange: false, schedule: schedule
@@ -5938,7 +5954,7 @@ final class AssistToolRunner {
         if !settled.said.isEmpty {
             said += "\n\n" + settled.said
         }
-        return AssistToolOutcome.wrote(said, detail: said)
+        return saying(behind, after: AssistToolOutcome.wrote(said, detail: said))
     }
 
     /// Carry it out, then put the preview back.
@@ -5975,21 +5991,6 @@ final class AssistToolRunner {
                 // never mentioned the website, and left the section pinned to
                 // last year's. An offer that looks like it worked is worse than
                 // no offer at all.
-                //
-                // The front page an earlier change of this conversation left
-                // behind is tried first (#1175), so it joins that change, and
-                // "already" is not said while it still cannot be written.
-                var behind: FrontPageStillShows? = nil
-                if classLeftOnTheFrontPage(
-                    forSection: asked.located.sectionNumber, in: asked.located.course
-                ) != nil {
-                    behind = await changeTheFrontPageOnly(
-                        after: AssistToolRunner.reDateForTheFrontPage(
-                            isARollover: isARollover(arguments), in: asked.located.course
-                        ),
-                        forSection: asked.located.sectionNumber, in: asked.located.course
-                    )
-                }
                 var said: String = already
                 // The record and the website are ONE step (#899 U3b), made
                 // before either is said or recorded.
@@ -6017,6 +6018,21 @@ final class AssistToolRunner {
                         error, what: "the section's record and website", course: asked.located.course,
                         sectionNumber: asked.located.sectionNumber
                     ))
+                }
+                // The front page an earlier change of this conversation left
+                // behind (#1175) is tried once nothing can stop this any more,
+                // and before a change is recorded, so it joins that earlier
+                // one. "Already" is not said while it still cannot be written.
+                var behind: FrontPageStillShows? = nil
+                if classLeftOnTheFrontPage(
+                    forSection: asked.located.sectionNumber, in: asked.located.course
+                ) != nil {
+                    behind = await changeTheFrontPageOnly(
+                        after: AssistToolRunner.reDateForTheFrontPage(
+                            isARollover: isARollover(arguments), in: asked.located.course
+                        ),
+                        forSection: asked.located.sectionNumber, in: asked.located.course
+                    )
                 }
                 if isARollover(arguments) {
                     if !released.isEmpty {

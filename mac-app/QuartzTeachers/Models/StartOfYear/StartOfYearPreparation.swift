@@ -274,7 +274,8 @@ enum StartOfYearPreparation {
     /// Try Again on a front page that could not follow (#1175): nothing but
     /// the front page is written, and no Undo step is made. Undo of Get Ready
     /// puts it back, as its step says. Nil once it is right; a running
-    /// preview is then stopped and started again, as Go does.
+    /// preview is then stopped and started again, as Go does, unless
+    /// something is under way that would refuse the start.
     static func tryTheFrontPageAgain(_ behind: FrontPageStillShows, in course: Course) async -> FrontPageStillShows? {
         let folderPath: String = course.workingFolderPath
         SectionMenuActivity.begin(folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber)
@@ -292,7 +293,11 @@ enum StartOfYearPreparation {
         let blocked: WorkLeaseFiles.Holding? = WorkLeaseRegistry.whatBlocksABuild(
             folderPath: folderPath, courseCode: course.code, afterTaking: false
         )
-        if frontPage.savedFile != nil, blocked == nil,
+        // Asked as Go asks: a preview stopped now would not start again.
+        let mustWait: Bool = CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingCopied(folderPath: folderPath, courseCode: course.code)
+        if frontPage.savedFile != nil, blocked == nil, !mustWait,
            let controller = SectionWindowControllers.shared.controller(
                folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber
            ), controller.isPreviewRunning() {
