@@ -169,13 +169,15 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
     /// <summary>A live program that this one did not start: a child's lease is this program's own (#962).</summary>
     private static Process AnotherProgram() => StrangerProcess.Start();
 
-    /// <summary>Get Ready's Go, and its Restore Course, wait for a deploy by any program (#1152).</summary>
+    /// <summary>Get Ready's Go, and its Finish and Put Everything Back (#1068), wait for a deploy by any program (#1152).</summary>
     [Fact]
     public void GetReadyAsksAboutADeployByAnyProgram()
     {
         string sheet = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "StartOfYearDialog.cs"));
         Assert.DoesNotContain("CourseActivity.IsPublishing(", sheet);
-        Assert.Contains("new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsBeingDeployed(folder, course.Code), folder)", sheet);
+        Assert.Contains("if (goIsRunning || !ChangesLeftPartWay.Current.CanBeSettledNow(change)) return;", sheet);
+        string settling = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Assist", "ChangesLeftPartWay.cs"));
+        Assert.Contains("return !CourseActivity.IsBeingDeployed(change.Folder, change.CourseCode);", settling);
         Assert.Contains("if (CourseActivity.IsBeingDeployed(folder, course.Code))", sheet);
     }
 

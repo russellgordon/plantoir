@@ -882,10 +882,13 @@ public class ReDateTests : IDisposable
         Class("Unit 1, Day 1", "2026-10-13", "Concept: [[Variables]] and [[Loops]]");
         Material("Concepts/Variables.md", "2026-02-01");
         Material("Concepts/Loops.md", "2026-02-01");
+        // The first page stays in use, so Plantoir's own tries cannot put it back either (#1068).
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
             UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
-            UndoSeams = new Plantoir.Core.Undo.UndoSeams { PutBackFailsAt = index => index == 0 },
+            UndoSeams = inUse.Seams,
+            Patience = EverythingStaysInUse.Brief,
         };
         var plan = workspace.PlanSyncDates("ICS3U", 1, new[] { "Unit 1, Day 1" });
         // The step keeps the plan's order: the first page goes in, the second refuses.
@@ -900,8 +903,7 @@ public class ReDateTests : IDisposable
             Assert.StartsWith(AssistWording.PublishStoppedPartWay("the pages’ dates", ""), refused.Message);
             Assert.Contains("createdSection1: 2026-10-13", File.ReadAllText(first));
             Assert.Contains("createdSection1: 2026-02-01", File.ReadAllText(second));
-            string kept = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(first)!, "." + Path.GetFileName(first) + ".plantoir-undo-*-orig"));
-            Assert.Contains(Path.GetFileName(kept), refused.Message);
+            Assert.Contains("." + Path.GetFileName(first) + ".plantoir-undo-", refused.Message);
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }
     }
@@ -940,8 +942,8 @@ public class ReDateTests : IDisposable
     [Fact]
     public void AReDateStoppedPartWayLeavesTheTimetableAsItWas()
     {
-        var (workspace, plan, second, timetable, timetableBefore) =
-            AReDateOntoANewTimetable(new Plantoir.Core.Undo.UndoSeams { PutBackFailsAt = index => index == 0 });
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
+        var (workspace, plan, second, timetable, timetableBefore) = AReDateOntoANewTimetable(inUse.Seams);
         File.SetAttributes(second, FileAttributes.ReadOnly);
         try
         {

@@ -315,7 +315,6 @@ public class QuestionDialogScanTests
         ["couldNotOpenInObsidian"] = ("Views/ObsidianWorld.cs", "ShowCouldNotOpenAsync(ObsidianClosingRequest request)"),
         ["settingNotChanged"] = ("Views/SettingPutBackAlert.cs", "internal static async Task<SettingPutBackAnswer> AskAsync("),
         ["earlierRestoreNotTidied"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> AskToTryAgain("),
-        ["restoreHeldBackInGetReady"] = ("Views/StartOfYearDialog.cs", "private static void ShowTheOffer(ContentDialog dialog"),
         ["todaysClassQuestion"] = ("Views/SectionDetailView.xaml.cs", "private async Task<bool> OfferTodaysClassAsync("),
         ["frontPageNotChanged"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
         ["anotherChangeReachedTheFrontPage"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
@@ -342,6 +341,7 @@ public class QuestionDialogScanTests
         ["sectionNotAdded"] = "Add Section says it in its own dialog, in words alone",
         ["classDatesSavedAndAnEarlierFileKept"] = "Class Dates says it in its own dialog, which stays open, in words alone",
         ["changeNotSaved"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
+        ["changeOnlyPartlyMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
         ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, in words alone",
@@ -439,6 +439,9 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheSaveStopped(", "dialog.Title = stopped.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
+    [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {

@@ -403,7 +403,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
-        Assert.Contains("restoreAnswers, StartOfYearWording.ChangedSinceShown);", getReady, StringComparison.Ordinal);
+        Assert.Contains("folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>

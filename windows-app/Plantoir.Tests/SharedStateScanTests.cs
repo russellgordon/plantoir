@@ -42,6 +42,7 @@ public class SharedStateScanTests
         ["Plantoir/Views/SettingsWindow.cs"] = (2, "the interface thread's own"),
         ["Plantoir/Views/SidebarPane.ReferenceGroups.cs"] = (2, "the interface thread's own"),
         ["Plantoir/Views/StartOfYearDialog.cs"] = (1, "a test's hook, null in the app"),
+        ["Plantoir.Core/Assist/ChangesLeftPartWay.cs"] = (1, "a UI test's hook, null in the app; a Debug build only"),
         ["Plantoir.Core/Assist/LocalModel.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir.Core/Assist/TaskScheduling.cs"] = (4, "a test's hook, null in the app"),
         ["Plantoir.Core/Models/AgentGuidance.cs"] = (1, "a test's hook, null in the app"),

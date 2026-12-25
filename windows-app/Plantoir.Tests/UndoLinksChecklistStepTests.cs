@@ -306,7 +306,9 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         string contractWords = ContractLoader.LoadJson("shared-rules.json")!["linksChecklist"]!["wording"]!["pagesYouTicked"]!.GetValue<string>();
         Assert.Equal(contractWords, LinksChecklistWording.PagesYouTicked);
 
-        AssistWorkspace workspace = Open(seams: new UndoSeams { PutBackFailsAt = index => index == 0 });
+        // The first page stays in use, so Plantoir's own tries cannot put it back either (#1068).
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
+        AssistWorkspace workspace = Open(seams: inUse.Seams);
         LinksChecklistSheet sheet = Sheet(workspace);
         Directory.CreateDirectory(Path.GetDirectoryName(Answered)!);
         File.WriteAllText(Answered, "{\"offered\": [], \"leftUnticked\": []}\n");
