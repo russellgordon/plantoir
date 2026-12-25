@@ -51,7 +51,7 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || folderNotOpened != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || frontPageLeftAtDeploy != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -321,7 +321,7 @@ extension SectionDetailView {
 
     /// An answer that waited for the window to be free, shown now that it is:
     /// a folder the last preview or deploy could not open first (#870), then
-    /// a function's own.
+    /// a front page left behind at Deploy (#1175), then a function's own.
     func showAVerbResultIfWaiting() {
         if somethingIsUpOnThisWindow {
             return
@@ -336,6 +336,11 @@ extension SectionDetailView {
         if !alertsWaitForCoverage, let folder = deployRun.folderNotOpenedToShow() {
             deployRun.noteFolderNotOpenedShown()
             folderNotOpened = folder
+            return
+        }
+        if let behind = deployRun.frontPageToShow {
+            deployRun.noteTheFrontPageShown()
+            frontPageLeftAtDeploy = StoppedChange(behind)
             return
         }
         guard let waiting = pendingVerbResult else {
@@ -516,6 +521,32 @@ extension SectionDetailView {
                 return await verbs.tryTheFrontPageAgain(behind, item: item)
             }
             refreshEditedMarker()
+        }
+    }
+
+    /// Done on the front page left behind at Deploy: what waited for the
+    /// alert is shown.
+    func leaveTheFrontPageLeftAtDeploy() {
+        frontPageLeftAtDeploy = nil
+        showAnythingWaiting()
+        showAVerbResultIfWaiting()
+    }
+
+    /// Try Again on it: the front page alone, and the same alert again while
+    /// it still cannot be changed.
+    func tryTheFrontPageLeftAtDeployAgain() {
+        guard let behind = frontPageLeftAtDeploy?.frontPage, let verbs = workspace.sectionVerbs() else {
+            leaveTheFrontPageLeftAtDeploy()
+            return
+        }
+        Task { @MainActor in
+            let stillBehind: FrontPageStillShows? = await verbs.tryTheFrontPageAgain(behind, item: .hidePages)
+            refreshEditedMarker()
+            if let stillBehind {
+                frontPageLeftAtDeploy = StoppedChange(stillBehind)
+                return
+            }
+            leaveTheFrontPageLeftAtDeploy()
         }
     }
 
@@ -790,6 +821,7 @@ extension SectionDetailView {
             places.insert(page.place)
         }
         model.stage = .working
+        let run: SectionDeployRun = deployRun
         Task { @MainActor in
             verbs.toolRunner.previewFollowsAChange = false
             let outcome: AssistToolOutcome = await verbs.perform(
@@ -804,6 +836,9 @@ extension SectionDetailView {
             where places.contains(page.place) {
                 stillShowing = true
             }
+            // Said over the window once the deploy is over, or once this
+            // sheet has gone when nothing is deployed (#1175).
+            run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: !stillShowing)
             if stillShowing {
                 noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
                 model.body = outcome.summary

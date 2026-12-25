@@ -142,6 +142,12 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
+    /// The front pages a publish or a hide of this conversation was refused
+    /// (#1175), by section, each with the class it still showed. Asked again,
+    /// only these are tried: any other front page that shows an older class
+    /// than the newest is as the teacher wants it.
+    private var frontPagesLeftBehind: [String: String] = [:]
+
     /// The menu's runner: whether the running call is a Try Again of the
     /// change just put back (#1068), set for one call by `SectionVerbs`.
     @ObservationIgnored var isTryingAgain: Bool = false
@@ -1133,6 +1139,10 @@ final class AssistToolRunner {
         case .failure(let refusal):
             return AssistToolOutcome.couldNotRead(sayingWhy(refusal))
         case .success(let planned):
+            if planned.plan.nothingToDoSentence != nil,
+               let frontPageOnly = planForTheFrontPageOnly(located: planned.located) {
+                return frontPageOnly
+            }
             return AssistToolOutcome.planned(
                 "Worked out what publishing the class on \(planned.day.text) would do.",
                 plan: planned.plan.describe(),
@@ -1646,6 +1656,7 @@ final class AssistToolRunner {
             // The front page follows the newest visible class once, after
             // the whole unit, as it did after the unit's last class.
             frontPage = SectionIndexPointer.repointIndex(forSection: located.sectionNumber, in: located.course)
+            rememberHowTheFrontPageFollowed(frontPage, forSection: located.sectionNumber, in: located.course)
             if let repointed = frontPage.savedFile {
                 touched = AssistChangeHistory.merging(touched, with: [repointed])
             }
@@ -2276,6 +2287,7 @@ final class AssistToolRunner {
             change = applied.change
             leftAlone = applied.leftAlone
             frontPage = applied.frontPage
+            rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
         } catch {
             // "Nothing was changed", as before #412 and true again since U3
             // of #899: the pages are ONE step through the door, written all
@@ -2391,25 +2403,66 @@ final class AssistToolRunner {
         )
     }
 
-    /// A plan for pages that are all as asked. A plan changes nothing, so an
-    /// assistant's says the front page is behind and is agreed to like any
-    /// other; the write then changes the front page alone.
+    /// A front page refused is remembered with the class it still shows, and
+    /// forgotten once it follows.
+    private func rememberHowTheFrontPageFollowed(
+        _ frontPage: SectionIndexPointer.Following, forSection sectionNumber: Int, in course: Course
+    ) {
+        let section: String = AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)
+        if case .refused(_, let shown) = frontPage, let shown {
+            frontPagesLeftBehind[section] = shown
+        } else {
+            frontPagesLeftBehind[section] = nil
+        }
+    }
+
+    private static func frontPageKey(forSection sectionNumber: Int, in course: Course) -> String {
+        return "\(course.code.lowercased())/\(sectionNumber)"
+    }
+
+    /// The class the front page still shows because a change of this
+    /// conversation was refused it, or nil. Nil too once it shows another
+    /// class than the one it was refused with: somebody chose that one.
+    private func classLeftOnTheFrontPage(forSection sectionNumber: Int, in course: Course) -> String? {
+        guard let left = frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)],
+              let shown = SectionIndexPointer.classShownInstead(forSection: sectionNumber, in: course),
+              shown.lowercased() == left.lowercased() else {
+            return nil
+        }
+        return shown
+    }
+
+    /// A plan for pages that are all as asked, where this conversation left
+    /// the front page behind. A plan changes nothing, so an assistant's says
+    /// that and is agreed to like any other; the write then changes the front
+    /// page alone. Nil anywhere else, and from the menu.
+    private func planForTheFrontPageOnly(located: Located) -> AssistToolOutcome? {
+        guard surface != .menu,
+              let shown = classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) else {
+            return nil
+        }
+        let behind: String = FrontPageStillShows.Wording.title(class: shown)
+        return AssistToolOutcome.planned(behind, plan: behind)
+    }
+
+    /// A plan for pages that are all as asked: nothing to agree to, but for
+    /// the front page this conversation left behind.
     private func planWithNothingToDo(_ already: String, located: Located) -> AssistToolOutcome {
-        if surface != .menu,
-           let shown = SectionIndexPointer.classShownInstead(forSection: located.sectionNumber, in: located.course) {
-            let behind: String = FrontPageStillShows.Wording.title(class: shown)
-            return AssistToolOutcome.planned(behind, plan: behind)
+        if let frontPageOnly = planForTheFrontPageOnly(located: located) {
+            return frontPageOnly
         }
         return AssistToolOutcome.wrote(already, detail: already)
     }
 
-    /// The answer when every page is as asked: `already`, unless the front
-    /// page is behind and still cannot be written.
+    /// The answer when every page is as asked: `already`, and nothing is
+    /// touched, unless an earlier change of this conversation was refused
+    /// the front page. That one is tried again first, and `already` is not
+    /// said while it still cannot be written.
     private func everythingIsAsAsked(
         _ already: String, change: FrontPageStillShows.Change, forSection sectionNumber: Int, in course: Course
     ) async -> AssistToolOutcome {
         let done: AssistToolOutcome = AssistToolOutcome.wrote(already, detail: already)
-        guard SectionIndexPointer.classShownInstead(forSection: sectionNumber, in: course) != nil else {
+        guard classLeftOnTheFrontPage(forSection: sectionNumber, in: course) != nil else {
             return done
         }
         let backedUp: Bool = await backUpOnceForThisConversation(course, forSection: sectionNumber)
@@ -2442,6 +2495,7 @@ final class AssistToolRunner {
         let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
             forSection: sectionNumber, in: course
         )
+        rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
         if let written = frontPage.savedFile {
             writesWithNoNewUndoEntry += 1
             history.addToTheNewestChange(written, courseCode: course.code, sectionNumber: sectionNumber)
