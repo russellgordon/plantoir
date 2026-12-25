@@ -25,3 +25,7 @@ The trail has no new line: which class the front page shows is not recorded, and
 ## Set aside
 
 - The teacher changes the front page during the backup that comes before it is tried again: her class could be replaced. As before this piece.
+
+## Tests
+
+`FrontPageStillShowsTests` (38), reading every Mac case and the three of `askedAgain.cases`. Seen red before the code was in; `testTryAgainThatWorksEndsOnTheRightAnswer` with row 13 applied. Then `FrontPageStillShowsTests`, `AssistToolRunnerTests`, `StoppedChangeAlertTests` and `DeployOffersTryAgainTests`: 228 tests, 0 failures. Rows that must fail: `vm-tools/guest/1175-d-mac-mustfail.json` (15); only row 13 has been run.
