@@ -22,7 +22,12 @@
 // 3. INK under every paragraph's sentinel (plantoir-plain-para-NN): the
 //    darkest pixel in the word's box, on the page rendered in grey at 100
 //    dpi, at most 200 of 255;
-// 4. no word past the paper's edge (18 pt from it).
+// 4. no word past the paper's edge (18 pt from it);
+// 5. the page's one statistical plot (#1093) whole on one sheet and black on
+//    white (lib/plot_on_paper.mjs) - as the page falls, then moved down so
+//    that the end of a sheet comes just under the drawing, where a plot that
+//    could split would leave its Data line behind, and printed from a dark
+//    page.
 //
 // Kept OUT of scripts/ for the reason print_handout.mjs is: it needs a
 // browser on the Mac, not the image. No packages: Node 22's own WebSocket
@@ -37,6 +42,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { plotOnPaper } from "./lib/plot_on_paper.mjs"
 
 const [chromePath, pageUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
@@ -44,13 +50,18 @@ if (!chromePath || !pageUrl) {
   process.exit(2)
 }
 
-const RULE = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
-  .printablePages.everyOtherPage
+const RULES = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
+const RULE = RULES.printablePages.everyOtherPage
+const DATA_WORD = RULES.plotFences.dataLine.word
 const SENTINEL = /plantoir-plain-para-(\d\d)/
 const SENTINELS = 40
 const DPI = 100
 const INKED = 200
 const EDGE = 18
+// How the plot is moved down the paper: by less than its Data line is high,
+// so one of the steps leaves the end of a sheet between the two.
+const STEP = 16
+const FARTHEST = 1200
 
 const work = mkdtempSync(join(tmpdir(), "plantoir-plain-print-check-"))
 const profile = join(work, "profile")
@@ -72,12 +83,18 @@ function finish(code, message) {
   console.log(message)
   chrome.kill()
   setTimeout(() => {
-    rmSync(work, { recursive: true, force: true })
+    // Chrome may still be letting go of its profile folder: a folder left
+    // behind must never change the verdict.
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch (error) {
+      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
+    }
     process.exit(code)
   }, 300)
 }
 
-const timer = setTimeout(() => finish(1, "FAIL: the plain page was not printed within 180 s"), 180000)
+const timer = setTimeout(() => finish(1, "FAIL: the plain page was not printed within 300 s"), 300000)
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 const poppler = (tool, args) => execFileSync(tool, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] })
@@ -266,6 +283,57 @@ async function connect(chunk) {
       delete read.problems
       report[paper] = read
     }
+    // 5. The plot.
+    const printPlot = async (name, landscape) => {
+      const pdf = await send("Page.printToPDF", { landscape, preferCSSPageSize: true, printBackground: false })
+      const file = join(keep || work, `plot-${name.replace(/[^a-z0-9]+/g, "-")}.pdf`)
+      writeFileSync(file, Buffer.from(pdf.data, "base64"))
+      return { file, read: plotOnPaper(file, work, DATA_WORD) }
+    }
+    const push = (pixels) => evaluate(`(() => {
+      const figure = document.querySelector("figure.pl-statplot")
+      let space = document.getElementById("plantoir-check-space")
+      if (!space) {
+        space = document.createElement("div")
+        space.id = "plantoir-check-space"
+        figure.before(space)
+      }
+      space.style.height = "${pixels}px"
+      return !!figure
+    })()`)
+    report.plot = {}
+    for (const landscape of [false, true]) {
+      const paper = landscape ? "landscape" : "portrait"
+      const asItFalls = await printPlot(paper, landscape)
+      for (const problem of asItFalls.read.problems) problems.push(`${paper}: ${problem}`)
+      report.plot[paper] = asItFalls.read
+      // Down a little at a time, past the end of the sheet it was on.
+      let moved = null
+      const from = asItFalls.read.sheet
+      for (let pixels = STEP; from !== null && pixels <= FARTHEST && moved === null; pixels += STEP) {
+        if ((await push(pixels)) !== true) break
+        const { read } = await printPlot(`${paper}-pushed`, landscape)
+        if (read.problems.length > 0) {
+          problems.push(`${paper}, ${pixels} px further down: ${read.problems.join("; ")}`)
+          break
+        }
+        if (read.sheet > from) moved = pixels
+      }
+      await push(0)
+      report.plot[paper].wentWholeToTheNextSheetAt = moved
+      if (from !== null && moved === null && asItFalls.read.problems.length === 0 && !problems.some((one) => one.startsWith(`${paper}, `))) problems.push(`${paper}: the plot never came to the end of a sheet, so the check would prove nothing`)
+    }
+    await send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "dark" }] })
+    await send("Page.reload")
+    let theme = null
+    for (let tries = 0; tries < 60 && theme !== "dark"; tries += 1) {
+      await pause(250)
+      theme = await evaluate(`document.readyState === "complete" ? document.documentElement.getAttribute("saved-theme") : null`)
+    }
+    if (theme !== "dark") problems.push(`the page is ${theme}, not dark: the plot was not printed from a dark page`)
+    const fromDark = await printPlot("from-a-dark-page", false)
+    for (const problem of fromDark.read.problems) problems.push(`printed from a dark page: ${problem}`)
+    report.plot.fromADarkPage = fromDark.read
     clearTimeout(timer)
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.join("\n  ") + "\n") + JSON.stringify(report))

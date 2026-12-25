@@ -788,6 +788,51 @@ ROW_CHECKS.graph = async ({ page }) => {
   return { ok: `all ${wanted} curves drawn and visible (${drawn.join(" and ")} segments)` }
 }
 
+ROW_CHECKS.statplot = async ({ page }) => {
+  // A statistical plot is drawn while the site is made (#1093), so it is there
+  // as soon as the page is.
+  const wanted = (ROWS.rows.find((one) => one.name === "statplot")?.expect ?? {})
+  const seen = await waitInPage(page, () => {
+    const figure = document.querySelector("figure.pl-statplot:not(.pl-figure-failed)")
+    const svg = figure?.querySelector(":scope > svg")
+    if (!svg) return null
+    const brush = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+    const light = (colour) => {
+      brush.clearRect(0, 0, 1, 1)
+      brush.fillStyle = colour
+      brush.fillRect(0, 0, 1, 1)
+      const parts = Array.from(brush.getImageData(0, 0, 1, 1).data).slice(0, 3).map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    const paper = light(getComputedStyle(document.body).backgroundColor)
+    let bars = 0
+    let faintest = null
+    for (const bar of svg.querySelectorAll(".bars_marks > path")) {
+      const box = bar.getBoundingClientRect()
+      if (box.width < 2 || box.height < 2) continue
+      bars += 1
+      const ink = light(getComputedStyle(bar).fill)
+      const contrast = Math.round(((Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)) * 100) / 100
+      if (faintest === null || contrast < faintest) faintest = contrast
+    }
+    const box = svg.getBoundingClientRect()
+    return { width: Math.round(box.width), height: Math.round(box.height), bars, faintest, open: figure.querySelector("details.pl-statplot-data")?.open ?? null }
+  }, 5000)
+  if (!seen) return { fail: "the plot's drawing is not on the page" }
+  if (seen.width < 200 || seen.height < 60) return { fail: `the plot has no size to read (${seen.width} by ${seen.height} px)` }
+  if (seen.bars !== wanted.bars) return { fail: `${seen.bars} of the plot's ${wanted.bars} bars drawn` }
+  if (seen.faintest < 3) return { fail: `the plot's bars cannot be seen: they stand out from the page by ${seen.faintest} to 1` }
+  if (seen.open !== false) return { fail: `the plot's Data line is ${seen.open === null ? "missing" : "open before any press"}` }
+  const details = page.locator("figure.pl-statplot details.pl-statplot-data").first()
+  await details.locator("summary").click({ timeout: 15000 })
+  const rows = await waitInPage(page, (rows) => {
+    const table = document.querySelector("figure.pl-statplot details.pl-statplot-data[open] table")
+    return table && table.getBoundingClientRect().height > 0 && table.querySelectorAll("tr").length === rows ? rows : null
+  }, 5000, wanted.rows)
+  if (!rows) return { fail: `the plot's Data line did not open to its ${wanted.rows} rows when it was pressed` }
+  return { ok: `the plot is ${seen.width} by ${seen.height} px, its ${seen.bars} bars at least ${seen.faintest} to 1 against the page, and its Data line opened to ${rows} rows` }
+}
+
 // Runs block `index` of the page's runnable code and waits for `wanted` in its
 // output; the status line's words are reported when it never comes.
 async function runBlock(page, index, wanted, ceiling, answer, live) {

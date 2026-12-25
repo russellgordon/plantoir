@@ -495,6 +495,17 @@ def graph_invisible(site: Path) -> str:
     return "the graph's curves stroked with nothing"
 
 
+def statplot_colours(site: Path) -> str:
+    add_style(site, "Graphs", ".pl-figure.pl-statplot { --secondary: var(--light) !important; }")
+    return "the plot's bars painted in the page's own background"
+
+
+def statplot_data_line(site: Path) -> str:
+    add_script(site, "Graphs", "statplot-data-line.js",
+               "document.addEventListener('click', (event) => { if (event.target.closest('.pl-statplot-data')) event.preventDefault() }, true)\n")
+    return "a press on the plot's Data line does nothing"
+
+
 def phet_tracking(site: Path) -> str:
     # The card's data-phet holds the frame's address as JSON in an
     # attribute (&quot; for its quotes); the fixed settings are taken out of
@@ -582,6 +593,8 @@ DOERS = {
     "tikz empty": tikz_empty,
     "handout answers open": handout_answers_open,
     "graph invisible": graph_invisible,
+    "statplot colours": statplot_colours,
+    "statplot data line": statplot_data_line,
     "phet tracking": phet_tracking,
     "phet isolation": phet_isolation,
     "phet cropped": phet_cropped,

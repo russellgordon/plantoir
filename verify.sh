@@ -3444,6 +3444,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
+        "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
@@ -3640,6 +3641,16 @@ y = x^2
 \foreach \y in {1,...,23} \draw (0,\y) -- (1,\y) node[right]{\y};
 \end{tikzpicture}
 \end{document}
+```
+
+```plot
+type: histogram
+title: plantoir-plot-title
+xLabel: plantoir-plot-foot
+yLabel: Students
+interval: 10
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
 ```
 
 After the drawn figures (plantoir-after-figures).
@@ -3971,6 +3982,9 @@ sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable 
   printf -- '---\ntitle: Plain Long Page\n---\n'
   for number in $(seq 0 39); do
     para="$(printf 'plantoir-plain-para-%02d' "$number")"
+    # One plot, for the paper check (#1093): its title and the label at its foot
+    # are the two words print_plain_page.mjs looks for.
+    (( number == 5 )) && printf '\n```plot\ntype: histogram\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n'
     (( number % 10 == 0 )) && printf '\n## Part %d\n' $(( number / 10 + 1 ))
     if (( number % 10 == 8 )); then
       printf '\n- %s a list item about the slope of a line\n' "$para"
@@ -4441,6 +4455,88 @@ printf -- '---\ntitle: Figures Math Heading\n---\nA graph under a heading named 
   > "$HIT_COURSE/Figures Math Heading.md"
 printf -- '---\ntitle: Figures Exports Heading\n---\nA graph under a heading named Exports (plantoir-figures-exports-7f3a).\n\n# Exports\n\n```functionplot\ny = x^3 - 2x\n```\n' \
   > "$HIT_COURSE/Figures Exports Heading.md"
+
+# ---- #1093: statistical plots, planted for the same build ----
+# One plot of each kind that is settled, in the order plots_draw.mjs expects
+# them (one group of the box plots has a name too long for one line), then a
+# block with a mistake in it, which stays as typed; and a plot on a page students
+# cannot see. A plot that is to be printed stands in the Printable Fixture and
+# in the Plain Long Page above. Removed by restore_hit_fixture.
+cat > "$HIT_COURSE/Plots Fixture.md" <<'PLOTSFIXTURE'
+---
+title: Plots Fixture
+---
+Statistical plots planted by verify.sh (plantoir-plots-sentinel-7f3a).
+
+```plot
+type: histogram
+title: Getting to school
+xLabel: Minutes
+yLabel: Students
+interval: 10
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+```
+
+```plot
+type: boxplot
+title: Ways to school
+xLabel: Minutes
+---
+Bus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+Walking with a younger brother or sister: 4, 6, 7, 9, 10, 12, 12, 15, 18
+```
+
+```plot
+type: scatter
+title: Study and marks
+xLabel: Hours of study
+yLabel: Mark
+---
+1, 52
+2, 58
+3, 59
+5, 68
+7, 70
+9, 83
+```
+
+```plot
+type: residuals
+title: What the line missed
+xLabel: Hours of study
+yLabel: Residual
+---
+1, 52
+2, 58
+3, 59
+5, 68
+7, 70
+9, 83
+```
+
+```plot
+type: dotplot
+title: Friday’s quiz
+xLabel: Quiz mark out of 10
+---
+5, 6, 6, 7, 7, 10
+```
+
+Before the plot with a mistake (plantoir-before-mistake).
+
+```plot
+type: histogram
+title: A plot with a mistake
+interval: 10
+---
+12, fifteen, 17
+```
+
+After it (plantoir-after-mistake).
+PLOTSFIXTURE
+printf -- '---\ntitle: Plots Hidden\npublish: false\n---\nA hidden plot (plantoir-plots-hidden-7f3a).\n\n```plot\ntype: dotplot\ntitle: plantoir-plots-hidden-7f3a\n---\n1, 2, 2, 3\n```\n' \
+  > "$HIT_COURSE/Plots Hidden.md"
 
 # ---- #455: runnable code, planted for the same build ----
 # Runner Fixture: one fence per contracts/shared-rules.json ->
@@ -5508,6 +5604,54 @@ then
   pass "diagrams and graphs: every fence drawn as an SVG in the page or reported by page and line, the faces and function-plot carried by the site itself, descriptions free of lettering, a hidden graph nowhere (#485)"
 else
   fail "diagrams and graphs: one of the checks above failed (#485)"
+fi
+
+# ---- 6i-p. Statistical plots (#1093), as the build left them ----
+# The planted Plots Fixture: a drawing for each of the five kinds that are
+# settled, the block with a mistake left as typed and named by the build with
+# its line; the hidden page's plot nowhere; and the engine that drew them,
+# 786,203 bytes that no student needs, in no file of the site.
+if python3 - "$SITE_PUBLIC" /tmp/verify_main_build.log "$HIT_COURSE/Plots Fixture.md" contracts/toolchain.json <<'PLOTPY'
+import hashlib, html, json, re, sys
+from pathlib import Path
+public, log, planted = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+pins = {pin["pin"]: pin for pin in json.load(open(sys.argv[4], encoding="utf-8"))["pins"]}
+problems = []
+page_path = public / "Plots-Fixture.html"
+page = page_path.read_text(encoding="utf-8") if page_path.is_file() else ""
+if not page:
+    problems.append("Plots-Fixture.html was not built")
+drawn = re.findall(r'<figure class="pl-figure pl-statplot"[^>]*>\s*<svg[^>]*viewBox="', page)
+if len(drawn) != 5:
+    problems.append(f"{len(drawn)} plots drawn on the page, not 5")
+if page.count('<details class="pl-statplot-data">') != 5:
+    problems.append("not every plot has its Data line, closed")
+words = re.sub(r"<[^>]+>", "", page)
+if "12, fifteen, 17" not in html.unescape(words):
+    problems.append("the block with a mistake is not on the page as it was typed")
+typed = planted.read_text(encoding="utf-8").split("\n")
+line = typed.index("12, fifteen, 17") + 1
+said = log.read_text(encoding="utf-8", errors="ignore") if log.is_file() else ""
+if f"plantoir: error: Plots Fixture.md: plot block 6, line {line}:" not in said:
+    problems.append(f"no plantoir: error line names Plots Fixture.md, plot block 6, line {line}")
+engines = {pins["vega"]["fileSha256"], pins["vegaLite"]["fileSha256"]}
+for path in public.rglob("*"):
+    if not path.is_file():
+        continue
+    if path.name.lower().startswith("vega") or hashlib.sha256(path.read_bytes()).hexdigest() in engines:
+        problems.append(f"the site carries the plot engine: {path.relative_to(public)}")
+    if path.suffix in (".html", ".json", ".xml", ".js") and "plantoir-plots-hidden-7f3a" in path.read_text(encoding="utf-8", errors="ignore"):
+        problems.append(f"the hidden page's plot reached the site: {path.relative_to(public)}")
+if (public / "Plots-Hidden.html").exists():
+    problems.append("the hidden page with a plot reached the site")
+for problem in problems:
+    print("   " + problem)
+sys.exit(1 if problems else 0)
+PLOTPY
+then
+  pass "statistical plots: each of the five kinds drawn in the page with a closed Data line, a block with a mistake left as typed and named with its line, a hidden page's plot nowhere, and no file of the plot engine on the site (#1093)"
+else
+  fail "statistical plots: one of the checks above failed (#1093)"
 fi
 
 # ---- 6i-g. GeoGebra sketches (#578), as the build left them ----
@@ -6904,6 +7048,14 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     fail "graphs were not drawn on a page whose own ids answer the names the graph engine reads, or on a page visited after it (browser-checks/graphs_draw.mjs, #502)"
     cat /tmp/verify_graphs_draw.log
   fi
+  # #1093: the statistical plots as a student meets them. On paper they are in
+  # the two print checks above.
+  if run_check node browser-checks/plots_draw.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_plots_draw.log 2>&1; then
+    pass "statistical plots in a browser: the five kinds on a light page, a dark page and a phone - every bar, box, point and dot there and seen, lettering clear of the page, of its edge and of itself - the Data line closed, opened by a press and by Tab, Enter and Space, a block with a mistake left as typed, and nothing asked of another site for them (#1093, browser-checks/plots_draw.mjs)"
+  else
+    fail "statistical plots cannot be read in a browser, or their Data line does not open (browser-checks/plots_draw.mjs, #1093)"
+    cat /tmp/verify_plots_draw.log
+  fi
   # #594: the Mermaid diagram on the Printable Fixture drawn under the very
   # policy a Netlify publish would send. The site is cloned, the publish's
   # own two _headers writers run on the clone in deploy.py's order, and the
@@ -7665,6 +7817,17 @@ for entry in os.listdir("/proc"):
     pass "and with no figure left, the site carries neither figure engine, nothing is drawn, and a page without figures is byte-identical (#485)"
   else
     fail "a site with no figures still carries static/function-plot or static/tikz, drew something, or changed a page without figures (#485)"
+  fi
+  # And no statistical plot (#1093): nothing drawn or said, no file of the
+  # engine, and the page that never had one byte for byte what it was.
+  if [[ -f "$SITE_INDEX" ]] \
+     && ! grep -q "plot block" /tmp/verify_old_container.log \
+     && ! grep -rlq "pl-statplot" "$SITE_PUBLIC" --include="*.html" \
+     && [[ -z "$(find "$SITE_PUBLIC" -iname 'vega*')" ]] \
+     && same_page_but_for_quartz_ids "$SITE_PUBLIC/Help-Sessions.html" /tmp/verify_untouched_page.html; then
+    pass "and with no plot left, no page holds one, nothing is said of plots, and a page without plots is byte-identical (#1093)"
+  else
+    fail "a site with no statistical plots still holds one, spoke of plots, carries their engine, or changed a page without plots (#1093)"
   fi
   # And no GeoGebra sketch (#578): no engine, no thumbnails, no sketch said.
   if [[ -f "$SITE_INDEX" && ! -e "$SITE_PUBLIC/static/geogebra" && ! -e "$SITE_PUBLIC/static/geogebra-sketches" ]] \

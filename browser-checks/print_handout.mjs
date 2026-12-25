@@ -24,6 +24,8 @@
 //   keeps a hairline box with no fill on every piece (DECISIONS 30), no page
 //   holds a heading alone, the Mermaid diagram is DRAWN (#454 review B1), and
 //   the Curriculum connection is printed nowhere (#498);
+// - the statistical plot (#1093) is whole on one sheet, its Data line with it,
+//   black on white (lib/plot_on_paper.mjs);
 //
 // then that the Print menu prints nothing until a way of printing is chosen,
 // in the contract's order, with the paper remembered, and that ⌘P on the page
@@ -53,6 +55,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { plotOnPaper } from "./lib/plot_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl] = process.argv.slice(2)
@@ -92,8 +95,9 @@ const ANSWERS = [
 // Words only the questions carry, and only the answers: neither may leak.
 const ONLY_QUESTIONS = ["plantoir-qstem-3", "plantoir-qstem-5", "plantoir-example-sentinel-7f3a", "CODE-001"]
 const ONLY_ANSWERS = ["plantoir-ans-3a", "plantoir-ans-5", "Questions 1 and 2 of the practice list"]
-const INCOMPLETE = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
-  .printablePages.words.incomplete
+const RULES = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
+const INCOMPLETE = RULES.printablePages.words.incomplete
+const DATA_WORD = RULES.plotFences.dataLine.word
 const CODE_LINES = 110
 const TABLE_ROWS = 40
 const RUNS = [
@@ -212,7 +216,13 @@ function finish(code, message) {
   console.log(message)
   chrome.kill()
   setTimeout(() => {
-    rmSync(work, { recursive: true, force: true })
+    // Chrome may still be letting go of its profile folder: a folder left
+    // behind must never change the verdict.
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch (error) {
+      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
+    }
     process.exit(code)
   }, 300)
 }
@@ -405,7 +415,12 @@ async function connect(chunk) {
       await toPdf(printed.html, file)
       const paperRead = readPdf(file, mode, paper, printed)
       here.push(...paperRead.problems)
-      report[run] = { pages: paperRead.pages, laidOut: `${printed.found}/${printed.expected}` }
+      let plot = null
+      if (mode !== "answersOnly") {
+        plot = plotOnPaper(file, work, DATA_WORD)
+        here.push(...plot.problems)
+      }
+      report[run] = { pages: paperRead.pages, laidOut: `${printed.found}/${printed.expected}`, ...(plot ? { plot: { sheet: plot.sheet, black: plot.black, white: plot.white } } : {}) }
       for (const problem of here) problems.push(`${run}: ${problem}`)
     }
 

@@ -5303,6 +5303,7 @@ whether the rendered check covers it in WebKit:
 | `geogebra_applet.mjs` | `Fetch.requestPaused` holds the engine's request mid-open (#756) | the four geogebra rows |
 | `mermaid_draws.mjs` | the #594 policy check, kept as it was | the mermaid row, under the same policy |
 | `graphs_draw.mjs` | the page-id cases (#502) need three pages in one session | the graph row |
+| `plots_draw.mjs` | light, dark and a phone, contrast measured, the Data line by press and by key, every request (#1093); on paper, `print_plain_page.mjs` and `print_handout.mjs` with `lib/plot_on_paper.mjs` | the statplot row (its bars and its Data line) |
 | `maths_offline.mjs` | refuses every other host through `Fetch` | the katex row |
 | `quiz_check.mjs` | every quiz kind, storage refused, print order | the quiz row |
 | `task_boxes.mjs` | storage refused, transclusions, the router's reuse | the tasks row |
