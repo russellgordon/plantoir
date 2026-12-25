@@ -291,6 +291,10 @@ final class CurriculumConnectionsViewTests: XCTestCase {
         XCTAssertTrue(showsFolded)
         XCTAssertNotEqual(try Data(contentsOf: page), before)
 
+        // The course is ready before the buttons are drawn again, and a press
+        // on a button still drawn greyed does nothing.
+        let canBePressed: Bool = await until(shown) { radioButtons(in: shown).first?.isEnabled == true }
+        XCTAssertTrue(canBePressed, "the buttons stayed greyed after the change")
         try XCTUnwrap(radioButtons(in: shown).first).performClick(nil)
         let isListed: Bool = await until(shown) {
             return course.configuration.curriculumConnections == .listed && !choice.isGreyed
