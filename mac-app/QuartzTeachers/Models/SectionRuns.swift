@@ -68,7 +68,26 @@ final class SectionDeployRun {
     /// (#706 review, M1).
     var previewLastStartedAt: Date?
 
+    /// The front page that could not follow the classes hidden first at
+    /// Deploy (#1175), until a view has said so. Here for the same reason as
+    /// the folder: a deploy takes minutes, and the teacher may go to another
+    /// section meanwhile.
+    private(set) var frontPageLeftBehind: FrontPageStillShows?
+
+    /// Whether the deploy that followed the hide is over, however it ended.
+    /// Until then nothing is said: Try Again would write a page the build may
+    /// be reading.
+    private(set) var frontPageMayBeSaid: Bool = false
+
     // MARK: - Computed properties
+
+    /// The front page left behind at Deploy, once it may be said.
+    var frontPageToShow: FrontPageStillShows? {
+        if isBusy || !frontPageMayBeSaid {
+            return nil
+        }
+        return frontPageLeftBehind
+    }
 
     /// True while this run is doing anything at all.
     var isBusy: Bool {
@@ -118,6 +137,24 @@ final class SectionDeployRun {
             return nil
         }
         return CourseFolderNotOpened.reading(theEndOf: runner.activeRunner)
+    }
+
+    /// Keeps what the classes hidden at Deploy did to the front page: the one
+    /// left behind, or nil when it followed. `aDeployFollows` is false when
+    /// the hide stopped the deploy, so there is nothing to wait for.
+    func keepTheFrontPage(leftBehind behind: FrontPageStillShows?, aDeployFollows: Bool) {
+        frontPageLeftBehind = behind
+        frontPageMayBeSaid = !aDeployFollows
+    }
+
+    /// Says the deploy is over, whether it ran or was refused.
+    func noteTheDeployIsOver() {
+        frontPageMayBeSaid = true
+    }
+
+    /// Says a view has put up the alert about the front page.
+    func noteTheFrontPageShown() {
+        frontPageLeftBehind = nil
     }
 
     /// Whether a view should give its console to this run: always while it
