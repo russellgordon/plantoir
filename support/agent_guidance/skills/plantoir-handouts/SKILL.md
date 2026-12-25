@@ -251,8 +251,8 @@ look the same:
   example from the sheet: "Final answers only. Equivalent forms are fine
   (for example, $(0, 3)$ or "the $y$-intercept is 3")." The starter's key
   says it.
-- **Where students write on the sheet, the key's pages match it.** Keep
-  each answer in a slot exactly as tall as the room the question copy
+- **On a warmup or a quiz, which leave room for the working, the key's pages
+  match the question copy's.** Keep each answer in a slot exactly as tall as the room the question copy
   leaves: `\answerroom{4cm}{...}` in the starters, blank on the question
   copy and holding the answer in the key. One source gives both the same
   page breaks, so the key never ends half a page early. Put the key's notes
@@ -1036,8 +1036,8 @@ write "(Card 5)" or any other card number in a summary.
   never aimed for.
 - **No large blank spaces; a section may run over a page.** Only the last page
   may end with open space. The faults are a heading alone at the foot of a
-  page, a stray sentence or two at the top of the next, and a conclusion
-  parted from the drawings it is drawn from. Put `\roomfor{9\baselineskip}`
+  page, a stray sentence or two or a table alone at the top of the next, and a
+  conclusion parted from the drawings it is drawn from. Put `\roomfor{9\baselineskip}`
   before each heading (the starters' form of `\needspace`), and no
   `\newpage`.
 - **A graph keeps its table of values whenever the table fits**, because

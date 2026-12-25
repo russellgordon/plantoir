@@ -6351,10 +6351,13 @@ changed line is matched to its ruling in `help/notes/859-handouts-skill.md`.
   time. They are two files: `Name - Solutions`, the marking key, whose marks
   are printed in grey, and `Name - Full Solutions`, for students. Two rules in
   `check_handout.py` hold it: `solutions-on-page` reads every page of the
-  course, published or not, for a link, an embed or a `printPdf` whose file
-  name ends that way, and `full-solutions` compares the number of pages with
-  the blank paper's and finds a marking key left in. A name with "practice" in it is allowed, because
-  students do get a practice test's solutions.
+  course, published or not, for a link (Markdown or HTML), an embed or a
+  `printPdf` whose file name ends that way, and `full-solutions` compares the
+  number of pages with the blank paper's and finds a marking key left in. A
+  practice test's full solutions are allowed, because students do get them;
+  its marking key is not. A name that says worksheet, exercise, homework,
+  handout, warmup, review or practice, and not also test, quiz or exam, is
+  allowed: his ruling is about a name that marks a file as a test's.
 - **Two rulings read together: the later one stands.** On 2026-12-20, no
   section of a summary is split across a page; in the next set, sections may
   split and the fault is a stray sentence or two. The skill says the second.

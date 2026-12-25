@@ -54,7 +54,9 @@ Rules (each line it prints starts with the rule's name):
   solutions-on-page (with --course-config) a page of the course that links to, shows
                     or prints a quiz's or test's solutions: a PDF named
                     "- Solutions" or "- Full Solutions", published or not. A
-                    practice test's are allowed: its name says "practice"
+                    practice test's full solutions are allowed, and so is a name
+                    that says worksheet, exercise, homework, handout, warmup,
+                    review or practice and does not also say test, quiz or exam
   full-solutions    a paper's "- Full Solutions.pdf" that does not have exactly as many
                     pages as the blank paper, or a "- Full Solutions.tex" that still
                     prints the marking key (\\markflag, \\markernote)
@@ -64,6 +66,7 @@ Rules (each line it prints starts with the rule's name):
 Standard library only. Python 3.8 or later.
 """
 
+import html
 import json
 import math
 import os
@@ -1175,7 +1178,11 @@ def files_a_page_hands_out(path):
     targets = [page_settings(path).get("printPdf", "").strip("[]")]
     targets.extend(re.findall(r"\[\[([^\]]+)\]\]", text))
     targets.extend(re.findall(r"\]\(\s*<([^>\n]+)>", text))
-    targets.extend(re.findall(r"\]\(\s*([^<\n]+?\.pdf)", text, re.IGNORECASE))
+    # A link written without < > ends at its own closing bracket, so the match
+    # never runs on into the rest of the line. A name may hold (brackets).
+    targets.extend(re.findall(r"\]\(\s*((?:[^<>()\n]|\([^()\n]*\))+?\.pdf)", text, re.IGNORECASE))
+    for match in re.finditer(r"\b(?:href|src|data)\s*=\s*(?:\"([^\"]+)\"|'([^']+)')", text, re.IGNORECASE):
+        targets.append(html.unescape(match.group(1) or match.group(2)))
     names = []
     for target in targets:
         without_label = target.split("|")[0].split("#")[0]
@@ -1185,16 +1192,26 @@ def files_a_page_hands_out(path):
     return names
 
 
+SAYS_TEST = re.compile(r"\b(tests?|quiz|quizzes|exams?)\b")
+SAYS_NOT_A_TEST = re.compile(r"\b(worksheets?|exercises?|homework|handouts?|warm-?ups?|reviews?|practice)\b")
+
+
 def is_a_tests_solutions(name):
     """
     Whether a file's name marks it as a quiz's or test's solutions: the
     marking key ("- Solutions") or the students' copy ("- Full Solutions").
-    A practice test's solutions are for students.
+    A worksheet's or an exercise's are not, unless its name also says it is a
+    test. A practice test's full solutions are for students; its marking key
+    is not.
     """
     lower = name.lower()
-    if "practice" in lower:
+    full_solutions = lower.endswith(FULL_SOLUTIONS + ".pdf")
+    if not full_solutions and not lower.endswith(" - solutions.pdf"):
         return False
-    return lower.endswith(" - solutions.pdf") or lower.endswith(FULL_SOLUTIONS + ".pdf")
+    says_test = SAYS_TEST.search(lower) is not None
+    if says_test and "practice" in lower:
+        return not full_solutions
+    return says_test or SAYS_NOT_A_TEST.search(lower) is None
 
 
 def check_solutions_on_pages(course_dir, problems):
@@ -1202,9 +1219,14 @@ def check_solutions_on_pages(course_dir, problems):
     for page in sorted(course_pages(course_dir)):
         for name in files_a_page_hands_out(page):
             if is_a_tests_solutions(name):
+                if "practice" in name.lower():
+                    reason = "it is a practice test's marking key, and students get its full solutions instead"
+                else:
+                    reason = ("a quiz's or test's solutions never go on the class website, even after every student "
+                              "has written it")
                 problems.append(("solutions-on-page", 0, "the page '" + page.stem + "' links to, shows or prints "
-                                 + name + ": a quiz's or test's solutions never go on the class website, even after "
-                                 "every student has written it. Take it off the page"))
+                                 + name + ": " + reason + ". Tell the teacher, and ask before changing a page this "
+                                 "handout did not make"))
 
 
 def check_media(source, config_path, problems):
@@ -1555,12 +1577,24 @@ def self_test():
                            "---\npublish: false\n---\nSee [[Unit 2 Test - Full Solutions.pdf|the solutions]].\n",
                            "![[Media/Unit 2 Test - Solutions.pdf]]\n",
                            "[Solutions](../Media/Unit%202%20Test%20-%20Solutions.pdf)\n",
-                           "[Solutions](<Media/Unit 2 Test - Full Solutions.pdf>)\n"):
+                           "[Solutions](<Media/Unit 2 Test - Full Solutions.pdf>)\n",
+                           "[Practice](Practice.md) then [Solutions](Unit 2 Test - Solutions.pdf)\n",
+                           "[Solutions](Unit 2 Test (Version A) - Solutions.pdf)\n",
+                           "<a href=\"Media/Unit%202%20Test%20-%20Solutions.pdf\">Solutions</a>\n",
+                           "<iframe src='Media/Unit 2 Test - Full Solutions.pdf'></iframe>\n",
+                           "[[Unit 2 - Solutions.pdf]]\n", "[[Version A - Solutions.pdf]]\n",
+                           "[[Review Quiz - Solutions.pdf]]\n", "[[Homework Test - Full Solutions.pdf]]\n",
+                           "[[Practice Test - Solutions.pdf]]\n"):
             test_page.write_text(handed_out, encoding="utf-8")
             found = [rule for rule, line, message in check(source, config)]
             if found.count("solutions-on-page") != 1:
                 failures.append("solutions-on-page did not fire once for: " + handed_out)
         for allowed in ("[[Practice Test - Full Solutions.pdf]]\n", "[[Unit 2 Test.pdf]]\n",
+                        "[[Slope Worksheet - Solutions.pdf]]\n", "[[Slope Exercises - Solutions.pdf]]\n",
+                        "[[Homework 3 - Solutions.pdf]]\n", "[[Slope Handout - Solutions.pdf]]\n",
+                        "[[Day 2 Warm-up - Solutions.pdf]]\n", "[[Unit 2 Review - Solutions.pdf]]\n",
+                        "[[Slope Practice - Solutions.pdf]]\n", "[[Contest Worksheet - Solutions.pdf]]\n",
+                        "See [site](https://a.com). I hand out Unit 2 Test - Solutions.pdf in class.\n",
                         "The solutions are handed out in class.\n", "[[Solutions]]\n"):
             test_page.write_text(allowed, encoding="utf-8")
             found = [rule for rule, line, message in check(source, config)]
@@ -1612,7 +1646,7 @@ def self_test():
         for failure in failures:
             print("SELF-TEST FAILED: " + failure)
         return 1
-    print("check_handout: self-test passed (" + str(len(BREAKS) + 40) + " cases)")
+    print("check_handout: self-test passed (" + str(len(BREAKS) + 58) + " cases)")
     return 0
 
 

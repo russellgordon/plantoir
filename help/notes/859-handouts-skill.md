@@ -32,6 +32,7 @@ The other skills: `plantoir-test-authoring` (November A1, A2, C),
 
 - November B7 (each page of a summary holds a whole topic) and 2026-12-20 (no
   section split) both give way to December 3, which says it replaces the rule.
+  B7's lone table carried over to the next page is still a fault.
 - December 3 names `\needspace`; the skill says `\roomfor`, the starters' form
   of it, because `\needspace` ends pages early on a ragged bottom.
 
@@ -41,8 +42,10 @@ The other skills: `plantoir-test-authoring` (November A1, A2, C),
   and both copies are one page and line up (looked at, 80 dpi).
 - `check_handout.py`: `solutions-on-page` and `full-solutions` are new;
   `answers-in-media` knows full solutions. A file is taken for a quiz's or
-  test's solutions by its name alone, so a worksheet's key that a teacher
-  named "- Solutions" is reported too (the house style names it "- Answers").
+  test's solutions by its name alone (November A1: "whose name marks it as a
+  test's solutions"), so one that says worksheet, exercise, homework, handout,
+  warmup, review or practice is let through unless it also says test, quiz or
+  exam. A practice test's full solutions pass; its marking key does not.
 - Tests: `scripts/test_handout_starters.py`, two new; seen red against
   `origin/dev`'s skills (the pins and the macros).
 
