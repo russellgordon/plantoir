@@ -35885,7 +35885,6 @@
           {"name": "decimals", "source": "writer", "numbers": [0.1, 0.25, 0.4], "interval": null, "expect": {"interval": 0.05, "start": 0.1, "counts": [1, 0, 0, 1, 0, 0, 1]}},
           {"name": "all equal", "source": "writer", "numbers": [7, 7, 7], "interval": null, "expect": {"interval": 1, "start": 7, "counts": [3]}}
         ],
-        "owed": "noInterval",
         "writersPart": "1, 2 or 5 times a power of ten, and 1 when all are equal."
       },
       "polygon": {
@@ -35987,7 +35986,7 @@
         {"name": "stacked to 100", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "drawn": {"names": ["Bus", "Walk", "Car"], "stacked": true, "groups": [{"name": "Grade 9", "heights": [44, 36, 20]}, {"name": "Grade 12", "heights": [30, 20, 50]}]}},
         {"name": "probabilities as fractions", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "drawn": {"bars": [{"value": 0, "from": -0.5, "to": 0.5, "height": 0.0625}, {"value": 1, "from": 0.5, "to": 1.5, "height": 0.25}, {"value": 2, "from": 1.5, "to": 2.5, "height": 0.375}, {"value": 3, "from": 2.5, "to": 3.5, "height": 0.25}, {"value": 4, "from": 3.5, "to": 4.5, "height": 0.0625}]}},
         {"name": "probabilities as decimals", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 0.0625\n1: 0.25\n2: 0.375\n3: 0.25\n4: 0.0625", "drawn": {"bars": [{"value": 0, "from": -0.5, "to": 0.5, "height": 0.0625}, {"value": 1, "from": 0.5, "to": 1.5, "height": 0.25}, {"value": 2, "from": 1.5, "to": 2.5, "height": 0.375}, {"value": 3, "from": 2.5, "to": 3.5, "height": 0.25}, {"value": 4, "from": 3.5, "to": 4.5, "height": 0.0625}]}},
-        {"name": "a histogram with no interval", "source": "page twenty-two", "body": "type: histogram\nxLabel: Minutes\nyLabel: Students\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"interval": 5}, "owed": "noInterval"},
+        {"name": "a histogram with no interval", "source": "page twenty-two", "body": "type: histogram\nxLabel: Minutes\nyLabel: Students\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"interval": 5}},
         {"name": "a frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"polygon": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}, "owed": "polygonSetting"},
         {"name": "the ends of the line of best fit", "source": "writer", "body": "type: scatter\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "drawn": {"line": {"slope": 3.5157894736842104, "intercept": 49.17894736842105, "from": [0.6, 51.28842105263158], "to": [9.4, 82.22736842105263]}}, "owed": "bestFitEnds"},
         {"name": "the key with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12 minutes"}, "owed": "stemleafKey"},
@@ -36172,7 +36171,6 @@
       {"id": "barData", "ruled": "236.1, items 2, 3 and 10", "line": "Bus: 11; a probability as a fraction or a decimal; a bar chart from a file counts words."},
       {"id": "polygonSetting", "ruled": "236.1, item 4", "line": "polygon: yes, in place of the bars."},
       {"id": "stemleafKey", "ruled": "236.1, item 5", "line": "unit: minutes, for the key."},
-      {"id": "noInterval", "ruled": "236.1, item 6", "line": "A round width giving at most ten bars."},
       {"id": "bestFitEnds", "ruled": "236.1, item 7", "line": "A little past the first and last points."},
       {"id": "residualHeading", "ruled": "236.1, item 8", "line": "The second column has no heading."},
       {"id": "fileColumns", "ruled": "236.1, item 9", "line": "xColumn:, yColumn: and groupColumn:; and message 25, a spreadsheet that is not CSV."},

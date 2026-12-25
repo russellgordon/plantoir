@@ -18,7 +18,6 @@ Stdlib only, no Node. Run with:
 """
 import base64
 import json
-import math
 import os
 import tempfile
 import time
@@ -157,7 +156,7 @@ class TheRules:
             words = rules("stemAndLeaf", "key", "words" if "unit" in given else "wordsWithNoUnit")
             return {"key": words.format(stem=stem, leaf=leaf, number=number, unit=given.get("unit"))}
         values = [Fraction(one) for one in texts]
-        interval = Fraction(given["interval"]) if "interval" in given else TheRules.interval(values)
+        interval = Fraction(given["interval"])
         return {"interval": interval, "polygon": TheRules.polygon(values, interval)}
 
     @staticmethod
@@ -182,18 +181,6 @@ class TheRules:
                     shown["value"] = f"{int(facts['value']):,}"
                 return one["words"].format(**shown)
         return None
-
-    @staticmethod
-    def interval(values):
-        if min(values) == max(values):
-            return Fraction(1)
-        power = math.floor(math.log10(max(values) - min(values))) - 2
-        while True:
-            for step in (1, 2, 5):
-                interval = Fraction(10) ** power * step
-                if len(plots.bars(values, interval)[1]) <= 10:
-                    return interval
-            power += 1
 
     @staticmethod
     def key(texts):
@@ -349,9 +336,7 @@ class PlotContractTests(unittest.TestCase):
             self.assertEqual(block["type"], case["type"])
             self.assertEqual(block["settings"], case["settings"])
             self.assertEqual(block["data"], case["data"])
-            waits = (case["type"] == "histogram" and "interval" not in case["settings"]
-                     and "owed" in rules("histogram", "noInterval"))
-            self.assertEqual(block["awaits"], "noInterval" if waits else None)
+            self.assertIsNone(block["awaits"])
 
     def test_what_is_handed_to_the_drawing_step(self):
         for case in rules("workedOut", "cases"):
@@ -442,7 +427,7 @@ class PlotContractTests(unittest.TestCase):
             with self.subTest(case=case["name"]):
                 values = [Fraction(str(value)) for value in case["numbers"]]
                 if case["interval"] is None:
-                    interval = TheRules.interval(values)
+                    interval = plots.round_interval(values)
                 else:
                     interval = Fraction(str(case["interval"]))
                 start, counts = plots.bars(values, interval)

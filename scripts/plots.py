@@ -191,14 +191,8 @@ def read_block(body: str) -> dict:
     if not problems and data is not None:
         problems.extend(_too_many_parts(kind, settings, data))
 
-    problem = _first(problems)
-    if kind == "histogram" and "interval" not in settings and (problem is None or problem["line"] is None):
-        # If the owner asks for an interval, its absence is a mistake with no
-        # line of its own: a mistake on a line is said before it either way.
-        block["awaits"] = _awaited("histogram", "noInterval")
-        problem = None
-    block["problem"] = problem
-    if problem is None:
+    block["problem"] = _first(problems)
+    if block["problem"] is None:
         block["data"] = data
     return block
 
@@ -334,8 +328,9 @@ def _too_many_parts(kind: str, settings: dict, data: dict) -> list:
     the stems are counted here, BEFORE any is made: one lost comma can ask for
     millions, and no clock is kept on the arithmetic.
     """
-    if kind == "histogram" and "interval" in settings:
-        first, last = _ends_of_bars(_numbers(data["numbers"]), number(settings["interval"]))
+    if kind == "histogram":
+        values = _numbers(data["numbers"])
+        first, last = _ends_of_bars(values, _interval(settings, values))
     elif kind == "stemleaf":
         first, last = _ends_of_stems(data["numbers"])
     else:
@@ -530,6 +525,24 @@ def _ends_of_bars(values: list, interval: Fraction):
     return math.floor(min(values) / interval), math.floor(max(values) / interval)
 
 
+def round_interval(values: list) -> Fraction:
+    """The interval Plantoir picks: the smallest of 1, 2 or 5 times a power of
+    ten that needs ten bars or fewer, and 1 when all the numbers are equal
+    (plotFences.histogram.noInterval)."""
+    spread = max(values) - min(values)
+    if spread == 0:
+        return Fraction(1)
+    # Well under what is needed, so a rounded logarithm does no harm.
+    power = math.floor(math.log10(spread)) - 2
+    while True:
+        for step in (1, 2, 5):
+            interval = step * Fraction(10) ** power
+            first, last = _ends_of_bars(values, interval)
+            if last - first + 1 <= 10:
+                return interval
+        power += 1
+
+
 def bars(values: list, interval: Fraction):
     """(where the first bar starts, how many numbers each bar holds). A number
     on an edge is in the bar that starts there (plotFences.histogram)."""
@@ -657,10 +670,15 @@ def _needs_a_line(kind: str, settings: dict) -> bool:
     return kind == "residuals" or (kind == "scatter" and "line" in settings)
 
 
+def _interval(settings: dict, values: list) -> Fraction:
+    return number(settings["interval"]) if "interval" in settings else round_interval(values)
+
+
 def _draw_histogram(settings: dict, data: dict) -> dict:
     """{"interval", "bars": [{"from", "to", "count"}]}, an empty bar too."""
-    interval = number(settings["interval"])
-    start, counts = bars(_numbers(data["numbers"]), interval)
+    values = _numbers(data["numbers"])
+    interval = _interval(settings, values)
+    start, counts = bars(values, interval)
     found = []
     for index, count in enumerate(counts):
         left = start + index * interval

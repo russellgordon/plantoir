@@ -214,6 +214,33 @@ class TheArithmeticByHand(PlotsTestCase):
         self.assertEqual(plots.bars([Fraction(7)], Fraction(5)), (5, [1]))
 
 
+    def test_the_interval_picked_is_the_smallest_with_ten_bars_or_fewer(self):
+        """Held against every round number near it, far from 0 and close to
+        it, and for numbers as long as one may be."""
+        for texts in (("0", "9"), ("0", "9.99"), ("0", "10"), ("9", "10"), ("-3", "3"), ("-1000", "1"), ("99", "101"),
+                      ("1000000", "1000000.3"), ("0.001", "0.002"), ("1", "3034363"), ("0", "9" * 50),
+                      ("0", "0." + "0" * 47 + "1"), ("9" * 50, "9" * 49 + "8")):
+            with self.subTest(texts=texts):
+                values = [Fraction(text) for text in texts]
+                picked = plots.round_interval(values)
+                self.assertLessEqual(len(plots.bars(values, picked)[1]), 10)
+                smaller = []
+                for power in range(-55, 55):
+                    for step in (1, 2, 5):
+                        interval = step * Fraction(10) ** power
+                        if picked / 1000 < interval < picked:
+                            smaller.append(interval)
+                self.assertGreaterEqual(len(smaller), 8)
+                for interval in smaller:
+                    self.assertGreater(len(plots.bars(values, interval)[1]), 10)
+
+    def test_a_picked_interval_never_makes_too_many_bars(self):
+        """The block that is refused with an interval of 5 is drawn without."""
+        self.assertEqual(typed("type: histogram\ninterval: 5\n---\n12, 15171820")["problem"]["reason"], "tooManyParts")
+        self.assertEqual(typed("type: histogram\n---\n12, 15171820")["drawn"]["interval"], 2000000)
+        self.assertEqual(typed("type: histogram\ninterval:\n---\n7, 7")["drawn"]["interval"], 1)
+
+
 class ReadingABlock(PlotsTestCase):
 
     def test_windows_line_ends(self):
@@ -321,13 +348,6 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
     def test_a_setting(self):
         self.waits("type: boxplot\nfile: Survey.csv\ncolumn: Minutes\ngroupColumn: How", "fileColumns")
 
-    def test_a_histogram_with_no_interval(self):
-        self.waits("type: histogram\n---\n5, 10", "noInterval")
-        # With no line of its own, this mistake might come second to a missing
-        # interval; one on a line comes first whatever he decides.
-        self.waits("type: histogram", "noInterval")
-        self.problem("type: histogram\n---\n5, ten", {"reason": "notANumber", "line": 3, "value": "ten"})
-
     def test_two_columns_of_a_file(self):
         for kind in ("scatter", "residuals", "bar"):
             self.waits(f"type: {kind}\nfile: Survey.csv\ncolumn: Minutes", "fileColumns")
@@ -342,9 +362,6 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         contracts.section("shared-rules", "plotFences", "kinds").append({"type": "pie", "data": "numbers"})
         with self.assertRaises(plots.NotBuilt):
             typed("type: pie\n---\n1")
-        del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["owed"]
-        with self.assertRaises(plots.NotBuilt):
-            typed("type: histogram\n---\n1")
 
     def test_the_heading_of_a_residual_plot_stops_when_it_is_settled(self):
         del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["owed"]
@@ -412,6 +429,9 @@ class WhatTheWordsAreMadeOf(PlotsTestCase):
 
 
 class ReadingAFile(PlotsTestCase):
+
+    def test_a_histogram_with_no_interval(self):
+        self.assertEqual(self.from_file(b"Minutes\n0.1\n0.4\n", kind="histogram")["drawn"]["interval"], 0.05)
 
     def from_file(self, raw, kind="dotplot", column="Minutes"):
         with tempfile.TemporaryDirectory() as folder:
