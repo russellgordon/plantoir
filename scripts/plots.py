@@ -158,12 +158,18 @@ def read_block(body: str) -> dict:
     problems.extend(_problems_with_settings(kind, settings, lines_of))
     data = None
     if kind is not None:
-        if "file" in settings:
+        for name in kinds[kind].get("needs", []):
+            if name not in settings:
+                problems.append({"reason": "settingMissing", "line": None, "name": name})
+        if kinds[kind]["data"] == "none":
+            if rows:
+                problems.append({"reason": "dataNotUsed", "line": rows[0][0]})
+        elif "file" in settings and _is_for("file", kind):
             if rows:
                 problems.append({"reason": "dataAndFile", "line": rows[0][0]})
             if "column" not in settings:
                 problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": "column"})
-        elif "column" in settings:
+        elif "column" in settings and _is_for("column", kind):
             problems.append({"reason": "settingMissing", "line": lines_of["column"], "name": "file"})
         elif not rows:
             problems.append({"reason": "noData", "line": None})
@@ -245,13 +251,21 @@ def _what_waits(kind, lines_of: dict):
     return None
 
 
+def _is_for(name: str, kind: str) -> bool:
+    """Whether the setting `name` is one for this kind of plot."""
+    for setting in rules("settings"):
+        if setting["name"] == name:
+            return setting["for"] == "all" or kind in setting["for"]
+    raise NotBuilt(f"plotFences.settings has no '{name}'")
+
+
 def _problems_with_settings(kind, settings: dict, lines_of: dict) -> list:
     problems = []
     for setting in rules("settings"):
         name = setting["name"]
         if name not in settings:
             continue
-        if kind is not None and setting["for"] != "all" and kind not in setting["for"]:
+        if kind is not None and not _is_for(name, kind):
             problems.append({"reason": "settingNotForThisKind", "line": lines_of[name], "name": name})
         elif not _is_a_value(setting["value"], settings[name]):
             problems.append({"reason": "badValue", "line": lines_of[name], "name": name, "value": settings[name]})
@@ -264,10 +278,29 @@ def _is_a_value(allowed, text: str) -> bool:
         return text.lower() in allowed
     if allowed == "text":
         return True
+    if allowed == "number":
+        return number(text) is not None
+    if allowed == "number to number, below number, or above number":
+        return _shaded(text) is not None
     if allowed == "number above 0":
         value = number(text)
         return value is not None and value > 0
     raise NotBuilt(f"plots.py cannot check a value that is a '{allowed}'")
+
+
+def _shaded(text: str):
+    """[from, to] of what `shade:` says, None at an end that runs on: "24 to
+    38", either way round, "below 24" or "above 38". None when it says none of
+    these."""
+    words = text.lower().split()
+    if len(words) == 3 and words[1] == "to":
+        ends = _numbers([words[0], words[2]])
+        return None if None in ends else sorted(ends)
+    if len(words) == 2 and words[0] in ("below", "above"):
+        end = number(words[1])
+        if end is not None:
+            return [None, end] if words[0] == "below" else [end, None]
+    return None
 
 
 def _first(problems: list):
@@ -622,6 +655,13 @@ def _draw_stemleaf(settings: dict, data: dict) -> dict:
     return {"stems": stems(data["numbers"])}
 
 
+def _draw_normal(settings: dict, data) -> dict:
+    """{"mean", "standardDeviation", "shade"}: `shade` is [from, to], None at
+    an end that runs on, or None when nothing is shaded."""
+    return {"mean": number(settings["mean"]), "standardDeviation": number(settings["standard deviation"]),
+            "shade": _shaded(settings["shade"]) if "shade" in settings else None}
+
+
 _DRAW = {
     "histogram": _draw_histogram,
     "boxplot": _draw_boxplot,
@@ -629,6 +669,7 @@ _DRAW = {
     "residuals": _draw_residuals,
     "dotplot": _draw_dotplot,
     "stemleaf": _draw_stemleaf,
+    "normal": _draw_normal,
 }
 
 
@@ -643,11 +684,11 @@ def _word(settings: dict, name: str):
     raise NotBuilt(f"plotFences.settings has no '{name}'")
 
 
-def _table(kind: str, settings: dict, data: dict):
-    """What the Data line opens to, as typed, or None when it is hidden
-    (plotFences.dataLine): {"header", "rows"}. A heading with no label is
+def _table(kind: str, settings: dict, data):
+    """What the Data line opens to, as typed, or None when it is hidden or
+    there is no data (plotFences.dataLine): {"header", "rows"}. A heading with no label is
     None, and a list of numbers is one cell."""
-    if _word(settings, "data") == "hide":
+    if data is None or _word(settings, "data") == "hide":
         return None
     across = settings.get("xLabel")
     if "numbers" in data:

@@ -120,6 +120,18 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         self.assertEqual(result["drawn"], {"stems": [[0, [9]], [1, [2, 2]], [2, []], [3, [1]]]})
         self.assertEqual(result["leftOut"], ["stemleafKey"])
 
+    def test_a_normal_curve(self):
+        result = typed("type: normal\nxLabel: Height (cm)\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 24")
+        self.assertEqual(result, {
+            "state": "plot", "type": "normal", "title": None, "xLabel": "Height (cm)", "yLabel": None, "file": None,
+            "settings": {"type": "normal", "xLabel": "Height (cm)", "mean": "32", "standard deviation": "10.2",
+                         "shade": "38 to 24"},
+            "data": None,
+            "drawn": {"mean": 32, "standardDeviation": 10.2, "shade": [24, 38]},
+            "table": None,
+            "leftOut": [],
+        })
+
     def test_a_hidden_table_leaves_no_heading_owed(self):
         result = typed("type: residuals\ndata: hide\n---\n0, 1\n1, 3")
         self.assertIsNone(result["table"])
@@ -128,7 +140,8 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
     def test_it_is_all_plain_data(self):
         for body in ("type: histogram\ninterval: 0.1\n---\n0.1, 0.3", "type: boxplot\n---\n1.1, 1.2",
                      "type: scatter\nline: best fit\n---\n0, 1\n3, 2", "type: residuals\n---\n0, 1\n3, 2",
-                     "type: dotplot\n---\n0.1", "type: stemleaf\n---\n0.1", "type: normal", "type: pie"):
+                     "type: dotplot\n---\n0.1", "type: stemleaf\n---\n0.1",
+                     "type: normal\nmean: 0.1\nstandard deviation: 0.2\nshade: below 0.3", "type: pie"):
             with self.subTest(body=body):
                 result = typed(body)
                 self.assertEqual(json.loads(json.dumps(result)), result)
@@ -236,12 +249,11 @@ class ReadingABlock(PlotsTestCase):
 class NothingThatWaitsIsBuilt(PlotsTestCase):
 
     def test_the_kinds(self):
-        self.waits("type: normal\nmean: 32\nsd: 10.2\nxLabel: Height (cm)", "normalSettings")
         self.waits("type: bar\n---\nBus: 11\nWalk: 9", "barData")
         self.waits("type: probability\n---\n0, 0.5\n1, 0.5", "barData")
 
     def test_a_setting(self):
-        self.waits("type: dotplot\nmean: 5\n---\n5, 10", "normalSettings")
+        self.waits("type: boxplot\nfile: Survey.csv\ncolumn: Minutes\ngroupColumn: How", "fileColumns")
 
     def test_a_histogram_with_no_interval(self):
         self.waits("type: histogram\n---\n5, 10", "noInterval")
@@ -259,10 +271,10 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         """He answers and the contract's mark goes before the code is written:
         that stops, loudly, and draws nothing."""
         for kind in contracts.section("shared-rules", "plotFences", "kinds"):
-            if kind["type"] == "normal":
+            if kind["type"] == "bar":
                 del kind["owed"]
         with self.assertRaises(plots.NotBuilt):
-            typed("type: normal")
+            typed("type: bar")
         del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: histogram\n---\n1")
@@ -271,6 +283,37 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: residuals\n---\n0, 1\n1, 3")
+
+
+class ANormalCurve(PlotsTestCase):
+
+    def test_sd_is_no_setting(self):
+        """He chose the long name: the short one is not read kindly."""
+        self.problem("type: normal\nmean: 32\nsd: 10.2", {"reason": "unknownSetting", "line": 3, "name": "sd"})
+
+    def test_what_shade_says(self):
+        for text, expected in (("24 to 38", [24, 38]), ("-1.5 to −0.5", [-1.5, -0.5]), ("Below 24", [None, 24]),
+                               ("above  0.5", [0.5, None])):
+            with self.subTest(text=text):
+                result = typed(f"type: normal\nmean: 32\nstandard deviation: 10\nshade: {text}")
+                self.assertEqual(result["drawn"]["shade"], expected)
+
+    def test_a_shade_that_cannot_be_read(self):
+        for text in ("24", "24 38", "24-38", "24 to", "to 38", "24 to 38 cm", "below", "under 24", "24 above", "a to b"):
+            with self.subTest(text=text):
+                self.problem(f"type: normal\nmean: 32\nstandard deviation: 10\nshade: {text}",
+                             {"reason": "badValue", "line": 4, "name": "shade", "value": text})
+
+    def test_what_it_needs_and_what_it_cannot_take(self):
+        self.problem("type: normal", {"reason": "settingMissing", "line": None, "name": "mean"})
+        self.problem("type: normal\nmean: 1\nstandard deviation: 0",
+                     {"reason": "badValue", "line": 3, "name": "standard deviation", "value": "0"})
+        self.problem("type: dotplot\nmean: 5\n---\n5", {"reason": "settingNotForThisKind", "line": 2, "name": "mean"})
+        # It takes no file, so it is not asked for a column.
+        self.problem("type: normal\nmean: 1\nstandard deviation: 2\nfile: a.csv",
+                     {"reason": "settingNotForThisKind", "line": 4, "name": "file"})
+        self.problem("type: normal\nmean: 1\nstandard deviation: 2\ncolumn: A",
+                     {"reason": "settingNotForThisKind", "line": 4, "name": "column"})
 
 
 class WhatTheWordsAreMadeOf(PlotsTestCase):
