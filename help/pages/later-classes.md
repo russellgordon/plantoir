@@ -93,7 +93,7 @@ When more than one page was to be hidden, a table lists each page, with three bu
 
 When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, with the same three buttons under it.
 
-Deal with the likely cause first. Then choose one of the three buttons:
+Deal with the likely cause first, if you can. Then choose one of the three buttons:
 
 - {{control:changeLeftPartWayFinish}} hides the pages that are still to do, and then the deploy goes on. If they still cannot all be hidden, Plantoir says so again, and the deploy still waits.
 - {{control:changeLeftPartWayPutBack}} publishes the hidden pages again. Nothing is deployed.

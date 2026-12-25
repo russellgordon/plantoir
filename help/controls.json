@@ -4955,7 +4955,7 @@
    "windows": {
     "label": "Try Again",
     "say": "course-management#renameCourseThatStopped.wording.tryAgainButton",
-    "file": "windows-app/Plantoir.Core/Models/RestoreWholeCourseWording.cs"
+    "file": "windows-app/Plantoir.Core/Models/CourseRenameStopped.cs"
    }
   },
   "undoRollOverKeepWebsite": {
