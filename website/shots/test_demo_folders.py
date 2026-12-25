@@ -403,6 +403,80 @@ class OneHome(unittest.TestCase):
                                        f"{literal.group(0) if literal else ''}")
 
 
+# ---------- The picture of a deploy under way (#492) ----------
+
+def swift_function(name: str) -> str:
+    """One function of the UI tests, comment lines left out, from its `func`
+    line to the closing brace at the same indentation."""
+    lines: list[str] = []
+    inside = False
+    text = ""
+    for path in sorted(UI_TESTS.parent.glob("*.swift")):
+        text += path.read_text(encoding="utf-8")
+    for line in text.split("\n"):
+        if line.startswith(f"    func {name}("):
+            inside = True
+        if inside and not line.strip().startswith("//"):
+            lines.append(line)
+        if inside and line == "    }":
+            break
+    return "\n".join(lines)
+
+
+class DeployPicture(unittest.TestCase):
+    """The demo courses publish classes dated after the next one, so Deploy
+    asks about them (shared-rules.json, classesDatedLater). The capture keeps
+    them all and photographs the deploy, never the question. Read from the
+    source: pressing the button needs the app and a screen."""
+
+    def test_the_question_is_answered_between_deploy_and_the_picture(self):
+        body = swift_function("test3Deploying")
+        pressed = body.find("deployButton.click()")
+        answered = body.find("keepAllClassesDatedLaterIfAsked(")
+        saved = body.find('save(window, as: "hero-plantoir"')
+        self.assertGreater(pressed, -1)
+        self.assertGreater(answered, pressed, "Deploy's question about classes dated later is not answered")
+        self.assertGreater(saved, answered)
+
+    def test_every_class_is_kept_and_none_is_unticked(self):
+        body = swift_function("keepAllClassesDatedLaterIfAsked")
+        self.assertIn('"laterClassesTable"', body, "only this question may be answered, never another sheet")
+        self.assertIn("typeKey(.return", body, "Return deploys every listed class")
+        self.assertNotIn("laterClassRow-", body, "unticking a class would hide it in the demo course")
+        self.assertNotIn("sectionVerbSheetCancel", body)
+
+    def test_no_picture_is_saved_when_no_deploy_is_under_way(self):
+        body = swift_function("test3Deploying")
+        saved = body.find('save(window, as: "hero-plantoir"')
+        stopped = re.search(r"guard keepAllClassesDatedLaterIfAsked\([^\n]*\) else \{[^}]*return\n", body)
+        self.assertIsNotNone(stopped, "a failed wait must end the test, or the question is filed as the hero")
+        self.assertLess(stopped.end(), saved)
+
+    def test_the_app_still_carries_the_names_the_capture_looks_for(self):
+        views = ""
+        for path in sorted((REPO / "mac-app" / "QuartzTeachers" / "Views").rglob("*.swift")):
+            views += path.read_text(encoding="utf-8")
+        body = swift_function("test3Deploying") + swift_function("keepAllClassesDatedLaterIfAsked")
+        names = set(re.findall(r'(?:buttons|staticTexts)\["(\w+)"\]|identifier: "(\w+)"', body))
+        found: set[str] = set()
+        for in_brackets, as_argument in names:
+            found.add(in_brackets or as_argument)
+        self.assertIn("laterClassesTable", found)
+        for name in sorted(found):
+            carried = re.search(r'accessibilityIdentifier(?:\(|: )"' + name + '"', views)
+            self.assertIsNotNone(carried, f"no view is called {name} any more")
+
+    def test_no_ui_test_presses_a_button_the_question_has_lost(self):
+        # #694 removed Keep All and Deploy; a UI test went on looking for it,
+        # found nothing, and waited behind the question.
+        carried: set[str] = set()
+        for sheet in sorted((REPO / "mac-app" / "QuartzTeachers" / "Views" / "Section").glob("SectionVerbSheet*.swift")):
+            carried.update(re.findall(r'accessibilityIdentifier\("(sectionVerbSheet\w*)', sheet.read_text(encoding="utf-8")))
+        for path in sorted(UI_TESTS.parent.glob("*.swift")):
+            for name in re.findall(r'"(sectionVerbSheet\w*)', path.read_text(encoding="utf-8")):
+                self.assertIn(name, carried, f"{path.name} looks for {name}")
+
+
 # ---------- What Windows' provision scene is given (#459) ----------
 
 class TheWindowsProvisionArguments(unittest.TestCase):
