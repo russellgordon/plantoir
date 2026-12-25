@@ -102,9 +102,36 @@ nonisolated enum TipRules {
         if let hours = facts.hoursSinceLastTip, hours < hoursBetweenTips {
             return nil
         }
+        if let general = generalTipToShow(facts) {
+            return general
+        }
+        return subjectTipToShow(facts)
+    }
+
+    /// The first of the eight that could show now, or nil.
+    private static func generalTipToShow(_ facts: Facts) -> PlantoirTip? {
         guard let audience = audience(firstRelease: facts.firstRelease, runningRelease: facts.runningRelease) else {
             return nil
         }
+        return firstTip(for: audience, facts)
+    }
+
+    /// The tip that suits the course selected (`tips.subjectTips`, #1194), or
+    /// nil. It never retires, so a teacher who is of neither audience at a
+    /// later release gets it too. A new teacher's waits until the quick start
+    /// tip has come, or cannot, so that it comes on a later day.
+    private static func subjectTipToShow(_ facts: Facts) -> PlantoirTip? {
+        let quickStart: String = PlantoirTip.newToPlantoir.rawValue
+        let isNew: Bool = audience(firstRelease: facts.firstRelease, runningRelease: facts.runningRelease) == .new
+        if isNew && !facts.seen.contains(quickStart) && !facts.used.contains(quickStart) {
+            return nil
+        }
+        return firstTip(for: .subject, facts)
+    }
+
+    /// The first tip of one audience whose place is ready, neither seen nor
+    /// its feature used.
+    private static func firstTip(for audience: PlantoirTip.Audience, _ facts: Facts) -> PlantoirTip? {
         for tip in PlantoirTip.allCases {
             if tip.audience != audience || facts.seen.contains(tip.rawValue) || !facts.placesReady.contains(tip) {
                 continue
@@ -135,8 +162,9 @@ nonisolated enum TipRules {
         return switchTip
     }
 
-    /// Whose tips this teacher gets, or nil for neither: what is new retires
-    /// at the next feature release, and the new teacher's tip never does.
+    /// Which of the eight this teacher gets, or nil for neither: what is new
+    /// retires at the next feature release, and the new teacher's tip never
+    /// does.
     static func audience(firstRelease: String, runningRelease: String) -> PlantoirTip.Audience? {
         guard let first = FeatureRelease(version: firstRelease),
               let running = FeatureRelease(version: runningRelease) else {

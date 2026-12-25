@@ -4,7 +4,8 @@ import XCTest
 /// `contracts/shared-rules.json` → `tips` (#851), run rather than retyped:
 /// every case through `TipRules` and again through `TipsModel` over a store of
 /// the test's own, the first release, what each action changes, the words and
-/// the four trail lines.
+/// the four trail lines. `tips.subjectTips` (#1194) goes through the same, and
+/// adds which course gets which tip, and where.
 @MainActor
 final class TipsContractTests: XCTestCase {
 
@@ -41,6 +42,24 @@ final class TipsContractTests: XCTestCase {
 
     static func list(_ key: String) throws -> [[String: Any]] {
         return try XCTUnwrap(try block()[key] as? [[String: Any]], key)
+    }
+
+    static func subjectBlock() throws -> [String: Any] {
+        return try XCTUnwrap(try block()["subjectTips"] as? [String: Any])
+    }
+
+    static func subjectList(_ key: String) throws -> [[String: Any]] {
+        return try XCTUnwrap(try subjectBlock()[key] as? [[String: Any]], key)
+    }
+
+    /// The general cases, which the subject tips leave as they were, and then
+    /// the subject tips' own.
+    static func everyCase() throws -> [[String: Any]] {
+        let general: [[String: Any]] = try list("cases")
+        let subject: [[String: Any]] = try subjectList("cases")
+        XCTAssertEqual(general.count, 26)
+        XCTAssertEqual(subject.count, 19)
+        return general + subject
     }
 
     /// A store of this test's own, never the teacher's.
@@ -122,9 +141,7 @@ final class TipsContractTests: XCTestCase {
     // MARK: - Tests: which tip
 
     func testEveryCaseIsAnsweredAsTheContractSays() throws {
-        let cases: [[String: Any]] = try TipsContractTests.list("cases")
-        XCTAssertEqual(cases.count, 26)
-        for testCase in cases {
+        for testCase in try TipsContractTests.everyCase() {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let expected: [PlantoirTip] = try TipsContractTests.tips(try XCTUnwrap(testCase["expect"] as? [String], name))
             let facts: TipRules.Facts = try TipsContractTests.facts(of: testCase)
@@ -135,7 +152,7 @@ final class TipsContractTests: XCTestCase {
 
     /// The same cases through the model: what is kept in a store, read back.
     func testEveryCaseIsShownByTheModel() throws {
-        for testCase in try TipsContractTests.list("cases") {
+        for testCase in try TipsContractTests.everyCase() {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let expected: [PlantoirTip] = try TipsContractTests.tips(try XCTUnwrap(testCase["expect"] as? [String], name))
             let facts: TipRules.Facts = try TipsContractTests.facts(of: testCase)
@@ -155,7 +172,9 @@ final class TipsContractTests: XCTestCase {
 
     /// The contract's order, audiences, words, buttons and what each opens.
     func testTheTipsAreTheContracts() throws {
-        let contractTips: [[String: Any]] = try TipsContractTests.list("tips")
+        let subjectTips: [[String: Any]] = try TipsContractTests.subjectList("tips")
+        XCTAssertEqual(subjectTips.count, 11)
+        let contractTips: [[String: Any]] = try TipsContractTests.list("tips") + subjectTips
         XCTAssertEqual(contractTips.count, PlantoirTip.allCases.count)
         for (index, tip) in PlantoirTip.allCases.enumerated() {
             let words: [String: Any] = contractTips[index]
@@ -164,6 +183,7 @@ final class TipsContractTests: XCTestCase {
             XCTAssertEqual(tip.title, words["title"] as? String, tip.rawValue)
             XCTAssertEqual(tip.text, words["text"] as? String, tip.rawValue)
             XCTAssertEqual(tip.button?.title, words["button"] as? String, tip.rawValue)
+            XCTAssertEqual(tip.waitsFor, words["waitsFor"] as? String, tip.rawValue)
             let opens: [String: Any]? = words["buttonOpens"] as? [String: Any]
             switch tip.button?.opens {
             case .helpPage(let anchor):
@@ -328,6 +348,95 @@ final class TipsContractTests: XCTestCase {
         }
     }
 
+    // MARK: - Tests: which course, and where
+
+    /// `whichCourse`: both tables, held as they are in the contract.
+    func testTheTablesOfCoursesAreTheContracts() throws {
+        let whichCourse: [String: Any] = try XCTUnwrap(try TipsContractTests.subjectBlock()["whichCourse"] as? [String: Any])
+        for (key, table) in [("ontario", SubjectTips.ontarioBeginnings), ("britishColumbia", SubjectTips.britishColumbiaCourses)] {
+            var held: [String: [String]] = [:]
+            for (tip, codes) in table {
+                held[tip.rawValue] = codes
+            }
+            XCTAssertEqual(held, whichCourse[key] as? [String: [String]], key)
+        }
+    }
+
+    func testEveryCourseCodeGetsTheContractsTip() throws {
+        let whichCourse: [String: Any] = try XCTUnwrap(try TipsContractTests.subjectBlock()["whichCourse"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(whichCourse["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 51)
+        for testCase in cases {
+            let code: String = try XCTUnwrap(testCase["code"] as? String)
+            XCTAssertEqual(SubjectTips.tip(forCourseCode: code)?.rawValue, testCase["expect"] as? String, "“\(code)”")
+        }
+    }
+
+    /// `place.defaults` with the case's `given` laid over it.
+    static func window(_ given: [String: Any]) throws -> SubjectTips.Window {
+        let place: [String: Any] = try XCTUnwrap(try subjectBlock()["place"] as? [String: Any])
+        var values: [String: Any] = try XCTUnwrap(place["defaults"] as? [String: Any])
+        for (key, value) in given {
+            values[key] = value
+        }
+        XCTAssertEqual(
+            Set(values.keys),
+            ["course_code", "class_page_scheme", "kept_for_reference", "locale", "selected", "obsidianIsInstalled"],
+            "something the mac does not ask"
+        )
+        let selections: [String: SubjectTips.Selection] = [
+            "section": .section, "courseSettings": .courseSettings, "coursePlanning": .coursePlanning,
+        ]
+        return SubjectTips.Window(
+            courseCode: try XCTUnwrap(values["course_code"] as? String),
+            classPageScheme: try XCTUnwrap(ClassPageScheme(rawValue: try XCTUnwrap(values["class_page_scheme"] as? String))),
+            isKeptForReference: try XCTUnwrap(values["kept_for_reference"] as? Bool),
+            locale: try XCTUnwrap(values["locale"] as? String),
+            selected: try XCTUnwrap(selections[try XCTUnwrap(values["selected"] as? String)]),
+            obsidianIsInstalled: try XCTUnwrap(values["obsidianIsInstalled"] as? Bool)
+        )
+    }
+
+    func testEveryPlaceIsReadyAsTheContractSays() throws {
+        let place: [String: Any] = try XCTUnwrap(try TipsContractTests.subjectBlock()["place"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(place["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 13)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let window: SubjectTips.Window = try TipsContractTests.window(try XCTUnwrap(testCase["given"] as? [String: Any]))
+            XCTAssertEqual(SubjectTips.tipWithItsPlaceReady(in: window)?.rawValue, testCase["expect"] as? String, name)
+        }
+    }
+
+    /// `place.rule`: no place while `waitsFor` is there, the tip's own once it
+    /// is taken out. A loop over the tips, so the piece that finishes a
+    /// feature and takes the field out changes nothing here.
+    func testATipThatWaitsForItsFeatureHasNoPlace() throws {
+        let whichCourse: [String: Any] = try XCTUnwrap(try TipsContractTests.subjectBlock()["whichCourse"] as? [String: Any])
+        let beginnings: [String: [String]] = try XCTUnwrap(whichCourse["ontario"] as? [String: [String]])
+        let contractTips: [[String: Any]] = try TipsContractTests.subjectList("tips")
+        XCTAssertEqual(contractTips.count, 11)
+        for contractTip in contractTips {
+            let id: String = try XCTUnwrap(contractTip["id"] as? String)
+            let tip: PlantoirTip = try XCTUnwrap(PlantoirTip(rawValue: id), id)
+            let beginning: String = try XCTUnwrap(beginnings[id]?.first, id)
+            var codes: [String] = []
+            for entry in CourseCatalog.ontarioEntries {
+                if entry.code.hasPrefix(beginning) {
+                    codes.append(entry.code)
+                }
+            }
+            let code: String = try XCTUnwrap(codes.min(), id)
+            let window: SubjectTips.Window = try TipsContractTests.window([
+                "course_code": code, "selected": tip == .showDatesInFrench ? "courseSettings" : "section",
+            ])
+            let isWaiting: Bool = contractTip["waitsFor"] != nil
+            XCTAssertEqual(SubjectTips.tipWithItsPlaceReady(in: window), isWaiting ? nil : tip, "\(id), \(code)")
+            XCTAssertNil(SubjectTips.tipWithItsPlaceReady(in: window, waiting: [tip]), "\(id), \(code), while it waits")
+            XCTAssertEqual(SubjectTips.tipWithItsPlaceReady(in: window, waiting: []), tip, "\(id), \(code), once it does not")
+        }
+    }
+
     // MARK: - Tests: the trail
 
     /// The four lines as `mustRecord` gives them, written once each by the
@@ -408,6 +517,21 @@ final class TipsContractTests: XCTestCase {
         let block: [String: Any] = try XCTUnwrap(try TipsContractTests.block()["whenATipIsShowing"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
         XCTAssertEqual(cases.count, 17)
+        let kindsMet: Set<String> = try goThroughShowingCases(cases)
+        XCTAssertTrue(kindsMet.contains("shownAgain"), "Show Tips Again with a tip open")
+        XCTAssertEqual(kindsMet.count, 9, "every kind the contract names: \(kindsMet.sorted())")
+    }
+
+    /// `subjectTips.showingCases`: a subject tip goes, and is followed, as any
+    /// other.
+    func testWhatTakesASubjectTipAwayAndWhatFollowsIt() throws {
+        let cases: [[String: Any]] = try TipsContractTests.subjectList("showingCases")
+        XCTAssertEqual(cases.count, 7)
+        _ = try goThroughShowingCases(cases)
+    }
+
+    /// Runs each case, and answers the kinds of thing that happened in them.
+    func goThroughShowingCases(_ cases: [[String: Any]]) throws -> Set<String> {
         var kindsMet: Set<String> = []
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -484,8 +608,7 @@ final class TipsContractTests: XCTestCase {
                 XCTAssertEqual(lines.last, TipsTrail.shownLine(expected), "\(name): a line of its own")
             }
         }
-        XCTAssertTrue(kindsMet.contains("shownAgain"), "Show Tips Again with a tip open")
-        XCTAssertEqual(kindsMet.count, 9, "every kind the contract names: \(kindsMet.sorted())")
+        return kindsMet
     }
 
     /// At 2.1 nothing follows: how to turn tips off retired with the seven.
