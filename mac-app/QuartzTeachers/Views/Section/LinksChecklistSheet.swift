@@ -100,7 +100,8 @@ final class LinksChecklistSheetModel: Identifiable {
     /// press saves a new one in place of (`theCopyOfTheCourse`).
     private var copyToReplace: URL?
 
-    /// The table is up and none of its buttons has been pressed.
+    /// A change left part way is up, in the table or, for one page alone, in
+    /// the alert over the list, and none of its buttons has been pressed.
     private var waitsForAnAnswer: Bool = false
 
     /// The sheet has gone from the screen, so nothing more can be asked in it.
@@ -134,6 +135,15 @@ final class LinksChecklistSheetModel: Identifiable {
         case .choosing, .done, .problem, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
             return false
         }
+    }
+
+    /// The change left part way that the sheet is saying: in its table, or in
+    /// the alert for one page alone. Nil when it says no such thing.
+    private var leftPartWay: ChangeLeftPartWay? {
+        if case .leftPartWay(let left) = stage {
+            return left
+        }
+        return stoppedChange?.leftPartWay
     }
 
     var id: String {
@@ -480,8 +490,8 @@ final class LinksChecklistSheetModel: Identifiable {
             ChangesLeftPartWay.shared.notNow(left)
             return
         }
+        waitsForAnAnswer = true
         if left.isSaidInATable {
-            waitsForAnAnswer = true
             stage = .leftPartWay(left)
         } else {
             stage = .choosing
@@ -489,14 +499,21 @@ final class LinksChecklistSheetModel: Identifiable {
         }
     }
 
-    /// Not Now at the table: the section's banner stands, and Plantoir keeps
-    /// trying. Once only, and nothing when another button was pressed.
+    /// Not Now, at the table or as the sheet goes: the section's banner
+    /// stands, and Plantoir keeps trying. Once only, and nothing when another
+    /// button was pressed.
     func leaveItPartWay() {
-        guard waitsForAnAnswer, case .leftPartWay(let left) = stage else {
+        guard waitsForAnAnswer, let left = leftPartWay else {
             return
         }
         waitsForAnAnswer = false
         ChangesLeftPartWay.shared.notNow(left)
+    }
+
+    /// The alert does its own Not Now, so the sheet going after it is not
+    /// another.
+    func theAlertWasLeft() {
+        waitsForAnAnswer = false
     }
 
     /// The sheet has gone. Without a button pressed, that is Not Now.
@@ -625,6 +642,7 @@ struct LinksChecklistSheet: View {
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
         .stoppedChangeAlert(model.stoppedChange, leave: {
+            model.theAlertWasLeft()
             dismiss()
         }, tryAgain: {
             publish()
@@ -633,7 +651,8 @@ struct LinksChecklistSheet: View {
         })
         // With Not Now greyed, Escape would still close the sheet by itself.
         .interactiveDismissDisabled(model.isWaitingForThePress)
-        // The table gone without an answer is Not Now.
+        // The table, or the alert for one page alone, gone without an answer
+        // is Not Now.
         .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: model.theSheetWentAway))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("linksChecklistSheet")

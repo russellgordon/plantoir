@@ -254,6 +254,49 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         XCTAssertEqual(newLines().count, 2, "published, and the class left unticked")
     }
 
+    /// The window closed under that alert, no button pressed, is Not Now, as
+    /// at the table: one banner, and Plantoir keeps trying. Pressed, Not Now
+    /// is the same one banner. MUST FAIL with only the table waiting for an answer.
+    func testTheWindowClosedUnderTheAlertIsNotNow() async throws {
+        for isPressed in [false, true] {
+            let laid: Laid = try lay([LinksChecklistLeftPartWayTests.aPage])
+            let host: SheetHost = sheet(of: laid.model)
+            await publishStoppedPartWay(laid)
+            let isUp: Bool = await until {
+                return StoppedChangeAlertTests.keysOverTheSheet(of: host)["Finish"] == "\r"
+            }
+            XCTAssertTrue(isUp, "no alert")
+            XCTAssertNil(banner(of: laid), "the banner is up behind the alert")
+            if isPressed {
+                let alert: NSWindow = try XCTUnwrap(host.sheet?.attachedSheet)
+                for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == "Not Now" {
+                    button.performClick(nil)
+                }
+            } else {
+                host.window.close()
+            }
+            let isSaid: Bool = await until { return banner(of: laid) != nil }
+            XCTAssertTrue(isSaid, "nothing says it any more; Not Now pressed: \(isPressed)")
+            XCTAssertEqual(banner(of: laid)?.title, "Plantoir could not finish publishing “Published Once”.")
+            XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 1)
+            StartOfYearLeftPartWayTests.Door.open()
+            ChangesLeftPartWay.shared.forgetAll()
+        }
+    }
+
+    /// A button of that alert that worked leaves nothing to say when the
+    /// sheet goes. A guard: it did not wait for an answer before either.
+    func testTheOnePagePutBackRaisesNoBanner() async throws {
+        let laid: Laid = try lay([LinksChecklistLeftPartWayTests.aPage])
+        await publishStoppedPartWay(laid)
+        let left: ChangeLeftPartWay = try theChangeSaid(by: laid.model)
+        StartOfYearLeftPartWayTests.Door.open()
+        let hasWorked: Bool = await laid.model.settle(left, .everythingBack)
+        XCTAssertTrue(hasWorked)
+        laid.model.theSheetWentAway()
+        XCTAssertNil(banner(of: laid), "a banner for a change that is put back")
+    }
+
     // MARK: - Tests: what else a button may have to say
 
     /// Another program's version of one page was kept: the alert. Of two
