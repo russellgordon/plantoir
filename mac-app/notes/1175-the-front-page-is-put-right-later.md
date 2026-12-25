@@ -21,3 +21,10 @@ What it does and where is in `documentation/09-mac-app.md` ("A front page a chan
 
 - Undo, then Redo, of the change while the front page is still locked: it is not remembered again.
 - Plantoir quit while the message is up: neither Done nor closed, so nothing is remembered from the menu.
+
+## Tests
+
+- **Red**, the tests with the code left out (stubs): 21 failed, in seven classes. Two of them also failed for a fault of their own (no settings file; `/private/var` against `/var`), put right after.
+- **Green**, with piece E's mends merged: sixteen classes, 466 tests, 1 skipped, 1 failure, which was `testItIsPutRightOnlyWhereTheTeacherPreviewsOrDeploys` counting a third `if !afterAChange` that was there already. Then that class and nine others, which read the views this piece touched: 196 tests, 0 failures.
+- Rows that must fail: `vm-tools/guest/1175-f-mac-mustfail.json` (22), each found exactly once and NOT run.
+- NOT measured: a real scheduled run, macOS 15.
