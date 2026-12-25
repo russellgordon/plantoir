@@ -54,7 +54,7 @@ public sealed record StartOfYearOutcome(
     /// </summary>
     public BackupStopped? BackupStopped { get; init; }
 
-    /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over.</summary>
+    /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over; null when another change stopped it, since the copy does not hold that change.</summary>
     public string? CopyForTryAgain { get; init; }
 }
 
@@ -313,7 +313,11 @@ public sealed partial class AssistWorkspace
             // Try Again (drawing 26); stopped before the step, with no row.
             SaveThatStopped notMade = SaveThatStopped.For(error, asked, course.Configuration.ClassNoun, shown, _folder, ProgramsOfATest)
                                       ?? new SaveThatStopped(asked.TitleFor(course.Configuration.ClassNoun), null);
-            return NotDone("writeFailed", notMade.AsSentences) with { SaveStopped = notMade, CopyForTryAgain = backup };
+            // A copy saved before another change finished does not hold it: Try Again saves a new one.
+            return NotDone("writeFailed", notMade.AsSentences) with
+            {
+                SaveStopped = notMade, CopyForTryAgain = notMade.IsForAnotherChange ? null : backup,
+            };
         }
         // The front page as the rule left it, among what was written.
         string? frontAfter = TextIn(HeldFiles.ReadBytes(index));

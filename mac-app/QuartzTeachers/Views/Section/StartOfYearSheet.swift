@@ -176,7 +176,9 @@ final class StartOfYearSheetModel {
         case .refused(let sentence):
             stage = .problem(sentence)
         case .saveStopped(let stopped, let copy):
-            copyOfTheStoppedGo = copy
+            // One saved before another change finished does not hold it, so
+            // Try Again saves a new one.
+            copyOfTheStoppedGo = stopped.isForAnotherChange ? nil : copy
             stage = .saveStopped(stopped, plan)
             stoppedChange = StoppedChange(stopped)
         case .backupStopped(let stopped):

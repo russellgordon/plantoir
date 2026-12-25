@@ -79,6 +79,30 @@ public partial class StartOfYearTests
         Assert.True(GoWithTheDoor(new EverythingStaysInUse(null, null), outcome.CopyForTryAgain).Changed);
     }
 
+    /// <summary>
+    /// Get Ready stopped because another change was still being made hands Try
+    /// Again no copy: the one it saved does not hold the other change. Stopped
+    /// by a page, it hands its own. MUST FAIL with the first copy handed on.
+    /// </summary>
+    [Fact]
+    public void AfterAnotherChangeTryAgainSavesACopyAfresh()
+    {
+        LayOut(ThePlainYear);
+        Directory.CreateDirectory(ListFolder);
+        var list = new UndoForThisProcess(ListFolder, null);
+        StartOfYearOutcome outcome;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            outcome = GoWithTheDoor(new EverythingStaysInUse(null, null), list: list);
+
+        Assert.True(Assert.IsType<SaveThatStopped>(outcome.SaveStopped).IsForAnotherChange);
+        Assert.Null(outcome.BackupStopped);   // its copy was saved
+        Assert.Null(outcome.CopyForTryAgain);
+        StartOfYearOutcome again = GoWithTheDoor(new EverythingStaysInUse(null, null), outcome.CopyForTryAgain, list);
+        Assert.True(again.Changed);
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        Assert.Equal(SaveThatStoppedTests.CopiesExpected("anotherChange"), Directory.GetFiles(backups, "*.zip").Length);
+    }
+
     private static JsonNode ThePlainYear =>
         StartOfYearRule["cases"]!.AsArray().First(x => x!["name"]!.ToString() == "the plain year")!;
 

@@ -2023,6 +2023,8 @@ final class AssistToolRunner {
         }
         // Try Again after a change that was put back (#1068): the copy that
         // attempt saved still holds the course as it is, so none is added.
+        // One stopped by another change was let go
+        // (`refusedWhenTheSaveStopped`), since it does not hold that change.
         if surface == .menu {
             if isTryingAgain, let copy = copyOfTheLastMenuChange, copy.courseCode == code,
                FileManager.default.fileExists(atPath: copy.fileURL.path) {
@@ -2603,6 +2605,11 @@ final class AssistToolRunner {
                 error, nothing: nothing, what: what.said(noun: .class), sectionNumber: sectionNumber
             )
             return AssistToolOutcome.refused(said, showingTheTeacher: what.inTheCoursesWords(said, noun: noun))
+        }
+        if stopped.isForAnotherChange {
+            // Saved before the other change finished, so it does not hold it:
+            // Try Again saves a new one (`theCopyOfTheCourse`).
+            copyOfTheLastMenuChange = nil
         }
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
@@ -5335,6 +5342,15 @@ final class AssistToolRunner {
         )
     }
 
+    /// How many classes a call to add them asks for: its `days`, on the end
+    /// of a numbered unit, or the one next class (`nextClassPlan`).
+    private func howManyClassesAreAskedFor(_ arguments: [String: Any]) -> Int {
+        guard Int(text("unit", in: arguments)) != nil, let howMany = number("days", in: arguments), howMany > 0 else {
+            return 1
+        }
+        return howMany
+    }
+
     /// Every class added waits for the course's Unit word rename (#899
     /// u7-19c and u7-19d, Round 21 number 4): the next class in the current
     /// unit, days on the end of a unit, a class in a new unit and a copy,
@@ -5352,7 +5368,7 @@ final class AssistToolRunner {
             // This attempt saves no backup, so its Try Again makes one: an
             // earlier change's does not hold the course as it is now.
             copyOfTheLastMenuChange = nil
-            let change: SaveThatStopped.Change = .added(count: 1)
+            let change: SaveThatStopped.Change = .added(count: howManyClassesAreAskedFor(arguments))
             let stopped: SaveThatStopped = SaveThatStopped.forAnotherChange(
                 change, noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
             )

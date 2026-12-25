@@ -147,7 +147,32 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         workspace.IsTryingAgain = true;
         workspace.PublishAndRemember(sheet);
 
+        Assert.Equal(SaveThatStoppedTests.CopiesExpected("aPageInUse"), ZipsOfTheCourse().Count);
+    }
+
+    /// <summary>
+    /// Stopped because another change was still being made: that copy does not
+    /// hold the other change, so Try Again saves a new one. MUST FAIL with the
+    /// first used again.
+    /// </summary>
+    [Fact]
+    public void TryAgainAfterAnotherChangeSavesACopyAfresh()
+    {
+        AssistWorkspace workspace = Open(new UndoHistory());
+        LinksChecklistSheet sheet = Sheet(workspace);
+        UndoForThisProcess list = workspace.UndoList!;
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+        {
+            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+            Assert.True(refusal.SaveStopped is { IsForAnotherChange: true });
+        }
         Assert.Single(ZipsOfTheCourse());
+
+        workspace.IsTryingAgain = true;   // as the sheet's Try Again says
+        workspace.PublishAndRemember(sheet);
+
+        Assert.Equal(SaveThatStoppedTests.CopiesExpected("anotherChange"), ZipsOfTheCourse().Count);
     }
 
     /// <summary>

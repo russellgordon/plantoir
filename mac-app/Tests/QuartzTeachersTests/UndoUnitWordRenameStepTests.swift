@@ -556,7 +556,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         )
         XCTAssertEqual(
             UnitWordRenamer.addClassWaits(in: other),
-            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: false)),
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, count: 1, course: "ICS3U", listIsBusy: false)),
             "the other window's Add Class does not wait"
         )
         XCTAssertTrue(OneSectionRestore.renameHoldsTheSections(of: other), "the other window's Restore Section N is offered")

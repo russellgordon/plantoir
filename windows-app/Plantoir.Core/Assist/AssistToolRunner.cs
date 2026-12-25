@@ -227,15 +227,25 @@ public sealed class AssistToolRunner
     /// plan is shown, by the assistant window (E7 review, MEDIUM 1). The
     /// menu's dialog says it with Try Again (ruling 223.10); the model reads the class form.
     /// </summary>
-    internal static AssistToolAnswer? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
+    /// <param name="arguments">The call's own, which say how many classes were asked for.</param>
+    internal static AssistToolAnswer? AddClassWaits(string toolName, JsonObject arguments, string? workingFolder, string courseCode, ClassNoun noun)
     {
         if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
         if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
-        var change = new SaveThatStopped.Change.Added(1);
-        SaveThatStopped stopped = SaveThatStopped.SaidForAnotherChange(change, noun, courseCode, listIsBusy: false) with { IsBeforeTheCopy = true };
+        var change = new SaveThatStopped.Change.Added(HowManyClassesAreAskedFor(arguments));
+        SaveThatStopped stopped = SaveThatStopped.SaidForAnotherChange(change, noun, courseCode, listIsBusy: false);
         string forTheModel = SaveThatStopped.SaidForAnotherChange(change, ClassNoun.Class, courseCode, listIsBusy: false).AsSentences;
         return new AssistToolAnswer(stopped.AsSentences, forTheModel) { SaveStopped = stopped };
     }
+
+    /// <summary>
+    /// How many classes a call to add them asks for: its <c>days</c>, on the end
+    /// of a numbered unit, or the one next class (<see cref="AssistWorkspace.PlanAddNextClass"/>).
+    /// A number may arrive as text.
+    /// </summary>
+    private static int HowManyClassesAreAskedFor(JsonObject arguments) =>
+        int.TryParse(arguments["unit"]?.ToString(), out _) && int.TryParse(arguments["days"]?.ToString(), out int howMany) && howMany > 0
+            ? howMany : 1;
 
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
@@ -296,7 +306,7 @@ public sealed class AssistToolRunner
         // window of this copy, since the new page would keep the old word.
         // An outside assistant's server is held back by the rename's build
         // lease instead (OutsideChangeGate).
-        if (AddClassWaits(name, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+        if (AddClassWaits(name, arguments, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
             return (addClassWaits, true);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the

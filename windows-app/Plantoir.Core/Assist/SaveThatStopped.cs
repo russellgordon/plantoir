@@ -80,7 +80,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
             MadeReady(var shownCourse, var section) => RefusedForAnotherChange.GetReadyForTheStartOfTheYear(section, shownCourse, listIsBusy),
             MadeRoom(var section) => RefusedForAnotherChange.MakeRoomForClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
             ReDated(var section) => RefusedForAnotherChange.RedateClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
-            Added => RefusedForAnotherChange.AddClass(noun, course, listIsBusy),
+            Added(var count) => RefusedForAnotherChange.AddClass(noun, count, course, listIsBusy),
             _ => throw new UnreachableException(),
         };
     }
@@ -137,14 +137,6 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// whole of it, and "Nothing was changed." is not said.
     /// </summary>
     public bool IsForAnotherChange { get; init; }
-
-    /// <summary>
-    /// Stopped before a copy of the course was saved (ruling 223.10: Add Class
-    /// while the Unit word is renamed), so Try Again saves one afresh and never
-    /// counts an earlier change's. The window's own runner alone says so, so it
-    /// does not travel in <c>_meta</c>.
-    /// </summary>
-    public bool IsBeforeTheCopy { get; init; }
 
     // ---- Computed properties ---------------------------------------------------------
 

@@ -380,7 +380,7 @@ final class SaveThatStoppedTests: XCTestCase {
     func testAnotherChangeStillBeingMadeSaysItsOwnSentence() throws {
         let rule: [String: Any] = try XCTUnwrap(rules()["anotherChange"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 21)
+        XCTAssertGreaterThanOrEqual(cases.count, 24)
         for each in cases {
             let expected: String = try XCTUnwrap(each["expect"] as? String)
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(

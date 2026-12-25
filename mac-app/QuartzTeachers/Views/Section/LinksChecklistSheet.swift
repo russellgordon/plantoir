@@ -391,6 +391,10 @@ final class LinksChecklistSheetModel: Identifiable {
         case .refused(let sentence):
             stage = .problem(sentence)
         case .saveStopped(let stopped):
+            if stopped.isForAnotherChange {
+                // It does not hold the other change, so Try Again saves a new one.
+                copyOfTheStoppedPress = nil
+            }
             stage = .saveStopped(stopped)
             stoppedChange = StoppedChange(stopped)
         case .backupStopped(let stopped):

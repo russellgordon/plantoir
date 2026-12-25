@@ -201,7 +201,7 @@ public sealed class SaveThatStoppedTests : IDisposable
     public void AnotherChangeStillBeingMadeSaysItsOwnSentence()
     {
         JsonArray cases = Rule["anotherChange"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 21, "the contract's cases are missing");
+        Assert.True(cases.Count >= 24, "the contract's cases are missing");
         foreach (JsonNode? each in cases)
         {
             var asked = new SaveThatStopped.WhatWasAsked(each!["what"]?.ToString() ?? "", each["several"]?.GetValue<bool>() ?? false);
@@ -304,9 +304,9 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     /// <summary>
-    /// The menu's dialog on a stopped plan and on a stop that saved no copy of
-    /// the course: the plan made again and shown unless it was read, and a copy
-    /// saved afresh. Read from source: the app cannot be loaded here.
+    /// The menu's dialog on a stopped plan and on a stop for another change:
+    /// the plan made again and shown unless it was read, and a copy saved
+    /// afresh. Read from source: the app cannot be loaded here.
     /// </summary>
     [Fact]
     public void AStopAtThePlanHasTryAgainToo()
@@ -314,8 +314,8 @@ public sealed class SaveThatStoppedTests : IDisposable
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionVerbDialog.cs"));
         Assert.Contains("ShowThatTheSaveStopped(save, change: null);", dialog, StringComparison.Ordinal);
         Assert.Contains("_planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);", dialog, StringComparison.Ordinal);
-        Assert.Contains("_isTryingAgain = !_stoppedBeforeTheCopy;", dialog, StringComparison.Ordinal);
-        Assert.Contains("_stoppedBeforeTheCopy = stopped.IsBeforeTheCopy;", dialog, StringComparison.Ordinal);
+        Assert.Contains("_isTryingAgain = !_stoppedForAnotherChange;", dialog, StringComparison.Ordinal);
+        Assert.Contains("_stoppedForAnotherChange = stopped.IsForAnotherChange;", dialog, StringComparison.Ordinal);
     }
 
     // ---- Functions: a full disk (ruling 220.1) -------------------------------------------
@@ -439,6 +439,62 @@ public sealed class SaveThatStoppedTests : IDisposable
         workspace.IsTryingAgain = true;
         await Change(workspace, "publishTwo")();
         Assert.Single(Copies());
+    }
+
+    /// <summary>How many copies the contract expects after a change stopped by <paramref name="stoppedBy"/> is tried again.</summary>
+    internal static int CopiesExpected(string stoppedBy)
+    {
+        JsonArray cases = Rule["theCopyOfTheCourse"]!["cases"]!.AsArray();
+        Assert.Equal(2, cases.Count);
+        return cases.Single(each => each!["stoppedBy"]!.ToString() == stoppedBy)!["expectCopies"]!.GetValue<int>();
+    }
+
+    /// <summary>
+    /// Each menu change stopped because another change was still being made,
+    /// then tried again: the first copy does not hold the other change, so a new
+    /// one is saved. MUST FAIL with the first used again.
+    /// </summary>
+    [Theory]
+    [InlineData("publishTwo")]
+    [InlineData("hideTwo")]
+    [InlineData("wholeUnit")]
+    [InlineData("duplicate")]
+    [InlineData("addClass")]
+    [InlineData("reDate")]
+    [InlineData("makeRoom")]
+    public async Task TryAgainAfterAnotherChangeSavesACopyAfresh(string change)
+    {
+        if (change == "hideTwo") PublishEveryClass();
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, change));
+        Assert.Single(Copies());
+
+        workspace.IsTryingAgain = true;
+        await Change(workspace, change)();
+
+        Assert.Equal(CopiesExpected("anotherChange"), Copies().Count);
+        Assert.Equal(1, CopiesExpected("aPageInUse"));   // TryAgainFromTheMenuSavesNoSecondCopy
+    }
+
+    /// <summary>Several classes asked for at once are "The classes" (ruling 220.3). MUST FAIL with the count dropped.</summary>
+    [Fact]
+    public void SeveralClassesWaitingAreCalledClasses()
+    {
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, Patience = Brief, UndoList = list };
+        NewClassesPlan plan = workspace.PlanAddClasses(Code, 1, 1, 4, 2);
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        AssistRefusal refusal;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
+        Assert.Equal("The classes could not be added because another change is still being made.\n\nWait a moment for it to finish, then try again.",
+                     refusal.Message);
     }
 
     /// <summary>Try Again is told to the menu's server in the call, and the server forgets it after the call. Read from source.</summary>

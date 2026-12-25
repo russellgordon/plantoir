@@ -172,7 +172,7 @@ public static class StartOfYearDialog
             try
             {
                 bool? changed = false;
-                if (copyForTryAgain is not null || backupStopped is not null)
+                if (copyForTryAgain is not null || notSaved is not null || backupStopped is not null)
                     changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
                 changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below

@@ -1614,7 +1614,7 @@ public sealed class AssistAgent
         // being renamed, the plan to add a class is refused AT the plan, with
         // Round 21 number 4's sentence, before the server is called and with
         // no "Shall I go ahead?" under it.
-        if (AssistToolRunner.AddClassWaits(twinName, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+        if (AssistToolRunner.AddClassWaits(twinName, ArgumentsOf(call), WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
         {
             _messages.Add(new JsonObject
             {

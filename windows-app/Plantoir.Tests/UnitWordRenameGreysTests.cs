@@ -287,8 +287,8 @@ public sealed class UnitWordRenameGreysTests : IDisposable
 
         Assert.True(handed);
         Assert.Equal(Refused("class", Code), answer.Summary);
-        // With Try Again in the menu's dialog, and a copy of the course of its own (ruling 223.10).
-        Assert.True(answer.SaveStopped is { IsForAnotherChange: true, IsBeforeTheCopy: true });
+        // With Try Again in the menu's dialog, which then saves a copy of the course (ruling 223.10).
+        Assert.True(answer.SaveStopped is { IsForAnotherChange: true });
         Assert.Equal(answer.Summary, answer.SaveStopped!.AsSentences);
         Assert.Empty(tools.Calls);
     }
@@ -306,6 +306,20 @@ public sealed class UnitWordRenameGreysTests : IDisposable
 
         Assert.Equal(Refused("meeting", Code), answer.Summary);
         Assert.Equal(Refused("class", Code), answer.Detail);   // the model's
+    }
+
+    /// <summary>Several days on the end of a unit are "The classes" (ruling 220.3), however the number is written. MUST FAIL with the count written as 1.</summary>
+    [Theory]
+    [InlineData("add_next_class", "{\"unit\":\"1\",\"days\":\"3\"}")]
+    [InlineData("plan_add_next_class", "{\"unit\":1,\"days\":3}")]
+    public async Task SeveralClassesRefusedAreCalledClasses(string tool, string extra)
+    {
+        using IDisposable claim = CourseActivity.BeginUnitWordRename(Folder, Code);
+
+        var (answer, _) = await Runner(new CannedTools(), AssistSurface.LocalWindow, ClassNoun.Meeting).Run(Call(tool, extra), default);
+
+        Assert.Equal(Refused("meetings", Code), answer.Summary);
+        Assert.Equal(Refused("classes", Code), answer.Detail);   // the model's
     }
 
     /// <summary>Another course's rename refuses nothing here, and nothing is refused once the rename ends.</summary>

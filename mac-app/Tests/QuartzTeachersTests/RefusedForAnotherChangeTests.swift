@@ -116,7 +116,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             "addSection": RefusedForAnotherChange.addSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
             "unitWord": RefusedForAnotherChange.unitWord(course: "{CODE}", listIsBusy: false),
-            "addClass": RefusedForAnotherChange.addClass(noun: .class, course: "{CODE}", listIsBusy: false)
+            "addClass": RefusedForAnotherChange.addClass(noun: .class, count: 1, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "The class ", with: "The {noun} "),
             "restoreSection": RefusedForAnotherChange.restoreSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
@@ -698,7 +698,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
 
         XCTAssertEqual(
             outcome.summary,
-            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: true))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, count: 1, course: "ICS3U", listIsBusy: true))
         )
         XCTAssertEqual(outcome.saveStopped?.isForAnotherChange, true)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
@@ -800,15 +800,16 @@ final class RefusedForAnotherChangeTests: XCTestCase {
 
     // MARK: - Tests: ruling 223.10, Add Class, Re-date Classes and Make Room
 
-    /// Three hidden classes and days to spare, on a menu runner of its own.
-    private func aSectionToChange() throws -> AssistFixture.Made {
+    /// Three classes, hidden unless `publish` says so, and days to spare, on a
+    /// menu runner of its own.
+    private func aSectionToChange(publish: String = "false") throws -> AssistFixture.Made {
         let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
         try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
         // A day later than the section's, so a re-date has something to move.
         let days: [String] = ["2026-09-09", "2026-09-11", "2026-09-15"]
         for number in 1...3 {
             try AssistFixture.write(
-                page: "Unit 1, Day \(number)", publish: "false", date: days[number - 1], body: "Body \(number).", in: made.course
+                page: "Unit 1, Day \(number)", publish: publish, date: days[number - 1], body: "Body \(number).", in: made.course
             )
         }
         try DuplicateAsNextClassTests.rememberTimetable(
@@ -941,6 +942,182 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             XCTAssertNil(again.saveStopped, again.summary)
             XCTAssertEqual(copies, 2, "the class was added with no backup of its own")
             XCTAssertEqual(try contents(of: classes).count, before.count + 1, again.summary)
+        }
+    }
+
+    /// Several classes asked for at once, at the change and while the Unit
+    /// word is renamed (ruling 220.3). MUST FAIL with "The class could not be
+    /// added": the count dropped, or written as 1.
+    func testSeveralClassesWaitingAreCalledClasses() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", date: "2026-09-08", body: "Body.", in: made.course)
+        try DuplicateAsNextClassTests.rememberTimetable(
+            ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-16"], in: made.course
+        )
+        let asked: [String: Any] = ["unit": 1, "howMany": 3]
+        let descriptor: Int32 = try holdTheListsLock()
+        let busy: AssistToolOutcome = await AssistFixture.run("add_classes", with: asked, on: made.runner)
+        close(descriptor)
+        XCTAssertEqual(busy.summary, RefusedForAnotherChange.said(
+            "The classes could not be added because another change is still being made."
+        ))
+
+        let claim: CourseActivity.UnitWordRenameClaim = try XCTUnwrap(
+            CourseActivity.beginUnitWordRename(folderPath: made.course.workingFolderPath, courseCode: "ICS3U")
+        )
+        let planned: AssistToolOutcome = await AssistFixture.run("plan_add_classes", with: asked, on: made.runner)
+        let added: AssistToolOutcome = await AssistFixture.run("add_classes", with: asked, on: made.runner)
+        CourseActivity.endUnitWordRename(claim)
+        for refused in [planned, added] {
+            XCTAssertEqual(refused.summary, RefusedForAnotherChange.said(
+                "The classes could not be added because another change to ICS3U is still being made."
+            ))
+        }
+    }
+
+    // MARK: - Tests: which copy of the course Try Again uses
+
+    /// The contract's copies for a change stopped by `stoppedBy` and tried again.
+    private func copiesExpected(whenStoppedBy stoppedBy: String) throws -> Int {
+        let undo: [String: Any] = try XCTUnwrap(UndoContractReplay.contract("shared-rules.json")["undo"] as? [String: Any])
+        let saves: [String: Any] = try XCTUnwrap(undo["savesOfSeveralPages"] as? [String: Any])
+        let rule: [String: Any] = try XCTUnwrap(saves["theCopyOfTheCourse"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 2, "a case this test does not run")
+        for each in cases where each["stoppedBy"] as? String == stoppedBy {
+            return try XCTUnwrap(each["expectCopies"] as? Int)
+        }
+        throw CocoaError(.coderValueNotFound)
+    }
+
+    /// Makes `change` while something stops it, which has gone by the time
+    /// this returns.
+    private func whileStopped(by stoppedBy: String, _ change: @MainActor () async -> Void) async throws {
+        if stoppedBy == "aPageInUse" {
+            let brief: JournaledStep.Patience = JournaledStep.Patience(tryFor: .milliseconds(60), between: .milliseconds(10))
+            UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 0 }
+            defer { UndoKillPoints.fileInUseAtSwap = nil }
+            await JournaledStep.$patience.withValue(brief) {
+                await change()
+            }
+        } else {
+            let descriptor: Int32 = try holdTheListsLock()
+            defer { close(descriptor) }
+            await change()
+        }
+    }
+
+    /// The menus. MUST FAIL with the copy saved before the other change
+    /// finished used by Try Again: restoring it would take that change out.
+    func testTryAgainFromTheMenusSavesACopyAfreshAfterAnotherChange() async throws {
+        let pages: [String] = ["section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2"]
+        let publish: AssistToolCall = SectionVerbs.publishPages(course: "ICS3U", section: 1, names: pages, planning: false)
+        let hide: AssistToolCall = SectionVerbs.hidePages(course: "ICS3U", section: 1, names: pages, planning: false)
+        let everyCall: [AssistToolCall] = [
+            publish, hide,
+            SectionVerbs.duplicateAsNextClass(
+                course: "ICS3U", section: 1, sourcePath: "section1/All Classes/Unit 1, Day 1.md", planning: false
+            ),
+            SectionVerbs.addNextClass(course: "ICS3U", section: 1),
+            SectionVerbs.reDateClasses(course: "ICS3U", section: 1, planning: false),
+            SectionVerbs.makeRoom(course: "ICS3U", section: 1, unit: 1, atDay: 2, howMany: 1, planning: false),
+        ]
+        let runs: [(stoppedBy: String, calls: [AssistToolCall])] = [("aPageInUse", [publish]), ("anotherChange", everyCall)]
+        for run in runs {
+            for (index, call) in run.calls.enumerated() {
+                let place: String = "\(run.stoppedBy), call \(index)"
+                let made: AssistFixture.Made = try aSectionToChange(publish: run.stoppedBy == "anotherChange" && index == 1 ? "true" : "false")
+                let verbs: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: StubSiteWork())
+                var copies: Int = 0
+                verbs.toolRunner.backUpACourse = { (_: Course, folder: URL, _: BackupOccasion) in
+                    copies += 1
+                    let copy: URL = folder.appendingPathComponent("copy \(copies).zip")
+                    try Data("a copy".utf8).write(to: copy)
+                    return copy
+                }
+                try await whileStopped(by: run.stoppedBy) {
+                    let stopped: AssistToolOutcome = await verbs.perform(
+                        call, item: .publishPages, courseCode: "ICS3U", sectionNumber: 1
+                    )
+                    XCTAssertNotNil(stopped.saveStopped, "\(place): \(stopped.summary)")
+                }
+                XCTAssertEqual(copies, 1, place)
+                let again: AssistToolOutcome = await verbs.perform(
+                    call, item: .publishPages, courseCode: "ICS3U", sectionNumber: 1, isTryingAgain: true
+                )
+                XCTAssertNil(again.saveStopped, "\(place): \(again.summary)")
+                XCTAssertEqual(copies, try copiesExpected(whenStoppedBy: run.stoppedBy), place)
+            }
+        }
+    }
+
+    /// The links checklist. MUST FAIL with the stopped press's copy used again.
+    func testTryAgainFromTheLinksChecklistSavesACopyAfreshAfterAnotherChange() async throws {
+        let copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = LinksChecklistPublisher.copyMaker
+        defer { LinksChecklistPublisher.copyMaker = copyMaker }
+        for stoppedBy in ["aPageInUse", "anotherChange"] {
+            let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
+            let made: AssistFixture.Made = try AssistFixture.makeRunner()
+            _ = try LinksChecklistTests.layOut(testCase, made: made)
+            var copies: Int = 0
+            LinksChecklistPublisher.copyMaker = { (_: Course, folder: URL, _: BackupOccasion) in
+                copies += 1
+                let copy: URL = folder.appendingPathComponent("copy \(copies).zip")
+                try Data("a copy".utf8).write(to: copy)
+                return copy
+            }
+            let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+                course: made.course, sectionNumber: 1, workspaceURL: made.root,
+                offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
+                answered: nil, occasion: .fromTheBand
+            )
+            model.ticked = ["Concepts/Glossary"]
+            try await whileStopped(by: stoppedBy) {
+                await model.publish()
+            }
+            guard case .saveStopped = model.stage else {
+                return XCTFail("\(stoppedBy): not stopped: \(model.stage)")
+            }
+            XCTAssertEqual(copies, 1, stoppedBy)
+            await model.publish()
+            guard case .done = model.stage else {
+                return XCTFail("\(stoppedBy): Try Again did not publish: \(model.stage)")
+            }
+            XCTAssertEqual(copies, try copiesExpected(whenStoppedBy: stoppedBy), stoppedBy)
+        }
+    }
+
+    /// Get Ready for the Start of the Year. MUST FAIL with the stopped Go's
+    /// copy used again.
+    func testTryAgainFromGetReadySavesACopyAfreshAfterAnotherChange() async throws {
+        for stoppedBy in ["aPageInUse", "anotherChange"] {
+            let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+            let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+            _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+            var copies: Int = 0
+            let model: StartOfYearSheetModel = StartOfYearSheetModel(
+                course: made.course, sectionNumber: 1, workspaceURL: made.root,
+                backUp: { (_: Course, folder: URL, _: BackupOccasion) in
+                    copies += 1
+                    let copy: URL = folder.appendingPathComponent("copy \(copies).zip")
+                    try Data("a copy".utf8).write(to: copy)
+                    return copy
+                }
+            )
+            model.load()
+            try await whileStopped(by: stoppedBy) {
+                await model.goAhead()
+            }
+            guard case .saveStopped = model.stage else {
+                return XCTFail("\(stoppedBy): not stopped: \(model.stage)")
+            }
+            XCTAssertEqual(copies, 1, stoppedBy)
+            await model.tryAgain()
+            guard case .done = model.stage else {
+                return XCTFail("\(stoppedBy): Try Again did not make it ready: \(model.stage)")
+            }
+            XCTAssertEqual(copies, try copiesExpected(whenStoppedBy: stoppedBy), stoppedBy)
         }
     }
 

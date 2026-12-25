@@ -140,8 +140,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return RefusedForAnotherChange.redateClasses(
                     section: section, course: course, noun: noun, listIsBusy: listIsBusy
                 )
-            case .added:
-                return RefusedForAnotherChange.addClass(noun: noun, course: course, listIsBusy: listIsBusy)
+            case .added(let count):
+                return RefusedForAnotherChange.addClass(noun: noun, count: count, course: course, listIsBusy: listIsBusy)
             }
         }
     }

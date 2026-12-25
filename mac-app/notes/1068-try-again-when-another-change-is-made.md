@@ -2,7 +2,7 @@
 
 **A message that says "try again" because another change is still being made has a Try Again that keeps what was filled in.**
 
-"The class could not be added because another change to ICS3U is still being made." "Wait a moment for it to finish, then try again." Re-date Classes and Make Room have their own first sentence. No word is new. Mac: Cancel, Try Again. Windows: Try Again, Cancel. Contract: `shared-rules.json` → `undo.savesOfSeveralPages.anotherChange`, 21 cases.
+"The class could not be added because another change to ICS3U is still being made." "Wait a moment for it to finish, then try again." Re-date Classes and Make Room have their own first sentence. Several classes are “The classes” (rulings 220.2 and 220.3). Mac: Cancel, Try Again. Windows: Try Again, Cancel. Contract: `shared-rules.json` → `undo.savesOfSeveralPages.anotherChange`, 24 cases.
 
 ## Premise check (tree b024d5292)
 
@@ -13,7 +13,8 @@ The packet holds. The Mac's four refusals had moved to `AssistToolRunner` 5347, 
 - `SaveThatStopped.Change` answers the sentence for `madeRoom`, `reDated` and `added` on both platforms, and the callers hand over the stopped change. Roll Over keeps its words.
 - The title and "Nothing was changed." are not said here.
 - The teacher reads the course's own word, the model "class".
-- Add Class while the Unit word is renamed is refused before a plan or a backup. It has the same message, for a copy of a class too. No backup was saved, so its Try Again makes one: the Mac lets go of the last change's (`copyOfTheLastMenuChange`), and Windows says `IsBeforeTheCopy`.
+- Add Class while the Unit word is renamed is refused before a plan or a backup. It has the same message, for a copy of a class too. It says how many were asked for, from the call's `days`.
+- Try Again after another change always saves a backup afresh, for the menus' changes, the links checklist and Get Ready alike. The stopped attempt's was saved before the other change finished, so restoring it would take that change out. Contract: `theCopyOfTheCourse`, 2 cases. Mac: `refusedWhenTheSaveStopped` and `addClassWaitsForARename` let go of `copyOfTheLastMenuChange`; `LinksChecklistSheet` and `StartOfYearSheet` let go of theirs. Windows: `RefusalForASaveThatStopped`, `PrepareForStartOfYear`, and `SectionVerbDialog` for the refusal its own runner makes.
 - Try Again plans again. A plan that differs from the one read, or was never read, is shown first. Nothing waits or tries by itself.
 - On Windows the message is inside the dialog already open, so it needs no turn.
 
@@ -26,24 +27,19 @@ The packet holds. The Mac's four refusals had moved to `AssistToolRunner` 5347, 
 
 ## Must-fail rows
 
-Mac, `guest/223-h-mustfail.json` (not run: the Mac half is written, but it has not been built, and its tests have been seen neither red nor green):
+Mac, `guest/223-h-mustfail.json`:
 
 1 to 3. Done alone, for Add Class, Re-date Classes and Make Room.
 4. "Nothing was changed." beside the sentence.
 5. The title beside the sentence.
 6. The sheet emptied behind the message.
-7. Try Again counting an earlier change's backup.
+7. Try Again counting an earlier change's backup, after a Unit word rename.
 8. Done alone during a Unit word rename.
 9. A club reading "classes".
+10. Several classes said as one.
+11. The count written as 1 during a Unit word rename.
+12 to 14. The stopped attempt's backup used again: the menus, the links checklist, Get Ready.
 
-Windows, `guest/223-h-win-mustfail.json`, with `guest/223-h-win-proof.json`: written, not built, not run. 1 to 3 as above; 4 the title beside the sentence; 5 a copy refused at its plan with Done alone; 6 and 7 an earlier change's backup counted; 8 the model reading "meeting".
+Windows, `guest/223-h-win-mustfail.json`, with `guest/223-h-win-proof.json`: written, not built, not run.
 
 Rows 7 and 17 of `220-c-mustfail.json` and 16 and 22 of `1068-b2b-mustfail.json` name code this change removed. They were proved already.
-
-## For the owner
-
-- Several classes asked for at once by an assistant still read "The class could not be added": no words for several are ruled.
-
-## Set aside
-
-- A change stopped after its backup was saved uses that backup again at Try Again (the contract's one-copy rule), so the backup is from before the other change finished. Publish Pages is the same today.

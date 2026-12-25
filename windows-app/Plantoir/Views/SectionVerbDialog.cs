@@ -61,8 +61,8 @@ internal sealed class SectionVerbDialog
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
 
-    /// <summary>The change stopped before a copy of the course was saved, so its Try Again saves one (ruling 223.10).</summary>
-    private bool _stoppedBeforeTheCopy;
+    /// <summary>Another change was still being made: a copy saved before it finished does not hold it, so Try Again saves a new one (ruling 223.10).</summary>
+    private bool _stoppedForAnotherChange;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1635,7 +1635,7 @@ internal sealed class SectionVerbDialog
     {
         _stage = Stage.Stopped;
         _changeThatStopped = change;
-        _stoppedBeforeTheCopy = stopped.IsBeforeTheCopy;
+        _stoppedForAnotherChange = stopped.IsForAnotherChange;
         var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
@@ -1753,12 +1753,12 @@ internal sealed class SectionVerbDialog
     /// planned again, and the plan the teacher read is carried out; another is
     /// shown first. A new class has no plan, so the change itself is made again.
     /// </summary>
-    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another plan is shown first.</remarks>
+    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another change stopped it or another plan is shown first.</remarks>
     private async Task TryTheChangeAgain(JsonObject change)
     {
         _changeThatStopped = null;
-        _isTryingAgain = !_stoppedBeforeTheCopy;
-        _stoppedBeforeTheCopy = false;
+        _isTryingAgain = !_stoppedForAnotherChange;
+        _stoppedForAnotherChange = false;
         // Roll Over's answers may be about a website or a domain changed meanwhile: its own Try Again asks (#958).
         if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);
         else if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);

@@ -4476,7 +4476,9 @@ public sealed partial class AssistWorkspace
     /// <remarks>
     /// Try Again after a change that was put back (<see cref="IsTryingAgain"/>,
     /// #1068) uses the copy that attempt saved: it still holds the course as it
-    /// is, so none is added. A copy that has gone is saved again.
+    /// is, so none is added. A copy that has gone is saved again, and one stopped
+    /// by another change was let go (<see cref="RefusalForAChangeThatStopped"/>),
+    /// since it does not hold that change.
     /// </remarks>
     private string MenuCopy(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
     {
