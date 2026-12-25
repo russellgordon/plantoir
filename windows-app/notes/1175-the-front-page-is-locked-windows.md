@@ -25,7 +25,7 @@ Already there and used, not rebuilt: the standard dialog with its label row, the
 - `AssistWorkspace.FrontPage.cs`: how the page followed, tried once more after the step for its cause; Try Again; and the front pages this conversation was refused, each with the class it still showed. Only those are tried when asked again. A front page nobody was refused is left alone, whatever class it shows (the review's H1).
 - An assistant: its own answer, a blank line, then the front page, told alike to the model and the teacher.
 - The Section menu's dialog: the message comes over the change's own answer, in the dialog already open. Done and Escape go on to that answer.
-- At Deploy (the review's M1): said once over the window when the deploy has ended however it ended, or when the question has gone with nothing deployed. The deploy does not wait. `SectionDeployRun` keeps it, since the view goes when the teacher clicks another section.
+- At Deploy (the review's M1): said once when the deploy has ended however it ended, or when the question has gone with nothing deployed. The deploy does not wait. `SectionDeployRun` keeps it until a page of THAT section shows it (W1 below).
 - An outside assistant's own undo takes a late front page back with its pages.
 - "now shows" is said only when the page does.
 
@@ -49,13 +49,24 @@ Microsoft's guidance, read live on 2026-12-24 (learn.microsoft.com, Windows apps
 - Only the page's date is behind.
 - Published again from the menu after Done (above).
 - An older class chosen by hand: left alone, by H1.
-- Another program holds the front page so that it cannot even be read: which class it shows is unknown, so nothing is said.
-- After Try Again has worked from the menu, the same older class is put back by hand, then a class already published is asked for by its date: that window's server still remembers the refusal and offers the front page again.
-- The assistant's question at Deploy was answered but its deploy never reached a section window, or the window opened another working folder while it deployed: the message is dropped at that section's next question.
+- Another program holds the front page so that it cannot even be read (the review's W5): the contract's title names a class read from the page, and it has no words for a page with none, so nothing is said and nothing was changed.
+- The assistant's question at Deploy was answered but its deploy never reached a section window: the message waits for the end of that section's next deploy or question, and is said then if it is still so.
+- Two windows on one section: the message after a deploy asked for in one is put right from the other. The first window's server still remembers the refusal.
 - Re-date, Roll Over and Get Ready stay silent: ruling 223.4, its own piece.
+
+## After the review of fcb2a31ac
+
+| Finding | Now |
+|---|---|
+| W1, the message after a deploy could come up over another section, or be lost | The section's own page says it (`SayAFrontPageLeftBehindAsync`), as #728 and #870 do for what a deploy leaves: the page showing the section then, or the first to show it later. It is taken from the run only at its dialog's turn, and given back when the dialog was not shown |
+| The Mac review's new L1, a kept message no longer true | Looked at again just before it is shown (`FrontPageIsStillBehind`): dropped when the hide was undone or another class was put there. **The Mac does not do this yet** (`showAVerbResultIfWaiting`) |
+| W2, the menu's server remembered a refusal after Try Again had worked | The window tells it in the next call's `_meta` (`FrontPagesPutRightMetaKey`), as #1068's changes left part way are told |
+| W3, no window test pressed the message's buttons | Two in `SectionVerbsUiTests`: Try Again, still read-only and then not; and Done |
+| W4, H1's test asked only for a publish | Also pages and a unit already hidden |
+| W5, a front page that cannot be read | Set aside, above |
 
 ## Proof
 
-`vm-tools/guest/222-g-win-proof.json`, with 16 rows in `222-g-win-mustfail.json`. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
+`vm-tools/guest/222-g-win-proof.json`, with 24 rows in `222-g-win-mustfail.json`; rows 23 and 24 are window rows, for a VM. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
 
 Joined beside a branch that adds a reported problem: `QuestionDialogScanTests` counts `reportsAProblem: true`, 10 here.

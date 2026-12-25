@@ -131,24 +131,16 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The classes unticked at Deploy were hidden and the section's front page
-    /// could not follow (#1175): said once, over the window, when that deploy
-    /// has ended, in the words Hide Pages… has. Try Again changes the front page
-    /// alone, and the message comes back only for that press.
+    /// Try Again on the front page that could not follow the classes unticked
+    /// at Deploy (#1175), which the section's page says once that deploy has
+    /// ended: the front page alone is changed. What is still so, null once it
+    /// is right.
     /// </summary>
-    internal async Task SayTheFrontPageIsBehindAfterADeploy(string folder, FrontPageStillShows behind)
+    internal async Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind)
     {
         // Another working folder may have a course of the same code.
-        if (!WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
-        string item = SectionVerbDialog.MenuPath(Item.HidePages, Workspace.ClassNounOf(behind.CourseCode));
-        FrontPageStillShows? still = behind;
-        while (still is { } now)
-        {
-            var pressed = await DialogGate.ShowInTurnAsync(() => FrontPageStillShowsDialog.Make(now),
-                                                           () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
-            if (pressed != ContentDialogResult.Primary) return;
-            still = await verbs.TryTheFrontPageAgain(now, item);
-        }
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
+        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(Item.HidePages, Workspace.ClassNounOf(behind.CourseCode)));
     }
 
     /// <summary>

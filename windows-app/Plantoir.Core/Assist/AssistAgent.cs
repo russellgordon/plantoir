@@ -80,6 +80,9 @@ public interface IHearsTheMenu
 
     /// <summary>Whether the next calls are a Try Again of the change just put back (#1068), which uses that attempt's copy of the course.</summary>
     bool TheNextCallsTryAgain { get; set; }
+
+    /// <summary>The window has put this section's front page right itself (#1175): said with the next call, once, so the server forgets that it was refused.</summary>
+    void TheFrontPageWasPutRight(string courseCode, int section);
 }
 
 public interface IToolServer

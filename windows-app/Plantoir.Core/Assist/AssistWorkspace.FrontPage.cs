@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 
@@ -34,12 +35,32 @@ public sealed partial class AssistWorkspace
     {
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
-        return _refusedFrontPages.TryGetValue(FrontPageKey(course, section), out string? left)
+        return _refusedFrontPages.TryGetValue(FrontPageKey(course.Code, section), out string? left)
                && ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
                && string.Equals(shown, left, StringComparison.OrdinalIgnoreCase) ? shown : null;
     }
 
-    private static string FrontPageKey(Course course, int section) => $"{course.Code} Section {section}";
+    private static string FrontPageKey(string courseCode, int section) => $"{courseCode} Section {section}";
+
+    /// <summary>
+    /// Whether what <paramref name="behind"/> says is still so: the front page
+    /// shows that class, and not the one it should. Asked before a message kept
+    /// since a deploy is shown, for the hide may have been undone since. Reads
+    /// only, and never throws for a file.
+    /// </summary>
+    public bool FrontPageIsStillBehind(FrontPageStillShows behind)
+    {
+        try
+        {
+            var course = Course(behind.CourseCode);
+            return ClassShownInstead(IndexChangeFor(course, Section(course, behind.Section), [], [])) is { } shown
+                   && string.Equals(shown, behind.StillShows, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     private static string? ClassShownInstead(IndexChange? index) =>
         index is { FromClass: { } shown } && !string.Equals(shown, index.ToClass, StringComparison.OrdinalIgnoreCase) ? shown : null;
@@ -77,8 +98,32 @@ public sealed partial class AssistWorkspace
 
     private void Remember(FrontPageStillShows? behind, Course course, int section)
     {
-        if (behind is null) _refusedFrontPages.TryRemove(FrontPageKey(course, section), out _);
-        else _refusedFrontPages[FrontPageKey(course, section)] = behind.StillShows;
+        if (behind is null) _refusedFrontPages.TryRemove(FrontPageKey(course.Code, section), out _);
+        else _refusedFrontPages[FrontPageKey(course.Code, section)] = behind.StillShows;
+    }
+
+    // ---- Functions: put right by the window --------------------------------------------
+
+    /// <summary>
+    /// The key in a tools/call request's <c>_meta</c> that names the front
+    /// pages the window has put right itself: Try Again writes from the app, so
+    /// the menu's server would go on remembering the refusal.
+    /// </summary>
+    public const string FrontPagesPutRightMetaKey = "plantoirFrontPagesPutRight";
+
+    /// <summary>One front page, as <see cref="FrontPagesPutRightMetaKey"/> lists it.</summary>
+    public static JsonNode FrontPagePutRight(string courseCode, int section) => new JsonObject { ["course"] = courseCode, ["section"] = section };
+
+    /// <summary>In the menu's server: forgets the refusal of each front page listed. Anything not this shape is passed over.</summary>
+    public void HearOfFrontPagesPutRight(JsonNode? listed)
+    {
+        if (listed is not JsonArray pages) return;
+        foreach (JsonNode? page in pages)
+        {
+            if (page is JsonObject one && one["course"] is JsonValue course && course.TryGetValue(out string? code)
+                && one["section"] is JsonValue number && number.TryGetValue(out int section))
+                _refusedFrontPages.TryRemove(FrontPageKey(code, section), out _);
+        }
     }
 
     private FrontPageFollowing FollowTheNewestClass(IndexChange index, Course course, int section) =>

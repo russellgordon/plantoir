@@ -175,6 +175,9 @@ builder.Services.AddMcpServer(options =>
         // #1068: the changes left part way that the window still shows. Only
         // from Plantoir's own windows: an outside assistant's is never heard.
         if (workspace.ServesTheLocalWindow) ChangesLeftPartWay.HearFrom(context.Params?.Meta?[ChangesLeftPartWay.MetaKey]);
+        // #1175: a front page the window put right with Try Again is no longer refused.
+        if (workspace.ServesTheLocalWindow)
+            workspace.HearOfFrontPagesPutRight(context.Params?.Meta?[AssistWorkspace.FrontPagesPutRightMetaKey]);
         // #957: what the Roll Over dialog chose for each custom domain, in an
         // argument no schema declares.
         workspace.MenuDomainsOfTheCall = AssistWorkspace.MenuDomainsIn(arguments);

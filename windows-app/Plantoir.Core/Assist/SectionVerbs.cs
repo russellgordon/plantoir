@@ -360,6 +360,7 @@ public sealed class SectionVerbs : IAsyncDisposable
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
             var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (stillBehind is null && _server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(behind.CourseCode, behind.Section);
             if (written) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
             NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
             return stillBehind;
@@ -372,6 +373,10 @@ public sealed class SectionVerbs : IAsyncDisposable
             Changed?.Invoke();
         }
     }
+
+    /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
+    public static Task<bool> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
+        Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
 
     /// <summary>Writing the front page runs no launcher.</summary>
     private sealed class NoLauncher : ILauncherRunner

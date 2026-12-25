@@ -81,19 +81,47 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
 
     /// <summary>
     /// The front page that could not follow the classes hidden for this deploy
-    /// (#1175): said once, when the deploy has ended, however it ended. On the
-    /// run, not the view, which goes when the teacher clicks another section.
+    /// (#1175): said once, when the deploy has ended, however it ended, or its
+    /// question has gone with nothing deployed. It waits here, not in the view,
+    /// until a view of THIS section shows it, as a folder that could not be
+    /// opened does (<see cref="FolderNotOpenedToShow"/>).
     /// </summary>
-    public FrontPageStillShows? FrontPageLeftBehind { get; set; }
+    public FrontPageStillShows? FrontPageLeftBehind
+    {
+        get => _frontPageLeftBehind;
+        set { _frontPageLeftBehind = value; _theDeployIsOver = false; }
+    }
 
-    /// <summary>The front page to say now, handed over once; null while a deploy or its question is under way.</summary>
+    private FrontPageStillShows? _frontPageLeftBehind;
+
+    /// <summary>
+    /// False from the hide until its deploy is over: between the question's
+    /// answer and the deploy, a view appearing would otherwise say it too soon.
+    /// </summary>
+    private bool _theDeployIsOver;
+
+    /// <summary>The deploy, or its question with nothing deployed, is over: the views showing the section are told, if there is a front page to say.</summary>
+    public void NoteTheFrontPageMayBeSaid()
+    {
+        if (IsUnderWayHere || IsAsking) return;   // that deploy says so when it ends
+        _theDeployIsOver = true;
+        if (_frontPageLeftBehind is not null) Notify(nameof(FrontPageLeftBehind));
+    }
+
+    /// <summary>The front page to say now, left where it is; null while a deploy or its question is under way.</summary>
+    public FrontPageStillShows? FrontPageToShow() =>
+        IsUnderWayHere || IsAsking || !_theDeployIsOver ? null : _frontPageLeftBehind;
+
+    /// <summary>The same, handed to the one view that is putting its dialog up now.</summary>
     public FrontPageStillShows? TakeTheFrontPageLeftBehind()
     {
-        if (IsUnderWayHere || IsAsking) return null;
-        FrontPageStillShows? behind = FrontPageLeftBehind;
-        FrontPageLeftBehind = null;
+        FrontPageStillShows? behind = FrontPageToShow();
+        if (behind is not null) _frontPageLeftBehind = null;
         return behind;
     }
+
+    /// <summary>Taken, and its dialog was not shown, or the front page was refused again: it waits once more, unless a later deploy left its own.</summary>
+    public void KeepTheFrontPageLeftBehind(FrontPageStillShows behind) => _frontPageLeftBehind ??= behind;
 
     /// <summary>The working folder this deploy's work belongs to, noted once its preview stop is over; what Cancel aims at.</summary>
     public string? Folder { get; set; }
