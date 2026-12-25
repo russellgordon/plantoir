@@ -18,7 +18,11 @@ internal enum UndoRecoveryOutcome
 
 /// <summary>One step recovery settled: its number, the work it ended, the outcome, and the step itself (for re-deriving after the hold).</summary>
 internal sealed record UndoRecoveryResult(long Seq, UndoPhase Phase, UndoRecoveryOutcome Outcome, UndoStep Step, string Root,
-                                          int FilesPutBack = 0, int FilesInTheWay = 0);
+                                          int FilesPutBack = 0, int FilesInTheWay = 0)
+{
+    /// <summary>Each version another program wrote of a page, given its visible name as the step was closed (<see cref="UndoVersionsKept"/>, #1068).</summary>
+    internal IReadOnlyList<UndoKeptVersion> VersionsNamed { get; init; } = [];
+}
 
 /// <summary>What one run of recovery came to: the steps it settled, and whether a test (or the harness) stopped it at a kill point.</summary>
 /// <param name="Left">The steps it tried and left for later, each with why (a file in use, a page that cannot be read now):
@@ -1631,11 +1635,16 @@ internal static class UndoRecovery
                         // its line comes first, and the line below names only
                         // what is still hidden.
                         KeepPagesWhosePlaceIsTaken(step, root, trail);
+                        // The hidden name is recovery's own exception: a button
+                        // never leaves another program's version of a page under
+                        // one (whenPuttingBackFails.buttons.anotherProgramsVersion).
+                        List<UndoKeptVersion> namedByAButton = wish == UndoSettleWish.EverythingBack
+                            ? UndoVersionsKept.NameEach(step, inTheWay, root, journal, trail) : [];
                         List<string> keptLeft = KeptOriginalsLeft(step, root);
                         notes.RecoveryWroteItsLine = true;
                         trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotPutBack, course, section,
                                                         UndoTrail.CouldNotPutBackWords(phase, leftPartWay.Count, keptLeft), keptLeft));
-                        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, UndoRecoveryOutcome.Interrupted, step, root, 0, leftPartWay.Count), false, false);
+                        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, UndoRecoveryOutcome.Interrupted, step, root, 0, leftPartWay.Count) { VersionsNamed = namedByAButton }, false, false);
                     }
                 }
             }
@@ -1686,6 +1695,7 @@ internal static class UndoRecovery
             notes.RecoveryWroteItsLine = true;
             trail?.Invoke(line);
         }
+        List<UndoKeptVersion> versionsNamed = [];
         if (outcome is UndoRecoveryOutcome.Completed or UndoRecoveryOutcome.NothingTookEffect or UndoRecoveryOutcome.RolledBack)
         {
             // Settled: its kept originals are needed no more, except one whose
@@ -1698,6 +1708,8 @@ internal static class UndoRecovery
                                        unlessTheListHolds: ListHolds(step, root, journal), keepingCopiesHolding: keptNotTaken);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            // Another program's version of a page is never left hidden (#1068, ruling 223.9).
+            versionsNamed = UndoVersionsKept.NameEach(step, [], root, journal, trail, keptNotTaken);
             List<string> kept = KeptOriginalsLeft(step, root);
             if (kept.Count > 0)
             {
@@ -1706,7 +1718,14 @@ internal static class UndoRecovery
                                                 UndoTrail.KeptWhatAPageHeldWords(phase, kept, noLonger), kept, noLonger));
             }
         }
-        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, outcome, step, root, putBack, inTheWay.Count), false, false);
+        else
+        {
+            // Beside a page changed by hand first, under the rule for those;
+            // then beside every other page of the step (#1068, ruling 223.9).
+            KeepPagesWhosePlaceIsTaken(step, root, trail);
+            versionsNamed = UndoVersionsKept.NameEach(step, inTheWay, root, journal, trail, keptNotTaken);
+        }
+        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, outcome, step, root, putBack, inTheWay.Count) { VersionsNamed = versionsNamed }, false, false);
     }
 
     /// <summary>

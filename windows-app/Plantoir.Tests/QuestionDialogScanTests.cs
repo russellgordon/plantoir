@@ -280,6 +280,8 @@ public class QuestionDialogScanTests
         ["reportIsSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
         ["nothingToReportYet"] = ("MainWindow.xaml.cs", "private Task SayThereIsNothingToReport("),
         ["reportCouldNotBeSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["anotherChangeReachedAPage"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
+        ["anotherProgramsVersionWasKept"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
         ["keptPageIsGone"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
         ["backupsCloseToTheirLimit"] = ("Views/SidebarPane.xaml.cs", "internal async Task<bool> ShowTheBackupSpaceAlert("),
         ["closeObsidianAndRemoveCourse"] = ("Views/SidebarPane.xaml.cs", "private async Task Remove(Course course, int? sectionNumber)"),
@@ -507,6 +509,9 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);")]
+    [InlineData("Views/AnotherProgramChangedAPageDialog.cs", "internal static StackPanel Body(", "FactsQuestionDialog.Body(said.AsQuestion, identifier, reportsAProblem: true)")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "private static TextBlock ShowThatNothingWasRenamed(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
@@ -530,7 +535,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(8, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(9, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

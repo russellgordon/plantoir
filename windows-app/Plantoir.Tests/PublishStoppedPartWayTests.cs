@@ -58,8 +58,7 @@ public class PublishStoppedPartWayTests : IDisposable
     /// swapped in, cannot be put back, not then and not by Plantoir's own
     /// tries (#1068: another program holds it open). A whole unit and
     /// the pages named each have words of their own
-    /// (<c>whenPuttingBackFails</c>), which name no hidden file; one page by
-    /// itself keeps the sentence (the test after this).
+    /// (<c>whenPuttingBackFails</c>), which name no hidden file.
     /// A refusal that put everything back says "Nothing was changed" (the
     /// next test).
     /// </remarks>
@@ -107,13 +106,13 @@ public class PublishStoppedPartWayTests : IDisposable
 
     /// <summary>
     /// One page asked for by itself, with a page it links to going out too,
-    /// has no title of its own (<c>saidForNote</c>), and keeps the contract's
-    /// sentence and its pointer.
+    /// is the pages named (ruling 224.G3): what the step changes decides, not
+    /// what was asked for.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task OnePageByItselfKeepsItsSentence(bool inTheWindow)
+    public async Task OnePageWithAPageItBringsIsThePagesNamed(bool inTheWindow)
     {
         string linked = Path.Combine(_folder, "courses", "ICS3U", "section1", "Concepts", "Variables.md");
         Directory.CreateDirectory(Path.GetDirectoryName(linked)!);
@@ -137,14 +136,12 @@ public class PublishStoppedPartWayTests : IDisposable
                                                                           new[] { "Unit 1, Day 1" }, preview: false)).Summary();
             Assert.Contains("publish: true", File.ReadAllText(first));
             Assert.Contains("publish: false", File.ReadAllText(second));
-            Assert.StartsWith(AssistWording.PublishStoppedPartWay("the pages you named", ""), said);
+            Assert.StartsWith(ChangeLeftPartWay.OnlySomeNamedPublished + " ", said);
             // Plantoir's own tries removed the copy kept beside the page, which the list holds: never named once it is gone.
             Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(first)!, ".*.plantoir-undo-*-orig"));
             Assert.DoesNotContain(".plantoir-undo-", said);
-            if (inTheWindow)
-                Assert.EndsWith(AssistWording.RestoreSectionPutsItBack("1"), said);
-            else
-                Assert.DoesNotContain("Restore Section", said);
+            Assert.Equal(inTheWindow, said.Contains(ChangeLeftPartWay.CanPutBackOrFinish));
+            Assert.DoesNotContain("Restore Section", said);
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }
     }

@@ -2206,6 +2206,7 @@ public sealed partial class AssistWorkspace
         // made, all of it or none (undo.rule.stagedThenSwapped).
         var step = NewUndoStep(keepingTheClassByItsDate ? "publishClassForADate" : plan.Hiding ? "hidePages" : "publishPages",
                                course.Code, section);
+        step.SettlesARaceOnItsOnePage = true;
         try
         {
             PlanningThrough = step;
@@ -2276,11 +2277,14 @@ public sealed partial class AssistWorkspace
             // Every page put back: which pages, and the one in the way (#1068).
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
                 throw RefusalForASaveThatStopped(error, ThePagesOf(plan, course, section), "the pages you named", course, section);
-            // Only some of it made, and not put back: one page asked for by itself has no words of its own there (#1068).
+            // Only some of it made, and not put back (#1068).
             if (RefusalForAChangeLeftPartWay(error, ThePagesOf(plan, course, section), course.Configuration.ClassNoun) is { } leftPartWay) throw leftPartWay;
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
+
+        // One page alone that another program saved at that moment: made, and said (ruling 223.7).
+        AnotherProgramChangedAPage? raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishes: !plan.Hiding) : null;
 
         // Publishing AND hiding build a PREVIEW, and stop there (#479).
         //
@@ -2318,7 +2322,7 @@ public sealed partial class AssistWorkspace
         // leaves the one visible build to the app.
         if (!preview)
             return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
-                { NamedPagesChanged = namedPagesChanged };
+                { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
 
         // The entry is closed, so the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2333,7 +2337,7 @@ public sealed partial class AssistWorkspace
         if (claim is null)
             return new AssistResult(true,
                 Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined) + " " + note,
-                backup) { NamedPagesChanged = namedPagesChanged };
+                backup) { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         string declinedTail = declined.Count > 0 ? " " + SettingsCannotBeAddedTo(declined) : "";
@@ -2343,17 +2347,17 @@ public sealed partial class AssistWorkspace
         if (build.NeededAnAnswer)
             return new AssistResult(false,
                 $"{WhatSurvived(changed)}. {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}" +
-                declinedTail, backup);
+                declinedTail, backup) { AnotherProgramChangedAPage = raced };
         if (!build.Succeeded)
             return new AssistResult(false,
                 // One clean sentence, never the raw log, and no pointer at a
                 // window this caller does not have (#481); the reason when
                 // the output has one, the launcher's own line among them
                 // when the section is being deployed (#471).
-                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup);
+                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup) { AnotherProgramChangedAPage = raced };
 
         return new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
-            { NamedPagesChanged = namedPagesChanged };
+            { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
     }
 
     /// <summary>
@@ -2534,6 +2538,7 @@ public sealed partial class AssistWorkspace
         // (undo.rule.stagedThenSwapped). The front page is named once and
         // re-derived once after the step, never written per class.
         var step = NewUndoStep(publishing ? "publishPages" : "hidePages", course.Code, section);
+        step.SettlesARaceOnItsOnePage = true;
         try
         {
             PlanningThrough = step;
@@ -2600,7 +2605,7 @@ public sealed partial class AssistWorkspace
             string wholeUnit = $"{course.Configuration.UnitWord} {unit}";
             // A numbered course has no unit to name.
             var asked = course.Configuration.Naming.UnitName(unit) is { } named
-                ? new SaveThatStopped.WhatWasAsked(named, false) { IsAWholeUnit = true }
+                ? new SaveThatStopped.WhatWasAsked(named, false) { IsAWholeUnit = true, IsFromASheet = SpeaksFromTheMenu }
                 : new SaveThatStopped.WhatWasAsked(SpeaksFromTheMenu ? SaveThatStopped.PagesYouTicked : SaveThatStopped.PagesYouNamed, true);
             SaveThatStopped.Change askedFor = publishing ? new SaveThatStopped.Change.Published(asked) : new SaveThatStopped.Change.Hidden(asked);
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
@@ -2623,11 +2628,14 @@ public sealed partial class AssistWorkspace
             return new AssistResult(true, already, backup);
         }
 
+        // As in Apply: the rest of the unit was right already, and one page of it was saved by another program too (ruling 223.7).
+        AnotherProgramChangedAPage? raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
+
         string summary = $"{course.Configuration.UnitWord} {unit} was {verb}." +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
-            return new AssistResult(true, summary, backup);
+            return new AssistResult(true, summary, backup) { AnotherProgramChangedAPage = raced };
 
         // As in Apply: the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2636,16 +2644,16 @@ public sealed partial class AssistWorkspace
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
         using var claimHeld = claim;
         if (claim is null)
-            return new AssistResult(true, summary + " " + note, backup);
+            return new AssistResult(true, summary + " " + note, backup) { AnotherProgramChangedAPage = raced };
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
-        if (build.Succeeded) return new AssistResult(true, summary, backup);
+        if (build.Succeeded) return new AssistResult(true, summary, backup) { AnotherProgramChangedAPage = raced };
         // As in Apply: a question (#478), then one clean sentence (#481, #471).
         if (build.NeededAnAnswer)
             return new AssistResult(false,
                 $"{summary} {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}",
-                backup);
-        return new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup);
+                backup) { AnotherProgramChangedAPage = raced };
+        return new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup) { AnotherProgramChangedAPage = raced };
     }
 
     /// <summary>
@@ -6417,15 +6425,19 @@ public sealed partial class AssistWorkspace
             {
                 while (!File.Exists(file)) await Task.Delay(50);
                 letGo();
-            }));
+            }), anotherProgramSaves: file + AnotherProgramSavesSuffix);
         }
     }
+
+    /// <summary>Beside the file of <see cref="StopsPartWayForUiTestsUntil"/>: when it is there, another program saves its content into a change's first page as that goes in (#1068, ruling 223.7).</summary>
+    public const string AnotherProgramSavesSuffix = ".saves";
 
     /// <summary>What a Debug build's window tells its own server: the file of <see cref="StopsPartWayForUiTestsUntil"/>.</summary>
     public const string StopsPartWayVariable = "PLANTOIR_STOPS_PART_WAY_FOR_TESTS_UNTIL";
 
     /// <param name="whenToLetGo">Given what lets the held files go, once and for all.</param>
-    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo)
+    /// <param name="anotherProgramSaves">A file whose content is saved into the first page, in place, once; none when it is not there.</param>
+    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo, string? anotherProgramSaves = null)
     {
         var guard = new object();
         var holders = new List<FileStream>();
@@ -6448,6 +6460,13 @@ public sealed partial class AssistWorkspace
                     if (index == 0) first = fullPath;
                     if (index == 1 && holders.Count == 0) Hold(fullPath);
                 }
+            },
+            BetweenKeepingAndRenaming = (index, fullPath) =>
+            {
+                if (index != 0 || anotherProgramSaves is null || !File.Exists(anotherProgramSaves)) return;
+                using var page = new FileStream(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                page.Write(File.ReadAllBytes(anotherProgramSaves));
+                page.SetLength(page.Position);
             },
             PutBackFailsAt = index =>
             {
@@ -6650,6 +6669,9 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
     /// Publish Class for a Date counts in its answer (ruling 223.13).
     /// </summary>
     public int NamedPagesChanged { get; init; }
+
+    /// <summary>One page published or hidden while another program saved it (ruling 223.7); null otherwise. Its caller says it.</summary>
+    public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
 }
 
 /// <summary>

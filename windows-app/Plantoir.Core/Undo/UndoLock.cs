@@ -96,6 +96,7 @@ internal sealed class UndoProcessMemory
     private readonly HashSet<string> _tidied = new(StringComparer.Ordinal);
     private readonly HashSet<string> _abandoned = new(StringComparer.Ordinal);
     private readonly HashSet<string> _leftToTheTeacher = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlySet<string>> _plantoirsOwn = new(StringComparer.Ordinal);
 
     /// <summary>The first wait after a refused put-back (<c>rule.recovery</c>: "one minute after a refusal").</summary>
     internal static readonly TimeSpan FirstRetry = TimeSpan.FromMinutes(1);
@@ -180,6 +181,21 @@ internal sealed class UndoProcessMemory
     internal void ForgetLeftToTheTeacher(string key)
     {
         lock (_guard) _leftToTheTeacher.Remove(key);
+    }
+
+    /// <summary>
+    /// What Plantoir itself read or wrote at each page of a step left part way
+    /// (<see cref="UndoVersionsKept.OwnKey"/>), by the step: never taken for
+    /// another program's version, whatever closes it (#1068, ruling 223.9).
+    /// </summary>
+    internal void NoteWhatIsPlantoirsOwn(string key, IReadOnlyList<string> contents)
+    {
+        lock (_guard) _plantoirsOwn[key] = new HashSet<string>(contents, StringComparer.Ordinal);
+    }
+
+    internal IReadOnlySet<string>? WhatIsPlantoirsOwn(string key)
+    {
+        lock (_guard) return _plantoirsOwn.GetValueOrDefault(key);
     }
 }
 
