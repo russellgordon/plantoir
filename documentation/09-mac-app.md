@@ -22012,7 +22012,12 @@ rulings 93, 107 and 231)** is that change. `CurriculumConnectionPage` is the
 rewrite of one page, `in_a_box` and `in_full` of
 `scripts/test_folded_curriculum_connection.py` step for step, on UTF-16 lines:
 `"\r\n"` is one `Character` in Swift, and `String(data:encoding:)` drops a
-byte-order mark. `CurriculumConnectionChange.make` reads every page, then plans
+byte-order mark. Which words open a connection is the handout's own test
+(`CurriculumConnectionForm.namesAConnection`, ruling 234.4), and the teacher's
+words go from heading to box and back as typed. Words of theirs under a box
+stay outside it (ruling 234.3): listing in full writes `%%curriculum-end%%`
+between, and folding takes out that one only (`holdsTheMark`), never the
+assistant's, which closes a start marker. `CurriculumConnectionChange.make` reads every page, then plans
 the pages and the setting into one step. A class page is passed over before it
 is read; a page that is not UTF-8 is left; one that cannot be read stops the
 change, and so does a folder that cannot be opened (ruling 238), which a

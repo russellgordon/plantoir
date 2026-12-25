@@ -604,6 +604,8 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         XCTAssertEqual(buttons.chosen, .listed)
         XCTAssertNil(try setting(of: course))
         XCTAssertFalse(trailText().contains("Labs"), "the trail names a teacher's folder")
+        let id: String = try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: root))
+        XCTAssertEqual(OutsideUndoLists.lists(forWorkingFolderID: id).count, 0, "something is left on the list")
         // A folder's rename still passes over it.
         XCTAssertEqual(SpecialFolderRenamer.markdownPages(in: course.directoryURL).count, 1)
 
@@ -620,6 +622,53 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         expected["course_config.json"] = after["course_config.json"]
         XCTAssertEqual(after, expected)
         XCTAssertEqual(try setting(of: course), "folded")
+    }
+
+    /// The folder named is the one that could not be opened, or the one an
+    /// entry nothing can be told of is in; one that is gone stops nothing.
+    func testWhichFolderIsNamed() throws {
+        let course: Course = try aListedCourse()
+        let folder: URL = course.directoryURL.appendingPathComponent("Tasks", isDirectory: true)
+        let page: URL = folder.appendingPathComponent("Testing.md")
+        let refused: CocoaError = CocoaError(.fileReadNoPermission)
+        XCTAssertEqual(CurriculumConnectionChange.folderNotRead(at: folder, error: refused)?.path, folder.path)
+        XCTAssertEqual(CurriculumConnectionChange.folderNotRead(at: page, error: refused)?.path, folder.path)
+        for code in [CocoaError.Code.fileReadNoSuchFile, .fileNoSuchFile] {
+            XCTAssertNil(CurriculumConnectionChange.folderNotRead(at: folder, error: CocoaError(code)))
+        }
+    }
+
+    /// A folder that can be opened a moment later, or a page that can be read
+    /// then, once it has come down from another computer: the change is made,
+    /// and nothing is said.
+    func testAFolderOpenedInAMomentIsTriedAgainWithNothingSaid() async throws {
+        try await assertMadeWhenItOpens("Tasks", isAFolder: true)
+    }
+
+    func testAPageReadInAMomentIsTriedAgainWithNothingSaid() async throws {
+        try await assertMadeWhenItOpens("Tasks/Testing.md", isAFolder: false)
+    }
+
+    private func assertMadeWhenItOpens(_ place: String, isAFolder: Bool) async throws {
+        let course: Course = try aListedCourse()
+        let shutPlace: URL = course.directoryURL.appendingPathComponent(place, isDirectory: isAFolder)
+        if isAFolder {
+            try shut(shutPlace)
+        } else {
+            try stop(place, in: course, because: "cannotBeRead")
+        }
+        let permissions: Int = isAFolder ? 0o755 : 0o644
+        let opening: Task<Void, any Error> = Task {
+            // The moment itself, inside the few seconds the change tries for.
+            try await Task.sleep(for: .milliseconds(200))
+            try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: shutPlace.path)
+        }
+        let buttons: CurriculumConnectionChoice = choice(for: course)
+        try await buttons.choose(.folded)
+        try await opening.value
+        XCTAssertNil(buttons.stopped)
+        XCTAssertEqual(try setting(of: course), "folded")
+        XCTAssertEqual(try files(of: course)["Tasks/Testing.md"], Data(CurriculumConnectionChangeTests.foldedPage.utf8))
     }
 
     /// An earlier change a crash left part way, which cannot be put back

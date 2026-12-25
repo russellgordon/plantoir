@@ -171,15 +171,30 @@ enum CurriculumConnectionChange {
         var folderNotOpened: URL? = nil
         let pages: [URL] = SpecialFolderRenamer.markdownPages(
             in: courseDirectory,
-            whenAPlaceCannotBeOpened: { (place: URL, _: any Error) -> Bool in
-                folderNotOpened = place
-                return false
+            whenAPlaceCannotBeOpened: { (place: URL, error: any Error) -> Bool in
+                folderNotOpened = folderNotRead(at: place, error: error)
+                return folderNotOpened == nil
             }
         )
         if let folderNotOpened {
             throw CurriculumConnectionChangeProblem.folderCouldNotBeOpened(folderNotOpened)
         }
         return pages
+    }
+
+    /// The folder whose pages are not known when the walk could not read
+    /// `place`: that folder, or the one it is in when it is no folder or
+    /// cannot be told. Nil when it is gone, which stops nothing.
+    nonisolated static func folderNotRead(at place: URL, error: any Error) -> URL? {
+        let code: CocoaError.Code? = (error as? CocoaError)?.code
+        if code == .fileReadNoSuchFile || code == .fileNoSuchFile {
+            return nil
+        }
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: place.path, isDirectory: &isDirectory), isDirectory.boolValue {
+            return place
+        }
+        return place.deletingLastPathComponent()
     }
 
     /// Reads every page of the course, off the main actor, and plans each one

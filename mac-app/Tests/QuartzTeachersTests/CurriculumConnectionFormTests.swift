@@ -162,10 +162,32 @@ final class CurriculumConnectionFormTests: XCTestCase {
         assertSame(CurriculumConnectionForm.listed.rewriting(listed), listed, name + ", listed twice")
     }
 
+    /// Every heading of `printablePages.curriculumConnection.headings`, and
+    /// every title of a box in `callouts`: the handout's own test of the
+    /// words, asked of the app's.
+    func testTheWordsOfAHeadingAreJudgedAsTheHandoutJudgesThem() throws {
+        let printed: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["printablePages", "curriculumConnection"])
+        XCTAssertEqual(CurriculumConnectionForm.headingWords, printed["headingWords"] as? [String])
+        let cases: [[String: Any]] = try XCTUnwrap(printed["headings"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 8, "headings has shrunk")
+        for testCase in cases {
+            let heading: String = try XCTUnwrap(testCase["heading"] as? String)
+            XCTAssertEqual(
+                CurriculumConnectionForm.namesAConnection(heading), testCase["curriculum"] as? Bool, heading
+            )
+        }
+        let boxes: [[String: Any]] = try XCTUnwrap(printed["callouts"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(boxes.count, 5, "callouts has shrunk")
+        for testCase in boxes {
+            let title: String = try XCTUnwrap(testCase["title"] as? String)
+            XCTAssertEqual(CurriculumConnectionForm.namesAConnection(title), testCase["curriculum"] as? Bool, title)
+        }
+    }
+
     /// Every `rewrite.cases` row: a page of a teacher's own, in both forms.
     func testEveryRewriteCaseTurnsBothWaysToTheByte() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 28, "rewrite.cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 47, "rewrite.cases has shrunk")
         for testCase in cases {
             assertTurnsBothWays(
                 listed: try XCTUnwrap(testCase["listed"] as? String),
@@ -178,7 +200,7 @@ final class CurriculumConnectionFormTests: XCTestCase {
     /// Every `rewrite.oneWayCases` row, and the same again changes nothing.
     func testEveryOneWayRewriteCase() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["oneWayCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4, "rewrite.oneWayCases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 13, "rewrite.oneWayCases has shrunk")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let chosen: String = try XCTUnwrap(testCase["chosen"] as? String)
@@ -187,6 +209,37 @@ final class CurriculumConnectionFormTests: XCTestCase {
             assertSame(form.rewriting(try XCTUnwrap(testCase["text"] as? String)), after, name)
             assertSame(form.rewriting(after), after, name + ", twice")
         }
+    }
+
+    /// Where the end is marked and where it is not (`rewrite.theMark`), as
+    /// the rule written out in Python gives each: code is something the
+    /// website shows; words with no empty line above them are read as part of
+    /// the box; an end marker with nothing under it is the teacher's own; and
+    /// one that is there already ends the teacher's words too. Windows pins
+    /// the same four.
+    func testTheEndIsMarkedOnlyWhereTheRuleSays() {
+        let box: String = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"
+        let heading: String = "## Curriculum connection\n\n![[A1.1]]\n"
+        let end: String = "%%curriculum-end%%\n"
+        let code: String = "\n```\nprint(1)\n```\n"
+        let listed: CurriculumConnectionForm = .listed
+        let folded: CurriculumConnectionForm = .folded
+        assertTurnsBothWays(listed: heading + end + code, folded: box + code, "code under a box")
+        assertSame(listed.rewriting(box + "Words.\n"), heading + "Words.\n", "words straight under a box")
+        assertSame(folded.rewriting(heading + end), box + end, "an end marker with nothing under it")
+        assertSame(
+            listed.rewriting(box + "\nWords.\n" + end), heading + "\nWords.\n" + end, "words with an end marker under them"
+        )
+    }
+
+    /// The assistant's own end marker closes its start marker, so folding
+    /// leaves it, with the teacher's words under it or not.
+    func testTheAssistantsOwnEndMarkerStaysOnFolding() {
+        assertTurnsBothWays(
+            listed: "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n\nBring a sample.\n",
+            folded: "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n\nBring a sample.\n",
+            "words under the assistant's end marker"
+        )
     }
 
     /// `mapCases` are pages in both forms too, but for the one shown as code,
