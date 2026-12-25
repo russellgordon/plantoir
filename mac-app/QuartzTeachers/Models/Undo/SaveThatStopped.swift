@@ -119,9 +119,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         }
 
         /// What is said in place of the title when another change is still
-        /// being made (ruling 220.2); nil for the three whose callers say
-        /// their own sentence before they come here.
-        func refusedForAnotherChange(course: String, listIsBusy: Bool) -> String? {
+        /// being made (rulings 220.2 and 223.10), in the course's own word.
+        func refusedForAnotherChange(course: String, noun: ClassNoun, listIsBusy: Bool) -> String {
             switch self {
             case .published(let asked):
                 return RefusedForAnotherChange.publishPages(what: asked.what, course: course, listIsBusy: listIsBusy)
@@ -133,8 +132,16 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return RefusedForAnotherChange.getReadyForTheStartOfTheYear(
                     section: section, course: shownCourse, listIsBusy: listIsBusy
                 )
-            case .madeRoom, .reDated, .added:
-                return nil
+            case .madeRoom(let section):
+                return RefusedForAnotherChange.makeRoomForClasses(
+                    section: section, course: course, noun: noun, listIsBusy: listIsBusy
+                )
+            case .reDated(let section):
+                return RefusedForAnotherChange.redateClasses(
+                    section: section, course: course, noun: noun, listIsBusy: listIsBusy
+                )
+            case .added:
+                return RefusedForAnotherChange.addClass(noun: noun, course: course, listIsBusy: listIsBusy)
             }
         }
     }
@@ -271,10 +278,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         if error is NoRoomToRecordTheStep {
             return SaveThatStopped(title: change.title(noun: noun), row: nil, diskIsFull: true)
         }
-        if RefusedForAnotherChange.isAnotherChangeUnderWay(error), let sentence = change.refusedForAnotherChange(
-            course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
-        ) {
-            return SaveThatStopped(title: sentence, row: nil, isForAnotherChange: true)
+        if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+            return forAnotherChange(
+                change, noun: noun, course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+            )
         }
         guard let stepError = error as? JournaledStepError else {
             return nil
@@ -293,6 +300,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case .leftPartWay, .couldNotFinish, .notMade, .stoppedByATest, .aStepWithNoWorkingFolderNamesAPath:
             return nil
         }
+    }
+
+    /// `change` not begun or not made because another change is still being
+    /// made.
+    static func forAnotherChange(
+        _ change: Change, noun: ClassNoun = .class, course: String, listIsBusy: Bool
+    ) -> SaveThatStopped {
+        return SaveThatStopped(
+            title: change.refusedForAnotherChange(course: course, noun: noun, listIsBusy: listIsBusy),
+            row: nil, isForAnotherChange: true
+        )
     }
 
     /// The row for the page at `path`, a step's path. `program` is the one

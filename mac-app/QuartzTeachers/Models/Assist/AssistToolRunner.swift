@@ -4599,12 +4599,12 @@ final class AssistToolRunner {
     }
 
     private func planAddNextClass(_ arguments: [String: Any]) -> AssistToolOutcome {
+        if let waiting = addClassWaitsForARename(arguments) {
+            return waiting
+        }
         // The Section menu's own duplicate (#897), read on `.menu` only.
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return planMenuDuplicate(fromTheMenu, arguments)
-        }
-        if let waiting = addClassWaitsForARename(arguments) {
-            return waiting
         }
         // Duplicating renames pages the teacher's links point at, so it is
         // described rather than planned-then-described: one description, from
@@ -5344,9 +5344,19 @@ final class AssistToolRunner {
         }
         let course: Course = located.course
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
-            return AssistToolOutcome.refused(RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
-            )))
+            // This attempt saves no backup, so its Try Again makes one: an
+            // earlier change's does not hold the course as it is now.
+            copyOfTheLastMenuChange = nil
+            let change: SaveThatStopped.Change = .added(count: 1)
+            let stopped: SaveThatStopped = SaveThatStopped.forAnotherChange(
+                change, noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+            )
+            let forTheModel: SaveThatStopped = SaveThatStopped.forAnotherChange(
+                change, course: course.displayCode, listIsBusy: false
+            )
+            return AssistToolOutcome(
+                summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
+            )
         }
         let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
         if surface != .menu || !inANewUnit {
@@ -5908,23 +5918,6 @@ final class AssistToolRunner {
                     said, showingTheTeacher: dates.inTheCoursesWords(said, noun: asked.located.course.configuration.classNoun)
                 )
             } catch {
-                // An ordinary re-date refused because the list was held by
-                // another change (#899 u7-24, Round 27 number 2): its own
-                // sentence; the model reads the class form, the teacher the
-                // course's own word. A rollover keeps its words.
-                if !rolling && RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode,
-                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 if !rolling {
                     return refusedWhenTheSaveStopped(
                         error, change: .reDated(section: asked.located.sectionNumber), course: asked.located.course,
@@ -7036,21 +7029,6 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker("makeRoomForClasses")
                 )
             } catch {
-                // Refused because the list was held by another change
-                // (#899 u7-24, Round 27 number 2): its own sentence.
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
-                            section: asked.located.sectionNumber, course: course.displayCode,
-                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 return refusedWhenTheSaveStopped(
                     error, change: .madeRoom(section: asked.located.sectionNumber), course: asked.located.course,
                     what: .theClassesYouMadeRoomAmong, sectionNumber: asked.located.sectionNumber
@@ -7388,13 +7366,13 @@ final class AssistToolRunner {
     }
 
     private func addNextClass(_ arguments: [String: Any], actionKey: String = "addNextClass") async -> AssistToolOutcome {
+        if let waiting = addClassWaitsForARename(arguments) {
+            return waiting
+        }
         // The Section menu's own duplicate and new unit (#897), read on
         // `.menu` only: every other surface goes on exactly as before.
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return await duplicateAsTheNextClassFromTheMenu(arguments, asked: fromTheMenu)
-        }
-        if let waiting = addClassWaitsForARename(arguments) {
-            return waiting
         }
         if let duplicated = await duplicateClassRequested(arguments) {
             return duplicated
@@ -7444,21 +7422,6 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker(stepKey)
                 )
             } catch {
-                // Refused because the list was held by another change: Add
-                // Class's own ruled sentence, the model reading the class
-                // form, the teacher the course's own word.
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    let course: Course = asked.located.course
-                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                    return AssistToolOutcome.refused(
-                        RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                            noun: .class, course: course.displayCode, listIsBusy: listIsBusy
-                        )),
-                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                            noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: listIsBusy
-                        ))
-                    )
-                }
                 return refusedWhenTheSaveStopped(
                     error, change: .added(count: asked.plan.classes.count), course: asked.located.course,
                     nothing: "Nothing was created", what: .theClassesYouAskedFor, sectionNumber: asked.located.sectionNumber
