@@ -228,6 +228,13 @@ public sealed partial class MainWindow
         else await verbs.TheFrontPageWasRefused(behind);
     }
 
+    /// <summary>Get Ready was left with the front page refused, and the course remembers it (<see cref="SectionVerbs.TheFrontPageWasLeftAtDone"/>).</summary>
+    internal void TheFrontPageWasLeftAfterGetReady(string folder, FrontPageStillShows behind)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder)) return;
+        Verbs()?.TheFrontPageWasLeftAtDone(behind);
+    }
+
     private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item, bool previewFollows = true)
     {
         // Another working folder may have a course of the same code.

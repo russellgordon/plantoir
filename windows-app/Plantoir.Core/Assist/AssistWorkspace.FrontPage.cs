@@ -195,30 +195,33 @@ public sealed partial class AssistWorkspace
     /// Undo step of its own and nothing said; the trail alone tells of it.
     /// Only while it still shows the class it was refused with: another one is
     /// the teacher's own choice. Refused again, or not to be read now, it is
-    /// tried the time after. Never throws for a file: the preview or the deploy goes on.
+    /// tried the time after. Never throws: the preview or the deploy goes on,
+    /// whatever became of the front page.
     /// </summary>
-    public void ChangeTheFrontPageLeftBehind(string courseCode, int sectionNumber)
+    /// <returns>Whether the front page was written.</returns>
+    public bool ChangeTheFrontPageLeftBehind(string courseCode, int sectionNumber)
     {
         try
         {
             var course = Course(courseCode);
-            if (ReferenceCourse.IsKeptForReference(course)) return;   // never written
+            if (ReferenceCourse.IsKeptForReference(course)) return false;   // never written
             int section = Section(course, sectionNumber);
-            if (FrontPageLeftBehind.RefusedWith(course.DirectoryPath, section) is not { } refusedWith) return;
+            if (FrontPageLeftBehind.RefusedWith(course.DirectoryPath, section) is not { } refusedWith) return false;
             FrontPageAsRead page = LookAtTheFrontPage(course, section);
-            if (page.Text is not { } text || IndexChangeFor(course, section, [], [], text) is not { } index) return;
+            if (page.Text is not { } text || IndexChangeFor(course, section, [], [], text) is not { } index) return false;
             if (ClassShownInstead(index) is not { } shown || !string.Equals(shown, refusedWith, StringComparison.OrdinalIgnoreCase))
             {
                 Remember(null, course, section);   // right by now, or the teacher's own choice
-                return;
+                return false;
             }
-            if (FollowTheNewestClass(index, course, section) is not FrontPageFollowing.Changed written) return;
+            if (FollowTheNewestClass(index, course, section) is not FrontPageFollowing.Changed written) return false;
             _undo?.AddToTheNewestChange(written.Path, written.Before, written.After, FrontPageKey(course.Code, section));
             Remember(null, course, section);
             ActivityTrail.Note(ActivityTrail.Event.ChangedAFrontPageLeftBehind,
                                $"changed a front page left behind — {index.ToClass} in place of {shown}", course.Code, section);
+            return true;
         }
-        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException) { }
+        catch { return false; }   // nothing here may stop the preview or the deploy it comes before
     }
 
     /// <summary>
@@ -255,9 +258,10 @@ public sealed partial class AssistWorkspace
     /// <summary>One front page, as <see cref="FrontPagesPutRightMetaKey"/> lists it.</summary>
     public static JsonNode FrontPagePutRight(string courseCode, int section) => new JsonObject { ["course"] = courseCode, ["section"] = section };
 
-    /// <summary>One front page that was refused outside the menu's server, with the class it still shows.</summary>
-    public static JsonNode FrontPageRefused(string courseCode, int section, string stillShows) =>
-        new JsonObject { ["course"] = courseCode, ["section"] = section, ["stillShows"] = stillShows };
+    /// <summary>One front page that was refused, with the class it still shows: outside the menu's server, or left so at Done.</summary>
+    /// <param name="isWrittenDown">Done was pressed, so the course remembers it (<see cref="FrontPageLeftBehind"/>), and decides from then on whether it is still so.</param>
+    public static JsonNode FrontPageRefused(string courseCode, int section, string stillShows, bool isWrittenDown = false) =>
+        new JsonObject { ["course"] = courseCode, ["section"] = section, ["stillShows"] = stillShows, ["isWrittenDown"] = isWrittenDown };
 
     /// <summary>In the menu's server: forgets the refusal of each front page listed, or remembers it where a class is named. Anything not this shape is passed over.</summary>
     public void HearOfFrontPagesPutRight(JsonNode? listed)
@@ -268,7 +272,11 @@ public sealed partial class AssistWorkspace
             if (page is JsonObject one && one["course"] is JsonValue course && course.TryGetValue(out string? code)
                 && one["section"] is JsonValue number && number.TryGetValue(out int section))
             {
-                if (one["stillShows"] is JsonValue named && named.TryGetValue(out string? shown)) _refusedFrontPages[FrontPageKey(code, section)] = new RefusedFrontPage(shown, IsWrittenDown: false);
+                if (one["stillShows"] is JsonValue named && named.TryGetValue(out string? shown))
+                {
+                    bool isWrittenDown = one["isWrittenDown"] is JsonValue left && left.TryGetValue(out bool isLeft) && isLeft;
+                    _refusedFrontPages[FrontPageKey(code, section)] = new RefusedFrontPage(shown, isWrittenDown);
+                }
                 else _refusedFrontPages.TryRemove(FrontPageKey(code, section), out _);
             }
         }

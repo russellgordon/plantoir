@@ -91,8 +91,9 @@ public interface IHearsTheMenu
     /// <summary>The window has put this section's front page right itself (#1175): said with the next call, once, so the server forgets that it was refused.</summary>
     void TheFrontPageWasPutRight(string courseCode, int section);
 
-    /// <summary>Get Ready's sheet was refused this section's front page (#1175): said with the next call, once, so the server remembers it as one of its own.</summary>
-    void TheFrontPageWasRefused(string courseCode, int section, string stillShows);
+    /// <summary>Get Ready's sheet was refused this section's front page, or any sheet's Done left it so (#1175): said with the next call, once, so the server remembers it as one of its own.</summary>
+    /// <param name="isWrittenDown">Done was pressed: the course remembers it too, and once it is gone from there the server forgets it.</param>
+    void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown);
 }
 
 public interface IToolServer

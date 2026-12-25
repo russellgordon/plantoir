@@ -1250,7 +1250,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
         public bool TheNextCallsHideWhatWasUnticked { get; set; }
         public void TheFrontPageWasPutRight(string courseCode, int section) => _putRight.Add(AssistWorkspace.FrontPagePutRight(courseCode, section));
 
-        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) => _putRight.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown) => _putRight.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows, isWrittenDown));
 
         public Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
         {

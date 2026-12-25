@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -322,8 +323,9 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
                     hears.TheNextCallsHideWhatWasUnticked = untickedAtDeploy;
-                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown);
+                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown, isWrittenDown: false);
                     _refusedWithNoServer.Clear();
+                    while (_leftAtDone.TryDequeue(out FrontPageStillShows? left)) hears.TheFrontPageWasRefused(left.CourseCode, left.Section, left.StillShows, isWrittenDown: true);
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -416,11 +418,23 @@ public sealed class SectionVerbs : IAsyncDisposable
         await _oneAtATime.WaitAsync();
         try
         {
-            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows);
+            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows, isWrittenDown: false);
             else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
         }
         finally { _oneAtATime.Release(); }
     }
+
+    /// <summary>The front pages left refused at Done, which the server is told of with its next call. Written from any thread.</summary>
+    private readonly ConcurrentQueue<FrontPageStillShows> _leftAtDone = new();
+
+    /// <summary>
+    /// Done left the front page refused, and the course remembers it (#1175,
+    /// ruling 227.5): from here the course's record decides for this window's
+    /// commands too, so whatever puts the front page right later, a window, an
+    /// assistant or a deploy with no window, they forget it. Waits for nothing:
+    /// a command may be waiting for the preview that puts it right.
+    /// </summary>
+    public void TheFrontPageWasLeftAtDone(FrontPageStillShows behind) => _leftAtDone.Enqueue(behind);
 
     /// <summary>Get Ready itself put the front page right (#1175): an earlier refusal is forgotten, by this window and by its server.</summary>
     public async Task TheFrontPageWasPutRight(string courseCode, int section)
@@ -461,7 +475,7 @@ public sealed class SectionVerbs : IAsyncDisposable
     public static void ChangeTheFrontPageLeftBehind(string folder, string courseCode, int section)
     {
         try { TheMenusOwn(folder).ChangeTheFrontPageLeftBehind(courseCode, section); }
-        catch (Exception error) when (error is AssistRefusal or ArgumentException) { }   // no working folder: the run that follows says so
+        catch { }   // no working folder, or anything else: the run that follows goes on, and says what is so
     }
 
     private static AssistWorkspace TheMenusOwn(string folder) => new(folder, new NoLauncher()) { Surface = AssistSurface.Menu };

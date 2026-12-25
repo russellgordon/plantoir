@@ -33,17 +33,33 @@ public static class FrontPageLeftBehind
     /// <summary>Whether there is a record at all, for a caller that then goes on without waiting for anything.</summary>
     public static bool IsRemembered(string courseDirectory, int section) => File.Exists(PathFor(courseDirectory, section));
 
-    /// <summary>The class the front page was refused with; null when nothing is remembered, or it cannot be read.</summary>
+    /// <summary>
+    /// The class the front page was refused with; null when nothing is
+    /// remembered, or it cannot be read just now. A file that was read and is
+    /// no such record is removed: nothing else would ever take it away.
+    /// </summary>
     public static string? RefusedWith(string courseDirectory, int section)
     {
         try
         {
             string path = PathFor(courseDirectory, section);
             if (!File.Exists(path)) return null;
-            return JsonNode.Parse(File.ReadAllText(path)) is JsonObject record && record["refusedWith"] is JsonValue named
+            if (Named(File.ReadAllText(path)) is { } shown) return shown;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        Forget(courseDirectory, section);
+        return null;
+    }
+
+    private static string? Named(string text)
+    {
+        try
+        {
+            return JsonNode.Parse(text) is JsonObject record && record["refusedWith"] is JsonValue named
                    && named.TryGetValue(out string? shown) && shown.Length > 0 ? shown : null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        // An argument is what a key written twice is refused with.
+        catch (Exception error) when (error is JsonException or ArgumentException) { return null; }
     }
 
     /// <summary>

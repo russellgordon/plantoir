@@ -1874,7 +1874,7 @@ public sealed partial class SectionDetailView : UserControl
             _ = PresentTheRepairsRefusalAsync(nowInstead);
             return;
         }
-        _ = StartAutomatedPreview();
+        _ = StartAutomatedPreview(isAskedFor: true);   // Preview Again, pressed (#1175)
     }
 
     /// <summary>

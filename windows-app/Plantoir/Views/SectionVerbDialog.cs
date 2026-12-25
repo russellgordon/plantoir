@@ -1776,7 +1776,8 @@ internal sealed class SectionVerbDialog
     {
         if (_frontPage is not { } left) return;
         _frontPage = null;
-        FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows);
+        if (FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows))
+            _verbs.TheFrontPageWasLeftAtDone(left.Behind);
     }
 
     /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, or the class shown now where the front page was all there was to change (ruling 227.3), else the same message again.</summary>

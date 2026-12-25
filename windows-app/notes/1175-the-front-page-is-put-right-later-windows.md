@@ -20,8 +20,11 @@ Contract: `class-planning.json`, `whenItCannotFollow.afterDone` (nine cases); `f
 | Rebuild Preview, or an assistant asked for a preview | Before the start takes the section |
 | An assistant's own server | In `Deploy` and `RebuildPreview`, once the section is claimed |
 
-- **A preview Plantoir starts by itself** after a change, a repair or a save does not look. `RebuildPreviewAskedForInApp` and `ShowPreviewAskedForInApp` are the ways that do.
+- **Preview Again**, in Course Settings and in the folder problems dialog, is pressed by the teacher, so it looks too.
+- **A preview Plantoir starts by itself** after a change does not look, nor does Make the Map. `RebuildPreviewAskedForInApp` and `ShowPreviewAskedForInApp` are the ways that do.
 - **Undo:** Edit ▸ Undo of a step that moves the front page forgets the record. Cancel over a deploy does not: that hide had no Done, so what is remembered is an earlier change's. An outside assistant's "undo that" forgets it too, and re-derives a front page the window changed since.
+- **From Done on, the course's record decides for the window's own menu too** (`SectionVerbs.TheFrontPageWasLeftAtDone`, sent with the next call), so it forgets the refusal whoever puts the front page right. Nothing waits for a menu command: Rebuild Preview is one, and would wait for itself.
+- **Nothing here stops a preview or a deploy:** every error is caught. An assistant's rebuild that changed the front page leaves out "No content was changed."
 - **An assistant's own memory** of a refusal lasts only as long as the record, so a class the teacher chooses afterwards is left alone.
 
 ## Not changed

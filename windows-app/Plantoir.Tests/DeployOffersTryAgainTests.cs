@@ -1003,8 +1003,17 @@ public sealed class DeployOffersTryAgainTests : IDisposable
 
         // The in-app assistant's deploy waits for this answer and no other.
         Assert.Contains("return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);", AppSource("Views", "SectionDetailView.xaml.cs"));
-        // Nothing is said of the front page after the deploy.
-        Assert.DoesNotContain("FrontPageLeftBehind", AppSource("Views", "SectionDetailView.xaml.cs"));
+        // Nothing is said of the front page after the deploy: this page keeps nothing of it to say. One left
+        // refused earlier is changed before the build (#1175, piece F), and that says nothing either.
+        string page = AppSource("Views", "SectionDetailView.xaml.cs").Replace("\r\n", "\n");
+        int changesIt = page.IndexOf("private async Task<bool> AFrontPageLeftBehindIsChangedAsync(", StringComparison.Ordinal);
+        Assert.True(changesIt > 0);
+        string change = page[changesIt..page.IndexOf("\n    }\n", changesIt, StringComparison.Ordinal)];
+        Assert.DoesNotContain("Dialog", change);
+        Assert.DoesNotContain("_deployRun", change);
+        foreach (string itsOwn in new[] { "AFrontPageLeftBehindIsChangedAsync", "FrontPageLeftBehind.IsRemembered(", "SectionVerbs.ChangeTheFrontPageLeftBehind(" })
+            page = page.Replace(itsOwn, "", StringComparison.Ordinal);
+        Assert.DoesNotContain("FrontPageLeftBehind", page);
     }
 
     /// <summary>
@@ -1172,8 +1181,8 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         public bool TheNextCallsHideWhatWasUnticked { get; set; }
         public void TheFrontPageWasPutRight(string courseCode, int section) =>
             workspace.HearOfFrontPagesPutRight(new JsonArray(AssistWorkspace.FrontPagePutRight(courseCode, section)));
-        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
-            workspace.HearOfFrontPagesPutRight(new JsonArray(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows)));
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown) =>
+            workspace.HearOfFrontPagesPutRight(new JsonArray(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows, isWrittenDown)));
 
         public async Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
         {

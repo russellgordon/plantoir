@@ -2095,7 +2095,7 @@ public sealed partial class AssistWorkspace
 
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         using var claim = ClaimTheBuildOrDecline(course, section, "an assistant's rebuild");
-        ChangeTheFrontPageLeftBehind(course.Code, section);   // left refused earlier (#1175)
+        bool frontPageWasChanged = ChangeTheFrontPageLeftBehind(course.Code, section);   // left refused earlier (#1175)
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         if (build.NeededAnAnswer)
             return new AssistResult(false,
@@ -2108,13 +2108,13 @@ public sealed partial class AssistWorkspace
         return build.Succeeded
             ? new AssistResult(true,
                 AppendingFindings(course, section, build,
-                    $"Rebuilt the preview of {course.Code} Section {section}. No content was changed. " +
+                    $"Rebuilt the preview of {course.Code} Section {section}. {(frontPageWasChanged ? "" : "No content was changed. ")}" +
                     "Look it over in Plantoir, and deploy it there when you're happy."), null)
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
                     // A folder that could not be opened says exactly the ruled
                     // words (#870): nothing goes in front of its title.
-                    (build.FolderNotOpened is null ? "Nothing was changed. " : "")
+                    (build.FolderNotOpened is null && !frontPageWasChanged ? "Nothing was changed. " : "")
                     + PreviewDidNotBuildHere(course, section, build)), null);
     }
 

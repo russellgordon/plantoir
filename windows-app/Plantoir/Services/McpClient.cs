@@ -221,8 +221,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     public void TheFrontPageWasPutRight(string courseCode, int section) =>
         _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPagePutRight(courseCode, section));
 
-    public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
-        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
+    public void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPageRefused(courseCode, section, stillShows, isWrittenDown));
 
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,

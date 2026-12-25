@@ -89,6 +89,8 @@ public sealed class FrontPageLeftBehindTests : IDisposable
         Assert.False(FrontPageLeftBehind.IsRemembered(CourseFolder, 1));
         File.WriteAllText(FrontPageLeftBehind.PathFor(CourseFolder, 1), "{ not json");
         Assert.Null(Remembered);
+        // Read, and no such record: removed, or an assistant would go on trusting it.
+        Assert.False(FrontPageLeftBehind.IsRemembered(CourseFolder, 1));
     }
 
     /// <summary>A course that was moved is never made anew, empty. MUST FAIL with the folder made for the record.</summary>
@@ -229,9 +231,73 @@ public sealed class FrontPageLeftBehindTests : IDisposable
         ReadOnly(false);
         string? built = null;
         var launcher = new FakeLauncher { WhileRunning = _ => built ??= File.ReadAllText(FrontPage) };
-        await Open(AssistSurface.LocalWindow, launcher: launcher).RebuildPreview(Code, 1);
+        AssistWorkspace assistant = Open(AssistSurface.LocalWindow, launcher: launcher);
+        AssistResult rebuilt = await assistant.RebuildPreview(Code, 1);
+        Assert.True(rebuilt.Succeeded, rebuilt.Message);
         Assert.True(Shows(Day3, Assert.IsType<string>(built)));
         Assert.Null(Remembered);
+        // The front page was written, so nothing is said of nothing changed; the next one changes none, and says it.
+        Assert.DoesNotContain("No content was changed.", rebuilt.Message, StringComparison.Ordinal);
+        Assert.Contains("No content was changed.", (await assistant.RebuildPreview(Code, 1)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>And its own deploy, whose site is built from the front page as changed. MUST FAIL with the front page not looked at.</summary>
+    [Fact]
+    public async Task AnAssistantsDeployChangesItBeforeItIsBuilt()
+    {
+        await IsRefused(byAnAssistant: true);
+        ReadOnly(false);
+        string? built = null;
+        var launcher = new FakeLauncher { WhileRunning = _ => built ??= File.ReadAllText(FrontPage) };
+        AssistResult deployed = await Open(AssistSurface.LocalWindow, launcher: launcher).Deploy(Code, 1);
+        Assert.True(deployed.Succeeded, deployed.Message);
+        Assert.Equal(["preview", "deploy"], launcher.Runs.Select(ran => ran.Launcher));
+        Assert.True(Shows(Day3, Assert.IsType<string>(built)));
+        Assert.Null(Remembered);
+    }
+
+    /// <summary>
+    /// The window's own menu forgets it as an assistant does, whoever put the
+    /// front page right: from Done on, the course's record decides. MUST FAIL
+    /// with the menu's server not told of Done: it would go on offering to
+    /// change a class the teacher chose since.
+    /// </summary>
+    [Fact]
+    public async Task TheMenuForgetsWhatWasPutRightAfterDone()
+    {
+        const string Item = "Section ▸ Publish Pages…";
+        AssistWorkspace menu = Open(AssistSurface.Menu);
+        await using var verbs = new SectionVerbs(_folder, _ => Task.FromResult<IToolServer?>(new TheMenusServer(menu)),
+            (course, section, tools) => new AssistToolRunner(tools, course, section, AssistSurface.Menu) { CourseNoun = ClassNoun.Class });
+        Task<AssistToolAnswer> PlanDay3() => verbs.Perform(SectionVerbs.PublishClassOn(Code, 1, new DateOnly(2026, 9, 7), plan: true),
+                                                           "Section ▸ Publish Class for a Date…", Code, 1, SubjectMenuLayout.Menu.Section);
+        ReadOnly(true);
+        AssistToolAnswer answer = await verbs.Perform(SectionVerbs.PublishPages(Code, 1, [$"section1/All Classes/{Day3}"], plan: false),
+                                                      Item, Code, 1, SubjectMenuLayout.Menu.Section);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(answer.FrontPageStillShows);
+        Assert.True(FrontPageLeftBehind.Remember(CourseFolder, 1, behind.StillShows));
+        verbs.TheFrontPageWasLeftAtDone(behind);
+        await PlanDay3();
+        Assert.Equal(Day1, menu.ClassLeftOnTheFrontPage(Code, 1));   // still so
+
+        ReadOnly(false);
+        SectionVerbs.ChangeTheFrontPageLeftBehind(_folder, Code, 1);
+        Show(Day1);   // chosen since, as today's class
+        Assert.False((await PlanDay3()).IsPlan);
+        Assert.Null(menu.ClassLeftOnTheFrontPage(Code, 1));
+        Assert.True(Shows(Day1, File.ReadAllText(FrontPage)));
+    }
+
+    /// <summary>Nothing that goes wrong here stops the preview or the deploy it comes before. Read from source: no ordinary cause is known.</summary>
+    [Theory]
+    [InlineData("Plantoir.Core/Assist/AssistWorkspace.FrontPage.cs", "public bool ChangeTheFrontPageLeftBehind(", "\n        catch { return false; }")]
+    [InlineData("Plantoir.Core/Assist/SectionVerbs.cs", "public static void ChangeTheFrontPageLeftBehind(", "\n        catch { }")]
+    public void NothingHereStopsTheDeploy(string file, string member, string caught)
+    {
+        string source = SourceOf(file);
+        int start = source.IndexOf(member, StringComparison.Ordinal);
+        Assert.True(start > 0, "no " + member);
+        Assert.Contains(caught, source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)], StringComparison.Ordinal);
     }
 
     /// <summary>A course kept for reference is never written, whatever its folder holds. MUST FAIL with the course not asked.</summary>
@@ -359,7 +425,11 @@ public sealed class FrontPageLeftBehindTests : IDisposable
     [InlineData("Plantoir.Core/Assist/AssistWorkspace.cs", "public async Task<AssistResult> Deploy(",
                 "ChangeTheFrontPageLeftBehind(course.Code, section);", "BuildFreshness.WhyRebuild(")]
     [InlineData("Plantoir/Views/StartOfYearDialog.cs", "public static async Task<string?> OfferAsync(",
-                "await show(dialog);", "if (behind is not null) FrontPageLeftBehind.Remember(course.DirectoryPath, section, behind.StillShows);")]
+                "await show(dialog);", "else LeaveTheFrontPage();")]
+    [InlineData("Plantoir/Views/StartOfYearDialog.cs", "public static async Task<string?> OfferAsync(",
+                "window.Closed += TheWindowWent;", "await show(dialog);")]
+    [InlineData("Plantoir/Views/StartOfYearDialog.cs", "public static async Task<string?> OfferAsync(",
+                "else if (behind is not null && windowHasGone) LeaveTheFrontPage();", "await show(dialog);")]
     [InlineData("Plantoir/Views/SectionVerbDialog.cs", "private void LeaveItForNow(",
                 "LeaveTheFrontPage();", "if (_left is not { } left) return;")]
     [InlineData("Plantoir/Views/SectionVerbDialog.cs", "private void ShowThatTheFrontPageIsBehind(",
@@ -377,7 +447,12 @@ public sealed class FrontPageLeftBehindTests : IDisposable
     /// <summary>Done writes it down, and Get Ready's workspace leaves that to its Done.</summary>
     [Theory]
     [InlineData("Plantoir/Views/SectionVerbDialog.cs", "_frontPage is { } left)\n            {\n                args.Cancel = true;\n                LeaveTheFrontPage();")]
-    [InlineData("Plantoir/Views/SectionVerbDialog.cs", "FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows);")]
+    [InlineData("Plantoir/Views/SectionVerbDialog.cs", "if (FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows))\n            _verbs.TheFrontPageWasLeftAtDone(left.Behind);")]
+    [InlineData("Plantoir/Views/StartOfYearDialog.cs", "if (FrontPageLeftBehind.Remember(course.DirectoryPath, section, stillRefused.StillShows)) theFrontPageWasLeft?.Invoke(stillRefused);")]
+    [InlineData("Plantoir/Views/StartOfYearDialog.cs", "if (!goIsRunning) LeaveTheFrontPage();")]
+    [InlineData("Plantoir/Views/SidebarPane.xaml.cs", "theFrontPageWasLeft: behind => _window.TheFrontPageWasLeftAfterGetReady(folder, behind));")]
+    [InlineData("Plantoir/Views/CourseSettingsView.xaml.cs", "main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber, isAskedFor: true);")]
+    [InlineData("Plantoir/Views/SectionDetailView.xaml.cs", "        _ = StartAutomatedPreview(isAskedFor: true);")]
     [InlineData("Plantoir/Views/StartOfYearDialog.cs", "AnswersASheet = true,")]
     [InlineData("Plantoir/MainWindow.Verbs.cs", "RebuildPreviewAskedForInApp = () => RebuildPreviewFor(code, section, isAskedFor: true),")]
     [InlineData("Plantoir/Views/AssistWindow.xaml.cs", "ShowPreviewFor(_course.Code, _section, isAskedFor: true)")]
@@ -472,6 +547,28 @@ public sealed class FrontPageLeftBehindTests : IDisposable
 
     private static string SourceOf(string file) =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", file)).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    /// <summary>The menus' own server: each call is told first what the window told it, as <c>McpClient</c> sends it.</summary>
+    private sealed class TheMenusServer(AssistWorkspace workspace) : IToolServer, IHearsTheMenu
+    {
+        private readonly AssistScenarioTests.RealTools _tools = new(workspace);
+        private readonly List<JsonNode?> _told = [];
+
+        public string? MenuOfTheNextCalls { get; set; }
+        public string? CourseOfTheNextCalls { get; set; }
+        public string? TheNextCallsTryAgain { get; set; }
+        public bool TheNextCallsHideWhatWasUnticked { get; set; }
+        public void TheFrontPageWasPutRight(string courseCode, int section) => _told.Add(AssistWorkspace.FrontPagePutRight(courseCode, section));
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown) =>
+            _told.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows, isWrittenDown));
+
+        public Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
+        {
+            workspace.HearOfFrontPagesPutRight(new JsonArray(_told.ToArray()));
+            _told.Clear();
+            return _tools.CallTool(name, arguments, progress, cancellation);
+        }
+    }
 
     private sealed class NoServerIsNeeded : IToolServer
     {
