@@ -15,7 +15,7 @@ public sealed class TipsViewsWiringTests
 
     private static JsonNode Contract => ContractLoader.LoadJson("shared-rules.json")["tips"]!;
 
-    private static string Source(params string[] path) => File.ReadAllText(Path.Combine([AppFolder, .. path]));
+    private static string Source(params string[] path) => File.ReadAllText(Path.Combine([AppFolder, .. path])).Replace("\r\n", "\n");
 
     /// <summary>Every source file of the app, comments left out.</summary>
     private static string EverySource()
