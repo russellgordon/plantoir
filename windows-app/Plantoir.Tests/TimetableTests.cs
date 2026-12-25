@@ -949,7 +949,7 @@ public class ReDateTests : IDisposable
         try
         {
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
-            Assert.StartsWith(AssistWording.PublishStoppedPartWay("the section's class dates", ""), refused.Message);
+            Assert.StartsWith("Only some of the classes were re-dated. ", refused.Message);
             Assert.Equal(timetableBefore, File.ReadAllBytes(timetable));
             Assert.DoesNotContain(TimetableMemory.KeptLead, refused.Message);
             Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(timetable)!, "." + Path.GetFileName(timetable) + ".plantoir-undo-*"));

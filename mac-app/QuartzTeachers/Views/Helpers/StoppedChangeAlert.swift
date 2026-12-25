@@ -138,7 +138,11 @@ struct StoppedChangeAlert: ViewModifier {
                     }
                 }
             } message: {
-                Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
+                if let left = said?.leftPartWay {
+                    ChangeLeftPartWayMessage(change: left)
+                } else {
+                    Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
+                }
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,

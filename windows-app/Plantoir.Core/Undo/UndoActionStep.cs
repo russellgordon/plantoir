@@ -198,6 +198,8 @@ internal sealed class UndoActionStep
     private readonly HashSet<string> _notForToday = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Planned files the step removed at some point (a rename's old name), whatever it writes there after.</summary>
     private readonly HashSet<string> _removedOnce = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Where each page the step gives a new name to goes, by its old place (<see cref="Remove(string, string)"/>).</summary>
+    private readonly Dictionary<string, string> _newPlaces = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>A JSON file planned member by member (<see cref="EditJson"/>): its members, by the file's full path.</summary>
     private readonly Dictionary<string, IReadOnlyList<UndoMemberChange>> _members = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Each folder the step makes whole (<see cref="MakeTree"/>, <see cref="TakeInTree"/>), in the order planned.
@@ -472,6 +474,13 @@ internal sealed class UndoActionStep
     /// (#899 W7b2-1, Make Room for Classes).
     /// </summary>
     internal void Remove(string fullPath) => Plan(fullPath, null);
+
+    /// <summary><see cref="Remove(string)"/>, for a page this step writes at <paramref name="nowAt"/> under a new name (#1068, <see cref="UndoLeftPartWay.NewNames"/>).</summary>
+    internal void Remove(string fullPath, string nowAt)
+    {
+        Remove(fullPath);
+        _newPlaces[Path.GetFullPath(fullPath)] = Path.GetFullPath(nowAt);
+    }
 
     /// <summary>
     /// Plans a folder made whole at <paramref name="fullPath"/>, where nothing
@@ -1349,10 +1358,17 @@ internal sealed class UndoActionStep
         if (_root is null || _course is null || _door is null) return null;
         var changed = new Dictionary<string, (byte[]? Before, byte[]? After)>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in _order) changed[path] = (_before[path], _after[path]);
+        var newNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string oldPlace, string newPlace) in _newPlaces)
+        {
+            // An old name another page of the step takes is that page's, and is not taken away.
+            if (_after[oldPlace] is null && RelativeOf(oldPlace) is { } from && RelativeOf(newPlace) is { } to) newNames[from] = to;
+        }
         var left = new UndoLeftPartWay(seq, Environment.ProcessId, _root, _course, _section)
         {
             IsOnAListOfItsOwn = _listOfItsOwn is not null,
             KeptOriginals = kept,
+            NewNames = newNames,
             MayBePutBackSilently = UndoLeftPartWay.HoldsNothingElse(kept, changed),
             GivenDoor = _door,
         };

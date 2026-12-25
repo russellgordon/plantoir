@@ -55,12 +55,11 @@ public class ItemProtectionTests
         var protection = ItemProtectionRule.For("All Classes", ItemList.PerSectionFolders, many);
 
         Assert.True(protection.IsBlocked);
-        Assert.Equal(SpecialNames.ClassFolderBlocked, protection.Reason);
+        Assert.Equal("“All Classes” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.", protection.Reason);
     }
 
     /// <summary>
-    /// #1031, ruling 221.13: a club reads the name on its own row, whatever it
-    /// is; an ordinary course reads the sentence it always read.
+    /// #1031, ruling 221.13: a club reads the name on its own row, whatever it is.
     /// </summary>
     [Fact]
     public void AClubsMeetingFolderIsBlockedByItsOwnName()
@@ -73,8 +72,23 @@ public class ItemProtectionTests
                 ItemProtectionRule.For(folder, ItemList.PerSectionFolders, club).Reason);
             Assert.False(ItemProtectionRule.For("Labs", ItemList.PerSectionFolders, club).IsBlocked);
         }
-        var course = Settings(perSection: new[] { "all classes", "Labs" });
-        Assert.Equal(SpecialNames.ClassFolderBlocked, ItemProtectionRule.For("all classes", ItemList.PerSectionFolders, course).Reason);
+    }
+
+    /// <summary>
+    /// #1031, ruling 222.14: a course reads the name on its own row too, in
+    /// that row's capitals. MUST FAIL with "All Classes" typed into it.
+    /// </summary>
+    [Fact]
+    public void ACoursesClassFolderIsBlockedByItsOwnName()
+    {
+        foreach (string folder in new[] { "All Classes", "all classes", "Lessons" })
+        {
+            var course = Settings(perSection: new[] { folder, "Labs" }) with { ResolvedClassFolder = folder };
+            Assert.Equal(
+                $"“{folder}” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
+                ItemProtectionRule.For(folder, ItemList.PerSectionFolders, course).Reason);
+            Assert.False(ItemProtectionRule.For("Labs", ItemList.PerSectionFolders, course).IsBlocked);
+        }
     }
 
     /// <summary>
@@ -88,7 +102,7 @@ public class ItemProtectionTests
         var club = Wizard(perSection: new[] { "Resources", "All Meetings" }) with { ResolvedClassFolder = "All Meetings" };
         Assert.Equal(blocked["reasonForAMeeting"]!.ToString().Replace("{folder}", "All Meetings"),
             ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Meeting }).Reason);
-        Assert.Equal(blocked["reason"]!.ToString(),
+        Assert.Equal(blocked["reason"]!.ToString().Replace("{folder}", "All Meetings"),
             ItemProtectionRule.For("All Meetings", ItemList.PerSectionFolders, club with { Noun = ClassNoun.Class }).Reason);
 
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));

@@ -203,8 +203,7 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         let first: AssistToolOutcome = await publish("Unit 1, Day 1", on: made.runner)
         XCTAssertNil(made.runner.courseBeingBackedUp, "a failed copy must not leave the line saying it is saving one")
         XCTAssertNil(made.runner.conversationBackupURL, "a failed copy is not a way back")
-        XCTAssertFalse(first.detail.contains("backed up before this conversation"),
-                       "the write must not claim a backup that failed: \(first.detail)")
+        XCTAssertNotNil(first.backupStopped, "the pages were published without a backup: \(first.detail)")
 
         _ = await publish("Unit 1, Day 2", on: made.runner)
         XCTAssertEqual(copiesAskedFor, 2, "the next write tries again rather than trusting the failure")

@@ -200,7 +200,7 @@ public class ClassPageTermTests
         var config = CourseConfiguration.FromDictionary(values);
         var protection = ItemProtectionRule.For(folder, ItemList.PerSectionFolders,
             CourseSettingsProtection.For(config, new List<WalkedFolder>(), (string?)null));
-        Assert.Equal(blocked, protection.IsBlocked && protection.Reason == SpecialNames.ClassFolderBlocked);
+        Assert.Equal(blocked, protection.IsBlocked && protection.Reason == SpecialNames.ClassFolderBlockedFor(folder, ClassNoun.Class));
     }
 
     [Fact]

@@ -82,21 +82,22 @@ public static class SpecialNames
     /// asking the teacher to break both. EXACTLY that name, compared
     /// case-insensitively: every other per-section folder, including other
     /// names that mention classes, is as removable as before.
+    /// {folder} is the name on the row pressed (ruling 222.14).
     /// </summary>
     public const string ClassFolderBlocked =
-        "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can.";
+        "“{folder}” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.";
 
     /// <summary>The same in a club (#1031, ruling 221.13); {folder} is the name on the row pressed.</summary>
     public const string ClassFolderBlockedForAMeeting =
         "“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.";
 
     /// <summary>
-    /// Why <paramref name="folder"/>, the row pressed, cannot be removed: a
-    /// club reads its folder's own name; any other course reads the sentence
-    /// that names All Classes, whatever case its row is in.
+    /// Why <paramref name="folder"/>, the row pressed, cannot be removed, by
+    /// that row's own name. The noun is the word the course uses, so a club
+    /// that calls its meetings classes reads the class sentence.
     /// </summary>
     public static string ClassFolderBlockedFor(string folder, ClassNoun noun) =>
-        ClassPageSchemes.Say(noun, ClassFolderBlocked, ClassFolderBlockedForAMeeting.Replace("{folder}", folder));
+        ClassPageSchemes.Say(noun, ClassFolderBlocked, ClassFolderBlockedForAMeeting).Replace("{folder}", folder);
 
     public const string LastPerSectionFolderBlocked =
         "Each section needs at least one folder for its class pages and lessons. Add another per-section folder first before removing this one.";

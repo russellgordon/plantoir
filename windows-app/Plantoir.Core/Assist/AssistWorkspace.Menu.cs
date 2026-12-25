@@ -281,10 +281,15 @@ public sealed partial class AssistWorkspace
     internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section) =>
         RefusalForASaveThatStopped(error, change, course) ?? RefusalForAStepThatStopped(error, what, section);
 
-    /// <summary>The same for words that name classes (#1031).</summary>
-    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, PartWayWhat what, Course course, int section) =>
+    /// <summary>
+    /// The refusal of a change with its own words for a stop part of the way
+    /// (ruling 223.8: Duplicate, Make Room, Re-date Classes, Add Class): every
+    /// page put back, only some of it made, or stopped before the step.
+    /// </summary>
+    internal AssistRefusal RefusalForAChangeThatStopped(Exception error, SaveThatStopped.Change change, Course course) =>
         RefusalForASaveThatStopped(error, change, course)
-        ?? RefusalForAStepThatStopped(error, what, course.Configuration.ClassNoun, section);
+        ?? RefusalForAChangeLeftPartWay(error, change, course.Configuration.ClassNoun)
+        ?? new AssistRefusal(NothingWasChanged(error));
 
     /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
     private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
@@ -298,14 +303,18 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// The refusal of a change only some of which was made, and which Plantoir
-    /// could not put back (#1068, <c>whenPuttingBackFails</c>): for the changes
-    /// that have words there; null for any other, which keeps its own sentence.
+    /// could not put back (#1068, <c>whenPuttingBackFails</c>): its title alone
+    /// when the step cannot be found again to be put right (<c>saidForNote</c>).
+    /// The model reads the class form. Null for any other error, and for one
+    /// page published or hidden by itself, which keeps its own sentence.
     /// </summary>
-    internal AssistRefusal? RefusalForAChangeLeftPartWay(Exception error, SaveThatStopped.Change change)
+    internal AssistRefusal? RefusalForAChangeLeftPartWay(Exception error, SaveThatStopped.Change change, ClassNoun noun)
     {
-        if (ChangeLeftPartWay.For(error, change) is not { } left) return null;
+        if (!ChangeLeftPartWay.IsSomeOfItMade(error) || ChangeLeftPartWay.TitleOf(change, ClassNoun.Class) is not { } forTheModel) return null;
         NoteAChangeWithNoUndoEntry();
-        return new AssistRefusal(left.AsSentences) { LeftPartWay = left };
+        return ChangeLeftPartWay.For(error, change, noun) is { } left
+            ? new AssistRefusal(left.InTheClassForm.AsSentences, left.AsSentences) { LeftPartWay = left }
+            : new AssistRefusal(forTheModel, ChangeLeftPartWay.TitleOf(change, noun));
     }
 
     /// <summary>

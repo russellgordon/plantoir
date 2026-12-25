@@ -2435,7 +2435,7 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(SpecialNames.lastGradedFolderBlockedWizard, lastGradedWiz["reason"] as? String)
 
         let classBlocked: [String: Any] = try XCTUnwrap(section["classFolderBlocked"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class), classBlocked["reason"] as? String)
+        XCTAssertEqual(SpecialNames.classFolderBlocked(folder: "{folder}", noun: .class), classBlocked["reason"] as? String)
 
         let lastPerSec: [String: Any] = try XCTUnwrap(section["lastPerSectionFolderBlocked"] as? [String: Any])
         XCTAssertEqual(SpecialNames.lastPerSectionFolderBlocked(noun: .class), lastPerSec["reason"] as? String)

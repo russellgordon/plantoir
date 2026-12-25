@@ -17,6 +17,11 @@ nonisolated struct UndoFileChange: Equatable, Sendable {
     /// A removed file's permissions, as `UndoFilePermissions` spells them
     /// (#961); nil for the plain ones.
     var permissions: String? = nil
+
+    /// For a file taken away because its page has a new name: where the page
+    /// is now, named as `relativePath` is. It is one page (#1068). No op says
+    /// it: the step writes and removes the same with it or without.
+    var newPlace: String? = nil
 }
 
 /// What an action hands the door: everything about the step but its number.

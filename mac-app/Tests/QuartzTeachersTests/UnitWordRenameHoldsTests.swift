@@ -201,7 +201,7 @@ final class UnitWordRenameHoldsTests: XCTestCase {
 
         XCTAssertNil(started)
         XCTAssertEqual(
-            workspace.renameProblem,
+            workspace.renameProblem?.message,
             RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(course: "ICS3U", listIsBusy: false))
         )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.courseURL.path), "the course folder moved")

@@ -14460,9 +14460,9 @@
       "why": "Explains why the last graded folder cannot be removed or un-ticked in the New Course Wizard while the coverage map is enabled, preventing an empty marks pool."
     },
     "classFolderBlocked": {
-      "reason": "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can.",
+      "reason": "“{folder}” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
       "reasonForAMeeting": "“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
-      "folder": "{folder}, in a club's sentence only, is the name on the row the teacher pressed, as it is written there, whatever it is: All Meetings unless the club's folder has another name (#1031, ruling 221.13). An ordinary course's sentence names All Classes, as it always has.",
+      "folder": "{folder}, in both sentences, is the name on the row the teacher pressed, as it is written there, capitals and all: All Classes, or All Meetings in a club, unless the folder has another name (#1031, rulings 221.13 and 222.14). A club that calls its meetings classes reads `reason`; Add Class and Add Meeting are the menu's own words.",
       "why": "Explains why the folder named All Classes can never be removed, in Course Settings or the New Course Wizard. Russell's decision, 2026-08-24: exactly that folder is never removable; every other per-section folder can be added or removed as before. The name is compared case-insensitively and is ClassFolder.fallbackName."
     },
     "lastPerSectionFolderBlocked": {
@@ -57859,6 +57859,15 @@
           "onlySomePublished": "Only some of {what} was published.",
           "onlySomeHidden": "Only some of {what} was hidden.",
           "onlyPartlyReady": "{course} Section {section} is only partly ready for the start of the year.",
+          "onlySomeTickedPublished": "Only some of the pages you ticked were published.",
+          "onlySomeTickedHidden": "Only some of the pages you ticked were hidden.",
+          "onlySomeNamedPublished": "Only some of the pages you named were published.",
+          "onlySomeNamedHidden": "Only some of the pages you named were hidden.",
+          "onlyPartlyDuplicated": "The page was only partly duplicated.",
+          "roomOnlyPartlyMade": "Room was only partly made for {nouns}.",
+          "onlySomeReDated": "Only some of the {nouns} were re-dated.",
+          "onlyPartlyAdded": "The {noun} was only partly added.",
+          "severalOnlyPartlyAdded": "The {nouns} were only partly added.",
           "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
           "published": "Published",
           "hidden": "Hidden",
@@ -57871,13 +57880,35 @@
           "finishButton": "Finish"
         },
         "saidFor": {
-          "published": "a whole unit",
-          "hidden": "a whole unit",
-          "madeReady": "always"
+          "published": "a whole unit (onlySomePublished), and the pages ticked or named (onlySomeTickedPublished, onlySomeNamedPublished)",
+          "hidden": "a whole unit (onlySomeHidden), and the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden)",
+          "madeReady": "always",
+          "duplicated": "always",
+          "madeRoom": "always",
+          "reDated": "always",
+          "added": "always; severalOnlyPartlyAdded when more than one was to be added"
         },
-        "saidForNote": "Any other change left part way (the pages ticked or named, one page, Duplicate, Make Room, Re-date, Add Class) has no title drawn and is before the owner; until he answers it keeps the sentence it had. The silent put-back is for every one of them.",
+        "saidForNote": "Rulings 223.6 and 223.8. Ticked is a sheet's list, named an assistant, as undo.savesOfSeveralPages.wording pagesYouTicked and pagesYouNamed tell them apart; {noun} and {nouns} are the course's word, class or meeting. The banner has the same titles. When the step cannot be found again on its list, so that it can be neither put back nor finished from here, the title is said alone, and never that nothing was changed. One page published or hidden by itself is not said here: it is ruling 223.7's. Roll Over is not either (subjectMenus.rollOverSheet.whenItCannotFinish). The silent put-back is for every change.",
+        "titleCases": [
+          { "change": "published", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was published." },
+          { "change": "hidden", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was hidden." },
+          { "change": "published", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were published." },
+          { "change": "hidden", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were hidden." },
+          { "change": "published", "what": "The pages you named", "expect": "Only some of the pages you named were published." },
+          { "change": "hidden", "what": "The pages you named", "expect": "Only some of the pages you named were hidden." },
+          { "change": "duplicated", "noun": "class", "expect": "The page was only partly duplicated." },
+          { "change": "duplicated", "noun": "meeting", "expect": "The page was only partly duplicated." },
+          { "change": "madeRoom", "noun": "class", "expect": "Room was only partly made for classes." },
+          { "change": "madeRoom", "noun": "meeting", "expect": "Room was only partly made for meetings." },
+          { "change": "reDated", "noun": "class", "expect": "Only some of the classes were re-dated." },
+          { "change": "reDated", "noun": "meeting", "expect": "Only some of the meetings were re-dated." },
+          { "change": "added", "count": 1, "noun": "class", "expect": "The class was only partly added." },
+          { "change": "added", "count": 1, "noun": "meeting", "expect": "The meeting was only partly added." },
+          { "change": "added", "count": 3, "noun": "class", "expect": "The classes were only partly added." },
+          { "change": "added", "count": 3, "noun": "meeting", "expect": "The meetings were only partly added." }
+        ],
         "rows": {
-          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For a published or hidden unit a row names its pages, in the order the Finder sorts them, as pageListCases; for madeReady it counts them (\"1 page\", \"41 pages\"). The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
           "published": [
             "published",
             "hidden",
@@ -57892,8 +57923,53 @@
             "done",
             "stillToDo",
             "likelyCause"
+          ],
+          "duplicated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "madeRoom": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "reDated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "added": [
+            "done",
+            "stillToDo",
+            "likelyCause"
           ]
         },
+        "countCasesHow": "Each file of the step: its name, what it held before (null: it was not there), what the step writes (null: it is taken away), what it holds now, and for one taken away because its page has a new name, newName. The expected counts are of pages.",
+        "countCases": [
+          { "name": "a page has its new name, and the old one is gone", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": null, "newName": "Unit 1, Day 5.md" }
+          ], "done": 1, "stillToDo": 0 },
+          { "name": "a page is under both names", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "a page still has its old name", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": null },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "each class takes the next one's name, and a new page the first one's", "files": [
+            { "file": "Unit 1, Day 4.md", "before": null, "after": "was three", "now": "was three" },
+            { "file": "Unit 1, Day 3.md", "before": "three", "after": "was two", "now": "three" },
+            { "file": "Unit 1, Day 2.md", "before": "two", "after": "new", "now": "two" }
+          ], "done": 1, "stillToDo": 2 },
+          { "name": "of two pages made, one is there, and a page that links to a class is changed", "files": [
+            { "file": "Unit 2, Day 1.md", "before": null, "after": "new", "now": "new" },
+            { "file": "Unit 2, Day 2.md", "before": null, "after": "new", "now": null },
+            { "file": "Watt.md", "before": "see Day 2", "after": "see Day 3", "now": "see Day 3" }
+          ], "done": 2, "stillToDo": 1 }
+        ],
         "pageListCases": [
           {
             "pages": [
@@ -57949,8 +58025,15 @@
           ]
         },
         "asSentences": {
-          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
+          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. The model reads the class form, the teacher the course's own word. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
           "cases": [
+            {
+              "change": "madeRoom",
+              "done": 9,
+              "toDo": 4,
+              "outside": false,
+              "expect": "Room was only partly made for classes. Plantoir can put everything back as it was, or finish the job. Done: 9 pages. Still to do: 4 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            },
             {
               "change": "madeReady",
               "done": 41,
@@ -62390,7 +62473,7 @@
     "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. `saysForAClub`, on couldNotRename alone, is the title when what is being renamed is a club (ruling 222.13): a club is known by its CODE as it was before the rename, by course-management.json courseCode.clubDetection, never by the word it uses for its meetings, so a club that calls them classes reads it too. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
     "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not rename course\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
     "afterRenamingACourse": {
       "note": "The title of the alert after a course is renamed: every scheduled deploy of it was turned off, or one could not be. Both apps held the words in code alone until #1001; only the full stop is new (ruling 211.F4).",
@@ -62449,7 +62532,7 @@
       { "id": "reviseWithCannotStart", "says": "Why Revise With cannot start on this course, from the sidebar", "couldBeLost": null, "critical": false },
       { "id": "sectionNotAdded", "says": "Could not add a section", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRename", "says": "course-management.json renamingWhileOpenInObsidian.wording.title", "couldBeLost": null, "critical": false },
-      { "id": "couldNotRename", "says": "Could not rename course", "couldBeLost": null, "critical": false },
+      { "id": "couldNotRename", "says": "Could not rename course", "saysForAClub": "Could not rename club", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },

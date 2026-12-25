@@ -9,7 +9,10 @@ namespace Plantoir.Tests;
 /// in, <c>putBackFailsAt</c>'s put-back refused, and, with
 /// <c>everythingStaysInUse</c>, that page held open too, so Plantoir's own
 /// tries are refused until <see cref="LetGo"/>. A holder shares reading and
-/// writing but not delete, so a page can be read and never replaced.
+/// writing but not delete, so a page can be read and never replaced. A page
+/// the step makes has nothing to hold until it is there: its name is refused as
+/// one in use, and the one of <c>putBackFailsAt</c> is held once it is made,
+/// so it cannot be taken away again.
 /// </summary>
 internal sealed class EverythingStaysInUse : IDisposable
 {
@@ -20,6 +23,8 @@ internal sealed class EverythingStaysInUse : IDisposable
 
     private readonly Dictionary<string, FileStream> _holders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, string> _swapped = [];
+    private readonly HashSet<string> _madeByTheStep = new(StringComparer.OrdinalIgnoreCase);
+    private string? _nameInUse;
     private bool _isLetGo;
 
     internal UndoSeams Seams { get; }
@@ -34,8 +39,15 @@ internal sealed class EverythingStaysInUse : IDisposable
         BeforeEachSwap = (index, fullPath) =>
         {
             _swapped[index] = fullPath;
-            if (index == fileInUseAtSwap) Hold(fullPath);
+            if (_isLetGo) return;
+            if (!File.Exists(fullPath)) _madeByTheStep.Add(fullPath);
+            if (index != fileInUseAtSwap) return;
+            if (File.Exists(fullPath)) Hold(fullPath); else _nameInUse = Path.GetFileName(fullPath);
+            if (everythingStaysInUse && putBackFailsAt is { } first && _swapped.TryGetValue(first, out string? made)
+                && _madeByTheStep.Contains(made) && File.Exists(made)) Hold(made);
         },
+        // 32: a sharing violation.
+        RenameAnswers = (_, onto) => !_isLetGo && _nameInUse is not null && Path.GetFileName(onto) == _nameInUse ? 32 : null,
         BetweenKeepingAndRenaming = anotherProgramSaves,
         PutBackFailsAt = index =>
         {

@@ -8893,10 +8893,11 @@ above, and
 - **No copy, no rollover** (the director's ruling on the review's I2): when
   that copy cannot be saved (a full disk, a folder that cannot be written),
   the rollover is REFUSED before the preview is stopped or a file is written,
-  with `startOfYearNeedsABackup`, the start of the year's sentence for the
-  same fact. The window's path says so in `detail` and goes on, as #457 set
-  it; the menu's errs toward refusing because it is the most consequential
-  item on the menu. Pinned by
+  with `BackupStopped`'s message (`course-management.json` →
+  `backups.stoppedByTheBackup`, rulings 222.2 and 223.1). An assistant's
+  rollover, and every other change that saves a backup first, stops the same
+  way since rulings 223.2 and 224.G4 ("No change without its backup", below).
+  Pinned by
   `RollOverFromTheMenuSafetyTests.testARolloverWithNoCopyIsRefusedBeforeAnythingChanges`.
 - **The undo entry holds only the half of each marker's move that left the
   marker's place** (`AssistToolRunner.onlyTheHalvesMovedAway`; the review's
@@ -18554,10 +18555,8 @@ its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
 was not rebuilt); write, as one step on the Undo list; write the trail line; start the preview
-again. **Why the app refuses without a backup when the assistant's ordinary
-writes do not:** this is the largest single write the app makes, on one press,
-usually weeks before anyone looks at the site, and the backup is the way back
-once Edit > Undo is past it.
+again. It refuses without a backup as every change does ("No change without
+its backup", below): the backup is the way back once Edit > Undo is past it.
 
 **The undo** is Edit > Undo (Round 33 number 3, 2026-12-17): Go's write is one
 step on the working folder's Undo list, and the finished sheet says
@@ -20992,7 +20991,19 @@ shows `AssistWording.backingUpFirst` under the three dots
 off the main thread, an outside assistant's second write can arrive at the
 await, and without `backupsInFlight` one conversation made two zips of the
 same course. A copy that failed is never remembered, so the next write tries
-again and the write's sentence says nothing about a backup. The
+again.
+
+**No change without its backup** (#1068, rulings 223.2 and 224.G4). Publish
+Pages, Hide Pages, Publish Class for a Date, Re-date Classes, Roll Over, Make
+Room, Add Class, Duplicate and an assistant's curriculum mentions stop straight
+after the copy fails, before the preview is stopped or a page is touched
+(`AssistToolRunner.refusedWithoutABackup`, `BackupStopped`): the menu's sheet
+says it in the alert over the sheet with Cancel and Try Again, which makes the
+backup afresh; an assistant reads the same words. Until then they went ahead
+and said nothing. A copy made earlier in the same conversation still counts.
+Pinned by `NoChangeWithoutItsBackupTests`.
+
+The
 `back_up_course` tool makes a new copy each call, as it always did, with the
 same line. New trail event "assistant backed up a course": the file name, its
 MB and seconds (or the reason it failed), one line per real zip — the reused
@@ -25881,7 +25892,7 @@ The site build's date pass (`scripts/build_site.py`, `_date_pages_from_their_cla
 
 A one-file settings step that stops part way is judged at once (#899). When the door gets `notPutBack` for a step whose ops all edit one JSON file, it runs recovery's own settle on that record while the app is open (`UndoStoppedStep.judgeAtOnce`), instead of leaving it in flight until the next launch. The file holds the new value: the step is closed as made and is on the list, and the teacher reads nothing. It holds the old value: the step is closed as put back and the teacher reads the save's own failure sentence. It holds neither (another program wrote it, or it is half written): the rule for a file changed by hand closes it and clears the list, nothing is offered and nothing is retried, so nothing is written over it. It cannot be read, or the list's lock cannot be got: the step stays in flight and the alert (`SettingPutBackAlert`) offers Put It Back, which writes the old value back through the door (`UndoStoppedStep.putBackAtOnce`), closes the step and leaves recovery's trail line; Not Now leaves the step to the next launch's recovery. Set School Year and Save Course Settings carry the alert; the cases are `referenceCourses.settingStoppedCases` in the shared rules.
 
-A change of several pages left part way (#1068, page four, drawings 25b, 25c and 26b; `undo.savesOfSeveralPages.whenPuttingBackFails`). When a step throws `JournaledStepError.leftPartWay`, `JournaledStep.makeTryingAgain` first puts everything back by itself for the same few seconds, unless another program's version of a page is kept beside it, and the stop is then an ordinary refused one. When that fails, `UndoLeftPartWay` still holds the step, in flight on its list, and `ChangeLeftPartWay` says what is done and what is not, over the sheet, in `StoppedChangeAlert`: Not Now, Put Everything Back, Finish. The last two settle the one step (`UndoRecovery.settle(wanting:)`): back from what the list kept, or made whole, as one step on Edit > Undo. Not Now hands it to `ChangesLeftPartWay`, whose banner stands on the section (`ChangeLeftPartWayNoticeView`) while Plantoir tries to put everything back every thirty seconds. This took the place of Get Ready's offer to restore the course (#899). It is said for a whole unit published or hidden and for Get Ready; the other changes have no drawn title and keep the sentence they had. A later change of the same pages that goes in while the banner stands is never taken back: `UndoLaterChange` sets what it wrote aside from the step left part way, as a restore does, at every recovery and before a button settles the step. So are the pages it was asked for and found right already (`AssistPublishPlan.pagesFoundRight`), which are in no op: a step names them in its begin (`foundRight`), and a command with nothing to change sets them aside itself (`JournaledStep.setAsideWhatIsRightAlready`). Recovery judges by content alone, so without it the unit published again looked like the first step's own work and was put back. Greying the section's commands instead was rejected: it needs the owner, and stops the natural next thing, trying again. The cases are `startOfYear.leftPartWayCases` (`StartOfYearLeftPartWayTests`), `whenPuttingBackFails.aLaterChange` and `ChangeLeftPartWayTests`.
+A change of several pages left part way (#1068, page four, drawings 25b, 25c and 26b; `undo.savesOfSeveralPages.whenPuttingBackFails`). When a step throws `JournaledStepError.leftPartWay`, `JournaledStep.makeTryingAgain` first puts everything back by itself for the same few seconds, unless another program's version of a page is kept beside it, and the stop is then an ordinary refused one. When that fails, `UndoLeftPartWay` still holds the step, in flight on its list, and `ChangeLeftPartWay` says what is done and what is not, over the sheet, in `StoppedChangeAlert`: Not Now, Put Everything Back, Finish. The last two settle the one step (`UndoRecovery.settle(wanting:)`): back from what the list kept, or made whole, as one step on Edit > Undo. Not Now hands it to `ChangesLeftPartWay`, whose banner stands on the section (`ChangeLeftPartWayNoticeView`) while Plantoir tries to put everything back every thirty seconds. This took the place of Get Ready's offer to restore the course (#899). It is said for every change of several pages but Roll Over, each with its own title (rulings 223.6 and 223.8); one page published or hidden by itself is not said here (223.7). A row that counts (every change but Publish and Hide) counts pages, not files: a page Make Room gives a new name to is one page, under its new name, and is done only when its old name is gone (`UndoFileChange.newPlace`). The names of the pages stay a list (`ChangeLeftPartWay.Row`) until the one view that shows them, `ChangeLeftPartWayMessage`. A later change of the same pages that goes in while the banner stands is never taken back: `UndoLaterChange` sets what it wrote aside from the step left part way, as a restore does, at every recovery and before a button settles the step. So are the pages it was asked for and found right already (`AssistPublishPlan.pagesFoundRight`), which are in no op: a step names them in its begin (`foundRight`), and a command with nothing to change sets them aside itself (`JournaledStep.setAsideWhatIsRightAlready`). Recovery judges by content alone, so without it the unit published again looked like the first step's own work and was put back. Greying the section's commands instead was rejected: it needs the owner, and stops the natural next thing, trying again. The cases are `startOfYear.leftPartWayCases` (`StartOfYearLeftPartWayTests`), `whenPuttingBackFails.aLaterChange` and `ChangeLeftPartWayTests`.
 
 Rename folder in Course Settings is the third caller of that at-once judgement (#899). A rename that moves no folder and relinks no page is one settings file, so the door judges it at once: the new name held is `.applied` (silence about the stop); the old name held is `.refused`, retried up to three times as any changed-since refusal and then the rename's existing "was not renamed, and nothing was changed" sentence; neither name (a third name, half the bytes) is `.notMade`, the same sentence, never retried, no offer; unreadable, or the lock not got, is `.couldNotFinish`, the sheet stays open and shows the same alert (`SettingPutBackAlert`, "The folder name could not be changed." / "Plantoir can put it back to Labs."), Put It Back writes the old name back at once (`CourseSettingsView.answerARenameOffer`, `putBackAtOnce`) and Not Now leaves the step for the next launch. Save Course Settings names no file when a step is refused ("Could not save: The file couldn't be saved."). All three callers leave one trail line for the offer and one for each answer (`SettingStopTrail`). Details and the must-fail log are in `windows-app/notes/899-settings-sweep-follow-up.md`.
 
