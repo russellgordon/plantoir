@@ -42,7 +42,7 @@ it does not run on a PC.
 
 Written, not built: `WikiLinks.AssetExtensions` gains `.m4v` (from the review),
 or an assistant's plan said “clip.m4v” doesn’t match any page in this section.
-Pinned by `PageTests.AnEmbeddedImageIsAnAttachmentNotAMissingPage`; must-fail row
+Pinned by `WikiLinkTests.AnEmbeddedImageIsAnAttachmentNotAMissingPage`; must-fail row
 in `vm-tools/guest/225-q-win-mustfail.json`. The Mac has no such list and no such
 sentence, so it needs nothing.
 
