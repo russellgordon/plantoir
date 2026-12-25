@@ -3212,8 +3212,9 @@ public sealed partial class SectionDetailView : UserControl
         // on is a cancel, and so is this window closing, whatever is at work.
         var waits = new DeployThatWaits(() => ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
             ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber));
-        bool takesBackTheHide = false;
-        _window.CancelsTheDeployThatWaits = waits.Cancel;
+        bool isTakenBack = false;
+        string folder = _window.Workspace.WorkspacePath ?? "";   // with none the hide says that it could not be done
+        _window.DeploysThatWait.Add(waits);
         try
         {
             var chosen = await _window.UnlessItCloses(ShowDialogSafelyAsync(dialog), ContentDialogResult.None);
@@ -3227,14 +3228,14 @@ public sealed partial class SectionDetailView : UserControl
             if (hiding.Count == 0 && await AsksForTheFolderAsync() == WhereTheFolderIs.Away) return LaterClassesAnswer.Cancelled;
             if (hiding.Count > 0)
             {
-                string folder = _window.Workspace.WorkspacePath ?? "";   // with none the hide says that it could not be done
                 var places = hiding.Select(page => page.Place).ToList();
+                string? frontPageBefore = await SectionVerbs.TheFrontPageBeforeTheHide(folder, _course.Code, _sectionNumber);
                 // Stopped with nothing changed, the deploy waits: Try Again hides the same classes, Cancel ends both
                 // (ruling 225.10), and so does OK for a working folder that was moved (ruling 225.5). Only some hidden,
                 // whichever they are: a row for each page (ruling 224.1), and Finish goes on (ruling 228.2).
                 ClassesDatedLater.HideAtDeploy hid = await ClassesDatedLater.HideUntilAnswered(
                     tryingAgain => _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain),
-                    stopped => HideStoppedAtDeployDialog.AskInTurn(_window, stopped), AsksForTheFolderAsync,
+                    stopped => HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, stopped), AsksForTheFolderAsync,
                     left => _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left));
                 if (hid.Cancelled) return LaterClassesAnswer.Cancelled;
                 // One class, hidden while another program saved it: said, and the deploy goes on (ruling 223.7).
@@ -3244,6 +3245,7 @@ public sealed partial class SectionDetailView : UserControl
                         ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is not null)
                 {
                     waits.Cancel();   // its line before the teacher reads why
+                    ShowsThisSection();
                     await _window.UnlessItCloses(ShowDialogSafelyAsync(new ContentDialog
                     {
                         Title = title,
@@ -3257,16 +3259,17 @@ public sealed partial class SectionDetailView : UserControl
                     return LaterClassesAnswer.Cancelled;
                 }
                 // Every one hidden, and the front page still shows one of them: before anything is deployed, and
-                // Cancel publishes them again (ruling 227.2). After a Finish it is looked at now.
-                FrontPageStillShows? behind = hid.Finished is { } finished
-                    ? await SectionVerbs.TheFrontPageAfterFinish(finished) : hid.Answer?.FrontPageStillShows;
-                if (behind is not null)
+                // Cancel publishes them again (ruling 227.2). Where the hide says nothing of it, after a Finish too,
+                // it is looked at now: one that cannot be read has not followed.
+                FrontPageAtDeploy frontPage = hid is { Finished: null, Answer.FrontPageStillShows: { } said }
+                    ? new FrontPageAtDeploy(said)
+                    : await SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, hid.PagesHidden(places), frontPageBefore);
+                if (!frontPage.HasFollowed)
                 {
-                    takesBackTheHide = true;
                     string code = _course.Code;
                     int section = _sectionNumber;
-                    if (hid.Step is { } step) waits.TakesBackTheHide(() => MainWindow.TakeBackTheHide(folder, code, section, step));
-                    if (!await ClassesDatedLater.TheFrontPageFollows(behind, still => FrontPageStillShowsDialog.AskInTurn(_window, still),
+                    if (hid.Step is { } step) waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));
+                    if (!await ClassesDatedLater.TheFrontPageFollows(frontPage, still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),
                                                                      still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))
                         return LaterClassesAnswer.Cancelled;
                 }
@@ -3277,7 +3280,6 @@ public sealed partial class SectionDetailView : UserControl
             // make a folder that was moved anew. ONE step of the record (#899 W7b2-7),
             // made by this sheet; one that cannot be written costs the question once more.
             if (!waits.GoesOn()) return LaterClassesAnswer.Cancelled;
-            takesBackTheHide = false;
             LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
                 ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
@@ -3286,15 +3288,22 @@ public sealed partial class SectionDetailView : UserControl
         finally
         {
             // Nothing when it went on, or was cancelled already. Off this thread: it may write the pages again.
-            await Task.Run(waits.Cancel);
-            _window.CancelsTheDeployThatWaits = null;
-            _deployRun.IsAsking = false;
-            if (!_window.IsClosed)
+            try
             {
-                if (takesBackTheHide) await _window.TheHideWasTakenBack(_course.Code, _sectionNumber);
-                RefreshChrome();
+                await Task.Run(waits.Cancel);
+                if (isTakenBack) await _window.TheHideWasTakenBack(_course.Code, _sectionNumber);
+            }
+            finally
+            {
+                // Whatever went wrong above: Deploy would stay grey until Plantoir is opened again.
+                _window.DeploysThatWait.Remove(waits);
+                _deployRun.IsAsking = false;
+                if (!_window.IsClosed) RefreshChrome();
             }
         }
+
+        // Its messages come up over this section, whichever was chosen while the hide was at work.
+        void ShowsThisSection() => _window.ShowTheSection(folder, _course.Code, _sectionNumber);
 
         Task<WhereTheFolderIs> AsksForTheFolderAsync() => _window.UnlessItCloses(_window.AskForTheFolderAsync(), WhereTheFolderIs.Away);
     }

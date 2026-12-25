@@ -50,6 +50,9 @@ public static class ClassesDatedLater
         /// <summary>The number of the hide's step on the Undo list; null when it made none.</summary>
         public long? Step => Finished?.Left.Seq ?? Answer?.StepMade;
 
+        /// <summary>The pages that were hidden, as far as is known here: those of the table, else the classes <paramref name="asked"/> for.</summary>
+        public IReadOnlyCollection<string> PagesHidden(IReadOnlyList<string> asked) => Finished?.Left.PagesChanged ?? asked;
+
         /// <summary>Whether the hide did its work.</summary>
         public bool WasDone => Finished is not null || TheHideWasDone(Answer);
 
@@ -189,9 +192,11 @@ public static class ClassesDatedLater
     /// <param name="triesAgain">Says it. True for Try Again; anything else, its window closed among them, is Cancel.</param>
     /// <param name="tryAgain">Changes the front page alone: what is still so, null once it has followed.</param>
     /// <returns>True once the front page has followed and the deploy goes on; false for Cancel.</returns>
-    public static async Task<bool> TheFrontPageFollows(FrontPageStillShows? behind, Func<FrontPageStillShows, Task<bool>> triesAgain,
+    public static async Task<bool> TheFrontPageFollows(FrontPageAtDeploy atDeploy, Func<FrontPageStillShows, Task<bool>> triesAgain,
                                                        Func<FrontPageStillShows, Task<FrontPageStillShows?>> tryAgain)
     {
+        if (atDeploy.CannotTell) return false;
+        FrontPageStillShows? behind = atDeploy.Behind;
         while (behind is { } still)
         {
             if (!await triesAgain(still)) return false;

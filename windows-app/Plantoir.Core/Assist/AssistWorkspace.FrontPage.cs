@@ -58,22 +58,60 @@ public sealed partial class AssistWorkspace
 
     private static string FrontPageKey(string courseCode, int section) => $"{courseCode} Section {section}";
 
-    /// <summary>
-    /// How the front page followed a hide that was left part way at Deploy and
-    /// finished since (ruling 227.2): what to say when it is still behind, null
-    /// when it followed. It is tried once more, as after any hide, and no Undo
-    /// step is made.
-    /// </summary>
-    /// <param name="hidden">The pages that hide was of.</param>
-    public FrontPageStillShows? FrontPageAfterAHideWasFinished(string courseCode, int sectionNumber, IReadOnlyCollection<string> hidden)
+    /// <summary>The front page as it is before the classes unticked at Deploy are hidden, for <see cref="FrontPageAfterTheHideAtDeploy"/>. Null when there is none, or it cannot be read.</summary>
+    public string? FrontPageBeforeTheHideAtDeploy(string courseCode, int sectionNumber)
     {
         try
         {
             var course = Course(courseCode);
-            return TheFrontPageAfterTheStep(FrontPageStillShows.After.PublishedOrHid(hidden: true, hidden), course, Section(course, sectionNumber)).Behind;
+            return LookAtTheFrontPage(course, Section(course, sectionNumber)).Text;
         }
-        catch (AssistRefusal) { return null; }   // the course has gone: there is no front page to speak of
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>
+    /// Whether the front page has followed the classes hidden at Deploy
+    /// (rulings 227.2 and 228.2): it is tried once more, as after any hide, and
+    /// no Undo step is made. One that another program holds so that it cannot
+    /// be read has not followed: it shows what it showed before.
+    /// </summary>
+    /// <param name="hidden">The pages that hide was of.</param>
+    /// <param name="before">What <see cref="FrontPageBeforeTheHideAtDeploy"/> gave.</param>
+    public FrontPageAtDeploy FrontPageAfterTheHideAtDeploy(string courseCode, int sectionNumber, IReadOnlyCollection<string> hidden, string? before)
+    {
+        try
+        {
+            var course = Course(courseCode);
+            int section = Section(course, sectionNumber);
+            FrontPageAsRead page = LookAtTheFrontPage(course, section);
+            string? text = page.CouldNotBeRead ? before : page.Text;
+            // None there, or not UTF-8 (#1187): there is nothing to follow.
+            if (text is null) return new FrontPageAtDeploy(null, CannotTell: page.CouldNotBeRead);
+            if (IndexChangeFor(course, section, [], [], text) is not { } index || ClassShownInstead(index) is not { } shown) return default;
+            var change = FrontPageStillShows.After.PublishedOrHid(hidden: true, hidden);
+            return new FrontPageAtDeploy(page.CouldNotBeRead
+                ? new FrontPageStillShows(change, shown, IsReadOnly: false, course.Code, section)
+                : FrontPageStillShows.For(FollowTheNewestClass(index, course, section), change, course.Code, section));
+        }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
+        {
+            return new FrontPageAtDeploy(null, CannotTell: true);
+        }
+    }
+
+    /// <param name="Text">Null when there is none, when it is not UTF-8, or when it could not be read.</param>
+    /// <param name="CouldNotBeRead">It is there, and another program or the system does not let it be read now.</param>
+    private readonly record struct FrontPageAsRead(string? Text, bool CouldNotBeRead);
+
+    private FrontPageAsRead LookAtTheFrontPage(Course course, int section)
+    {
+        try { return new FrontPageAsRead(ReadTheFrontPage(SectionIndex.PathFor(course, section)), CouldNotBeRead: false); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return default; }
+        catch (Exception error) when (CouldNotBeReadNow(error)) { return new FrontPageAsRead(null, CouldNotBeRead: true); }
+    }
+
+    private static bool CouldNotBeReadNow(Exception error) =>
+        error is UnauthorizedAccessException or IOException and not (FileNotFoundException or DirectoryNotFoundException);
 
     private static string? ClassShownInstead(IndexChange? index) =>
         index is { FromClass: { } shown } && !string.Equals(shown, index.ToClass, StringComparison.OrdinalIgnoreCase) ? shown : null;
@@ -187,7 +225,11 @@ public sealed partial class AssistWorkspace
         try
         {
             var course = Course(behind.CourseCode);
-            return StillAskedAgain(ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section)), behind.IsAskedAgain);
+            int section = Section(course, behind.Section);
+            FrontPageAsRead page = LookAtTheFrontPage(course, section);
+            // Not to be read is not put right: the same message, with the cause it has now.
+            if (page.CouldNotBeRead) return new FrontPageTry(behind with { IsReadOnly = false }, null, Written: false);
+            return StillAskedAgain(ChangeTheFrontPageOnly(behind.Change, course, section, page.Text), behind.IsAskedAgain);
         }
         catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
         {
@@ -234,9 +276,9 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return default; }
     }
 
-    private FrontPageTry ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section)
+    private FrontPageTry ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section, string? frontPage = null)
     {
-        if (IndexChangeFor(course, section, [], []) is not { } index) return default;
+        if (IndexChangeFor(course, section, [], [], frontPage) is not { } index) return default;
         FrontPageFollowing following = FollowTheNewestClass(index, course, section);
         string? nowShows = null;
         if (following is FrontPageFollowing.Changed written)

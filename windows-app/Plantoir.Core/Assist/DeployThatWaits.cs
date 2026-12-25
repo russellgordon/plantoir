@@ -62,3 +62,33 @@ public sealed class DeployThatWaits(Action whenCancelled)
         }
     }
 }
+
+/// <summary>
+/// The deploys that wait for an answer in one window: a second section's
+/// question can come while the first section's hide is still at work. Used on
+/// the window's own thread.
+/// </summary>
+public sealed class DeploysThatWait
+{
+    // ---- Stored properties -----------------------------------------------------------
+
+    private readonly List<DeployThatWaits> _waiting = [];
+
+    // ---- Functions -------------------------------------------------------------------
+
+    public void Add(DeployThatWaits deploy) => _waiting.Add(deploy);
+
+    /// <summary>That one is answered; any other waits on.</summary>
+    public void Remove(DeployThatWaits deploy) => _waiting.Remove(deploy);
+
+    /// <summary>The window closes: each is cancelled, whatever became of the one before it.</summary>
+    /// <param name="failed">Told of one that could not be.</param>
+    public void CancelAll(Action<Exception> failed)
+    {
+        foreach (DeployThatWaits deploy in _waiting.ToList())
+        {
+            try { deploy.Cancel(); }
+            catch (Exception error) { failed(error); }
+        }
+    }
+}

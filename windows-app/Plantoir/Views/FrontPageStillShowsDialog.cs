@@ -37,5 +37,6 @@ internal static class FrontPageStillShowsDialog
     }
 
     /// <summary>Asks when the window's one place is free. True for Try Again; Cancel, Escape and a window that has gone are all Cancel.</summary>
-    internal static Task<bool> AskInTurn(MainWindow window, FrontPageStillShows behind) => window.AsksToTryAgain(() => Make(behind));
+    internal static Task<bool> AskInTurn(MainWindow window, Action showsTheSection, FrontPageStillShows behind) =>
+        window.AsksToTryAgain(showsTheSection, () => Make(behind));
 }

@@ -36,5 +36,6 @@ internal static class HideStoppedAtDeployDialog
     }
 
     /// <summary>Asks when the window's one place is free. True for Try Again; Cancel, Escape and a window that has gone are all Cancel.</summary>
-    internal static Task<bool> AskInTurn(MainWindow window, FactsQuestion stopped) => window.AsksToTryAgain(() => Make(stopped));
+    internal static Task<bool> AskInTurn(MainWindow window, Action showsTheSection, FactsQuestion stopped) =>
+        window.AsksToTryAgain(showsTheSection, () => Make(stopped));
 }

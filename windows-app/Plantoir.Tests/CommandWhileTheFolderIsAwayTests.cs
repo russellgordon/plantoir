@@ -393,7 +393,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("Views/SidebarPane.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());")]
     [InlineData("Views/SidebarPane.xaml.cs", "askForTheFolder: _window.AskForTheFolderAsync")]
     [InlineData("Views/SectionDetailView.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = DeployAsync());")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "stopped => HideStoppedAtDeployDialog.AskInTurn(_window, stopped), AsksForTheFolderAsync,")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "stopped => HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, stopped), AsksForTheFolderAsync,")]
     [InlineData("Views/SectionDetailView.Coverage.cs", "if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "if (!await _window.TheFolderIsThereAsync()) return;")]
     [InlineData("Views/PlanningTabView.cs", "if (pressed && !await MainWindow.TheFolderIsThereAsync(XamlRoot)) return;")]

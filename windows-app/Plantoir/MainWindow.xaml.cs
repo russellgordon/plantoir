@@ -1307,20 +1307,7 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder))
-                {
-                    answered.TrySetResult(null);
-                    return;
-                }
-                if (DetailHost.Content is not SectionDetailView existing ||
-                    !string.Equals(existing.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    existing.SectionNumber != section)
-                {
-                    Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
-                }
-                if (DetailHost.Content is not SectionDetailView detail ||
-                    !string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    detail.SectionNumber != section)
+                if (ShowTheSection(folder, courseCode, section) is not { } detail)
                 {
                     answered.TrySetResult(null);
                     return;
@@ -1334,6 +1321,26 @@ public sealed partial class MainWindow : Window
                 answered.TrySetResult(null);
             }
         }
+    }
+
+    /// <summary>
+    /// Shows a section in this window, where another is showing: what a deploy
+    /// of it asks or says is never over another section, whose "index" is not
+    /// the one meant (#1175's W1). On the window's own thread. Null when this
+    /// window cannot: it has closed, is on another folder, or the section is
+    /// not there.
+    /// </summary>
+    internal SectionDetailView? ShowTheSection(string folder, string courseCode, int section)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder)) return null;
+        if (Shown() is { } already) return already;
+        Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
+        return Shown();
+
+        SectionDetailView? Shown() =>
+            DetailHost.Content is SectionDetailView detail &&
+            string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
+            detail.SectionNumber == section ? detail : null;
     }
 
     /// <summary>

@@ -1861,8 +1861,13 @@ internal sealed class SectionVerbDialog
         }
         var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _isAtDeploy = true };
         view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
+        ContentDialog AtItsTurn()
+        {
+            window.ShowTheSection(left.Folder, left.CourseCode, left.Section);
+            return view._dialog;
+        }
         await window.UnlessItCloses(
-            Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed), null);
+            Plantoir.Services.DialogGate.ShowInTurnAsync(AtItsTurn, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed), null);
         // A button still at work as the window closed decides itself, in SettleWhatIsLeft.
         if (view._stage != Stage.Working) view.LeaveItForNow();
         return window.IsClosed ? default : view._restAtDeploy;

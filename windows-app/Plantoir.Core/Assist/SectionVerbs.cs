@@ -437,10 +437,22 @@ public sealed class SectionVerbs : IAsyncDisposable
         if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
     }
 
-    /// <summary>How the front page followed the hide that Finish made whole at Deploy (<see cref="AssistWorkspace.FrontPageAfterAHideWasFinished"/>), off the caller's thread.</summary>
-    public static Task<FrontPageStillShows?> TheFrontPageAfterFinish(ChangeLeftPartWay finished) =>
-        Task.Run(() => new AssistWorkspace(finished.Folder, new NoLauncher()) { Surface = AssistSurface.Menu }
-            .FrontPageAfterAHideWasFinished(finished.CourseCode, finished.Section, finished.Left.PagesChanged));
+    /// <summary>The front page before the classes unticked at Deploy are hidden (<see cref="AssistWorkspace.FrontPageBeforeTheHideAtDeploy"/>), off the caller's thread.</summary>
+    public static Task<string?> TheFrontPageBeforeTheHide(string folder, string courseCode, int section) => Task.Run(() =>
+    {
+        try { return TheMenusOwn(folder).FrontPageBeforeTheHideAtDeploy(courseCode, section); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException) { return null; }   // no working folder: the hide says so
+    });
+
+    /// <summary>Whether it followed them (<see cref="AssistWorkspace.FrontPageAfterTheHideAtDeploy"/>), after a Finish too, off the caller's thread.</summary>
+    public static Task<FrontPageAtDeploy> TheFrontPageAfterTheHide(string folder, string courseCode, int section,
+                                                                   IReadOnlyCollection<string> hidden, string? before) => Task.Run(() =>
+    {
+        try { return TheMenusOwn(folder).FrontPageAfterTheHideAtDeploy(courseCode, section, hidden, before); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException) { return new FrontPageAtDeploy(null, CannotTell: true); }
+    });
+
+    private static AssistWorkspace TheMenusOwn(string folder) => new(folder, new NoLauncher()) { Surface = AssistSurface.Menu };
 
     /// <summary>Writing the front page runs no launcher.</summary>
     private sealed class NoLauncher : ILauncherRunner

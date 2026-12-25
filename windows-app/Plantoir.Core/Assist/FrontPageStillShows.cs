@@ -35,6 +35,18 @@ public readonly record struct FrontPageTry(FrontPageStillShows? StillBehind, str
 }
 
 /// <summary>
+/// Whether a section's front page followed the classes hidden at Deploy (#1068,
+/// ruling 227.2). As it is by default it did, and the deploy may go on.
+/// </summary>
+/// <param name="Behind">What to say, with Try Again and Cancel; null when there is nothing to say.</param>
+/// <param name="CannotTell">It could not be read before the hide nor after it, so which class it shows is not known: nothing is deployed.</param>
+public readonly record struct FrontPageAtDeploy(FrontPageStillShows? Behind, bool CannotTell = false)
+{
+    /// <summary>The deploy may go on as it is.</summary>
+    public bool HasFollowed => Behind is null && !CannotTell;
+}
+
+/// <summary>
 /// What a teacher reads when a change moved a section's pages and the front
 /// page could not follow (#1175, rulings 222.3, 223.4 and 223.5; the mac's
 /// <c>FrontPageStillShows</c>): which class it still shows, why, and how to

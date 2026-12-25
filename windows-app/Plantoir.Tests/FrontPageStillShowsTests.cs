@@ -1096,7 +1096,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
     [InlineData("Views/SectionVerbDialog.cs", "else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);")]
     [InlineData("Views/SectionVerbDialog.cs", "if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)")]
     [InlineData("Views/SectionVerbDialog.cs", "else ShowResult(behind.AnswerAfter(tried, answer));")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "still => FrontPageStillShowsDialog.AskInTurn(_window, still),")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),")]
     [InlineData("Views/SectionDetailView.xaml.cs", "still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))")]
     [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await rememberTheFrontPage(behind);")]
     [InlineData("Views/StartOfYearDialog.cs", "args.Cancel = true;\n                await TryAgainOnTheFrontPage(leftBehind);")]

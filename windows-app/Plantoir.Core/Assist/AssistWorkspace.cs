@@ -1554,8 +1554,9 @@ public sealed partial class AssistWorkspace
     /// backwards, and hiding the newest one falls back to the previous
     /// without a line of code for the case.
     /// </summary>
+    /// <param name="frontPage">Its text, where the caller has it; null reads it, and one that cannot be read is then null too.</param>
     private IndexChange? IndexChangeFor(
-        Course course, int section, IReadOnlyList<PlannedPage> pages, IReadOnlyList<PlannedDate> inherited)
+        Course course, int section, IReadOnlyList<PlannedPage> pages, IReadOnlyList<PlannedDate> inherited, string? frontPage = null)
     {
         var classPages = ClassPages(course, section);
         if (classPages.Count == 0) return null;
@@ -1577,9 +1578,12 @@ public sealed partial class AssistWorkspace
         if (newest is null) return null;   // nothing published: leave the front page alone
 
         string indexPath = SectionIndex.PathFor(course, section);
-        string? indexText;
-        try { indexText = ReadTheFrontPage(indexPath); }
-        catch { return null; }
+        string? indexText = frontPage;
+        if (indexText is null)
+        {
+            try { indexText = ReadTheFrontPage(indexPath); }
+            catch { return null; }
+        }
         if (indexText is null) return null;
 
         var pointer = PointerFor(course, section, newest);
@@ -2780,6 +2784,8 @@ public sealed partial class AssistWorkspace
             text = asItIs;
             withDate = index.Pointer is null ? null : SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail);
         }
+        // Held so that it cannot even be read: it has not followed (#1068).
+        catch (Exception error) when (CouldNotBeReadNow(error)) { return new FrontPageFollowing.Refused(IsReadOnly: false, ClassShownInstead(index)); }
         catch { return new FrontPageFollowing.NothingToChange(); }
         if (withDate is null || withDate == text) return new FrontPageFollowing.NothingToChange();
         try { Save(path, withDate); }

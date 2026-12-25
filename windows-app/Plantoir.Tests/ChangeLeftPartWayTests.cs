@@ -408,7 +408,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.True(asked >= 0 && said > asked, "the joined names are said at Deploy");
         Assert.Contains("if (hid.Cancelled) return LaterClassesAnswer.Cancelled;", view[asked..said]);
         string dialog = AppSource("Views/SectionVerbDialog.cs");
-        Assert.Contains("DialogGate.ShowInTurnAsync(() => view._dialog,", dialog);
+        Assert.Contains("DialogGate.ShowInTurnAsync(AtItsTurn,", dialog);
         Assert.Contains("if (view._stage != Stage.Working) view.LeaveItForNow();", dialog);
     }
 

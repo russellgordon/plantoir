@@ -148,12 +148,14 @@ public sealed partial class MainWindow
     /// <summary>
     /// Cancel over that front page: the classes hidden for the deploy are
     /// published again and the step is off the Undo list (ruling 227.2).
-    /// Callable on any thread, and on the window's own as it closes.
+    /// Callable on any thread, and on the window's own as it closes. False when
+    /// they could not be.
     /// </summary>
-    internal static void TakeBackTheHide(string folder, string code, int section, long step)
+    internal static bool TakeBackTheHide(string folder, string code, int section, long step)
     {
-        if (UndoTakenBack.TakeBackTheHide(folder, code, section, step) is { } why)
-            App.LogDiagnostic($"the hide at Deploy could not be taken back: {why}");
+        if (UndoTakenBack.TakeBackTheHide(folder, code, section, step) is not { } why) return true;
+        App.LogDiagnostic($"the hide at Deploy could not be taken back: {why}");
+        return false;
     }
 
     /// <summary>The hide was taken back: the front page is right as it is, so this window's commands forget that it was refused, and Edit ▸ Undo is judged again.</summary>
@@ -168,11 +170,11 @@ public sealed partial class MainWindow
     // ---- A deploy that waits for an answer in this window (#1068, rulings 227.2 and 228.2) ----
 
     /// <summary>
-    /// What cancels it as this window closes. Called on the window's own
-    /// thread before Plantoir can quit with its last window, so a hide to be
-    /// taken back is taken back first. Null when no deploy waits here.
+    /// Each is cancelled as this window closes: on the window's own thread,
+    /// before Plantoir can quit with its last window, so a hide to be taken
+    /// back is taken back first.
     /// </summary>
-    internal Action? CancelsTheDeployThatWaits { get; set; }
+    internal DeploysThatWait DeploysThatWait { get; } = new();
 
     private readonly TaskCompletionSource _hasClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -181,8 +183,7 @@ public sealed partial class MainWindow
 
     private void AnswerTheDeployThatWaitsAsTheWindowCloses()
     {
-        try { CancelsTheDeployThatWaits?.Invoke(); }
-        catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the deploy waiting could not be cancelled: {ex.Message}"); }
+        DeploysThatWait.CancelAll(problem => App.LogDiagnostic($"MainWindow.Closed: a deploy waiting could not be cancelled: {problem.Message}"));
         _hasClosed.TrySetResult();
     }
 
@@ -190,7 +191,8 @@ public sealed partial class MainWindow
     /// The answer of a dialog, or <paramref name="otherwise"/> once the window
     /// has closed under it: nothing in WinUI promises that a ContentDialog ends
     /// with its window, and the deploy, the in-app assistant's among them,
-    /// waits on this answer in every window that shows the section.
+    /// waits on this answer in every window that shows the section. An answer
+    /// that comes as the window closes is the closing's: nothing is deployed.
     /// </summary>
     internal async Task<T> UnlessItCloses<T>(Task<T> answer, T otherwise)
     {
@@ -199,10 +201,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A message with Try Again and Cancel over a deploy that waits, at its turn. True for Try Again, once the message has left the window; Cancel, Escape and a window that has gone are all Cancel.</summary>
-    internal async Task<bool> AsksToTryAgain(Func<ContentDialog> make)
+    /// <param name="showsTheSection">Called at its turn: the message is about the section it says "index" of (<see cref="ShowTheSection"/>).</param>
+    internal async Task<bool> AsksToTryAgain(Action showsTheSection, Func<ContentDialog> make)
     {
         XamlRoot? Root() => IsClosed ? null : Content?.XamlRoot;
-        ContentDialogResult? pressed = await UnlessItCloses(DialogGate.ShowInTurnAsync(make, Root, () => !IsClosed), null);
+        ContentDialogResult? pressed = await UnlessItCloses(DialogGate.ShowInTurnAsync(() =>
+        {
+            showsTheSection();
+            return make();
+        }, Root, () => !IsClosed), null);
         if (pressed != ContentDialogResult.Primary) return false;
         await Task.WhenAny(DialogGate.WhenFreeAsync(Root), UntilItCloses);
         return !IsClosed;
