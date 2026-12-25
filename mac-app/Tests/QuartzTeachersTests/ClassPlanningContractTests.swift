@@ -680,10 +680,11 @@ final class ClassPlanningContractTests: XCTestCase {
             to: AssistFixture.pageURL(of: "Unit 1, Day 5", in: made.course)
         )
 
-        let said: String = await run(
+        let refused: AssistToolOutcome = await outcome(
             made.runner, "add_next_class",
             ["course": "ICS3U", "section": 1, "duplicate": "Unit 1, Day 2"]
         )
+        let said: String = refused.detail
 
         let lesson: String = try XCTUnwrap(try? String(
             contentsOf: AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course), encoding: .utf8
@@ -698,9 +699,11 @@ final class ClassPlanningContractTests: XCTestCase {
             AssistWording.thePlaceForTheCopyIsStillTaken(
                 page: "Unit 1, Day 3",
                 backupNamed: ClassPlanningContractTests.backupName(of: made.course)
-            ),
-            "The refusal is the contract's sentence, not one of its own: \(said)"
+            ) + " I couldn’t finish changing “Unit 1, Day 5” and “Unit 1, Day 4”, so look them over in Obsidian "
+              + "before they go on your website.",
+            "The contract's sentence, then the classes it has not named (ruling 223.11): \(said)"
         )
+        XCTAssertEqual(refused.summary, said, "the teacher reads the same")
 
         // The room HAD been made by the time it refused, so the trail carries
         // the one line that explains classes that moved with no copy to show

@@ -525,6 +525,7 @@ enum ClassInsertionPlanner {
         }
         return ClassChangeOutcome(
             message: message, created: created, leftUndoneFromTheMenu: leftUndone.joined(separator: " "),
+            notDated: notDated, notFinished: unfinished,
             wroteSomething: !created.isEmpty || !renamed.isEmpty || moved > 0 || linksRewritten > 0
         )
     }

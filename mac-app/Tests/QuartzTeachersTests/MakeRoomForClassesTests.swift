@@ -252,9 +252,11 @@ final class MakeRoomForClassesTests: XCTestCase {
     }
 
     /// Ruling 223.11: a class that cannot be read, and so keeps its old day,
-    /// is named in the Section menu's line, in an assistant's answer, and in
-    /// the answer of a Duplicate that made room, which plans the same way.
-    /// MUST FAIL with the class passed over in silence.
+    /// is named in the Section menu's line, in the line Plantoir's own
+    /// assistant window shows, in an outside assistant's answer, and in the
+    /// same two places for a Duplicate that made room, which plans the same way.
+    /// MUST FAIL with the class passed over in silence, or named only in the
+    /// model's copy.
     @MainActor
     func testAClassThatKeptItsOldDayIsNamedToWhoeverAsked() async throws {
         let toAnAssistant: String =
@@ -263,6 +265,8 @@ final class MakeRoomForClassesTests: XCTestCase {
             "“Unit 2, Day 1” could not be finished, so look it over in Obsidian before it goes on your website."
         let asked: [(surface: AssistToolRunner.Surface, tool: String, extra: [String: Any], sentence: String)] = [
             (surface: .menu, tool: "make_room_for_classes", extra: ["unit": 1, "atDay": 2], sentence: fromTheMenu),
+            (surface: .local, tool: "make_room_for_classes", extra: ["unit": 1, "atDay": 2], sentence: toAnAssistant),
+            (surface: .local, tool: "add_next_class", extra: ["duplicate": "Unit 1, Day 1"], sentence: toAnAssistant),
             (surface: .mcp, tool: "make_room_for_classes", extra: ["unit": 1, "atDay": 2], sentence: toAnAssistant),
             (surface: .mcp, tool: "add_next_class", extra: ["duplicate": "Unit 1, Day 1"], sentence: toAnAssistant),
         ]
@@ -281,10 +285,40 @@ final class MakeRoomForClassesTests: XCTestCase {
             arguments["section"] = 1
             let outcome: AssistToolOutcome = await outcomeOf(made.runner, one.tool, arguments)
 
-            let said: String = one.surface == .menu ? outcome.summary : outcome.detail
+            let said: String = one.surface == .mcp ? outcome.detail : outcome.summary
             XCTAssertEqual(times(one.sentence, in: said), 1, "\(one.tool) \(one.surface): \(said)")
+            if one.surface == .local {
+                XCTAssertEqual(times(one.sentence, in: outcome.detail), 1, "the model reads it once too: \(outcome.detail)")
+            }
             XCTAssertEqual(try Data(contentsOf: page), unreadable, "The page is left as it was.")
             XCTAssertTrue(try pageNames(in: made.course).contains("Unit 1, Day 3.md"), "The rest is made.")
+        }
+    }
+
+    /// Ruling 223.11: Duplicate refused once the room is made, because the
+    /// copy could not be made certainly hidden, names a class that kept its
+    /// old day too, to the teacher and to the model.
+    /// MUST FAIL with the refusal by itself.
+    @MainActor
+    func testARefusedCopyStillNamesAClassThatKeptItsOldDay() async throws {
+        let made = try AssistFixture.makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        try seedAUnit(in: made.course)
+        // A tab in its settings: no copy of it can be vouched for as hidden.
+        try "---\ntitle: Unit 1, Day 1\ntags:\n\t- a\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\none\n"
+            .write(to: AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course), atomically: true, encoding: .utf8)
+        try Data([0xFF, 0xFE, 0xFF]).write(to: AssistFixture.pageURL(of: "Unit 2, Day 1", in: made.course))
+
+        let outcome: AssistToolOutcome = await outcomeOf(
+            made.runner, "add_next_class", ["course": "ICS3U", "section": 1, "duplicate": "Unit 1, Day 1"]
+        )
+
+        for said in [outcome.summary, outcome.detail] {
+            XCTAssertTrue(said.hasPrefix("“Unit 1, Day 1” was not copied"), said)
+            XCTAssertTrue(said.hasSuffix(
+                " Look the section over in Plantoir. I couldn’t finish changing “Unit 2, Day 1”, "
+                + "so look it over in Obsidian before it goes on your website."
+            ), said)
         }
     }
 
