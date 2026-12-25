@@ -66,6 +66,8 @@ public class CurriculumConnectionsSettingsUiTests
             Assert.InRange(line.Top, button.Bottom - 2, button.Bottom + button.Height);
         }
         Assert.True(Becomes(() => app.FindOrNull(Line, TimeSpan.Zero) is null && app.Find(Folded, "the second button").IsEnabled), "the buttons never came back");
+        // Again, now that the pictures have long been read.
+        Assert.DoesNotContain(Expectation, DrivenApp.TextsUnder(app.Find("courseSettingsForm", "the form")));
     }
 
     /// <summary>

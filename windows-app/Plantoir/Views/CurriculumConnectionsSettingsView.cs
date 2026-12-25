@@ -144,6 +144,7 @@ internal sealed class CurriculumConnectionsSettingsView
         };
         AutomationProperties.SetAutomationId(button, "curriculumConnectionsInformation");
         AutomationProperties.SetName(button, CourseSettingsWording.ConnectionsLabel);
+        ToolTipService.SetToolTip(button, CourseSettingsWording.ConnectionsLabel);
         return button;
     }
 
