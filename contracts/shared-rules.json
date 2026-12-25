@@ -36139,8 +36139,7 @@
         "rule": "The numbers on the axes, the labels, the names and the key are `size`, in a plot drawn 400 wide: 11.1 on a phone 375 wide. The title keeps its own larger size.",
         "size": 13,
         "source": "page twenty-four",
-        "writersPart": "The title.",
-        "owed": "letteringSize"
+        "writersPart": "The title."
       },
       "contrast": {
         "rule": "How far a plot stands out from the page behind it, as a contrast ratio to 1, on a light page and on a dark one. `lettering` is every letter and number: WCAG 2.2, 1.4.3 Contrast (Minimum), “a contrast ratio of at least 4.5:1”. `drawing` is every bar, box, median, whisker, point and dot, by its fill or its outline: WCAG 2.2, 1.4.11 Non-text Contrast, “at least 3:1 against adjacent color(s)”, for “parts of graphics required to understand the content”. Measured in a browser (browser-checks/plots_draw.mjs, and the statplot row of rendered_features.mjs). The grid and the axis lines are measured there and not judged.",
@@ -36172,7 +36171,6 @@
       {"id": "fileColumns", "ruled": "236.1, item 9", "line": "xColumn:, yColumn: and groupColumn:; and message 25, a spreadsheet that is not CSV."},
       {"id": "emptyCell", "ruled": "236.3", "line": "An empty cell: that student is left out."},
       {"id": "csvEncoding", "ruled": "the director, 2026-12-25", "line": "A file is read whatever its encoding."},
-      {"id": "letteringSize", "ruled": "238.3", "line": "The lettering of a plot is 13."},
       {"id": "dataOnPaper", "ruled": "236, the page's note on paper", "line": "Only the plot prints."}
     ]
   },
