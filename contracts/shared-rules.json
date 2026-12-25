@@ -27479,7 +27479,7 @@
       "notRequired": "planCode is NOT in the MCP schema's required list: a call without it must be reachable, because its answer is the plan.",
       "honestLimit": "It proves a plan was made, not that a person read it. The tool's description asks the client to show the teacher the plan and wait."
     },
-    "backup": "A FRESH backup of the course for this act, and if it cannot be made nothing is written (wording.backupFailed; over MCP AssistWording.startOfYearNeedsABackup). From the app it is the teacher's (they pressed the button); over MCP it is the assistant's. Backup file names are unchanged (course-management.json).",
+    "backup": "A FRESH backup of the course for this act, and if it cannot be made nothing is written (in the app course-management.json backups.stoppedByTheBackup, with Try Again; over MCP AssistWording.startOfYearNeedsABackup). From the app it is the teacher's (they pressed the button); over MCP it is the assistant's. Backup file names are unchanged (course-management.json).",
     "undo": {
       "whole": "Whole-file copies, and the assistant's skip rule: a file changed since is left as it is and named.",
       "mcp": "undo_last_change, for as long as that MCP session lasts.",
@@ -28190,7 +28190,6 @@
       "takeThisBack": "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.",
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
-      "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
       "writeFailed": "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.",
       "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
       "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
@@ -32892,7 +32891,7 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
         "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
@@ -33010,7 +33009,7 @@
         "Offering 'new' on a Cloudflare section whose new website would reuse its address, with a warning beside it (the implementation review's W1): an answer whose result is the opposite of its words is not an answer. Since #915 the word makes the address a new one.",
         "A number or the month in place of the word (Russell, 2026-12-23, ruling 114: ask the teacher).",
         "Recording both halves of each marker's move in the menu's undo entry (the implementation review's I1, measured there): a deploy between the rollover and Undo Last Change left the new marker alone and DELETED the kept copy, last year's website's only record. The menu records the half that left the marker's place only, so an undo never deletes a kept copy.",
-        "Going on with a rollover from the menu when the copy of the course saved first could not be made (the director's ruling on the implementation review's I2): it is refused before anything is written, with wording.startOfYearNeedsABackup.",
+        "Going on with a rollover from the menu when the copy of the course saved first could not be made (the director's ruling on the implementation review's I2): it is refused before anything is written, with course-management.json backups.stoppedByTheBackup (ruling 223.1).",
         "Turning a scheduled deploy back on when the rollover is undone (the plan review's amendment 15, a SHOULD): left to #899's journal, which needs an operation for it; until then Edit > Undo puts the markers back and the schedule stays off, as the finished sheet already says."
       ]
     },
@@ -62403,6 +62402,7 @@
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
       { "id": "restoreHeldBackInGetReady", "says": "Could not restore {course}, over the Get Ready for the Year sheet", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },
+      { "id": "backupStoppedAChange", "says": "course-management.json backups.stoppedByTheBackup.wording.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeIsStillBeingMade", "says": "shared-rules.json undo.savesOfSeveralPages.anotherChange", "couldBeLost": null, "critical": false },
       { "id": "sectionNotRolledOver", "says": "assist-wording.json wording.rollOverStoppedTitle", "couldBeLost": null, "critical": false },
       { "id": "unitWordNotRenamed", "says": "shared-rules.json specialNames.renameUnitWord.problems.recordNotWritten", "couldBeLost": null, "critical": false },
