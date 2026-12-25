@@ -3411,12 +3411,12 @@
    }
   },
   "problemsTabKindDiagramOrGraph": {
-   "label": "Diagram or graph",
+   "label": "Diagram, graph or plot",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[9].label"
    },
    "windows": {
-    "label": "Diagram or graph",
+    "label": "Diagram, graph or plot",
     "say": "shared-rules#sectionProblems.kinds[9].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }

@@ -69,7 +69,7 @@ public static class SectionProblemsWording
         ["pageSettingsUnreadable"] = "Page settings",
         ["linksIntoHiddenPages"] = "Link to a hidden page",
         ["printPdfNotFound"] = "Handout",
-        ["figuresCouldNotBeDrawn"] = "Diagram or graph",
+        ["figuresCouldNotBeDrawn"] = "Diagram, graph or plot",
         ["swiftCouldNotBePrepared"] = "Swift program",
         ["quizzesNotReady"] = "Self-check question",
         ["runnableCodeShownAsPlainCode"] = "Runnable code",
