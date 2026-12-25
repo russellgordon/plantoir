@@ -45,6 +45,19 @@
 // force (a computed style, or a font the page has). Every case must show the
 // same, with the stylesheets in the same order.
 //
+// The gate runs 22 of the 61 cases (IN_THE_GATE), about 2 minutes: at least
+// one for every way a second tap has been seen to fail (#818 and its review),
+// with the five stylesheets spoiled together, since they share one path. The
+// rest take the same paths again with another file. RUN THEM ALL, about 5
+// minutes, whenever geogebra.inline.ts's loading (loadGeoGebra and what it
+// calls, openSketch) or the pinned GeoGebra changes:
+//
+//   PLANTOIR_SECOND_TAP_ALL=1 node browser-checks/geogebra_second_tap.mjs ...
+//
+// verify.sh passes that on too. Nearly all the time is each first tap's 4 s
+// (SHORT_LIMIT_MS); do not shorten it: on a busy Mac the tap might not reach
+// the file it is meant to lose.
+//
 // The page's own limit (GIVE_UP_MS, 60 s, geogebra.inline.ts) is shortened for
 // the FIRST tap only, by a setTimeout in the page that answers that one delay
 // sooner: the second tap has the page's whole limit. The limit is read from
@@ -108,6 +121,9 @@ for (const [file, matches] of [...OF_GEOGEBRA, ["the sketch's own file", isSketc
   for (const how of ["refused", "silent"]) CASES.push({ name: `${file} ${how}`, matches, how })
 }
 for (const [file, matches] of SHEETS) CASES.push({ name: `${file} dropped`, matches, how: "dropped" })
+// The first request for EACH of the five, not only the first request.
+const isAnyStyle = (path) => SHEETS.some(([, matches]) => matches(path))
+for (const how of ["refused", "silent", "dropped"]) CASES.push({ name: `all five stylesheets ${how}`, matches: isAnyStyle, how, files: SHEETS.length })
 // One stylesheet stands for the five from here on.
 const EACH_KIND = [...SCRIPTS, SHEETS[0]]
 for (const [file, matches] of EACH_KIND) {
@@ -123,9 +139,35 @@ CASES.push({ name: `${STYLES[1]} silent, then the page changed`, matches: SHEETS
 CASES.push({ name: "the engine's main file slow", matches: isEngine, how: "slow" })
 CASES.push({ name: "another sketch open, the sketch's own file silent", matches: isSketch, how: "silent", sketch: 3, openFirst: true })
 
+// The cases the gate runs, by name (see the top of this file).
+const IN_THE_GATE = [
+  ...SCRIPTS.flatMap(([file]) => [`${file} refused`, `${file} silent`]),
+  "all five stylesheets refused",
+  "all five stylesheets silent",
+  "all five stylesheets dropped",
+  "bundle.css silent",
+  "the sketch's own file silent",
+  "web3d.nocache.js late",
+  "the engine's main file late",
+  "the engine's main file between the taps",
+  "web3d.nocache.js refused, still down at the second tap",
+  "simple-bundle.css refused, still down at the second tap",
+  "web3d.nocache.js silent, then the page changed",
+  "bundle.css silent, then the page changed",
+  "the engine's main file slow",
+  "another sketch open, the sketch's own file silent",
+]
+const unknown = IN_THE_GATE.filter((name) => !CASES.some((item) => item.name === name))
+if (unknown.length > 0) {
+  console.log(`FAIL: the gate's list names cases there are not: ${unknown.join("; ")}`)
+  process.exit(1)
+}
+const EVERY_CASE = process.env.PLANTOIR_SECOND_TAP_ALL === "1"
+
 // What the server does with the first request for the case's file, once armed.
 let armed = null
 let spoiled = 0
+const spoiledFiles = new Set()
 let letGo = null
 // While true, the site refuses everything.
 let down = false
@@ -156,12 +198,15 @@ const server = await startSiteServer(siteFolder, {
       response.on("close", () => clearInterval(step))
       return true
     }
+    // Once each, for a case that spoils several files; otherwise once.
+    const before = armed.files ? spoiledFiles.has(path) : spoiled > 0
+    spoiledFiles.add(path)
     if (armed.how === "dropped") {
       spoiled += 1
       request.socket.destroy()
       return true
     }
-    if (spoiled > 0) return false
+    if (before) return false
     spoiled += 1
     if (armed.how === "refused") refuse()
     if (armed.how === "late" || armed.how === "between") {
@@ -324,6 +369,7 @@ async function drive(port) {
   const run = async (item) => {
     armed = null
     spoiled = 0
+    spoiledFiles.clear()
     letGo = null
     down = false
     offSite = null
@@ -347,6 +393,7 @@ async function drive(port) {
     await press(index)
     const gaveUp = await until(index, (now) => now.message !== "" || now.loaded)
     if (spoiled === 0) return { why: "the file was never asked for, so the first tap was not spoiled" }
+    if (item.files && spoiledFiles.size !== item.files) return { why: `${spoiledFiles.size} of its ${item.files} files were asked for and spoiled` }
     if (gaveUp.now.message !== words.couldNotLoad || gaveUp.now.loaded) return { why: `the first tap did not end in couldNotLoad: ${JSON.stringify(gaveUp.now)}` }
     if (!gaveUp.now.button || gaveUp.now.opening || gaveUp.now.boxShown || gaveUp.now.words !== "") return { why: `after the first tap the sketch is not back to its button: ${JSON.stringify(gaveUp.now)}` }
     if (item.how === "dropped") armed = null
@@ -406,7 +453,7 @@ async function drive(port) {
   }
 
   const failures = []
-  const chosen = CASES.filter((item) => only === undefined || item.name.includes(only))
+  const chosen = CASES.filter((item) => (only === undefined ? EVERY_CASE || IN_THE_GATE.includes(item.name) : item.name.includes(only)))
   if (chosen.length === 0) return finish(1, `FAIL: no case is named ${only}`)
   // The unspoiled open every case is compared with.
   await send("Page.navigate", { url: server.origin + page })
@@ -429,5 +476,5 @@ async function drive(port) {
     console.log(answer.why ? `NOT OPENED: ${item.name}: ${answer.why}` : `OPENED: ${item.name}: ${answer.ms} ms after the last tap`)
   }
   if (failures.length > 0) return finish(1, `FAIL: ${failures.length} of ${chosen.length} cases: ${failures.join("; ")}`)
-  finish(0, `OK: ${chosen.length} first taps spoiled, each sketch opened by the next tap`)
+  finish(0, `OK: ${chosen.length} of ${CASES.length} cases, each first tap spoiled, each sketch opened by the next tap`)
 }

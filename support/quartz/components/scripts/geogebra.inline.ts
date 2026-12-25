@@ -346,8 +346,8 @@ function keepStarter(box: HTMLElement) {
   }
 }
 
-async function sketchAsBase64(url: string): Promise<string> {
-  const answer = await fetch(url)
+async function sketchAsBase64(url: string, signal: AbortSignal): Promise<string> {
+  const answer = await fetch(url, { signal })
   if (!answer.ok) {
     throw new Error(`the sketch answered ${answer.status}`)
   }
@@ -795,11 +795,17 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
   let opened = false
   // The applet as the latest load handed it over: a reset passes a new one.
   let current: Api | null = null
+  // The wait for the sketch's own file ends with the tap that asked for it
+  // (#818): left open, it holds up the next tap's request for the same address
+  // for 20 s when the browser has a copy from an earlier visit (Chrome's own
+  // wait, measured).
+  const waiting = new AbortController()
   const failed = () => {
     if (settled) {
       return
     }
     settled = true
+    waiting.abort()
     if (!samePage()) {
       return
     }
@@ -958,7 +964,7 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
       // `sketch` is the file's address from the top of the site (the
       // transformer's slugifyFilePath), so it is joined to `root` here.
       fetchingSketch = true
-      parameters.ggbBase64 = await sketchAsBase64(address(spec.root, spec.sketch))
+      parameters.ggbBase64 = await sketchAsBase64(address(spec.root, spec.sketch), waiting.signal)
       fetchingSketch = false
     } else {
       parameters.perspective = spec.algebra ? "AG" : "G"

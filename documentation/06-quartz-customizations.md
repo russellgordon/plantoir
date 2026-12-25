@@ -4502,6 +4502,10 @@ three files, the sketch's own, three stylesheets and part 15).
   Which have not come is noted when a
   tap gives up and when the page changes, because Quartz then takes the links
   out of `<head>`.
+- **A tap that gives up ends its request for the sketch's own file**
+  (`waiting.abort`). Left open, it holds up the next tap's request for the same
+  file for 20 s when the browser has a copy of it from an earlier visit
+  (Chrome's own wait: five runs of five; not without a copy).
 - **The starter goes to `<head>`** as soon as `deployggb.js` has put it in the
   sketch's box (`keepStarter`). Clearing the box on a failure took it off the
   page, and a starter that arrives while off the page looks for its engine
@@ -4515,8 +4519,10 @@ three files, the sketch's own, three stylesheets and part 15).
 - **The check** is `browser-checks/geogebra_second_tap.mjs`, apart from
   `geogebra_applet.mjs` because it needs a server that spoils requests and a
   first tap whose 60 s is shortened. The last tap has the page's whole limit.
-  58 cases: each file refused and never answered, a stylesheet's connection
-  dropped, answers that come between the taps or after the second, a second
+  61 cases, 22 of them in the gate (about 2 minutes); the rest run with
+  `PLANTOIR_SECOND_TAP_ALL=1`, for a change to this loader or to the pinned
+  GeoGebra (about 5). They are: each file refused and never answered, a stylesheet's connection
+  dropped, all five stylesheets spoiled together, answers that come between the taps or after the second, a second
   tap with everything still refused, a page change between the taps. In every
   one it reads that each of the five stylesheets is in force, by a rule of its
   own that an unspoiled open showed, and that they are in the same order.

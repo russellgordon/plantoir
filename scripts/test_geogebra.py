@@ -880,6 +880,13 @@ class SecondTapTextPinTests(unittest.TestCase):
         # On every retry, not only when GeoGebra is started afresh.
         self.assertIn("    }\n    if (!(await askForStylesAgain())) {", self.function("loadGeoGebra"))
 
+    def test_a_tap_that_gives_up_stops_waiting_for_its_own_file(self):
+        # Left open, the request can hold up the next tap's for 20 s.
+        self.assertIn("await fetch(url, { signal })", self.function("sketchAsBase64"))
+        text = self.source()
+        failed = text[text.index("  const failed = () => {"):]
+        self.assertIn("waiting.abort()", failed[:failed.index("if (!samePage())")])
+
     def test_a_page_change_does_not_forget_the_stylesheets_that_never_came(self):
         # Quartz takes GeoGebra's links out of <head> (review M2).
         self.assertIn("pageChanges += 1\n    noteStyles()", self.source())
