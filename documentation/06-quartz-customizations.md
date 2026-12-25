@@ -3574,7 +3574,11 @@ own way. `myProgress.filter` holds the words, the rule and the cases.
   manifest's words. A club's word is empty: no unit menu, and a sentence for no
   matches that does not name one.
 - **Custom Dates opens on the first and the last class on the page**, so
-  nothing disappears before the student has set a day.
+  no class disappears before the student has set a day; Other pages, which
+  have no day, do.
+- **The totals, or the sentence in their place, are one `role="status"`** that
+  stays put while its content changes, so a screen reader says the counts a
+  choice changed and not the tables under them.
 - **The choice is not remembered; which levels are open still is.** A level the
   menus leave out is not drawn, so `rememberOpen` keeps its earlier answer
   instead of reading "not open".

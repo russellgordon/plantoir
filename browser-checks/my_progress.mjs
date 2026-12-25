@@ -28,7 +28,10 @@
 // dates say, tables, totals and counts alike; the date boxes only with Custom
 // Dates, holding the first and the last class; nothing matching says so in
 // place of the totals; a level left open is still open once everything is back;
-// and the choice is not remembered.
+// and the choice is not remembered. The totals, or the sentence in their
+// place, are one live region that stays put, so a screen reader says the
+// counts a choice changed. A club has the dates menu alone, and a page with
+// nothing but Other pages neither (the site's manifest, altered).
 //
 // #595, the page on PAPER (⌘P, background graphics off, as a browser prints
 // by default; myProgress.page.printing), in the light and the dark theme: every
@@ -90,10 +93,19 @@ const TYPES = {
   ".ico": "image/x-icon", ".woff2": "font/woff2", ".xml": "application/xml", ".txt": "text/plain",
 }
 
+// Set for the last part of the run: the site's own manifest made into a
+// club's, or into one of a site whose classes link no page that counts.
+let manifestServed = null
+
 function serve() {
   const server = createServer((request, response) => {
     let path = decodeURIComponent(new URL(request.url, "http://x").pathname)
     if (path.endsWith("/")) path += "index.html"
+    if (path === "/progress-manifest.json" && manifestServed !== null) {
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" })
+      response.end(JSON.stringify(manifestServed))
+      return
+    }
     let file = normalize(join(siteFolder, path))
     if (!file.startsWith(normalize(siteFolder))) {
       response.writeHead(403).end()
@@ -445,6 +457,10 @@ async function connect(chunk) {
       await evaluate(`document.documentElement.setAttribute("saved-theme", ${JSON.stringify(theme)})`)
       const screen = await evaluate(SHOWN)
       await send("Emulation.setEmulatedMedia", { media: "print", features })
+      // With background graphics on, the dark page prints dark: the marks
+      // carry their own white, which a browser leaves out with them off.
+      const markFill = await evaluate(`(() => { const mark = document.querySelector("[data-plantoir-progress] .plantoir-progress-mark"); return mark ? getComputedStyle(mark).backgroundColor : null })()`)
+      if (theme === "dark") expect(`${when}, on paper (dark): the marks can be seen with background graphics on`, markFill === "rgb(255, 255, 255)", markFill)
       const pdf = await send("Page.printToPDF", { printBackground: false, paperWidth: 8.5, paperHeight: 11 })
       await send("Emulation.setEmulatedMedia", { media: "", features })
       const name = `${when.replace(/[^a-z0-9]+/gi, "-")}-${theme}`
@@ -484,7 +500,8 @@ async function connect(chunk) {
     return { menus: Array.from(holder.querySelectorAll("label")).map(read), pages: pages.sort(),
              tables: Array.from(holder.querySelectorAll("details.plantoir-progress-unit > summary > span:first-child")).map((span) => span.textContent),
              totals: Array.from(holder.querySelectorAll(".plantoir-progress-totals li")).map((line) => line.textContent),
-             empty: holder.querySelector(".plantoir-progress-empty")?.textContent ?? null, hint: holder.querySelector(".plantoir-progress-hint") !== null }
+             empty: holder.querySelector(".plantoir-progress-empty")?.textContent ?? null, hint: holder.querySelector(".plantoir-progress-hint") !== null,
+             said: holder.querySelector("[role=status]")?.textContent ?? null, sameRegion: window.plantoirStatus === holder.querySelector("[role=status]") }
   })()`
   // Chosen as a student does: a press on the control, then its keys.
   const key = async (name, code, text) => {
@@ -565,7 +582,10 @@ async function connect(chunk) {
       expect(`${when}: exactly the pages the choice leaves, counted`, want.length > 0
         ? JSON.stringify(seen.pages) === JSON.stringify(want.map((page) => page.title).sort()) && seen.totals[0] === words.overall + countOf(done, total) && seen.empty === null
         : seen.pages.length === 0 && seen.tables.length === 0 && seen.totals.length === 0 && seen.empty === words.noMatches, { seen, want })
+      expect(`${when}: a screen reader is told the counts, or that nothing matches, and nothing else`,
+        seen.sameRegion && seen.said !== null && seen.said === (want.length > 0 ? seen.totals.join("") : words.noMatches), { said: seen.said, sameRegion: seen.sameRegion })
     }
+    await evaluate(`window.plantoirStatus = document.querySelector("[data-plantoir-progress] [role=status]"); true`)
     const first = await evaluate(MENUS)
     expect("the two menus: their words, their items in order, everything chosen, no date boxes",
       JSON.stringify(first.menus.map((menu) => [menu.word, menu.chosen, menu.options])) === JSON.stringify([
@@ -613,6 +633,32 @@ async function connect(chunk) {
     const again = await evaluate(MENUS)
     expect("the choice is not remembered", again.menus[0]?.chosen === words.allUnits && again.menus[1]?.chosen === words.allDates, again.menus)
     return pages.length
+  }
+  // A club, and a page with nothing but Other pages.
+  const checkFewerMenus = async () => {
+    const whole = await evaluate(`(async () => await (await fetch("/progress-manifest.json", { cache: "no-cache" })).json())()`)
+    const classes = []
+    for (const unit of whole.units) classes.push(...unit.classes)
+    const words = { ...whole.words, unitMenu: "", allUnits: "", noMatches: WORDS.noMatchesWithoutUnits }
+    manifestServed = { ...whole, words, units: [{ label: "All Meetings", classes }] }
+    await open(progress())
+    await waitForTable()
+    const club = await evaluate(MENUS)
+    expect("a club has the dates menu alone", club.menus.length === 1 && club.menus[0].word === WORDS.datesMenu && club.menus[0].chosen === WORDS.allDates
+      && club.tables[0] === "All Meetings", club)
+    await choose(0, WORDS.customDates)
+    await setDay(1, "2001-01-01")
+    const none = await setDay(2, "2001-01-02")
+    expect("a club with no match is not told of units", none.empty === WORDS.noMatchesWithoutUnits && none.said === none.empty, none)
+    const pages = []
+    for (const known of classes) pages.push(...known.pages)
+    manifestServed = { ...whole, units: [], other: { ...whole.other, pages: [...pages, ...whole.other.pages] } }
+    await open(progress())
+    await waitForTable()
+    const others = await evaluate(MENUS)
+    expect("a page with nothing but Other pages has no menu, and its pages", others.menus.length === 0 && others.tables.length === 1
+      && others.tables[0] === WORDS.otherPages && others.pages.length === pages.length + whole.other.pages.length, others)
+    manifestServed = null
   }
   const progress = () => `http://127.0.0.1:${siteServer.port}/My-Progress`
 
@@ -798,6 +844,7 @@ async function connect(chunk) {
       await expandFixture("after an untick and Back", TEACHER_TICKED + 1)
       await checkPaper("open, two ticked", TOTAL)
       const chosenFrom = await checkMenus()
+      await checkFewerMenus()
 
       // 6. The site's data cleared: a fresh profile for this site.
       await send("Storage.clearDataForOrigin", { origin: base, storageTypes: "local_storage" })
@@ -809,7 +856,7 @@ async function connect(chunk) {
       if (problems.length > 0) {
         return finish(1, "FAIL: " + problems.join("\nFAIL: "))
       }
-      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there; #595 printed in light and dark, every word shown on the paper, nothing from a closed level, inked pixels inside each mark: ${paperSaid.join(", ")}; the two menus over ${chosenFrom} pages, one unit, the last 7 and 30 days, custom dates and no match, each page and count as the manifest's dates say, the choice not remembered`)
+      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there; #595 printed in light and dark, every word shown on the paper, nothing from a closed level, inked pixels inside each mark: ${paperSaid.join(", ")}; the two menus over ${chosenFrom} pages, one unit, the last 7 and 30 days, custom dates and no match, each page and count as the manifest's dates say, the choice not remembered, the counts in one live region; a club with the dates menu alone; no menu with only Other pages`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }

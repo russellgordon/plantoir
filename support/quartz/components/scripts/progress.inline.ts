@@ -312,9 +312,16 @@ function draw(holder: HTMLElement, manifest: Manifest, root: string) {
   }
   const touched = anythingTouched(manifest, root)
   const results = element("div", "plantoir-progress-results")
+  // The totals, or the sentence in their place, in ONE element that stays put
+  // while what is in it changes: a screen reader then says what a choice did
+  // to the counts, and does not read every table again.
+  const counts = element("div", "plantoir-progress-counts")
+  counts.setAttribute("role", "status")
+  const tables = element("div", "plantoir-progress-tables")
+  results.append(counts, tables)
   const show = (unit: string, span: Span) => {
     results.dataset.everything = unit === "" && span === null ? "yes" : "no"
-    drawResults(results, keepChosen(manifest, unit, span), root, touched)
+    drawResults(counts, tables, keepChosen(manifest, unit, span), root, touched)
   }
   holder.replaceChildren(intro)
   // With no class on the page there is no unit and no date to choose.
@@ -326,7 +333,7 @@ function draw(holder: HTMLElement, manifest: Manifest, root: string) {
 }
 
 // The totals and the tables, for the part of the page the menus leave.
-function drawResults(results: HTMLElement, manifest: Manifest, root: string, touched: boolean) {
+function drawResults(counts: HTMLElement, tables: HTMLElement, manifest: Manifest, root: string, touched: boolean) {
   const words = manifest.words ?? {}
   const overall = { done: 0, total: 0 }
   const sections: { label: string; done: number; total: number; groups: { label: string | null; rows: Row[] }[] }[] = []
@@ -351,7 +358,8 @@ function drawResults(results: HTMLElement, manifest: Manifest, root: string, tou
 
   const drawn: HTMLElement[] = []
   if (sections.length === 0) {
-    results.replaceChildren(element("p", "plantoir-progress-empty", words.noMatches ?? ""))
+    counts.replaceChildren(element("p", "plantoir-progress-empty", words.noMatches ?? ""))
+    tables.replaceChildren()
     return
   }
   const totals = element("ul", "plantoir-progress-totals")
@@ -363,7 +371,7 @@ function drawResults(results: HTMLElement, manifest: Manifest, root: string, tou
     line.append(element("span", "", section.label), pill(words, section.done, section.total))
     totals.append(line)
   }
-  drawn.push(totals)
+  counts.replaceChildren(totals)
   if (!touched) {
     drawn.push(element("p", "plantoir-progress-hint", words.noTicksYet ?? ""))
   }
@@ -375,10 +383,10 @@ function drawResults(results: HTMLElement, manifest: Manifest, root: string, tou
     details.append(summary, ...unitContent(words, root, section.label, section.groups))
     drawn.push(details)
   }
-  results.replaceChildren(...drawn)
+  tables.replaceChildren(...drawn)
   // As the student left them; nothing remembered, everything folded.
   const open = rememberedOpen(root)
-  for (const details of results.querySelectorAll<HTMLDetailsElement>("details[data-level]")) {
+  for (const details of tables.querySelectorAll<HTMLDetailsElement>("details[data-level]")) {
     details.open = open.has(details.dataset.level ?? "")
   }
 }

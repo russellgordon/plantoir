@@ -222,8 +222,11 @@ $progress-paper-ink: #4e4e4e;
 
 @media print {
   :root[saved-theme="dark"] .plantoir-progress {
+    // White behind it for a browser told to print background graphics, whose
+    // dark page would hide the ink; with them off no fill is printed.
     & .plantoir-progress-mark {
       border-color: $progress-paper-ink;
+      background-color: #fff;
     }
 
     & li.plantoir-progress-item[data-ticked="true"] > .plantoir-progress-mark::after {

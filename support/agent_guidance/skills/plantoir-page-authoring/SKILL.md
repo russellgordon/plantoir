@@ -404,7 +404,7 @@ ticked on each page of the course - for their eyes only.
 **What the student sees.** One My Progress page per section, listed in the
 sidebar directly after the class folder (All Classes in a course), so second
 on most sites, and as the first bullet of Key Links. The page itself shows
-no date. It lists every page that has success criteria, each row reading
+no date beside a page or a class. It lists every page that has success criteria, each row reading
 done / total ("2 / 5") with a link back to the page, so a student ticks
 boxes only on the page itself, with the lesson in view - My Progress has no
 boxes of its own. Rows are grouped by the class page that first linked

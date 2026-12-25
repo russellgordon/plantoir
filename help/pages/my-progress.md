@@ -107,6 +107,15 @@ The {{control:myProgressTitle}} page counts the boxes that student has ticked. T
 
 {{say:shared-rules#myProgress.words.intro}}
 
+Two menus at the top show less of the page. The totals and the counts change with them.
+
+- **The first menu** starts at All Units. A student can choose one unit instead. If your course uses another word, such as Thread, the menu uses it too. A club has no units, so its page does not have this menu.
+- **The second menu** starts at {{control:myProgressAllDates}}. A student can choose {{control:myProgressLast7Days}}, {{control:myProgressLast30Days}} or {{control:myProgressCustomDates}}. The last one adds two boxes, for the first and the last date.
+
+A page goes by the date of the class it is grouped under. A page that no class links has no date, so it shows only when both menus show everything. If no class on your website links a page with boxes that count, the menus are not there.
+
+Students can print the page with the browser's own Print command. It prints as it shows, with the student's own ticks.
+
 {{picture:my-progress-2}}
 alt: The My Progress page on the class website, with a count of ticked boxes for each page.
 
