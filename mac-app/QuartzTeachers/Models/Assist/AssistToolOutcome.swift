@@ -120,6 +120,13 @@ struct AssistToolOutcome: Sendable, Equatable {
             || anotherProgramChanged != nil || isShownInTheWindow
     }
 
+    /// Whether the change was stopped with nothing changed, and can be tried
+    /// again: the working folder was away, or the backup or a page could not
+    /// be saved. What waits for the change, a deploy, waits still (#1068).
+    var isStoppedWithNothingChanged: Bool {
+        return folderAway != nil || saveStopped != nil || backupStopped != nil
+    }
+
     // MARK: - Initializer
 
     init(summary: String,

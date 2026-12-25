@@ -64,6 +64,7 @@ Read from the source, not run one by one.
 
 - The rule set above, with the buttons in Windows' order, and one trail line each time ("working folder not reopened", "a command that needs it").
 - `QuestionDialogScanTests.cs` needs its entry for `commandNeedsTheFolder`, and is red until then: both halves join one tree.
+- From the fix round (below), each to be matched.
 - Its places: `SectionVerbDialog.cs` 176, `StartOfYearDialog.cs` 34, `SectionDetailView.xaml.cs` 1373 and 1472, `SidebarPane.Menus.cs` 643, `AssistWorkspace.cs` 247, `LastWorkingFolder.cs` 44.
 - The Mac's: the door and the words, `Models/WorkspaceModel+TheFolderIsAway.swift`; asking again at a plan and a write, `Models/SectionVerbs.swift` (`plan`, `perform`); Deploy's stop, `Views/Section/SectionDetailVerbs.swift` (`answerAtDeploy`).
 
@@ -77,4 +78,25 @@ Closes its Mac part, the message. Windows' message is 225-G.
 
 ## To prove
 
-`CommandWhileTheFolderIsAwayTests`; must-fail rows in `vm-tools/guest/225-f-mustfail.json`. The new tests need the new code to compile, so each was seen red through its row, not before the code was written. Read from the source and not pressed: the buttons and row menus, Deploy's stop, Publish and Hide's empty list.
+`CommandWhileTheFolderIsAwayTests` and `CommandWhileTheFolderIsAwayPressedTests`; must-fail rows 1 to 27 in `vm-tools/guest/225-f-mustfail.json`. The neighbours that read the changed code, for the whole suite: `DeployAsksAboutLaterClassesTests`, `SectionVerbsTests`, `ChangeLeftPartWayTests`, `EditUndoCommandsTests`, `StoppedChangeAlertTests`, `WorkingFolderDriveAwayTests`.
+
+Read from the source and not pressed: the other row menus and buttons listed in `testEachCommandGoesThroughTheDoor`.
+
+## The fix round, 2026-12-25, and what Windows must match
+
+Findings: `vm-tools/briefs/2026-12-25-review-225-f.md`.
+
+1. **Deploy waits when the unticked classes could not be hidden (M1).** The folder going during the backup gives the backup's own message, as `whenItGoesBetween` says, not this one; the deploy went ahead all the same. Now the working folder away, a backup and a page that could not be saved all stop it the same way (`AssistToolOutcome.isStoppedWithNothingChanged`): the message is over the question, Try Again hides the same classes again, Cancel or OK cancels the deploy. The trail's line is written only once there is an answer, and the ticked classes are kept only when the deploy goes ahead.
+   - Windows: the same three stops; no "asked about classes dated after" line and no kept record while the message is up; a cancelled line after Cancel or OK.
+   - The join with `join/int76-front-page-and-try-again`: use `isStoppedWithNothingChanged` in `hideTheUntickedClasses`, in place of its own two.
+2. **Rebuild Preview's message waits until nothing is on the window (M2).** It is kept (`folderAwayToSay`) and said by `showAVerbResultIfWaiting`, which the closing of each sheet and alert calls. No wait by time.
+   - Windows: say it when the dialog that is up has closed, by its own completion.
+3. **Undo and Redo ask for the folder only when nothing moved (L1).** A change in Settings needs no folder, and a moved folder may be reached through Open Recent.
+   - Windows: the same order, the move first.
+4. **Try Again on Undo judges the menu item afresh first (L2).** It was greyed while the folder was away, and the command was dropped.
+   - Windows: refresh the Undo item, wait for it, then choose.
+5. **Publish in Pages Hidden from Students, tried again after the folder was away, uses the copy an earlier press saved (L6).**
+   - Windows: the same; one backup for one change.
+6. The comment in `MenuCommandValues.swift` says that the door asks the disk at the press (L4).
+
+Not done: L3, a line for the contract (this round touched only the Mac): New Course, Copy a Page, Schedule Deploy, Class Dates and the unit word's Rename, once open, keep their own failure, and Rebuild Preview's "not rebuilt" does not ask again. L5 needs no change. L7 is with the set-asides.

@@ -87,6 +87,10 @@ final class LinksChecklistSheetModel: Identifiable {
     /// The safety copy the last press saved, which Try Again uses (#1068).
     private var copyOfTheStoppedPress: URL?
 
+    /// The last press found the working folder away, so the next is its Try
+    /// Again and may use the copy an earlier press saved (#1068).
+    private var theFolderWasAway: Bool = false
+
     /// Publish's press, through the wait every sheet's button uses (#899
     /// mac-c, the review's LOW 4), so a quit waits for the pages as it
     /// waits for a Save in hand (`ButtonWaitsForTheList.waitForEveryPress`).
@@ -368,9 +372,10 @@ final class LinksChecklistSheetModel: Identifiable {
             return
         }
         // Begun afresh, the press saves its own copy; Try Again uses the last (#1068).
-        if stage == .choosing {
+        if stage == .choosing && !theFolderWasAway {
             copyOfTheStoppedPress = nil
         }
+        theFolderWasAway = false
         stoppedChange = nil
         // Before the copy, which would make the folder anew where it was.
         if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
@@ -388,6 +393,7 @@ final class LinksChecklistSheetModel: Identifiable {
     /// its ticks, for Try Again.
     private func say(_ away: FolderThatIsAway) {
         stage = .choosing
+        theFolderWasAway = true
         stoppedChange = StoppedChange.theFolderIsAway(away)
     }
 
