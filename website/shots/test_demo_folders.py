@@ -469,8 +469,9 @@ class DeployPicture(unittest.TestCase):
     def test_no_ui_test_presses_a_button_the_question_has_lost(self):
         # #694 removed Keep All and Deploy; a UI test went on looking for it,
         # found nothing, and waited behind the question.
-        sheet = (REPO / "mac-app" / "QuartzTeachers" / "Views" / "Section" / "SectionVerbSheet.swift")
-        carried = set(re.findall(r'accessibilityIdentifier\("(sectionVerbSheet\w*)', sheet.read_text(encoding="utf-8")))
+        carried: set[str] = set()
+        for sheet in sorted((REPO / "mac-app" / "QuartzTeachers" / "Views" / "Section").glob("SectionVerbSheet*.swift")):
+            carried.update(re.findall(r'accessibilityIdentifier\("(sectionVerbSheet\w*)', sheet.read_text(encoding="utf-8")))
         for path in sorted(UI_TESTS.parent.glob("*.swift")):
             for name in re.findall(r'"(sectionVerbSheet\w*)', path.read_text(encoding="utf-8")):
                 self.assertIn(name, carried, f"{path.name} looks for {name}")

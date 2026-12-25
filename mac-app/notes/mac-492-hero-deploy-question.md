@@ -24,7 +24,8 @@ Setting the demo dates ahead was option 2 on the issue, and was not chosen.
 
 **Built.** `keepAllClassesDatedLaterIfAsked` (`DeployQuestion.swift`) watches for the question and the
 progress together, presses Return if the question comes, and waits for the
-sheet to go. No picture is saved unless progress is described. Nothing in
+sheet to go. Each of its three waits fails with its own message, and then no
+picture is saved. Nothing in
 `capture.py`, `shots.json` or `folders.json` had to change.
 
 `testReturningToASectionMidDeployShowsTheDeploy` looked for the removed Keep All
@@ -32,7 +33,16 @@ button; it now uses the same function.
 
 **Tests.** `website/shots/test_demo_folders.py`, class `DeployPicture`, five
 tests that read the source; red before the change, green after. The UI test
-files were compiled on the second Mac (run `492-build`), not run.
+files were compiled on the second Mac (run `492-build2`), not run.
+
+**The Cancel at the end (review, 2026-12-25).** Since #988 the test's closing
+Cancel click meets "Stop Deploy?". The test did not answer it, so the light
+pass's deploy could run on into the dark pass. It now presses Stop Deploy and
+waits for the progress to go.
+
+**Known, older than this change, left as it is.** A deploy that ends inside
+the four-second wait for a better step is photographed as "Done", and the test
+passes. Look at both pictures.
 
 **Owed, with a build and the screen, after the last interface merge.**
 

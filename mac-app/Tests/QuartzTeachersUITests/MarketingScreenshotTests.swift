@@ -496,7 +496,6 @@ final class MarketingScreenshots: MarketingScreenshotCase {
         guard keepAllClassesDatedLaterIfAsked(in: application, orUntil: milestone) else {
             // Nothing is saved: at the v1.5.0 cut the picture filed here was
             // of the question, not of a deploy.
-            XCTFail("Progress should be described while the site deploys")
             return
         }
 
@@ -522,6 +521,14 @@ final class MarketingScreenshots: MarketingScreenshotCase {
         let cancelButton: XCUIElement = application.buttons["taskCancelButton"]
         if cancelButton.exists {
             cancelButton.click()
+            // Cancel asks "Stop Deploy?" first (#988), unless that question
+            // is turned off or the deploy has just ended. Once stopped, the
+            // progress goes, and the next appearance's deploy can start.
+            let stopButton: XCUIElement = application.buttons["Stop Deploy"]
+            if stopButton.waitForExistence(timeout: 5) {
+                stopButton.click()
+            }
+            XCTAssertTrue(milestone.waitForNonExistence(timeout: 60), "The deploy should have stopped or ended")
         }
     }
 
