@@ -10,19 +10,19 @@ using Plantoir.Services;
 namespace Plantoir.Views;
 
 /// <summary>
-/// Draws a window's tips (#851) as WinUI's TeachingTip. It decides nothing:
-/// <see cref="TipsModel"/> says which come, asked only while this window is in
-/// front with no dialog up, and which are showing.
+/// Draws a window's tip (#851) as WinUI's TeachingTip, one at a time. It
+/// decides nothing: <see cref="TipsModel"/> says which comes, asked only while
+/// this window is in front with no dialog up, and which is showing.
 /// </summary>
 /// <remarks>
-/// <para>A tip here goes for one of five reasons: its close button, Escape
-/// while the keyboard is in it (F6 takes it there), its own button, tips turned off, or the control it points at gone from the screen.
-/// Not for a click elsewhere: a TeachingTip that closes so has no close button.</para>
+/// <para>A tip goes by its close button, Escape while the keyboard is in it (F6
+/// takes it there), its own button, its feature being used, tips turned off, or
+/// the control it points at gone from the screen. Not for a click elsewhere: a
+/// TeachingTip that closes so has no close button.</para>
 ///
-/// <para>The first tip an earlier teacher sees comes with a second, at the same
-/// control. The second opens under the first, without an arrow, and moves up
-/// to the control when the first is closed. Where they are is read from the
-/// first one's popup once it has been laid out.</para>
+/// <para>The one that follows a tip opens at the same control, once the tip
+/// before it has left the screen: a TeachingTip says Closed only when its
+/// closing animation has ended.</para>
 /// </remarks>
 internal sealed class WindowTips
 {
@@ -33,14 +33,17 @@ internal sealed class WindowTips
     private readonly Func<IReadOnlyList<TipPlace>> _places;
     private readonly RedrawOnce _look;
 
-    /// <summary>What is drawn, by the tip's id.</summary>
-    private readonly Dictionary<string, TeachingTip> _drawn = new();
+    /// <summary>The tip drawn, and what draws it; null while none is.</summary>
+    private (Tip Tip, TeachingTip Drawing)? _drawn;
 
-    /// <summary>Where the tips showing point; null while none is.</summary>
+    /// <summary>Taken away and still closing; the next waits for them.</summary>
+    private readonly HashSet<TeachingTip> _leaving = new();
+
+    /// <summary>The one Escape closed: a TeachingTip gives the same reason for that as for its control going.</summary>
+    private TeachingTip? _closedByEscape;
+
+    /// <summary>Where the tip showing points; null while none is.</summary>
     private TipPlace? _at;
-
-    /// <summary>The tip the second was last put under; null while there is no pair.</summary>
-    private TeachingTip? _above;
 
     private bool _isInFront;
     private bool _waitsForADialog;
@@ -63,7 +66,7 @@ internal sealed class WindowTips
         window.Closed += (_, _) =>
         {
             App.Tips.Changed -= LookSoon;
-            foreach (Tip tip in App.Tips.ShowingIn(window)) App.Tips.Close(tip, withItsButton: false);
+            if (App.Tips.ShowingIn(window) is { } tip) App.Tips.Close(tip, TipWentBy.ItsPlaceWent);
         };
     }
 
@@ -75,18 +78,16 @@ internal sealed class WindowTips
     {
         if (_window.IsClosed) return;
         IReadOnlyList<TipPlace> places = _places();
-        IReadOnlyList<Tip> showing = App.Tips.ShowingIn(_window);
-        if (showing.Count > 0)
+        if (App.Tips.ShowingIn(_window) is { } showing)
         {
             bool stillThere = _at is { } at && places.Any(place => place.Id == at.Id && ReferenceEquals(place.Control, at.Control) && place.Stands);
-            if (!stillThere)
-                foreach (Tip tip in showing) App.Tips.Close(tip, withItsButton: false);
+            if (!stillThere) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);
         }
         else if (_isInFront)
         {
             if (DialogGate.IsOpen(_window.Content?.XamlRoot)) _ = LookWhenTheDialogHasGone();
             else if (App.Tips.ShowWhatIsDue(_window, places.Where(place => place.IsReady).Select(place => place.Id).ToList()))
-                _at = places.First(place => place.Id == App.Tips.ShowingIn(_window)[0].Id);
+                _at = App.Tips.ShowingIn(_window) is { } came ? places.First(place => place.Id == came.Id) : null;
         }
         Draw(App.Tips.ShowingIn(_window));
     }
@@ -100,39 +101,26 @@ internal sealed class WindowTips
         LookSoon();
     }
 
-    /// <summary>The screen as <paramref name="showing"/> has it: at most two, the second under the first.</summary>
-    private void Draw(IReadOnlyList<Tip> showing)
+    /// <summary>The screen as <paramref name="showing"/> has it. One that follows another keeps its place.</summary>
+    private void Draw(Tip? showing)
     {
-        foreach (string id in _drawn.Keys.Where(id => showing.All(tip => tip.Id != id)).ToList()) TakeAway(id);
-        if (showing.Count == 0 || _at is not { } at)
+        if (_drawn is { } drawn && drawn.Tip != showing) TakeAway(drawn.Drawing);
+        if (showing is null || _at is not { } at)
         {
             _at = null;
-            _above = null;
             return;
         }
-        TeachingTip first = Drawn(showing[0]);
-        PointAt(first, at, under: 0);
-        if (showing.Count == 1)
-        {
-            _above = null;
-            OpenOnceLoaded(first, () => { });
-            return;
-        }
-        if (ReferenceEquals(_above, first)) return;
-        _above = first;
-        TeachingTip second = Drawn(showing[1]);
-        // Low: after the first has been laid out.
-        OpenOnceLoaded(first, () => _window.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => OpenUnder(first, second, at)));
+        // Drawn already, even if it is closing now; or the one before it is still leaving, and its Closed looks again.
+        if (_drawn is not null || _leaving.Count > 0) return;
+        TeachingTip tip = Make(showing);
+        tip.Target = at.Control;
+        tip.PreferredPlacement = at.Placement;
+        OpenOnceLoaded(tip);
     }
 
-    /// <summary>Whether <paramref name="second"/> still belongs under <paramref name="first"/>: both showing, the first not closed.</summary>
-    private bool ArePaired(TeachingTip first, TeachingTip second) =>
-        !_window.IsClosed && ReferenceEquals(_above, first) && _drawn.ContainsValue(first) && _drawn.ContainsValue(second);
-
     /// <summary>The TeachingTip for <paramref name="tip"/>, made and in the window's tree, where it takes no room.</summary>
-    private TeachingTip Drawn(Tip tip)
+    private TeachingTip Make(Tip tip)
     {
-        if (_drawn.TryGetValue(tip.Id, out TeachingTip? made)) return made;
         var drawn = new TeachingTip { Title = tip.Title, Subtitle = tip.Text, IsLightDismissEnabled = false };
         AutomationProperties.SetAutomationId(drawn, "tip-" + tip.Id);
         AutomationProperties.SetName(drawn, tip.Spoken);   // what WinUI has Narrator say as it opens
@@ -141,32 +129,44 @@ internal sealed class WindowTips
             drawn.ActionButtonContent = button;
             drawn.ActionButtonClick += (_, _) => Press(tip);
         }
-        drawn.Closed += (_, _) =>
+        drawn.Closed += (_, args) =>
         {
             _root.Children.Remove(drawn);
-            // Not taken away here, so the teacher closed it, or the control it pointed at went.
-            if (_drawn.TryGetValue(tip.Id, out TeachingTip? now) && ReferenceEquals(now, drawn))
+            if (_leaving.Remove(drawn))
             {
-                _drawn.Remove(tip.Id);
-                App.Tips.Close(tip, withItsButton: false);
+                LookSoon();
+                return;
             }
+            if (_drawn is not { } now || !ReferenceEquals(now.Drawing, drawn)) return;
+            // Not taken away here, so the teacher closed it, or WinUI did as the control it points at went.
+            _drawn = null;
+            bool byTheTeacher = args.Reason == TeachingTipCloseReason.CloseButton || ReferenceEquals(_closedByEscape, drawn);
+            App.Tips.Close(tip, byTheTeacher ? TipWentBy.Closed : TipWentBy.ItsPlaceWent);
         };
-        _drawn[tip.Id] = drawn;
+        _drawn = (tip, drawn);
         _root.Children.Add(drawn);
         return drawn;
     }
 
-    private void TakeAway(string id)
+    private void TakeAway(TeachingTip drawn)
     {
-        if (!_drawn.Remove(id, out TeachingTip? drawn)) return;
-        if (drawn.IsOpen) drawn.IsOpen = false;   // Closed then takes it out of the tree
-        else _root.Children.Remove(drawn);
+        _drawn = null;
+        if (!drawn.IsOpen)
+        {
+            _root.Children.Remove(drawn);
+            return;
+        }
+        _leaving.Add(drawn);
+        drawn.IsOpen = false;   // its Closed then takes it out of the tree
     }
 
-    /// <summary>The tip's own button: the tip goes, then what it names opens.</summary>
+    /// <summary>
+    /// The tip's own button: the tip goes, then what it names opens. It has gone
+    /// by the time the quick start is told as used, so that closes nothing more.
+    /// </summary>
     private void Press(Tip tip)
     {
-        App.Tips.Close(tip, withItsButton: true);
+        App.Tips.Close(tip, TipWentBy.ItsButton);
         if (tip.ButtonOpensSettings) SettingsWindow.Show(SettingsSection.General);
         else if (tip.ButtonOpensHelpPage is { } page && ExternalLinks.Open(new Uri(PlantoirHelp.PageAddress(page))))
         {
@@ -175,31 +175,20 @@ internal sealed class WindowTips
         }
     }
 
-    // ---- Where they are --------------------------------------------------------------
+    // ---- Opening, and Escape ---------------------------------------------------------
 
-    /// <summary>At the control, or <paramref name="under"/> a tip of that height, which has the arrow.</summary>
-    private static void PointAt(TeachingTip drawn, TipPlace at, double under)
-    {
-        drawn.Target = at.Control;
-        drawn.PreferredPlacement = at.Placement;
-        // WinUI uses only the side it puts the tip on: below its control the Bottom, above it the Top.
-        drawn.PlacementMargin = new Thickness(0, under, 0, under);
-        drawn.TailVisibility = under > 0 ? TeachingTipTailVisibility.Collapsed : TeachingTipTailVisibility.Auto;
-    }
-
-    private void OpenOnceLoaded(TeachingTip drawn, Action opened)
+    private void OpenOnceLoaded(TeachingTip drawn)
     {
         if (drawn.IsLoaded)
         {
             Open(drawn);
-            opened();
             return;
         }
         void Loaded(object sender, RoutedEventArgs args)
         {
             drawn.Loaded -= Loaded;
-            Open(drawn);
-            opened();
+            // Taken away before it was ever on the screen: nothing to open.
+            if (_drawn is { } now && ReferenceEquals(now.Drawing, drawn)) Open(drawn);
         }
         drawn.Loaded += Loaded;
     }
@@ -223,33 +212,9 @@ internal sealed class WindowTips
         {
             if (args.Key != Windows.System.VirtualKey.Escape) return;
             args.Handled = true;
+            _closedByEscape = drawn;
             drawn.IsOpen = false;   // its Closed then tells the model
         };
-    }
-
-    /// <summary>
-    /// Opens <paramref name="second"/> under <paramref name="first"/> once the
-    /// first has been laid out, and moves it when the first's height changes
-    /// (larger text). A first whose popup cannot be found leaves the second
-    /// with no control to point at: WinUI puts it at the window's foot, clear
-    /// of the first.
-    /// </summary>
-    private void OpenUnder(TeachingTip first, TeachingTip second, TipPlace at)
-    {
-        if (!ArePaired(first, second)) return;
-        if (BodyOf(first) is not { } body)
-        {
-            OpenOnceLoaded(second, () => { });
-            return;
-        }
-        void Settle()
-        {
-            if (body.ActualHeight <= 0 || !ArePaired(first, second)) return;
-            PointAt(second, at, under: body.ActualHeight);
-            OpenOnceLoaded(second, () => { });
-        }
-        body.SizeChanged += (_, _) => Settle();
-        Settle();
     }
 
     /// <summary>What an open tip draws: the child of the popup that holds its title.</summary>

@@ -169,8 +169,6 @@ public sealed partial class MainWindow
         help.Add(new MenuFlyoutSeparator());
         Add(help, "Report a Problem…", "helpReportAProblem", null, null, () => ReportProblem_Click(this, new RoutedEventArgs()));
         help.Add(new MenuFlyoutSeparator());
-        // #851: its place on Windows is a PROPOSAL, not ruled (tips.helpMenu.place).
-        // To move it, move this line and the separator under it, and nothing else.
         Add(help, "Show Tips Again", "helpShowTipsAgain", null, null, ShowTipsAgain);
         help.Add(new MenuFlyoutSeparator());
         Add(help, "About Plantoir", "helpAbout", null, null, () => About_Click(this, new RoutedEventArgs()));

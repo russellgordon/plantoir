@@ -1149,11 +1149,11 @@ public static class ActivityTrail
         DeployedFolderCouldNotBeOpened,
 
         // ---- Tips (#851), each written by Plantoir.Core.Models.TipsModel. A tip is named by its title ----
-        /// <summary>A tip was shown; two when the one about turning tips off came with the first.</summary>
+        /// <summary>A tip was shown, one line a tip.</summary>
         TipShown,
         /// <summary>A tip went away, and whether its own button was pressed.</summary>
         TipClosed,
-        /// <summary>The switch in Settings was changed. Only off is written yet (<see cref="Plantoir.Core.Models.TipsOwed.TheSwitchInSettings"/>).</summary>
+        /// <summary>The switch in Settings was changed.</summary>
         TipsTurnedOffOrOn,
         /// <summary>Help ▸ Show Tips Again.</summary>
         TipsShownAgain,
