@@ -62,6 +62,9 @@ final class TipsModel {
     /// The places on screen now, each by a number of its own.
     @ObservationIgnored private var places: [UUID: Place] = [:]
 
+    /// Whether the teacher is at a window; a test gives its own answer.
+    @ObservationIgnored private let windowIsInFront: @MainActor (NSWindow) -> Bool
+
     /// True from the moment something changes to the ask that follows it.
     @ObservationIgnored private var isAboutToAsk: Bool = false
 
@@ -97,13 +100,15 @@ final class TipsModel {
             isUnderUITest: RealHome.isUnderUITest,
             hasStateDirectory: RealHome.stateDirectory != nil,
             arguments: ProcessInfo.processInfo.arguments
-        )
+        ),
+        isInFront: @escaping @MainActor (NSWindow) -> Bool = TipsModel.isInFront
     ) {
         let defaults: UserDefaults = PlantoirDefaults.defaults(for: store)
         self.settings = settings
         self.defaults = defaults
         self.runningRelease = runningRelease
         self.heldForThisRun = heldForThisRun
+        self.windowIsInFront = isInFront
         self.seen = defaults.stringArray(forKey: TipsModel.seenKey) ?? []
         self.used = defaults.stringArray(forKey: TipsModel.usedKey) ?? []
         self.lastShown = defaults.object(forKey: TipsModel.lastShownKey) as? Date
@@ -172,8 +177,8 @@ final class TipsModel {
         ActivityTrail.note(.tipShown, TipsTrail.shownLine(due))
     }
 
-    /// Takes a tip away: its close button, its own button or a click
-    /// elsewhere. Changes nothing that is kept.
+    /// Takes a tip away: its close button, its own button, its feature used
+    /// or its place gone. Changes nothing that is kept.
     func close(_ tip: PlantoirTip, withItsButton: Bool) {
         var stillShowing: [PlantoirTip] = []
         for shownTip in showing {
@@ -214,11 +219,14 @@ final class TipsModel {
     }
 
     /// The teacher used the feature this tip is about (`usedWhen`), so its
-    /// tip does not come (233.5). Kept once.
+    /// tip does not come (233.5), and goes if it is showing. Kept once.
     ///
     /// Nothing calls this for `printAPageAsAHandout`: whether a page an
     /// assistant marked counts is not ruled (`usedOwed`).
     func noteUse(ofTheFeatureOf tip: PlantoirTip) {
+        if showing.contains(tip) {
+            close(tip, withItsButton: false)
+        }
         if used.contains(tip.rawValue) {
             return
         }
@@ -287,7 +295,8 @@ final class TipsModel {
         }
     }
 
-    /// A click elsewhere, or the place gone: every tip there is closed.
+    /// The place has gone: every tip there is closed. A click elsewhere
+    /// closes nothing.
     func closeAll() {
         for tip in showing {
             close(tip, withItsButton: false)
@@ -308,16 +317,24 @@ final class TipsModel {
         }
     }
 
-    /// Asks for each window in turn, front one first.
+    /// Whether the teacher is at this window: it is the key window and
+    /// Plantoir is the active app. A tip that came behind another window
+    /// would be seen for good and never read.
+    static func isInFront(_ window: NSWindow) -> Bool {
+        return NSApp.isActive && window.isKeyWindow
+    }
+
+    /// Asks for the window the teacher is at, and for no other: one that
+    /// comes to the front asks then (`WindowRootView`).
     func askNow(now: Date = Date()) {
         if NSApp.modalWindow != nil {
             return
         }
         for window in NSApp.orderedWindows {
-            if !showing.isEmpty {
+            if windowIsInFront(window) {
+                askNow(in: window, now: now)
                 return
             }
-            askNow(in: window, now: now)
         }
     }
 

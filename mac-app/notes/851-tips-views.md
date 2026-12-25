@@ -12,11 +12,15 @@ Started 2026-12-25, 09:51; hard stop 12:41. Contract: `shared-rules.json` → `t
 
 ## How a tip comes, stays and goes
 
-- A place tells the one `TipsModel.shared` when it comes on screen, goes, or can or cannot be used. The model asks once everything changing in that moment has changed, front window first, so the contract's order decides and not which view appeared first.
+- A place tells the one `TipsModel.shared` when it comes on screen, goes, or can or cannot be used. The model asks once everything changing in that moment has changed, so the contract's order decides and not which view appeared first.
 - It asks again when a window becomes key, a sheet ends, tips are turned on, and after Show Tips Again. Not on a clock.
 - A hidden sidebar keeps its views and tells them nothing, so the split view is asked (`SidebarVisibility`): no tip comes there, and one there goes.
 - A tip belongs to one place in one window. `showWhatIsDue` does nothing while one is showing, so nothing replaces it. Its place going closes it; its control merely greyed does not.
 - Every showing is a new `Tip.id`: TipKit never draws a closed tip again.
+
+- It stays until its close button or its own button is pressed, its feature is used, its place goes or tips are turned off. A click elsewhere closes nothing: `.interactiveDismissDisabled()`, of which Apple says "On macOS, disabling interactive dismissal in a popover makes the popover nontransient". Seen in the stand-in app on macOS 26.7.3: the same click, sent through the app's own events, closes a plain popover and leaves this one, as do Escape and another app in front. Not seen on macOS 15.
+- It comes only in the key window, while Plantoir is the active app; a window that becomes key asks again.
+- VoiceOver gets one announcement for all that came, at a control too: a popover does not take the keyboard's focus (seen in the stand-in: the main window stays key).
 
 ## Two tips at once: proved before it was built
 

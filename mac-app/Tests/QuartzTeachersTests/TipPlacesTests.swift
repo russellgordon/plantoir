@@ -45,6 +45,33 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// Hears a notification until it is stopped.
+    @MainActor
+    final class NotificationWatcher: NSObject {
+
+        // MARK: - Stored properties
+
+        private let heard: (Notification) -> Void
+
+        // MARK: - Initializer
+
+        init(_ name: Notification.Name, heard: @escaping (Notification) -> Void) {
+            self.heard = heard
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(hear(_:)), name: name, object: nil)
+        }
+
+        // MARK: - Functions
+
+        @objc func hear(_ notification: Notification) {
+            heard(notification)
+        }
+
+        func stop() {
+            NotificationCenter.default.removeObserver(self)
+        }
+    }
+
     /// The tab bar both detail pages use, with a tip at its second tab.
     struct TabPage: View {
 
@@ -100,6 +127,10 @@ final class TipPlacesTests: XCTestCase {
     var screens: [ScreenUnderTest] = []
     var fixtures: [URL] = []
 
+    /// The window the teacher is at; nil for whichever is frontmost, since no
+    /// window of a test is ever the key window.
+    var windowInFront: NSWindow?
+
     // MARK: - Functions
 
     override func setUp() async throws {
@@ -134,7 +165,13 @@ final class TipPlacesTests: XCTestCase {
         let store: PreferenceStore = .suite(name: suiteName)
         return TipsModel(
             store: store, settings: AppSettings(store: store, windows: { UndoMenuWindows.none }),
-            runningRelease: "2.0.0", heldForThisRun: false
+            runningRelease: "2.0.0", heldForThisRun: false,
+            isInFront: { [weak self] (window: NSWindow) in
+                guard let front = self?.windowInFront else {
+                    return self?.isAScreen(window) ?? false
+                }
+                return window === front
+            }
         )
     }
 
@@ -145,6 +182,16 @@ final class TipPlacesTests: XCTestCase {
         workspace.window = screen.window
         model.askSoon()
         return screen
+    }
+
+    /// Whether this is a test's own window, not a popover or the host's.
+    func isAScreen(_ window: NSWindow) -> Bool {
+        for screen in screens {
+            if screen.window === window {
+                return true
+            }
+        }
+        return false
     }
 
     func emptyWorkspace() -> WorkspaceModel {
@@ -382,6 +429,63 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// A click anywhere else closes nothing: the popover is not transient,
+    /// and a click sent through the app leaves both tips. The behaviour is
+    /// what is red without `.interactiveDismissDisabled()`; the notes have the
+    /// same click closing a plain popover on screen.
+    func testAClickElsewhereClosesNothing() throws {
+        var shownBehaviour: NSPopover.Behavior?
+        let watcher: NotificationWatcher = NotificationWatcher(NSPopover.willShowNotification) { notification in
+            shownBehaviour = (notification.object as? NSPopover)?.behavior
+        }
+        defer {
+            watcher.stop()
+        }
+        let model: TipsModel = try model(leaving: nil)
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
+        let behaviour: NSPopover.Behavior = try XCTUnwrap(shownBehaviour, "the popover was not seen to open")
+        XCTAssertEqual(behaviour, .applicationDefined, "a transient one goes at any click")
+        for type in [NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseUp] {
+            let event: NSEvent = try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: 40, y: 40), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: screen.window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            NSApp.sendEvent(event)
+        }
+        settle()
+        XCTAssertEqual(model.showing, [.seeWhatYourCourseCovers, .tipsCanBeTurnedOff])
+        XCTAssertTrue(isDrawn(.seeWhatYourCourseCovers, on: screen))
+    }
+
+    /// Its feature used, it goes; the one that came with it stays.
+    func testUsingTheFeatureTakesItsTipAway() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        model.noteUse(ofTheFeatureOf: .seeWhatYourCourseCovers)
+        XCTAssertEqual(model.showing, [.tipsCanBeTurnedOff])
+        screen.wait("its tip goes") {
+            return !isDrawn(.seeWhatYourCourseCovers, on: screen)
+        }
+        XCTAssertTrue(isDrawn(.tipsCanBeTurnedOff, on: screen))
+    }
+
+    /// Both of a pair in one announcement, the first one first.
+    func testVoiceOverIsToldOfBothAtOnce() {
+        let first: PlantoirTip = .findAnswersInHelp
+        let second: PlantoirTip = .tipsCanBeTurnedOff
+        XCTAssertEqual(
+            TipsAtOnePlace.spoken([first, second]),
+            [first.title, first.text, second.title, second.text].joined(separator: " ")
+        )
+    }
+
     func testTurningTipsOffTakesItOffTheScreen() throws {
         let model: TipsModel = try model(leaving: .findAnswersInHelp)
         let made = try sidebar(model)
@@ -431,6 +535,24 @@ final class TipPlacesTests: XCTestCase {
         screen.wait("the tip goes with the sidebar") {
             return model.showing.isEmpty
         }
+    }
+
+    /// None in a window behind; it comes when that window comes to the front.
+    func testNoTipInAWindowBehind() throws {
+        let model: TipsModel = try model(leaving: .seeWhatYourCourseCovers)
+        let front: ScreenUnderTest = ScreenUnderTest(showing: EmptyView())
+        screens.append(front)
+        windowInFront = front.window
+        let behind: ScreenUnderTest = show(
+            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        settle()
+        XCTAssertEqual(model.showing, [], "behind another window")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.seeWhatYourCourseCovers.rawValue))
+        XCTAssertFalse(TipsModel.isInFront(behind.window), "the app's own answer, for a window that is not key")
+        windowInFront = behind.window
+        model.askSoon()
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: behind)
     }
 
     /// Two windows: the tip is in one of them only.

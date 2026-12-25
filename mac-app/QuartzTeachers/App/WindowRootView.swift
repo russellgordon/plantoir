@@ -89,6 +89,10 @@ struct WindowRootView: View {
                     workspace.rememberAsTheLastWorkingFolder()
                 }
             }
+            // A window can be key before Plantoir is the active app (#851).
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                TipsModel.shared.askSoon()
+            }
             // A sheet or alert on THIS window greys every menu verb (#457):
             // a menu key equivalent fires behind a sheet otherwise. AppKit's
             // own notifications rather than each presenter's state, because

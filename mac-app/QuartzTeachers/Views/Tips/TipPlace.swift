@@ -7,6 +7,9 @@ struct TipPlace: ViewModifier {
 
     // MARK: - Stored properties
 
+    /// How wide a tip that points is.
+    static let width: CGFloat = 300
+
     let tip: PlantoirTip
 
     /// Whether what the tip points at is on screen: a tab that is in the bar.
@@ -53,6 +56,13 @@ struct TipPlace: ViewModifier {
                 TipsAtOnePlace(tips: model.showing(at: place), model: model)
                     .tipBackground(Color.clear)
                     .frame(width: TipPlace.width)
+                    // A click elsewhere closes nothing: a tip closed is gone
+                    // for good. "On macOS, disabling interactive dismissal in
+                    // a popover makes the popover nontransient" (Apple).
+                    .interactiveDismissDisabled()
+                    .onAppear {
+                        TipsAtOnePlace.announce(model.showing(at: place))
+                    }
             }
             .onAppear {
                 tellTheModel()
@@ -70,6 +80,7 @@ struct TipPlace: ViewModifier {
 
     // MARK: - Functions
 
+    /// The control tells whether the tip's place is here, and usable.
     private func tellTheModel() {
         if isHere {
             model.placeIsHere(place, for: tip, in: workspace, isReady: isReady)
@@ -77,9 +88,6 @@ struct TipPlace: ViewModifier {
             model.placeHasGone(place)
         }
     }
-
-    /// How wide a tip that points is.
-    static let width: CGFloat = 300
 }
 
 extension View {
@@ -134,11 +142,12 @@ struct TipsAtTheFootOfTheSidebar: View {
             ForEach(tips, id: \.self) { tip in
                 OneTip(tip: tip, model: model)
                     .padding(.horizontal, 8)
-                    .onAppear {
-                        // Nothing moves to it, unlike a tip that points, so
-                        // VoiceOver is told.
-                        AccessibilityNotification.Announcement(tip.title + ". " + tip.text).post()
-                    }
+            }
+        }
+        .onChange(of: tips) { (before: [PlantoirTip], now: [PlantoirTip]) in
+            // Not when one of two is closed.
+            if before.isEmpty {
+                TipsAtOnePlace.announce(now)
             }
         }
         .padding(.vertical, tips.isEmpty ? 0 : 6)

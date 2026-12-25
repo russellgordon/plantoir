@@ -78,6 +78,27 @@ struct TipsAtOnePlace: View {
             }
         }
     }
+
+    // MARK: - Functions
+
+    /// Tells VoiceOver of tips that have come: the keyboard's focus stays
+    /// where it was (measured, for a popover too). ONE announcement, because
+    /// a second in the same moment cuts the first off.
+    static func announce(_ tips: [PlantoirTip]) {
+        if !tips.isEmpty {
+            AccessibilityNotification.Announcement(spoken(tips)).post()
+        }
+    }
+
+    /// What VoiceOver says of them, in the order they are drawn.
+    static func spoken(_ tips: [PlantoirTip]) -> String {
+        var sentences: [String] = []
+        for tip in tips {
+            sentences.append(tip.title)
+            sentences.append(tip.text)
+        }
+        return sentences.joined(separator: " ")
+    }
 }
 
 /// One tip, drawn by TipKit, with its close button and its own button.
