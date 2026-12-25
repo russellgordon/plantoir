@@ -18930,7 +18930,8 @@ other answers live beside it. Escape is Not Today.
 `sectionIndexPointer.whenItCannotFollow.afterDone`).** `FrontPageLeftBehind`
 keeps the class it still showed in
 `.publish_state/section<N>.front-page-left-behind.json`: written at Done on the
-sheet's message (the Section and Classes menus, Get Ready), and as it is said
+sheet's message (the Section and Classes menus, Get Ready), or when the sheet's
+window closes with it up (`theSheetWentAway`), and as it is said
 when an assistant is refused. `putRight` runs before the build: in
 `pressPreview`, before the question above; at Preview Again, after a repair or in
 Course Settings; at Rebuild Preview asked for, from
