@@ -45,4 +45,3 @@ A small app on macOS 26.7.3, each picture of its one window by `plantoir-shot.sh
 ## Owed
 
 - The printable page's use is not noticed: `usedOwed`. `testWhatIsNotRuledIsStillOwed` turns red when it is ruled.
-- "Show How in Help" opens the Help page `printing`, which the Help piece has to have.
