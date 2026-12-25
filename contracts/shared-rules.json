@@ -64233,12 +64233,12 @@
         "why": "What was used is forgotten too, so every tip comes back, used or not. A feature used after that keeps its tip away again."
       }
     ],
-    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button, its feature being used and its place going only take it away. A click elsewhere does not (237.2). Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
+    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and its place going only take it away. Its feature being used takes it away too, and is kept in `used` (237.3). A click elsewhere does nothing (237.2). Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
     "whenATipIsShowing": {
-      "rule": "One tip shows at a time. The tip that is showing goes when the teacher closes it (its close button, or Escape when the keyboard is in it), presses its own button, uses the feature it is about (237.3), when its place goes (another page or tab bar, a closed window), and when tips are turned off. Nothing else takes it away: not a click elsewhere (237.2), not another feature being used, not its control being greyed, and no clock.",
-      "whatFollows": "When a tip goes because it was closed, its own button was pressed or its feature was used, tipsCanBeTurnedOff opens in the same place at once, the same day, if the teacher used an earlier version, the running feature release is `release`, and it has not been seen. When a tip goes because its place went, nothing follows, and tipsCanBeTurnedOff comes after the next tip instead, on a later day. Nothing follows tipsCanBeTurnedOff itself. No other tip follows a tip: the day rule holds.",
+      "rule": "One tip shows at a time. The tip that is showing goes when the teacher closes it (its close button, or Escape when the keyboard is in it), presses its own button, uses the feature it is about (237.3), when its place goes (another page or tab bar, a closed window), when tips are turned off, and when Show Tips Again is chosen. Nothing else takes it away: not a click elsewhere (237.2), not another feature being used, not its control being greyed, and no clock.",
+      "whatFollows": "When a tip goes because it was closed, its own button was pressed or its feature was used, tipsCanBeTurnedOff opens in the same place at once, the same day, if the teacher used an earlier version, the running feature release is `release`, and it has not been seen. When a tip goes because its place went, nothing follows, and tipsCanBeTurnedOff comes after the next tip instead, on a later day. Nothing follows when tips are turned off. Nothing follows when Show Tips Again is chosen either: every tip is forgotten, that one too, and what is due is asked afresh by tips.cases, so a tip whose place is ready shows at once. Nothing follows tipsCanBeTurnedOff itself. No other tip follows a tip: the day rule holds.",
       "itsOwnButton": "Its own button closes the tip and opens what it names. The one that follows opens in the same place then, though Help is now in front of it: it stays, so it is there when the teacher comes back.",
-      "howToRunACase": "The facts are tips.factDefaults with `seen` holding what is `showing` and hoursSinceLastTip 0, then the case's `given` laid over them. `happens` is closed, itsButton, used (`the feature of the tip that is showing`), anotherFeatureUsed, clickElsewhere, greyed, placeGone or turnedOff. `expect` is the id showing afterwards, or null.",
+      "howToRunACase": "The facts are tips.factDefaults with `seen` holding what is `showing` and hoursSinceLastTip 0, then the case's `given` laid over them. `happens` is closed, itsButton, used (`the feature of the tip that is showing`), anotherFeatureUsed, clickElsewhere, greyed, placeGone, turnedOff or shownAgain (Show Tips Again). `expect` is the id showing afterwards, or null; after shownAgain it is what is there before the fresh ask.",
       "cases": [
         {
           "name": "an earlier teacher closes the first tip",
@@ -64365,6 +64365,13 @@
           "showing": "planYourUnits",
           "happens": "turnedOff",
           "expect": null
+        },
+        {
+          "name": "Show Tips Again is chosen",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "shownAgain",
+          "expect": null,
+          "why": "It no longer counts as seen, so it must not stay beside the tip that comes next."
         },
         {
           "name": "a new teacher closes the quick start tip",
@@ -64805,7 +64812,7 @@
             "MWH-12"
           ]
         },
-        "britishColumbiaNote": "Every other code of its 117 gets no tip. Left out on purpose, being near one of the kinds: MDMD-12, MMEDD10 to 12 and MNMD-11 (media: the page says that list has no media arts tip); MCINF11 and MCINF12 (information systems), MADIT09 and MWBDV10 (nothing says Python or Swift is taught); MTROV12 (vehicles and drones); MTAMJ12, MTFAC12 and the woodwork codes (craft, as Ontario's construction codes get none); MSS--09, MSS--10, MEPO-12 and MINST12 (social studies, not a history course).",
+        "britishColumbiaNote": "Every other code of its 117 gets no tip. Left out on purpose, being near one of the kinds: MDMD-12, MMEDD10 to 12 and MNMD-11 (Media Design and New Media: the page draws Digital Media, MDMD-12, with no tip, and the others are treated the same); MCINF11 and MCINF12 (information systems), MADIT09 and MWBDV10 (nothing says Python or Swift is taught); MTROV12 (vehicles and drones); MTAMJ12, MTFAC12 and the woodwork codes (craft, as Ontario's construction codes get none); MSS--09, MSS--10, MEPO-12 and MINST12 (social studies, not a history course).",
         "cases": [
           {
             "code": "MDM4U",
@@ -64973,7 +64980,7 @@
           {
             "code": "MMEDD11",
             "expect": null,
-            "why": "British Columbia's Media Design: its list has no media arts, as it has no music, drama, dance or French."
+            "why": "British Columbia's Media Design 11, treated as the page treats Digital Media."
           },
           {
             "code": "  mdm4u ",
@@ -65035,7 +65042,7 @@
         ]
       },
       "place": {
-        "rule": "Which subject tip's place is ready in a window, if any, and so which id goes into tips.facts.placesReady. A club never has one (class_page_scheme is \"numbered\"), nor a course kept for reference. Ten of the tips are at Open in Obsidian, the same control as printAPageAsAHandout. showDatesInFrench is at Language and region in the course's settings, as page twenty-one draws it under 3a.",
+        "rule": "Which subject tip's place is ready in a window, if any, and so which id goes into tips.facts.placesReady. A club never has one (class_page_scheme is \"numbered\"), nor a course kept for reference. A tip with `waitsFor` never has its place ready, so it never comes; each app tests this with a loop over the tips, not with cases: for a code of each, the place is none while `waitsFor` is there, and the tip's id once it is taken out. Ten of the tips are at Open in Obsidian, the same control as printAPageAsAHandout. showDatesInFrench is at Language and region in the course's settings, as page twenty-one draws it under 3a.",
         "given": {
           "course_code": "the course's code",
           "class_page_scheme": "as contracts/file-formats.json",
@@ -65530,7 +65537,7 @@
         "rule": "What the ten tips about Obsidian and printAPageAsAHandout are about is written on a page, so its use is read from the pages (235.5). It counts whoever typed it: the teacher or an assistant. A page that Plantoir itself put there (a ready-made course's, the example course's, a new course's starting pages) does not count until the teacher or an assistant changes it. The pages read are those of every course in the working folder of the window, courses kept for reference left out. A page holds a feature when the feature's own reader finds it there, whether or not students can see the page.",
         "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. And while such a tip is showing, each time its window comes to the front again: the teacher may have been in Obsidian doing what it says, and then it goes (237.3). Never on a clock, never on the thread that draws, and with tips off nothing is read.",
         "countingBegan": "The moment this teacher first ran a version that has tips, and from then on the moment Show Tips Again was last chosen, kept with what tips keep. A page counts only if its file was changed since. So Show Tips Again brings these tips back too, as page twenty-one says, although the pages are still there.",
-        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change.",
+        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change. When Plantoir itself later changes the text of a page that is still as it came (the unit word, the form of the curriculum connections), the page is still as it came: what is kept about it is renewed.",
         "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
         "holds": {
           "printAPageAsAHandout": "`printable: true` in the page's settings",
