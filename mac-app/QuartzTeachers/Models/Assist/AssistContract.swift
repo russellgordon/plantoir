@@ -452,7 +452,7 @@ enum AssistContract {
                 course: course, otherCourse: otherCoursePlaceholder
             ),
             // Taking something back. The placeholder stands in for the change's
-            // own past-tense clause — "unpublished Unit 4, Day 23" — which is
+            // own past-tense clause — "hid Unit 4, Day 23" — which is
             // what makes these sentences rather than slots: the undo used to
             // read "Undid unpublished 2 pages in ADA1O Section 1."
             "scheduleReplaces": AssistWording.scheduleReplaces(moment: momentPlaceholder),
@@ -1173,7 +1173,7 @@ enum AssistContract {
                              + "e.g. MCV4U — or, in askedAboutACourseThatIsNotHere, a code "
                              + "naming no course in the working folder at all",
                 "change": "what was done, as a past-tense clause naming it: "
-                        + "\"unpublished Unit 4, Day 23\". Never a bare count — the "
+                        + "\"hid Unit 4, Day 23\". Never a bare count — the "
                         + "teacher asked about a class, not about a number of files.",
                 "source": "where a list of class dates came from, in the teacher's own words, "
                         + "e.g. timetable.xlsx, block H",

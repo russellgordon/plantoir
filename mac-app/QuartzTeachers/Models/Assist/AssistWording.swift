@@ -662,8 +662,16 @@ nonisolated enum AssistWording {
     /// also came out reading like a report of success.
     ///
     /// `whatHappened` is always a past-tense clause naming what was done —
-    /// "unpublished Unit 4, Day 23" — so it can only ever land inside a
+    /// "hid Unit 4, Day 23" — so it can only ever land inside a
     /// sentence written on purpose.
+
+    /// The word that begins `whatHappened` after a publish or a hide, as it
+    /// follows "you": "you hid Unit 4" (ruling 225.G1). The other form,
+    /// "Unit 4 was hidden.", is a different word, so neither is made from the
+    /// other.
+    static func whatYouDid(publishing: Bool) -> String {
+        return publishing ? "published" : "hid"
+    }
 
     /// The undo worked, and everything went back.
     static func undid(_ whatHappened: String) -> String {

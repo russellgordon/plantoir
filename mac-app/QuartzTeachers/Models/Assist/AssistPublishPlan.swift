@@ -242,10 +242,6 @@ struct AssistPublishPlan {
         return AssistWording.alreadyTheWayYouAsked(publishing: publishes, pages: namedPages.count)
     }
 
-    var verb: String {
-        return publishes ? "publish" : "unpublish"
-    }
-
     // MARK: - Functions
 
     /// One line of the "N linked pages stay published:" list — the single place
@@ -1715,7 +1711,7 @@ enum AssistPublishPlanner {
         movedTitles: [String]
     ) -> AssistChange {
         return AssistChange(
-            whatHappened: "\(plan.verb)ed "
+            whatHappened: AssistWording.whatYouDid(publishing: plan.publishes) + " "
                 + AssistPublishPlanner.namingWhatMoved(movedTitles: movedTitles, savedCount: saved.count),
             courseCode: plan.courseCode,
             sectionNumber: sectionNumber,
@@ -1858,7 +1854,7 @@ enum AssistPublishPlanner {
     /// **Names the pages while there are few enough to name.** The count came
     /// first and was wrong in a way that only shows up at undo time: asking to
     /// unpublish one class writes TWO files, because the section's landing page
-    /// is repointed in the same change — so "unpublished 2 pages" was both
+    /// is repointed in the same change — so "unpublished 2 pages" (the word then) was both
     /// arithmetically right and unrecognisable to somebody who had asked for
     /// Unit 4, Day 23. The pages whose VISIBILITY moved are what the teacher
     /// asked about; the index following along is bookkeeping.
@@ -1869,7 +1865,7 @@ enum AssistPublishPlanner {
     /// **Built from the pages actually WRITTEN, not from the plan** (#186).
     /// The two used to be the same list; they stopped being the same the day
     /// the writer learned to decline a page it cannot change safely, and an
-    /// undo labelled "unpublished Unit 4, Day 23" about a page nothing was
+    /// undo labelled "hid Unit 4, Day 23" about a page nothing was
     /// written to would be the claim this piece removes.
     static func namingWhatMoved(movedTitles names: [String], savedCount: Int) -> String {
         if names.count == 1 {

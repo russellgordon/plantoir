@@ -2375,7 +2375,7 @@ final class AssistToolRunnerTests: XCTestCase {
             "unpublish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 4"]
         ))
 
-        XCTAssertEqual(outcome.summary, "Unit 4 was unpublished.")
+        XCTAssertEqual(outcome.summary, "Unit 4 was hidden.")
         for day in 1...3 {
             XCTAssertTrue(
                 text(ofPage: "Unit 4, Day \(day)", in: made.course).contains("publish: false"),
@@ -2390,6 +2390,26 @@ final class AssistToolRunnerTests: XCTestCase {
         XCTAssertEqual(FakePreview.shared.events.filter { $0 == "start" }.count, 1)
         XCTAssertEqual(FakePreview.shared.events.first, "stop-begins")
         XCTAssertEqual(FakePreview.shared.events.last, "start")
+    }
+
+    /// Publishing keeps its one word in both places: "was published" and
+    /// "you published" (ruling 225.G1 changes only a hide's).
+    @MainActor
+    func testUndoingAPublishStillSaysPublished() async throws {
+        for (asked, what) in [("Unit 5", "Unit 5"), ("Unit 5, Day 1", "Unit 5, Day 1")] {
+            let made = try makeRunner()
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            try write(page: "Unit 5, Day 1", publish: "false", date: "2026-09-08", body: "Day 1.", in: made.course)
+
+            _ = await made.runner.run(call: call(
+                "publish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": asked]
+            ))
+            let undone: AssistToolOutcome = await made.runner.run(call: call("undo_last_change"))
+
+            XCTAssertEqual(
+                undone.summary, "Earlier, you published \(what). Then you asked me to undo that, and I have done so."
+            )
+        }
     }
 
     /// "Publish Unit 5" is the mirror, walking Day 1 forwards.
@@ -2432,7 +2452,7 @@ final class AssistToolRunnerTests: XCTestCase {
         ))
         let undone: AssistToolOutcome = await made.runner.run(call: call("undo_last_change"))
 
-        XCTAssertEqual(undone.summary, AssistWording.undid("unpublished Unit 4"))
+        XCTAssertEqual(undone.summary, "Earlier, you hid Unit 4. Then you asked me to undo that, and I have done so.")
         for day in 1...3 {
             XCTAssertTrue(
                 text(ofPage: "Unit 4, Day \(day)", in: made.course).contains("publish: true"),
@@ -4424,10 +4444,15 @@ final class AssistToolRunnerTests: XCTestCase {
         ))
         let undone: AssistToolOutcome = await made.runner.run(call: call("undo_last_change"))
 
-        XCTAssertEqual(undone.summary, AssistWording.undid("unpublished Unit 4, Day 23"))
+        XCTAssertEqual(undone.summary, AssistWording.undid("hid Unit 4, Day 23"))
+        // The contract's own example of the clause.
+        let example: String = try XCTUnwrap(
+            WorkLeaseLivenessTests.contract("assist-wording.json", ["placeholders"])["change"] as? String
+        )
+        XCTAssertTrue(example.contains("\"hid Unit 4, Day 23\""), example)
         XCTAssertTrue(undone.summary.contains("Unit 4, Day 23"),
                       "The teacher asked about a class, not about a number of files")
-        XCTAssertFalse(undone.summary.contains("Undid unpublished"),
+        XCTAssertFalse(undone.summary.contains("Undid "),
                        "Ungrammatical: \(undone.summary)")
         XCTAssertFalse(undone.summary.contains("2 pages"),
                        "The landing page following along is bookkeeping, not what was asked for")

@@ -1648,7 +1648,7 @@ final class AssistToolRunner {
             }
         }
 
-        let done: String = publishing ? "published" : "unpublished"
+        let done: String = publishing ? "published" : "hidden"
         AssistToolRunner.notePagesLeftAsTheyWere(
             leftAlone.count, act: publishing ? "publishing pages" : "hiding pages",
             course: located.course.code, section: located.sectionNumber
@@ -1669,7 +1669,7 @@ final class AssistToolRunner {
         }
 
         history.record(AssistChange(
-            whatHappened: "\(done) \(located.course.configuration.unitWord) \(unit)",
+            whatHappened: "\(AssistWording.whatYouDid(publishing: publishing)) \(located.course.configuration.unitWord) \(unit)",
             courseCode: located.course.code,
             sectionNumber: located.sectionNumber,
             rebuildsThePreview: true,
