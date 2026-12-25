@@ -4470,8 +4470,8 @@ printf -- '---\ntitle: Figures Exports Heading\n---\nA graph under a heading nam
   > "$HIT_COURSE/Figures Exports Heading.md"
 
 # ---- #1093: statistical plots, planted for the same build ----
-# The rendered check's own page of plots: every kind, with the three looks a
-# group's bars have, in the order browser-checks/lib/plots_on_the_page.mjs expects
+# The rendered check's own page of plots: every kind, with the six looks a
+# group's bars have and names too long to stand level, in the order browser-checks/lib/plots_on_the_page.mjs expects
 # them, then a block with a mistake in it, in whose place students see one
 # sentence. And a plot on a page students cannot see. The plots that are to be
 # printed stand in the Printable Fixture and in the Plain Long Page above, and

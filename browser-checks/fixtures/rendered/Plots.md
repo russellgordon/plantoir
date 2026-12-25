@@ -129,6 +129,29 @@ yLabel: Probability
 2: 1/4
 ```
 
+```plot
+type: bar
+title: Two grades, six ways
+yLabel: Students
+bars: Bus, Walk, Car, Bike, Train, Skateboard
+---
+Grade 9: 11, 9, 5, 3, 6, 4
+Grade 12: 6, 4, 10, 2, 5, 7
+```
+
+```plot
+type: bar
+title: Books borrowed
+xLabel: Day of the week
+yLabel: Books
+---
+Monday: 14
+Tuesday: 9
+Wednesday: 12
+Thursday: 8
+Friday: 17
+```
+
 Before the plot with a mistake (plantoir-before-mistake).
 
 ```plot

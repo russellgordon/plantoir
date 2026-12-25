@@ -516,6 +516,16 @@ def statplot_slanted_lines(site: Path) -> str:
     return "the slanted lines taken off the second bar of each group"
 
 
+def statplot_level_lines(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .barsLevelLines_marks { display: none !important; }")
+    return "the level lines taken off the fifth bar of each group"
+
+
+def statplot_names_level(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .names_marks text { rotate: 90deg; }")
+    return "the names under the bars turned a quarter round"
+
+
 def statplot_pale_bars(site: Path) -> str:
     add_style(site, "Plots", ".pl-statplot :is(.barsPale_marks, .keyPale_marks) path { fill: var(--secondary) !important; }")
     return "the pale bar of each group filled as the solid one is"
@@ -660,6 +670,8 @@ DOERS = {
     "statplot data line": statplot_data_line,
     "statplot curve": statplot_curve,
     "statplot slanted lines": statplot_slanted_lines,
+    "statplot level lines": statplot_level_lines,
+    "statplot names level": statplot_names_level,
     "statplot pale bars": statplot_pale_bars,
     "statplot data on paper": statplot_data_on_paper,
     "statplot caption on paper": statplot_caption_on_paper,

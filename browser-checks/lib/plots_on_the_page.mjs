@@ -11,8 +11,10 @@
 // The page has one plot of every kind, and of every look a group's bars have.
 // PLOTS is what each must show: `marks`, how many there are of what
 // plot_drawing.py names, each to be seen on its own; `texts`, the same of its
-// lettering; `looks`, how many bars each of a group's three looks has; `rows`,
-// what its Data line opens to, null for the one kind with no data.
+// lettering; `looks`, how many bars each look of a group has, and `inEach`, how
+// many looks there are when it is not three; `onEnd`, the names under the bars
+// when they are too long to stand level; `rows`, what its Data line opens to,
+// null for the one kind with no data.
 
 import { readFileSync } from "node:fs"
 
@@ -24,6 +26,17 @@ const INSTEAD = RULES.errors.whatStudentsSee.words
 const TYPED = ["plantoirfifteen", "plantoir-mistake-title"]
 // How far apart a colour's red, green and blue may be and still be a grey.
 const GREY = 12
+
+// The six looks a group's bars have, in order (plotFences.twoGroups.mostBars).
+// Of those with lines: the layer that holds them, which ways they run, and what
+// they are called.
+const LOOKS = ["Solid", "Lined", "Pale", "Back", "Level", "Crossed"]
+const WITH_LINES = {
+  Lined: { layer: "Lines", ways: "slant", words: "slanted lines" },
+  Back: { layer: "BackLines", ways: "back", words: "lines slanted the other way" },
+  Level: { layer: "LevelLines", ways: "level", words: "level lines" },
+  Crossed: { layer: "CrossedLines", ways: "back slant", words: "crossed lines" },
+}
 
 export const PLOTS = [
   { title: "Getting to school", marks: { bars: 4 }, rows: 2 },
@@ -39,10 +52,12 @@ export const PLOTS = [
   { title: "Two grades, side by side", marks: {}, looks: 2, texts: { names: 2, barNames: 3 }, rows: 3 },
   { title: "Two grades, stacked", marks: {}, looks: 2, texts: { names: 2, barNames: 3 }, rows: 3 },
   { title: "Heads in two flips", marks: { bars: 3 }, rows: 4 },
+  { title: "Two grades, six ways", marks: {}, looks: 2, inEach: 6, texts: { names: 2, barNames: 6 }, rows: 3 },
+  { title: "Books borrowed", marks: { barsSolid: 5 }, texts: { names: 5 }, onEnd: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], rows: 6 },
 ]
 for (const plot of PLOTS) {
   if (!plot.looks) continue
-  for (const look of ["Solid", "Lined", "Pale"]) {
+  for (const look of LOOKS.slice(0, plot.inEach ?? 3)) {
     plot.marks["bars" + look] = plot.looks
     plot.marks["key" + look] = 1
   }
@@ -52,6 +67,7 @@ export const MEASURE = `
 (async () => {
   await document.fonts.ready
   const wanted = ${JSON.stringify(PLOTS)}
+  const withLines = ${JSON.stringify(WITH_LINES)}
   const canvas = document.createElement("canvas")
   canvas.width = canvas.height = 1
   const brush = canvas.getContext("2d", { willReadFrequently: true })
@@ -132,30 +148,52 @@ export const MEASURE = `
     const texts = {}
     for (const kind of Object.keys(wanted[index]?.texts ?? {})) texts[kind] = all(kind, "text").filter((text) => text.textContent.trim() !== "" && shown(text)).length
     // The looks of a group's bars, and of its key, by lightness alone: the
-    // slanted lines on the middle one, and how far the solid is from the pale.
+    // lines on each bar that has them, and which way they run, any line on a bar
+    // of another look, and how far the solid is from the pale.
     const looks = {}
     if (wanted[index]?.looks) {
       for (const part of ["bars", "key"]) {
-        const slants = all(part + "Lines").filter((line) => least([line], over) >= ${DRAWING}).map((line) => line.getBoundingClientRect())
-        const lined = (bar) => {
-          const own = bar.getBoundingClientRect()
-          let count = 0
-          for (const line of slants) {
-            const across = (line.left + line.right) / 2
-            const down = (line.top + line.bottom) / 2
-            if (across > own.left && across < own.right && down > own.top && down < own.bottom) count += 1
-          }
-          return count
+        const lineLooks = Object.keys(withLines).filter((look) => all(part + look).length > 0)
+        const lines = {}
+        for (const look of lineLooks) {
+          lines[look] = all(part + withLines[look].layer).filter((line) => least([line], over) >= ${DRAWING}).map((line) => {
+            const across = Number(line.getAttribute("x2"))
+            const down = Number(line.getAttribute("y2"))
+            return { at: line.getBoundingClientRect(), way: down === 0 ? "level" : across * down > 0 ? "back" : "slant" }
+          })
         }
-        const [solid, middle, pale] = ["Solid", "Lined", "Pale"].map((look) => all(part + look))
+        const onBar = (bar, some) => {
+          const own = bar.getBoundingClientRect()
+          return some.filter(({ at }) => {
+            const across = (at.left + at.right) / 2
+            const down = (at.top + at.bottom) / 2
+            return across > own.left && across < own.right && down > own.top && down < own.bottom
+          })
+        }
+        const missing = []
+        let strayed = 0
+        for (const look of lineLooks) {
+          for (const bar of all(part + look)) {
+            const ways = [...new Set(onBar(bar, lines[look]).map((line) => line.way))].sort().join(" ")
+            if (ways !== withLines[look].ways && !missing.includes(look)) missing.push(look)
+          }
+          for (const other of ["Solid", "Pale", ...lineLooks]) {
+            if (other !== look) for (const bar of all(part + other)) strayed += onBar(bar, lines[look]).length
+          }
+        }
+        const [solid, pale] = ["Solid", "Pale"].map((look) => all(part + look))
         const fill = (bar) => bar ? painted(getComputedStyle(bar).fill, 1, over) : over
         looks[part] = {
-          slanted: middle.length > 0 ? Math.min(...middle.map(lined)) : 0,
-          strayed: [...solid, ...pale].reduce((sum, bar) => sum + lined(bar), 0),
+          missing, strayed,
           solidFromPale: contrast(fill(solid[0]), fill(pale[0])),
         }
       }
     }
+    // Names on end are taller than they are wide.
+    const names = all("names", "text").map((text) => {
+      const own = text.getBoundingClientRect()
+      return { says: text.textContent, onEnd: own.height > own.width }
+    })
     const letters = Array.from(svg.querySelectorAll("text")).filter((text) => text.textContent.trim() !== "")
     const outside = []
     const together = []
@@ -194,7 +232,7 @@ export const MEASURE = `
       letters: letters.length,
       smallest: sizes.length > 0 ? Math.round(Math.min(...sizes) * 10) / 10 : 0,
       lettering: least(letters, over),
-      marks, texts, looks,
+      marks, texts, looks, names,
       grid: least(svg.querySelectorAll(".role-axis-grid line"), over),
       axis: least(svg.querySelectorAll(".role-axis-tick line, .role-axis-domain line"), over),
       outside, together,
@@ -240,9 +278,14 @@ export function judgePlots(seen, { paper = false, wide = null } = {}) {
     }
     for (const [part, look] of Object.entries(plot.looks)) {
       const where = part === "bars" ? "the bars of a group" : "the bars of its key"
-      if (look.slanted === 0 || look.strayed > 0) say(`${where} cannot be told apart without colour: the slanted lines are ${look.slanted === 0 ? "not on the bar that has them" : "on a bar that has none"}`)
+      for (const missing of look.missing) say(`${where} cannot be told apart without colour: the ${WITH_LINES[missing].words} are not on the bar that has them`)
+      if (look.strayed > 0) say(`${where} cannot be told apart without colour: ${look.strayed} lines are on a bar of another look`)
       if (look.solidFromPale < DRAWING) say(`${where} cannot be told apart without colour: the solid one is only ${look.solidFromPale} to 1 from the pale one`)
     }
+    if (wanted.onEnd) {
+      const standing = plot.names.filter((name) => name.onEnd).map((name) => name.says)
+      if (standing.join("|") !== wanted.onEnd.join("|")) say(`its names are not all whole and set on end: “${plot.names.map((name) => name.says).join("”, “")}”`)
+    } else if (wanted.marks.barsSolid && plot.names.some((name) => name.onEnd)) say("its names are set on end and have the room to stand level")
     if (plot.letters === 0) say("it has no lettering")
     if (plot.lettering < LETTERING) say(`lettering stands out from the page by only ${plot.lettering} to 1`)
     if (plot.outside.length > 0) say(`lettering cut off at the drawing's edge: ${plot.outside.join(", ")}`)

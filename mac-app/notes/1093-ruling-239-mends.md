@@ -11,6 +11,6 @@ Page twenty-five, answers 1a, 5b, 6a, 7a and 8a. The rules are in `contracts/sha
 
 New classes in the SVG: `barsBack_marks`, `barsBackLines_marks`, `barsLevel_marks`, `barsLevelLines_marks`, `barsCrossed_marks`, `barsCrossedLines_marks`, and the same six with `key` for `bars`.
 
-Not looked at yet: the three new looks and names on end in a browser and on paper (`browser-checks/`), and in the image.
+The page of plots the browser checks measure has a plot of six looks and one of names on end; `lib/plots_on_the_page.mjs` judges both. Tried on a stand-in page in headless Chrome, not yet on a built site, on paper or in the image.
 
 Must-fail rows: `vm-tools/guest/1093-mends-mustfail.json`.
