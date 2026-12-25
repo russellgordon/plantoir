@@ -648,7 +648,7 @@ public sealed class SectionScheduleDialog : ContentDialog
     {
         if (_parsedDates is not { Count: > 0 } dates) return;
         RefreshButtons();
-        IReadOnlyList<FactsQuestionRow> rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
+        var rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
         if (rows.Count == 0)
         {
             Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), "TextFillColorPrimaryBrush");

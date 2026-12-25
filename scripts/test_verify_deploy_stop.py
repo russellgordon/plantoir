@@ -449,6 +449,7 @@ restore_the_plans_leg() { :; }
 """
 
 
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
 class SharingLegLineTests(unittest.TestCase):
     """The REAL leg and the REAL end of verify-deploy.sh, with nothing sent: a
     run that did not share says so on its last line and is not a pass."""

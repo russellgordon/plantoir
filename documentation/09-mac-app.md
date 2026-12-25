@@ -2004,7 +2004,8 @@ problem that stops carries the filled red circle with an exclamation mark,
 `exclamationmark.circle.fill`, **beside a row of a list and on a status line**
 (ruling 221.16: "Something went wrong", a course that cannot come across; a
 place a deploy could not reach wears a plain cross instead, `xmark` in the
-primary label colour, as on Windows, ruling 223.14), and **no sign in a sheet still being filled
+primary label colour, as on Windows, ruling 223.14, beside a plain `checkmark`
+of the same bold weight and colour for a place that worked, ruling 225.G3), and **no sign in a sheet still being filled
 in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
 task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
@@ -2086,9 +2087,8 @@ cell's `backgroundStyle`, white when AppKit marks the row `.emphasized`
 the window: its triangle is 5.05:1 in Light and 6.05:1 in Dark (2.09:1
 with the system orange).
 
-**Finished, and the states between (#1005).** "Done", "Finished", a
-destination's tick in the deploy checklist and the scheduled-deploy band's
-good news wear `StatusColour.finished`; the system green they wore is 2.22:1
+**Finished, and the states between (#1005).** "Done", "Finished" and
+the scheduled-deploy band's good news wear `StatusColour.finished`; the system green they wore is 2.22:1
 on white in Light. Dark already passed, so Dark keeps the system green's own
 published values. The tick on its own band (the green at 12% over the window)
 is 5.56:1 in Light over a white window, and 4.78:1 over #ECECEC. "Cancelled", "Waiting for your answer…" and
@@ -8901,7 +8901,7 @@ above, and
   with `BackupStopped`'s message (`course-management.json` →
   `backups.stoppedByTheBackup`, rulings 222.2 and 223.1). An assistant's
   rollover, and every other change that saves a backup first, stops the same
-  way since rulings 223.2 and 224.G4 ("No change without its backup", below).
+  way since rulings 223.2, 224.G4 and 224.2 ("No change without its backup", below).
   Pinned by
   `RollOverFromTheMenuSafetyTests.testARolloverWithNoCopyIsRefusedBeforeAnythingChanges`.
 - **The undo entry holds only the half of each marker's move that left the
@@ -21006,9 +21006,10 @@ await, and without `backupsInFlight` one conversation made two zips of the
 same course. A copy that failed is never remembered, so the next write tries
 again.
 
-**No change without its backup** (#1068, rulings 223.2 and 224.G4). Publish
+**No change without its backup** (#1068, rulings 223.2, 224.G4 and 224.2). Publish
 Pages, Hide Pages, Publish Class for a Date, Re-date Classes, Roll Over, Make
-Room, Add Class, Duplicate and an assistant's curriculum mentions stop straight
+Room, Add Class, Duplicate, and an assistant's curriculum mentions, How I Teach
+page and class dates stop straight
 after the copy fails, before the preview is stopped or a page is touched
 (`AssistToolRunner.refusedWithoutABackup`, `BackupStopped`): the menu's sheet
 says it in the alert over the sheet with Cancel and Try Again, which makes the

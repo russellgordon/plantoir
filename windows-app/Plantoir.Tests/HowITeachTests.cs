@@ -187,6 +187,81 @@ public class HowITeachTests : IDisposable
         Assert.DoesNotContain("Secret", Trail);
     }
 
+    /// <summary>
+    /// Ruling 224.2: with no backup nothing is saved, whether the course has a
+    /// page or none, through the tool an assistant calls, and the answer says
+    /// so. MUST FAIL with the page written.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("---\npublish: false\n---\n")]
+    [InlineData("My own words.\n")]
+    public void ThePageIsNotSavedWhenTheBackupCannotBeMade(string? before)
+    {
+        if (before is not null) File.WriteAllText(PagePath, before);
+        string mark = before is null ? "" : HowITeachPage.MarkOf(File.ReadAllBytes(PagePath))!;
+        CallToolResult refused;
+        CourseArchiver.StoreForTesting.Value = _ => throw new IOException("RAW-SYSTEM-WORDS");
+        try { refused = new PlantoirTools(Open()).WriteHowITeach("ICS3U", "Theirs.", mark); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+
+        Assert.Equal("ICS3U could not be backed up, so the page was not changed.\n\n"
+                     + "Make sure your working folder is available and has free space, then try again.", refused.Summary());
+        Assert.Equal(before, File.Exists(PagePath) ? File.ReadAllText(PagePath) : null);
+        Assert.Empty(_undo.Entries);
+        Assert.DoesNotContain("How I Teach page (", Trail);
+        Assert.DoesNotContain("one could not be made", Trail);
+    }
+
+    /// <summary>A page already written is still answered first, with no backup asked for.</summary>
+    [Fact]
+    public void APageAlreadyWrittenIsAnsweredBeforeAnyBackup()
+    {
+        File.WriteAllText(PagePath, "My own words.\n");
+        int asked = 0;
+        CourseArchiver.StoreForTesting.Value = _ => { asked += 1; throw new IOException("RAW-SYSTEM-WORDS"); };
+        try
+        {
+            Assert.Equal(AssistWording.HowITeachAlreadyWritten("ICS3U"),
+                Assert.Throws<AssistRefusal>(() => Open().WriteHowITeach("ICS3U", "Theirs.", "")).Message);
+        }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+        Assert.Equal(0, asked);
+    }
+
+    /// <summary>
+    /// The backup of the same conversation still counts: a second save goes
+    /// ahead though none could be made now, and the record names that backup.
+    /// </summary>
+    [Fact]
+    public void ASecondSaveInOneConversationIsNotStopped()
+    {
+        var workspace = Open();
+        string made = workspace.WriteHowITeach("ICS3U", "First.", "").BackupPath!;
+        string mark = HowITeachPage.MarkOf(File.ReadAllBytes(PagePath))!;
+        CourseArchiver.StoreForTesting.Value = _ => throw new IOException("RAW-SYSTEM-WORDS");
+        try { Assert.Equal(made, workspace.WriteHowITeach("ICS3U", "Second.", mark).BackupPath); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+        Assert.Equal(HowITeachPage.NewPageText("Second."), File.ReadAllText(PagePath));
+        Assert.Contains($"an outside assistant replaced the How I Teach page (1 → 1 word), after backing up the course as {Path.GetFileName(made)}", Trail);
+    }
+
+    /// <summary>
+    /// A refusal the backup had words of its own for keeps them: nothing
+    /// swallows it, and it is not said over with the backup's message.
+    /// </summary>
+    [Fact]
+    public void ARefusalWithWordsOfItsOwnKeepsThem()
+    {
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: _undo)
+        {
+            BackUpACourse = (_, _, _) => throw new AssistRefusal("Said already."),
+        };
+        var refusal = Assert.Throws<AssistRefusal>(() => workspace.WriteHowITeach("ICS3U", "Theirs.", ""));
+        Assert.Equal("Said already.", refusal.Message);
+        Assert.False(File.Exists(PagePath));
+    }
+
     // ---- Reading ----------------------------------------------------------
 
     [Fact]
