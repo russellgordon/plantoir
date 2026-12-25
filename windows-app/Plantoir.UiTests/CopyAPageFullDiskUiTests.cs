@@ -21,7 +21,7 @@ public sealed class CopyAPageFullDiskUiTests
     private const int Large = 64 * 1024 * 1024;
     private const string Destination = "CPD1";
 
-    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
 
     private static bool Becomes(Func<bool> condition) => Retry.WhileFalse(condition, TimeSpan.FromSeconds(120)).Result;
 
@@ -49,7 +49,9 @@ public sealed class CopyAPageFullDiskUiTests
         });
         string copied = Path.Combine(app.WorkspacePath, "courses", Destination, "Concepts", "Big.md");
         app.Window.Patterns.Transform.Pattern.Resize(1100, 100);
-        double scale = GetDpiForWindow(app.Window.Properties.NativeWindowHandle.Value) / 96.0;
+        // As this process is told, never the window's own: it is not DPI-aware, so the
+        // boxes below come to it at 96 on a display at 150% too, and are not divided again.
+        double scale = GetDpiForSystem() / 96.0;
         FullDisk? disk = null;
         try
         {
