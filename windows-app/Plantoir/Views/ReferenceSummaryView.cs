@@ -36,7 +36,7 @@ public sealed class ReferenceSummaryView : UserControl
         ReferenceShelf.Arrangement shelf = window.SidebarPane.ShelfNow().Arrangement;
         var setYear = new Button { Content = ReferenceCourse.SetSchoolYearMenuItem };
         setYear.SetValue(Microsoft.UI.Xaml.Automation.AutomationProperties.AutomationIdProperty, "referenceSetSchoolYear");
-        setYear.Click += (_, _) => _ = window.SidebarPane.SetSchoolYear(course);
+        setYear.Click += (_, _) => window.WhenTheFolderIsThere(() => _ = window.SidebarPane.SetSchoolYear(course));
         _window = window;
         _setYear = setYear;
         ShowWhetherTheFolderIsThere();

@@ -370,7 +370,7 @@ public sealed class PlanShareBarView : UserControl
     {
         Button button = WrapRow.Saying(new Button { IsEnabled = !IsBusy }, words, TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, identifier);
-        button.Click += (_, _) => press();
+        button.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(); };   // #1068, ruling 225.5
         return button;
     }
 

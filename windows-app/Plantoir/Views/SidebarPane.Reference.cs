@@ -142,7 +142,7 @@ public sealed partial class SidebarPane
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.CopyAPage,
             MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
-            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
+            MenuItem("Back Up Now", RestoreGlyph, SelectingWithoutAsking(row, () => _ = BackUpCourse(course)))));
         ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
         var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath)));

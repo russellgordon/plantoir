@@ -34,7 +34,7 @@ public sealed class LinksChecklistDialog
     private readonly LinksChecklistSheet _sheet;
     private readonly ContentDialog _dialog;
 
-    /// <summary>The checklist's own title and content while the sheet says a page, or the backup, could not be saved (#1068); null otherwise.</summary>
+    /// <summary>The checklist's own title and content while the sheet says a page, or the backup, could not be saved, or that the working folder is away (#1068); null otherwise.</summary>
     private (object Title, object Content)? _beforeItStopped;
     private readonly Dictionary<string, (CheckBox Box, TextBlock Second)> _rows = new(StringComparer.Ordinal);
     private bool _painting;
@@ -214,6 +214,21 @@ public sealed class LinksChecklistDialog
         if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>
+    /// The working folder went while the checklist was up (#1068, ruling 225.5),
+    /// said in the sheet itself, the ticks kept behind it: Try Again publishes
+    /// them; Cancel, or OK for a folder that was moved, closes.
+    /// </summary>
+    private void ShowThatTheFolderIsAway(FolderThatIsAway away)
+    {
+        away.NoteThatItWasSaid();
+        _beforeItStopped ??= (_dialog.Title, _dialog.Content);
+        _dialog.Content = FolderAwayDialog.Body(away);
+        FolderAwayDialog.SetTheButtons(_dialog, away);
+        // Enter goes to the focused button before the default, and the focus was in the list.
+        if (DialogButtons.TemplatePart(_dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
+    }
+
     /// <summary>Try Again: the checklist is back, its ticks as they were, while the pages are published.</summary>
     private void ShowTheChecklistAgain()
     {
@@ -334,6 +349,7 @@ public sealed class LinksChecklistDialog
             pressed = true;
             SaveThatStopped? stopped = null;
             BackupStopped? notBackedUp = null;
+            FolderThatIsAway? away = null;
             // Try Again uses the safety copy the stopped press saved; when that copy is what failed, it is saved afresh.
             workspace.IsTryingAgain = ui._beforeItStopped is not null;
             ui.ShowTheChecklistAgain();
@@ -343,9 +359,20 @@ public sealed class LinksChecklistDialog
                 ui.ShowSavingACopy(true);
                 // Anything but a refusal reaches the caller as it did before the press kept the
                 // sheet up: thrown once the sheet has closed, never inside the click.
-                try { (said, stopped, notBackedUp) = await PressPublish(workspacePath, course, workspace, sheet); }
+                try
+                {
+                    // Before the copy, which can only say that it could not be saved (#1068, ruling 225.5).
+                    away = await FolderThatIsAway.LookAsync(workspacePath);
+                    if (away is null) (said, stopped, notBackedUp) = await PressPublish(workspacePath, course, workspace, sheet);
+                }
                 catch (Exception error) { failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error); }
                 finally { ui.ShowSavingACopy(false); }
+            }
+            if (away is not null)
+            {
+                pressed = false;
+                ui.ShowThatTheFolderIsAway(away);
+                return;
             }
             if (stopped is not null)
             {
@@ -364,7 +391,7 @@ public sealed class LinksChecklistDialog
         var choice = await show(ui._dialog);
         failed?.Throw();
         if (pressed) return said;
-        // Cancel after a page, or the backup, could not be saved: nothing was changed, and Not Now was not pressed.
+        // Cancel after a page, or the backup, could not be saved, or the folder was away: nothing was changed, and Not Now was not pressed.
         if (ui._beforeItStopped is not null) return null;
         if (choice is null) return null;
         // Answered after the window moved to another folder: act on nothing.

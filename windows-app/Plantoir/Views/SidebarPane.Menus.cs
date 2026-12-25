@@ -47,13 +47,20 @@ public sealed partial class SidebarPane
         menu.Items.Add(new MenuFlyoutSeparator());
         if (offered)
             menu.Items.Add(MenuItem(DeployedFolderWording.MenuItem, "",
-                Selecting(row, () => _window.OpenInBrowserFromARow(course, number))));
+                SelectingWithoutAsking(row, () => _window.OpenInBrowserFromARow(course, number))));
         if (shown)
             menu.Items.Add(MenuItem(DeployedFolderWording.StopMenuItem, "",
-                Selecting(row, () => DeployedFolderOpening.Stop(course, number, folder))));
+                SelectingWithoutAsking(row, () => DeployedFolderOpening.Stop(course, number, folder))));
     }
 
     private Action Selecting(SidebarSelection selection, Action action) => () =>
+    {
+        SelectRow(selection);
+        _window.WhenTheFolderIsThere(action);   // #1068, ruling 225.5
+    };
+
+    /// <summary>The same for an item that needs no working folder, and for Back Up Now, which says it in its own words.</summary>
+    private Action SelectingWithoutAsking(SidebarSelection selection, Action action) => () =>
     {
         SelectRow(selection);
         action();

@@ -70,16 +70,20 @@ struct ReferenceShelfHeadingMenu: View {
         // New Group… is (#1068, ruling 225.5).
         if !workspace.folderIsAway || !isTheRightClickMenu {
             Button(ReferenceCreationWording.newReferenceCourseMenuItem, systemImage: "plus") {
-                workspace.newCourseWizardIsForReference = true
-                workspace.isShowingNewCourseWizard = true
+                workspace.whenTheFolderIsThere {
+                    workspace.newCourseWizardIsForReference = true
+                    workspace.isShowingNewCourseWizard = true
+                }
             }
             .disabled(workspace.folderIsAway)
             .accessibilityIdentifier("newReferenceCourse")
         }
         if workspace.referenceGroupsMayChange || !isTheRightClickMenu {
             Button(ReferenceGroupWording.newGroupMenuItem, systemImage: "folder.badge.plus") {
-                workspace.newGroupThenMove = nil
-                workspace.isMakingAReferenceGroup = true
+                workspace.whenTheFolderIsThere {
+                    workspace.newGroupThenMove = nil
+                    workspace.isMakingAReferenceGroup = true
+                }
             }
             .disabled(!workspace.referenceGroupsMayChange)
             .accessibilityIdentifier("newReferenceGroup")
@@ -97,7 +101,9 @@ struct ReferenceShelfHeadingMenu: View {
             }
             if workspace.referenceShelf.mayStartAgain {
                 Button(ReferenceGroupWording.startAgainMenuItem) {
-                    workspace.startReferenceGroupsAgain()
+                    workspace.whenTheFolderIsThere {
+                        workspace.startReferenceGroupsAgain()
+                    }
                 }
                 .accessibilityIdentifier("startReferenceGroupsAgain")
             }

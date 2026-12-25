@@ -938,8 +938,19 @@ public static partial class CourseArchiver
         return archivePath;
     }
 
+    /// <summary>
+    /// A course that is not there, its working folder moved, is refused before
+    /// the folder for its backups is made: that would make the working folder
+    /// anew, empty, where it was, and Plantoir would then find one there (#1068).
+    /// </summary>
+    internal static void SeeThatItIsThere(string courseFolder)
+    {
+        if (!Directory.Exists(courseFolder)) throw new DirectoryNotFoundException($"“{Path.GetFileName(courseFolder)}” is not there.");
+    }
+
     private static string Archive(string folderPath, string prefix, string coursesDirectory, string courseCode, string suffix = "")
     {
+        SeeThatItIsThere(folderPath);
         string backupsDir = BackupsDirectory(coursesDirectory, courseCode);
         Directory.CreateDirectory(backupsDir);
 

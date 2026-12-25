@@ -26,6 +26,7 @@ public static class StartOfYearDialog
 {
     /// <param name="tryTheFrontPageAgain">Changes the front page alone (#1175): what is still so, null once it is right.</param>
     /// <param name="rememberTheFrontPage">Tells the window's own commands how the front page followed Go: left behind, or null once it is right.</param>
+    /// <param name="askForTheFolder">The window's door (#1068, ruling 225.5). Null: the folder is taken to be there.</param>
     /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
@@ -34,8 +35,12 @@ public static class StartOfYearDialog
                                                  Func<FrontPageStillShows?, Task> rememberTheFrontPage,
                                                  string? notice = null,
                                                  Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null,
+                                                 Func<Task<WhereTheFolderIs>>? askForTheFolder = null,
                                                  string? copyToReplace = null)
     {
+        askForTheFolder ??= () => Task.FromResult(WhereTheFolderIs.Here);
+        // Before the workspace is made: it refuses a folder that is gone in words of another case (#1068, ruling 225.5).
+        if (await askForTheFolder() == WhereTheFolderIs.Away) return null;
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.LocalWindow,   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
@@ -46,6 +51,14 @@ public static class StartOfYearDialog
         var proposal = workspace.PlanStartOfYear(course.Code, section);
         if (proposal.Plan.First is null || proposal.Plan.NothingToDo)
         {
+            // No class found, in a folder that has just gone, is not a section with none.
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return null;
+                case WhereTheFolderIs.BackAgain:
+                    return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, notice,
+                                            showInTurn, askForTheFolder, copyToReplace: copyToReplace);
+            }
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 $"did not get ready for the start of the year from the app — nothing was changed ({(proposal.Plan.First is null ? "noFirstClass" : "nothingToDo")})",
                 course.Code, section);
@@ -103,6 +116,8 @@ public static class StartOfYearDialog
         // Done closes, and what Get Ready did is said as ever.
         FrontPageStillShows? behind = null;
         bool isMade = false;   // Go hid the pages
+        // The working folder went while the sheet was up (#1068, ruling 225.5): said in it, and Try Again is Go again.
+        FolderThatIsAway? away = null;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
@@ -226,12 +241,16 @@ public static class StartOfYearDialog
             IDisposable goingMark = StartOfYearGoing.Begin();
             try
             {
+                // Before the copy, which can only say that it could not be saved. The
+                // disk may take a while to answer, so the wheel is already up.
+                away = await FolderThatIsAway.LookAsync(folder);
                 bool? changed = false;
-                if (copyForTryAgain is not null || notSaved is not null || backupStopped is not null)
+                if (away is not null) changed = null;
+                else if (copyForTryAgain is not null || notSaved is not null || backupStopped is not null)
                     changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
                 changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below
-                // Null: the working folder is still away, so what stopped it before is said again.
+                // Null: the working folder is away, or the course could not be read, and what stopped it before is said again.
                 if (changed is not null)
                 {
                     (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, FrontPageStillShows? Behind, bool IsMade, string? Copy, string? ToReplace) gone =
@@ -255,7 +274,8 @@ public static class StartOfYearDialog
                 else SayWhatIsLeft(left);
                 if (changedSinceShown) dialog.Hide();
             }
-            if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
+            if (away is not null) ShowThatTheFolderIsAway(dialog, away);
+            else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
             else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);
             else if (behind is not null)
             {
@@ -273,7 +293,7 @@ public static class StartOfYearDialog
         leftIsFollowed?.Dispose();
         if (changedSinceShown)
             return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,
-                                    copyToReplace: copyToReplace);
+                                    showInTurn, askForTheFolder, copyToReplace: copyToReplace);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.
@@ -363,6 +383,22 @@ public static class StartOfYearDialog
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The working folder is away (#1068, ruling 225.5), said in the Go dialog
+    /// itself: Try Again is the default and does Go again; Cancel, or OK for a
+    /// folder that was moved, closes.
+    /// </summary>
+    private static void ShowThatTheFolderIsAway(ContentDialog dialog, FolderThatIsAway away)
+    {
+        away.NoteThatItWasSaid();
+        dialog.Content = FolderAwayDialog.Body(away);
+        // The Go page had no default (Q-B on #975); this message has one.
+        dialog.PrimaryButtonStyle = null;
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        FolderAwayDialog.SetTheButtons(dialog, away);
+        if (DialogButtons.TemplatePart(dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
     }
 
     /// <summary>

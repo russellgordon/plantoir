@@ -650,7 +650,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
         Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
-        Assert.Contains("copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
+        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>
@@ -964,7 +964,7 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Theory]
     [InlineData("SectionVerbDialog.cs", "else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);")]
     [InlineData("LinksChecklistDialog.cs", "ui.ShowThatTheSaveStopped(stopped);")]
-    [InlineData("StartOfYearDialog.cs", "if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
+    [InlineData("StartOfYearDialog.cs", "else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
     public void EachSheetOffersTryAgain(string file, string shows)
     {
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file));

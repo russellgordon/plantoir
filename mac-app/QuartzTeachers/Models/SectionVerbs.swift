@@ -97,12 +97,19 @@ final class SectionVerbs {
     /// written — the sheet's plan: `planTable` for the three page plans
     /// (#524), the card's text, `forTheCard`, for the rest.
     /// `isTryingAgain` is the plan Try Again makes first (#1068).
+    ///
+    /// A plan read from a folder that is away is nobody's (#1068): the folder
+    /// is asked for after the reading, which may have found it gone.
     func plan(_ call: AssistToolCall, isTryingAgain: Bool = false) async -> AssistToolOutcome {
         toolRunner.isTryingAgain = isTryingAgain
         defer {
             toolRunner.isTryingAgain = false
         }
-        return await toolRunner.run(call: call)
+        let outcome: AssistToolOutcome = await toolRunner.run(call: call)
+        if let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
+        return outcome
     }
 
     /// Runs one item's call, with the menu's claim on the section held for
@@ -122,6 +129,9 @@ final class SectionVerbs {
         counts: String = "",
         isTryingAgain: Bool = false
     ) async -> AssistToolOutcome {
+        if let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
         running = item
         SectionMenuActivity.begin(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
         let before: SectionKey? = currentLastChange()
@@ -163,6 +173,12 @@ final class SectionVerbs {
         }
         SectionVerbs.noteRan(item, ending: ending, counts: counts, courseCode: courseCode, sectionNumber: sectionNumber,
                              noun: toolRunner.classNoun(ofCourse: courseCode))
+        // The folder may have gone since: what an empty folder made it say of
+        // the course is not said (#1068).
+        if ending == "changed nothing" && !outcome.saysWhatStoppedIt,
+           let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
         return outcome
     }
 

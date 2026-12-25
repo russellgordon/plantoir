@@ -80,6 +80,11 @@ extension SectionVerbSheetModel {
     /// Try Again compares the next one with (`hasShown`).
     func show(finished outcome: AssistToolOutcome) {
         letGoOfTheStop()
+        if let away = outcome.folderAway {
+            stoppedChange = StoppedChange.theFolderIsAway(away)
+            stage = stageLastRead
+            return
+        }
         if kind == .rollOver, let stop = outcome.rollOverStoppedAt {
             rollOverStoppedAt = stop
             stoppedChange = StoppedChange(rollOver: stop, course: courseName, section: sectionNumber, noun: noun)

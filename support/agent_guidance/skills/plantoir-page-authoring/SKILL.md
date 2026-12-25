@@ -885,7 +885,13 @@ of these pages, whether or not anything is printed.
 - **A Discussion page**, when the lesson has task cards, repeats each
   card's wording word for word, in the cards' order.
 - **A Summary page** states what the lesson built, accurately and
-  completely, and nothing it did not reach.
+  completely, and nothing it did not reach. It is short: each idea once, with
+  one worked example, and a graph beside its table of values (the handouts
+  skill's section 13). It says the same thing in the same words as the
+  summary students get on paper.
+- **Never link to, show or print a quiz's or test's solutions on a page**,
+  even after every student has written it (the handouts skill's section 2).
+  A practice test's full solutions may go on one.
 - **An Exercise page** stays on its lesson's topic unless the teacher asks
   for something else. Whether it has hints is the teacher's choice; when it
   has them, each is a folded hint callout under its question

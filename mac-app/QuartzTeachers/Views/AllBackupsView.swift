@@ -156,7 +156,9 @@ struct AllBackupsView: View {
             if chosen.count == 1 && !workspace.restoreOfABackupWaits(chosen[0].courseCode) {
                 Button("Restore…", systemImage: "arrow.uturn.backward") {
                     selectedIdentifiers = identifiers
-                    workspace.backupRestoreRequest = chosen[0]
+                    workspace.whenTheFolderIsThere {
+                        workspace.backupRestoreRequest = chosen[0]
+                    }
                 }
             }
             if !workspace.folderIsAway {
@@ -166,7 +168,9 @@ struct AllBackupsView: View {
                     for item in chosen {
                         urls.append(item.fileURL)
                     }
-                    NSWorkspace.shared.activateFileViewerSelecting(urls)
+                    workspace.whenTheFolderIsThere {
+                        NSWorkspace.shared.activateFileViewerSelecting(urls)
+                    }
                 }
             }
             if canDelete(chosen) {
@@ -193,8 +197,10 @@ struct AllBackupsView: View {
     /// Moves `chosen` to the Trash as one Undo step, nothing asked (#899
     /// U5b, round 6 Q2), and lets the selection go.
     func deleteChosen(_ chosen: [BackupItem]) {
-        workspace.deleteBackups(chosen)
-        selectedIdentifiers = []
+        workspace.whenTheFolderIsThere {
+            workspace.deleteBackups(chosen)
+            selectedIdentifiers = []
+        }
     }
 
     /// Who made a backup, short enough for a column. `noun` is what the

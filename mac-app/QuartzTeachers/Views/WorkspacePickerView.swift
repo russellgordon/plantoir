@@ -101,8 +101,10 @@ struct WorkspacePickerView: View {
                 // button that stays pressable under a frozen window is how
                 // ordinary work comes to look like a hang.
                 Button {
-                    Task {
-                        await workspace.initializeWorkspaceInBackground()
+                    workspace.whenTheFolderIsThere {
+                        Task {
+                            await workspace.initializeWorkspaceInBackground()
+                        }
                     }
                 } label: {
                     if workspace.isInitializingWorkspace {
