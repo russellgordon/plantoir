@@ -124,12 +124,19 @@ final class RealWriteRecorderTests: XCTestCase {
 
     func testItRecordsThisCopysOwnWritesAndNobodyElses() throws {
         let made = try makeRecorder()
+        // Two of the places watched: one there before the app, as the trail's
+        // is, and one the copy itself makes, as on a fresh account.
+        let logs: URL = made.home.appendingPathComponent("Library/Logs/Plantoir", isDirectory: true)
+        let support: URL = made.home.appendingPathComponent("Library/Application Support/Plantoir/undo", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         made.recorder.start()
-        try append("ours", to: made.home.appendingPathComponent("ours.txt"), asAnotherProcess: false)
-        try Data("whole".utf8).write(to: made.home.appendingPathComponent("whole.txt"), options: .atomic)
-        try append("theirs", to: made.home.appendingPathComponent("theirs.txt"), asAnotherProcess: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try append("ours", to: support.appendingPathComponent("made.txt"), asAnotherProcess: false)
+        try append("ours", to: logs.appendingPathComponent("ours.txt"), asAnotherProcess: false)
+        try Data("whole".utf8).write(to: logs.appendingPathComponent("whole.txt"), options: .atomic)
+        try append("theirs", to: logs.appendingPathComponent("theirs.txt"), asAnotherProcess: true)
         // One file written by both: ours is still seen between theirs.
-        let shared: URL = made.home.appendingPathComponent("shared.txt")
+        let shared: URL = logs.appendingPathComponent("shared.txt")
         try append("theirs", to: shared, asAnotherProcess: true)
         try append("ours", to: shared, asAnotherProcess: false)
         try append("theirs", to: shared, asAnotherProcess: true)
@@ -141,11 +148,43 @@ final class RealWriteRecorderTests: XCTestCase {
         XCTAssertTrue(recorded.contains("finished"), "\(recorded)")
         XCTAssertFalse(recorded.contains("missed"), "\(recorded)")
         XCTAssertTrue(holds("file", "ours.txt", in: recorded), "\(recorded)")
+        XCTAssertTrue(holds("file", "made.txt", in: recorded), "\(recorded)")
         XCTAssertTrue(holds("file", "whole.txt", in: recorded), "\(recorded)")
         XCTAssertTrue(holds("file", "shared.txt", in: recorded), "\(recorded)")
         XCTAssertFalse(holds("file", "theirs.txt", in: recorded), "\(recorded)")
         XCTAssertFalse(holds("file", "kept.txt", in: recorded), "\(recorded)")
         XCTAssertTrue(recorded.contains("child"), "Another process was started, and the record does not say so.")
+    }
+
+    /// The rest of the home folder is not listened to: whatever else the Mac
+    /// writes there, a build above all, made macOS drop events, and the UI
+    /// test could then say nothing (#985). The folder is made and written
+    /// before the watched file, so its event would have come first.
+    func testTheRestOfTheHomeFolderIsNotListenedTo() throws {
+        let made = try makeRecorder()
+        let elsewhere: URL = made.home.appendingPathComponent("Developer", isDirectory: true)
+        let logs: URL = made.home.appendingPathComponent("Library/Logs/Plantoir", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        made.recorder.start()
+        try append("built", to: elsewhere.appendingPathComponent("built.txt"), asAnotherProcess: false)
+        try append("ours", to: logs.appendingPathComponent("ours.txt"), asAnotherProcess: false)
+        made.recorder.finish()
+        let recorded: [String] = try lines(of: made.recorder)
+        XCTAssertTrue(holds("file", "ours.txt", in: recorded), "\(recorded)")
+        XCTAssertFalse(holds("file", "built.txt", in: recorded), "\(recorded)")
+    }
+
+    /// Every place a leak is judged in is listened to.
+    func testEveryPlaceALeakIsJudgedInIsListenedTo() {
+        XCTAssertFalse(RealWriteRecord.realPlaces.isEmpty)
+        for place in RealWriteRecord.realPlaces {
+            var isListenedTo: Bool = false
+            for folder in RealWriteRecorder.foldersWatched where (place + "/").hasPrefix("/" + folder + "/") {
+                isListenedTo = true
+            }
+            XCTAssertTrue(isListenedTo, "\(place) is judged by RealWriteRecord and not listened to by the recorder.")
+        }
     }
 
     func testAFileStillOpenForWritingIsRecorded() throws {

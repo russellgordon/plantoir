@@ -11,6 +11,16 @@ struct RealWriteRecord {
     /// The launch argument that asks for it: `RealWriteRecorder.flag`.
     static let flag: String = "--ui-test-record-real-writes"
 
+    /// Plantoir's own real records, each as the start of a path in the home
+    /// folder. The recorder listens to every one (`foldersWatched`).
+    static let realPlaces: [String] = [
+        "/Library/Logs/Plantoir",
+        "/Library/Application Support/Plantoir",
+        "/Library/LaunchAgents/ca.russellgordon.Plantoir",
+        "/Library/Preferences/ca.russellgordon.Plantoir",
+        "/Library/Preferences/preferences.plist",
+    ]
+
     /// It was listening from the start.
     var isWatching: Bool = false
 
@@ -82,16 +92,9 @@ struct RealWriteRecord {
     /// The files this copy changed that are Plantoir's own real records.
     /// Each one is a leak, whoever else is running.
     func leakedFiles(home: URL) -> [String] {
-        let places: [String] = [
-            "/Library/Logs/Plantoir",
-            "/Library/Application Support/Plantoir",
-            "/Library/LaunchAgents/ca.russellgordon.Plantoir",
-            "/Library/Preferences/ca.russellgordon.Plantoir",
-            "/Library/Preferences/preferences.plist",
-        ]
         var leaked: [String] = []
         for file in files {
-            for place in places where file.hasPrefix(home.path + place) {
+            for place in RealWriteRecord.realPlaces where file.hasPrefix(home.path + place) {
                 leaked.append(file)
             }
         }
@@ -171,7 +174,7 @@ struct RealWriteRecord {
                 "macOS dropped some file events while the app under test ran, so its record of its own writes is not "
                 + "complete. This run cannot say whether it wrote in the real folders that only the record covers: undo, "
                 + "tools, toolchain-index, set-up and models in Application Support/Plantoir, and anything deeper than one "
-                + "level in the folders that are compared. Run this test again while less is being written in the home folder."
+                + "level in the folders that are compared. Run this test again while less is being written in Library in the home folder."
             )
         }
         if sentences.isEmpty {
