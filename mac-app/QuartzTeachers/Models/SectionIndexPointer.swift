@@ -63,7 +63,10 @@ enum SectionIndexPointer {
 
     /// How the front page followed a change of the section's pages.
     enum Following: Equatable {
-        case changed(AssistSavedFile)
+
+        /// `nowShows` is the class its line names now, or nil when that is
+        /// the one it named before and only the page's date moved.
+        case changed(AssistSavedFile, nowShows: String?)
         case nothingToChange
 
         /// It could not be written. `stillShows` is the class its line
@@ -75,11 +78,23 @@ enum SectionIndexPointer {
 
         /// The front page as written, when it was.
         var savedFile: AssistSavedFile? {
-            guard case .changed(let file) = self else {
+            guard case .changed(let file, _) = self else {
                 return nil
             }
             return file
         }
+    }
+
+    /// A front page that shows another class than the one it should.
+    nonisolated struct AnotherClassShown: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// The class its line names.
+        let shown: String
+
+        /// The class the rule would put there now.
+        let shouldShow: String
     }
 
     /// What a second look at a front page left behind finds.
@@ -104,12 +119,12 @@ enum SectionIndexPointer {
 
         // MARK: - Computed properties
 
-        /// The class the page shows, when it is not the one it should.
-        var anotherClassShown: String? {
+        /// Nil when the page shows the class it should.
+        var anotherClassShown: AnotherClassShown? {
             guard let shown = result.usedToPointAt, shown.lowercased() != result.nowPointsAt.lowercased() else {
                 return nil
             }
-            return shown
+            return AnotherClassShown(shown: shown, shouldShow: result.nowPointsAt)
         }
     }
 
@@ -435,14 +450,17 @@ enum SectionIndexPointer {
             let refusal: UndoRefusal = UndoSwap.refusal(
                 forAFailedChangeOf: due.indexURL.lastPathComponent, failure: UndoSwap.errorNumber(of: error)
             )
-            return .refused(refusal.problemOfTheFileItself(at: due.indexURL), stillShows: due.anotherClassShown)
+            return .refused(refusal.problemOfTheFileItself(at: due.indexURL), stillShows: due.anotherClassShown?.shown)
         }
-        return .changed(AssistSavedFile(fileURL: due.indexURL, before: due.before, after: due.result.text))
+        return .changed(
+            AssistSavedFile(fileURL: due.indexURL, before: due.before, after: due.result.text),
+            nowShows: due.anotherClassShown?.shouldShow
+        )
     }
 
-    /// The class the front page shows when it should show a newer one, or
-    /// nil. Nothing is written.
-    static func classShownInstead(forSection sectionNumber: Int, in course: Course) -> String? {
+    /// The class the front page shows and the one the rule would put there,
+    /// or nil when they are the same. Nothing is written.
+    static func anotherClassShown(forSection sectionNumber: Int, in course: Course) -> AnotherClassShown? {
         return whatIsDue(forSection: sectionNumber, in: course)?.anotherClassShown
     }
 
@@ -454,7 +472,7 @@ enum SectionIndexPointer {
             return .couldNotBeRead
         }
         let due: WhatIsDue? = whatIsDue(forSection: behind.sectionNumber, in: course, frontPage: text)
-        guard let shown = due?.anotherClassShown, shown.lowercased() == behind.stillShows.lowercased() else {
+        guard let shown = due?.anotherClassShown?.shown, shown.lowercased() == behind.stillShows.lowercased() else {
             return .noLongerBehind
         }
         return .stillBehind

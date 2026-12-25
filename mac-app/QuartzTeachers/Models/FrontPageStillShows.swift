@@ -16,9 +16,6 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
         // MARK: - Stored properties
 
-        static let onePublishedLocked: String = "The page was published, but the front page is locked."
-        static let onePublishedReadOnly: String = "The page was published, but the front page is read-only."
-        static let onePublishedAnyOther: String = "The page was published, but the front page could not be changed."
         static let severalPublishedLocked: String = "The pages were published, but the front page is locked."
         static let severalPublishedReadOnly: String = "The pages were published, but the front page is read-only."
         static let severalPublishedAnyOther: String = "The pages were published, but the front page could not be changed."
@@ -39,6 +36,20 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
             return "The section’s front page still shows “\(className)”."
         }
 
+        /// `askedAgain.nowShows`: the front page has just been changed.
+        static func nowShows(class className: String) -> String {
+            return "The section’s front page now shows “\(className)”."
+        }
+
+        /// `askedAgain.wouldShow`: only the front page is left to change.
+        static func wouldShow(_ due: SectionIndexPointer.AnotherClassShown) -> String {
+            return "The section’s front page would show “\(due.shouldShow)” instead of “\(due.shown)”."
+        }
+
+        static func onePublished(page: String, _ problem: UndoWriteProblem) -> String {
+            return "“\(page)” was published, " + butTheFrontPage(problem)
+        }
+
         static func reDated(nouns: String, _ problem: UndoWriteProblem) -> String {
             return "The \(nouns) were re-dated, " + butTheFrontPage(problem)
         }
@@ -51,7 +62,7 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
             return "\(course) Section \(section) is ready for the start of the year, " + butTheFrontPage(problem)
         }
 
-        /// How each of the three sentences above ends.
+        /// How each of the four sentences above ends.
         private static func butTheFrontPage(_ problem: UndoWriteProblem) -> String {
             switch problem {
             case .locked:
@@ -77,6 +88,17 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
         case madeReady(course: String)
     }
 
+    /// What became of a front page that was tried again by itself.
+    enum TriedAgain: Equatable, Sendable {
+
+        /// It has just been changed, and shows this class now.
+        case nowShows(String)
+
+        /// It shows the right class already.
+        case nothingToChange
+        case stillBehind(FrontPageStillShows)
+    }
+
     // MARK: - Stored properties
 
     let change: Change
@@ -100,12 +122,8 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     /// What was done, and why the front page did not follow.
     private var whatWasDone: String {
         switch (change, problem) {
-        case (.onePublished, .locked):
-            return Wording.onePublishedLocked
-        case (.onePublished, .readOnly):
-            return Wording.onePublishedReadOnly
-        case (.onePublished, .notTold):
-            return Wording.onePublishedAnyOther
+        case (.onePublished(let page), _):
+            return Wording.onePublished(page: page, problem)
         case (.severalPublished, .locked):
             return Wording.severalPublishedLocked
         case (.severalPublished, .readOnly):

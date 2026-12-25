@@ -1146,6 +1146,8 @@ final class AssistToolRunner {
         case .failure(let refusal):
             return AssistToolOutcome.couldNotRead(sayingWhy(refusal))
         case .success(let planned):
+            // In the menu's own sheet too, in place of the table (ruling
+            // 227.4): this is the one command of the menu that plans it.
             if planned.plan.nothingToDoSentence != nil,
                let frontPageOnly = planForTheFrontPageOnly(located: planned.located) {
                 return frontPageOnly
@@ -2475,41 +2477,44 @@ final class AssistToolRunner {
     }
 
     /// The class the front page still shows because a change of this
-    /// conversation was refused it, or nil. Nil too once it shows another
-    /// class than the one it was refused with: somebody chose that one.
-    private func classLeftOnTheFrontPage(forSection sectionNumber: Int, in course: Course) -> String? {
+    /// conversation was refused it, with the class it would show, or nil. Nil
+    /// too once it shows another class than the one it was refused with:
+    /// somebody chose that one.
+    private func classLeftOnTheFrontPage(
+        forSection sectionNumber: Int, in course: Course
+    ) -> SectionIndexPointer.AnotherClassShown? {
         guard let left = frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)],
-              let shown = SectionIndexPointer.classShownInstead(forSection: sectionNumber, in: course),
-              shown.lowercased() == left.lowercased() else {
+              let due = SectionIndexPointer.anotherClassShown(forSection: sectionNumber, in: course),
+              due.shown.lowercased() == left.lowercased() else {
             return nil
         }
-        return shown
+        return due
     }
 
     /// A plan for pages that are all as asked, where this conversation left
-    /// the front page behind. A plan changes nothing, so an assistant's says
-    /// that and is agreed to like any other; the write then changes the front
-    /// page alone. Nil anywhere else, and from the menu.
+    /// the front page behind: it says what the front page would show and is
+    /// agreed to like any other; the write then changes the front page alone.
+    /// Nil anywhere else.
     private func planForTheFrontPageOnly(located: Located) -> AssistToolOutcome? {
-        guard let behind = frontPageOnlyOfThePlan(located: located) else {
+        guard let wouldShow = whatTheFrontPageWouldShow(located: located) else {
             return nil
         }
-        return AssistToolOutcome.planned(behind, plan: behind)
+        return AssistToolOutcome.planned(wouldShow, plan: wouldShow)
     }
 
-    /// What such a plan says: which class the front page still shows.
-    private func frontPageOnlyOfThePlan(located: Located) -> String? {
-        guard surface != .menu,
-              let shown = classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) else {
+    /// What such a plan says (`askedAgain.wouldShow`).
+    private func whatTheFrontPageWouldShow(located: Located) -> String? {
+        guard let due = classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) else {
             return nil
         }
-        return FrontPageStillShows.Wording.title(class: shown)
+        return FrontPageStillShows.Wording.wouldShow(due)
     }
 
     /// A plan for pages that are all as asked: nothing to agree to, but for
-    /// the front page this conversation left behind.
+    /// the front page this conversation left behind. The menu's sheets keep
+    /// their own answer.
     private func planWithNothingToDo(_ already: String, located: Located) -> AssistToolOutcome {
-        if let frontPageOnly = planForTheFrontPageOnly(located: located) {
+        if surface != .menu, let frontPageOnly = planForTheFrontPageOnly(located: located) {
             return frontPageOnly
         }
         return AssistToolOutcome.wrote(already, detail: already)
@@ -2517,8 +2522,9 @@ final class AssistToolRunner {
 
     /// The answer when every page is as asked: `already`, and nothing is
     /// touched, unless an earlier change of this conversation was refused
-    /// the front page. That one is tried again first, and `already` is not
-    /// said while it still cannot be written.
+    /// the front page. That one is tried again first: once it goes in, what
+    /// it shows now is the whole answer (ruling 227.3), and `already` is not
+    /// said while it still cannot be written either.
     private func everythingIsAsAsked(
         _ already: String, change: FrontPageStillShows.Change, forSection sectionNumber: Int, in course: Course
     ) async -> AssistToolOutcome {
@@ -2530,13 +2536,18 @@ final class AssistToolRunner {
         if !backedUp {
             return refusedWithoutABackup(course, notDone: .nothingChanged)
         }
-        guard let behind = await changeTheFrontPageOnly(after: change, forSection: sectionNumber, in: course) else {
+        switch await changeTheFrontPageOnly(after: change, forSection: sectionNumber, in: course) {
+        case .nothingToChange:
             return done
+        case .nowShows(let className):
+            let said: String = FrontPageStillShows.Wording.nowShows(class: className)
+            return AssistToolOutcome.wrote(said, detail: said)
+        case .stillBehind(let behind):
+            if surface == .menu {
+                return saying(behind, after: done)
+            }
+            return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
         }
-        if surface == .menu {
-            return saying(behind, after: done)
-        }
-        return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
     }
 
     /// Try Again on a front page that could not follow: nothing but the
@@ -2547,12 +2558,18 @@ final class AssistToolRunner {
         guard let course = course(withCode: behind.courseCode) else {
             return behind
         }
-        return await changeTheFrontPageOnly(after: behind.change, forSection: behind.sectionNumber, in: course)
+        let tried: FrontPageStillShows.TriedAgain = await changeTheFrontPageOnly(
+            after: behind.change, forSection: behind.sectionNumber, in: course
+        )
+        guard case .stillBehind(let stillBehind) = tried else {
+            return nil
+        }
+        return stillBehind
     }
 
     private func changeTheFrontPageOnly(
         after change: FrontPageStillShows.Change, forSection sectionNumber: Int, in course: Course
-    ) async -> FrontPageStillShows? {
+    ) async -> FrontPageStillShows.TriedAgain {
         let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
             forSection: sectionNumber, in: course
         )
@@ -2562,7 +2579,15 @@ final class AssistToolRunner {
             history.addToTheNewestChange(written, courseCode: course.code, sectionNumber: sectionNumber)
             _ = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
         }
-        return FrontPageStillShows.from(frontPage, change: change, course: course, sectionNumber: sectionNumber)
+        if case .changed(_, let nowShows) = frontPage, let nowShows {
+            return .nowShows(nowShows)
+        }
+        if let behind = FrontPageStillShows.from(
+            frontPage, change: change, course: course, sectionNumber: sectionNumber
+        ) {
+            return .stillBehind(behind)
+        }
+        return .nothingToChange
     }
 
     /// A command that ends with "already published", or hidden, has said so
@@ -3614,10 +3639,10 @@ final class AssistToolRunner {
             return AssistToolOutcome.couldNotRead(problem.message)
         case .success(let found):
             if found.plan.changesNothing {
-                if let behind = frontPageOnlyOfThePlan(located: found.located) {
+                if surface != .menu, let wouldShow = whatTheFrontPageWouldShow(located: found.located) {
                     // With its code, which the write asks for (#1175).
                     return AssistToolOutcome.planned(
-                        behind, plan: behind + "\n\n" + StartOfYearPlanner.planCodeLine(found.plan.fingerprint)
+                        wouldShow, plan: wouldShow + "\n\n" + StartOfYearPlanner.planCodeLine(found.plan.fingerprint)
                     )
                 }
                 let nothing: String = StartOfYearWording.nothingToDo(
@@ -5663,9 +5688,9 @@ final class AssistToolRunner {
                 }
                 // The front page this conversation left behind is said in
                 // place of "already" (#1175), and tried when this goes ahead.
-                let behind: String? = frontPageOnlyOfThePlan(located: asked.located)
-                if let behind {
-                    already = behind
+                let wouldShow: String? = surface == .menu ? nil : whatTheFrontPageWouldShow(located: asked.located)
+                if let wouldShow {
+                    already = wouldShow
                 }
                 guard websiteAnswer == "new" || websiteAnswer == "same" else {
                     // A rollover that has not answered yet, on a section whose
@@ -5706,8 +5731,8 @@ final class AssistToolRunner {
                    let noWebsite = noWebsiteToKeep(asked.located.course, sectionNumber: asked.located.sectionNumber) {
                     websitePlan = noWebsite.planned
                 }
-                if let behind {
-                    websitePlan = behind + "\n\n" + websitePlan
+                if let wouldShow {
+                    websitePlan = wouldShow + "\n\n" + websitePlan
                 }
                 // Classes ▸ Roll Over… (#957): the sheet says the dates need
                 // nothing, then a row for each other change. What the model
@@ -6000,9 +6025,9 @@ final class AssistToolRunner {
         // The front page an earlier change made in this window left behind
         // (#1175): tried once the step is made and before it is recorded, so
         // it joins that earlier change, as an assistant's rollover does.
-        var behind: FrontPageStillShows? = nil
+        var triedAgain: FrontPageStillShows.TriedAgain = .nothingToChange
         if classLeftOnTheFrontPage(forSection: located.sectionNumber, in: located.course) != nil {
-            behind = await changeTheFrontPageOnly(
+            triedAgain = await changeTheFrontPageOnly(
                 after: .rolledOver(course: located.course.displayCode),
                 forSection: located.sectionNumber, in: located.course
             )
@@ -6023,11 +6048,22 @@ final class AssistToolRunner {
                 files: files
             ))
         }
+        if case .nowShows(let className) = triedAgain {
+            // What has just changed, and no "already" (ruling 227.3).
+            return AssistToolRunner.saying(
+                FrontPageStillShows.Wording.nowShows(class: className),
+                afterTheWebsite: settled.said, forTheModel: settled.said
+            )
+        }
         var said: String = already
         if !settled.said.isEmpty {
             said += "\n\n" + settled.said
         }
-        return saying(behind, after: AssistToolOutcome.wrote(said, detail: said))
+        let done: AssistToolOutcome = AssistToolOutcome.wrote(said, detail: said)
+        if case .stillBehind(let behind) = triedAgain {
+            return saying(behind, after: done)
+        }
+        return done
     }
 
     /// Carry it out, then put the preview back.
@@ -6095,12 +6131,12 @@ final class AssistToolRunner {
                 // The front page an earlier change of this conversation left
                 // behind (#1175) is tried once nothing can stop this any more,
                 // and before a change is recorded, so it joins that earlier
-                // one. "Already" is not said while it still cannot be written.
-                var behind: FrontPageStillShows? = nil
+                // one. "Already" is said only when nothing was left to change.
+                var triedAgain: FrontPageStillShows.TriedAgain = .nothingToChange
                 if classLeftOnTheFrontPage(
                     forSection: asked.located.sectionNumber, in: asked.located.course
                 ) != nil {
-                    behind = await changeTheFrontPageOnly(
+                    triedAgain = await changeTheFrontPageOnly(
                         after: AssistToolRunner.reDateForTheFrontPage(
                             isARollover: isARollover(arguments), in: asked.located.course
                         ),
@@ -6128,22 +6164,30 @@ final class AssistToolRunner {
                 // Putting the question there made the whole feature invisible
                 // in the app and left it working over MCP alone.
                 var detail: String = already
+                var websiteForTheTeacher: String = ""
                 if aboutTheWebsite.isEmpty == false {
+                    websiteForTheTeacher = AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                    )
                     detail += "\n\n" + aboutTheWebsite
-                    said += "\n\n" + AssistToolRunner.aboutTheWebsiteForTheTeacher(
-                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
-                    )
+                    said += "\n\n" + websiteForTheTeacher
                 }
-                if let behind, surface != .menu {
-                    if aboutTheWebsite.isEmpty {
-                        return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
+                switch triedAgain {
+                case .nothingToChange:
+                    return AssistToolOutcome.wrote(said, detail: detail)
+                case .nowShows(let className):
+                    return AssistToolRunner.saying(
+                        FrontPageStillShows.Wording.nowShows(class: className),
+                        afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
+                    )
+                case .stillBehind(let behind):
+                    if surface == .menu {
+                        return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
                     }
-                    let teacherWebsite: String = AssistToolRunner.aboutTheWebsiteForTheTeacher(
-                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                    return AssistToolRunner.saying(
+                        behind.asSentences, afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
                     )
-                    return saying(behind, after: AssistToolOutcome.wrote(teacherWebsite, detail: aboutTheWebsite))
                 }
-                return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
             }
 
             let backedUp: Bool = await backUpOnceForThisConversation(
@@ -6348,6 +6392,19 @@ final class AssistToolRunner {
                 after: AssistToolOutcome.wrote(said, detail: detail)
             )
         }
+    }
+
+    /// What became of the website, if anything did, then the front page: the
+    /// whole answer where the dates were right already.
+    private static func saying(
+        _ aboutTheFrontPage: String, afterTheWebsite website: String, forTheModel websiteForTheModel: String
+    ) -> AssistToolOutcome {
+        if website.isEmpty {
+            return AssistToolOutcome.wrote(aboutTheFrontPage, detail: aboutTheFrontPage)
+        }
+        return AssistToolOutcome.wrote(
+            website + "\n\n" + aboutTheFrontPage, detail: websiteForTheModel + "\n\n" + aboutTheFrontPage
+        )
     }
 
     /// Roll Over goes through the re-date's own path: which of the two the
