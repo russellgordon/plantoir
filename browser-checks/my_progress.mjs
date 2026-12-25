@@ -23,6 +23,13 @@
 //  6. the site's data cleared (a fresh profile for this site): 1 / 4;
 //  7. nothing reported to the console.
 //
+// #595, the page on PAPER (⌘P, background graphics off, as a browser prints
+// by default; myProgress.page.printing), in the light and the dark theme: every
+// word the page shows is on the paper whole, nothing inside a level the student
+// left closed is, and each open item's mark is drawn in ink, its tick inside it
+// exactly when the student has it ticked. Needs poppler, as print_plain_page.mjs
+// does. PLANTOIR_PROGRESS_CHECK_KEEP=<folder> keeps the PDFs there.
+//
 // #602 (v1.8.3): the pinned My Progress link has All Classes' computed colour
 // and opacity (and weight), in light and in dark (`saved-theme`), and the
 // same colour under the mouse; another top-level page keeps Quartz's page
@@ -43,11 +50,13 @@
 //
 //   node browser-checks/my_progress.mjs <chrome> <site folder>
 
+import { execFileSync } from "node:child_process"
 import { createServer } from "node:http"
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { boxInkBefore } from "./lib/paper_ink.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
@@ -403,6 +412,57 @@ async function connect(chunk) {
     return seen
   }
 
+  // #595: the page as it stands, printed in both themes and read back.
+  const SHOWN = `(() => {
+    const holder = document.querySelector("[data-plantoir-progress]")
+    const tidy = (text) => text.replace(/\\s+/g, " ").trim()
+    const shown = []
+    const closed = []
+    for (const element of holder.querySelectorAll("p, summary > span, summary > a, .plantoir-progress-totals span, th, .plantoir-progress-pill, li.plantoir-progress-group, li.plantoir-progress-item > a, label")) {
+      const text = tidy(element.textContent)
+      if (text === "") continue
+      if (element.checkVisibility()) shown.push(text)
+      else closed.push(text)
+    }
+    const items = []
+    for (const item of holder.querySelectorAll("li.plantoir-progress-item")) {
+      if (item.checkVisibility()) items.push({ text: tidy(item.querySelector("a").textContent), ticked: item.dataset.ticked === "true" })
+    }
+    return { shown, closed: closed.filter((text) => !shown.includes(text) && !/^[0-9]+ \\/ [0-9]+$/.test(text)), items }
+  })()`
+  const paperSaid = []
+  const checkPaper = async (when, wantItems) => {
+    for (const theme of ["light", "dark"]) {
+      const features = [{ name: "prefers-color-scheme", value: theme }]
+      await send("Emulation.setEmulatedMedia", { media: "", features })
+      await evaluate(`document.documentElement.setAttribute("saved-theme", ${JSON.stringify(theme)})`)
+      const screen = await evaluate(SHOWN)
+      await send("Emulation.setEmulatedMedia", { media: "print", features })
+      const pdf = await send("Page.printToPDF", { printBackground: false, paperWidth: 8.5, paperHeight: 11 })
+      await send("Emulation.setEmulatedMedia", { media: "", features })
+      const name = `${when.replace(/[^a-z0-9]+/gi, "-")}-${theme}`
+      const folder = join(work, name)
+      mkdirSync(folder)
+      const file = join(folder, "page.pdf")
+      writeFileSync(file, Buffer.from(pdf.data, "base64"))
+      if (process.env.PLANTOIR_PROGRESS_CHECK_KEEP) writeFileSync(join(process.env.PLANTOIR_PROGRESS_CHECK_KEEP, name + ".pdf"), Buffer.from(pdf.data, "base64"))
+      const paper = execFileSync("pdftotext", [file, "-"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\s+/g, " ")
+      const lost = screen.shown.filter((text) => !paper.includes(text))
+      expect(`${when}, on paper (${theme}): every word the page shows is there whole`, screen.shown.length > 0 && lost.length === 0, { lost })
+      const extra = screen.closed.filter((text) => paper.includes(text))
+      expect(`${when}, on paper (${theme}): nothing from a level left closed`, extra.length === 0, { extra })
+      expect(`${when}, on paper (${theme}): ${wantItems} items open to print`, screen.items.length === wantItems, screen.items)
+      for (const item of screen.items) {
+        const ink = boxInkBefore(file, folder, item.text.split(" "))
+        expect(`${when}, on paper (${theme}): ${JSON.stringify(item.text)} has its mark in ink, ${item.ticked ? "ticked" : "empty"}`,
+          ink.found === true && (item.ticked ? ink.inside >= 20 : ink.inside <= 3), ink)
+        paperSaid.push(`${theme} ${item.ticked ? "ticked" : "empty"} ${ink.inside}`)
+      }
+    }
+    await send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }] })
+    await evaluate(`document.documentElement.setAttribute("saved-theme", "light")`)
+  }
+
   // #603: whether the fixture's unit, class and row are open.
   const fixtureLevels = () => evaluate(`(() => {
     const row = ${FIXTURE_ROW_SUMMARY}?.parentElement
@@ -583,17 +643,19 @@ async function connect(chunk) {
       await pause(900)
       await checkPage("after an untick and Back", TEACHER_TICKED + 1, false)
       await expandFixture("after an untick and Back", TEACHER_TICKED + 1)
+      await checkPaper("open, two ticked", TOTAL)
 
       // 6. The site's data cleared: a fresh profile for this site.
       await send("Storage.clearDataForOrigin", { origin: base, storageTypes: "local_storage" })
       await open(progress)
       await checkPage("after the site's data was cleared", TEACHER_TICKED)
+      await checkPaper("every level closed", 0)
 
       expect("nothing was reported to the console", consoleErrors.length === 0, consoleErrors)
       if (problems.length > 0) {
         return finish(1, "FAIL: " + problems.join("\nFAIL: "))
       }
-      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there`)
+      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there; #595 printed in light and dark, every word shown on the paper, nothing from a closed level, inked pixels inside each mark: ${paperSaid.join(", ")}`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }

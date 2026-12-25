@@ -262,6 +262,51 @@ class TheWords(unittest.TestCase):
         self.assertNotIn("created:", my_progress.page_text(None))
 
 
+class TheSkillsSayWhatThePageDoes(unittest.TestCase):
+    """The notes an assistant reads (#595): the page-authoring skill's My
+    Progress section in the words the contract, the page and Course Settings
+    use, and the printing and graphs skills pointing at it."""
+
+    SKILLS = Path(__file__).resolve().parent.parent / "support" / "agent_guidance" / "skills"
+
+    def skill(self, name: str) -> str:
+        """The skill's words on one line, so a sentence is found however it
+        is wrapped."""
+        text = (self.SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+        return re.sub(r"\s+", " ", text)
+
+    def section(self) -> str:
+        text = (self.SKILLS / "plantoir-page-authoring" / "SKILL.md").read_text(encoding="utf-8")
+        found = re.search(r"^## \d+\. My Progress.*?(?=^## \d)", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(found)
+        return re.sub(r"\s+", " ", found.group(0))
+
+    def test_every_default_heading_is_named(self):
+        for heading in DEFAULTS:
+            with self.subTest(heading=heading):
+                self.assertIn(heading.lower(), self.section().lower())
+
+    def test_the_settings_are_named_as_course_settings_shows_them(self):
+        wording = contracts.section("shared-rules", "courseSettingsWording")
+        for key in ("myProgressHeader", "myProgressInclude", "myProgressHeadingsLabel"):
+            with self.subTest(key=key):
+                self.assertIn(f"**{wording[key]}**", self.section())
+
+    def test_it_says_what_is_folded_and_what_prints(self):
+        section = self.section()
+        self.assertIn("everything starts closed", section)
+        self.assertIn("**On paper**", section)
+        self.assertIn("a closed table prints closed", section)
+
+    def test_the_printing_and_graphs_skills_point_at_it(self):
+        for name in ("plantoir-printing", "plantoir-math-graphs"):
+            with self.subTest(skill=name):
+                skill = self.skill(name)
+                self.assertIn("**My Progress**", skill)
+                self.assertIn("`plantoir-page-authoring` skill, section 11", skill)
+        self.assertIn("## 11. My Progress", self.skill("plantoir-page-authoring"))
+
+
 class TheMarker(unittest.TestCase):
 
     def test_the_contracts_examples_are_what_the_build_prints(self):

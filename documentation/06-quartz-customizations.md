@@ -3226,8 +3226,8 @@ first linked the page directly. Nothing is sent anywhere. The rules are
 `contracts/shared-rules.json` → `myProgress` (and `myProgressBuilt` for the
 trail line); this section says how it is built and why. The Course
 Settings switch and list of headings are `myProgress.settings` (#595;
-[`08`](08-course-config-reference.md)). Left for #595: the date and unit
-filter, the print check, the skill notes.
+[`08`](08-course-config-reference.md)); the page on paper is L8. Left for
+#595: the date and unit filter.
 
 ### L1. The files
 
@@ -3534,6 +3534,26 @@ off (`overflow-anchor: none`, which Safari never had): the heading at the
 window's top once settled, five runs out of five; a reader who scrolls up
 at once is left there. Must-fail: the script's listener disabled in the
 built bundle.
+
+### L8. The page on paper (#595)
+
+My Progress prints as it stands, under the browser's own Print command: it is
+not a `printable: true` page, so #501's block (F9) takes the sidebars away and
+nothing else changes. Measured 2026-12-25 (M4 Pro, Chrome for Testing 155,
+EXC2O with Progress Fixture, background graphics off): in the light theme
+everything was already right. In the DARK theme the words were darkened by the
+browser for white paper, but each item's box was an edge, which it never
+darkens: no edge darker than 200 of 255, so a ticked and an unticked item
+differed by a faint tick and a strike-through alone. `progress.scss` now gives
+the marks, their ticks and the strike-through #4e4e4e there, as `tasks.scss`
+does the page's own boxes. REJECTED: opening every level for paper (the
+paper would then not be what the student sees, and a course's whole list is
+many sheets); a Print button (nothing on the page needs one).
+`browser-checks/my_progress.mjs` prints it in both themes, open and closed:
+every word shown is on the paper whole, nothing from a closed level is, and
+each mark is in ink with its tick inside it only when ticked. The reading of
+a box's ink is `browser-checks/lib/paper_ink.mjs`, shared with
+`task_boxes.mjs`. Must-fail: the four dark marks, before the rule.
 
 ## M. Pictures laid out before they scroll into view (#609, v1.8.4)
 

@@ -184,3 +184,26 @@
     white-space: nowrap;
   }
 }
+
+// On paper (#595, myProgress.page.printing). The page prints as it stands,
+// and a page that is not printable keeps the dark theme's colours there: a
+// browser darkens the WORDS for white paper and never an edge, so in the dark
+// theme each item's box all but vanished (measured: no edge darker than 200 of
+// 255). The marks print in the ink the page's own boxes do (tasks.scss).
+$progress-paper-ink: #4e4e4e;
+
+@media print {
+  :root[saved-theme="dark"] .plantoir-progress {
+    & .plantoir-progress-mark {
+      border-color: $progress-paper-ink;
+    }
+
+    & li.plantoir-progress-item[data-ticked="true"] > .plantoir-progress-mark::after {
+      color: $progress-paper-ink;
+    }
+
+    & li.plantoir-progress-item[data-ticked="true"] > a {
+      text-decoration-color: $progress-paper-ink;
+    }
+  }
+}

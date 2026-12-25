@@ -389,6 +389,11 @@ item, indented under it or opened on the item's own line (`1. ```tikz`)
 with the following lines indented to match. The language word is exactly
 `tikz`, `functionplot` or `geogebra`, lowercase.
 
+A graph is not something a student can tick. When a page's graphs come with
+success criteria, write those as a checklist under a success-criteria
+heading, and the site counts them on the student's **My Progress** page
+(the `plantoir-page-authoring` skill, section 11).
+
 ## 6. Limits
 
 - A diagram that takes longer than **20 seconds** to draw is stopped (it is
