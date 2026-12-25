@@ -99,7 +99,7 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
   For any other reason, the alert says this, and then gives the likely cause.
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.reDated.anyOther ; nouns = classes}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
-  Press {{control:frontPageStillShowsTryAgain}} when the cause is dealt with. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
+  When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
   {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
 

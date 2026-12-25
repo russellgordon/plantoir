@@ -198,7 +198,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
   For any other reason, the alert says this, and then gives the likely cause.
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
-  Press {{control:frontPageStillShowsTryAgain}} when the cause is dealt with. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the alert comes back.
+  When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the alert comes back.
   {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
 
