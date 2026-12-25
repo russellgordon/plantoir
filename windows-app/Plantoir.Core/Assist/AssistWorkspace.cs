@@ -552,6 +552,18 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
+    /// The day a class page holds, only to be looked at: a page that is not
+    /// UTF-8 is left out of a plan but is still taught on its day, so nothing
+    /// else may be given it (#1187). <see cref="DateOf"/> gives null for one.
+    /// </summary>
+    private static DateOnly? DayHeldBy(Course course, int sectionNumber, string pagePath)
+    {
+        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
+        try { return PageFrontmatter.CreatedOn(File.ReadAllText(pagePath), sectionNumber, sectionLocal); }
+        catch { return null; }
+    }
+
+    /// <summary>
     /// The single page with this title, or a refusal. A title matching several
     /// files is never resolved by picking one — publishing the wrong page is
     /// exactly the failure this whole design is built to avoid.
@@ -3154,7 +3166,7 @@ public sealed partial class AssistWorkspace
         foreach (var each in numbered)
         {
             string full = Path.GetFullPath(each.Path);
-            if (named.Contains(full) || DateOf(course, section, full) is not { } day || day < firstMeeting) continue;
+            if (named.Contains(full) || DayHeldBy(course, section, full) is not { } day || day < firstMeeting) continue;
             classes.Add(new TaughtClass(full, Path.GetFileNameWithoutExtension(full), day, InTheCall: false));
         }
         return classes.OrderBy(each => each.Day).ToList();
@@ -5914,9 +5926,15 @@ public sealed partial class AssistWorkspace
         // what the pages SAY, rather than counting from the start of the year,
         // means a course that has already been re-dated or reshuffled still
         // gets the right answer.
+        // A unit course counts its pages on the mac, so one that is not UTF-8
+        // holds its day too; a numbered course goes after the latest page with
+        // a date, and the mac reads none from such a page (#1187).
         var taken = new HashSet<DateOnly>();
         foreach (string page in existing)
-            if (DateOf(course, section, page) is { } date) taken.Add(date);
+        {
+            DateOnly? day = naming.IsNumbered ? DateOf(course, section, page) : DayHeldBy(course, section, page);
+            if (day is { } date) taken.Add(date);
+        }
 
         var free = remembered.Dates.Where(date => !taken.Contains(date)).ToList();
 
