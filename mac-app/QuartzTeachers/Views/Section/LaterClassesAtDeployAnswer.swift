@@ -67,17 +67,14 @@ extension SectionVerbSheetModel {
         run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: aDeployFollows)
         if !aDeployFollows {
             cancelTheDeploy()
-            if let left = outcome.leftPartWay, left.isSaidInATable {
-                showInTheTable(left)
+            if outcome.leftPartWay != nil {
+                // Said as Hide Pages… says it, one page alone included, with
+                // the same three buttons (ruling 224.G3).
+                show(finished: outcome)
                 return nil
             }
             body = outcome.summary
             stage = .finished
-            if let left = outcome.leftPartWay {
-                // One page alone: this sheet has no buttons for it, so the
-                // banner has them.
-                ChangesLeftPartWay.shared.notNow(left)
-            }
             return nil
         }
         return outcome
