@@ -48,10 +48,9 @@ public sealed class CopyAPageFullDiskUiTests
             File.AppendAllText(Path.Combine(source, "Concepts", "Big.md"), "![[Plan.png]]\n", new UTF8Encoding(false));
         });
         string copied = Path.Combine(app.WorkspacePath, "courses", Destination, "Concepts", "Big.md");
-        string filler = Path.Combine(Path.GetDirectoryName(app.WorkspacePath)!, "filler.bin");
         app.Window.Patterns.Transform.Pattern.Resize(1100, 100);
         double scale = GetDpiForWindow(app.Window.Properties.NativeWindowHandle.Value) / 96.0;
-        FileStream? taken = null;
+        FullDisk? disk = null;
         try
         {
             app.PressRowMenuItem("sidebar-" + CopyAPageDialogUiTests.Source, "Copy a Page from This Course…");
@@ -65,8 +64,7 @@ public sealed class CopyAPageFullDiskUiTests
             app.Find("copyPageRow:Linked 1", "the checklist").AsCheckBox().Toggle();
             Assert.True(Becomes(() => HasNoTick(app, "Linked 1")), "the row kept its tick");
 
-            taken = new FileStream(filler, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.DeleteOnClose);
-            taken.SetLength(new DriveInfo(Path.GetPathRoot(filler)!).AvailableFreeSpace - Large / 2);
+            disk = new FullDisk(Path.GetDirectoryName(app.WorkspacePath)!, Large / 2);
             app.Find(CopyAPageDialogIds.Primary, "Copy").AsButton().Invoke();
             Assert.True(Becomes(() => app.FindOrNull("copyPageProblem", TimeSpan.Zero) is not null), "the sentence of a full disk never came");
             Assert.False(File.Exists(copied), "a page was copied");
@@ -90,13 +88,13 @@ public sealed class CopyAPageFullDiskUiTests
             double checklist = app.Find(CopyAPageDialogIds.Scroll, "the checklist").BoundingRectangle.Height / scale;
             Assert.True(checklist is >= 46 and <= 202, $"the checklist is {checklist:0} epx tall");
 
-            taken.Dispose();
+            disk.Dispose();
             copy.AsButton().Invoke();
             Assert.True(Becomes(() => File.Exists(copied)), "Copy did not copy once there was room");
             Assert.True(Becomes(() => app.FindOrNull(CopyAPageDialogIds.Close, TimeSpan.Zero) is { } close && close.Name == "Done"), "the dialog never said what the copy did");
             Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(copied)!, "Linked 1.md")), "an unticked page was copied");
             app.Find(CopyAPageDialogIds.Close, "Done").AsButton().Invoke();
         }
-        finally { taken?.Dispose(); }
+        finally { disk?.Dispose(); }
     }
 }
