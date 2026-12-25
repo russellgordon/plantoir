@@ -469,6 +469,44 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
     }
 
+    /// <summary>
+    /// A page that cannot be read just now, as a synced one that has not come
+    /// yet, is asked for again: once it can be, the same press changes the
+    /// whole course and nothing is said.
+    /// </summary>
+    [DenyBitesFact]
+    public async Task APageThatCanBeReadAMomentLaterStopsNothing()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse(), patience: new SavePatience(TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(10)));
+        Task<SaveThatStopped?> press;
+        using (Denied(new FileInfo(FileOf("Tasks/Testing Conductivity.md"))))
+        {
+            press = choice.ChooseAsync(CurriculumConnectionForm.Folded);
+            // One reading of the page gives up in under a second.
+            Assert.NotSame(press, await Task.WhenAny(press, Task.Delay(TimeSpan.FromSeconds(3))));
+        }
+        Assert.Null(await press);
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>The same of a folder.</summary>
+    [Fact]
+    public async Task AFolderThatCanBeOpenedAMomentLaterStopsNothing()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse(), patience: new SavePatience(TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(10)));
+        Task<SaveThatStopped?> press;
+        using (AFolderHeld(FileOf("Tasks")))
+        {
+            press = choice.ChooseAsync(CurriculumConnectionForm.Folded);
+            Assert.NotSame(press, await Task.WhenAny(press, Task.Delay(TimeSpan.FromSeconds(1))));
+        }
+        Assert.Null(await press);
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+    }
+
     /// <summary>A folder this account may not open, by its permissions: nothing is changed, and the folder is named (ruling 238).</summary>
     [DenyBitesFact]
     public async Task AFolderThatMayNotBeOpenedStopsTheChange()

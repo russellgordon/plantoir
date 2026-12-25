@@ -132,7 +132,7 @@ internal static class CurriculumConnectionChange
             {
                 leftPartWay = null;
             }
-            catch (CurriculumFolderNotOpenedException) when (ThereIsTime())
+            catch (IOException notRead) when (notRead is CurriculumFolderNotOpenedException or CurriculumPageNotReadException && ThereIsTime())
             {
                 // Met while planning, once anything left part way was put back.
                 leftPartWay = null;
