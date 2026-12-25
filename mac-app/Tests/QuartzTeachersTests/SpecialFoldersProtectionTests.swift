@@ -209,11 +209,31 @@ final class SpecialFoldersProtectionTests: XCTestCase {
             view.perSectionFolderProtection(for: "all classes"),
             .blocked(reason: SpecialNames.classFolderBlocked(folder: "all classes", noun: .class))
         )
-        // The ordinary sentence, letter for letter, whatever case the row is in.
-        XCTAssertEqual(
-            SpecialNames.classFolderBlocked(folder: "all classes", noun: .class),
-            SpecialNames.classFolderBlocked(folder: "All Classes", noun: .class)
-        )
+    }
+
+    /// #1031, ruling 222.14: a course's folder is named as its own row names
+    /// it, capitals and all; a club that calls its meetings classes reads
+    /// the same sentence. MUST FAIL with "All Classes" typed into it.
+    func testTheClassFolderIsBlockedByItsOwnName() throws {
+        let rows: [(folder: String, code: String)] = [
+            ("All Classes", "ICS3U"), ("all classes", "ICS3U"), ("Lessons", "ICS3U"), ("Lessons", "CODING"),
+        ]
+        for row in rows {
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("test-prot-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let course: Course = try makeCourse(
+                in: root, perSectionFolders: [row.folder, "Labs"], includesCoverage: false
+            )
+            course.configuration.setCourseCode(row.code)
+            course.configuration.classFolder = row.folder
+            let view: CourseSettingsView = CourseSettingsView(course: course)
+            XCTAssertEqual(
+                view.perSectionFolderProtection(for: row.folder),
+                .blocked(reason: "“\(row.folder)” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.")
+            )
+            XCTAssertEqual(view.perSectionFolderProtection(for: "Labs"), .ordinary)
+        }
     }
 
     /// #1031, ruling 221.13: a club's folder is named as its row names it,

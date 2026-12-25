@@ -50,6 +50,76 @@ final class CourseRenamerTests: XCTestCase {
         )
     }
 
+    // MARK: - A course that could not be renamed, by its own name
+
+    /// Ruling 222.13: every code of the contract's club table has its title,
+    /// letter for letter. MUST FAIL with a club told "course" (CODING), or a
+    /// course told "club" (MTEL-12, whose fourth character is no digit).
+    func testAClubThatCouldNotBeRenamedIsCalledAClub() throws {
+        let table: [String: Any] = try WorkLeaseLivenessTests.contract(
+            "course-management.json", ["courseCode", "clubDetection"]
+        )
+        let cases: [[String: Any]] = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 8)
+        for row in cases {
+            let code: String = try XCTUnwrap(row["code"] as? String)
+            let isAClub: Bool = try XCTUnwrap(row["expectClub"] as? Bool)
+            XCTAssertEqual(
+                CourseRenamer.couldNotRenameTitle(forCode: code),
+                isAClub ? "Could not rename club" : "Could not rename course",
+                code
+            )
+        }
+    }
+
+    /// The title is for what was being renamed, though another row is
+    /// selected by the time it is refused, and whatever word the club uses
+    /// for its meetings. MUST FAIL with the title read from the selection,
+    /// or chosen by the word.
+    func testTheTitleIsForTheOneBeingRenamedNotTheOneSelected() async throws {
+        let club: Course = try makeCourse(code: "CODING")
+        let course: Course = try makeCourse(code: "ICS3U")
+        XCTAssertEqual(club.configuration.classNoun, .class, "this club calls its meetings classes")
+        try FileManager.default.createDirectory(
+            at: coursesURL.appendingPathComponent("TAKEN"), withIntermediateDirectories: true
+        )
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: coursesURL.deletingLastPathComponent())
+
+        // The rename itself fails.
+        workspace.selection = SidebarSelection.course("ICS3U")
+        await workspace.rename(club, to: "TAKEN")?.value
+        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        XCTAssertEqual(
+            workspace.renameProblem?.message, "There is already something called TAKEN in this working folder."
+        )
+        workspace.selection = SidebarSelection.course("CODING")
+        await workspace.rename(course, to: "TAKEN")?.value
+        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename course")
+
+        // Refused before it starts: its unit word is being renamed, then it
+        // is previewing.
+        let folderPath: String = try XCTUnwrap(workspace.workspaceURL).path
+        workspace.renameProblem = nil
+        let claim: CourseActivity.UnitWordRenameClaim = try XCTUnwrap(
+            CourseActivity.beginUnitWordRename(folderPath: folderPath, courseCode: "CODING")
+        )
+        XCTAssertNil(workspace.rename(club, to: "ROBOTICS"))
+        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        CourseActivity.endUnitWordRename(claim)
+
+        workspace.renameProblem = nil
+        PreviewLeases.reset()
+        defer { PreviewLeases.reset() }
+        _ = try PreviewLeases.lease(folderPath: folderPath, courseCode: "CODING", sectionNumber: 1)
+        XCTAssertNil(workspace.rename(club, to: "ROBOTICS"))
+        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        XCTAssertEqual(
+            workspace.renameProblem?.message,
+            "CODING is previewing or deploying right now. Stop that first, then rename."
+        )
+    }
+
     // MARK: - Refusals
 
     /// The folder is checked, not just the list of courses the app knows
