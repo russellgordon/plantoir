@@ -80,6 +80,13 @@ final class TipsModel {
     /// Records the first version this teacher used, once. Called at launch,
     /// BEFORE the launch writes the version it runs as.
     static func recordTheFirstRelease(running: String, defaults: UserDefaults) {
+        let recorded: String? = defaults.string(forKey: firstReleaseKey)
+        if recorded != nil {
+            return
+        }
+        let lastLaunched: String? = defaults.string(forKey: UpdateTrail.lastLaunchedVersionKey)
+        let first: String = TipRules.firstRelease(recorded: nil, lastLaunched: lastLaunched, running: running)
+        defaults.set(first, forKey: firstReleaseKey)
     }
 
     /// The facts as they are now. The first release goes through its rule
@@ -109,20 +116,55 @@ final class TipsModel {
     /// Shows the tip that is due, if one is. Showing it is what marks it
     /// seen, however it goes away.
     func showWhatIsDue(placesReady: Set<PlantoirTip>, now: Date = Date()) {
+        let due: [PlantoirTip] = TipRules.tipsToShow(facts(placesReady: placesReady, now: now))
+        if due.isEmpty {
+            return
+        }
+        showing = due
+        for tip in due {
+            seen.append(tip.rawValue)
+        }
+        lastShown = now
+        remember()
+        ActivityTrail.note(.tipShown, TipsTrail.shownLine(due))
     }
 
     /// Takes a tip away: its close button, its own button or a click
     /// elsewhere. Changes nothing that is kept.
     func close(_ tip: PlantoirTip, withItsButton: Bool) {
+        var stillShowing: [PlantoirTip] = []
+        for shownTip in showing {
+            if shownTip != tip {
+                stillShowing.append(shownTip)
+            }
+        }
+        if stillShowing.count == showing.count {
+            return
+        }
+        showing = stillShowing
+        ActivityTrail.note(.tipClosed, TipsTrail.closedLine(tip, withItsButton: withItsButton))
     }
 
     /// The switch in Settings, turned off. Also takes away a tip that is
     /// showing.
     func turnOff() {
+        if !tipsAreOn {
+            return
+        }
+        tipsAreOn = false
+        showing = []
+        remember()
+        ActivityTrail.note(.tipsTurnedOffOrOn, TipsTrail.turnedOffLine)
     }
 
     /// Help ▸ Show Tips Again: tips are on, and none counts as seen.
     func showTipsAgain() {
+        tipsAreOn = true
+        seen = []
+        lastShown = nil
+        showing = []
+        remember()
+        ActivityTrail.note(.tipsShownAgain, TipsTrail.shownAgainLine)
     }
 
     private func remember() {

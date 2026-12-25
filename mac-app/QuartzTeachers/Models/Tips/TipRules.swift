@@ -82,6 +82,26 @@ nonisolated enum TipRules {
 
     /// The tips to show now, in order; empty for none.
     static func tipsToShow(_ facts: Facts) -> [PlantoirTip] {
+        if !facts.tipsAreOn || facts.heldForThisRun {
+            return []
+        }
+        if let hours = facts.hoursSinceLastTip, hours < hoursBetweenTips {
+            return []
+        }
+        guard let audience = audience(firstRelease: facts.firstRelease, runningRelease: facts.runningRelease) else {
+            return []
+        }
+        for tip in PlantoirTip.allCases {
+            if tip.audience != audience || facts.seen.contains(tip.rawValue) || !facts.placesReady.contains(tip) {
+                continue
+            }
+            var tipsShownNow: [PlantoirTip] = [tip]
+            let switchTip: PlantoirTip = .tipsCanBeTurnedOff
+            if audience == .earlier && !facts.seen.contains(switchTip.rawValue) {
+                tipsShownNow.append(switchTip)
+            }
+            return tipsShownNow
+        }
         return []
     }
 
