@@ -204,6 +204,27 @@ final class CurriculumConnectionFormTests: XCTestCase {
         }
     }
 
+    /// Where the end is marked and where it is not (`rewrite.theMark`), as
+    /// the rule written out in Python gives each: code is something the
+    /// website shows; words with no empty line above them are read as part of
+    /// the box; an end marker with nothing under it is the teacher's own; and
+    /// one that is there already ends the teacher's words too. Windows pins
+    /// the same four.
+    func testTheEndIsMarkedOnlyWhereTheRuleSays() {
+        let box: String = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"
+        let heading: String = "## Curriculum connection\n\n![[A1.1]]\n"
+        let end: String = "%%curriculum-end%%\n"
+        let code: String = "\n```\nprint(1)\n```\n"
+        let listed: CurriculumConnectionForm = .listed
+        let folded: CurriculumConnectionForm = .folded
+        assertTurnsBothWays(listed: heading + end + code, folded: box + code, "code under a box")
+        assertSame(listed.rewriting(box + "Words.\n"), heading + "Words.\n", "words straight under a box")
+        assertSame(folded.rewriting(heading + end), box + end, "an end marker with nothing under it")
+        assertSame(
+            listed.rewriting(box + "\nWords.\n" + end), heading + "\nWords.\n" + end, "words with an end marker under them"
+        )
+    }
+
     /// The assistant's own end marker closes its start marker, so folding
     /// leaves it, with the teacher's words under it or not.
     func testTheAssistantsOwnEndMarkerStaysOnFolding() {

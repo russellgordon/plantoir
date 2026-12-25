@@ -601,6 +601,39 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         XCTAssertEqual(try setting(of: course), "folded")
     }
 
+    /// The folder named is the one that could not be opened, or the one an
+    /// entry nothing can be told of is in; one that is gone stops nothing.
+    func testWhichFolderIsNamed() throws {
+        let course: Course = try aListedCourse()
+        let folder: URL = course.directoryURL.appendingPathComponent("Tasks", isDirectory: true)
+        let page: URL = folder.appendingPathComponent("Testing.md")
+        let refused: CocoaError = CocoaError(.fileReadNoPermission)
+        XCTAssertEqual(CurriculumConnectionChange.folderNotRead(at: folder, error: refused)?.path, folder.path)
+        XCTAssertEqual(CurriculumConnectionChange.folderNotRead(at: page, error: refused)?.path, folder.path)
+        for code in [CocoaError.Code.fileReadNoSuchFile, .fileNoSuchFile] {
+            XCTAssertNil(CurriculumConnectionChange.folderNotRead(at: folder, error: CocoaError(code)))
+        }
+    }
+
+    /// A folder that can be opened a moment later, once it has come down from
+    /// another computer: the change is made, and nothing is said.
+    func testAFolderOpenedInAMomentIsTriedAgainWithNothingSaid() async throws {
+        let course: Course = try aListedCourse()
+        let folder: URL = course.directoryURL.appendingPathComponent("Tasks", isDirectory: true)
+        try shut(folder)
+        let opening: Task<Void, any Error> = Task {
+            // The moment itself, inside the few seconds the change tries for.
+            try await Task.sleep(for: .milliseconds(200))
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        let buttons: CurriculumConnectionChoice = choice(for: course)
+        try await buttons.choose(.folded)
+        try await opening.value
+        XCTAssertNil(buttons.stopped)
+        XCTAssertEqual(try setting(of: course), "folded")
+        XCTAssertEqual(try files(of: course)["Tasks/Testing.md"], Data(CurriculumConnectionChangeTests.foldedPage.utf8))
+    }
+
     /// An earlier change a crash left part way, which cannot be put back
     /// yet: thrown with the place in the way, and Try Again puts it back and
     /// makes the change once the way is clear.
