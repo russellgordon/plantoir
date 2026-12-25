@@ -13,6 +13,7 @@ covers:
 - contracts/assist-wording.json
 - contracts/class-planning.json
 - mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - roll over
@@ -197,7 +198,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the alert comes back.
-  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
 
 {{windows}}
@@ -210,7 +211,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the dialog says so again.
-  {{control:frontPageStillShowsDone}} leaves the front page as it is, and the dialog shows its answer to read.
+  {{control:frontPageStillShowsDone}} leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The dialog shows its answer to read.
 {{/windows}}
 
 - **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.

@@ -5,6 +5,7 @@ covers:
 - mac-app/QuartzTeachers/Models/UnitWordRenameWording.swift
 - mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift
 - mac-app/QuartzTeachers/Models/SectionIndexPointer.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
 - mac-app/QuartzTeachers/Models/Assist/AssistPublishPlan.swift
 - contracts/class-planning.json
 - support/example_course/EXC2O/section1/index.md
@@ -71,6 +72,8 @@ Plantoir keeps the front page up to date when you publish or hide pages from its
 - {{menu:publishClassForDate}}
 
 Each time, it sets the front page to show the newest class that the section's students can see. The front page's date follows.
+
+If the front page cannot be changed at that moment, Plantoir says so. If you leave it for later, Plantoir tries again the next time you preview or deploy the section, and says nothing. A scheduled deploy does the same. If you have put another class on the front page yourself since, Plantoir leaves it alone.
 
 If you publish a class by changing its settings in Obsidian instead, the front page is not changed. The next time you preview, Plantoir may ask whether to show today's class on the front page. Press {{control:showOnFrontPage}} to change it, or {{control:notToday}} to leave it.
 

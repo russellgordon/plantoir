@@ -8,7 +8,6 @@ covers:
 - mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift
 - mac-app/QuartzTeachers/Models/Undo/ChangeLeftPartWay.swift
 - mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
-- mac-app/QuartzTeachers/Models/SectionRuns.swift
 - contracts/shared-rules.json
 - contracts/class-planning.json
 - contracts/assist-wording.json
@@ -78,7 +77,7 @@ If you untick every class, all of them are hidden and the section is still deplo
 
 ## If only some of the unticked classes were hidden
 
-Now and then Plantoir can neither hide a page nor put back the pages it has already hidden. The deploy is then cancelled, and nothing is deployed. Plantoir says:
+Now and then Plantoir can neither hide a page nor put back the pages it has already hidden. The deploy then waits for your answer. Plantoir says:
 
 {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomeUntickedHidden ; nouns = classes}}
 
@@ -90,26 +89,26 @@ When you unticked one class, it names the class:
 
 {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishHiding ; page = Unit 3, Day 1}}
 
-When more than one page was to be hidden, a table lists each page, with three buttons under it. They are the buttons {{menu:hidePages}} shows. See the part on pages that were only partly changed in [Publish or hide pages for a section](page:publish-pages).
+When more than one page was to be hidden, a table lists each page, with three buttons under it. For the table and the likely cause, see the part on pages that were only partly changed in [Publish or hide pages for a section](page:publish-pages).
 
-When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, and offers {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayNotNow}}.
+When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, with the same three buttons under it.
 
-If you choose {{control:changeLeftPartWayNotNow}}, {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}} are at the top of the section.
+Deal with the likely cause first, if you can. Then choose one of the three buttons:
 
-{{control:changeLeftPartWayFinish}} hides the pages that are still to do. It does not deploy the section. Deploy the section again when the classes are hidden.
+- {{control:changeLeftPartWayFinish}} hides the pages that are still to do, and then the deploy goes on. If they still cannot all be hidden, Plantoir says so again, and the deploy still waits.
+- {{control:changeLeftPartWayPutBack}} publishes the hidden pages again. Nothing is deployed.
+- {{control:changeLeftPartWayNotNow}} leaves the pages as they are for now. Nothing is deployed.
 
-Another Plantoir window may put the classes back while the table or the message is open. {{control:changeLeftPartWayFinish}} then has nothing to finish, and Plantoir says the classes were not hidden. Choose {{control:hideStoppedTryAgain}} to hide the same classes again. Nothing is deployed after it.
+After {{control:changeLeftPartWayNotNow}}, {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}} are at the top of the section. {{control:changeLeftPartWayFinish}} there hides the pages that are still to do, and does not deploy the section. Deploy the section again when the classes are hidden.
+
+Another Plantoir window may put the classes back while the table or the message is open. {{control:changeLeftPartWayFinish}} then has nothing to finish, and Plantoir says the classes were not hidden. Choose {{control:hideStoppedTryAgain}} to hide the same classes again and go on with the deploy.
 
 ## If the front page could not be changed
 
-When the unticked classes are hidden, the section's front page may have to change as well. If it could not be changed and still shows another class, Plantoir says so.
-
-The deploy does not wait for this. Plantoir says it once the deploy has ended, however it ended. If nothing was deployed, Plantoir says it once the {{sheet}} has closed.
-
-Plantoir looks at the front page again first. If it is right by then, nothing is said.
+When the unticked classes are hidden, the section's front page may have to change as well. If it cannot be changed, it still shows the class it showed before. Plantoir says so before anything is deployed, and the deploy waits for your answer.
 
 {{mac}}
-An alert over the section's window names the class the front page shows.
+An alert names the class the front page shows.
 
 {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
 
@@ -131,9 +130,10 @@ For any other reason, the alert says this, and then gives the likely cause.
 
 {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
 
-When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is hidden again, and nothing is deployed. If the front page still cannot be changed, the alert comes back.
+When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then choose one of the two buttons:
 
-{{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is.
+- {{control:frontPageStillShowsTryAgain}} changes the front page, and then the deploy goes on. If the front page still cannot be changed, the alert comes back, and the deploy still waits.
+- {{control:cancel}} deploys nothing. The classes you unticked are published again, as they were before you pressed Deploy.
 {{/mac}}
 
 {{windows}}
@@ -153,12 +153,11 @@ For any other reason, the dialog says this, and then gives the likely cause.
 
 {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
 
-When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is hidden again, and nothing is deployed. If the front page still cannot be changed, the dialog says so again.
+When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then choose one of the two buttons:
 
-{{control:frontPageStillShowsDone}} closes the dialog and leaves the front page as it is.
+- {{control:frontPageStillShowsTryAgain}} changes the front page, and then the deploy goes on. If the front page still cannot be changed, the dialog says so again, and the deploy still waits.
+- {{control:cancel}} deploys nothing. The classes you unticked are published again, as they were before you pressed Deploy.
 {{/windows}}
-
-{{control:frontPageStillShowsTryAgain}} changes your course, not the website students read. Students see the change after the section is next deployed.
 
 ## Put an unticked class back
 
