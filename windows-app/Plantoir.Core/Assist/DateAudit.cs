@@ -37,6 +37,9 @@ public static class DateAudit
         ClassPageNaming? naming = null)
     {
         var problems = new List<string>();
+        // A class the graph leaves out, not UTF-8, is not one without a date (#1187).
+        var inTheGraph = new HashSet<string>(graph.Pages, StringComparer.OrdinalIgnoreCase);
+        classPages = classPages.Where(p => inTheGraph.Contains(Path.GetFullPath(p))).ToList();
         var dated = classPages.Where(p => dateOf(p) is not null).ToList();
 
         // ---- Classes with no date at all ---------------------------------

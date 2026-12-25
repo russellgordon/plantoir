@@ -96,6 +96,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             ["restoreSection"] = N(RefusedForAnotherChange.RestoreSection(0, "{CODE}", false)),
             ["restoreCourse"] = RefusedForAnotherChange.RestoreCourse("{CODE}", false),
             ["renameCourse"] = RefusedForAnotherChange.RenameCourse("{CODE}", false),
+            ["renameCourseWhenTheListIsBusy"] = RefusedForAnotherChange.RenameCourse("{CODE}", true),
             ["removeCourse"] = RefusedForAnotherChange.RemoveCourse("{CODE}", false),
             ["replaceReferenceCourse"] = RefusedForAnotherChange.ReplaceReferenceCourse("{CODE}", false),
             ["removeGroup"] = RefusedForAnotherChange.RemoveGroup("{group}", false),
@@ -227,7 +228,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         Assert.True(File.Exists(concepts), "the folder was renamed");
     }
 
-    /// <summary>Rename Course with the list held: its sentence by the course's code before the rename; the folder where it was.</summary>
+    /// <summary>Rename Course with the list held: the reason alone, naming no course, since the title names it (ruling 227.6); the folder where it was.</summary>
     [Fact]
     public void RenameCourseSaysItsTwoParagraphs()
     {
@@ -236,12 +237,12 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         using var scheduler = new FakeScheduler(_root);
         TaskScheduling.ForgetTheList();
         UndoForThisProcess list = List();
-        InvalidOperationException refused;
+        CourseRenameStopped refused;
         try
         {
             using (HoldTheList(list))
             {
-                refused = Assert.Throws<InvalidOperationException>(() => CourseRenamer.Rename(course, "ICS3X", CoursesFolder, new[] { "ICS3U" }, list));
+                refused = Assert.Throws<CourseRenameStopped>(() => CourseRenamer.Rename(course, "ICS3X", CoursesFolder, new[] { "ICS3U" }, list));
             }
         }
         finally
@@ -249,6 +250,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             TaskScheduling.ForgetTheList();
         }
         Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameCourse("ICS3U", listIsBusy: true)), refused.Message);
+        Assert.Equal(CourseRenameCause.AnotherChange, refused.Cause);
         Assert.True(Directory.Exists(CourseFolder), "the course's folder moved");
     }
 
@@ -312,9 +314,9 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         AssistRefusal refusal;
         using (HoldTheList(list)) refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
 
-        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, "ICS3U", listIsBusy: true)), refusal.Message);
-        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
-        Assert.Null(refusal.SaveStopped);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, 1, "ICS3U", listIsBusy: true)), refusal.Message);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, 1, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
+        Assert.Equal(RefusedForAnotherChange.AddClass(noun, 1, "ICS3U", listIsBusy: true), refusal.SaveStopped?.Title);
         Assert.Equal(before, Directory.GetFiles(classes));
     }
 

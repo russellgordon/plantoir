@@ -2148,6 +2148,12 @@ enum ScheduledDeploy {
                         course: section.courseCode, section: section.sectionNumber
                     )
                 }
+                // A front page left refused by Done or by an assistant is
+                // changed first, as a pressed Deploy does (#1175, ruling
+                // 230.2); still refused, the deploy goes ahead as it is.
+                MainActor.assumeIsolated {
+                    putTheFrontPageRight(section: section)
+                }
             case .leaveQuietly:
                 for lease in leasesTaken {
                     WorkLeaseFiles.remove(at: lease)
@@ -2446,22 +2452,9 @@ enum ScheduledDeploy {
         keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil,
         buildReportFile: URL? = nil
     ) -> RunReading {
-        let coursesFolder: URL = section.courseDirectory.deletingLastPathComponent()
-        // Found the way the lateness window finds it: the exact name first,
-        // then a UNIQUE sanitised match (a job set before the course code went
-        // into the plist carries only its label's spelling).
-        guard let folderName = ScheduledDeployLateness.courseFolderName(
-            matching: section.courseCode, inCoursesFolder: coursesFolder
-        ) else {
+        guard let course = courseOfTheRun(section: section) else {
             return .refuse(.settingsCouldNotBeRead, destinationsNow: [], scheduledTo: scheduledTo)
         }
-        let courseDirectory: URL = coursesFolder.appendingPathComponent(folderName)
-        guard let configuration = try? CourseConfiguration(
-            contentsOf: courseDirectory.appendingPathComponent("course_config.json")
-        ) else {
-            return .refuse(.settingsCouldNotBeRead, destinationsNow: [], scheduledTo: scheduledTo)
-        }
-        let course: Course = Course(code: folderName, directoryURL: courseDirectory, configuration: configuration)
         let deploying: DeployPlan = deployPlan(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID,
             keepingFolderLegsIn: keptPlace, buildReportFile: buildReportFile
@@ -2476,7 +2469,7 @@ enum ScheduledDeploy {
             folderID: folderIDForRun(label: label, section: section),
             courseCode: course.code,
             sectionNumber: section.sectionNumber,
-            workspaceURL: workingFolderURL(forCourseDirectory: courseDirectory),
+            workspaceURL: workingFolderURL(forCourseDirectory: course.directoryURL),
             deployArgumentsList: deploying.argumentsList,
             destinationTypes: deploying.types,
             destinationDescriptions: deploying.descriptions,
@@ -2484,6 +2477,40 @@ enum ScheduledDeploy {
             buildReportFile: buildReportFile
         ) + "\n"
         return .deploy(command: command, destinations: deploying.descriptions, scheduledTo: scheduledTo)
+    }
+
+    /// The front page Done or an assistant left refused, changed before a
+    /// scheduled run builds (#1175, ruling 230.2).
+    static func putTheFrontPageRight(
+        section: (courseDirectory: URL, courseCode: String, sectionNumber: Int)
+    ) {
+        guard let course = courseOfTheRun(section: section) else {
+            return
+        }
+        FrontPageLeftBehind.putRight(forSection: section.sectionNumber, in: course)
+    }
+
+    /// The course a run is for, as its settings are now, or nil when they
+    /// cannot be read.
+    private static func courseOfTheRun(
+        section: (courseDirectory: URL, courseCode: String, sectionNumber: Int)
+    ) -> Course? {
+        let coursesFolder: URL = section.courseDirectory.deletingLastPathComponent()
+        // Found the way the lateness window finds it: the exact name first,
+        // then a UNIQUE sanitised match (a job set before the course code went
+        // into the plist carries only its label's spelling).
+        guard let folderName = ScheduledDeployLateness.courseFolderName(
+            matching: section.courseCode, inCoursesFolder: coursesFolder
+        ) else {
+            return nil
+        }
+        let courseDirectory: URL = coursesFolder.appendingPathComponent(folderName)
+        guard let configuration = try? CourseConfiguration(
+            contentsOf: courseDirectory.appendingPathComponent("course_config.json")
+        ) else {
+            return nil
+        }
+        return Course(code: folderName, directoryURL: courseDirectory, configuration: configuration)
     }
 
     /// Whether the job this run was started for still stands: its plist is

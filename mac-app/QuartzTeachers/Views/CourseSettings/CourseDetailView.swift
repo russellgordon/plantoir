@@ -117,9 +117,11 @@ struct CourseDetailView: View {
             ToolbarItem {
                 Button("Open in Obsidian", systemImage: "square.and.pencil") {
                     // The one route every Open in Obsidian takes (#457).
-                    workspace.openInObsidian(course: course, sectionNumber: nil)
+                    workspace.whenTheFolderIsThere {
+                        workspace.openInObsidian(course: course, sectionNumber: nil)
+                    }
                 }
-                .disabled(!FolderActions.obsidianIsInstalled)
+                .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                 .help("Edit this course's pages in Obsidian")
                 .accessibilityIdentifier("openCourseInObsidianButton")
             }

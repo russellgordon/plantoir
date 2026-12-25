@@ -15,10 +15,12 @@ namespace Plantoir.Core.Undo;
 /// window and in every <c>plantoir-mcp.exe</c>, after each has applied
 /// <c>--state-dir</c>.</para>
 /// </summary>
-internal static class UndoJournalLocation
+public static class UndoJournalLocation
 {
     /// <summary>The root <c>undo\</c>: every list is a folder under it (#949 W1).</summary>
-    internal static string Folder => Path.Combine(AppDataRoot.Current, "undo");
+    internal static string Folder => RootIn(AppDataRoot.Current);
+
+    private static string RootIn(string stateFolder) => Path.Combine(stateFolder, "undo");
 
     /// <summary>A working folder's own list: <c>undo\folders\&lt;folder id, lower case&gt;\</c>, named by the id, never the folder's name.</summary>
     internal static string FolderFor(string root, string folderId) =>
@@ -26,4 +28,15 @@ internal static class UndoJournalLocation
 
     /// <summary>The list of steps made with no working folder: <c>undo\no-folder\</c>.</summary>
     internal static string NoFolder(string root) => Path.Combine(root, "no-folder");
+
+    /// <summary>The file one change at a time holds a list by.</summary>
+    internal static string LockIn(string listFolder) => Path.Combine(listFolder, ".lock");
+
+    /// <summary>
+    /// The lock of a working folder's own list, as a Plantoir whose state folder
+    /// is <paramref name="stateFolder"/> takes it: for a window test, which holds
+    /// it as another Plantoir would. Makes the folder's id when it has none.
+    /// </summary>
+    public static string LockOfTheListOf(string workingFolder, string stateFolder) =>
+        new UndoLists(RootIn(stateFolder), trail: null).ForWorkingFolder(workingFolder).Journal.LockPath;
 }

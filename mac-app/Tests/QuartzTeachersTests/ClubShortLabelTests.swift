@@ -243,6 +243,126 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertEqual(made.configuration.customShortName, "Debating and")
     }
 
+    /// A course's settings holding only what a case of the contract gives.
+    private func configuration(holding values: [String: Any]) -> CourseConfiguration {
+        return CourseConfiguration(values: values, lastSavedData: Data())
+    }
+
+    /// Which courses have the box in Course Settings, and what it is called
+    /// (rulings 233.6 and 237.6, #1185): every case of the contract.
+    func testWhichCoursesHaveTheBoxIsTheContracts() throws {
+        let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
+        let shownWhen: [String: Any] = try XCTUnwrap(rule["shownWhen"] as? [String: Any])
+        let names: [String: String] = try XCTUnwrap(shownWhen["names"] as? [String: String])
+        let cases: [[String: Any]] = try XCTUnwrap(shownWhen["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 15)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
+            let made: CourseConfiguration = configuration(holding: values)
+            let hasTheBox: Bool = try XCTUnwrap(testCase["expect"] as? Bool)
+            XCTAssertEqual(made.hasAShortLabelBox, hasTheBox, name)
+            if hasTheBox {
+                let called: String = try XCTUnwrap(testCase["called"] as? String, name)
+                XCTAssertEqual(ClubShortLabel.boxName(onAClub: made.isAClub), try XCTUnwrap(names[called]), name)
+            }
+        }
+    }
+
+    /// What the website shows beside the emoji (ruling 237.4, #1185), which
+    /// the small preview in Course Settings says too: every case.
+    func testWhatThePreviewShowsBesideTheEmojiIsTheContracts() throws {
+        let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
+        let onTheWebsite: [String: Any] = try XCTUnwrap(rule["onTheWebsite"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(onTheWebsite["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 17)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
+            let look: SectionPreviewLook = SectionPreviewLook(
+                configuration: configuration(holding: values), sectionNumber: 1
+            )
+            XCTAssertEqual(look.siteTitle, "📚 \(try XCTUnwrap(testCase["expect"] as? String)) S1", name)
+        }
+    }
+
+    /// Course Settings draws the box for a club with a three-letter code, and
+    /// for a course that has a label its website shows. Clearing the label does not take the
+    /// box away while the form is open.
+    func testCourseSettingsOffersTheShortLabelWhereTheWebsiteShowsIt() throws {
+        for code in ["CHS", "AP1", "ESLAO"] {
+            let isRecorded: Bool = code == "CHS"
+            let made: Course = try CourseSettingsGestureScript.makeCourse(
+                in: rootURL.appendingPathComponent(code, isDirectory: true)
+            )
+            made.configuration.setCourseCode(code)
+            if isRecorded {
+                made.configuration.values["class_page_scheme"] = "numbered"
+            }
+            made.configuration.courseName = "The club's name"
+            made.configuration.customShortName = "Mine"
+            let window: NSWindow = show(CourseDetailContent(
+                course: made, session: CourseSettingsSession(), showsPlanning: false
+            ) {
+                Color.white
+            })
+            defer {
+                window.close()
+            }
+            let content: NSView = try XCTUnwrap(window.contentView)
+            var found: NSTextField? = nil
+            XCTAssertTrue(runUntil {
+                found = editableField(under: content, showing: "Mine")
+                return found != nil
+            }, "\(code): no box for the short label")
+            let field: NSTextField = try XCTUnwrap(found)
+            made.configuration.customShortName = ""
+            XCTAssertTrue(runUntil { field.stringValue.isEmpty }, "\(code): the box was not cleared")
+            made.configuration.courseName = "Another name"
+            XCTAssertTrue(runUntil {
+                return editableField(under: content, showing: "Another name") != nil
+            }, "\(code): the form was not drawn again")
+            XCTAssertNotNil(field.window, "\(code): clearing the label took the box away")
+        }
+    }
+
+    /// The New Course window asks the same question of what is chosen there:
+    /// "This is a club" is enough, whatever the code.
+    func testTheNewCourseWindowOffersTheShortLabelWhileThisIsAClubIsOn() {
+        XCTAssertTrue(NewCourseWizardView(courseCode: "CHS", isClubCourse: true).hasAShortLabelBox)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "CHS", isClubCourse: false).hasAShortLabelBox)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "CHS").hasAShortLabelBox)
+        XCTAssertTrue(NewCourseWizardView(courseCode: "CODING", isClubCourse: false).hasAShortLabelBox, "as before")
+        XCTAssertFalse(NewCourseWizardView(courseCode: "ICS3U").hasAShortLabelBox)
+    }
+
+    /// A course whose website never shows a label has no box for one (#1185),
+    /// though a label is saved: British Columbia's have no digit in fourth
+    /// place and were offered it.
+    func testCourseSettingsOffersNoShortLabelWhereTheWebsiteNeverShowsOne() throws {
+        for code in ["MTEL-12", "ICS3U"] {
+            let made: Course = try CourseSettingsGestureScript.makeCourse(
+                in: rootURL.appendingPathComponent(code, isDirectory: true)
+            )
+            made.configuration.setCourseCode(code)
+            made.configuration.courseName = "The course's name"
+            made.configuration.customShortName = "Mine"
+            let window: NSWindow = show(CourseDetailContent(
+                course: made, session: CourseSettingsSession(), showsPlanning: false
+            ) {
+                Color.white
+            })
+            defer {
+                window.close()
+            }
+            let content: NSView = try XCTUnwrap(window.contentView)
+            XCTAssertTrue(runUntil {
+                return editableField(under: content, showing: "The course's name") != nil
+            }, "\(code): the form never showed its first box")
+            XCTAssertNil(editableField(under: content, showing: "Mine"), "\(code) is offered a club's short label")
+        }
+    }
+
     /// The third box down, once a club's code is typed: the code, the name,
     /// the short label.
     func testTheBoxInTheNewCourseWindow() throws {

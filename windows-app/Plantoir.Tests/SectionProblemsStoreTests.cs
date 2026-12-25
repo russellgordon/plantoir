@@ -232,6 +232,29 @@ public sealed class SectionProblemsStoreTests : IDisposable
         finally { SectionProblems.Changed -= Count; }
     }
 
+    /// <summary>
+    /// Ruling 225.5 (#1068): the line stays while the folder is not there to be
+    /// read, as on a drive that has gone, and is read again once it is back.
+    /// </summary>
+    [Fact]
+    public async Task TheHiddenPagesLineStaysWhileTheFolderIsGone()
+    {
+        var course = Course();
+        AnOfferAnswered(course);
+        await SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+        Assert.Equal(1, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1));
+
+        string elsewhere = Path.Combine(_root, "Unplugged");
+        Directory.Move(_folder, elsewhere);
+        await SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+        Assert.Equal(1, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1));
+
+        Directory.Move(elsewhere, _folder);
+        File.Delete(Plantoir.Core.Assist.LinksChecklistOffer.PathFor(course.DirectoryPath, 1));   // a build that writes no offer
+        await SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+        Assert.Equal(0, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1));
+    }
+
     /// <summary>An offer of one page, and the teacher's answer to <paramref name="answered"/>; gives the answer's path.</summary>
     private string AnOfferAnswered(Course course, params string[] answered)
     {

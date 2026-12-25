@@ -95,7 +95,8 @@ public class PublishStoppedPartWayTests : IDisposable
             Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 2")));
             string title = asked == what ? ChangeLeftPartWay.OnlySomePublished.Replace("{what}", what) : ChangeLeftPartWay.OnlySomeNamedPublished;
             Assert.StartsWith(title + " ", said);
-            Assert.Contains($"{ChangeLeftPartWay.PublishedLabel}: Unit 1, Day 1. ", said);
+            Assert.Contains($"{ChangeLeftPartWay.PublishedLabel}: 1 page. {ChangeLeftPartWay.HiddenLabel}: ", said);
+            Assert.DoesNotContain("Day 1", said);
             Assert.Equal(inTheWindow, said.Contains(ChangeLeftPartWay.CanPutBackOrFinish));
             Assert.EndsWith($"{ChangeLeftPartWay.LikelyCause}: {ChangeLeftPartWay.DriveOrAnotherProgram}.", said);
             Assert.DoesNotContain(".plantoir-undo-", said);

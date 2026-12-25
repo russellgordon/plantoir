@@ -408,6 +408,22 @@ public sealed partial class MainWindow
             ApplyMenuEnablement();
             return;
         }
+        if (item is { } needs && SubjectMenuRules.AsksForTheFolder(needs))
+        {
+            // Asked of the disk, off this thread (#1068, ruling 225.5): what may be done is asked again after it.
+            WhenTheFolderIsThere(() =>
+            {
+                if (DialogGate.IsOpen(Content?.XamlRoot)) return;
+                if (SubjectMenuRules.Enabled(CurrentSituation()).Contains(needs)) RunNow(needs, run, keyName);
+                else ApplyMenuEnablement();
+            });
+            return;
+        }
+        RunNow(item, run, keyName);
+    }
+
+    private void RunNow(Item? item, Action? run, string? keyName)
+    {
         try
         {
             if (run is not null) run();
@@ -550,6 +566,8 @@ public sealed partial class MainWindow
         var situation = new SubjectMenuRules.Situation
         {
             HasFolder = hasFolder,
+            // Ruling 225.5: greyed while the folder's drive is not connected.
+            FolderIsAway = hasFolder && WorkingFolderDrive.IsAway(folder),
             FolderGettingReady = hasFolder && ToolchainReadiness.Refusal(folder) is not null,
             // Restore…'s question counts from the press, its zip's reading
             // before it opens included (#911): the slot is already taken.

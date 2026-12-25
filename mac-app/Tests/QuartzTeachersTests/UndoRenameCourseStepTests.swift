@@ -226,7 +226,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     /// Whole or absent: something at the new name by the time the step is
     /// made refuses it all. Nothing moved, `course_code` unchanged, no
     /// schedule touched, the built site where it was, and the error is
-    /// today's folderCouldNotBeMoved.
+    /// `CourseRenameStopped`'s, for a cause that is not known.
     func testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename() async throws {
         let course: Course = try makeCourse()
         let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
@@ -239,9 +239,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
             try? FileManager.default.createDirectory(at: inTheWay, withIntermediateDirectories: true)
         }
         do { let error: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
-            guard case .folderCouldNotBeMoved = error as? CourseRenamer.Problem else {
-                return XCTFail("\(error)")
-            }
+            XCTAssertEqual((error as? CourseRenameStopped)?.cause, .anyOther, "\(error)")
         }
         try FileManager.default.removeItem(at: inTheWay)
         XCTAssertEqual(snapshot(), before)
@@ -776,7 +774,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     }
 
     /// A refused rename (the code already taken; a folder that cannot be
-    /// judged) gives the claim back and says today's sentence. Green before
+    /// judged) gives the claim back and says its own sentence. Green before
     /// and after pm-5; MUST FAIL with the claim kept on a refusal.
     func testARefusedRenameGivesTheClaimBack() async throws {
         let course: Course = try makeCourse()
@@ -791,9 +789,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
         let unjudged: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
-        guard case .folderCouldNotBeMoved = unjudged as? CourseRenamer.Problem else {
-            return XCTFail("\(unjudged)")
-        }
+        XCTAssertEqual((unjudged as? CourseRenameStopped)?.cause, .anyOther, "\(unjudged)")
         XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U"))
         XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS4U"))
         XCTAssertFalse(CourseActivity.anyFolderRenameSwapIsUnderWay)

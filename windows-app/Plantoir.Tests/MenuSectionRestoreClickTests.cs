@@ -224,8 +224,8 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         Assert.Matches(@"var restoreItem = MenuItem\(""Restore…"", RestoreGlyph, Selecting\(row, \(\) => ConfirmRestoreBackup\(item\)\)\);\s*menu\.Items\.Add\(restoreItem\);(\s*//[^\n]*\n)+\s*ReadsAgainWhileOpen\(menu, \(\) => restoreItem\.IsEnabled = !RestoreWaits\(item\.CourseCode\) && !RenameHolds\(SubjectMenuRules\.Row\.Backup, item\.CourseCode\)\);", sidebar);   // and a Rename folder's hold (#899 W8b-19b1)
         Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);", window);   // and a Rename folder's hold (#899 W8b-19b2b)
         Assert.Matches(@"""Restore…"", \(\) => Sidebar\.ConfirmRestoreBackup\(backup\),\s*BackupDeleteWording\.DeleteBackupsCommand\(1\), \(\) => Sidebar\.DeleteBackup\(backup\),\s*actionEnabled: enabled,", window);
-        // RestoreWaits is the question OR the course being zipped (the menu bar's copying rule).
-        Assert.Matches(@"internal bool RestoreWaits\(string courseCode\)\s*\{\s*if \(IsAskingWhichRestore\) return true;\s*if \(Workspace\.WorkspacePath is not \{ \} folder\) return false;\s*return WorkLease\.IsHeld\(folder, courseCode, WorkLease\.Copying\) \|\| IsZipping\(folder, courseCode\);", sidebar);
+        // RestoreWaits is the question, a drive that is not connected (#1068) OR the course being zipped (the menu bar's copying rule).
+        Assert.Matches(@"internal bool RestoreWaits\(string courseCode\)\s*\{\s*if \(IsAskingWhichRestore\) return true;\s*if \(Workspace\.WorkspacePath is not \{ \} folder\) return false;\s*//[^\n]*\n\s*if \(!TheFoldersDriveIsThere\) return true;\s*return WorkLease\.IsHeld\(folder, courseCode, WorkLease\.Copying\) \|\| IsZipping\(folder, courseCode\);", sidebar);
         Assert.Contains("IsEnabled = actionEnabled,", window);
         Assert.Matches(@"Sidebar\.RestoreAvailabilityChanged \+= \(_, _\) =>\s*\{\s*if \(IsClosed\) return;\s*if \(Workspace\.Selection is SidebarSelection\.BackupEntry\) ShowDetailForSelection\(\);\s*ApplyMenuEnablement\(\);", window);
     }

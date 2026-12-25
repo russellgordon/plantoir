@@ -67,6 +67,9 @@ public static class CopyPageWording
         ["aPictureCouldNotBeCopied"] = "\u201C{name}\u201D could not be copied, so the page that shows it will not find it.",
     };
 
+    /// <summary><c>whenTheDiskIsFull.sentences.windows</c> (ruling 222.1): not of <c>wording</c>, for each platform has its own.</summary>
+    public const string ThePageCouldNotBeWrittenTheDiskIsFull = "\u201C{page}\u201D could not be copied. Your PC\u2019s disk is full. Make some room, then try again.";
+
     /// <summary>
     /// The key whose sentence uses <paramref name="noun"/>, the word of the
     /// course copied FROM: its <c>ForAMeeting</c> twin in a club, where the
@@ -89,6 +92,32 @@ public static class CopyPageWording
     public static string Say(string key, params (string Name, string Value)[] fills) =>
         fills.Aggregate(Templates[key], (text, fill) => text.Replace("{" + fill.Name + "}",
             fill.Name == "when" ? Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(fill.Value).When : fill.Value));
+
+    /// <summary>
+    /// A line for each of <paramref name="skipped"/>, in the order they are
+    /// said (<see cref="CoursePageCopy.SkipsInTheOrderSaid"/>), the wait for
+    /// another change once among them.
+    /// </summary>
+    /// <param name="noun">What the course copied FROM calls a class.</param>
+    /// <param name="intoCourse">The destination's folder name.</param>
+    public static List<string> SkipLines(IReadOnlyList<CoursePageCopy.Skip> skipped, CoursePageCopy.Outcome outcome, ClassNoun noun, string intoCourse)
+    {
+        var lines = new List<string>();
+        foreach (CoursePageCopy.Skip? said in CoursePageCopy.SkipsInTheOrderSaid(skipped))
+            lines.Add(said is null ? Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment : SkipLine(said, outcome, noun, intoCourse));
+        return lines;
+    }
+
+    private static string SkipLine(CoursePageCopy.Skip skip, CoursePageCopy.Outcome outcome, ClassNoun noun, string intoCourse) => skip.Reason switch
+    {
+        "aPictureCouldNotBeCopied" => Say(skip.Reason, ("name", skip.Name)),
+        CoursePageCopy.TheDiskIsFullReason => ThePageCouldNotBeWrittenTheDiskIsFull.Replace("{page}", skip.Name),
+        CoursePageCopy.RefusedForAnotherChangeReason =>
+            Plantoir.Core.Undo.RefusedForAnotherChange.CopyPage(skip.Name, intoCourse, outcome.AnotherChangeListIsBusy == true),
+        "theCopyIsStillThereAndMustBeRemoved" => Say(skip.Reason, ("page", skip.Name),
+            ("path", outcome.MustBeRemoved.FirstOrDefault(p => p.Contains(skip.Name, StringComparison.Ordinal)) ?? "")),
+        _ => Say(KeyFor(skip.Reason, noun), ("page", skip.Name)),
+    };
 
     /// <summary>
     /// <c>theseLinksWillNotLeadAnywhereYet</c> for any number of names: the

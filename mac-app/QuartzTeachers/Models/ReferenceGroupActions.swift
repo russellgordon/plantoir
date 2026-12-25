@@ -47,9 +47,9 @@ extension WorkspaceModel {
     }
 
     /// True when the teacher can change the groups right now: the file is
-    /// absent or readable by this version.
+    /// absent or readable by this version, and the drive it is on is connected.
     var referenceGroupsMayChange: Bool {
-        return referenceShelf.refusal == nil
+        return referenceShelf.refusal == nil && !folderIsAway
     }
 
     /// Moves a course; on a refusal, the alert says why.

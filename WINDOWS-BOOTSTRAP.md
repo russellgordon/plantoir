@@ -70,11 +70,12 @@ pieces into `dev`; a cut still starts with him asking.
    page that explains it. Read the page an issue names rather than all of them.
    Write-ups for work that already shipped on this port are in
    `documentation/13-windows-port-archive.md` — history, not a specification.
-4. **`contracts/README.md`**, then the thirteen JSON files. The coverage table
-   there says what is shared and what deliberately is not. Three of the thirteen
+4. **`contracts/README.md`**, then the fourteen JSON files. The coverage table
+   there says what is shared and what deliberately is not. Three of the fourteen
    are GENERATED from the mac, one (`undo-action-steps.json`) by the mac's
-   `UndoActionStepsTests`, and one (`undo-traces.json`) by
-   `scripts/make_undo_traces.py`, and none of those five is hand-edited; the other eight are
+   `UndoActionStepsTests`, one (`undo-traces.json`) by
+   `scripts/make_undo_traces.py`, and one (`scheme-colours.json`) by
+   `scripts/make_scheme_colours.py`, and none of those six is hand-edited; the other eight are
    authored and can be corrected from either side — `contracts/README.md` says
    which is which.
 5. **`GUI-IMPROVEMENTS.md`**, newest rows first, for what changed up to

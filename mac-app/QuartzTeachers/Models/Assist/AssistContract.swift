@@ -702,8 +702,6 @@ enum AssistContract {
                 for: "\(course) Section \(section)", noun: .meeting
             ),
             // #1027: the Class Dates sheet's own sentences, each with its twin.
-            "classDatesPurpose": AssistWording.classDatesPurpose(),
-            "classDatesPurposeForAMeeting": AssistWording.classDatesPurpose(noun: .meeting),
             "classDatesCourseMissing": AssistWording.classDatesCourseMissing(course: course),
             "classDatesCourseMissingForAMeeting": AssistWording.classDatesCourseMissing(course: course, noun: .meeting),
             "classDatesNoneGiven": AssistWording.classDatesNoneGiven(place: place),

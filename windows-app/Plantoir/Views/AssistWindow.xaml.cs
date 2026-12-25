@@ -586,9 +586,11 @@ public sealed partial class AssistWindow : Window
             // Building and deploying automate the main window's own flows —
             // once, on screen — rather than running again behind the chat.
             ShowPreviewInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section),
+            ShowPreviewAskedForInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section, isAskedFor: true),
             // "Rebuild" means rebuild (#489, Q1): a serving preview is stopped
             // and started again, where ShowPreviewFor would leave it as it was.
             RebuildPreviewInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section) ?? Task.FromResult<string?>(null),
+            RebuildPreviewAskedForInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section, isAskedFor: true) ?? Task.FromResult<string?>(null),
             // #949 E5: "undo that" and "redo that" are Edit > Undo and Redo on
             // this window's folder (Round 24), through a window on it.
             EditUndoFromThisWindow = EditUndoFromThisWindow,
@@ -867,7 +869,8 @@ public sealed partial class AssistWindow : Window
                 // Either noun's question offers the sheet: a club's teacher copy
                 // asks for meeting dates (#1027 round 4).
                 if (line.Text.Contains(AssistWording.MayIAskForYourDates)
-                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting)) ShowDatesOffer();
+                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting))
+                    ShowDatesOffer(ClassDatesDialogWords.ReasonFor(line.Text, _course, _section));
             }
         }
         catch (OperationCanceledException) { /* the window is closing */ }
@@ -1178,7 +1181,8 @@ public sealed partial class AssistWindow : Window
     /// with Add Dates… (opens SectionScheduleDialog; "Enter Class Dates" until #987) and Not Now buttons, title case
     /// and on the trailing end (#491 item 9), the commit button first as Windows orders them.
     /// </summary>
-    private void ShowDatesOffer()
+    /// <param name="reason">Why the dates are needed, which Class Dates then says (#1192).</param>
+    private void ShowDatesOffer(string reason)
     {
         var box = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 0, 4) };
 
@@ -1225,7 +1229,7 @@ public sealed partial class AssistWindow : Window
                 Say("Assistant", ClassDatesDialogWords.CouldNotOpen(_course));
                 return;
             }
-            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd)
+            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd, reason)
             {
                 XamlRoot = xamlRoot,
             };

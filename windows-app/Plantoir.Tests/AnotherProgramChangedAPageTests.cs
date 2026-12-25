@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Plantoir.Core.Assist;
@@ -131,8 +132,13 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
 
     private static async Task Until(Func<bool> isSo, string otherwise)
     {
-        for (int look = 0; look < 500 && !isSo(); look++) await Task.Delay(20);
-        Assert.True(isSo(), otherwise);
+        // The look that finds it so is the answer: looked at again, a try may have begun.
+        for (int look = 0; look < 500; look++)
+        {
+            if (isSo()) return;
+            await Task.Delay(20);
+        }
+        Assert.Fail(otherwise);
     }
 
     /// <summary>A button has told of the version of Day 1, and it is where the teacher can see it.</summary>
@@ -590,19 +596,22 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
 
     /// <summary>
     /// A button that worked never shows the table again, and never leaves the
-    /// dialog at "Working…": the version is asked for first, in both dialogs.
+    /// dialog at "Working…": the version is asked for first, in all three
+    /// dialogs. Links to Hidden Pages forgets the change before it asks.
     /// </summary>
     [Theory]
-    [InlineData("Views/SectionVerbDialog.cs", "ShowThatItIsLeftPartWay(now, change!)", "_left")]
-    [InlineData("Views/StartOfYearDialog.cs", "SayWhatIsLeft(now)", "left")]
-    public void TheVersionIsAskedForFirst(string file, string again, string left)
+    [InlineData("Views/SectionVerbDialog.cs", "ShowThatItIsLeftPartWay(now, change!)", "_left", false)]
+    [InlineData("Views/StartOfYearDialog.cs", "SayWhatIsLeft(now)", "left", false)]
+    [InlineData("Views/LinksChecklistDialog.cs", "ShowThatItIsLeftPartWay(now)", "_left", true)]
+    public void TheVersionIsAskedForFirst(string file, string again, string left, bool isForgottenBefore)
     {
         string dialog = AppSource(file);
         Assert.Contains($"if (now is {{ WasPutBackElsewhere: false, AnotherProgramsVersion: null }}) {again};", dialog);
         int version = dialog.IndexOf("if (now is { AnotherProgramsVersion: { } kept })", StringComparison.Ordinal);
         int elsewhere = dialog.IndexOf("else if (now is { WasPutBackElsewhere: true })", StringComparison.Ordinal);
         Assert.True(version >= 0 && elsewhere > version, "the version is not asked for first");
-        Assert.Contains($"{left} = null;", dialog[version..elsewhere]);
+        if (isForgottenBefore) Assert.Matches($@"{Regex.Escape(again)};\s*else {left} = null;", dialog[..version]);
+        else Assert.Contains($"{left} = null;", dialog[version..elsewhere]);
         Assert.Contains("ShowWhatAnotherProgramChanged(", dialog[version..elsewhere]);
     }
 
@@ -619,6 +628,6 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         Assert.Contains("await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.Finish(change));", banner);
         Assert.Contains("await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.PutEverythingBack(change));", banner);
         string view = AppSource("Views/SectionDetailView.xaml.cs");
-        Assert.Contains("if (hid?.AnotherProgramChangedAPage is { } raced) await AnotherProgramChangedAPageDialog.SayInTurn(_window, raced);", view);
+        Assert.Contains("await Task.WhenAny(AnotherProgramChangedAPageDialog.SayInTurn(_window, raced), _window.UntilItCloses);", view);
     }
 }

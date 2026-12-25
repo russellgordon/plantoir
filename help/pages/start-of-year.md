@@ -6,6 +6,10 @@ covers:
 - mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift
 - mac-app/QuartzTeachers/Models/SubjectMenuRules.swift
 - contracts/shared-rules.json
+- contracts/class-planning.json
+- mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
+- mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearPreparation.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - start of the year
@@ -78,4 +82,33 @@ The backup made before the change is another way back. See [Back up a course and
 - **The {{sheet}} says the course is being deployed.** Nothing is changed. Try again when the deploy has finished.
 - **The list changed while you were reading it.** Nothing is changed, and the {{sheet}} shows the list as it now stands. Read it again.
 - **A message says the section is only partly ready for the start of the year.** Some pages are hidden and some are not. Choose {{control:changeLeftPartWayFinish}} to hide the rest. Choose {{control:changeLeftPartWayPutBack}} to put every page back as it was. If you choose {{control:changeLeftPartWayNotNow}}, both buttons stay at the top of the section, and Plantoir keeps trying to put everything back.
+{{mac}}
+- **An alert says which class the section's front page still shows.** The pages were hidden, and they stay hidden. Only the front page could not be changed. The alert's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is locked, the alert says what to do.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.locked.mac ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.locked.mac}}
+  When the front page is read-only, the alert says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.readOnly ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.mac}}
+  For any other reason, the alert says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.anyOther ; course = ICS3U ; section = 1}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The {{sheet}} stays open, with its answer to read.
+{{/mac}}
+
+{{windows}}
+- **The dialog says which class the section's front page still shows.** The pages were hidden, and they stay hidden. Only the front page could not be changed. The dialog's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is read-only, the dialog says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.readOnly ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.windows}}
+  For any other reason, the dialog says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.anyOther ; course = ICS3U ; section = 1}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the dialog says so again.
+  {{control:frontPageStillShowsDone}} closes the dialog and leaves the front page as it is for now, and Plantoir shows what was done. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself.
+{{/windows}}
+
 - **You are looking for Set School Year.** That command belongs to courses kept for reference. See [Set the school year of a reference course](page:school-year).

@@ -6,6 +6,15 @@ import Foundation
 /// wizard writes before it changes a course.
 enum CourseArchiver {
 
+    // MARK: - Stored properties
+
+    /// The backup that the one being saved takes the place of (#1068,
+    /// `savesOfSeveralPages.theCopyOfTheCourse`): one saved before another
+    /// change finished. It is deleted once the new one is saved, and never
+    /// when the new one could not be. Set around one save by the menus'
+    /// changes, the links checklist and Get Ready; nil for every other.
+    @TaskLocal static var copyToReplace: URL?
+
     // MARK: - Functions
 
     /// How many of the ASSISTANT's backups of one course are kept.
@@ -72,8 +81,35 @@ enum CourseArchiver {
         // backup just made is held until its pass is over. Not awaited: a
         // saved copy never waits for it.
         BackupSpaceKeeper.start(after: backupURL, for: occasion, coursesDirectoryURL: coursesDirectoryURL)
+        // Before the fives, so the backup this one replaces is not counted.
+        if let copyToReplace {
+            removeTheReplaced(copyToReplace, coursesDirectoryURL: coursesDirectoryURL)
+        }
         pruneBackups(forCourseCode: course.code, coursesDirectoryURL: coursesDirectoryURL)
         return backupURL
+    }
+
+    /// Deletes a backup the one just saved takes the place of (#1068,
+    /// `copyToReplace`), unless something still needs it: the question the
+    /// five newest ask (`BackupSpaceKeeper.heldPaths`). Its own space pass is
+    /// no hold: the pass passes over a file that has gone.
+    private static func removeTheReplaced(_ replacedURL: URL, coursesDirectoryURL: URL) {
+        let courseCode: String = replacedURL.deletingLastPathComponent().lastPathComponent
+        guard !AssistMCPServer.isServing,
+              FileManager.default.fileExists(atPath: replacedURL.path),
+              let replaced = BackupItem.from(fileURL: replacedURL, courseCode: courseCode),
+              let heldPaths = BackupSpaceKeeper.heldPaths(
+                  of: [replaced], inCoursesDirectory: coursesDirectoryURL, countingThoseWaitingForTheirPass: false
+              ),
+              !heldPaths.contains(BackupSpace.comparablePath(replacedURL)) else {
+            return
+        }
+        do {
+            try FileManager.default.removeItem(at: replacedURL)
+        } catch {
+            return
+        }
+        WorkspaceModel.readTheBackupsAgain(inCoursesDirectory: coursesDirectoryURL)
     }
 
     /// Deletes the oldest backups of one course until only
@@ -997,6 +1033,10 @@ enum CourseArchiver {
         coursesDirectoryPath: String,
         for occasion: BackupOccasion
     ) async throws -> URL {
+        // A course that is not there, its working folder moved: making the
+        // folder for its backups would make the working folder anew, empty,
+        // where it was, and Plantoir would then find one there (#1068).
+        _ = try FileManager.default.attributesOfItem(atPath: courseDirectoryPath)
         let backupsPath: String = URL(fileURLWithPath: coursesDirectoryPath)
             .appendingPathComponent("_backups").appendingPathComponent(code).path
         let backupName: String = backupName(

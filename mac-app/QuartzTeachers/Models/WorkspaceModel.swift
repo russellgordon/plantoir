@@ -463,6 +463,19 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// A command stopped because the working folder is away, for the
+    /// window's alert (#1068, ruling 225.5: `whenTheFolderIsThere`).
+    var commandStoppedByTheFolder: StoppedChange?
+
+    /// The command itself, which Try Again goes on with.
+    @ObservationIgnored var commandWaitingForTheFolder: (@MainActor () -> Void)?
+
+    /// Try Again was chosen, and the command has not gone on yet.
+    @ObservationIgnored var goesOnWhenTheMessageHasClosed: Bool = false
+
+    /// Asks the disk whether a folder is away. A test hands in its own.
+    @ObservationIgnored var lookForTheFolder: (String) -> FolderThatIsAway? = FolderThatIsAway.look(atPath:)
+
     /// The one alert about the space backups use, waiting for this window
     /// (#1063, `BackupSpaceAlert`).
     var backupSpaceNotice: BackupSpaceNotice?
@@ -769,6 +782,11 @@ class WorkspaceModel {
     /// A rename waiting on the teacher's answer about Obsidian, because
     /// this course's vault is open in it right now.
     var obsidianRenameRequest: CourseRenamer.ObsidianRequest?
+
+    /// Which vaults Obsidian has open, asked by a rename. A test gives its
+    /// own answer, so it never depends on the teacher's Obsidian.
+    @ObservationIgnored
+    var lookForOpenVaults: () -> [String] = { () -> [String] in FolderActions.openVaultPathsNow }
 
     /// What a rename that SUCCEEDED has to tell the teacher about — turning
     /// off a scheduled publish, so far. Nil in the ordinary case, which gets
@@ -1403,6 +1421,9 @@ class WorkspaceModel {
         /// folder that could NOT be opened: one that can goes through
         /// `chooseWorkspace` and writes "working folder opened".
         case openRecent = "a folder chosen from Open Recent"
+        /// A command chosen in a window whose folder is away (#1068, ruling
+        /// 225.5). Only ever written for a folder that could NOT be opened.
+        case command = "a command that needs it"
     }
 
     /// Reopens a folder remembered from last time — THE route by which a
@@ -2432,6 +2453,50 @@ class WorkspaceModel {
         }
     }
 
+    /// What was last found of the drives working folders are on, one answer
+    /// for every window. A test hands in its own.
+    @ObservationIgnored var driveLooks: DeployFolderLooks = DeployFolderLooks.workingFolderDrives
+
+    /// Whether this window's folder is on a drive that is not connected, as
+    /// the last look found it (#1068, ruling 225.5): every command that needs
+    /// the folder is greyed meanwhile. Read by the folder the window has NOW,
+    /// so a late answer about another folder says nothing here.
+    var folderIsAway: Bool {
+        guard let workspaceURL else {
+            return false
+        }
+        return driveLooks.driveIsAway(ofFolder: workspaceURL.path)
+    }
+
+    /// Looks at the folder's drive again and returns at once, never waiting
+    /// for the drive.
+    func lookAtTheFoldersDrive() {
+        guard let workspaceURL else {
+            return
+        }
+        driveLooks.look(atFolder: workspaceURL.path)
+    }
+
+    /// The folder the list of courses on screen was read from.
+    @ObservationIgnored var folderTheListIsOf: URL?
+
+    /// A reading of the folder was asked for while its drive was away.
+    @ObservationIgnored var readingIsOwed: Bool = false
+
+    /// The folder's drive was found gone, or back (#1068, ruling 225.5): Edit
+    /// ▸ Undo and Redo are judged again, and a folder whose list could not be
+    /// read meanwhile is read once it is back.
+    func theFoldersDriveWentOrCameBack() {
+        UndoMenuReading.postFolderDriveChanged()
+        if folderIsAway {
+            return
+        }
+        if readingIsOwed || workspaceIsUnrecognized || workspaceCanBeInitialized {
+            reloadCourses(keepingUnsavedEdits: true)
+        }
+        goOnWithTheStoppedCommand()
+    }
+
     /// Whether this window's folder is still getting ready (#476): its tools
     /// being copied, or a copy that failed and has not been retried. Read
     /// straight off `ToolchainReadiness.shared` so every window and section
@@ -2559,6 +2624,14 @@ class WorkspaceModel {
     /// course whose settings hold edits nobody saved keeps its object, as
     /// after a recovery (the reading after an Edit ▸ Undo, #899 M4).
     func reloadCourses(keepingUnsavedEdits keepsUnsavedEdits: Bool = false) {
+        // A drive that is not connected says nothing about its courses: the
+        // list stays, and is read when the drive is back (#1068).
+        if folderIsAway && folderTheListIsOf == workspaceURL {
+            readingIsOwed = true
+            return
+        }
+        readingIsOwed = false
+        folderTheListIsOf = nil
         let earlierCourses: [Course] = courses
         courses = []
         archivedItems = []
@@ -2574,6 +2647,9 @@ class WorkspaceModel {
         let fileManager: FileManager = FileManager.default
         let previewScriptURL: URL = workspaceURL.appendingPathComponent("preview.sh")
         if !fileManager.fileExists(atPath: previewScriptURL.path) {
+            // The drive may have gone unnoticed (a network drive says
+            // nothing): once found gone, its return is heard.
+            lookAtTheFoldersDrive()
             if folderIsEffectivelyEmpty(workspaceURL) {
                 // A brand-new folder: offer to set it up rather than
                 // presenting an error.
@@ -2687,6 +2763,7 @@ class WorkspaceModel {
             }
         }
         courses = loadedCourses
+        folderTheListIsOf = workspaceURL
         referenceShelf = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         // A reference course says it is frozen; this is what makes that still
         // true after a restore, after a second Mac has had the folder, or
@@ -3136,6 +3213,9 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
+        if folderIsAway {
+            return true
+        }
         var facts: WholeCourseRestore.FromArchivedFacts = WholeCourseRestore.FromArchivedFacts()
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)
         facts.longChange = longChangeIsUnderWay(courseCode) || isBeingCopied(courseCode)
@@ -3208,6 +3288,9 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
+        if folderIsAway {
+            return true
+        }
         return SubjectMenuRules.startOfYearGroupWaits(
             deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
             folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
@@ -3243,11 +3326,12 @@ class WorkspaceModel {
     }
 
     /// Whether Back Up Now and Remove wait for this course: a copy of it is
-    /// being zipped, or an Undo or Redo is moving part of it. Asked by the
+    /// being zipped, an Undo or Redo is moving part of it, or the folder's
+    /// drive is not connected (#1068). Asked by the
     /// row's right-click menu, which leaves them out, and the menu bar, which
     /// dims them (#1014).
     func copyOrRemovalWaits(_ courseCode: String) -> Bool {
-        return isBeingCopied(courseCode) || isBeingUndone(courseCode)
+        return folderIsAway || isBeingCopied(courseCode) || isBeingUndone(courseCode)
     }
 
     /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
@@ -3496,7 +3580,7 @@ class WorkspaceModel {
         guard let course = courseThatCanBeRenamed else {
             return
         }
-        if renameIsUnavailableReason != nil {
+        if renameIsUnavailableReason != nil || folderIsAway {
             return
         }
         if !courseRowIsInTheList(course.code) {
@@ -3523,9 +3607,10 @@ class WorkspaceModel {
         // the grey, since the course rename moves the folder its swaps name.
         if isRenamingItsUnitWord(course.code) {
             renamingCourseCode = nil
-            renameProblem = CourseRenamer.CouldNotRename(course: course, message: RefusedForAnotherChange.said(
-                RefusedForAnotherChange.renameCourse(course: course.displayCode, listIsBusy: false)
-            ))
+            renameProblem = CourseRenamer.CouldNotRename(
+                course: course, requestedCode: requestedCode,
+                stopped: CourseRenameStopped(course: course, cause: .anotherChange(listIsBusy: false))
+            )
             return nil
         }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds it too (#458):
@@ -3545,7 +3630,7 @@ class WorkspaceModel {
         // code changes nothing on disk, so it has nothing to ask about.
         let newCode: String = CourseCodeRule.normalized(requestedCode)
         if !newCode.isEmpty && newCode != course.code {
-            let openVaultPaths: [String] = FolderActions.openVaultPathsNow
+            let openVaultPaths: [String] = lookForOpenVaults()
             if FolderActions.openVaultWouldBeStranded(
                 byMoving: course.directoryURL.path, openVaultPaths: openVaultPaths
             ) {
@@ -3560,8 +3645,28 @@ class WorkspaceModel {
         }
 
         return Task {
-            await performRename(course, to: requestedCode)
+            if let problem = await performRename(course, to: requestedCode) {
+                renameProblem = problem
+            }
         }
+    }
+
+    /// Try Again, on a rename that was stopped: the same rename from the
+    /// start, with the name already typed (ruling 227.6). Whatever can stand
+    /// in its way is looked at again, so Obsidian may be asked about again.
+    @discardableResult
+    func tryTheRenameAgain() -> Task<Void, Never>? {
+        guard let problem = renameProblem, let requestedCode = problem.requestedCode else {
+            return nil
+        }
+        renameProblem = nil
+        // The course as the list has it now, which may have been read again
+        // while the message was up.
+        var course: Course = problem.course
+        for listedCourse in courses where listedCourse.code == problem.course.code {
+            course = listedCourse
+        }
+        return rename(course, to: requestedCode)
     }
 
     /// Why what has been typed into a course's rename field cannot be used,
@@ -3613,14 +3718,20 @@ class WorkspaceModel {
             newPath = coursesDirectoryURL
                 .appendingPathComponent(CourseCodeRule.normalized(request.requestedCode)).path
         }
+        var problem: CourseRenamer.CouldNotRename?
         await WorkspaceModel.closingObsidian(
             from: oldPath,
             after: .movedTo(newPath),
             openVaultPaths: request.openVaultPaths,
             calls: calls
         ) {
-            await performRename(request.course, to: request.requestedCode)
-            return renameProblem == nil && coursesDirectoryURL != nil
+            problem = await performRename(request.course, to: request.requestedCode)
+            return problem == nil && coursesDirectoryURL != nil
+        }
+        // Said once the vaults are open again, so Try Again finds Obsidian as
+        // the teacher had it.
+        if let problem {
+            renameProblem = problem
         }
     }
 
@@ -3730,10 +3841,11 @@ class WorkspaceModel {
     /// on the main actor (#899 pm-5): the field gives way in the same turn
     /// as `CourseRenamer.rename` claims the course, so the line goes from
     /// the field straight to the typed code with its wheel, and back to the
-    /// course under its new code on the rename's own answer.
-    private func performRename(_ course: Course, to requestedCode: String) async {
+    /// course under its new code on the rename's own answer. Answers why it
+    /// could not go ahead, for the caller to say; nil when it did.
+    private func performRename(_ course: Course, to requestedCode: String) async -> CourseRenamer.CouldNotRename? {
         guard let coursesDirectoryURL else {
-            return
+            return nil
         }
         renamingCourseCode = nil
 
@@ -3756,9 +3868,13 @@ class WorkspaceModel {
             }
             reloadCourses()
             renameNotice = CourseRenamer.noticeAfterRenaming(outcome)
+            return nil
+        } catch let stopped as CourseRenameStopped {
+            renamingCourseCode = nil
+            return CourseRenamer.CouldNotRename(course: course, requestedCode: requestedCode, stopped: stopped)
         } catch {
             renamingCourseCode = nil
-            renameProblem = CourseRenamer.CouldNotRename(course: course, message: error.localizedDescription)
+            return CourseRenamer.CouldNotRename(course: course, message: error.localizedDescription)
         }
     }
 

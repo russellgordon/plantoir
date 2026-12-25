@@ -68,6 +68,11 @@ final class SectionDeployRun {
     /// (#706 review, M1).
     var previewLastStartedAt: Date?
 
+    /// Deploy's question is up in a window of the section, or its Cancel is
+    /// still publishing the classes again (#1068): another window of the
+    /// same section must not deploy meanwhile.
+    var waitsForAnAnswer: Bool = false
+
     // MARK: - Computed properties
 
     /// True while this run is doing anything at all.

@@ -335,6 +335,8 @@ final class UndoSectionContentsTests: XCTestCase {
             "courses/TST1O/.publish_state/section2.links-checklist-answered.json",
             "courses/TST1O/.publish_state/section2.later-classes-kept.json",
             "courses/TST1O/.publish_state/section2.front-page-not-today.json",
+            // The front page left behind for the next preview or deploy (ruling 227.5), kept for each section.
+            "courses/TST1O/.publish_state/section2.front-page-left-behind.json",
         ], "the files the restore brings back from the backup, in the restore's order")
         func readBack(path: String, outside: [String]?) throws -> UndoOp {
             let op: UndoOp = UndoOp.replaceContents(path: path, before: side, after: otherSide, leftOut: nil, addOns: nil, outside: outside)

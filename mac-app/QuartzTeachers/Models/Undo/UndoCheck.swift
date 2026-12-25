@@ -1118,15 +1118,35 @@ nonisolated enum UndoSwap {
         /// Makes the folder a place goes in, noting each level it made, by
         /// `mkdir` on the place's String, so each new folder has exactly
         /// the bytes of its name (#899 U4d-0a). False when the folder is
-        /// still not there.
+        /// still not there, with `errno` saying why.
         @discardableResult
         func makeTheFolder(for place: String) -> Bool {
             var made: [String] = []
             let isThere: Bool = UndoPlacePath.makeFolders(UndoPlacePath.parent(of: place), made: &made)
+            let failure: Int32 = errno
             for folder in made {
                 foldersMade.append(folder)
             }
+            // For the caller, whatever the lines above did to it.
+            errno = failure
             return isThere
+        }
+
+        /// Puts what is at `from` at `place` by the rename that never
+        /// replaces, making the folder it goes in first: nil when it went.
+        /// A disk too full to make that folder is said as a full disk: the
+        /// rename after it would only say that there is no such folder (#1068).
+        func putInPlace(_ from: String, at place: String, namedAs path: String) -> UndoRefusal? {
+            if !makeTheFolder(for: place) {
+                let failure: Int32 = errno
+                if FullDisk.isWhat(failure) {
+                    return UndoSwap.refusal(forAFailedPlacingOf: path, failure: failure)
+                }
+            }
+            if !UndoPlacePath.renameExclusively(from, onto: place) {
+                return UndoSwap.refusal(forAFailedPlacingOf: path, failure: errno)
+            }
+            return nil
         }
 
         /// Removes every folder `makeTheFolder` made that is still empty,
@@ -1177,9 +1197,7 @@ nonisolated enum UndoSwap {
                 // Staging writes a NEW file, which no other program can be
                 // holding, so this is never `fileIsInUse`: the disk is full
                 // or the folder will not take a new file.
-                if case UndoJournalError.couldNotStoreContent(let failure) = error {
-                    stagingFailure = failure
-                }
+                stagingFailure = UndoSwap.stagingErrorNumber(of: error)
                 _ = UndoSwap.removeStaged(stagedURL)
                 return nil
             }
@@ -1465,15 +1483,27 @@ nonisolated enum UndoSwap {
             }
             if case .makeTree(let listing, let contents) = target.change {
                 let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
-                makeTheFolder(for: target.place)
+                // The error number the folder was turned down with, so a full
+                // disk is said as one (#1068).
+                var treeFailure: Int32 = 0
+                var isMade: Bool = makeTheFolder(for: target.place)
+                if !isMade {
+                    treeFailure = errno
+                }
                 _ = UndoSwap.removeStaged(stagedURL)
-                let failsHere: Bool = UndoKillPoints.stagingWriteFailsAt?(targetIndex) == true
-                if failsHere || !UndoTreeReading.make(listing, contents: contents, at: stagedURL) {
+                if isMade && UndoKillPoints.stagingWriteFailsAt?(targetIndex) == true {
+                    isMade = false
+                    treeFailure = ENOSPC
+                }
+                if isMade {
+                    isMade = UndoTreeReading.make(listing, contents: contents, at: stagedURL, failure: &treeFailure)
+                }
+                if !isMade {
                     _ = UndoSwap.removeStaged(stagedURL)
                     staged.append(nil)
                     tidy()
                     removeTheFoldersMade()
-                    return .refused(.couldNotWrite(path: target.relativePath))
+                    return .refused(.couldNotWrite(path: target.relativePath, diskIsFull: FullDisk.isWhat(treeFailure)))
                 }
                 staged.append(stagedURL)
                 continue
@@ -1568,10 +1598,8 @@ nonisolated enum UndoSwap {
                 } else if atFrom != .holdsTheContent || atTarget != .free {
                     refusal = .changedSince(firstPath: namedAs, others: 0)
                 } else {
-                    makeTheFolder(for: target.place)
-                    if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedPlacingOf: namedAs, failure: errno)
-                    } else {
+                    refusal = putInPlace(from.path, at: target.place, namedAs: namedAs)
+                    if refusal == nil {
                         followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
                             foldersLeftOutOfAMove.append(UndoPlacePath.url(root: target.placeURL, relative: inside))
@@ -1605,10 +1633,8 @@ nonisolated enum UndoSwap {
                 } else if atThePlace != .absent {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
-                    makeTheFolder(for: target.place)
-                    if !UndoPlacePath.renameExclusively(stagedFolder.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
-                    } else {
+                    refusal = putInPlace(stagedFolder.path, at: target.place, namedAs: target.relativePath)
+                    if refusal == nil {
                         // Read once where it now is (row 1's review, LOW 2):
                         // a folder that cannot be read just now cannot be
                         // told changed, so it goes back with cannotTellNow;
@@ -1746,9 +1772,8 @@ nonisolated enum UndoSwap {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
                     if makesItsFolder {
-                        makeTheFolder(for: target.place)
-                    }
-                    if !UndoPlacePath.renameExclusively(from, onto: target.place) {
+                        refusal = putInPlace(from, at: target.place, namedAs: target.relativePath)
+                    } else if !UndoPlacePath.renameExclusively(from, onto: target.place) {
                         refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
                     }
                 }
@@ -2217,6 +2242,20 @@ nonisolated enum UndoSwap {
         return .couldNotWrite(path: path)
     }
 
+    /// The error number a staging write was turned down with, whether at the
+    /// write or as it was pushed to the disk; 0 when none was given.
+    static func stagingErrorNumber(of error: Error) -> Int32 {
+        guard let journalError = error as? UndoJournalError else {
+            return 0
+        }
+        switch journalError {
+        case .couldNotStoreContent(let failure), .couldNotSync(let failure):
+            return failure
+        default:
+            return 0
+        }
+    }
+
     /// Removes `url`; 0 when it went, otherwise the error number the system
     /// gave (-1 when it gave none), for `refusal(forAFailedChangeOf:failure:)`.
     static func removeAndTellWhyNot(_ url: URL) -> Int32 {
@@ -2668,6 +2707,11 @@ nonisolated enum UndoJudgedStep: Equatable, Sendable {
     case noStep
     /// The judging found this step and took its lease.
     case numbered(Int)
+    /// This step alone, taken back for a teacher who did not press Undo
+    /// (Cancel at Deploy, #1068): under later steps too when none writes a
+    /// file of its own (`UndoTakenBack.answer`), and a refusal never clears
+    /// the list, since nothing says it.
+    case takingBack(Int)
 }
 
 /// Why the whole list was cleared: the `reason` of a `cleared` line.
@@ -2736,6 +2780,11 @@ nonisolated extension UndoJournal {
         let outcome: UndoOutcome = undoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
         if case .undone(let seq, _, _) = outcome {
             await UndoMaintainers.rederive(stepNumbered: seq, in: self, resolveRoot: resolveRoot)
+            // Nothing is remembered of a hide taken back at Deploy, so what
+            // an earlier change left behind stays remembered (#1175).
+            if judged != .takingBack(seq) {
+                FrontPageLeftBehind.forget(afterTheUndoOf: seq, in: self, resolveRoot: resolveRoot)
+            }
         }
         return outcome
     }
@@ -2804,6 +2853,16 @@ nonisolated extension UndoJournal {
         return seqs
     }
 
+    /// The step a move acts on now, asked twice in one move: to plan it, and
+    /// as it is said to be under way.
+    private func stepToMove(_ direction: UndoDirection, judged: UndoJudgedStep, fold: UndoFold) -> UndoAvailability {
+        let offer: UndoOffer = fold.offer(now: now())
+        if case .takingBack(let seq) = judged {
+            return UndoTakenBack.answer(seq, offer: offer, fold: fold)
+        }
+        return direction == .backward ? offer.undo : offer.redo
+    }
+
     private func move(
         _ direction: UndoDirection,
         judged: UndoJudgedStep,
@@ -2820,8 +2879,7 @@ nonisolated extension UndoJournal {
                 // forgotten, before the new move begins.
                 UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: true)
                 UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                let offer: UndoOffer = writer.fold.offer(now: now())
-                let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+                let answer: UndoAvailability = stepToMove(direction, judged: judged, fold: writer.fold)
                 var left: UndoRefusal? = nil
                 if case .anotherChangeIsUnderWay(let busy) = answer {
                     left = writer.leftByRecovery[busy.step.seq]
@@ -2873,8 +2931,13 @@ nonisolated extension UndoJournal {
         // The step judged alone (#899 u7-10c): a step other than the one
         // whose lease was taken, or one found where the judging found none,
         // is another change made meanwhile, and nothing of it is moved.
-        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {
-            return .anotherChangeIsUnderWay
+        switch judged {
+        case .numbered(let judgedSeq), .takingBack(let judgedSeq):
+            if judgedSeq != record.step.seq {
+                return .anotherChangeIsUnderWay
+            }
+        case .notJudged, .noStep:
+            break
         }
         if judged == .noStep {
             return .anotherChangeIsUnderWay
@@ -2950,7 +3013,7 @@ nonisolated extension UndoJournal {
                 if case .contentMissing = refusal, let keptOriginalNotRead {
                     return .refused(.cannotTellNow(path: keptOriginalNotRead), clearedTheList: false)
                 }
-                return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction))
+                return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction, judged: judged))
             }
             return .listUnavailable
         }
@@ -2962,8 +3025,7 @@ nonisolated extension UndoJournal {
         var notTaken: UndoWhatTheListCouldNotTake = UndoWhatTheListCouldNotTake(outgoingOf: [], keptOriginalsHolding: [])
         do {
             try withLock { writer in
-                let offer: UndoOffer = writer.fold.offer(now: now())
-                let stillTheOne: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+                let stillTheOne: UndoAvailability = stepToMove(direction, judged: judged, fold: writer.fold)
                 guard case .step(let current) = stillTheOne, current.step.seq == seq else {
                     throw UndoJournalError.notTheNewestStep(seq)
                 }
@@ -3086,7 +3148,7 @@ nonisolated extension UndoJournal {
             JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
             // Caught at the swap rather than the check: the same hand edit,
             // so the same answer (rulings 13 and 20; the core review's M2).
-            return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction))
+            return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction, judged: judged))
         case .notPutBack(let refusal, _):
             // Left IN FLIGHT (`undoing` or `redoing` with no closing event),
             // never `failed` and never a clearing: recovery settles it from
@@ -3204,7 +3266,12 @@ nonisolated extension UndoJournal {
     /// `UndoSwitch.undoRefusedForMissingContentClearsTheList`), a Redo drops
     /// only the redo branch (ruling 20). A file in use leaves the list as it
     /// was, to be tried again. True when it cleared.
-    private func answerARefusal(_ refusal: UndoRefusal, of seq: Int, direction: UndoDirection) -> Bool {
+    private func answerARefusal(
+        _ refusal: UndoRefusal, of seq: Int, direction: UndoDirection, judged: UndoJudgedStep
+    ) -> Bool {
+        if case .takingBack = judged {
+            return false
+        }
         let reason: UndoClearing
         switch refusal {
         case .changedSince, .websiteBeforeUnknown:

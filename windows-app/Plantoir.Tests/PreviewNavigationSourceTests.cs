@@ -65,7 +65,7 @@ public class PreviewNavigationSourceTests
         // The automated starts and the smoke hook: the front page. Make the
         // Map (Again) stopped the preview itself and hands in its own (#811).
         Assert.Contains("await WaitForPreviewServer(forTheMap?.OpensAt);", Body(code, "private async void RunTheAutomatedStart("));
-        Assert.Contains("RunTheAutomatedStart(decided, forTheMap: null);", Body(code, "private Task<string?> StartAutomatedPreview("));
+        Assert.Contains("RunTheAutomatedStart(decided, forTheMap: null, isAskedFor);", Body(code, "private Task<string?> StartAutomatedPreview("));
         Assert.Contains("PressPreviewAsync(atLastViewed: false)", code);
     }
 

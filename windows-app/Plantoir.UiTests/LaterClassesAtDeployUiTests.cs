@@ -42,8 +42,8 @@ public class LaterClassesAtDeployUiTests
 
     private sealed record Fixture(string Published, string Front, string Today, string LaterA, string LaterB);
 
-    /// <summary>Today's class, tomorrow's (the next class), and two published after it.</summary>
-    private static (DrivenApp App, Fixture Fixture) Launch()
+    /// <summary>Today's class, tomorrow's (the next class), and two published after it, or three.</summary>
+    private static (DrivenApp App, Fixture Fixture) Launch(bool aThirdLater = false, params string[] arguments)
     {
         var fixture = new Fixture("", EndToEnd.Marker("Front"), EndToEnd.Marker("Today"),
                                   EndToEnd.Marker("LaterA"), EndToEnd.Marker("LaterB"));
@@ -61,10 +61,11 @@ public class LaterClassesAtDeployUiTests
             Class("Unit 1, Day 2", 1, EndToEnd.Marker("Next"));
             Class("Unit 1, Day 3", 3, fixture.LaterA);
             Class("Unit 1, Day 4", 4, fixture.LaterB);
+            if (aThirdLater) Class("Unit 1, Day 6", 6, EndToEnd.Marker("LaterC"));
             // Hidden, for Publish Pages… (#726): not flagged until published.
             EndToEnd.WritePage(Path.Combine(classes, "Unit 1, Day 5.md"),
                 $"title: Unit 1, Day 5\npublish: false\ncreated: {Day(5)}T07:00:00.000-0400", "Lesson: hidden for now");
-        });
+        }, extraArguments: arguments);
         return (app, fixture with { Published = published! });
     }
 
@@ -266,6 +267,217 @@ public class LaterClassesAtDeployUiTests
         Press(app, "CloseButton");
         Thread.Sleep(2000);
         Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+    }
+
+    // ---- The unticked classes could not be hidden (#1068, rulings 225.10 and 226.1) ----
+
+    /// <summary>Every wait here ends on what is on screen or on the disk, and only a fault reaches this.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
+
+    private static AutomationElement WaitFor(DrivenApp app, string automationId) =>
+        Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience, TimeSpan.FromMilliseconds(250), ignoreException: true).Result
+        ?? throw new Xunit.Sdk.XunitException($"{automationId} never appeared; the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+
+    private static void Until(Func<bool> holds, string otherwise) =>
+        Assert.True(Retry.WhileFalse(holds, Patience, TimeSpan.FromMilliseconds(250), ignoreException: true).Result, otherwise);
+
+    private static int LinesAsked(DrivenApp app) =>
+        MenuBar.Trail(app).Split('\n').Count(line => line.Contains("asked about classes dated after the next class", StringComparison.Ordinal));
+
+    /// <summary>Deploy, the first two classes unticked, and Deploy Ticked.</summary>
+    private static void DeployWithTwoUnticked(DrivenApp app)
+    {
+        var rows = DeployAndMeetTheQuestion(app);
+        rows[0].AsCheckBox().IsChecked = false;
+        rows[1].AsCheckBox().IsChecked = false;
+        Press(app, "PrimaryButton");
+    }
+
+    /// <summary>
+    /// A page of the two is in use, so neither is hidden and the deploy waits
+    /// on Try Again and Cancel. Cancel ends both: nothing hidden, kept or
+    /// deployed. Asked again, Try Again with the page let go hides the same
+    /// two, keeps the ticked one and deploys, with no second question. MUST
+    /// FAIL with the stop said and the deploy dropped.
+    /// </summary>
+    [UiFact]
+    public void AHideThatStoppedOffersTryAgain_AndCancelEndsBoth()
+    {
+        var (app, fixture) = Launch(aThirdLater: true);
+        using var running = app;
+        app.SelectSection(Code, 1);
+        string kept = Path.Combine(app.WorkspacePath, "courses", Code, ".publish_state", "section1.later-classes-kept.json");
+
+        using (new FileStream(Page(app, "Unit 1, Day 4"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            DeployWithTwoUnticked(app);
+            WaitFor(app, "laterClassesHideStoppedMessage");
+            var stopped = MenuBar.Dialog(app, "the hide that stopped");
+            Assert.Equal("The classes you unticked were not hidden.", stopped.Name);
+            Assert.Contains("Unit 1, Day 4", WaitFor(app, "laterClassesHideStoppedRow0").Name);
+            Assert.Equal("Try Again", stopped.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
+            Assert.Equal("Cancel", stopped.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))?.Name);
+            Press(app, "CloseButton");
+            Until(() => LinesAsked(app) == 1 && app.OpenDialog() is null, "Cancel left a dialog up, or no line");
+        }
+        Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 3 flagged, cancelled", MenuBar.Trail(app));
+        Until(() => app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy never came back after Cancel");
+        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        Assert.False(File.Exists(kept), "Cancel kept a class at its date");
+        foreach (int day in new[] { 3, 4, 6 }) Assert.Contains("publish: true", File.ReadAllText(Page(app, $"Unit 1, Day {day}")));
+
+        using (new FileStream(Page(app, "Unit 1, Day 4"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            DeployWithTwoUnticked(app);
+            WaitFor(app, "laterClassesHideStoppedMessage");
+            Assert.False(File.Exists(kept), "the ticked class was kept before the hide worked");
+            Assert.Equal(1, LinesAsked(app));
+        }
+        Press(app, "PrimaryButton");
+        // The next look answers dialogs with Close, which on this one is Cancel.
+        Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClassesHideStoppedMessage")) is null, "Try Again left its dialog up");
+        WaitForTheDeploy(app, fixture);
+
+        Assert.Contains("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 3")));
+        Assert.Contains("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 4")));
+        Assert.Empty(EndToEnd.FilesContaining(Path.Combine(fixture.Published, "section1"), fixture.LaterB));
+        Assert.Contains("section1/All Classes/Unit 1, Day 6", File.ReadAllText(kept));
+        Assert.Equal(2, LinesAsked(app));
+        Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 3 flagged, 2 hidden, 1 kept published", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// Only some of them hidden: the table says unticked, and Not Now deploys
+    /// nothing. The server stops part way by the Debug build's
+    /// <c>--menu-change-stops-part-way-for-tests</c>.
+    /// </summary>
+    [UiFact]
+    public void OnlySomeHiddenSaysTheClassesUnticked()
+    {
+        string letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var (app, fixture) = Launch(true, "--menu-change-stops-part-way-for-tests", letGo);
+            using var running = app;
+            app.SelectSection(Code, 1);
+            DeployWithTwoUnticked(app);
+            WaitFor(app, "sectionVerbLeftPartWayPageTable");
+            Assert.Equal("Only some of the classes you unticked were hidden.", MenuBar.Dialog(app, "the hide left part way").Name);
+            Press(app, "CloseButton");
+            Until(() => app.OpenDialog() is null && LinesAsked(app) == 1, "Not Now left a dialog up, or no line");
+            Assert.False(File.Exists(SiteIndex(fixture)), "a hide left part way was deployed");
+        }
+        finally { File.Delete(letGo); }
+    }
+
+    /// <summary>
+    /// Finish on that table makes the hide whole and the deploy goes on, with
+    /// one line in the activity record. MUST FAIL with the table's every button
+    /// ending the deploy.
+    /// </summary>
+    [UiFact]
+    public void FinishOnTheTableGoesOnWithTheDeploy()
+    {
+        string letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var (app, fixture) = Launch(true, "--menu-change-stops-part-way-for-tests", letGo);
+            using var running = app;
+            app.SelectSection(Code, 1);
+            DeployWithTwoUnticked(app);
+            WaitFor(app, "sectionVerbLeftPartWayPageTable");
+            Assert.False(File.Exists(SiteIndex(fixture)), "deployed before the table was answered");
+            Assert.Equal(0, LinesAsked(app));
+            PressWhenAvailable(app, "the hide left part way (Finish)");
+            Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbLeftPartWayPageTable")) is null, "Finish left the table up");
+            WaitForTheDeploy(app, fixture);
+            foreach (int day in new[] { 3, 4 }) Assert.Contains("publish: false", File.ReadAllText(Page(app, $"Unit 1, Day {day}")));
+            Assert.Empty(EndToEnd.FilesContaining(Path.Combine(fixture.Published, "section1"), fixture.LaterB));
+            Assert.Equal(1, LinesAsked(app));
+            Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 3 flagged, 2 hidden, 1 kept published", MenuBar.Trail(app));
+        }
+        finally { File.Delete(letGo); }
+    }
+
+    // ---- The front page could not follow (rulings 227.2 and 228.2) ------------------------
+
+    private static string FrontPage(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "section1", "index.md");
+
+    /// <summary>The front page shows Day 4, the last of the two unticked, and is read-only; the deploy is asked for, up to its message.</summary>
+    private static void DeployUpToTheFrontPagesMessage(DrivenApp app)
+    {
+        DeployWithTwoUnticked(app);
+        WaitFor(app, "frontPageStillShowsMessage");
+        AutomationElement said = MenuBar.Dialog(app, "the front page's message");
+        Assert.Equal("The section’s front page still shows “Unit 1, Day 4”.", said.Name);
+        Assert.Equal("Try Again", said.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
+        Assert.Equal("Cancel", said.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))?.Name);
+        foreach (int day in new[] { 3, 4 }) Assert.Contains("publish: false", File.ReadAllText(Page(app, $"Unit 1, Day {day}")));
+    }
+
+    private static void MakeTheFrontPageShowDay4(DrivenApp app)
+    {
+        File.WriteAllText(FrontPage(app), $"---\ntitle: Section 1\npublish: true\ncreated: {Day(4)}T07:00:00.000-0400\n---\n# Most Recent Class\n![[Unit 1, Day 4]]\n");
+        File.SetAttributes(FrontPage(app), FileAttributes.ReadOnly);
+    }
+
+    /// <summary>
+    /// The message comes before anything is deployed. Cancel publishes the two
+    /// again and deploys nothing; asked again, Try Again with the front page let
+    /// go changes it and deploys, and nothing more is said. MUST FAIL with the
+    /// message said after the deploy, or with the two left hidden by Cancel.
+    /// </summary>
+    [UiFact]
+    public void AReadOnlyFrontPageIsSaidBeforeTheDeploy_CancelPublishesAgain_AndTryAgainDeploys()
+    {
+        var (app, fixture) = Launch();
+        using var running = app;
+        MakeTheFrontPageShowDay4(app);
+        try
+        {
+            app.SelectSection(Code, 1);
+            DeployUpToTheFrontPagesMessage(app);
+            Assert.False(File.Exists(SiteIndex(fixture)), "deployed before the front page's message was answered");
+            Press(app, "CloseButton");
+            Until(() => LinesAsked(app) == 1 && app.OpenDialog() is null, "Cancel left a dialog up, or no line");
+            foreach (int day in new[] { 3, 4 }) Assert.Contains("publish: true", File.ReadAllText(Page(app, $"Unit 1, Day {day}")));
+            Until(() => app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy never came back after Cancel");
+            Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+
+            DeployUpToTheFrontPagesMessage(app);
+            File.SetAttributes(FrontPage(app), FileAttributes.Normal);
+            Press(app, "PrimaryButton");
+            Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("frontPageStillShowsMessage")) is null, "Try Again left its message up");
+            WaitForTheDeploy(app, fixture);
+            Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(FrontPage(app)));
+            Assert.Empty(EndToEnd.FilesContaining(Path.Combine(fixture.Published, "section1"), fixture.LaterB));
+            Assert.Equal(2, LinesAsked(app));
+        }
+        finally { File.SetAttributes(FrontPage(app), FileAttributes.Normal); }
+    }
+
+    /// <summary>
+    /// The window, the last one, closed under that message: Cancel, once, before
+    /// Plantoir quits. MUST FAIL with the two left hidden.
+    /// </summary>
+    [UiFact]
+    public void ClosingTheWindowUnderTheFrontPagesMessageIsCancel()
+    {
+        var (app, fixture) = Launch();
+        using var running = app;
+        MakeTheFrontPageShowDay4(app);
+        try
+        {
+            app.SelectSection(Code, 1);
+            DeployUpToTheFrontPagesMessage(app);
+            app.Window.Close();
+            Until(() => app.HasExited, "Plantoir did not quit with its last window");
+            foreach (int day in new[] { 3, 4 }) Assert.Contains("publish: true", File.ReadAllText(Page(app, $"Unit 1, Day {day}")));
+            Assert.Equal(1, LinesAsked(app));
+            Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, cancelled", MenuBar.Trail(app));
+            Assert.False(File.Exists(SiteIndex(fixture)), "a closed window deployed the section");
+        }
+        finally { File.SetAttributes(FrontPage(app), FileAttributes.Normal); }
     }
 
     private static void PressWhenAvailable(DrivenApp app, string what)

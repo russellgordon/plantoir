@@ -63,30 +63,55 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         XCTAssertLessThan(held.lowerBound, stops.lowerBound, "asked before the preview is stopped")
     }
 
-    /// #533: the answer is written once the hide's outcome is known, so a
-    /// hide that left a class visible never reads "N hidden". MUST FAIL with
-    /// the line written before the hide.
-    func testTheAnswerIsWrittenOnceTheHideIsKnown() throws {
+    /// The window's own lines for the answer: Deploy Ticked and Try Again
+    /// hide through the sheet's model, and the deploy goes ahead only after
+    /// the hide, with the day the question was put. Everything the model does
+    /// is run in `DeployOffersTryAgainTests`. MUST FAIL with a class kept
+    /// before the hide, and with Try Again only closing the sheet.
+    func testTheWindowHidesBeforeTheDeployGoesAhead() throws {
         let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
             "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
         ))
+        XCTAssertFalse(verbs.contains("ClassesDatedLater.keep("), "a class is kept before the hide has worked")
+        XCTAssertFalse(verbs.contains(".laterClassesAsked"), "one place writes the line: the sheet's model")
         let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
-        XCTAssertFalse(answer.contains("ActivityTrail.note("), "one place writes the line: noteLaterClassesAnswer")
-        let hides: Range<String.Index> = try XCTUnwrap(answer.range(of: "await verbs.perform("))
+        let hides: Range<String.Index> = try XCTUnwrap(
+            answer.range(of: "endTheWait(model, await model.hideTheUntickedClasses(with: verbs, isTryingAgain: isTryingAgain))")
+        )
         let beforeTheHide: String = String(answer[..<hides.lowerBound])
-        let afterTheHide: String = String(answer[hides.upperBound...])
-        // Before the hide the line is written only where no hide follows:
-        // nothing was unticked, or there is nothing to hide with.
-        XCTAssertEqual(beforeTheHide.components(separatedBy: "noteLaterClassesAnswer(").count - 1, 2)
-        let nothingToHide: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "if hidden.isEmpty {"))
-        let firstLine: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "noteLaterClassesAnswer("))
-        XCTAssertLessThan(nothingToHide.lowerBound, firstLine.lowerBound)
-
-        let stillShowing: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "if stillShowing {"))
-        let failed: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)"))
-        let worked: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)"))
-        XCTAssertLessThan(stillShowing.lowerBound, failed.lowerBound, "a hide that failed reads as cancelled")
-        XCTAssertLessThan(failed.lowerBound, worked.lowerBound)
+        // Before the hide it goes ahead only where no hide follows.
+        // There the folder is asked for first: keeping the ticked classes
+        // would make one that was moved anew (#1068).
+        let nothingToHide: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "if model.laterHidden.isEmpty {"))
+        let asksTheFolder: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "workspace.lookForTheFolder(folderPath)"))
+        let nothingFollows: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "model.letTheDeployGoAhead()"))
+        XCTAssertLessThan(nothingToHide.lowerBound, asksTheFolder.lowerBound)
+        XCTAssertLessThan(asksTheFolder.lowerBound, nothingFollows.lowerBound)
+        XCTAssertEqual(beforeTheHide.components(separatedBy: "letTheDeployGoAhead()").count - 1, 1)
+        XCTAssertFalse(answer[hides.upperBound...].contains("letTheDeployGoAhead()"))
+        // After a hide, Finish or Try Again, one place lets it go ahead, and
+        // only when every class is hidden and the front page has followed.
+        XCTAssertEqual(verbs.components(separatedBy: "letTheDeployGoAhead()").count - 1, 2)
+        let ends: String = try DeployAsksAboutLaterClassesTests.body(of: "    private func endTheWait(", in: verbs)
+        let goesOn: Range<String.Index> = try XCTUnwrap(ends.range(of: "case .goesOn:"))
+        let goesAhead: Range<String.Index> = try XCTUnwrap(ends.range(of: "model.letTheDeployGoAhead()"))
+        let isOver: Range<String.Index> = try XCTUnwrap(ends.range(of: "case .isOver:"))
+        XCTAssertLessThan(goesOn.lowerBound, goesAhead.lowerBound)
+        XCTAssertLessThan(goesAhead.lowerBound, isOver.lowerBound)
+        XCTAssertTrue(verbs.contains("endTheWait(model, await model.goOnAfterFinish(with: verbs))"))
+        XCTAssertTrue(verbs.contains("endTheWait(model, await model.tryTheFrontPageAgainAtDeploy(behind, with: verbs))"))
+        let again: String = try DeployAsksAboutLaterClassesTests.body(of: "    func tryAgain(", in: verbs)
+        XCTAssertTrue(again.contains(
+            "if model.answerAtDeploy != nil {\n            answerAtDeploy(model, isTryingAgain: theSaveStopped)"
+        ), "Try Again does not hide the classes")
+        let step: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift"
+        ))
+        XCTAssertFalse(step.contains("answerAtDeploy"), "a second way to cancel, which writes no line")
+        let cancel: String = try DeployAsksAboutLaterClassesTests.body(of: "    func cancelVerbSheet(", in: verbs)
+        XCTAssertTrue(cancel.contains("model.cancelTheDeploy()"))
+        let ask: String = try DeployAsksAboutLaterClassesTests.body(of: "    func askAboutClassesDatedLater(route: String", in: verbs)
+        XCTAssertTrue(ask.contains("model.dayAsked = today"))
     }
 
     /// #532: the held-back line is the contract's `line`, nobody named —
@@ -268,5 +293,50 @@ final class LaterClassesQuestionComesForwardTests: XCTestCase {
         XCTAssertTrue(ask.contains("if SectionDetailView.bringsItsWindowForward(askedByTheAssistant: askedByTheAssistant)"))
         let bring: String = try DeployAsksAboutLaterClassesTests.body(of: "    func bringThisWindowForward()", in: verbs)
         XCTAssertTrue(bring.contains("makeKeyAndOrderFront"))
+    }
+
+    /// Another program saved a page as the class was hidden: said once the
+    /// sheet has gone, by every button that closes it, Cancel at the front
+    /// page's message too. MUST FAIL with it said only when the deploy goes on.
+    func testAnotherProgramsVersionIsToldHoweverTheDeployEnds() throws {
+        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
+        ))
+        let keeps: String = "anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy"
+        let cancel: String = try DeployAsksAboutLaterClassesTests.body(of: "    func cancelVerbSheet(", in: verbs)
+        XCTAssertTrue(cancel.contains(keeps), "Cancel does not say it")
+        let ends: String = try DeployAsksAboutLaterClassesTests.body(of: "    private func endTheWait(", in: verbs)
+        XCTAssertEqual(ends.components(separatedBy: keeps).count - 1, 2, "one way out does not say it")
+        let done: String = try DeployAsksAboutLaterClassesTests.body(of: "    func pressDefault(", in: verbs)
+        XCTAssertTrue(done.contains(keeps), "Done does not say it")
+        let gone: String = try DeployAsksAboutLaterClassesTests.body(of: "    func verbSheetWentAway(", in: verbs)
+        XCTAssertTrue(gone.contains("anotherProgramsChange = StoppedChange(another)"))
+    }
+
+    /// The in-app assistant's deploy waits for the same answer, and a Cancel,
+    /// at the front page's message too, is `deployWasCancelled` to it. While
+    /// the question is up in one window no other window of the section gets
+    /// past it.
+    func testTheAssistantsDeployWaitsForTheSameAnswer() throws {
+        let runner: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift"
+        ))
+        let held: String = try DeployAsksAboutLaterClassesTests.body(
+            of: "    private func classesDatedLaterHoldTheDeploy(", in: runner
+        )
+        XCTAssertTrue(held.contains("switch await window.askAboutClassesDatedLater() {"))
+        XCTAssertTrue(held.contains(
+            "case .cancelled:\n                return AssistToolOutcome.refused(AssistWording.deployWasCancelled)"
+        ))
+        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
+        ))
+        let ask: String = try DeployAsksAboutLaterClassesTests.body(of: "    func askAboutClassesDatedLater(route: String", in: verbs)
+        let another: Range<String.Index> = try XCTUnwrap(ask.range(of: "if run.waitsForAnAnswer && !deployWillBeRefused() {"))
+        let nothingToAsk: Range<String.Index> = try XCTUnwrap(ask.range(of: "return .nothingToAsk"))
+        XCTAssertLessThan(another.lowerBound, nothingToAsk.lowerBound, "deployed past another window's question")
+        let answered: Range<String.Index> = try XCTUnwrap(ask.range(of: "run.waitsForAnAnswer = false"))
+        let asked: Range<String.Index> = try XCTUnwrap(ask.range(of: "run.waitsForAnAnswer = true"))
+        XCTAssertLessThan(answered.lowerBound, asked.lowerBound)
     }
 }

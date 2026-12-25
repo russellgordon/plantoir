@@ -444,7 +444,7 @@ final class ReferencePanelTypingTests: XCTestCase {
     func testNothingInTheWizardWaitsToBeToldTheCodeChanged() throws {
         let watched: NSRegularExpression = try NSRegularExpression(
             pattern: "(onChange\\(\\s*of:|onReceive\\(|task\\(\\s*id:)\\s*(self\\.)?"
-                + "(courseCode|typedCode|normalizedCourseCode|isClubCode|isClubCourse|teachersClubChoice)\\b"
+                + "(courseCode|typedCode|normalizedCourseCode|hasAShortLabelBox|isClubCourse|teachersClubChoice)\\b"
         )
         let folder: URL = TextFieldStyleScanTests.viewsURL().appendingPathComponent("Wizard")
         var filesRead: [String] = []

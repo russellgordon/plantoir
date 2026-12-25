@@ -531,6 +531,11 @@ nonisolated enum UndoMenuReading {
     /// point, since a deploy's Undo is greyed while there is none (#1071 D5).
     static let networkChanged: Notification.Name = Notification.Name("PlantoirUndoNetworkChanged")
 
+    /// Posted when a window's folder's drive is found gone, or back: a
+    /// refresh point, since a folder that cannot be reached greys both items
+    /// (#1068, ruling 225.5).
+    static let folderDriveChanged: Notification.Name = Notification.Name("PlantoirUndoFolderDriveChanged")
+
     /// A test sees, at each computation, whether it ran on the main thread.
     static let computedHookSeam: UndoSeam<(@Sendable (_ onTheMainThread: Bool) -> Void)?> = UndoSeam(nil)
 
@@ -551,6 +556,11 @@ nonisolated enum UndoMenuReading {
     /// Posts `frontFolderChanged`.
     static func postFrontFolderChanged() {
         NotificationCenter.default.post(name: UndoMenuReading.frontFolderChanged, object: nil)
+    }
+
+    /// Posts `folderDriveChanged`.
+    static func postFolderDriveChanged() {
+        NotificationCenter.default.post(name: UndoMenuReading.folderDriveChanged, object: nil)
     }
 
     /// Posts `listChanged`.

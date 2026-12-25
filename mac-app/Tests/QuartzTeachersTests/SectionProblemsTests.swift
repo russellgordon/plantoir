@@ -492,8 +492,17 @@ final class SectionProblemsTests: XCTestCase {
                 named.append(line.trimmingCharacters(in: .whitespaces))
             }
         }
+        // Its own two lines inside the function name it too: while the
+        // folder's drive is away the press is kept, and made again when the
+        // drive is back (#1068). That is still the same press.
         XCTAssertEqual(
-            named.sorted(), ["func reviewTheHiddenPages() {", "reviewHiddenPages: reviewTheHiddenPages,"],
+            named.sorted(),
+            [
+                "&& workspace.stopsBecauseTheFolderIsAway(goingOnWith: reviewTheHiddenPages) {",
+                "func reviewTheHiddenPages() {",
+                "if workspace.stopsBecauseTheFolderIsAway(goingOnWith: reviewTheHiddenPages) {",
+                "reviewHiddenPages: reviewTheHiddenPages,",
+            ],
             "something but the press of Review… opens the list"
         )
 

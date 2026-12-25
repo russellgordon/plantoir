@@ -78,7 +78,7 @@ public sealed partial class CourseSettingsView : UserControl
         _sectionToBringIntoView = section;
         HeaderCode.Text = course.Code;
         ShowTheName();
-        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        RefreshObsidianButton();
         NameTheTabs();
         _autosave = new SettingsAutosave(
             current: () => Config.Values,
@@ -103,6 +103,7 @@ public sealed partial class CourseSettingsView : UserControl
         // Plantoir leaving the front ends an edit under way (#986).
         Loaded += (_, _) => { _window.Activated -= WindowActivated; _window.Activated += WindowActivated; };
         Loaded += (_, _) => FollowWhatThePlanningTabNeeds(true);
+        Loaded += (_, _) => FollowTheFoldersDrive(true);
         Unloaded += (_, _) =>
         {
             // The page going away (left for a section, the course switched)
@@ -115,6 +116,44 @@ public sealed partial class CourseSettingsView : UserControl
             if (!IsLoaded) LetGo();
             else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for other actions on the course)");
         };
+    }
+
+    /// <summary>Open in Obsidian is greyed without Obsidian, and while the working folder's drive is not connected (#1068, ruling 225.5).</summary>
+    private void RefreshObsidianButton() =>
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !TheFolderIsAway;
+
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
+    private Button? _howITeachButton;
+
+    /// <summary>Greys or brings back Rename… in the two lists of folders, as last drawn.</summary>
+    private Action? _lookSharedFolders, _lookPerSectionFolders;
+
+    /// <summary>The page's commands: greyed while the drive is not connected. Its fields, switches and lists are not commands; Rename… on a folder in a list is.</summary>
+    private void ShowWhetherTheFolderIsThere()
+    {
+        RefreshObsidianButton();
+        RefreshUnitWordButton();
+        if (_howITeachButton is not null) _howITeachButton.IsEnabled = !TheFolderIsAway;
+        PreviewAgainButton.IsEnabled = !TheFolderIsAway;
+        _lookSharedFolders?.Invoke();
+        _lookPerSectionFolders?.Invoke();
+        _planning?.ShowWhetherTheFolderIsThere();
+    }
+
+    private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_window.IsClosed) return;
+        ShowWhetherTheFolderIsThere();
+        if (!TheFolderIsAway) LookAtThePlansAgain();
+    });
+
+    private void FollowTheFoldersDrive(bool follow)
+    {
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
+        if (!follow) return;
+        WorkingFolderDrive.Looks.Changed += OnTheFoldersDriveLookedAt;
+        ShowWhetherTheFolderIsThere();
     }
 
     private bool _listeningForOtherActions;
@@ -157,6 +196,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         _window.Activated -= WindowActivated;
         FollowWhatThePlanningTabNeeds(false);
+        FollowTheFoldersDrive(false);
         ListenForOtherActions(false);
         StopFollowingTheQuit();
     }
@@ -220,7 +260,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
         string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
-        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;
+        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;
         _renameUnitWordWaits.Text = waits ?? "";
         _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_renameUnitWordButton, waits);
@@ -606,6 +646,7 @@ public sealed partial class CourseSettingsView : UserControl
         StripText.Text = string.Join(" ", strip.Sentences);
         Strip.Visibility = strip.Sentences.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PreviewAgainButton.Visibility = strip.OffersPreview ? Visibility.Visible : Visibility.Collapsed;
+        PreviewAgainButton.IsEnabled = !TheFolderIsAway;
     }
 
     /// <summary>The bottom row, with Try Again beside it: <paramref name="sentence"/> until the change it is about is written.</summary>
@@ -1392,6 +1433,9 @@ public sealed partial class CourseSettingsView : UserControl
 
     // ---- Form ------------------------------------------------------------
 
+    /// <summary>Clearing a club's short label does not take its box away while this page is open.</summary>
+    private bool _showsTheShortLabel;
+
     private void BuildForm()
     {
         Form.Children.Clear();
@@ -1421,7 +1465,7 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
         // Greyed by its own press, it keeps the keyboard, which its dialogs then give back to it.
         renameUnitWord.AllowFocusWhenDisabled = true;
-        renameUnitWord.Click += (_, _) => _ = RenameTheUnitWord();
+        renameUnitWord.Click += (_, _) => _window.WhenTheFolderIsThere(() => _ = RenameTheUnitWord());
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
         unitWordRow.Children.Add(renameUnitWord);
@@ -1448,12 +1492,13 @@ public sealed partial class CourseSettingsView : UserControl
             RefreshUnitWordButton();
         }
 
-        if (Config.IsClub(CourseNameCatalogs.Shared))
+        _showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);
+        if (_showsTheShortLabel)
         {
             TextBox shortBox = FormBuilders.ClubShortLabelBox(Config.CustomShortName, setting: () => Config.CustomShortName);
             AutomationProperties.SetAutomationId(shortBox, "clubShortLabelField");
             FollowTypedField(shortBox, "custom_short_name", "custom_short_name", () => Config.CustomShortName, v => Config.CustomShortName = v);
-            Form.Children.Add(FormBuilders.LabeledRow("Short label beside emoji (clubs, ≤ 12 characters)", shortBox));
+            Form.Children.Add(FormBuilders.LabeledRow(ClubShortLabel.BoxName(Config.IsAClub(CourseNameCatalogs.Shared)), shortBox));
         }
 
         var localeBox = new ComboBox { MinWidth = 320 };
@@ -1615,8 +1660,10 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.SharedScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.Shared); },
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the shared folders", name, reason),
-            name => _ = OpenRenameFolderDialog(name, FolderScope.Shared),
-            name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn())));
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.Shared)),
+            name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn()),
+            renameCanBeUsed: () => !TheFolderIsAway,
+            givesRenameLook: look => _lookSharedFolders = look));
         Form.Children.Add(FormBuilders.StringListEditor("Shared files (all sections)", true,
             () => Config.SharedFiles, v => Config.SharedFiles = v, ChangedAndRedraw,
             name => RecordExclusion(CourseConfiguration.SharedScope, "file", name),
@@ -1629,8 +1676,10 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.PerSectionScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.PerSection); },
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the per-section folders", name, reason),
-            name => _ = OpenRenameFolderDialog(name, FolderScope.PerSection),
-            name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn())));
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.PerSection)),
+            name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn()),
+            renameCanBeUsed: () => !TheFolderIsAway,
+            givesRenameLook: look => _lookPerSectionFolders = look));
         Form.Children.Add(FormBuilders.StringListEditor("Per-section files", true,
             () => Config.PerSectionFiles, v => Config.PerSectionFiles = v, ChangedAndRedraw,
             name => RecordExclusion(CourseConfiguration.PerSectionScope, "file", name),
@@ -1648,7 +1697,7 @@ public sealed partial class CourseSettingsView : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(howITeachButton, "howITeachButton");
         var howITeachProblem = FormBuilders.WarningCaption("");
         howITeachProblem.Visibility = Visibility.Collapsed;
-        howITeachButton.Click += (_, _) =>
+        howITeachButton.Click += (_, _) => _window.WhenTheFolderIsThere(() =>
         {
             var (outcome, page, problem) = HowITeachSettingsRow.Press(_course.DirectoryPath, _course.Code);
             howITeachProblem.Text = problem ?? "";
@@ -1659,7 +1708,9 @@ public sealed partial class CourseSettingsView : UserControl
             // agrees to close Obsidian.
             if (page is not null)
                 _window.SidebarPane.OpenHowITeachPageInObsidian(_course, page);
-        };
+        });
+        _howITeachButton = howITeachButton;
+        howITeachButton.IsEnabled = !TheFolderIsAway;   // #1068, ruling 225.5
         howITeachRow.Children.RemoveAt(1);
         howITeachRow.Children.Add(howITeachButton);
         howITeachRow.Children.Add(FormBuilders.ExampleCaption(HowITeachSettingsRow.Caption));
@@ -1776,7 +1827,7 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The app's own list, read once: it never changes while Plantoir runs.</summary>
     private static readonly Lazy<IReadOnlyList<ColourScheme>> Schemes =
-        new(() => ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
+        new(() => ColourSchemeCatalog.Load(BundledToolchain.Root));
 
     /// <summary>
     /// One group for every section: the combo box that chooses one, a preview
@@ -2303,6 +2354,10 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private async void PreviewAgain_Click(object sender, RoutedEventArgs e)
     {
+        // Asked again before anything is stopped (#1068): a preview that is up
+        // could not be started again from a folder that is not there.
+        if (TheFolderIsAway) return;
+        if (!await _window.TheFolderIsThereAsync()) return;
         var open = _strip.OlderAmong(OpenPreviewsOfThisCourse());
         if (open.Count == 0)
         {
@@ -2347,7 +2402,7 @@ public sealed partial class CourseSettingsView : UserControl
             try
             {
                 await main.StopPreviewForAsync(lease.FolderPath, lease.CourseCode, lease.SectionNumber);
-                main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber);
+                main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber, isAskedFor: true);   // Preview Again, pressed (#1175)
             }
             catch (Exception error) { App.LogDiagnostic($"PreviewAgain_Click: {error}"); }
         }
@@ -2355,5 +2410,5 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The one Obsidian route (#488), as every row and menu item takes it.</summary>
     private void Obsidian_Click(object sender, RoutedEventArgs e) =>
-        _ = _window.SidebarPane.OpenInObsidian(_course, null);
+        _window.WhenTheFolderIsThere(() => _ = _window.SidebarPane.OpenInObsidian(_course, null));
 }

@@ -96,8 +96,20 @@ final class SectionVerbs {
     /// The plan twin's answer: what the change WOULD do, with nothing
     /// written — the sheet's plan: `planTable` for the three page plans
     /// (#524), the card's text, `forTheCard`, for the rest.
-    func plan(_ call: AssistToolCall) async -> AssistToolOutcome {
-        return await toolRunner.run(call: call)
+    /// `isTryingAgain` is the plan Try Again makes first (#1068).
+    ///
+    /// A plan read from a folder that is away is nobody's (#1068): the folder
+    /// is asked for after the reading, which may have found it gone.
+    func plan(_ call: AssistToolCall, isTryingAgain: Bool = false) async -> AssistToolOutcome {
+        toolRunner.isTryingAgain = isTryingAgain
+        defer {
+            toolRunner.isTryingAgain = false
+        }
+        let outcome: AssistToolOutcome = await toolRunner.run(call: call)
+        if let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
+        return outcome
     }
 
     /// Runs one item's call, with the menu's claim on the section held for
@@ -107,7 +119,8 @@ final class SectionVerbs {
     /// ticked" — and never a page's title.
     ///
     /// `isTryingAgain` is Try Again after a change that was put back, with
-    /// the plan the teacher already read (#1068): it uses that attempt's copy.
+    /// the plan the teacher already read, or after another change stopped it
+    /// (#1068): it uses that attempt's copy, or saves one in its place.
     func perform(
         _ call: AssistToolCall,
         item: SubjectMenuRules.Item,
@@ -116,6 +129,9 @@ final class SectionVerbs {
         counts: String = "",
         isTryingAgain: Bool = false
     ) async -> AssistToolOutcome {
+        if let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
         running = item
         SectionMenuActivity.begin(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
         let before: SectionKey? = currentLastChange()
@@ -157,7 +173,90 @@ final class SectionVerbs {
         }
         SectionVerbs.noteRan(item, ending: ending, counts: counts, courseCode: courseCode, sectionNumber: sectionNumber,
                              noun: toolRunner.classNoun(ofCourse: courseCode))
+        // The folder may have gone since: what an empty folder made it say of
+        // the course is not said (#1068).
+        if ending == "changed nothing" && !outcome.saysWhatStoppedIt,
+           let away = FolderThatIsAway.look(atPath: folderPath) {
+            return AssistToolOutcome.stopped(by: away)
+        }
         return outcome
+    }
+
+    /// Try Again on a front page that could not follow a publish or a hide
+    /// (#1175), with the claim on the section held as `perform` holds it.
+    func tryTheFrontPageAgain(
+        _ behind: FrontPageStillShows, item: SubjectMenuRules.Item
+    ) async -> FrontPageStillShows.TriedAgain {
+        running = item
+        SectionMenuActivity.begin(
+            folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
+        )
+        let writesBefore: Int = toolRunner.writesWithNoNewUndoEntry
+        let tried: FrontPageStillShows.TriedAgain = await toolRunner.tryTheFrontPageAgain(behind)
+        let ending: String = toolRunner.writesWithNoNewUndoEntry == writesBefore ? "changed nothing" : "carried out"
+        SectionMenuActivity.end(
+            folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
+        )
+        running = nil
+        SectionVerbs.noteRan(item, ending: ending, counts: "the front page only", courseCode: behind.courseCode,
+                             sectionNumber: behind.sectionNumber,
+                             noun: toolRunner.classNoun(ofCourse: behind.courseCode))
+        return tried
+    }
+
+    /// The front page as it is before the classes unticked at Deploy are
+    /// hidden, for `theFrontPageAfterTheHideAtDeploy`.
+    func frontPageAsRead(courseCode: String, sectionNumber: Int) -> SectionIndexPointer.AsRead {
+        return toolRunner.frontPageAsRead(courseCode: courseCode, sectionNumber: sectionNumber)
+    }
+
+    /// Whether it has followed them (`AssistToolRunner`), with no preview
+    /// built beside the deploy.
+    func theFrontPageAfterTheHideAtDeploy(
+        courseCode: String, sectionNumber: Int, pagesHidden: Int, before: SectionIndexPointer.AsRead
+    ) async -> FrontPageStillShows.AtDeploy {
+        toolRunner.previewFollowsAChange = false
+        SectionMenuActivity.begin(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
+        defer {
+            SectionMenuActivity.end(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber)
+            toolRunner.previewFollowsAChange = true
+        }
+        return await toolRunner.theFrontPageAfterTheHideAtDeploy(
+            courseCode: courseCode, sectionNumber: sectionNumber, pagesHidden: pagesHidden, before: before
+        )
+    }
+
+    /// Cancel at Deploy over a front page that could not follow (ruling
+    /// 227.2): every page the hide hid is published as it was. When they
+    /// cannot be, the Undo list and everything else stay as they are.
+    func takeBackTheHideAtDeploy(
+        _ hide: AssistToolOutcome.HideMade, courseCode: String, sectionNumber: Int
+    ) async {
+        let isTakenBack: Bool = await UndoTakenBack.takeBack(
+            hide.step, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber
+        )
+        if isTakenBack {
+            toolRunner.theHideAtDeployWasTakenBack(
+                courseCode: courseCode, sectionNumber: sectionNumber, isTheNewestChange: hide.isTheNewestChange
+            )
+            lastChange = currentLastChange()
+        }
+        if hide.previewWasStopped {
+            toolRunner.startThePreviewStoppedAtDeploy(courseCode: courseCode, sectionNumber: sectionNumber)
+        }
+    }
+
+    /// How the front page followed Get Ready, whose sheet runs apart from
+    /// these commands: left behind, or nil once it is right. The window's
+    /// next command then tries it, as after any other of them (#1175).
+    func rememberTheFrontPage(leftBehind behind: FrontPageStillShows?, forSection sectionNumber: Int, in course: Course) {
+        toolRunner.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
+    }
+
+    /// Done on the message that the front page could not follow (ruling
+    /// 227.5): the course remembers it, for the next preview or deploy.
+    func leaveTheFrontPageBehind(_ behind: FrontPageStillShows) {
+        toolRunner.leaveTheFrontPageBehind(behind)
     }
 
     /// A plan the teacher cancelled, or a sheet closed before anything ran.

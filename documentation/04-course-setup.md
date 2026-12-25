@@ -381,7 +381,8 @@ never rewritten.
 - **Club support**: if the 4th character of the code is not a digit (course
   codes like `ICS3U` encode grade in position 4; a club might be `CODING`),
   the wizard offers a **custom short label** (≤ 12 characters) to display in
-  the site header instead of the uppercased code, and omits the
+  the site header instead of the uppercased code (left empty, it stays empty
+  and the code shows: #1185, ruling 237.5), and omits the
   "Grade N" prefix from the generated home-page title.
 
 ### 2. Safety: automatic backup

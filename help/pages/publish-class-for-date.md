@@ -7,6 +7,8 @@ covers:
 - mac-app/QuartzTeachers/Models/SectionIndexPointer.swift
 - contracts/assist-wording.json
 - contracts/shared-rules.json
+- contracts/class-planning.json
+- mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - publish a class
@@ -64,5 +66,9 @@ This changes your course, not a website that is already deployed. Take back the 
 
 - **The {{sheet}} says no class is dated that day.** Choose another day. Or publish the page by its name with {{menu:publishPages}}.
 - **The date offered is not a class day.** The section has no class date after today on file, so the {{sheet}} offers tomorrow. See [Give Plantoir your class dates](page:class-dates).
+- **Plantoir says which class the section's front page still shows.** The class was published, and it stays published. Only the front page could not be changed. {{control:frontPageStillShowsTryAgain}} changes the front page only. See the last part of [Publish or hide pages for a section](page:publish-pages).
+- **The plan speaks of the front page only.** The class is published already, and the front page could not be changed when you published it. The {{sheet}} then shows this in place of the table:
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.askedAgain.wouldShow ; class = Unit 3, Day 3 ; shown = Unit 3, Day 1}}
+  Press {{control:publishButton}} to change the front page.
 - **A page stays exactly as it is.** Its settings are written in a way Plantoir cannot add to. Open the page in Obsidian and set it there.
 - **Students cannot see the class.** The section has not been deployed since you published it.

@@ -80,6 +80,11 @@ extension SectionVerbSheetModel {
     /// Try Again compares the next one with (`hasShown`).
     func show(finished outcome: AssistToolOutcome) {
         letGoOfTheStop()
+        if let away = outcome.folderAway {
+            stoppedChange = StoppedChange.theFolderIsAway(away)
+            stage = stageLastRead
+            return
+        }
         if kind == .rollOver, let stop = outcome.rollOverStoppedAt {
             rollOverStoppedAt = stop
             stoppedChange = StoppedChange(rollOver: stop, course: courseName, section: sectionNumber, noun: noun)
@@ -88,6 +93,7 @@ extension SectionVerbSheetModel {
         }
         if let stopped = outcome.saveStopped {
             saveStopped = stopped
+            wasStoppedForAnotherChange = stopped.isForAnotherChange
             stoppedChange = StoppedChange(stopped)
             stage = stageLastRead
             return
@@ -98,19 +104,64 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
-            if left.isSaidInATable {
-                showInTheTable(left)
-                return
-            }
-            stoppedChange = StoppedChange(left)
-            stage = stageLastRead
+            showThatItIsLeftPartWay(left)
             return
         }
         body = outcome.summary
         stage = .finished
-        if let another = outcome.anotherProgramChanged {
+        // The change was made: its answer is behind the alert (#1175). With
+        // both to say, the front page is first.
+        anotherProgramToSayNext = outcome.anotherProgramChanged
+        if let behind = outcome.frontPageStillShows {
+            stoppedChange = StoppedChange(behind)
+        } else {
+            sayWhatAnotherProgramChanged()
+        }
+    }
+
+    /// The page another program saved in the same change, when there is one:
+    /// at once, or when the front page's message is over. Not with the sheet
+    /// gone, when nobody is there to read it.
+    private func sayWhatAnotherProgramChanged() {
+        guard let another = anotherProgramToSayNext else {
+            return
+        }
+        anotherProgramToSayNext = nil
+        if !sheetHasGone {
             stoppedChange = StoppedChange(another)
         }
+    }
+
+    /// Try Again on the front page alone: the wheel, then the change's own
+    /// answer again, with the alert over it while the front page is behind.
+    /// Where the front page was all there was to change, what it shows now is
+    /// the answer, in place of "already published" (ruling 227.3).
+    func tryTheFrontPageAgain(
+        _ behind: FrontPageStillShows, _ again: () async -> FrontPageStillShows.TriedAgain
+    ) async {
+        letGoOfTheStop()
+        stage = .working
+        let tried: FrontPageStillShows.TriedAgain = await again()
+        if behind.isAllThatWasLeft, case .nowShows(let className) = tried {
+            body = FrontPageStillShows.Wording.nowShows(class: className)
+        }
+        stage = .finished
+        if let stillBehind = tried.stillBehind {
+            stoppedChange = StoppedChange(stillBehind)
+        } else {
+            sayWhatAnotherProgramChanged()
+        }
+    }
+
+    /// Done, where the sheet stays with its answer to read. A front page left
+    /// behind is remembered for the next preview or deploy (ruling 227.5), and
+    /// another program's change of the page is said after it.
+    func leaveTheStop(_ verbs: SectionVerbs?) {
+        if let behind = stoppedChange?.frontPage {
+            FrontPageLeftBehind.leave(behind, in: course, windowsVerbs: verbs)
+        }
+        letGoOfTheStop()
+        sayWhatAnotherProgramChanged()
     }
 
     /// Put Everything Back or Finish: the wheel while it works. True once it
@@ -122,23 +173,34 @@ extension SectionVerbSheetModel {
         stage = .working
         let stillLeft: ChangeLeftPartWay?
         if wish == .everythingMade {
-            stillLeft = await ChangesLeftPartWay.shared.finish(left)
+            stillLeft = await ChangesLeftPartWay.shared.finish(
+                left, thePreviewFollows: kind != .laterClassesAtDeploy
+            )
         } else {
             stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        }
+        let isDone: Bool = stillLeft == nil || stillLeft?.anotherProgramsVersion != nil
+        if wish == .everythingMade && isDone {
+            noteThatFinishWorked(left)
         }
         guard let stillLeft else {
             return true
         }
+        if let kept = stillLeft.anotherProgramsVersion, kept.isSaidInATable {
+            stage = .versionsKept(kept)
+            return false
+        }
         // First: a button that worked with another program's version kept
         // still has its page rows, and nothing of it is left part way.
         let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil
-        if !hasWorked && stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
-            showInTheTable(stillLeft)
+        if !hasWorked && !stillLeft.wasPutBackElsewhere {
+            showThatItIsLeftPartWay(stillLeft)
             return false
         }
         stoppedChange = StoppedChange(stillLeft)
         if stillLeft.wasPutBackElsewhere {
             saveStopped = stillLeft.notMade
+            wasStoppedForAnotherChange = false
         }
         stage = stageLastRead
         return false

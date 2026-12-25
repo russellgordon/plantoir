@@ -103,8 +103,9 @@ public sealed partial class AssistWorkspace
         var everyClass = new List<MenuPage>();
         foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, number).Where(p => ListsAsAPage(course, p)))
         {
-            string text;
-            try { text = File.ReadAllText(page); } catch { continue; }
+            string? text;
+            try { text = PageToRewrite.TextAt(page); } catch { continue; }
+            if (text is null) continue; // not UTF-8: ticking it would change nothing (#1187)
             bool visible = !PageFrontmatter.IsDraft(text, number);
             bool certain = PageFrontmatter.Visibility(text, number) != PageVisibility.CannotTell;
             bool offered = publishing ? (!visible || !certain) : visible;
@@ -296,8 +297,12 @@ public sealed partial class AssistWorkspace
     {
         if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
             return null;
-        // Another change still being made says its own sentence, which has no class word.
-        string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
+        // Saved before the other change finished, so it does not hold it: Try Again saves a new one in its place.
+        if (stopped.IsForAnotherChange) TheStoppedCopyMissesAChange();
+        string titleForTheModel = error is UndoStepAnotherChangeException another
+            ? change.ForAnotherChange(ReferenceCourse.ShownCode(course), ClassNoun.Class, another.ListIsBusy)
+            : change.TitleFor(ClassNoun.Class);
+        string forTheModel = (stopped with { Title = titleForTheModel }).AsSentences;
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
     }
 
@@ -372,7 +377,8 @@ public sealed partial class AssistWorkspace
         var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         foreach (string page in ClassPages(course, section))
             classes[Path.GetFullPath(page)] = SaveThatStopped.UnitOf(course.Configuration.Naming, Path.GetFileNameWithoutExtension(page));
-        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu);
+        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu,
+                                                    untickedAtDeploy: SpeaksFromTheMenu && HidesWhatWasUntickedAtDeploy, noun: course.Configuration.ClassNoun);
         return plan.Hiding ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
     }
 

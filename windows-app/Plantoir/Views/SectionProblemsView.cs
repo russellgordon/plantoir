@@ -282,6 +282,7 @@ internal sealed class SectionProblemsView : UserControl
             AutomationProperties.SetName(repair, $"{title}: {rowName}");
             AutomationProperties.SetAutomationId(repair, "problemRepair-" + problem.Id);
             repair.Click += (_, _) => _repair(problem);
+            repair.IsEnabled = !TheFolderIsAway;
             Grid.SetColumn(repair, 1);
             problemCell.Children.Add(repair);
         }
@@ -357,6 +358,16 @@ internal sealed class SectionProblemsView : UserControl
                 id => SectionProblems.IsTicked(id, _folder(), _course.Code, _sectionNumber))
             : null;
 
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_folder());
+
+    /// <summary>Every button here needs the folder: greyed while its drive is not connected (#1068, ruling 225.5). The section's page says when that changes.</summary>
+    internal void ShowWhetherTheFolderIsThere()
+    {
+        ShowTheFixButtons();
+        foreach (var row in _rows)
+            if (row.Repair is { } repair) repair.IsEnabled = !TheFolderIsAway;
+    }
+
     private void PresenceChanged() => DispatcherQueue?.TryEnqueue(ShowTheFixButtons);
 
     /// <summary>
@@ -387,7 +398,7 @@ internal sealed class SectionProblemsView : UserControl
             var visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             button.Visibility = visibility;
             frame.Visibility = visibility;
-            button.IsEnabled = state.CanPress(assistant);
+            button.IsEnabled = state.CanPress(assistant) && !TheFolderIsAway;
             // The reason twice (#990's second review): HelpText on the button
             // for Narrator, and the tooltip the mac's help tag is, on the
             // button's frame so it shows while the button is dimmed (#1017,

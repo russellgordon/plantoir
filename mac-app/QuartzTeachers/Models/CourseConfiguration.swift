@@ -527,15 +527,18 @@ class CourseConfiguration {
         set { values["locale"] = newValue }
     }
 
-    /// True when the course code has no numeric grade in position four
-    /// (e.g. "CODING") — the scripts treat these as clubs.
-    var isClub: Bool {
-        let code: String = courseCode
-        if code.count < 4 {
-            return true
-        }
-        let characters: [Character] = Array(code)
-        return !characters[3].isNumber
+    /// Whether this is a club (`ClubShortLabel`). Only "This is a club" writes
+    /// a numbered scheme, so that records one.
+    var isAClub: Bool {
+        return ClubShortLabel.isAClub(code: courseCode, isRecordedAsAClub: classPageNaming.isNumbered)
+    }
+
+    /// Whether Course Settings has the box for the short label. Until #1185 the fourth character of the code
+    /// decided, so every British Columbia course had the box.
+    var hasAShortLabelBox: Bool {
+        return ClubShortLabel.hasABox(
+            code: courseCode, isRecordedAsAClub: classPageNaming.isNumbered, savedLabel: customShortName
+        )
     }
 
     var sectionNumbers: [Int] {
@@ -985,6 +988,26 @@ class CourseConfiguration {
             return stored
         }
         return true
+    }
+
+    /// What to save about the grade for a section about to be added: false
+    /// when every section the course has is saved as off, as a new club's are,
+    /// and otherwise nil, for nothing (`shared-rules.json` →
+    /// `wizard.clubToggle.gradeInTitle.addingASection`).
+    func gradeSwitch(forAddedSection sectionNumber: Int) -> Bool? {
+        let sectionsMap: [String: Any] = nestedDictionary(forKey: "show_grade_in_title", childKey: "sections")
+        if sectionNumbers.isEmpty || sectionNumbers.contains(sectionNumber) {
+            return nil
+        }
+        if sectionsMap["section\(sectionNumber)"] != nil {
+            return nil
+        }
+        for number in sectionNumbers {
+            guard let stored = sectionsMap["section\(number)"] as? Bool, !stored else {
+                return nil
+            }
+        }
+        return false
     }
 
     func setShowsGradeInTitle(_ shows: Bool, forSection sectionNumber: Int) {

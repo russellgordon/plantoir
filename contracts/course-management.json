@@ -2597,6 +2597,12 @@
           "why": "The teacher's answer to today's class on the front page (#397), which belongs to the pages it was asked about."
         },
         {
+          "path": ".publish_state/section{N}.front-page-left-behind.json",
+          "folder": false,
+          "treatment": "fromTheBackup",
+          "why": "The class the front page still showed when a change was refused it and it was left so (#1175, rulings 227.5 and 230.1), which belongs to the front page it was read from."
+        },
+        {
           "path": ".publish_state/section{N}.links-checklist.json",
           "folder": false,
           "treatment": "discarded",
@@ -3778,7 +3784,7 @@
     ],
     "note": "What a course code may be — letters, numbers, dashes, and single spaces between them, at most twelve characters. ONE rule, asked by the New Course wizard and by renaming a course, because a code one accepts and the other refuses is a course a teacher can create and then never re-type. The rule is narrow because a course code is not just a label: it IS the folder name under courses/, it is written into course_config.json for the shared Python, it prefixes every backup and archive zip, and on the mac it becomes part of a scheduled publish's launchd label. Each of those has its own opinion about what it will carry; one narrow rule beats four that disagree at the edges.",
     "clubDetection": {
-      "note": "Whether a course code names a CLUB rather than a course. It decides two things a teacher can see: whether the New Course wizard offers a \"Short label\" field, and whether custom_short_name is written into course_config.json. Ask the course-name CATALOG first and take its answer as final — a code the app ships a name for is a course, whatever shape it happens to be. Only for a code the catalog has never heard of does the fallback apply: four characters or more, and the fourth is not a digit. That fallback is an Ontario-shaped guess (ICS3U, MPM2D put the grade digit fourth) and it is kept only for teacher-invented names like CODING or ROBOTICS, where there is no entry to consult.",
+      "note": "Whether a course code names a CLUB rather than a course. It decides whether “This is a club” starts ticked in the New Course wizard, and it is one of the things that puts the \"Short label\" field on screen, there and in Course Settings: a course recorded as a club has the field whatever its code (shared-rules.json → clubShortLabel.shownWhen, ruling 233.6). Ask the course-name CATALOG first and take its answer as final — a code the app ships a name for is a course, whatever shape it happens to be. Only for a code the catalog has never heard of does the fallback apply: four characters or more, and the fourth is not a digit. That fallback is an Ontario-shaped guess (ICS3U, MPM2D put the grade digit fourth) and it is kept only for teacher-invented names like CODING or ROBOTICS, where there is no entry to consult.",
       "why": "Added 2026-08-23 after the fallback was found running on its own on BOTH platforms. British Columbia's codes put a letter or a dash in fourth place — MTEL-12, MMA--09, MCMPR11 — so every one of BC's 117 courses was read as a club, and a real course was offered a club's short-label field. macOS fixed it in ClubCodeRule; NewCourseDialog.IsClubCode on Windows still carries the original one-line version, so this case list is expected to fail there until it does. That is the contract working, not damage.",
       "cases": [
         { "code": "ICS3U", "expectClub": false, "why": "An Ontario course: the catalog knows it, and the fallback would agree anyway." },
@@ -4888,6 +4894,81 @@
       {"name": "the course is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U"], "asks": true},
       {"name": "a section of the course is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U/section1"], "asks": true},
       {"name": "the course and another are open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/SNC2D", "/w/courses/ICS3U"], "asks": true}
+    ]
+  },
+  "renameCourseThatStopped": {
+    "note": "Rulings 227.6 and 227.7 (Russell, 2026-12-25, page thirteen, 6a and 7a; #1031): what a teacher reads when a course or a club could not be renamed because another change is still being made, or because its folder itself could not be renamed. Nothing was changed. A rename refused before its step is made because the course's unit word is being renamed is anotherChange too, with the same two buttons. The other refusals made before the step (a code that cannot be used, a course that is previewing or deploying, one an assistant has open) keep their own words and their OK.",
+    "title": "shared-rules.json problemMessages, couldNotRename, whatever the cause: the name the sidebar still shows.",
+    "words": "Under the title, and never a word for what the course is (course, club). anotherChange: two paragraphs, undo.wording.refusedForAnotherChange.renameCourse, or renameCourseWhenTheListIsBusy when the course of the other change cannot be told, then its waitAMoment. The other four are one paragraph each: diskFull is shared-rules.json undo.savesOfSeveralPages.aFullDisk.sentences; anyOther is backups.stoppedByTheBackup.wording.anyOther; locked and inUse are below. The system's own message is never shown.",
+    "wording": {
+      "locked": {
+        "mac": "“{FOLDER}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+      },
+      "inUse": {
+        "windows": "“{FOLDER}”, or something in it, is open in another program. Close it there, or wait a moment if OneDrive is copying it. Then choose Try Again."
+      },
+      "cancelButton": "Cancel",
+      "tryAgainButton": "Try Again"
+    },
+    "fill": "{FOLDER} is the course's own folder, by the name it still has.",
+    "whichIsSaid": "Told by the system's error and by the folder as it now is, never by the error's words: anotherChange when the step was refused for another change; diskFull when the disk is full, wherever it filled, at the folder or at the Undo list; locked, on a Mac, when the course's folder is locked in the Finder; inUse, on Windows, when another program holds the folder or something in it; anyOther for everything else that stops the step, a folder that cannot be read included. Plantoir never unlocks the folder.",
+    "buttons": {
+      "mac": ["cancelButton", "tryAgainButton"],
+      "windows": ["tryAgainButton", "cancelButton"],
+      "default": "tryAgainButton"
+    },
+    "tryAgain": "Renames with the name that was typed, from the start, so whatever can stand in a rename's way is looked at again; the teacher does not type it again. Refused at the click, before there was a name to type, it asks for the rename again as the command does. Stopped again, it says what is true then.",
+    "cancel": "Cancel, or Escape: the course keeps its old name, and nothing was changed.",
+    "casesNote": "`course` is the title's name and the folder's. `under` is each paragraph under the title. A case with a `platform` is that platform's alone.",
+    "cases": [
+      {
+        "cause": "anotherChange",
+        "listIsBusy": false,
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["Another change to ICS3U is still being made.", "Wait a moment for it to finish, then try again."]
+      },
+      {
+        "cause": "anotherChange",
+        "listIsBusy": true,
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["Another change is still being made.", "Wait a moment for it to finish, then try again."]
+      },
+      {
+        "cause": "diskFull",
+        "platform": "mac",
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["This Mac’s disk is full. Make some room, then choose Try Again."]
+      },
+      {
+        "cause": "diskFull",
+        "platform": "windows",
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["Your PC’s disk is full. Make some room, then choose Try Again."]
+      },
+      {
+        "cause": "locked",
+        "platform": "mac",
+        "course": "CHESS CLUB",
+        "title": "CHESS CLUB could not be renamed.",
+        "under": ["“CHESS CLUB” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."]
+      },
+      {
+        "cause": "inUse",
+        "platform": "windows",
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["“ICS3U”, or something in it, is open in another program. Close it there, or wait a moment if OneDrive is copying it. Then choose Try Again."]
+      },
+      {
+        "cause": "anyOther",
+        "course": "ICS3U",
+        "title": "ICS3U could not be renamed.",
+        "under": ["Make sure your working folder is available and has free space, then try again."]
+      }
     ]
   }
 }

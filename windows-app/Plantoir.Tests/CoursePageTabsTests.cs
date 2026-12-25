@@ -191,8 +191,8 @@ public class CoursePageTabsTests
         Assert.Contains("IconButton(\"\\uE72A\", PlanningTabWording.Forward, \"planningForward\")", Planning);
         Assert.Contains("IconButton(\"\\uE72C\", PlanningTabWording.Reload, \"planningReload\")", Planning);
         Assert.Contains("MinWidth = 34, MinHeight = 30, IsEnabled = false,", Planning);
-        Assert.Contains("_back.IsEnabled = core?.CanGoBack == true;", Planning);
-        Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true;", Planning);
+        Assert.Contains("_back.IsEnabled = core?.CanGoBack == true && isThere;", Planning);
+        Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true && isThere;", Planning);
         Assert.Contains("_reload.Click += (_, _) => LookAgain(pressed: true);", Planning);
         Assert.Contains("ToolTipService.SetToolTip(button, name);", Planning);
     }
@@ -250,7 +250,7 @@ public class CoursePageTabsTests
     {
         Assert.Contains("PlanningTabWording.OpenInBrowser, \"planningOpenInBrowser\")", Planning);
         Assert.Contains("PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);", Planning);
-        Assert.Contains("_browser.IsEnabled = answer.Refusal is null;", Planning);
+        Assert.Contains("_browser.IsEnabled = answer.Refusal is null && isThere;", Planning);
         Assert.Contains("ToolTipService.SetToolTip(_browserFrame, help);", Planning);
         Assert.Contains("AutomationProperties.SetHelpText(_browser, help);", Planning);
         Assert.Contains("PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);", Planning);

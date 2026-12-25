@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
@@ -27,14 +28,14 @@ namespace Plantoir.Views;
 ///
 /// <para>AutomationIds: <c>linksChecklistRow:&lt;place&gt;</c> on each row's
 /// checkbox, <c>linksChecklistPublish</c> and <c>linksChecklistNotNow</c> on
-/// the buttons (the primary and close buttons of the dialog).</para>
+/// the primary and close buttons of the dialog, whatever they say now.</para>
 /// </remarks>
 public sealed class LinksChecklistDialog
 {
     private readonly LinksChecklistSheet _sheet;
     private readonly ContentDialog _dialog;
 
-    /// <summary>The checklist's own title and content while the sheet says a page, or the backup, could not be saved (#1068); null otherwise.</summary>
+    /// <summary>The checklist's own title and content while the sheet says a page, or the backup, could not be saved, that only some of the pages were published, or that the working folder is away (#1068, #1184); null otherwise.</summary>
     private (object Title, object Content)? _beforeItStopped;
     private readonly Dictionary<string, (CheckBox Box, TextBlock Second)> _rows = new(StringComparer.Ordinal);
     private bool _painting;
@@ -44,6 +45,23 @@ public sealed class LinksChecklistDialog
 
     /// <summary>Whether Publish was pressed and its answer has not come yet: the copy is being saved.</summary>
     private bool _saving;
+
+    /// <summary>Only some of the pages were published, while the sheet says so and waits for one of its three buttons (#1184, ruling 225.G2).</summary>
+    private ChangeLeftPartWay? _left;
+    private IDisposable? _leftIsFollowed;
+
+    /// <summary>Whether Finish or Put Everything Back is at work: the table stays, its three buttons greyed, and nothing closes the sheet.</summary>
+    private bool _settling;
+
+    /// <summary>The small wheel under the table, or the likely cause, while one of them works.</summary>
+    private ProgressRing? _settlingWheel;
+
+    /// <summary>One of them has worked, and another program's version of a page was kept, while the sheet says so (rulings 223.9 and 224.G1).</summary>
+    private AnotherProgramChangedAPage? _told;
+
+    /// <summary>The window this sheet is in, while it is up, and whether it has closed under it.</summary>
+    private MainWindow? _window;
+    private bool _windowHasGone;
 
 #if DEBUG
     /// <summary>
@@ -57,6 +75,8 @@ public sealed class LinksChecklistDialog
     public const string PublishAutomationId = "linksChecklistPublish";
     public const string NotNowAutomationId = "linksChecklistNotNow";
     public const string SavingACopyAutomationId = "linksChecklistSavingACopy";
+    private const string LeftPartWayIdentifier = "linksChecklistLeftPartWay";
+    private const string ToldIdentifier = "linksChecklistAnotherProgram";
     public static string RowAutomationId(string place) => "linksChecklistRow:" + LinksChecklist.Key(place);
 
     private LinksChecklistDialog(LinksChecklistSheet sheet)
@@ -145,6 +165,16 @@ public sealed class LinksChecklistDialog
         _dialog.Closing += (_, args) =>
         {
             if (_saving) args.Cancel = true;
+            if (_settling) args.Cancel = true;
+        };
+        _dialog.Opened += (_, _) =>
+        {
+            _window = App.OpenWindows.FirstOrDefault(window => ReferenceEquals(window.Content?.XamlRoot, _dialog.XamlRoot));
+            if (_window is not null) _window.Closed += TheWindowWent;
+        };
+        _dialog.Closed += (_, _) =>
+        {
+            if (_window is not null) _window.Closed -= TheWindowWent;
         };
         Refresh();
     }
@@ -212,6 +242,163 @@ public sealed class LinksChecklistDialog
         DialogButtons.EnablePrimary(_dialog, true);
         // Enter goes to the focused button before the default, and the focus was in the list.
         if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The working folder went while the checklist was up (#1068, ruling 225.5),
+    /// said in the sheet itself, the ticks kept behind it: Try Again publishes
+    /// them; Cancel, or OK for a folder that was moved, closes.
+    /// </summary>
+    private void ShowThatTheFolderIsAway(FolderThatIsAway away)
+    {
+        away.NoteThatItWasSaid();
+        _beforeItStopped ??= (_dialog.Title, _dialog.Content);
+        _dialog.Content = FolderAwayDialog.Body(away);
+        FolderAwayDialog.SetTheButtons(_dialog, away);
+        // Enter goes to the focused button before the default, and the focus was in the list.
+        if (DialogButtons.TemplatePart(_dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// Only some of the pages were published and Plantoir could not put them
+    /// back (#1184, ruling 225.G2), said in the sheet itself as Publish Pages
+    /// says it: a table with a row for each page, those a ticked class brings
+    /// among them, or for one page alone the message that names it; and
+    /// Finish, Put Everything Back and Not Now. With the window gone nobody is
+    /// here to answer: Not Now.
+    /// </summary>
+    private void ShowThatItIsLeftPartWay(ChangeLeftPartWay left)
+    {
+        if (_windowHasGone)
+        {
+            _left = null;
+            ChangesLeftPartWay.Current.NotNow(left);
+            return;
+        }
+        _left = left;
+        _beforeItStopped ??= (_dialog.Title, _dialog.Content);
+        var body = ChangeLeftPartWayDialog.Body(left, LeftPartWayIdentifier);
+        body.MinWidth = 420;
+        PageListTable? table = ChangeLeftPartWayDialog.PutTheTableIn(body, left, LeftPartWayIdentifier);
+        body.Children.Add(PlaceForTheSettlingWheel());
+        if (table is not null)
+            ChangeLeftPartWayDialog.KeepTheButtonsInView(_dialog, body, table, DialogRoom, () =>
+            {
+                if (_settling) return false;
+                _ = SettleWhatIsLeft(finishing: true);
+                return true;
+            });
+        _dialog.Content = body;
+        ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
+        _leftIsFollowed?.Dispose();
+        _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
+        // Enter goes to the focused button before the default; a table has the focus itself.
+        if (table is null && DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control finish) finish.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The wheel's own height is kept while it is not there, so the sheet does
+    /// not grow and shrink as a button works. The mac's says nothing to
+    /// VoiceOver; this one says nothing to Narrator, which reads the greyed buttons.
+    /// </summary>
+    private Grid PlaceForTheSettlingWheel()
+    {
+        _settlingWheel = new ProgressRing
+        {
+            IsActive = false,
+            Visibility = Visibility.Collapsed,
+            Width = 20,
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetAutomationId(_settlingWheel, "linksChecklistSettling");
+        AutomationProperties.SetAccessibilityView(_settlingWheel, AccessibilityView.Raw);
+        var place = new Grid { Height = 20 };
+        place.Children.Add(_settlingWheel);
+        return place;
+    }
+
+    /// <summary>How tall this sheet may be: the window's height, and never more than WinUI lets a dialog be.</summary>
+    private double DialogRoom() =>
+        _dialog.XamlRoot is { Size.Height: > 0 } root ? Math.Min(root.Size.Height, PlanTableLayout.DialogMaxHeight) : PlanTableLayout.DialogMaxHeight;
+
+    private void ShowSettling(bool settling)
+    {
+        _settling = settling;
+        if (_settlingWheel is { } wheel)
+        {
+            wheel.IsActive = settling;
+            wheel.Visibility = settling ? Visibility.Visible : Visibility.Collapsed;
+        }
+        ChangeLeftPartWayDialog.CanBeSettled(_dialog, !settling);
+        DialogButtons.EnableClose(_dialog, !settling);
+    }
+
+    /// <summary>
+    /// Finish or Put Everything Back: the sheet closes once it has worked, or
+    /// says what is still so. Finish on a change another window put back
+    /// meanwhile is the ordinary stop, whose Try Again publishes the ticked pages.
+    /// </summary>
+    private async Task SettleWhatIsLeft(bool finishing)
+    {
+        if (_settling || _left is not { } left || !ChangesLeftPartWay.Current.CanBeSettledNow(left)) return;
+        _leftIsFollowed?.Dispose();
+        ShowSettling(true);
+        ChangeLeftPartWay? now = left;
+        try
+        {
+            now = finishing ? await ChangesLeftPartWay.Current.Finish(left) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
+        }
+        finally
+        {
+            // With the window gone there is no dialog to change.
+            if (_windowHasGone) _settling = false;
+            else ShowSettling(false);
+            // Null and a version kept both say that it worked: never the table again.
+            if (now is { WasPutBackElsewhere: false, AnotherProgramsVersion: null }) ShowThatItIsLeftPartWay(now);
+            else _left = null;
+        }
+        if (_windowHasGone) return;   // nothing more to say it in; what is still left was handed to the section's banner above
+        // First: it worked, and this is what is said of it (ruling 223.9).
+        if (now is { AnotherProgramsVersion: { } kept }) ShowWhatAnotherProgramChanged(kept);
+        else if (now is { WasPutBackElsewhere: true })
+        {
+            _dialog.SecondaryButtonText = "";
+            ShowThatTheSaveStopped(now.NotMade);
+        }
+        else if (now is null) _dialog.Hide();
+    }
+
+    /// <summary>Another program's version of a page was kept: said in the sheet itself, with Show in File Explorer, and OK, the default, which closes.</summary>
+    private void ShowWhatAnotherProgramChanged(AnotherProgramChangedAPage kept)
+    {
+        _told = kept;
+        StackPanel body = AnotherProgramChangedAPageDialog.Body(kept, ToldIdentifier, out PageListTable? table);
+        if (table is not null)
+            ChangeLeftPartWayDialog.KeepTheButtonsInView(_dialog, body, table, DialogRoom, () =>
+            {
+                _dialog.Hide();
+                return true;
+            });
+        _dialog.Content = body;
+        AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, kept);
+        if (table is null && DialogButtons.TemplatePart(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>The window closed with the sheet up: Not Now. While a press or a button is at work, what it ends with decides.</summary>
+    private void TheWindowWent(object sender, WindowEventArgs args)
+    {
+        _windowHasGone = true;
+        LeaveItForNow();
+    }
+
+    /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying. Once only, and nothing when another button was pressed.</summary>
+    private void LeaveItForNow()
+    {
+        if (_settling || _left is not { } left) return;
+        _leftIsFollowed?.Dispose();
+        _left = null;
+        ChangesLeftPartWay.Current.NotNow(left);
     }
 
     /// <summary>Try Again: the checklist is back, its ticks as they were, while the pages are published.</summary>
@@ -313,7 +500,13 @@ public sealed class LinksChecklistDialog
                 new Dictionary<string, string> { ["course"] = course.Code });
 
         var workspace = new AssistWorkspace(workspacePath, new NoLauncher(), undo: new UndoHistory())
-            { Surface = AssistSurface.LocalWindow };   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
+        {
+            Surface = AssistSurface.LocalWindow,   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
+#if DEBUG
+            // A UI test's (#1184): the press stops part way, as the window's server is made to.
+            StopsPartWayForUiTestsUntil = Environment.GetEnvironmentVariable(AssistWorkspace.StopsPartWayVariable),
+#endif
+        };
         var sheet = workspace.OpenLinksChecklist(offer);
         if (sheet.Rows.Count == 0) return LinksChecklistWording.NothingLeftToPublish;
 
@@ -330,10 +523,22 @@ public sealed class LinksChecklistDialog
         ui._dialog.PrimaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
+            if (ui._told is { } told)
+            {
+                if (await AnotherProgramChangedAPageDialog.ShowTheFiles(ui._dialog, told, ToldIdentifier, words => ui._dialog.Content = words)) ui._dialog.Hide();
+                return;
+            }
+            if (ui._left is not null)
+            {
+                await ui.SettleWhatIsLeft(finishing: true);
+                return;
+            }
             if (ui._saving || pressed) return;
             pressed = true;
+            ChangeLeftPartWay? left = null;
             SaveThatStopped? stopped = null;
             BackupStopped? notBackedUp = null;
+            FolderThatIsAway? away = null;
             // Try Again uses the safety copy the stopped press saved; when that copy is what failed, it is saved afresh.
             workspace.IsTryingAgain = ui._beforeItStopped is not null;
             ui.ShowTheChecklistAgain();
@@ -343,9 +548,26 @@ public sealed class LinksChecklistDialog
                 ui.ShowSavingACopy(true);
                 // Anything but a refusal reaches the caller as it did before the press kept the
                 // sheet up: thrown once the sheet has closed, never inside the click.
-                try { (said, stopped, notBackedUp) = await PressPublish(workspacePath, course, workspace, sheet); }
+                try
+                {
+                    // Before the copy, which can only say that it could not be saved (#1068, ruling 225.5).
+                    away = await FolderThatIsAway.LookAsync(workspacePath);
+                    if (away is null) (said, stopped, notBackedUp, left) = await PressPublish(workspacePath, course, workspace, sheet);
+                }
                 catch (Exception error) { failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error); }
                 finally { ui.ShowSavingACopy(false); }
+            }
+            if (away is not null)
+            {
+                pressed = false;
+                ui.ShowThatTheFolderIsAway(away);
+                return;
+            }
+            if (left is not null)
+            {
+                pressed = false;
+                ui.ShowThatItIsLeftPartWay(left);
+                return;
             }
             if (stopped is not null)
             {
@@ -361,10 +583,17 @@ public sealed class LinksChecklistDialog
             }
             ui._dialog.Hide();
         };
+        ui._dialog.SecondaryButtonClick += async (_, args) =>
+        {
+            args.Cancel = true;
+            await ui.SettleWhatIsLeft(finishing: false);
+        };
         var choice = await show(ui._dialog);
+        ui.LeaveItForNow();
         failed?.Throw();
         if (pressed) return said;
-        // Cancel after a page, or the backup, could not be saved: nothing was changed, and Not Now was not pressed.
+        // Cancel after a page, or the backup, could not be saved, or the folder was away: nothing was changed, and Not Now was not pressed
+        // on the list. Or only some of the pages were published, and one of the three buttons has said what becomes of them.
         if (ui._beforeItStopped is not null) return null;
         if (choice is null) return null;
         // Answered after the window moved to another folder: act on nothing.
@@ -378,24 +607,28 @@ public sealed class LinksChecklistDialog
     /// window, or a deploy, while the checklist was up; nothing is published), then the
     /// safety copy and ONE step, off the UI thread.
     /// </summary>
-    /// <returns>What is said once the sheet has closed; or what the sheet says when a page, or the backup, could not be saved (#1068).</returns>
-    private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
+    /// <returns>What is said once the sheet has closed; or what the sheet says when a page, or the backup, could not be saved (#1068), or only some of the pages were published (#1184).</returns>
+    private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp, ChangeLeftPartWay? Left)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
-            return (renamingNow, null, null);
+            return (renamingNow, null, null, null);
         if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
             return (LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
-                new Dictionary<string, string> { ["course"] = course.Code }), null, null);
+                new Dictionary<string, string> { ["course"] = course.Code }), null, null, null);
 #if DEBUG
         await Task.Run(() => HoldForTestsUntil(CopyHoldsForTestsUntil));
 #endif
         // ONE step (#899 W7b2-8): a press that is refused changed nothing and
-        // says so, with Try Again; one left part way says the
-        // checklist's part-way sentence. Either is told, never dropped.
+        // says so, with Try Again; one left part way is Publish Pages' table
+        // and its three buttons. Either is told, never dropped.
         // Off the UI thread (#912 W13b): the press saves the Section menu's copy
         // of the course first (#1079's rider), which can take a while.
-        try { return (await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)), null, null); }
-        catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }
+        try { return (await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)), null, null, null); }
+        catch (AssistRefusal refusal)
+        {
+            bool isSaidInTheSheet = refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null;
+            return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);
+        }
     }
 
 #if DEBUG

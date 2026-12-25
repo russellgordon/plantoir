@@ -72,6 +72,11 @@
 % or \fillin[5cm]{answer}: the student copy shows the blank, the answer key
 % writes the answer on the same line, at the same height.
 \newcommand{\fillin}[2][3.2cm]{\ \qa{\rule[-0.2em]{#1}{0.4pt}}{\makebox[#1]{#2}\llap{\rule[-0.2em]{#1}{0.4pt}}}\rule[-0.2em]{0pt}{2.1em}}
+% Room to write on the question copy, and the answer in a slot of the SAME
+% height in the key, so the two copies keep the same page breaks (the skill's
+% section 3): \answerroom{4cm}{answer}. If the answer does not fit, raise the
+% height: it is one source, so both copies change.
+\newcommand{\answerroom}[2]{\par\noindent\begin{minipage}[t][#1][t]{\linewidth}\onlya{#2}\end{minipage}\par}
 
 \ifanswers
   \newcommand{\doctitle}{\handouttitle\ --- Answers}

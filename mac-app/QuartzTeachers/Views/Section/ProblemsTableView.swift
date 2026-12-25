@@ -223,7 +223,7 @@ struct ProblemsTableView: View {
         return Button(assistant.buttonTitle) {
             fix(with: assistant)
         }
-        .disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows))
+        .disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows) || workspace.folderIsAway)
         // The same reason as a help tag (#990 review), so a sighted teacher
         // who holds the pointer over a dimmed button reads why: HIG,
         // Offering help, "Consider offering context-sensitive tooltips".
@@ -247,9 +247,12 @@ struct ProblemsTableView: View {
             if tableRow.state == .current, tableRow.row.fixable, !course.isKeptForReference,
                let title = SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)]) {
                 Button(title) {
-                    repair(finding(for: tableRow.row))
+                    workspace.whenTheFolderIsThere {
+                        repair(finding(for: tableRow.row))
+                    }
                 }
                 .controlSize(.small)
+                .disabled(workspace.folderIsAway)
             }
         }
         .help(tableRow.help)
@@ -268,6 +271,9 @@ struct ProblemsTableView: View {
     /// message, after the refusal Revise With ▸ makes at the click; and, once
     /// it has opened, says so on the trail.
     func fix(with assistant: FixWithAssistant.Assistant) {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { fix(with: assistant) }) {
+            return
+        }
         let item: CourseActivity.ReviseItem = CourseActivity.reviseItem(for: assistant)
         if let refusal = workspace.reviseRefusal(item: item, courseCode: course.code, sectionNumber: nil) {
             reviseRefusal = refusal

@@ -62,9 +62,9 @@ public sealed class PlanShareBarView : UserControl
 
     private PlanShareMarker? Current => _markers.FirstOrDefault(marker => marker.Year == ThisYear);
 
-    /// <summary>While a run is under way, or a later try puts one back by itself, nothing here can start another.</summary>
+    /// <summary>While a run is under way, or a later try puts one back by itself, nothing here can start another; nor while the folder's drive is not connected (#1068).</summary>
     private bool IsBusy =>
-        _isAsking || _share.IsUnderWay
+        WorkingFolderDrive.IsAway(_folder) || _isAsking || _share.IsUnderWay
         || string.Equals(PlanShareLaterTries.Shared.CourseFolder, _course.DirectoryPath, StringComparison.OrdinalIgnoreCase);
 
     // MARK: - Initializer
@@ -153,8 +153,12 @@ public sealed class PlanShareBarView : UserControl
 
     private void ReadTheFiles()
     {
-        _markers = PlanSharing.Markers(_course.DirectoryPath);
-        _befores = PlanShareBefore.All(_course.DirectoryPath);
+        // A folder that is not there says nothing about its shares: they stay as last read.
+        if (!WorkingFolderDrive.IsAway(_folder))
+        {
+            _markers = PlanSharing.Markers(_course.DirectoryPath);
+            _befores = PlanShareBefore.All(_course.DirectoryPath);
+        }
         string says = WhatItSays();
         if (says == _drawn) return;
         // A drawing that throws leaves some rows out: forgotten first, so that
@@ -366,7 +370,7 @@ public sealed class PlanShareBarView : UserControl
     {
         Button button = WrapRow.Saying(new Button { IsEnabled = !IsBusy }, words, TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, identifier);
-        button.Click += (_, _) => press();
+        button.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(); };   // #1068, ruling 225.5
         return button;
     }
 

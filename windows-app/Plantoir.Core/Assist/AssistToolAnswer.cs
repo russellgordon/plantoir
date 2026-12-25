@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Assist;
 
@@ -144,6 +145,12 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// </summary>
     public const string SaveStoppedKey = "plantoir.app/saveStopped";
 
+    /// <summary>
+    /// The <c>_meta</c> key for a copy of the course that the one just saved took
+    /// the place of (#1068): the menus' server deletes no backup, so the app does.
+    /// </summary>
+    public const string ReplacedCopyKey = "plantoir.app/replacedCopy";
+
     /// <summary>What <see cref="SaveStoppedKey"/> carried, or null.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
 
@@ -158,6 +165,16 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     public ChangeLeftPartWay? LeftPartWay { get; init; }
 
     /// <summary>
+    /// The <c>_meta</c> key for a publish or a hide from the menu whose front
+    /// page could not follow (#1175): <see cref="Assist.FrontPageStillShows.ToJson"/>.
+    /// The answer beside it is the change's own; from an assistant the text says it instead.
+    /// </summary>
+    public const string FrontPageStillShowsKey = "plantoir.app/frontPageStillShows";
+
+    /// <summary>What <see cref="FrontPageStillShowsKey"/> carried, or null.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
+
+    /// <summary>
     /// The <c>_meta</c> key for one page published or hidden while another
     /// program saved it (#1068, ruling 223.7):
     /// <see cref="Assist.AnotherProgramChangedAPage.ToJson"/>. From the menu's
@@ -167,6 +184,33 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
 
     /// <summary>What <see cref="AnotherProgramChangedAPageKey"/> carried, or null.</summary>
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
+
+    /// <summary>
+    /// The <c>_meta</c> key for the number of the step a publish or a hide from
+    /// the menu made on the Undo list (#1068, ruling 227.2): Cancel at Deploy
+    /// takes back the hide it names, and never another change.
+    /// </summary>
+    public const string StepMadeKey = "plantoir.app/stepMade";
+
+    /// <summary>What <see cref="StepMadeKey"/> carried, or null.</summary>
+    public long? StepMade { get; init; }
+
+    /// <summary>The <c>_meta</c> key for how many pages that step published or hid, pages that links led to counted: "the page" or "the pages".</summary>
+    public const string PagesMovedKey = "plantoir.app/pagesMoved";
+
+    /// <summary>What <see cref="PagesMovedKey"/> carried, or null.</summary>
+    public int? PagesMoved { get; init; }
+
+    /// <summary>
+    /// The working folder was away when the call ended, so what it says of the
+    /// course is not to be said (#1068, ruling 225.5). Set by <see cref="SectionVerbs"/>
+    /// alone, for the menus' functions; never sent by a server.
+    /// </summary>
+    public FolderThatIsAway? FolderAway { get; init; }
+
+    /// <summary>Whether the answer already says what stopped the change, in its own message.</summary>
+    internal bool SaysWhatStoppedIt => RollOverStoppedAt is not null || BackupStopped is not null || SaveStopped is not null
+                                       || LeftPartWay is not null || AnotherProgramChangedAPage is not null || ShownInTheWindow;
 
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
@@ -213,7 +257,10 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
             SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
+            FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
+            StepMade = meta?[StepMadeKey] is JsonValue made && made.TryGetValue(out long seq) ? seq : null,
+            PagesMoved = meta?[PagesMovedKey] is JsonValue moved && moved.TryGetValue(out int pages) ? pages : null,
         };
     }
 }

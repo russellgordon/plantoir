@@ -57,6 +57,9 @@ final class SectionVerbSheetModel: Identifiable {
         /// Only some of the pages were published or hidden: which, in a
         /// table (`ChangeLeftPartWayStep`, ruling 224.1).
         case leftPartWay(ChangeLeftPartWay)
+        /// Put Everything Back or Finish has worked, and another program's
+        /// versions of several pages were kept (`VersionsKeptStep`).
+        case versionsKept(AnotherProgramChangedAPage)
         case finished
     }
 
@@ -138,7 +141,7 @@ final class SectionVerbSheetModel: Identifiable {
             switch stage {
             case .choosing, .askingAboutLaterClasses, .planned:
                 stageLastRead = stage
-            case .working, .leftPartWay, .finished:
+            case .working, .leftPartWay, .versionsKept, .finished:
                 break
             }
         }
@@ -212,6 +215,10 @@ final class SectionVerbSheetModel: Identifiable {
     var laterTicked: Set<String> = []
     var nextClassDay: String = ""
 
+    /// The day the question was put, which decides it to the end: a Try Again
+    /// after midnight is still about the classes listed then.
+    var dayAsked: CalendarDay = CalendarDay.today()
+
     /// The plan's card, or the tool's answer.
     var body: String = ""
 
@@ -233,12 +240,24 @@ final class SectionVerbSheetModel: Identifiable {
     /// back (#1068): the alert over the sheet then offers Try Again.
     var saveStopped: SaveThatStopped?
 
+    /// Whether another change still being made is what stopped this sheet's
+    /// change last: the copy it saved is then replaced by the next one, a
+    /// changed plan shown first or not (`theCopyOfTheCourse`).
+    var wasStoppedForAnotherChange: Bool = false
+
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
-    /// The table of pages left part way has been shown, and its three buttons
-    /// wait for an answer (`ChangeLeftPartWayStep`).
+    /// The page another program saved in the same change, waiting while the
+    /// alert says the front page (#1175): said once that one is over.
+    var anotherProgramToSayNext: AnotherProgramChangedAPage?
+
+    /// The table of pages left part way has been shown
+    /// (`ChangeLeftPartWayStep`).
     var hasShownPagesLeftPartWay: Bool = false
+
+    /// The three buttons of a change left part way, the table's or the
+    /// alert's, wait for an answer.
     var waitsForAnAnswer: Bool = false
 
     /// The sheet is no longer on its window.
@@ -265,6 +284,31 @@ final class SectionVerbSheetModel: Identifiable {
     /// and where it was asked from, for the trail.
     var answerAtDeploy: ((LaterClassesAnswer) -> Void)?
     var route: String = ""
+
+    /// The hide of the classes unticked at Deploy, once made, by Finish too:
+    /// what a Cancel then takes back (`LaterClassesAtDeployAnswer.swift`).
+    var hideAtDeploy: AssistToolOutcome.HideMade?
+
+    /// The section's front page as it was before that hide.
+    var frontPageBeforeTheHide: SectionIndexPointer.AsRead = .couldNotBeRead
+
+    /// How a Cancel publishes those classes again, while the deploy waits
+    /// with them hidden; and whether it is doing so.
+    var takesBackTheHide: (() async -> Void)?
+    var isTakingBackTheHide: Bool = false
+
+    /// The hide, or the look at the front page after it, is at work; and the
+    /// deploy was cancelled meanwhile, which is answered at its end.
+    var isAtWorkOnTheHide: Bool = false
+    var isCancelledWhileAtWork: Bool = false
+
+    /// Finish has worked at Deploy, so closing what it said goes on with the
+    /// deploy.
+    var finishHasWorkedAtDeploy: Bool = false
+
+    /// The page another program saved during that hide, said once the sheet
+    /// has gone, whether the deploy goes on or not.
+    var anotherProgramAtDeploy: AnotherProgramChangedAPage?
 
     // MARK: - Computed properties
 
@@ -452,7 +496,7 @@ final class SectionVerbSheetModel: Identifiable {
             default:
                 return AssistWording.menuPublishButton
             }
-        case .working, .finished, .leftPartWay:
+        case .working, .finished, .leftPartWay, .versionsKept:
             return AssistWording.menuDoneButton
         }
     }
@@ -900,6 +944,10 @@ struct SectionVerbSheet: View {
     var tryAgain: () -> Void = {
     }
 
+    /// Finish has worked at Deploy: the deploy goes on.
+    var goOnWithTheDeploy: () -> Void = {
+    }
+
     /// The window's runner, read for the copy being saved before a change
     /// while the sheet waits (#351) — read here, in the sheet's own body, so
     /// the line follows it.
@@ -1124,29 +1172,34 @@ struct SectionVerbSheet: View {
             .presentationSizing(.fitted)
             .stoppedChangeAlert(
                 model.stoppedChange,
-                leave: {
-                    if model.stoppedChange?.closesItsSheet == false {
-                        model.letGoOfTheStop()
-                    } else {
-                        cancel()
-                    }
-                },
+                leave: leaveTheStop,
                 tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
                     settle(left, wish)
                 }
             )
-            // The table of pages left part way, gone without an answer, is
-            // Not Now.
-            .modifier(ToldWhenItsSheetGoes(model: model))
-            // #475's question at Deploy, gone without an answer — the window
-            // closed under it, say — is a Cancel: nothing deploys.
-            .onDisappear {
-                if model.kind == .laterClassesAtDeploy {
-                    model.answerAtDeploy?(.cancelled)
-                }
-            }
+            // A change left part way, its sheet gone without an answer, is
+            // Not Now. #475's question at Deploy, gone without one — the
+            // window closed under it, say — is a Cancel: nothing deploys.
+            .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: {
+                model.theSheetWentAway(verbs)
+            }))
         }
+    }
+
+    // MARK: - Functions
+
+    /// The alert's Cancel, Done or Not Now closes the sheet with it, except
+    /// where the change was made and its answer is there to be read: Done on
+    /// a front page left behind, or one page another program saved as well.
+    private func leaveTheStop() {
+        if model.stoppedChange?.closesItsSheet == false {
+            model.leaveTheStop(verbs)
+            return
+        }
+        // Not Now is done by the alert itself: the sheet going is not another.
+        model.waitsForAnAnswer = false
+        closeOrGoOn()
     }
 
     // MARK: - Parts
@@ -1160,6 +1213,8 @@ struct SectionVerbSheet: View {
             laterClasses
         case .leftPartWay(let left):
             ChangeLeftPartWayStep(change: left)
+        case .versionsKept(let kept):
+            VersionsKeptStep(kept: kept)
         case .planned where model.planTable != nil:
             planTable
         case .planned where model.showsItsChangesAsRows:
@@ -1543,6 +1598,9 @@ struct SectionVerbSheet: View {
         if let left = model.leftPartWay {
             return left.title
         }
+        if let kept = model.versionsKept {
+            return kept.title
+        }
         if model.stage == .choosing, let domain = rollOverDomainShowing {
             return AssistWording.rollOverDomainTitle(domain: domain.domain)
         }
@@ -1567,6 +1625,8 @@ struct SectionVerbSheet: View {
                     settle(left, .everythingMade)
                 }
             )
+        } else if let kept = model.versionsKept {
+            VersionsKeptButtons(kept: kept, close: closeOrGoOn)
         } else {
             stepButtons
         }
@@ -1618,8 +1678,18 @@ struct SectionVerbSheet: View {
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) {
         Task { @MainActor in
             if await model.settle(left, wish) {
-                cancel()
+                closeOrGoOn()
             }
+        }
+    }
+
+    /// Nothing is left to read: the sheet closes, and after a Finish at Deploy
+    /// the deploy goes on.
+    func closeOrGoOn() {
+        if model.finishHasWorkedAtDeploy {
+            goOnWithTheDeploy()
+        } else {
+            cancel()
         }
     }
 

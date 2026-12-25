@@ -4720,7 +4720,8 @@ Two more things happen here, fresh on every build:
   (the app warns instead, and the teacher decides).
 - **The social sharing card is drawn.** `social_card.py` (Pillow) renders
   a 1200×630 card — the section's colour-scheme light background, the
-  course name large in the header font (scheme `secondary` colour,
+  course name large in the header font (the site's link colour: scheme
+  `secondary`, made readable where it is too faint, #1195;
   auto-sized, at most two lines; it is the landing page's
   title, grade included, without its `", Section N"`, from the same
   `computed_landing_title`, Russell 2026-12-23), and the course emoji beside the course

@@ -96,8 +96,13 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     /// <summary>Waits for something another thread does, and fails when it never does.</summary>
     private static async Task Until(Func<bool> isSo, string otherwise)
     {
-        for (int look = 0; look < 500 && !isSo(); look++) await Task.Delay(20);
-        Assert.True(isSo(), otherwise);
+        // The look that finds it so is the answer: looked at again, a try may have begun.
+        for (int look = 0; look < 500; look++)
+        {
+            if (isSo()) return;
+            await Task.Delay(20);
+        }
+        Assert.Fail(otherwise);
     }
 
     private static EverythingStaysInUse TheDoor() => new(fileInUseAtSwap: 1, putBackFailsAt: 0);
@@ -106,9 +111,10 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static SaveThatStopped.Change ChangeOf(JsonNode testCase)
     {
         bool isAWholeUnit = testCase["isAWholeUnit"]?.GetValue<bool>() ?? false;
-        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit && testCase["what"]?.ToString() is SaveThatStopped.PagesYouTicked or SaveThatStopped.PagesYouNamed)
+        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit && IsSeveral(testCase))
         {
             IsAWholeUnit = isAWholeUnit, IsFromASheet = testCase["fromASheet"]?.GetValue<bool>() ?? false,
+            IsUntickedAtDeploy = testCase["untickedAtDeploy"]?.GetValue<bool>() ?? false,
         };
         return testCase["change"]!.ToString() switch
         {
@@ -116,8 +122,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             "hidden" => new SaveThatStopped.Change.Hidden(asked),
             "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
             "duplicated" => new SaveThatStopped.Change.Duplicated(),
-            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
-            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom(1),
+            "reDated" => new SaveThatStopped.Change.ReDated(1),
             "added" => new SaveThatStopped.Change.Added(testCase["count"]?.GetValue<int>() ?? 1),
             string other => throw new Xunit.Sdk.XunitException($"no change called {other}"),
         };
@@ -133,7 +139,12 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     /// <summary>The case of one page asked for by its name, with nothing known of the step.</summary>
     private static bool IsOnePageByName(JsonNode testCase) =>
         testCase["pagesChanged"] is null && testCase["isAWholeUnit"] is null
-        && testCase["what"]?.ToString() is { } what && what != SaveThatStopped.PagesYouTicked && what != SaveThatStopped.PagesYouNamed;
+        && testCase["what"] is not null && !IsSeveral(testCase);
+
+    /// <summary>Whether the case names several pages together, not a unit or a page.</summary>
+    private static bool IsSeveral(JsonNode testCase) =>
+        testCase["what"]?.ToString() is SaveThatStopped.PagesYouTicked or SaveThatStopped.PagesYouNamed
+            or "The classes you unticked" or "The meetings you unticked";
 
     /// <summary>The contract's title for a change, in the course's own word.</summary>
     private static string TheTitle(string key, string noun = "class", string nouns = "classes") =>
@@ -175,13 +186,13 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static List<Asked> EveryOtherChange() =>
     [
         new(TheTitle("onlySomeTickedPublished"), AssistSurface.Menu, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeTickedHidden"), AssistSurface.Menu, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlySomeNamedPublished"), AssistSurface.LocalWindow, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeNamedHidden"), AssistSurface.LocalWindow, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlyPartlyDuplicated"), AssistSurface.LocalWindow, false, Duplicate, OneOfThree),
         new(TheTitle("roomOnlyPartlyMade"), AssistSurface.Menu, false, MakeRoom, OneOfThree),
         new(TheTitle("onlySomeReDated"), AssistSurface.Menu, false, ReDate, OneOfThree),
@@ -231,18 +242,13 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     }
 
     [Fact]
-    public void TheRowsAndTheirPagesAreTheContracts()
+    public void TheRowsAreTheContracts()
     {
-        JsonArray cases = Rule["pageListCases"]!.AsArray();
-        Assert.True(cases.Count >= 4, $"only {cases.Count} pageListCases");
-        foreach (JsonNode? each in cases)
-            Assert.Equal(each!["expect"]!.ToString(), ChangeLeftPartWay.ListOf([.. each["pages"]!.AsArray().Select(page => page!.ToString())]));
-
         var changes = new Dictionary<string, SaveThatStopped.Change>
         {
             ["published"] = new SaveThatStopped.Change.Published(TheUnit), ["hidden"] = new SaveThatStopped.Change.Hidden(TheUnit),
             ["madeReady"] = new SaveThatStopped.Change.MadeReady(Code, 1), ["duplicated"] = new SaveThatStopped.Change.Duplicated(),
-            ["madeRoom"] = new SaveThatStopped.Change.MadeRoom(), ["reDated"] = new SaveThatStopped.Change.ReDated(),
+            ["madeRoom"] = new SaveThatStopped.Change.MadeRoom(1), ["reDated"] = new SaveThatStopped.Change.ReDated(1),
             ["added"] = new SaveThatStopped.Change.Added(3),
         };
         Assert.Equal(changes.Keys.Order(), Rule["saidFor"]!.AsObject().Select(pair => pair.Key).Order());
@@ -261,7 +267,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void EveryChangeHasItsOwnTitle()
     {
         JsonArray cases = Rule["titleCases"]!.AsArray();
-        Assert.True(cases.Count >= 25, $"only {cases.Count} titleCases");
+        Assert.True(cases.Count >= 30, $"only {cases.Count} titleCases");
         foreach (JsonNode? each in cases)
         {
             ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
@@ -387,19 +393,18 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Matches(@"if \(_windowHasGone\)\s*\{\s*_left = null;\s*ChangesLeftPartWay\.Current\.NotNow\(left\);\s*return;", dialog);
     }
 
-    /// <summary>At Deploy, the hide of the classes unticked there is the table, before its sentences could be said, and nothing is deployed. Read from source.</summary>
+    /// <summary>At Deploy, the hide of the classes unticked there is the table, before its sentences could be said, and the deploy waits for it. Read from source.</summary>
     [Fact]
-    public void TheHideAtDeployIsTheTableAndNothingIsDeployed()
+    public void TheHideAtDeployIsTheTableAndTheDeployWaits()
     {
         string view = AppSource("Views/SectionDetailView.xaml.cs");
-        int asked = view.IndexOf("if (hid?.LeftPartWay is { } left)", StringComparison.Ordinal);
-        int said = view.IndexOf("Text = hid?.Summary ?? SectionVerbs.CouldNotBeDone", StringComparison.Ordinal);
+        int asked = view.IndexOf("left => _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left));", StringComparison.Ordinal);
+        int said = view.IndexOf("Text = hid.Said,", StringComparison.Ordinal);
         Assert.True(asked >= 0 && said > asked, "the joined names are said at Deploy");
-        Assert.Matches(@"^[^}]*\}[^}]*ClassesDatedLater\.CancelledLine\([^}]*await _window\.ShowTheHideLeftPartWay\(_course, _sectionNumber, title, places, left\);\s*return LaterClassesAnswer\.Cancelled;",
-                       view[asked..said]);
+        Assert.Contains("if (hid.Cancelled) return LaterClassesAnswer.Cancelled;", view[asked..said]);
         string dialog = AppSource("Views/SectionVerbDialog.cs");
-        Assert.Contains("DialogGate.ShowInTurnAsync(() => view._dialog,", dialog);
-        Assert.Contains("window.Content?.XamlRoot, () => !window.IsClosed);\n        view.LeaveItForNow();", dialog);
+        Assert.Contains("DialogGate.ShowInTurnAsync(AtItsTurn,", dialog);
+        Assert.Contains("if (view._stage != Stage.Working) view.LeaveItForNow();", dialog);
     }
 
     /// <summary>
@@ -449,13 +454,27 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void AsSentencesIsTheContracts()
     {
         JsonArray cases = Rule["asSentences"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 3);
+        Assert.True(cases.Count >= 7, $"only {cases.Count} asSentences.cases");
         foreach (JsonNode? each in cases)
         {
             IReadOnlyList<string> Pages(string key) => [.. Enumerable.Range(1, each![key]!.GetValue<int>()).Select(number => $"courses/ICS3U/{key} {number}.md")];
             var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { IsOnAListOfItsOwn = each!["outside"]!.GetValue<bool>() };
             Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.Of(ChangeOf(each), ClassNoun.Class, left,
                                                                           new UndoStanding(Pages("done"), Pages("toDo")))!.AsSentences);
+        }
+    }
+
+    /// <summary>Rulings 225.8 and 227.8: an assistant hears how many pages, never one of their names, and nothing of the front page.</summary>
+    [Fact]
+    public void AnAssistantIsToldHowManyPagesAndNeverTheirNames()
+    {
+        var standing = new UndoStanding(["courses/ICS3U/section1/All Classes/Unit 3, Day 1.md"], ["courses/ICS3U/Concepts/Worksheet.md"]);
+        foreach (SaveThatStopped.Change change in new SaveThatStopped.Change[] { new SaveThatStopped.Change.Published(TheUnit), new SaveThatStopped.Change.Hidden(TheUnit) })
+        {
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(change, ClassNoun.Class, new UndoLeftPartWay(1, 1, _folder, Code, 1) { StandingAtTheStop = standing }, standing);
+            foreach (string name in new[] { "Day 1", "Worksheet", "ront page" }) Assert.DoesNotContain(name, said.AsSentences);
+            Assert.Contains(": 1 page. ", said.AsSentences);
+            Assert.Contains("Worksheet", said.PageRows.Select(row => row.Page));
         }
     }
 
@@ -533,6 +552,12 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
             Assert.Equal(asked.Title, left.Title);
             Assert.True(asked.Rows.SequenceEqual(RowsSaid(left)), $"{asked.Title} {string.Join(" ", RowsSaid(left))}");
+            // Which page is which is the table's, for a publish or a hide.
+            if (left.IsSaidInATable)
+            {
+                (string done, string stillToDo) = asked.StartsPublished ? ("Hidden", "Published") : ("Published", "Hidden");
+                Assert.Equal(new[] { ("Unit 1, Day 1", done), ("Unit 1, Day 2", stillToDo) }, left.PageRows.Select(row => (row.Page, row.Now)));
+            }
             Assert.NotEqual(before, EveryPage());
 
             door.LetGo();
@@ -611,7 +636,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     {
         var error = new UndoStepLeftPartWayException(new UndoRefusal(UndoRefusalKind.FileIsInUse), [], "a page is in use");
         AssistRefusal refusal = Assert.IsType<AssistRefusal>(
-            TheWorkspace().RefusalForAChangeLeftPartWay(error, new SaveThatStopped.Change.MadeRoom(), ClassNoun.Meeting));
+            TheWorkspace().RefusalForAChangeLeftPartWay(error, new SaveThatStopped.Change.MadeRoom(1), ClassNoun.Meeting));
         Assert.Equal(TheTitle("roomOnlyPartlyMade", "meeting", "meetings"), refusal.ForTheTeacher);
         Assert.Equal(TheTitle("roomOnlyPartlyMade"), refusal.Message);
         Assert.Null(refusal.LeftPartWay);

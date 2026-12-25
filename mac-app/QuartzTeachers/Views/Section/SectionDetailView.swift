@@ -263,6 +263,9 @@ struct SectionDetailView: View {
     /// Deploy.
     @State var anotherProgramsChange: StoppedChange?
 
+    /// Its versions of several pages, after a button of the banner: a sheet.
+    @State var versionsKept: AnotherProgramChangedAPage?
+
     /// The same, waiting for the sheet at Deploy to go.
     @State var anotherProgramsChangeAtDeploy: AnotherProgramChangedAPage?
 
@@ -283,6 +286,11 @@ struct SectionDetailView: View {
     /// something else was on the window — shown when that has gone, never
     /// dropped (#457 batch B's review, note 4).
     @State var pendingVerbResult: SectionVerbSheetModel?
+
+    /// Says that the working folder is away, for a function with no sheet of
+    /// its own (#1068): waits, as `pendingVerbResult` does, until nothing is
+    /// on the window (`showAVerbResultIfWaiting`).
+    @State var folderAwayToSay: (@MainActor () -> Void)?
 
     @Environment(WorkspaceModel.self) var workspace
 
@@ -395,7 +403,7 @@ struct SectionDetailView: View {
         }
         return !(isBusy || sectionIsBeingDeployedElsewhere || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
             || workspace.isBeingUndone(course.code, section: sectionNumber)
-            || workspace.folderIsGettingReady)
+            || workspace.folderIsGettingReady || workspace.folderIsAway)
     }
 
     /// The Deploy button's enablement — read by the button and by Section ▸
@@ -412,7 +420,9 @@ struct SectionDetailView: View {
             // An Undo or Redo moving this section (#899 u7-12b) greys it too,
             // for the moment it lasts, with no line of its own.
             isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
-                || workspace.isBeingUndone(course.code, section: sectionNumber),
+                || workspace.isBeingUndone(course.code, section: sectionNumber)
+                // Nor while the folder's drive is not connected (#1068).
+                || workspace.folderIsAway,
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere,
             deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
@@ -606,7 +616,8 @@ struct SectionDetailView: View {
     /// program holds the course in a way that would refuse the press
     /// (`heldElsewhere`, #729: `LeaseWatcher`): on the sections its lease
     /// names, or on every section of the course when it names none (#835).
-    /// Not while a folder the course deploys to cannot be used (#986).
+    /// Not while a folder the course deploys to cannot be used (#986), nor
+    /// while Deploy's own question is up in any window (#1068).
     static func deployIsAvailable(
         run: SectionDeployRun,
         folderPath: String?,
@@ -619,6 +630,10 @@ struct SectionDetailView: View {
         accountNeed: DeployAccountNeed? = nil
     ) -> Bool {
         if deployIsUnderWay(run: run, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
+            return false
+        }
+        // A window of this section is asking what goes out (#1068).
+        if run.waitsForAnAnswer {
             return false
         }
         if heldElsewhere || !deployFoldersAreUsable || accountNeed != nil {
@@ -807,7 +822,7 @@ struct SectionDetailView: View {
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
                 leaseWatcher?.reread()
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
                 refreshEditedMarker()
                 leaseWatcher?.reread()
                 // A build this window did not watch — a scheduled deploy, the
@@ -873,9 +888,11 @@ struct SectionDetailView: View {
                         // for reference it re-locks the pages and shows the note
                         // the first time, as the row and the menu bar do.
                         // #518: the page the preview shows, while it shows one.
-                        workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        workspace.whenTheFolderIsThere {
+                            workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        }
                     }
-                    .disabled(!FolderActions.obsidianIsInstalled)
+                    .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
 
@@ -1076,7 +1093,9 @@ struct SectionDetailView: View {
                             await workspace.openInObsidianAndWait(course: course, sectionNumber: sectionNumber)
                         },
                         // #793: the Coverage tab's own button.
-                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() }
+                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() },
+                        // #1175: Preview Again in Course Settings.
+                        putTheFrontPageRight: { putTheFrontPageRightBeforeAPreview() }
                     )
                 )
                 // A command asked for from a menu before this window was
@@ -1247,6 +1266,7 @@ struct SectionDetailView: View {
                     pressDefault: { pressDefault(in: model) },
                     cancel: { cancelVerbSheet(model) },
                     tryAgain: { tryAgain(model) },
+                    goOnWithTheDeploy: { goOnWithTheDeploy(model) },
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
@@ -1329,7 +1349,7 @@ struct SectionDetailView: View {
     /// Reads this course's records again — every section's, because one
     /// section's build decides what another's rows say (`rowState`).
     func reloadTheProblems() {
-        guard let folder = workspace.workspaceURL else {
+        guard let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         SectionProblems.shared.reload(folder: folder, course: course)
@@ -1354,7 +1374,7 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil || anotherProgramsChange != nil {
+            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
@@ -1482,6 +1502,7 @@ struct SectionDetailView: View {
                     await stopPreviewAndWait()
                 },
                 start: {
+                    putTheFrontPageRightBeforeAPreview()
                     startPreview()
                 }
             )
@@ -1737,12 +1758,27 @@ struct SectionDetailView: View {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
         pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
+        // First, so the question reads the page as it then is (#1175).
+        putTheFrontPageRightBeforeAPreview()
         if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
             previewAlert = .todaysClass(offer)
             previewAlertIsUp = true
             return
         }
         startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
+    }
+
+    /// A front page an earlier change left behind (#1175), before a preview
+    /// the teacher pressed for: the Preview button, and Preview Again after a
+    /// repair or in Course Settings. Not while the preview would be refused or
+    /// a build writes the same file.
+    func putTheFrontPageRightBeforeAPreview() {
+        guard frontPageQuestionMayBeAsked() else {
+            return
+        }
+        if FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course) {
+            refreshEditedMarker()
+        }
     }
 
     /// The question for this section today, or nil.
@@ -2585,6 +2621,9 @@ struct SectionDetailView: View {
     /// The Deploy button. The work itself is `deployAndWait()`, so the
     /// assistant can press the same button and be told how it went.
     func startDeploy() {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { startDeploy() }) {
+            return
+        }
         Task {
             // Classes dated after the next class (#475): asked AFTER the
             // deploy's own refusals — a refusal never follows a change — and
@@ -2816,6 +2855,10 @@ struct SectionDetailView: View {
                 )
             )
         }
+
+        // A front page an earlier change left behind (#1175): once nothing can
+        // refuse this deploy, and before what to build is decided.
+        FrontPageLeftBehind.putRight(forSection: sectionNumber, in: saved)
 
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: saved, sectionNumber: sectionNumber)
 

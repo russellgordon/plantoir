@@ -3297,16 +3297,19 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # ---------- NEW: Optional custom short label for clubs (no grade) -------
     # If the 4th character of the course code is not a digit, treat as no grade
     # The short label is cleaned by the course name's rule wherever it is
-    # read (#822): the saved one, the suggestion, and the answer.
+    # read (#822): the saved one and the answer. One left empty stays empty
+    # (ruling 237.5): the prompt offers the code, which is what is shown
+    # without a label, and taking it saves none.
     custom_short_name = course_names.cleaned(str(saved_config.get("custom_short_name", "")))
     grade_char_for_prompt = course_code[3] if len(course_code) >= 4 else ""
     if not grade_char_for_prompt.isdigit():
         print("\n🔤 Optional: Set a short label (≤12 chars) to appear beside the emoji (replaces course code).")
-        suggested_short = (custom_short_name
-                           or (course_name.split()[0][:12] if course_name else "") 
-                           or course_code[:12])
-        # Use existing helper to allow default suggestion
-        user_input = prompt_with_default("Short label (≤12 chars, or leave blank to keep course code)", suggested_short)
+        shown_without_a_label = course_code[:12]
+        user_input = prompt_with_default(
+            "Short label (≤12 chars, or leave blank to keep course code)", custom_short_name or shown_without_a_label
+        )
+        if not custom_short_name and user_input == shown_without_a_label:
+            user_input = ""
         user_input = course_names.cleaned(str(user_input or "")).strip()
         # Enforce 12 characters max
         while len(user_input) > 12:
@@ -3753,6 +3756,17 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # publishingDestinations (newCourseDefault, whyTheyDiffer).
     if not saved_config:
         config["deploy_target"] = NEW_COURSE_DEPLOY_TARGET
+        # A new club's title starts with no grade, which would be guessed from
+        # its code (ruling 238.6; contracts/shared-rules.json ->
+        # wizard.clubToggle.gradeInTitle). One already made is as it was.
+        if course_names.is_a_club(config, course_code):
+            config["show_grade_in_title"] = {"sections": {f"section{sec}": False for sec in section_numbers}}
+    else:
+        # A section added to it starts as its others are (.addingASection).
+        for sec in section_numbers:
+            grade_switch = course_names.grade_switch_for_an_added_section(saved_config, sec)
+            if grade_switch is not None:
+                config["show_grade_in_title"]["sections"][f"section{sec}"] = grade_switch
 
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
@@ -3951,7 +3965,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 # The built site recomputes this title from the settings on
                 # every build; this is only a starting value, and it follows
                 # the same literal rule: the switch alone decides.
-                raw_show_grade = saved_config.get("show_grade_in_title", True)
+                raw_show_grade = config.get("show_grade_in_title", True)
                 if isinstance(raw_show_grade, dict):
                     show_grade = bool((raw_show_grade.get("sections") or {}).get(f"section{sec}", True))
                 else:

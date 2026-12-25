@@ -68,7 +68,7 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return firstParagraph + "\n\n" + waitAMoment
     }
 
-    /// How every first paragraph but New Course's ends: naming the course
+    /// How every first paragraph but New Course's and Rename Course's ends: naming the course
     /// when the other change is to it, naming none when the list was busy
     /// (`endingForTheCourse`, `endingWhenTheListIsBusy`).
     static func ending(course: String, listIsBusy: Bool) -> String {
@@ -84,9 +84,11 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
 
     /// Add Class…, in a new unit or as a copy, while the course's unit word
     /// is being renamed (#899 u7-19b; Round 15's pattern for an action not
-    /// named in the ruling).
-    static func addClass(noun: ClassNoun, course: String, listIsBusy: Bool) -> String {
-        return "The \(noun.singular) could not be added " + ending(course: course, listIsBusy: listIsBusy)
+    /// named in the ruling). `count` is how many classes were asked for
+    /// (ruling 220.3).
+    static func addClass(noun: ClassNoun, count: Int, course: String, listIsBusy: Bool) -> String {
+        let word: String = count == 1 ? noun.singular : noun.plural
+        return "The \(word) could not be added " + ending(course: course, listIsBusy: listIsBusy)
     }
 
     static func unitWord(course: String, listIsBusy: Bool) -> String {
@@ -101,8 +103,13 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return "\(course) could not be restored " + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    /// Only the reason, since the title above it has said what could not be
+    /// done (ruling 227.6; `renameCourse`, `renameCourseWhenTheListIsBusy`).
     static func renameCourse(course: String, listIsBusy: Bool) -> String {
-        return "\(course) could not be renamed " + ending(course: course, listIsBusy: listIsBusy)
+        if listIsBusy {
+            return "Another change is still being made."
+        }
+        return "Another change to \(course) is still being made."
     }
 
     static func removeCourse(course: String, listIsBusy: Bool) -> String {

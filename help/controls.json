@@ -4545,6 +4545,42 @@
     "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
+  "myProgressAllDates": {
+   "label": "All Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.allDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.allDates"
+   }
+  },
+  "myProgressLast7Days": {
+   "label": "Last 7 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   }
+  },
+  "myProgressLast30Days": {
+   "label": "Last 30 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   }
+  },
+  "myProgressCustomDates": {
+   "label": "Custom Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.customDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.customDates"
+   }
+  },
   "myProgressInclude": {
    "label": "Include the My progress page",
    "mac": {
@@ -4834,6 +4870,17 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
+  "hideStoppedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/SaveThatStopped.cs"
+   }
+  },
   "rollOverTryAgain": {
    "label": "Try Again",
    "mac": {
@@ -4854,6 +4901,61 @@
     "label": "Done",
     "say": "assist-wording#wording.rollOverDoneButton",
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
+  },
+  "anotherProgramChangedShow": {
+   "label": "Show in Finder",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.showButton"
+   },
+   "windows": {
+    "label": "Show in File Explorer",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.onWindows.showButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "anotherProgramChangedOk": {
+   "label": "OK",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton"
+   },
+   "windows": {
+    "label": "OK",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "frontPageStillShowsTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "frontPageStillShowsDone": {
+   "label": "Done",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "renameTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/CourseRenameStopped.cs"
    }
   },
   "undoRollOverKeepWebsite": {

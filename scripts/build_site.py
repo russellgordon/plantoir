@@ -48,6 +48,7 @@ import print_settings
 import quizzes
 import my_progress
 import reference_course
+import scheme_colours
 import stop_preview
 import toolchain_paths
 from datetime import date, datetime, timezone
@@ -976,10 +977,14 @@ def resolve_header_label(config: dict, course_code: str) -> str:
     "Ap Calc". A teacher who wants prose in that spot has "custom_short_name",
     which is their own text and is used as typed.
     """
-    grade_label = get_grade_label(course_code)
-    if grade_label:
+    # A code with a grade in it is always shown, unless the course is recorded
+    # as a club: a club shows its label whatever its code (ruling 237.4,
+    # contracts/shared-rules.json -> clubShortLabel.onTheWebsite). The record
+    # alone is asked, since MFR--10, in no list here, is shaped as ROBOT12 is.
+    recorded_as_a_club = class_pages.scheme_from_config(config) == class_pages.NUMBERED_SCHEME
+    if get_grade_label(course_code) and not recorded_as_a_club:
         return course_code.upper()
-    # Club or otherwise non-standard code: the teacher's own short name if
+    # The teacher's own short name if
     # they set one, and otherwise the code itself — in capitals. Cleaned by
     # the course name's rule first (#822): it is written into the pageTitle
     # line of quartz.config.ts, where a line feed breaks the line.
@@ -1506,14 +1511,17 @@ COLOUR_JSON_CANDIDATES = [
 ]
 
 def load_colour_schemes():
+    """The schemes as a site wears them: a colour too faint for links and
+    folder names is made readable here (#1195, scheme_colours.py), so every
+    reader in the build gets the same one."""
     for p in COLOUR_JSON_CANDIDATES:
         if p.exists():
             try:
                 with open(p, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, dict) and "schemes" in data:
-                    return data["schemes"]
-                return data
+                    data = data["schemes"]
+                return scheme_colours.readable_schemes(data)
             except Exception as e:
                 print(f"⚠️ Failed to load colour_schemes.json from {p}: {e}")
     print("⚠️ colour_schemes.json not found — using existing Quartz colors.")
@@ -2399,7 +2407,7 @@ def _prepare_my_progress(content_root: Path, output_dir: Path, config: dict, sec
         slug = _quartz_segment_slug(title) if reason == my_progress.BUILT else ""
         my_progress.write_plan(output_dir, my_progress.plan(
             reason == my_progress.BUILT, reason, _quartz_segment_slug(title), headings,
-            classes, first_class_of, gate))
+            classes, first_class_of, gate, my_progress.words_for(_unit_word, numbered)))
         if reason == my_progress.BUILT:
             (content_root / my_progress.PAGE_FILE).write_text(my_progress.page_text(created), encoding="utf-8")
             my_progress.link_from_key_links(content_root)

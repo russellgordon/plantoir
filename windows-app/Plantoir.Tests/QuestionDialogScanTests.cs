@@ -305,10 +305,10 @@ public class QuestionDialogScanTests
         ["codexDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["copilotDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["reviseWithCannotStart"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),   // with Try Again it is drawn by AskToTryAgain, as earlierRestoreNotTidied is (#1031, rulings 227.6 and 227.7)
         ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
-        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
+        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
         ["folderCouldNotBeOpened"] = ("MainWindow.Menus.cs", "private async Task OpenRecentChosen("),   // Open Recent; a folder outside the home folder is the mac's alone
         ["coursePagesAreLocked"] = ("Views/SidebarPane.Reference.cs", "private async Task OpenReferenceInObsidian("),
         ["obsidianAddOnsOffer"] = ("Views/ObsidianWorld.cs", "AskOfferAsync(ObsidianAddOnsRequest request)"),
@@ -335,6 +335,8 @@ public class QuestionDialogScanTests
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
+        ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // at Deploy, which waits; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
+        ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)
         ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
 
@@ -449,7 +451,7 @@ public class QuestionDialogScanTests
         Assert.Contains("DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);", rename);
         Assert.Contains("await ShowInTurn(message);", rename);
         string settings = AppSource("Views/CourseSettingsView.xaml.cs");
-        Assert.Contains("_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;", settings);
+        Assert.Contains("_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;", settings);
         Assert.Single(Regex.Matches(settings, @"(?<!Task )OpenRenameUnitWordDialog\(\)"));
         Assert.Matches(@"if \(_renamingUnitWord\) return;\s*_renamingUnitWord = true;\s*RefreshUnitWordButton\(\);\s*try \{ await OpenRenameUnitWordDialog\(\); \}\s*finally\s*\{\s*_renamingUnitWord = false;\s*RefreshUnitWordButton\(\);",
                        Drawn("Views/CourseSettingsView.xaml.cs", "private async Task RenameTheUnitWord()"));
@@ -502,17 +504,27 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItStopped(", "_dialog.Title = AssistWording.RollOverStoppedTitle(")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFrontPageIsBehind(", "_dialog.Title = behind.Title;")]
+    [InlineData("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make(", "Title = behind.Title,")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheSaveStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheBackupStopped(", "dialog.Title = stopped.Title;")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFrontPageIsBehind(", "dialog.Title = behind.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, kept);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(dialog, away);")]
+    [InlineData("Views/FolderAwayDialog.cs", "internal static StackPanel Body(", "Text = away.Paragraphs[index]")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);")]
     [InlineData("Views/AnotherProgramChangedAPageDialog.cs", "internal static StackPanel Body(", "FactsQuestionDialog.Body(said.AsQuestion, identifier, reportsAProblem: true)")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "private static TextBlock ShowThatNothingWasRenamed(", "dialog.Title = stopped.Title;")]
+    [InlineData("Views/HideStoppedAtDeployDialog.cs", "internal static ContentDialog Make(", "Title = stopped.Title,")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {
@@ -535,7 +547,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(9, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(13, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

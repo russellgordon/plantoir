@@ -793,6 +793,13 @@ else
   cat /tmp/verify_colour_scheme_names_test.log
 fi
 
+if (cd scripts && python3 "$(ran_by_name test_scheme_colours.py)") >/tmp/verify_scheme_colours_test.log 2>&1; then
+  pass "links, folder names, buttons and plots: at least 4.5:1 on the page in every colour scheme, light and dark, and a look that already was is unchanged (scripts/test_scheme_colours.py, #1195)"
+else
+  fail "links, folder names, buttons and plots: a colour too faint in a colour scheme, or a look changed that did not need it (scripts/test_scheme_colours.py, #1195)"
+  cat /tmp/verify_scheme_colours_test.log
+fi
+
 if (cd scripts && replay_or_run python3 "$(ran_by_name test_sidebar_page_marker.py)") >/tmp/verify_sidebar_page_marker_test.log 2>&1; then
   pass "the sidebar's page dot: at least 3:1 on the sidebar in every colour scheme, light and dark, and no rule on a link, its hover or the current page (scripts/test_sidebar_page_marker.py, #515)"
 else
@@ -2623,6 +2630,7 @@ check_baked support/favicon/icon.png      /opt/support/favicon/icon.png
 # the guidance the app writes into each working folder.
 check_baked scripts/page_features.py      /opt/scripts/page_features.py
 check_baked scripts/print_settings.py     /opt/scripts/print_settings.py
+check_baked scripts/scheme_colours.py     /opt/scripts/scheme_colours.py
 # Diagrams and graphs (#485 E1): the build's pass, and (in the loop) the
 # helper, its lockfile and the site's transformer, script and styles.
 check_baked scripts/figures.py            /opt/scripts/figures.py
@@ -7175,9 +7183,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   fi
   # #545: My Progress in a browser - Progress Fixture's own row, by name.
   if run_check node browser-checks/my_progress.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_my_progress.log 2>&1; then
-    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, browser-checks/my_progress.mjs)"
+    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only, printed as it shows in the light and dark themes with its marks in ink, and the two menus leaving exactly the pages and counts they should - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, #595, browser-checks/my_progress.mjs)"
   else
-    fail "My Progress did not count a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545)"
+    fail "My Progress did not count, print or filter a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545, #595)"
     cat /tmp/verify_my_progress.log
   fi
 else

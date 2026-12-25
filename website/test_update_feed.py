@@ -189,6 +189,29 @@ def images_attached_under(folder: Path) -> list:
     return found
 
 
+def let_go_of(image: Path) -> None:
+    """Detach every attachment of this one image file, forced."""
+    for path, device in images_attached_under(image.parent):
+        if Path(path).name == image.name:
+            subprocess.run(["hdiutil", "detach", device, "-force"], capture_output=True)
+
+
+def leave_attached(image: Path, mount: Path) -> None:
+    """Attach an image and leave it, as a run that stopped half way does. On a
+    busy Mac hdiutil can fail and still leave the image attached (#1186), so
+    a failed try is let go of before the next, and hdiutil's own words are
+    said when none works."""
+    said: list = []
+    for _ in range(3):
+        result = subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount),
+                                 str(image)], capture_output=True, text=True)
+        if result.returncode == 0:
+            return
+        said.append(update_feed._said(result))
+        let_go_of(image)
+    raise AssertionError(f"the test could not attach {image.name}: {'; '.join(said)}")
+
+
 class UpdateFeedTests(unittest.TestCase):
 
     @classmethod
@@ -247,19 +270,89 @@ class UpdateFeedTests(unittest.TestCase):
             for handle in held:
                 handle.close()
         self.assertEqual((version, build_number), ("1.3.4", "3200"))
-        attached: list = []
-        for path, device in images_attached_under(self.folder):
-            attached.append(Path(path).name)
-        self.assertEqual(attached, [], "the image stayed attached")
+        self.assertNotIn(self.dmg_three.name, self.names_attached(), "the image stayed attached")
 
     def test_an_image_left_attached_is_let_go_of_before_attaching_it(self) -> None:
         # #872: a run that stopped half way can leave an image attached, and
         # hdiutil refuses a second attach of it ("Resource busy").
         mount = Path(tempfile.mkdtemp(prefix="left-", dir=self.folder))
-        subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount),
-                        str(self.dmg_four)], check=True, capture_output=True)
+        leave_attached(self.dmg_four, mount)
         self.assertEqual(update_feed.read_dmg_version(self.dmg_four), ("1.3.5", "3250"))
-        self.assertEqual(images_attached_under(self.folder), [])
+        self.assertNotIn(self.dmg_four.name, self.names_attached())
+
+    def names_attached(self) -> list:
+        """The names of this run's images that are attached now."""
+        names: list = []
+        for path, device in images_attached_under(self.folder):
+            names.append(Path(path).name)
+        return names
+
+    def with_hdiutil(self, stand_in) -> None:
+        """Every hdiutil call of the code under test goes through `stand_in`,
+        which is given the real one, until this test ends."""
+        real = update_feed._hdiutil
+        update_feed._hdiutil = lambda arguments: stand_in(real, arguments)
+        self.addCleanup(setattr, update_feed, "_hdiutil", real)
+
+    def test_a_detach_that_only_unmounted_the_volume_is_finished(self) -> None:
+        # #1186: on a busy Mac a failed detach can have unmounted the volume
+        # and left the disk attached. Its mount point is then gone, so every
+        # later try by mount point says "No such file or directory".
+        # `diskutil unmount` leaves exactly that state.
+        self.addCleanup(let_go_of, self.dmg_three)
+        failed: list = []
+
+        def half_a_detach(real, arguments):
+            if arguments[0] == "detach" and not failed:
+                failed.append(arguments[1])
+                subprocess.run(["diskutil", "unmount", arguments[1]], check=True, capture_output=True)
+                return subprocess.CompletedProcess(arguments, 1, "", "hdiutil: detach failed")
+            return real(arguments)
+
+        self.with_hdiutil(half_a_detach)
+        self.assertEqual(update_feed.read_dmg_version(self.dmg_three), ("1.3.4", "3200"))
+        self.assertEqual(len(failed), 1)
+        self.assertNotIn(self.dmg_three.name, self.names_attached(), "the disk stayed attached")
+
+    def test_a_detach_that_worked_and_said_it_failed_is_done(self) -> None:
+        # #1186: nothing is attached any more, so there is nothing to refuse.
+        self.addCleanup(let_go_of, self.dmg_three)
+
+        def detached_but_failed(real, arguments):
+            result = real(arguments)
+            if arguments[0] == "detach":
+                return subprocess.CompletedProcess(arguments, 1, "", "hdiutil: detach failed")
+            return result
+
+        self.with_hdiutil(detached_but_failed)
+        self.assertEqual(update_feed.read_dmg_version(self.dmg_three), ("1.3.4", "3200"))
+        self.assertNotIn(self.dmg_three.name, self.names_attached())
+
+    def test_a_disk_that_cannot_be_detached_is_still_refused(self) -> None:
+        # #872 stands: an image left attached is an error with hdiutil's own
+        # words, and so is one that cannot be looked up.
+        self.addCleanup(let_go_of, self.dmg_three)
+        self.with_hdiutil(lambda real, arguments: subprocess.CompletedProcess(arguments, 1, "", "hdiutil: busy")
+                          if arguments[0] == "detach" else real(arguments))
+        for cannot_be_read in (False, True):
+            with self.subTest(cannot_be_read=cannot_be_read):
+                let_go_of(self.dmg_three)
+                if cannot_be_read:
+                    real_look = update_feed.attached_devices
+                    looks: list = []
+
+                    def look(image):
+                        # The look before the attach is answered; the ones
+                        # after a failed detach are not.
+                        looks.append(image)
+                        return real_look(image) if len(looks) == 1 else None
+
+                    update_feed.attached_devices = look
+                    self.addCleanup(setattr, update_feed, "attached_devices", real_look)
+                with self.assertRaises(update_feed.Refusal) as caught:
+                    update_feed.read_dmg_version(self.dmg_three)
+                self.assertIn("hdiutil could not detach ", str(caught.exception))
+                self.assertIn("hdiutil: busy", str(caught.exception))
 
     def test_a_failed_attach_says_what_hdiutil_said(self) -> None:
         # #872: the reason used to be thrown away (capture_output, check=True).

@@ -22,6 +22,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         }
         var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
         situation.hasFolder = try XCTUnwrap(merged["hasFolder"] as? Bool)
+        situation.folderIsAway = try XCTUnwrap(merged["folderIsAway"] as? Bool)
         situation.folderGettingReady = try XCTUnwrap(merged["folderGettingReady"] as? Bool)
         situation.sheetIsUp = try XCTUnwrap(merged["sheetIsUp"] as? Bool)
         let rowName: String = try XCTUnwrap(merged["row"] as? String)
@@ -63,7 +64,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         let section: [String: Any] = try SubjectMenuRulesTests.section()
         let defaults: [String: Any] = try XCTUnwrap(section["situationDefaults"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 38)
+        XCTAssertGreaterThanOrEqual(cases.count, 43)
         for testCase in cases {
             let why: String = try XCTUnwrap(testCase["why"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["situation"] as? [String: Any])
@@ -98,6 +99,33 @@ final class SubjectMenuRulesTests: XCTestCase {
         let keys: [String: Any] = try XCTUnwrap(section["situationKeys"] as? [String: Any])
         let defaults: [String: Any] = try XCTUnwrap(section["situationDefaults"] as? [String: Any])
         XCTAssertEqual(Set(keys.keys), Set(defaults.keys), "every situation key is explained, and has a default")
+    }
+
+    /// Ruling 225.5 (#1068): what needs nothing from the folder is the
+    /// contract's list, and no other item is live in any of its situations
+    /// once the folder's drive is not connected.
+    func testOnlyTheContractsListStaysLiveWhileTheDriveIsAway() throws {
+        let section: [String: Any] = try SubjectMenuRulesTests.section()
+        let away: [String: Any] = try XCTUnwrap(section["whileTheFolderIsAway"] as? [String: Any])
+        var staysLive: Set<SubjectMenuRules.Item> = []
+        for name in try XCTUnwrap(away["staysLive"] as? [String]) {
+            staysLive.insert(try XCTUnwrap(SubjectMenuRules.Item(rawValue: name), "Unknown item \(name)"))
+        }
+        XCTAssertEqual(SubjectMenuRules.needNoFolder, staysLive)
+
+        let defaults: [String: Any] = try XCTUnwrap(section["situationDefaults"] as? [String: Any])
+        for testCase in try XCTUnwrap(section["cases"] as? [[String: Any]]) {
+            let values: [String: Any] = try XCTUnwrap(testCase["situation"] as? [String: Any])
+            var situation: SubjectMenuRules.Situation = try SubjectMenuRulesTests.situation(from: values, defaults: defaults)
+            situation.folderIsAway = false
+            let connected: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(situation)
+            situation.folderIsAway = true
+            var expected: Set<SubjectMenuRules.Item> = connected.intersection(staysLive)
+            if !situation.previewIsRunning {
+                expected.remove(.preview)
+            }
+            XCTAssertEqual(SubjectMenuRules.enabledItems(situation), expected, testCase["why"] as? String ?? "")
+        }
     }
 
     /// A sheet greys everything, whatever else is true — the guard behind

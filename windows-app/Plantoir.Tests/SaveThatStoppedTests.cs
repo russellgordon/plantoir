@@ -77,6 +77,7 @@ public sealed class SaveThatStoppedTests : IDisposable
             ["onePublished"] = SaveThatStopped.OnePublished, ["severalPublished"] = SaveThatStopped.SeveralPublished,
             ["oneHidden"] = SaveThatStopped.OneHidden, ["severalHidden"] = SaveThatStopped.SeveralHidden,
             ["pagesYouTicked"] = SaveThatStopped.PagesYouTicked, ["pagesYouNamed"] = SaveThatStopped.PagesYouNamed,
+            ["classesYouUnticked"] = SaveThatStopped.ClassesYouUnticked,
             ["duplicated"] = SaveThatStopped.NotDuplicated, ["madeRoom"] = SaveThatStopped.RoomNotMade,
             ["reDated"] = SaveThatStopped.NotReDated, ["added"] = SaveThatStopped.NotAdded,
             ["severalAdded"] = SaveThatStopped.SeveralNotAdded,
@@ -108,7 +109,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         }
         Assert.Equal(3, SaveThatStopped.UnitOf(new ClassPageNaming("Unit", ClassPageScheme.UnitDay), "Unit 3, Day 2"));
         JsonArray cases = Rule["whatCases"]!.AsArray();
-        Assert.True(cases.Count >= 8, "the contract's cases are missing");
+        Assert.True(cases.Count >= 13, "the contract's cases are missing");
         int numberedCases = 0;
         foreach (JsonNode? each in cases)
         {
@@ -116,8 +117,10 @@ public sealed class SaveThatStoppedTests : IDisposable
             if (isNumbered) numberedCases++;
             var pages = new List<string>();
             foreach (JsonNode? title in each!["pages"]!.AsArray()) pages.Add(Class(title!.ToString()));
+            string from = each["from"]!.ToString();
             SaveThatStopped.WhatWasAsked asked =
-                SaveThatStopped.WhatWasAskedFor(pages, isNumbered ? meetings : classes, isNumbered ? "Meeting" : "Unit", fromASheet: each["from"]!.ToString() == "sheet");
+                SaveThatStopped.WhatWasAskedFor(pages, isNumbered ? meetings : classes, isNumbered ? "Meeting" : "Unit", fromASheet: from is "sheet" or "deploy",
+                                                untickedAtDeploy: from == "deploy", noun: ClassPageSchemes.NounReading(each["noun"]?.ToString()));
             Assert.Equal((each["expect"]!.ToString(), each["several"]!.GetValue<bool>()), (asked.What, asked.IsSeveral));
         }
         Assert.True(numberedCases > 0, "no numbered course among the cases");
@@ -194,14 +197,14 @@ public sealed class SaveThatStoppedTests : IDisposable
 
     /// <summary>
     /// Every sentence of the contract, then the wait, and nothing else, whole
-    /// across to the window. MUST FAIL with any of the four said as its title,
+    /// across to the window. MUST FAIL with any of the seven said as its title,
     /// or with a busy list naming the course.
     /// </summary>
     [Fact]
     public void AnotherChangeStillBeingMadeSaysItsOwnSentence()
     {
         JsonArray cases = Rule["anotherChange"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 11, "the contract's cases are missing");
+        Assert.True(cases.Count >= 24, "the contract's cases are missing");
         foreach (JsonNode? each in cases)
         {
             var asked = new SaveThatStopped.WhatWasAsked(each!["what"]?.ToString() ?? "", each["several"]?.GetValue<bool>() ?? false);
@@ -211,10 +214,14 @@ public sealed class SaveThatStoppedTests : IDisposable
                 "hidden" => new SaveThatStopped.Change.Hidden(asked),
                 "duplicated" => new SaveThatStopped.Change.Duplicated(),
                 "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
+                "madeRoom" => new SaveThatStopped.Change.MadeRoom(1),
+                "reDated" => new SaveThatStopped.Change.ReDated(1),
+                "added" => new SaveThatStopped.Change.Added(each["count"]!.GetValue<int>()),
                 string other => throw new Xunit.Sdk.XunitException("a change this test does not know: " + other),
             };
             var error = new UndoStepAnotherChangeException(each["listIsBusy"]!.GetValue<bool>());
-            SaveThatStopped said = Assert.IsType<SaveThatStopped>(SaveThatStopped.For(error, change, ClassNoun.Class, Code, _folder));
+            SaveThatStopped said = Assert.IsType<SaveThatStopped>(SaveThatStopped.For(
+                error, change, each["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class, Code, _folder));
             string expected = each["expect"]!.ToString();
             const string wait = "Wait a moment for it to finish, then try again.";
             Assert.Equal(expected + "\n\n" + wait, said.AsSentences);
@@ -226,9 +233,10 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     /// <summary>
-    /// Publish, hide, the whole unit and the copy with the list held by another
+    /// Publish, hide, the whole unit, the copy, and since ruling 223.10 Add
+    /// Class, Re-date Classes and Make Room, with the list held by another
     /// change: the sentence, no page changed, and Try Again goes in once the
-    /// list is let go. MUST FAIL with "Nothing was changed." said.
+    /// list is let go. MUST FAIL with "Nothing was changed." said, and with no Try Again.
     /// </summary>
     [Theory]
     [InlineData("publishUnit", "Unit 1 could not be published")]
@@ -236,6 +244,9 @@ public sealed class SaveThatStoppedTests : IDisposable
     [InlineData("hideTwo", "The pages you ticked could not be hidden")]
     [InlineData("wholeUnit", "Unit 1 could not be published")]
     [InlineData("duplicate", "The page could not be duplicated")]
+    [InlineData("addClass", "The class could not be added")]
+    [InlineData("reDate", "The classes in Section 1 could not be re-dated")]
+    [InlineData("makeRoom", "Room for new classes could not be made in Section 1")]
     public async Task ABusyListSaysTheChangesOwnSentence(string change, string first)
     {
         if (change == "hideTwo") PublishEveryClass();
@@ -261,6 +272,54 @@ public sealed class SaveThatStoppedTests : IDisposable
 
         await Change(workspace, change)();
         Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    /// <summary>
+    /// Try Again at once on the menu's dialog (ruling 223.10): the facts of a
+    /// stopped Make Room and Add Class reach it from the menu's server, the
+    /// assistant gets the words alone, and the change is made once by the next
+    /// call. MUST FAIL with Done alone.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.Menu)]
+    [InlineData(AssistSurface.LocalWindow)]
+    public void ABusyListReachesTheWindowWithTryAgain(AssistSurface surface)
+    {
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var tools = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = surface, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        });
+        int before = Directory.GetFiles(Path.GetDirectoryName(Class("Unit 1, Day 1"))!).Length;
+        CallToolResult result;
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            result = tools.MakeRoomForClasses(Code, 1, unit: 1, atDay: 2);
+        string text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        AssistToolAnswer answer = AssistToolAnswer.FromResult(text, result.Meta);
+        const string sentence = "Room for new classes could not be made in Section 1 because another change is still being made.";
+        Assert.Equal(sentence + "\n\nWait a moment for it to finish, then try again.", answer.Summary);
+        if (surface == AssistSurface.Menu) Assert.Equal(sentence, Assert.IsType<SaveThatStopped>(answer.SaveStopped).Title);
+        else Assert.Null(answer.SaveStopped);
+
+        tools.MakeRoomForClasses(Code, 1, unit: 1, atDay: 2);
+        Assert.Equal(before + 1, Directory.GetFiles(Path.GetDirectoryName(Class("Unit 1, Day 1"))!).Length);
+    }
+
+    /// <summary>
+    /// The menu's dialog on a stopped plan and on a stop for another change:
+    /// the plan made again and shown unless it was read, and a copy saved
+    /// afresh. Read from source: the app cannot be loaded here.
+    /// </summary>
+    [Fact]
+    public void AStopAtThePlanHasTryAgainToo()
+    {
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionVerbDialog.cs"));
+        Assert.Contains("ShowThatTheSaveStopped(save, change: null);", dialog, StringComparison.Ordinal);
+        Assert.Contains("_planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);", dialog, StringComparison.Ordinal);
+        Assert.Contains(": _stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy", dialog, StringComparison.Ordinal);
+        Assert.Contains("string? tryingAgain = !_hasSavedACopy ? null", dialog, StringComparison.Ordinal);
+        Assert.Contains("_stoppedForAnotherChange = stopped.IsForAnotherChange;", dialog, StringComparison.Ordinal);
     }
 
     // ---- Functions: a full disk (ruling 220.1) -------------------------------------------
@@ -386,24 +445,212 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Single(Copies());
     }
 
+    /// <summary>The contract's refusals of one change by <paramref name="stoppedBy"/>, each with whether the one copy left is the first one saved.</summary>
+    internal static List<(int Times, bool TheFirstOne)> RefusalsBy(string stoppedBy)
+    {
+        JsonArray cases = Rule["theCopyOfTheCourse"]!["cases"]!.AsArray();
+        Assert.Equal(3, cases.Count);
+        var found = new List<(int Times, bool TheFirstOne)>();
+        foreach (JsonNode? each in cases)
+        {
+            Assert.Equal(1, each!["expectCopies"]!.GetValue<int>());
+            if (each["stoppedBy"]!.ToString() == stoppedBy)
+                found.Add((each["refusedTimes"]!.GetValue<int>(), each["expectTheFirstOne"]!.GetValue<bool>()));
+        }
+        Assert.NotEmpty(found);
+        return found;
+    }
+
+    /// <summary>
+    /// Each menu change refused because another change was still being made, as
+    /// often as the contract says, then made: ONE copy belongs to it, the newest,
+    /// and it pushes out one earlier copy, as any change does. MUST FAIL with the
+    /// first used again, or left beside the new one.
+    /// </summary>
+    [Theory]
+    [InlineData("publishTwo")]
+    [InlineData("hideTwo")]
+    [InlineData("wholeUnit")]
+    [InlineData("duplicate")]
+    [InlineData("addClass")]
+    [InlineData("reDate")]
+    [InlineData("makeRoom")]
+    public async Task OneCopyBelongsToAChangeHoweverOftenItIsRefused(string change)
+    {
+        Assert.Equal((1, true), Assert.Single(RefusalsBy("aPageInUse")));   // TryAgainFromTheMenuSavesNoSecondCopy
+        if (change == "hideTwo") PublishEveryClass();
+        (int times, bool theFirstOne) = RefusalsBy("anotherChange").MaxBy(refusal => refusal.Times);
+        Assert.Equal(2, times);
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        Directory.CreateDirectory(backups);
+        var earlier = new List<string>();
+        for (int day = 1; day <= 5; day++)
+        {
+            string name = CourseArchiver.BackupName(Code, $"2026-09-0{day}_120000",
+                                                    new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), backups);
+            string path = Path.Combine(backups, name);
+            File.WriteAllText(path, "an earlier copy");
+            earlier.Add(path);
+        }
+        List<string> OfThisChange() => Copies().Where(copy => !earlier.Contains(copy, StringComparer.OrdinalIgnoreCase)).ToList();
+        int EarlierStillThere() => earlier.Count(copy => File.Exists(copy));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        string? first = null;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+        {
+            for (int attempt = 1; attempt <= times; attempt++)
+            {
+                workspace.IsTryingAgain = attempt > 1;
+                await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, change));
+                string now = Assert.Single(OfThisChange());
+                first ??= now;
+                Assert.Equal(attempt == 1, now == first);
+                Assert.Equal(4, EarlierStillThere());
+            }
+        }
+
+        workspace.IsTryingAgain = true;
+        await Change(workspace, change)();
+
+        Assert.Equal(theFirstOne, Assert.Single(OfThisChange()) == first);
+        Assert.Equal(4, EarlierStillThere());
+        Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+    }
+
+    /// <summary>
+    /// A new copy that cannot be saved leaves the old one, which the next Try
+    /// Again replaces; a change begun afresh leaves an earlier change's alone.
+    /// MUST FAIL with the old one forgotten, or deleted first.
+    /// </summary>
+    [Fact]
+    public async Task TheOldCopyStaysUntilANewOneIsSaved()
+    {
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+        string first = Assert.Single(Copies());
+
+        workspace.IsTryingAgain = true;
+        CourseArchiver.StoreForTesting.Value = _ => throw new IOException("no room");
+        try { await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo")); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+        Assert.Equal(first, Assert.Single(Copies()));
+
+        await Change(workspace, "publishTwo")();
+        string second = Assert.Single(Copies());
+        Assert.NotEqual(first, second);
+
+        workspace.IsTryingAgain = false;
+        await Change(workspace, "hideTwo")();
+        Assert.Equal(2, Copies().Count);
+        Assert.Contains(second, Copies());
+    }
+
+    /// <summary>
+    /// The menus' own server deletes no backup: it names the one its new copy took
+    /// the place of, once, and the app deletes it when the call has ended. MUST
+    /// FAIL with the server silent, or the app leaving it.
+    /// </summary>
+    [Fact]
+    public async Task TheMenusServerNamesTheCopyAndTheAppDeletesIt()
+    {
+        string courses = Path.Combine(_folder, "courses");
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        string? replaced;
+        string first;
+        BackupSpaceKeeper.ServesAnAssistantInATest.Value = true;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+            using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+                await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+            first = Assert.Single(Copies());
+            Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+            workspace.IsTryingAgain = true;
+            await Change(workspace, "publishTwo")();
+            Assert.Equal(2, Copies().Count);
+            replaced = workspace.TakeTheCopyTheAppIsToRemove();
+            Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+        }
+        finally { BackupSpaceKeeper.ServesAnAssistantInATest.Value = null; }
+        Assert.Equal(first, replaced);
+
+        BackupSpaceKeeper.CopiesSavedByAServer.Before(courses).StartTheirPasses(replaced);
+
+        Assert.DoesNotContain(first, Copies());
+        Assert.Single(Copies());
+    }
+
+    /// <summary>A copy waiting for its own space pass can be replaced; one a Restore question is about cannot. MUST FAIL with either rule lost.</summary>
+    [Fact]
+    public void ACopySomethingStillNeedsIsNotReplaced()
+    {
+        string courses = Path.Combine(_folder, "courses");
+        string backups = CourseArchiver.BackupsDirectory(courses, Code);
+        Directory.CreateDirectory(backups);
+        string copy = Path.Combine(backups, CourseArchiver.BackupName(Code, "2026-09-01_120000",
+                                                                      new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), backups));
+        File.WriteAllText(copy, "a copy");
+        using (BackupHolds.HoldUntilItsPass(copy))
+        {
+            using (BackupHolds.Hold(copy)) Assert.False(CourseArchiver.RemoveTheReplaced(copy, courses));
+            Assert.True(File.Exists(copy));
+            Assert.True(CourseArchiver.RemoveTheReplaced(copy, courses));
+        }
+        Assert.False(File.Exists(copy));
+    }
+
+    /// <summary>Several classes asked for at once are "The classes" (ruling 220.3). MUST FAIL with the count dropped.</summary>
+    [Fact]
+    public void SeveralClassesWaitingAreCalledClasses()
+    {
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, Patience = Brief, UndoList = list };
+        NewClassesPlan plan = workspace.PlanAddClasses(Code, 1, 1, 4, 2);
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        AssistRefusal refusal;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
+        Assert.Equal("The classes could not be added because another change is still being made.\n\nWait a moment for it to finish, then try again.",
+                     refusal.Message);
+    }
+
     /// <summary>Try Again is told to the menu's server in the call, and the server forgets it after the call. Read from source.</summary>
     [Fact]
     public void TryAgainIsToldToTheMenusServer()
     {
         string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
         string client = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Services", "McpClient.cs"));
-        Assert.Contains("meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = \"yes\";", client, StringComparison.Ordinal);
+        Assert.Contains("meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = again;", client, StringComparison.Ordinal);
         string server = File.ReadAllText(Path.Combine(windowsApp, "Plantoir.Mcp", "Program.cs"));
-        Assert.Contains("AssistWorkspace.TryingAgainMetaKey) == \"yes\";", server, StringComparison.Ordinal);
+        Assert.Contains("copies.StartTheirPasses(replaced)", client, StringComparison.Ordinal);
+        Assert.Contains("AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey);", server, StringComparison.Ordinal);
+        Assert.Contains("if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();", server, StringComparison.Ordinal);
         Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
         string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
-        Assert.Contains("tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
+        Assert.Contains("}), tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
-        Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain);", getReady, StringComparison.Ordinal);
+        Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
-        Assert.Contains("folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);", getReady, StringComparison.Ordinal);
+        Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
+        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>
@@ -499,6 +746,9 @@ public sealed class SaveThatStoppedTests : IDisposable
                     NonTeachingDays = [], UnusedMeetings = 0,
                 };
                 return () => Task.Run(() => workspace.ApplyReDate(dates));
+            case "addClass":
+                NewClassesPlan next = workspace.PlanAddNextClass(Code, 1);
+                return () => Task.Run(() => workspace.ApplyAddClasses(next, actionKey: "addNextClass"));
             default:
                 DuplicateClassPlan copy = workspace.PlanDuplicateClass(Code, 1, "Unit 1, Day 1");
                 return () => Task.Run(() => workspace.ApplyDuplicateClass(copy));
@@ -669,8 +919,8 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Fact]
     public void AClubSaysItsOwnWord()
     {
-        Assert.Equal("Room was not made for meetings.", new SaveThatStopped.Change.MadeRoom().TitleFor(ClassNoun.Meeting));
-        Assert.Equal("The meetings were not re-dated.", new SaveThatStopped.Change.ReDated().TitleFor(ClassNoun.Meeting));
+        Assert.Equal("Room was not made for meetings.", new SaveThatStopped.Change.MadeRoom(1).TitleFor(ClassNoun.Meeting));
+        Assert.Equal("The meetings were not re-dated.", new SaveThatStopped.Change.ReDated(1).TitleFor(ClassNoun.Meeting));
         Assert.Equal("The meeting was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Meeting));
         Assert.Equal("The class was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Class));
     }
@@ -714,7 +964,7 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Theory]
     [InlineData("SectionVerbDialog.cs", "else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);")]
     [InlineData("LinksChecklistDialog.cs", "ui.ShowThatTheSaveStopped(stopped);")]
-    [InlineData("StartOfYearDialog.cs", "if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
+    [InlineData("StartOfYearDialog.cs", "else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
     public void EachSheetOffersTryAgain(string file, string shows)
     {
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file));

@@ -46,22 +46,22 @@ final class ChangeLeftPartWayTests: XCTestCase {
         Asked(
             tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
             title: "Only some of the pages you ticked were published.",
-            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+            rows: ["Published: 1 page", "Hidden: 1 page"]
         ),
         Asked(
             tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
             startsPublished: true, title: "Only some of the pages you ticked were hidden.",
-            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+            rows: ["Hidden: 1 page", "Published: 1 page"]
         ),
         Asked(
             tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
             title: "Only some of the pages you named were published.",
-            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+            rows: ["Published: 1 page", "Hidden: 1 page"]
         ),
         Asked(
             tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
             startsPublished: true, title: "Only some of the pages you named were hidden.",
-            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+            rows: ["Hidden: 1 page", "Published: 1 page"]
         ),
         Asked(
             tool: "add_next_class", arguments: ["duplicate": "Unit 1, Day 1"], surface: .local,
@@ -121,6 +121,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             "onlySomeTickedHidden": ChangeLeftPartWay.Wording.onlySomeTickedHidden,
             "onlySomeNamedPublished": ChangeLeftPartWay.Wording.onlySomeNamedPublished,
             "onlySomeNamedHidden": ChangeLeftPartWay.Wording.onlySomeNamedHidden,
+            "onlySomeUntickedHidden": ChangeLeftPartWay.Wording.onlySomeUntickedHidden(nouns: "{nouns}"),
             "onlyPartlyDuplicated": ChangeLeftPartWay.Wording.onlyPartlyDuplicated,
             "roomOnlyPartlyMade": ChangeLeftPartWay.Wording.roomOnlyPartlyMade(nouns: "{nouns}"),
             "onlySomeReDated": ChangeLeftPartWay.Wording.onlySomeReDated(nouns: "{nouns}"),
@@ -147,14 +148,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(ChangesLeftPartWay.shared.keepsTryingEvery, .seconds(try XCTUnwrap(banner["keepsTryingEverySeconds"] as? Int)))
     }
 
-    func testTheRowsAndTheirPagesAreTheContracts() throws {
-        let cases: [[String: Any]] = try XCTUnwrap(rules()["pageListCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4)
-        for testCase in cases {
-            XCTAssertEqual(
-                ChangeLeftPartWay.list(of: try XCTUnwrap(testCase["pages"] as? [String])), testCase["expect"] as? String
-            )
-        }
+    /// The contract's rows for every change, each page counted and none named
+    /// (ruling 225.8).
+    func testTheRowsAreTheContracts() throws {
         let words: [String: String] = try XCTUnwrap(rules()["wording"] as? [String: String])
         let rows: [String: Any] = try XCTUnwrap(rules()["rows"] as? [String: Any])
         let unit: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
@@ -162,7 +158,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(unit), "hidden": .hidden(unit), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated, "added": .added(count: 1),
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1), "added": .added(count: 1),
         ]
         XCTAssertEqual(rows.count, changes.count + 1, "a change in the contract's rows is not checked here")
         let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(done: ["a/One.md"], stillToDo: ["a/Two.md"])
@@ -174,6 +170,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
             var labels: [String] = []
             for row in ChangeLeftPartWay.rows(of: change, standing: standing) {
                 labels.append(row.label)
+                if row.label != ChangeLeftPartWay.Wording.likelyCause {
+                    XCTAssertEqual(row.value, "1 page", "\(key): \(row.label)")
+                }
             }
             XCTAssertEqual(labels, expected, key)
         }
@@ -183,7 +182,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
     /// 223.8), in the course's own word: the contract's own cases.
     func testEveryChangeHasItsOwnTitle() throws {
         let cases: [[String: Any]] = try XCTUnwrap(rules()["titleCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 25)
+        XCTAssertGreaterThanOrEqual(cases.count, 30)
         for testCase in cases {
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             let noun: ClassNoun = (testCase["noun"] as? String) == "meeting" ? .meeting : .class
@@ -250,6 +249,39 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 try change(of: testCase), noun: .class, left: left, standing: standing
             )
             XCTAssertEqual(said.asSentences, testCase["expect"] as? String)
+        }
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+    }
+
+    /// One page alone, for an assistant: its title names it, and it has the
+    /// likely cause and no count.
+    /// A guard: it had no count before the pages were counted either.
+    func testOnePageAloneIsNotCounted() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local)
+        roots.append(made.root)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "Day 1.", in: made.course)
+        // One of the step's two files goes in, and nothing goes back.
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        let step: JournaledStep = JournaledStep(course: made.course, section: 1, maker: UndoStepMaker.sheet("publishPages"))
+        step.write("New.", to: AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course))
+        step.write("{}", to: made.course.directoryURL.appendingPathComponent("a-record.json"))
+        do {
+            try await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+                try await step.makeTryingAgain()
+            }
+            XCTFail("the step went in")
+        } catch {
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "Unit 1, Day 1", isSeveral: false)
+            let left: ChangeLeftPartWay = try XCTUnwrap(
+                ChangeLeftPartWay.from(error, change: .published(asked), course: made.course, section: 1)
+            )
+            XCTAssertEqual(
+                left.asSentences,
+                "Plantoir could not finish publishing “Unit 1, Day 1”. "
+                    + "Plantoir can put everything back as it was, or finish the job. "
+                    + "Likely cause: The drive was disconnected."
+            )
+            XCTAssertFalse(left.isSaidInATable)
         }
     }
 
@@ -411,7 +443,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             }
             XCTAssertTrue(named.isEmpty, "the tries no longer tidy it away: \(named)")
             XCTAssertFalse(error.localizedDescription.contains("hidden file"), error.localizedDescription)
-            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated, course: made.course, section: 1))
+            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated(section: 1), course: made.course, section: 1))
         }
     }
 
@@ -443,7 +475,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let outcome: AssistToolOutcome = await publishTheUnit(made)
         XCTAssertNil(outcome.leftPartWay)
         XCTAssertTrue(
-            outcome.detail.hasPrefix("Only some of Unit 1 was published. Plantoir can put everything back as it was, or finish the job. Published: Unit 1, Day 1."),
+            outcome.detail.hasPrefix("Only some of Unit 1 was published. Plantoir can put everything back as it was, or finish the job. Published: 1 page. Hidden: 2 pages. Likely cause: "),
             outcome.detail
         )
         XCTAssertNotNil(banner(of: made), "no banner")
@@ -506,7 +538,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
     func testAnOutsideAssistantIsToldTheFactsAlone() async throws {
         let made: AssistFixture.Made = try aUnitHalfDone(surface: .mcp)
         let outcome: AssistToolOutcome = await publishTheUnit(made)
-        XCTAssertTrue(outcome.detail.hasPrefix("Only some of Unit 1 was published. Published: Unit 1, Day 1. Hidden:"), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Only some of Unit 1 was published. Published: 1 page. Hidden: 2 pages. Likely cause: "), outcome.detail)
         XCTAssertNil(banner(of: made))
     }
 
@@ -747,6 +779,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let text: String = try String(contentsOf: page, encoding: .utf8)
         try (text + "\nA line more.\n").write(to: page, atomically: true, encoding: .utf8)
         XCTAssertEqual(left.asItStandsNow().rows, left.rows)
+        XCTAssertEqual(left.asItStandsNow().pageRows, left.pageRows)
     }
 
     // MARK: - Tests: the alert
@@ -841,11 +874,18 @@ final class ChangeLeftPartWayTests: XCTestCase {
             XCTAssertEqual(said.factsUnderTheTable, [FactsQuestionRow(
                 label: "Likely cause", value: "The drive was disconnected, or another program changed a page"
             )], name)
+            // The counts are an assistant's: beside the table they are not
+            // said. A guard: the names they replaced were not said here either.
+            XCTAssertEqual(said.paragraphsUnderTheTitle, [
+                "Plantoir can put everything back as it was, or finish the job.",
+                "Likely cause: The drive was disconnected, or another program changed a page",
+            ], name)
         }
     }
 
     /// The classes unticked at Deploy are hidden first (#475). That hide left
-    /// part way is the same table, with its buttons, and nothing is deployed.
+    /// part way is the same table, with its buttons; the deploy waits, and
+    /// Escape, Not Now, deploys nothing.
     func testAHideAtDeployLeftPartWayIsTheTableAndNothingIsDeployed() async throws {
         let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: true)
         let asked: Asked = ChangeLeftPartWayTests.everyOtherChange[1]
@@ -864,7 +904,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let host: SheetHost = sheet(of: model, closed: closed)
         model.stage = .working
         model.showInTheTable(left)
-        XCTAssertEqual(answers, [.cancelled], "the deploy still waits, or goes on")
+        XCTAssertEqual(answers, [], "the deploy did not wait for the answer")
         await host.settle()
         let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
         XCTAssertEqual(table.numberOfRows, 2)
@@ -872,19 +912,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         try press("\u{1b}", code: 53, in: host)
         XCTAssertTrue(closed.isPressed, "Escape did not leave")
         XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertFalse(model.finishHasWorkedAtDeploy)
+        model.theSheetWentAway()
         XCTAssertEqual(answers, [.cancelled])
-    }
-
-    /// The window at Deploy takes that way, before the answer as a sentence,
-    /// and a hide left part way never counts as done.
-    func testTheAnswerAtDeployShowsTheTable() throws {
-        let window: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Section/SectionDetailVerbs.swift")
-        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: window, encoding: .utf8))
-        let answer: String = try XCTUnwrap(code.components(separatedBy: "func answerAtDeploy(").last)
-        XCTAssertTrue(answer.contains("var stillShowing: Bool = outcome.leftPartWay != nil"))
-        let table: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.showInTheTable(left)"), "no table at Deploy")
-        let sentence: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.body = outcome.summary"))
-        XCTAssertLessThan(table.lowerBound, sentence.lowerBound)
     }
 
     /// A button that did not work: the same step again, still with no alert,
@@ -1147,13 +1177,16 @@ final class ChangeLeftPartWayTests: XCTestCase {
     private func change(of testCase: [String: Any]) throws -> SaveThatStopped.Change {
         let what: String = testCase["what"] as? String ?? ""
         let isAWholeUnit: Bool = testCase["isAWholeUnit"] as? Bool ?? false
+        let isUntickedAtDeploy: Bool = testCase["untickedAtDeploy"] as? Bool ?? false
         let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
-            what: what, isSeveral: what.hasPrefix("The pages you"), isAWholeUnit: isAWholeUnit,
-            isFromASheet: testCase["fromASheet"] as? Bool ?? false
+            what: what, isSeveral: what.hasPrefix("The pages you") || what.hasSuffix("you unticked"),
+            isAWholeUnit: isAWholeUnit,
+            // The hide at Deploy is asked for in a sheet too.
+            isFromASheet: testCase["fromASheet"] as? Bool ?? isUntickedAtDeploy, isUntickedAtDeploy: isUntickedAtDeploy
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated,
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1),
             "added": .added(count: testCase["count"] as? Int ?? 1),
         ]
         return try XCTUnwrap(changes[try XCTUnwrap(testCase["change"] as? String)])

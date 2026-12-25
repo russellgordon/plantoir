@@ -79,6 +79,9 @@ public sealed class AssistToolRunner
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
+    /// <summary>The same for a rebuild somebody asked for, which first changes a front page left refused (#1175, ruling 227.5); one Plantoir makes by itself does not. Null: <see cref="RebuildPreviewInApp"/>.</summary>
+    public Func<Task<string?>>? RebuildPreviewAskedForInApp { get; init; }
+
     /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
     public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
 
@@ -224,15 +227,28 @@ public sealed class AssistToolRunner
     /// Why a tool that adds a class waits now, or null (#949 E7; the mac's
     /// <c>addClassWaitsForARename</c>): the course's Unit word is being
     /// renamed in any window of this copy. Asked by the runner and, before a
-    /// plan is shown, by the assistant window (E7 review, MEDIUM 1).
+    /// plan is shown, by the assistant window (E7 review, MEDIUM 1). The
+    /// menu's dialog says it with Try Again (ruling 223.10); the model reads the class form.
     /// </summary>
-    internal static string? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
+    /// <param name="arguments">The call's own, which say how many classes were asked for.</param>
+    internal static AssistToolAnswer? AddClassWaits(string toolName, JsonObject arguments, string? workingFolder, string courseCode, ClassNoun noun)
     {
         if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
         if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
-        return Plantoir.Core.Undo.RefusedForAnotherChange.Said(
-            Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(noun, courseCode, listIsBusy: false));
+        var change = new SaveThatStopped.Change.Added(HowManyClassesAreAskedFor(arguments));
+        SaveThatStopped stopped = SaveThatStopped.SaidForAnotherChange(change, noun, courseCode, listIsBusy: false);
+        string forTheModel = SaveThatStopped.SaidForAnotherChange(change, ClassNoun.Class, courseCode, listIsBusy: false).AsSentences;
+        return new AssistToolAnswer(stopped.AsSentences, forTheModel) { SaveStopped = stopped };
     }
+
+    /// <summary>
+    /// How many classes a call to add them asks for: its <c>days</c>, on the end
+    /// of a numbered unit, or the one next class (<see cref="AssistWorkspace.PlanAddNextClass"/>).
+    /// A number may arrive as text.
+    /// </summary>
+    private static int HowManyClassesAreAskedFor(JsonObject arguments) =>
+        int.TryParse(arguments["unit"]?.ToString(), out _) && int.TryParse(arguments["days"]?.ToString(), out int howMany) && howMany > 0
+            ? howMany : 1;
 
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
@@ -293,8 +309,8 @@ public sealed class AssistToolRunner
         // window of this copy, since the new page would keep the old word.
         // An outside assistant's server is held back by the rename's build
         // lease instead (OutsideChangeGate).
-        if (AddClassWaits(name, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
-            return Handed(addClassWaits);
+        if (AddClassWaits(name, arguments, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+            return (addClassWaits, true);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,
@@ -317,13 +333,13 @@ public sealed class AssistToolRunner
             && CourseIsBeingCopied?.Invoke() == true)
             return Handed(AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode));
         if (name.Equals("rebuild_preview", StringComparison.OrdinalIgnoreCase)
-            && (RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
+            && (RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
         {
             // REBUILD, not show (#489, Q1): a serving preview is stopped and
             // started again, so "rebuilding" is true.
-            if (RebuildPreviewInApp is not null)
+            if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
             {
-                if (await RebuildPreviewInApp.Invoke() is { } refused)
+                if (await rebuild.Invoke() is { } refused)
                     return (AssistToolAnswer.Same(refused) with { ShownInTheWindow = true }, true);
             }
             else ShowPreviewInApp!.Invoke();
@@ -430,6 +446,20 @@ public sealed class AssistToolRunner
             ShowPreviewInApp.Invoke();
         }
         return (answer, handed);
+    }
+
+    /// <summary>
+    /// After a write made without a call (Try Again on the front page alone,
+    /// #1175): a preview that is showing is stopped and started again, as a
+    /// page edit's is; none is opened.
+    /// </summary>
+    internal async Task BringThePreviewUpToDate()
+    {
+        if (PreviewIsShowing?.Invoke() != true || ShowPreviewInApp is null || ThisSectionIsBeingDeployed()) return;
+        if (CourseIsBeingCopied?.Invoke() == true) return;   // stopped, it could not start again
+        if (StopPreviewInAppAsync is not null) await StopPreviewInAppAsync.Invoke();
+        else StopPreviewInApp?.Invoke();
+        ShowPreviewInApp.Invoke();
     }
 
     /// <summary>

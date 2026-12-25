@@ -61,6 +61,9 @@ enum StartOfYearPreparation {
         /// Set when another program was building the course, so the preview
         /// was left as it was (#156).
         let previewNote: String?
+
+        /// The front page that could not follow (#1175), said over the answer.
+        let frontPageStillShows: FrontPageStillShows?
     }
 
     // MARK: - Functions
@@ -72,6 +75,8 @@ enum StartOfYearPreparation {
     /// The copy is Plantoir's own, saved before an action (785b-4).
     /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped Go
     /// saved, used while it is still there and the plan is the one shown.
+    /// `copyToReplace` is one saved before another change finished: the new
+    /// copy is saved in its place.
     /// `whenTheCopyIsSaved` is awaited once the copy is saved, before
     /// anything is planned again or written: a test holds a Go there.
     static func carryOut(
@@ -81,6 +86,7 @@ enum StartOfYearPreparation {
         workspaceURL: URL,
         today: CalendarDay,
         copyAlreadySaved: URL? = nil,
+        copyToReplace: URL? = nil,
         backUp: (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
             return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
         },
@@ -149,7 +155,9 @@ enum StartOfYearPreparation {
             backupURL = copyAlreadySaved
         } else {
             do {
-                backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
+                backupURL = try await CourseArchiver.$copyToReplace.withValue(copyToReplace) {
+                    return try await backUp(course, coursesDirectoryURL, .beforeAnAction)
+                }
             } catch {
                 noteNotDone("backupFailed", course: course, section: sectionNumber)
                 return .backupStopped(BackupStopped(course: course.displayCode, notDone: .nothingChanged, error: error))
@@ -192,7 +200,7 @@ enum StartOfYearPreparation {
         // 4. Write, through the door (#899, U3), the list read off the main
         // actor first.
         await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
-        let applied: (change: AssistChange, leftAlone: [String])
+        let applied: (change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following)
         do {
             applied = try await StartOfYearPlanner.apply(plan, in: course)
         } catch {
@@ -261,8 +269,49 @@ enum StartOfYearPreparation {
             pagesWritten: max(0, plan.changeCount - applied.leftAlone.count),
             leftAlone: applied.leftAlone,
             backupFileName: backupURL.lastPathComponent,
-            previewNote: previewNote
+            previewNote: previewNote,
+            frontPageStillShows: FrontPageStillShows.from(
+                applied.frontPage, change: .madeReady(course: course.displayCode), course: course, sectionNumber: sectionNumber
+            )
         ))
+    }
+
+    /// Try Again on a front page that could not follow (#1175): nothing but
+    /// the front page is written, and no Undo step is made. Undo of Get Ready
+    /// puts it back, as its step says. Nil once it is right; a running
+    /// preview is then stopped and started again, as Go does, unless
+    /// something is under way that would refuse the start.
+    static func tryTheFrontPageAgain(_ behind: FrontPageStillShows, in course: Course) async -> FrontPageStillShows? {
+        let folderPath: String = course.workingFolderPath
+        SectionMenuActivity.begin(folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber)
+        defer {
+            SectionMenuActivity.end(folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber)
+        }
+        let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
+            forSection: behind.sectionNumber, in: course
+        )
+        SectionVerbs.noteRan(
+            .getReadyForTheStartOfTheYear, ending: frontPage.savedFile == nil ? "changed nothing" : "carried out",
+            counts: "the front page only", courseCode: course.code, sectionNumber: behind.sectionNumber,
+            noun: course.configuration.classNoun
+        )
+        let blocked: WorkLeaseFiles.Holding? = WorkLeaseRegistry.whatBlocksABuild(
+            folderPath: folderPath, courseCode: course.code, afterTaking: false
+        )
+        // Asked as Go asks: a preview stopped now would not start again.
+        let mustWait: Bool = CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingCopied(folderPath: folderPath, courseCode: course.code)
+        if frontPage.savedFile != nil, blocked == nil, !mustWait,
+           let controller = SectionWindowControllers.shared.controller(
+               folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber
+           ), controller.isPreviewRunning() {
+            await controller.stopPreview()
+            controller.startPreview()
+        }
+        return FrontPageStillShows.from(
+            frontPage, change: behind.change, course: course, sectionNumber: behind.sectionNumber
+        )
     }
 
     // MARK: - Private helpers

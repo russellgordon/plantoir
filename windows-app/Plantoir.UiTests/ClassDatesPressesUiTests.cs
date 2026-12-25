@@ -102,6 +102,10 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Open(app);
         Assert.False(Enabled(app, "PrimaryButton"), "Remember was live with nothing read");
         Fill(app, "sectionScheduleTypedField", "2026-09-08\r\n2026-09-10");
+        // No sentence explains the dialog, and no command asked for the dates (ruling 225.4).
+        Assert.False(Says(app, "Give Plantoir the"), "the dialog explains what the dates are for");
+        Assert.False(Says(app, "kept inside the course folder"), "the dialog explains where the dates are kept");
+        Assert.Null(Part(app, "sectionScheduleReason"));
 
         Press(app, "SecondaryButton");
         Assert.True(Comes(() => Says(app, "Dates, 2, from Tuesday 8 September to Thursday 10 September 2026")), "Read the Dates did not show what it read");
