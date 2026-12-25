@@ -4235,7 +4235,9 @@
     "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.putEverythingBackButton"
    },
    "windows": {
-    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
+    "label": "Put Everything Back",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.putEverythingBackButton",
+    "file": "windows-app/Plantoir.Core/Assist/ChangeLeftPartWay.cs"
    }
   },
   "changeLeftPartWayFinish": {
@@ -4244,7 +4246,9 @@
     "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.finishButton"
    },
    "windows": {
-    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
+    "label": "Finish",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.finishButton",
+    "file": "windows-app/Plantoir.Core/Assist/ChangeLeftPartWay.cs"
    }
   },
   "changeLeftPartWayNotNow": {
@@ -4253,7 +4257,9 @@
     "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.notNowButton"
    },
    "windows": {
-    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
+    "label": "Not Now",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.notNowButton",
+    "file": "windows-app/Plantoir.Core/Assist/ChangeLeftPartWay.cs"
    }
   },
   "specialFoldersDone": {

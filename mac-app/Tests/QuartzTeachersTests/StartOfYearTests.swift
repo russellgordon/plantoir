@@ -332,22 +332,6 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(StartOfYearWording.goButton, "Hide These Pages")
     }
 
-    /// The offer to restore the course, which drawing 26b replaced (#1068):
-    /// the contract keeps its words for Windows alone, and the Mac has none.
-    func testWhatOnlyWindowsStillSaysIsMarkedAndGone() throws {
-        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let marked: [String: Any] = try XCTUnwrap(rules["windowsUntilItsHalf"] as? [String: Any])
-        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
-        let source: String = try AccessibilityNamesTests.source("Models/StartOfYear/StartOfYearWording.swift")
-        for key in try XCTUnwrap(marked["wording"] as? [String]) {
-            XCTAssertNotNil(wording[key], "\(key) is marked and is not in the contract")
-            XCTAssertFalse(source.contains(key), "the Mac still has \(key)")
-        }
-        for key in try XCTUnwrap(marked["cases"] as? [String]) {
-            XCTAssertNotNil(rules[key], "\(key) is marked and is not in the contract")
-        }
-    }
-
     /// Rule 1: no machinery words in anything this feature says.
     func testNoSentenceNamesTheMachinery() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
@@ -359,16 +343,10 @@ final class StartOfYearTests: XCTestCase {
         }
     }
 
-    /// The sentences of `startOfYear.wording` but those only Windows still
-    /// says (`startOfYear.windowsUntilItsHalf`).
+    /// The sentences of `startOfYear.wording`.
     static func wordingTheMacSays() throws -> [String: String] {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        var wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
-        let marked: [String: Any] = try XCTUnwrap(rules["windowsUntilItsHalf"] as? [String: Any])
-        for key in try XCTUnwrap(marked["wording"] as? [String]) {
-            wording[key] = nil
-        }
-        return wording
+        return try XCTUnwrap(rules["wording"] as? [String: String])
     }
 
     // MARK: - The plan code over MCP
