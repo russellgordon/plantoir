@@ -307,6 +307,66 @@ public sealed partial class AssistWorkspace
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
     }
 
+    /// <summary>
+    /// The refusal of a change only some of which was made, and which Plantoir
+    /// could not put back (#1068, <c>whenPuttingBackFails</c>): for the changes
+    /// that have words there; null for any other, which keeps its own sentence.
+    /// </summary>
+    internal AssistRefusal? RefusalForAChangeLeftPartWay(Exception error, SaveThatStopped.Change change)
+    {
+        if (ChangeLeftPartWay.For(error, change) is not { } left) return null;
+        NoteAChangeWithNoUndoEntry();
+        return new AssistRefusal(left.AsSentences) { LeftPartWay = left };
+    }
+
+    /// <summary>
+    /// The pages <paramref name="plan"/> found right already, told to
+    /// <paramref name="step"/>; one that is no longer as it was asked for is
+    /// written after all and given back: put back by Plantoir's own try, say,
+    /// while a copy of the course was saved (#1068, <c>aLaterChange</c>).
+    /// </summary>
+    private List<PlannedPage> WrittenAfterAll(PublishPlan plan, UndoActionStep step, Course course, int section)
+    {
+        var written = new List<PlannedPage>();
+        foreach (PlannedPage page in plan.PagesFoundRight)
+        {
+            string full = PagePaths.ResolveInside(_folder, page.RelativePath);
+            string text;
+            try { text = step.ReadText(full); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                step.IsRightAlready(full);
+                continue;
+            }
+            if (PageFrontmatter.IsDraft(text, section) != plan.Hiding)
+            {
+                var (updated, edit) = PageFrontmatter.SetDraft(text, page.FrontmatterKey, plan.Hiding, section);
+                if (edit.Changed && !edit.NoRoomForAKey)
+                {
+                    step.Write(full, updated);
+                    written.Add(page);
+                    continue;
+                }
+            }
+            step.IsRightAlready(full);
+        }
+        return written;
+    }
+
+    /// <summary>
+    /// A command that ends with "already published", or hidden, has said so of
+    /// those pages: an earlier change left part way no longer takes them back
+    /// (#1068, <c>UndoLaterChange</c>). No page is written. An outside
+    /// assistant's change has no place on the list, and does nothing here.
+    /// </summary>
+    public void KeepWhatIsRightAlready(PublishPlan plan)
+    {
+        if (IsOutside || plan.PagesFoundRight.Count == 0) return;
+        UndoActionStep step = NewUndoStep(plan.Hiding ? "hidePages" : "publishPages", plan.CourseCode, plan.SectionNumber);
+        foreach (PlannedPage page in plan.PagesFoundRight) step.IsRightAlready(PagePaths.ResolveInside(_folder, page.RelativePath));
+        step.SetAsideWhatIsRightAlready();
+    }
+
     /// <summary>What the pages named by <paramref name="plan"/> are called in the title of a publish or hide that stopped.</summary>
     private SaveThatStopped.Change ThePagesOf(PublishPlan plan, Course course, int section)
     {

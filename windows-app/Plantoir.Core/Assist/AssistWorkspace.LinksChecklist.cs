@@ -459,6 +459,7 @@ public sealed partial class AssistWorkspace
         {
             foreach (var page in classPlan.CannotBeAddedTo)
                 Decline(PagePaths.ResolveInside(_folder, page.RelativePath), page.DisplayTitle);
+            foreach (var page in classPlan.PagesFoundRight) step.IsRightAlready(PagePaths.ResolveInside(_folder, page.RelativePath));
             foreach (var page in classPlan.Changing)
             {
                 string full = PagePaths.ResolveInside(_folder, page.RelativePath);

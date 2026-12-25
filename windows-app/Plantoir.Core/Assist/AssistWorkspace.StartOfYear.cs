@@ -38,13 +38,11 @@ public sealed record StartOfYearOutcome(
     IReadOnlyDictionary<string, (string Before, string After)> Written)
 {
     /// <summary>
-    /// Set only when Go stopped part way (#899 W8c-2a, the mac's
-    /// <c>Outcome.stoppedPartWay</c>): some pages went into draft and could
-    /// not all be put back. Null for every other outcome, a stop that changed
-    /// nothing included (that stays <c>writeFailed</c>). <see cref="Message"/>
-    /// is still what the assistants say today.
+    /// Set only when some of the pages were hidden and Plantoir could not put
+    /// them back (#1068, drawing 26b): the sheet says so, with its three
+    /// buttons. Null for every other outcome.
     /// </summary>
-    public StartOfYearStoppedPartWay? StoppedPartWay { get; init; }
+    public ChangeLeftPartWay? LeftPartWay { get; init; }
 
     /// <summary>Set only when a page could not be saved and every page was put back (#1068): the sheet says so and offers Try Again.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
@@ -52,15 +50,6 @@ public sealed record StartOfYearOutcome(
     /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over.</summary>
     public string? CopyForTryAgain { get; init; }
 }
-
-/// <summary>
-/// What the sheet needs to offer the restore after Go stopped part way (the
-/// mac's <c>StartOfYearPreparation.StoppedPartWay</c>): the section, the
-/// course, the backup Go made as Restore from Backup… lists it (made with the
-/// outcome, so the offer is never shown without one), and how many files are
-/// kept beside their pages. No hidden name: the sheet names none.
-/// </summary>
-public sealed record StartOfYearStoppedPartWay(int Section, string CourseCode, BackupItem Backup, int KeptCount);
 
 public sealed partial class AssistWorkspace
 {
@@ -242,7 +231,11 @@ public sealed partial class AssistWorkspace
                     declined.Add(draft);
                     continue;
                 }
-                if (after == before) continue;
+                if (after == before)
+                {
+                    step.IsRightAlready(full);
+                    continue;
+                }
                 written[full] = (before, after);
             }
             // Into the step in the order of their places in the working
@@ -260,41 +253,28 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // All or none: "Nothing was changed" unless the door left a page
-            // holding its new content with its earlier content kept beside
-            // it, which is said as part way, naming each kept file.
-            // The door's exception alone tells the two stops apart (#899
-            // W8c-2a): part way is its own outcome, every other write error
-            // changed nothing.
-            if (error is not UndoStepLeftPartWayException partWay)
+            // All or none. Some of the pages hidden and not put back (#1068,
+            // drawing 26b) is its own outcome, and "Nothing was changed." is
+            // never said for it, even when the step cannot be found again.
+            string shown = ReferenceCourse.ShownCode(course);
+            var asked = new SaveThatStopped.Change.MadeReady(shown, section);
+            if (ChangeLeftPartWay.IsSomeOfItMade(error))
             {
-                // Every page put back: said as such, with the page in the way
-                // and Try Again (#1068, drawing 26).
-                var notMade = SaveThatStopped.For(error, new SaveThatStopped.Change.MadeReady(ReferenceCourse.ShownCode(course), section),
-                                                  course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest);
-                return NotDone("writeFailed", notMade?.AsSentences ?? NothingWasChanged(error)) with
+                ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
+                    ActivityTrail.StartOfYearStoppedPartWayLine(where, Path.GetFileName(backup)), course.Code, section);
+                NoteAChangeWithNoUndoEntry();
+                ChangeLeftPartWay? left = ChangeLeftPartWay.For(error, asked);
+                return new StartOfYearOutcome(false, left?.AsSentences ?? ChangeLeftPartWay.TitleOf(asked)!, backup,
+                                              new Dictionary<string, (string, string)>())
                 {
-                    SaveStopped = notMade, CopyForTryAgain = backup,
+                    LeftPartWay = left, CopyForTryAgain = backup,
                 };
             }
-            string backupName = Path.GetFileName(backup);
-            ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
-                ActivityTrail.StartOfYearStoppedPartWayLine(where, partWay.KeptOriginals.Count, backupName),
-                course.Code, section);
-            // The backup as Restore from Backup… lists it. Go's own backup
-            // name is always one BackupItem.From reads; if it ever were not,
-            // no offer is made, and the sheet's writeFailed words are said,
-            // which are true (the backup holds the course as it was).
-            if (BackupItem.From(backup, course.Code) is not { } backupItem)
-                return new StartOfYearOutcome(false,
-                    StartOfYearWording.Fill(StartOfYearWording.WriteFailed, ("backup", backupName)),
-                    backup, new Dictionary<string, (string, string)>());
-            return new StartOfYearOutcome(false,
-                RefusalForAStepThatStopped(error, "the pages put into draft", section).Message,
-                backup, new Dictionary<string, (string, string)>())
-            {
-                StoppedPartWay = new StartOfYearStoppedPartWay(section, course.Code, backupItem, partWay.KeptOriginals.Count),
-            };
+            // Every page put back: said as such, with the page in the way and
+            // Try Again (drawing 26); stopped before the step, with no row.
+            SaveThatStopped notMade = SaveThatStopped.For(error, asked, course.Configuration.ClassNoun, shown, _folder, ProgramsOfATest)
+                                      ?? new SaveThatStopped(asked.TitleFor(course.Configuration.ClassNoun), null);
+            return NotDone("writeFailed", notMade.AsSentences) with { SaveStopped = notMade, CopyForTryAgain = backup };
         }
         // The front page as the rule left it, among what was written.
         string? frontAfter = TextIn(HeldFiles.ReadBytes(index));

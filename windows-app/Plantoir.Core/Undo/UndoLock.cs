@@ -95,6 +95,7 @@ internal sealed class UndoProcessMemory
     private readonly Dictionary<string, (int Refusals, DateTimeOffset NextTry)> _refusedSwaps = new(StringComparer.Ordinal);
     private readonly HashSet<string> _tidied = new(StringComparer.Ordinal);
     private readonly HashSet<string> _abandoned = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _leftToTheTeacher = new(StringComparer.Ordinal);
 
     /// <summary>The first wait after a refused put-back (<c>rule.recovery</c>: "one minute after a refusal").</summary>
     internal static readonly TimeSpan FirstRetry = TimeSpan.FromMinutes(1);
@@ -157,6 +158,28 @@ internal sealed class UndoProcessMemory
     internal void ForgetAbandoned(string key)
     {
         lock (_guard) _abandoned.Remove(key);
+    }
+
+    /// <summary>
+    /// A step left part way that the teacher has been told of (#1068, the
+    /// mac's <c>UndoStepsLeftHere</c>): Finish and Put Everything Back settle
+    /// it, and Plantoir's own tries, so no other recovery of this process does
+    /// meanwhile, whichever process made it. The key is
+    /// <see cref="UndoRecovery.AbandonedKeyOf"/>'s, with the maker's process.
+    /// </summary>
+    internal void NoteLeftToTheTeacher(string key)
+    {
+        lock (_guard) _leftToTheTeacher.Add(key);
+    }
+
+    internal bool IsLeftToTheTeacher(string key)
+    {
+        lock (_guard) return _leftToTheTeacher.Contains(key);
+    }
+
+    internal void ForgetLeftToTheTeacher(string key)
+    {
+        lock (_guard) _leftToTheTeacher.Remove(key);
     }
 }
 

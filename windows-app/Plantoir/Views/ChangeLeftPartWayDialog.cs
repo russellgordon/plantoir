@@ -1,0 +1,108 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Views;
+
+/// <summary>
+/// A change only some of which was made, said in the dialog that asked for it
+/// (#1068; page four, drawings 25b and 26b): what is done, what is not and the
+/// likely cause as rows, then Finish, Put Everything Back and Not Now. The
+/// order is Microsoft's (Dialog controls ▸ Specify buttons): "The 'do it'
+/// action button(s) should appear as the leftmost buttons. The safe,
+/// nondestructive action should appear as the rightmost button." Finish is the
+/// default (Enter) and Not Now the close button (Escape), as in
+/// <see cref="StartOfYearDialog"/>'s and <see cref="SectionVerbDialog"/>'s other steps.
+/// </summary>
+internal static class ChangeLeftPartWayDialog
+{
+    /// <summary>The body under the title.</summary>
+    internal static StackPanel Body(ChangeLeftPartWay left, string identifier) =>
+        FactsQuestionDialog.Body(left.AsQuestion, identifier, reportsAProblem: true);
+
+    /// <summary>
+    /// The title and the three buttons. The caller sets the content. Finish and
+    /// Put Everything Back are greyed while the course is being deployed.
+    /// </summary>
+    internal static void SetTheButtons(ContentDialog dialog, ChangeLeftPartWay left)
+    {
+        dialog.Title = left.Title;
+        dialog.PrimaryButtonText = ChangeLeftPartWay.FinishButton;
+        dialog.SecondaryButtonText = ChangeLeftPartWay.PutEverythingBackButton;
+        dialog.CloseButtonText = ChangeLeftPartWay.NotNowButton;
+        dialog.PrimaryButtonStyle = null;
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        CanBeSettled(dialog, ChangesLeftPartWay.Current.CanBeSettledNow(left));
+    }
+
+    internal static void CanBeSettled(ContentDialog dialog, bool canBe)
+    {
+        DialogButtons.EnablePrimary(dialog, canBe);
+        dialog.IsSecondaryButtonEnabled = canBe;
+    }
+
+    /// <summary>
+    /// Keeps the two buttons right while <paramref name="left"/> is said: a
+    /// deploy of the course beginning or ending greys or ungreys them. Dispose
+    /// when the dialog says something else, or closes.
+    /// </summary>
+    internal static IDisposable Follow(ContentDialog dialog, ChangeLeftPartWay left) => new Follower(dialog, left);
+
+    /// <summary>
+    /// Told once, at launch: a section whose change was settled is shown as its
+    /// pages are now. A preview that runs is built again, and one the change
+    /// stopped is started (the mac's <c>showTheSectionAsItIsNow</c>).
+    /// </summary>
+    internal static void ShowTheSectionsFrom(DispatcherQueue uiThread)
+    {
+        ChangesLeftPartWay.Current.ShowTheSectionAsItIsNow = change =>
+        {
+            uiThread.TryEnqueue(() =>
+            {
+                if (App.WindowFor(change.Folder) is not { } window) return;
+                if (IsPreviewing(change)) _ = window.RebuildPreviewFor(change.CourseCode, change.Section);
+                else if (change.PreviewWasStopped) window.ShowPreviewFor(change.CourseCode, change.Section);
+            });
+            return Task.CompletedTask;
+        };
+        ChangesLeftPartWay.Current.StartThePreviewOwed = change => uiThread.TryEnqueue(() =>
+        {
+            if (!IsPreviewing(change)) App.WindowFor(change.Folder)?.ShowPreviewFor(change.CourseCode, change.Section);
+        });
+    }
+
+    private static bool IsPreviewing(ChangeLeftPartWay change) => PreviewLeases.Active.Any(lease =>
+        WorkingFolder.IsTheSame(lease.FolderPath, change.Folder)
+        && string.Equals(lease.CourseCode, change.CourseCode, StringComparison.OrdinalIgnoreCase)
+        && lease.SectionNumber == change.Section);
+
+    private sealed class Follower : IDisposable
+    {
+        private readonly ContentDialog _dialog;
+        private readonly ChangeLeftPartWay _left;
+        private bool _hasEnded;
+
+        internal Follower(ContentDialog dialog, ChangeLeftPartWay left)
+        {
+            _dialog = dialog;
+            _left = left;
+            CourseActivity.PublishChanged += LookAgain;
+            LeaseWatcher.Changed += LookAgain;
+        }
+
+        // Both are raised on any thread; the answer is drawn on the dialog's own.
+        private void LookAgain() => _dialog.DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (!_hasEnded) CanBeSettled(_dialog, ChangesLeftPartWay.Current.CanBeSettledNow(_left));
+        });
+
+        public void Dispose()
+        {
+            _hasEnded = true;
+            CourseActivity.PublishChanged -= LookAgain;
+            LeaseWatcher.Changed -= LookAgain;
+        }
+    }
+}

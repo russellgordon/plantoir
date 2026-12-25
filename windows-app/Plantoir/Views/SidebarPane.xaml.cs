@@ -2743,41 +2743,8 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         string? said = await StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                          () => TheFolderMovedUnderThisConfirmation(folder),
-                                                          RestoreCourseAnswers(folder, course.Code));
+                                                          () => TheFolderMovedUnderThisConfirmation(folder));
         await SayAfterStartOfYear(said);
-    }
-
-    /// <summary>
-    /// What Get Ready's Restore Course needs of this window (#899 W8c-2b, the
-    /// mac's <c>StartOfYearPreparation.restoreCourse</c>): every running
-    /// preview of the course stopped in its window, each stop awaited; the
-    /// same <see cref="RestoreWholeCourse"/> Restore from Backup… runs; and
-    /// each stopped preview started again through its window.
-    /// </summary>
-    internal StartOfYearRestoreAnswers RestoreCourseAnswers(string folder, string courseCode)
-    {
-        List<PreviewLeases.Lease> PreviewsOfTheCourse() => PreviewLeases.Active
-            .Where(lease => WorkingFolder.IsTheSame(lease.FolderPath, folder)
-                            && string.Equals(lease.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return new StartOfYearRestoreAnswers(
-            StopEveryPreviewOfTheCourse: async () =>
-            {
-                var stopped = new List<int>();
-                foreach (var lease in PreviewsOfTheCourse())
-                {
-                    if (App.WindowFor(lease.FolderPath) is not { } main) continue;
-                    await main.StopPreviewForAsync(lease.FolderPath, lease.CourseCode, lease.SectionNumber);
-                    stopped.Add(lease.SectionNumber);
-                }
-                return stopped;
-            },
-            RestoreWholeCourse: RestoreWholeCourse,
-            SectionsOfTheCourseNow: () => Workspace.Courses.FirstOrDefault(c => c.Code == courseCode)?.Configuration.SectionNumbers
-                                          ?? new List<int>(),
-            IsPreviewing: section => PreviewsOfTheCourse().Any(lease => lease.SectionNumber == section),
-            StartPreview: section => App.WindowFor(folder)?.ShowPreviewFor(courseCode, section));
     }
 
     private async Task SayAfterStartOfYear(string? said)
