@@ -304,6 +304,7 @@ public sealed partial class MainWindow : Window
                 JudgeTheEditMenuAgain();
                 RefreshReadiness();   // + and the menus, − with them
                 if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();
+                Picker.ShowWhetherTheFolderIsThere();   // Set Up This Folder
                 if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry
                     || (Workspace.Selection is null && Workspace.Courses.Count == 0)) ShowDetailForSelection();
             });

@@ -135,7 +135,12 @@ public sealed class WorkingFolderDriveTests
     [InlineData("SectionProblemsView.cs", "repair.IsEnabled = !TheFolderIsAway;", 2)]                                                        // a row's repair, made and followed
     [InlineData("CourseSettingsView.xaml.cs", "_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;", 1)]
     [InlineData("CourseSettingsView.xaml.cs", "owITeachButton.IsEnabled = !TheFolderIsAway;", 2)]                                            // How I Teach, made and followed
+    [InlineData("CourseSettingsView.xaml.cs", "PreviewAgainButton.IsEnabled = !TheFolderIsAway;", 2)]                                       // Preview, after a change is saved: offered and followed
     [InlineData("CourseSettingsView.xaml.cs", "_planning?.ShowWhetherTheFolderIsThere();", 1)]
+    [InlineData("PlanningTabView.cs", "ShowTheDoors();\n        ShowWhatTheButtonsCanDo();\n        _shareBar.LookAgain();", 1)]
+    [InlineData("PlanningTabView.cs", "_reload.IsEnabled = core is not null && isThere;", 1)]
+    [InlineData("PlanningTabView.cs", "_browser.IsEnabled = answer.Refusal is null && isThere;", 1)]
+    [InlineData("WorkspacePickerView.xaml.cs", "InitializeButton.IsEnabled = !_isSettingUp && !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);", 1)]
     [InlineData("PlanningTabView.cs", ".IsEnabled = isThere;", 3)]                                                                           // Plan a Unit with…
     [InlineData("PlanShareBarView.cs", "WorkingFolderDrive.IsAway(_folder) || _isAsking || _share.IsUnderWay", 1)]                           // what shares a plan
     [InlineData("SidebarPane.xaml.cs", "WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;", 1)]                                       // All Backups
@@ -144,10 +149,36 @@ public sealed class WorkingFolderDriveTests
     public void EachCommandButtonFollowsTheDrive(string file, string text, int times) =>
         Assert.Equal(times, Source("Views", file).Split(text).Length - 1);
 
-    /// <summary>The page of a reference course hears it from the window.</summary>
+    /// <summary>The page of a reference course, and the page of an empty folder, hear it from the window.</summary>
     [Fact]
-    public void TheReferenceCoursesPageIsToldByTheWindow() =>
-        Assert.Contains("if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();", Source("MainWindow.xaml.cs"));
+    public void TheReferenceCoursesPageIsToldByTheWindow()
+    {
+        string window = Source("MainWindow.xaml.cs");
+        Assert.Contains("if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();", window);
+        Assert.Contains("Picker.ShowWhetherTheFolderIsThere();", window);
+    }
+
+    /// <summary>The Preview in Course Settings asks before it stops the preview that is up, which could not be started again.</summary>
+    [Fact]
+    public void ThePreviewInCourseSettingsStopsNothingWhileTheDriveIsGone()
+    {
+        string settings = Source("Views", "CourseSettingsView.xaml.cs");
+        string press = settings[settings.IndexOf("private async void PreviewAgain_Click(", StringComparison.Ordinal)..];
+        int asked = press.IndexOf("if (TheFolderIsAway) return;", StringComparison.Ordinal);
+        Assert.InRange(asked, 0, press.IndexOf("StopPreviewForAsync(", StringComparison.Ordinal));
+    }
+
+    /// <summary>A click on a code in the map says nothing, least of all that its page is gone; and the plans are not read from a folder that is not there.</summary>
+    [Fact]
+    public void NothingUntrueIsSaidOfAFolderThatIsNotThere()
+    {
+        string coverage = Source("Views", "SectionDetailView.Coverage.cs");
+        string click = coverage[coverage.IndexOf("private void OpenTheCode(", StringComparison.Ordinal)..];
+        Assert.InRange(click.IndexOf("if (_isTornDown || TheFolderIsAway ||", StringComparison.Ordinal), 0, click.IndexOf("CoverageItem.Resolve(", StringComparison.Ordinal));
+        string planning = Source("Views", "PlanningTabView.cs");
+        string look = planning[planning.IndexOf("internal async void LookAgain(", StringComparison.Ordinal)..];
+        Assert.InRange(look.IndexOf("if (WorkingFolderDrive.IsAway(_workingFolder)) return;", StringComparison.Ordinal), 0, look.IndexOf("PlanningTab.LookIn(", StringComparison.Ordinal));
+    }
 
     /// <summary>A row's menu leaves out what needs the folder, read as it opens and while it is open.</summary>
     [Fact]

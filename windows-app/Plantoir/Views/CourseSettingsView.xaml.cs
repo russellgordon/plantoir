@@ -132,6 +132,7 @@ public sealed partial class CourseSettingsView : UserControl
         RefreshObsidianButton();
         RefreshUnitWordButton();
         if (_howITeachButton is not null) _howITeachButton.IsEnabled = !TheFolderIsAway;
+        PreviewAgainButton.IsEnabled = !TheFolderIsAway;
         _planning?.ShowWhetherTheFolderIsThere();
     }
 
@@ -640,6 +641,7 @@ public sealed partial class CourseSettingsView : UserControl
         StripText.Text = string.Join(" ", strip.Sentences);
         Strip.Visibility = strip.Sentences.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PreviewAgainButton.Visibility = strip.OffersPreview ? Visibility.Visible : Visibility.Collapsed;
+        PreviewAgainButton.IsEnabled = !TheFolderIsAway;
     }
 
     /// <summary>The bottom row, with Try Again beside it: <paramref name="sentence"/> until the change it is about is written.</summary>
@@ -2341,6 +2343,9 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private async void PreviewAgain_Click(object sender, RoutedEventArgs e)
     {
+        // Asked again before anything is stopped (#1068): a preview that is up
+        // could not be started again from a folder that is not there.
+        if (TheFolderIsAway) return;
         var open = _strip.OlderAmong(OpenPreviewsOfThisCourse());
         if (open.Count == 0)
         {

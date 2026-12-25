@@ -250,7 +250,7 @@ public class CoursePageTabsTests
     {
         Assert.Contains("PlanningTabWording.OpenInBrowser, \"planningOpenInBrowser\")", Planning);
         Assert.Contains("PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);", Planning);
-        Assert.Contains("_browser.IsEnabled = answer.Refusal is null;", Planning);
+        Assert.Contains("_browser.IsEnabled = answer.Refusal is null && isThere;", Planning);
         Assert.Contains("ToolTipService.SetToolTip(_browserFrame, help);", Planning);
         Assert.Contains("AutomationProperties.SetHelpText(_browser, help);", Planning);
         Assert.Contains("PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);", Planning);

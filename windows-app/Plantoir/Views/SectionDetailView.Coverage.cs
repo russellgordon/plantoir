@@ -342,10 +342,12 @@ public sealed partial class SectionDetailView
     /// Opens the expectation's page through the window's one Obsidian route, or
     /// says above the map why not. The record is read again first, so a map on
     /// screen that is older than its record is replaced, and nothing opens.
+    /// While the folder's drive is not connected (#1068) it does nothing, as the
+    /// greyed Open in Obsidian does: the page is not gone from the course.
     /// </summary>
     private void OpenTheCode(CoverageLink link)
     {
-        if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
+        if (_isTornDown || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         if (!FolderActions.ObsidianIsInstalled)
         {
             NoteTheClick(CoverageTabTrail.DidNotOpenText(link.Code, "whyNoObsidian"));

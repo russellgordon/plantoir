@@ -16,6 +16,8 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 - The section's page, Course Settings' Open in Obsidian, the sidebar's +, All Backups, the reference groups and the hidden pages' Review… and Dismiss follow it, with their ordinary help. Row menus leave the items out.
 - The hidden pages' line and the problems are not read again while the course's folder cannot be seen, so they stay.
 - From the review: Set School Year… on a reference course's page, Make the Map (Again), Put Everything Back and Finish, Fix with… and a row's repair, the unit word's Rename…, How I Teach, Plan a Unit with… and what shares a plan.
+- From the confirmation (C1 to C4): the Preview offered in Course Settings after a change is saved, asked again before anything is stopped; the Planning tab's Reload and Open in Browser (which keeps its ordinary help: the page is not gone); Set Up This Folder. A click on a code on the Coverage tab opens and says nothing. The map and the plans are not read while the drive is away, and are read once it is back.
+- `DeployFolderTests` posted "became key" with no window (C5): both posts have one now.
 - While the drive is gone the list of courses is kept, not read again. Once it is back, a list not read meanwhile, or lost before the look, is read by itself (`theFoldersDriveWentOrCameBack`).
 - Edit ▸ Undo and Redo grey by their own rule, judged again both ways (`UndoMenuReading.folderDriveChanged`). Change Deploy Time… and Remove Scheduled Deploy are greyed: each is an Undo step kept in the folder.
 
@@ -29,6 +31,7 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 
 - The home folder itself on a drive, or a drive mounted inside the home folder.
 - The drive goes while a command's own dialog is open.
+- Planning tab: the unit list, Back and Forward stay live while the drive is away; a page not yet opened cannot be shown then. Chosen for the first time while the drive is away, the tab is empty until the drive is back.
 - Course Settings' fields, switches and lists stay live: a change that cannot be saved says so itself.
 
 ## To prove
