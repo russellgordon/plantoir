@@ -6732,6 +6732,18 @@ another plan when the section has changed. Which sentence Get Ready says goes by
 who asked: an assistant keeps `startOfYearNeedsABackup`. Roll Over's own sheet for
 a held record or class page still comes first (`RollOverStoppedAt`).
 
+A change refused because another change is still being made (rulings 220.2 and
+223.10) offers Try Again, which saves a new backup in place of the one the refused
+attempt saved: that one does not hold the other change
+(`undo.savesOfSeveralPages.theCopyOfTheCourse`). One backup belongs to the change
+however often it is refused. `CourseArchiver.BackUpCourse` deletes the old one
+(`replacing`) once the new one is saved, before the five newest are counted, and
+unless something still needs it (`RemoveTheReplaced`). The links checklist and Get
+Ready save theirs in the app. The menus' are saved by their server, which deletes
+no backup: its answer names the old one (`AssistToolAnswer.ReplacedCopyKey`) and
+the app deletes it as the call ends (`CopiesSavedByAServer.StartTheirPasses`). The
+dialog tells the server which kind of Try Again it is (`TryingAgainMetaKey`).
+
 Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2,
 224.G4 and 224.2: an assistant's How I Teach page is no longer saved without
 its backup), and an assistant's Roll Over says "nothing was changed" as the
@@ -10106,7 +10118,7 @@ ticked to go out, it only repeated Return. The split is
 `ClassesDatedLater.AnswerAtDeploy` (ticked → kept at its date, unticked →
 hidden), so the direction is unit-tested rather than read off the view
 (`ClassesDatedLaterAtDeployTests.TickedIsKept_UntickedIsHidden`). Deploy
-Ticked records the ticked as kept, then hides the unticked with Hide Pages…'s
+Ticked hides the unticked with Hide Pages…'s
 OWN call through this window's `plantoir-mcp`
 (`MainWindow.HideClassesForTheDeploy` → `SectionVerbs.Perform`) — so it is
 backed up as `_menu-section<N>`, Section ▸ Undo Last Change takes it back, and
@@ -10116,11 +10128,22 @@ restart (the plan review's M1; a hide that failed would otherwise leave the
 teacher with no preview for a deploy that never happened). Its "ran from a
 menu" line names Hide Pages…, whose call it is, with "N classes dated later,
 unticked at Deploy" as its counts (`ClassesDatedLater.UntickedAtDeployCounts`)
-— the mac's own words since #694. An unticked class still visible
-afterwards stops the deploy, and the teacher is shown what the hide said. The
-"asked about…" line is written AFTER the hide, so a hide that left a class
-visible is recorded as cancelled rather than as hidden (the mac writes it
-before the hide, so its line can count a class as hidden that is not).
+— the mac's own words since #694. The ticked are recorded as kept only once the
+hide has worked.
+
+**A hide stopped with nothing changed keeps the deploy waiting** (#1068, ruling
+225.10): the backup, a page in use, or another change still being made is said
+as Hide Pages says it, with Try Again (the default) and Cancel
+(`HideStoppedAtDeployDialog`, through `DialogGate.ShowInTurnAsync`). Try Again
+hides the same classes and the deploy goes on
+(`ClassesDatedLater.HideUntilAnswered`); Cancel ends both, with nothing hidden,
+kept or deployed. They are called the classes unticked, or the meetings (ruling
+226.1), never the pages ticked: the window tells its server so in the call's
+`_meta` (`AssistWorkspace.UntickedAtDeployMetaKey`), as it tells it Try Again.
+Any other unticked class still visible afterwards stops the deploy, and the
+teacher is shown what the hide said. The "asked about…" line is written once,
+at the end, not at each try, so a hide that left a class visible is recorded as
+cancelled.
 
 **The in-app assistant always gets a window here.** `AssistWindow.MainWindowForBuilds`
 opens a main window on the section's folder when none shows it, so
@@ -19602,7 +19625,7 @@ A whole unit or the pages ticked or named, published or hidden, Get Ready, Dupli
 - **The step stays in flight on its own Undo list**, so both buttons work from what the list kept, never from the backup. The window settles a step its server made: the answer carries it in `_meta` (`AssistToolAnswer.LeftPartWayKey`), and each call to the server carries what still waits (`ChangesLeftPartWay.MetaKey`), so a later change made there is never taken back (`UndoLaterChange`).
 - **Told to the teacher, a step is settled by nothing else in that process** (`UndoProcessMemory.NoteLeftToTheTeacher`); at the next launch recovery settles it as any other.
 
-- **A publish or a hide is a table** (ruling 224.1): in the same dialog, a row for each page and what it is now, Published or Hidden, in File Explorer's order (`ChangeLeftPartWay.PageRows`). Eight rows and part of the next show, then it scrolls, the headings outside it; in a short window or with large text the rows give way, so the buttons stay in view (`PageTableLayout.ListMostTall`). `PageListTable` is the one maker of a list of names in a message, with one column (the missing pictures) or two. The names are joined only for an assistant. Closing the window is Not Now. At Deploy, the hide of the classes unticked there says the same in a dialog that follows the question, and nothing is deployed.
+- **A publish or a hide is a table** (ruling 224.1): in the same dialog, a row for each page and what it is now, Published or Hidden, in File Explorer's order (`ChangeLeftPartWay.PageRows`). Eight rows and part of the next show, then it scrolls, the headings outside it; in a short window or with large text the rows give way, so the buttons stay in view (`PageTableLayout.ListMostTall`). `PageListTable` is the one maker of a list of names in a message, with one column (the missing pictures) or two. The names are joined only for an assistant. Closing the window is Not Now. At Deploy, the hide of the classes unticked there says the same in a dialog that follows the question, under its own title (the classes you unticked, ruling 226.1; one class by its name, even with a page it links to), and nothing is deployed. Its Try Again, once another window has put the pages back, hides the same classes and still calls them unticked.
 - **A page is counted once.** A page with a new name is two files on the Undo list: the planner says which (`UndoActionStep.Remove(path, nowAt)`), and `UndoDoor.StandingOf` counts the one under its new name, done once the old name is gone.
 - **One page alone** (ruling 224.G3; 225.6): what the step changes decides, not what was asked for (`UndoLeftPartWay.PagesChanged`). Its title names the page and the only fact is the likely cause, which on Windows also names a program using the page (`onWindows.onePageCauseCases`).
 - **Another program saved a page at the same moment** (rulings 223.7, 223.9, 224.G1, 224.G2; `whenAnotherProgramChangedAPage`): its version is never left in a hidden file once the step is closed. A button, a recovery or a later change gives it its visible name (`UndoVersionsKept.NameEach`), except where a recovery ends `couldNotPutBack`: there the contract keeps the hidden name, and a button gives it the visible one. Only Finish and Put Everything Back tell the teacher, once; Plantoir's own tries leave the step, or keep the banner, while one is untold (`Settle(wish, silently: true)`). What is untold is never held in one process: the change carries each version's page and SHA (`VersionsSeen`), and the button looks for that content beside the page (`UndoVersionsKept.Told`), so a step closed by the menu's server or by another window is told all the same. One page alone that was raced is finished at once and said over the answer (`UndoActionStep.SettlesARaceOnItsOnePage`). An assistant says the same as sentences.

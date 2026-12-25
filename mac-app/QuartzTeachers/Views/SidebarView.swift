@@ -229,7 +229,9 @@ struct SidebarView: View {
                                         if !workspace.restoreOfABackupWaits(item.courseCode) {
                                             Button("Restore…", systemImage: "arrow.uturn.backward") {
                                                 select(SidebarSelection.backup(item.id))
-                                                workspace.backupRestoreRequest = item
+                                                workspace.whenTheFolderIsThere {
+                                                    workspace.backupRestoreRequest = item
+                                                }
                                             }
                                         }
                                         // The Import sheet, with this zip already
@@ -237,17 +239,23 @@ struct SidebarView: View {
                                         // fourth one.
                                         Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
                                             select(SidebarSelection.backup(item.id))
-                                            workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                            workspace.whenTheFolderIsThere {
+                                                workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                            }
                                         }
                                         .accessibilityIdentifier("importBackupForReference-\(item.id)")
                                         Button("Show in Finder", systemImage: "finder") {
                                             select(SidebarSelection.backup(item.id))
-                                            NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                            workspace.whenTheFolderIsThere {
+                                                NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                            }
                                         }
                                         Divider()
                                         Button("Delete Backup", systemImage: "trash", role: .destructive) {
                                             select(SidebarSelection.backup(item.id))
-                                            workspace.requestDeleteBackup(item)
+                                            workspace.whenTheFolderIsThere {
+                                                workspace.requestDeleteBackup(item)
+                                            }
                                         }
                                     }
                                 }
@@ -276,7 +284,9 @@ struct SidebarView: View {
                                         if !workspace.restoreFromArchivedWaits(item) {
                                             Button("Restore", systemImage: "arrow.uturn.backward") {
                                                 select(SidebarSelection.archived(item.id))
-                                                workspace.restore(item)
+                                                workspace.whenTheFolderIsThere {
+                                                    workspace.restore(item)
+                                                }
                                             }
                                         }
                                         // A whole course only: a section's archive
@@ -284,18 +294,24 @@ struct SidebarView: View {
                                         if item.sectionNumber == nil {
                                             Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
                                                 select(SidebarSelection.archived(item.id))
-                                                workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                                workspace.whenTheFolderIsThere {
+                                                    workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                                }
                                             }
                                             .accessibilityIdentifier("importArchiveForReference-\(item.id)")
                                         }
                                         Button("Show in Finder", systemImage: "finder") {
                                             select(SidebarSelection.archived(item.id))
-                                            NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                            workspace.whenTheFolderIsThere {
+                                                NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                            }
                                         }
                                         Divider()
                                         Button("Delete Archive", systemImage: "trash", role: .destructive) {
                                             select(SidebarSelection.archived(item.id))
-                                            workspace.deleteArchive(item)
+                                            workspace.whenTheFolderIsThere {
+                                                workspace.deleteArchive(item)
+                                            }
                                         }
                                     }
                                 }
@@ -634,7 +650,8 @@ struct SidebarView: View {
                 StartOfYearSheet(model: StartOfYearSheetModel(
                     course: request.course,
                     sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL
+                    workspaceURL: workspaceURL,
+                    windowsVerbs: { return workspace.sectionVerbs() }
                 ))
             }
         }
@@ -816,7 +833,9 @@ struct SidebarView: View {
             // itself, contentShape only reshapes bounds that are already
             // just the glyph, which is why it appeared to do nothing.
             Button {
-                workspace.isShowingNewCourseWizard = true
+                workspace.whenTheFolderIsThere {
+                    workspace.isShowingNewCourseWizard = true
+                }
             } label: {
                 Label("Add Course or Club", systemImage: "plus")
                     .labelStyle(.iconOnly)
@@ -838,7 +857,7 @@ struct SidebarView: View {
                 // Course ▸ / Section ▸ Remove… are one command.
                 if workspace.selectedRowIsInTheList,
                    let item = SubjectMenuRules.minusButtonItem(for: menuCommands.situation.row) {
-                    performMenuItem(item)
+                    performFromTheKeyboardOrAButton(item)
                 }
             } label: {
                 Label("Remove Selected", systemImage: "minus")
@@ -1166,7 +1185,9 @@ struct SidebarView: View {
         if !workspace.longChangeIsUnderWay(course.code) && !workspace.isBeingUndone(course.code) {
             Button(CopyPageWording.menuItem, systemImage: "doc.on.doc") {
                 select(row)
-                copyPageCourse = course
+                workspace.whenTheFolderIsThere {
+                    copyPageCourse = course
+                }
             }
             .accessibilityIdentifier("copyAPage-\(course.code)")
             Divider()
@@ -1180,9 +1201,19 @@ struct SidebarView: View {
         guard let workspaceURL = workspace.workspaceURL else {
             return
         }
-        linksChecklistFromTheMenu = LinksChecklistSheetModel.opened(
+        let again: @MainActor () -> Void = {
+            openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
+        }
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: again) {
+            return
+        }
+        let opened: LinksChecklistSheetModel? = LinksChecklistSheetModel.opened(
             .fromTheMenu, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
         )
+        if (opened?.hasNothingToList ?? true) && workspace.stopsBecauseTheFolderIsAway(goingOnWith: again) {
+            return
+        }
+        linksChecklistFromTheMenu = opened
     }
 
     /// The line beside a control a rename greys (Course Settings, a section's
@@ -1208,7 +1239,9 @@ struct SidebarView: View {
         if !workspace.startOfYearGroupWaits(course.code) {
             Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
                 select(row)
-                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
+                workspace.whenTheFolderIsThere {
+                    startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
+                }
             }
             .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
             // The links checklist, on demand (#379): whenever the last build
@@ -1420,15 +1453,19 @@ struct SidebarView: View {
         if group.isRenamable && workspace.referenceGroupsMayChange {
             Button(ReferenceGroupWording.renameGroupMenuItem, systemImage: "pencil") {
                 select(row)
-                workspace.renameGroupRequest = group
+                workspace.whenTheFolderIsThere {
+                    workspace.renameGroupRequest = group
+                }
             }
             .accessibilityIdentifier("renameReferenceGroup-\(group.id)")
         }
         if group.group.isMade && workspace.mayRemoveReferenceGroup(group) {
             Button(ReferenceGroupWording.removeGroupMenuItem, systemImage: "folder.badge.minus") {
                 select(row)
-                Task { @MainActor in
-                    await workspace.removeReferenceGroup(group)
+                workspace.whenTheFolderIsThere {
+                    Task { @MainActor in
+                        await workspace.removeReferenceGroup(group)
+                    }
                 }
             }
             .accessibilityIdentifier("removeReferenceGroup-\(group.id)")
@@ -1451,7 +1488,9 @@ struct SidebarView: View {
                                 return
                             }
                             select(row)
-                            workspace.moveReferenceCourse(course, to: target.place)
+                            workspace.whenTheFolderIsThere {
+                                workspace.moveReferenceCourse(course, to: target.place)
+                            }
                         }
                     ))
                     .accessibilityIdentifier("moveToGroup-\(course.code)-\(target.id)")
@@ -1459,8 +1498,10 @@ struct SidebarView: View {
                 Divider()
                 Button(ReferenceGroupWording.newGroupMenuItem) {
                     select(row)
-                    workspace.newGroupThenMove = course.code
-                    workspace.isMakingAReferenceGroup = true
+                    workspace.whenTheFolderIsThere {
+                        workspace.newGroupThenMove = course.code
+                        workspace.isMakingAReferenceGroup = true
+                    }
                 }
                 .accessibilityIdentifier("moveToNewGroup-\(course.code)")
             }
@@ -1503,7 +1544,9 @@ struct SidebarView: View {
                         openInObsidianItem(forReferenceCourse: course, sectionNumber: nil, row: row)
                         Button(ReferenceWording.setSchoolYearMenuItem, systemImage: "calendar") {
                             select(row)
-                            workspace.schoolYearRequestCode = course.code
+                            workspace.whenTheFolderIsThere {
+                                workspace.schoolYearRequestCode = course.code
+                            }
                         }
                         .accessibilityIdentifier("setSchoolYear-\(course.code)")
                         moveToGroupMenu(for: course, row: row)
@@ -1619,7 +1662,9 @@ struct SidebarView: View {
                 select(row)
                 // #518: a SECTION row opens the page its preview shows, while
                 // it shows one; a course row (no section) opens the course.
-                workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+                workspace.whenTheFolderIsThere {
+                    workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+                }
             }
             Divider()
         }
@@ -1642,7 +1687,9 @@ struct SidebarView: View {
                 // The one route (`WorkspaceModel.openInObsidian`), which locks
                 // the pages again and asks for the note the first time — and,
                 // for a section row, opens the page its preview shows (#518).
-                workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+                workspace.whenTheFolderIsThere {
+                    workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: sectionNumber != nil)
+                }
             }
             .accessibilityIdentifier("openInObsidian-\(course.code)")
             Divider()
@@ -1668,7 +1715,9 @@ struct SidebarView: View {
            let folder = workspace.workspaceURL {
             Button(ClaudeCodeLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
-                reviseWithClaude(course: course, folder: folder)
+                workspace.whenTheFolderIsThere {
+                    reviseWithClaude(course: course, folder: folder)
+                }
             }
             .accessibilityIdentifier("reviseWithClaude-\(course.code)")
         }
@@ -1711,7 +1760,9 @@ struct SidebarView: View {
            let folder = workspace.workspaceURL {
             Button(CodexLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
-                reviseWithCodex(course: course, folder: folder)
+                workspace.whenTheFolderIsThere {
+                    reviseWithCodex(course: course, folder: folder)
+                }
             }
             .accessibilityIdentifier("reviseWithCodex-\(course.code)")
         }
@@ -1751,7 +1802,9 @@ struct SidebarView: View {
            let folder = workspace.workspaceURL {
             Button(CopilotLauncher.menuItemTitle, systemImage: "sparkles") {
                 select(row)
-                reviseWithCopilot(course: course, folder: folder)
+                workspace.whenTheFolderIsThere {
+                    reviseWithCopilot(course: course, folder: folder)
+                }
             }
             .accessibilityIdentifier("reviseWithCopilot-\(course.code)")
         }
@@ -1802,7 +1855,9 @@ struct SidebarView: View {
            let folder = workspace.workspaceURL {
             Button(ReviseWithMenu.localAssistantTitle, systemImage: "sparkles") {
                 select(SidebarSelection.section(course.code, sectionNumber))
-                reviseWithLocalAssistant(course: course, sectionNumber: sectionNumber, folder: folder)
+                workspace.whenTheFolderIsThere {
+                    reviseWithLocalAssistant(course: course, sectionNumber: sectionNumber, folder: folder)
+                }
             }
             .accessibilityIdentifier("reviseWithAI-\(course.code)-section\(sectionNumber)")
         }
@@ -1813,11 +1868,15 @@ struct SidebarView: View {
     func folderMenuItems(for folderURL: URL, row: SidebarSelection) -> some View {
         Button("Show in Finder", systemImage: "finder") {
             select(row)
-            FolderActions.showInFinder(folderURL)
+            workspace.whenTheFolderIsThere {
+                FolderActions.showInFinder(folderURL)
+            }
         }
         Button("New Terminal at Folder", systemImage: "terminal") {
             select(row)
-            FolderActions.openTerminal(at: folderURL)
+            workspace.whenTheFolderIsThere {
+                FolderActions.openTerminal(at: folderURL)
+            }
         }
     }
 
@@ -1877,31 +1936,37 @@ struct SidebarView: View {
             if !course.isKeptForReference {
                 Button(SectionMenu.title(for: .changeDeployTime, noun: course.configuration.classNoun) ?? "", systemImage: "clock") {
                     select(row)
-                    scheduleRequest = ScheduledDeployRequest(
-                        course: course,
-                        sectionNumber: sectionNumber,
-                        when: scheduledFor
-                    )
+                    workspace.whenTheFolderIsThere {
+                        scheduleRequest = ScheduledDeployRequest(
+                            course: course,
+                            sectionNumber: sectionNumber,
+                            when: scheduledFor
+                        )
+                    }
                 }
                 .accessibilityIdentifier("changeDeployTime-\(course.code)-section\(sectionNumber)")
             }
             Button(ScheduledDeployRemovalWording.menuItem, systemImage: ScheduledDeployRemovalWording.menuSymbol) {
                 select(row)
-                cancelScheduledDeploy(ScheduledDeployRequest(
-                    course: course,
-                    sectionNumber: sectionNumber,
-                    when: scheduledFor
-                ))
+                workspace.whenTheFolderIsThere {
+                    cancelScheduledDeploy(ScheduledDeployRequest(
+                        course: course,
+                        sectionNumber: sectionNumber,
+                        when: scheduledFor
+                    ))
+                }
             }
             .accessibilityIdentifier("cancelScheduledDeploy-\(course.code)-section\(sectionNumber)")
         } else if !course.isKeptForReference {
             Button("Schedule Deploy…", systemImage: "clock") {
                 select(row)
-                scheduleRequest = ScheduledDeployRequest(
-                    course: course,
-                    sectionNumber: sectionNumber,
-                    when: nil
-                )
+                workspace.whenTheFolderIsThere {
+                    scheduleRequest = ScheduledDeployRequest(
+                        course: course,
+                        sectionNumber: sectionNumber,
+                        when: nil
+                    )
+                }
             }
             .accessibilityIdentifier("scheduleDeploy-\(course.code)-section\(sectionNumber)")
         }
@@ -2005,7 +2070,9 @@ struct SidebarView: View {
         if course.isKeptForReference {
             Button(ReferenceWording.setSchoolYearMenuItem, systemImage: "calendar") {
                 select(row)
-                workspace.schoolYearRequestCode = course.code
+                workspace.whenTheFolderIsThere {
+                    workspace.schoolYearRequestCode = course.code
+                }
             }
             .accessibilityIdentifier("setSchoolYear-\(course.code)")
             moveToGroupMenu(for: course, row: row)
@@ -2014,7 +2081,9 @@ struct SidebarView: View {
             if busyReason == nil && !undoing {
                 Button(ReferenceWording.keepACopyMenuItem, systemImage: "books.vertical") {
                     select(row)
-                    keepACopyCourse = course
+                    workspace.whenTheFolderIsThere {
+                        keepACopyCourse = course
+                    }
                 }
                 .accessibilityIdentifier("keepACopy-\(course.code)")
                 Divider()
@@ -2031,13 +2100,17 @@ struct SidebarView: View {
                 // onChange). The field works on an unselected row.
                 // "Rename", as Course ▸ Rename names it (#457, the HIG sweep).
                 Button("Rename", systemImage: "pencil") {
-                    workspace.renamingCourseCode = course.code
+                    workspace.whenTheFolderIsThere {
+                        workspace.renamingCourseCode = course.code
+                    }
                 }
                 .accessibilityIdentifier("renameCourse-\(course.code)")
                 Divider()
                 Button("Add Section…", systemImage: "doc.badge.plus") {
                     select(row)
-                    addSection(to: course)
+                    workspace.whenTheFolderIsThere {
+                        addSection(to: course)
+                    }
                 }
                 Divider()
             }
@@ -2070,7 +2143,9 @@ struct SidebarView: View {
     func removeItem(_ title: String, course: Course, row: SidebarSelection) -> some View {
         return Button(title, systemImage: "archivebox", role: .destructive) {
             select(row)
-            removeTheSelection()
+            workspace.whenTheFolderIsThere {
+                removeTheSelection()
+            }
         }
     }
 
@@ -2395,7 +2470,7 @@ struct SidebarView: View {
             return false
         }
         if item == .renameGroup {
-            performMenuItem(item)
+            performFromTheKeyboardOrAButton(item)
             return true
         }
         if workspace.courseThatCanBeRenamed == nil {
@@ -2407,8 +2482,24 @@ struct SidebarView: View {
             NSSound.beep()
             return true
         }
-        workspace.beginRenamingSelectedCourse()
+        workspace.whenTheFolderIsThere {
+            workspace.beginRenamingSelectedCourse()
+        }
         return true
+    }
+
+    /// A menu item run by a key or the − button. The menu bar's own way
+    /// (`MenuRoute`) has asked already whether the working folder is there;
+    /// these ask here (#1068, ruling 225.5). An item that is greyed only
+    /// beeps, as before.
+    func performFromTheKeyboardOrAButton(_ item: SubjectMenuRules.Item) {
+        if !SubjectMenuRules.enabledItems(menuCommands.situation).contains(item) {
+            NSSound.beep()
+            return
+        }
+        workspace.whenTheFolderIsThere {
+            performMenuItem(item)
+        }
     }
 
     /// Delete, pressed with a sidebar row selected: runs the item the menu
@@ -2424,7 +2515,7 @@ struct SidebarView: View {
         guard let item = SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row) else {
             return
         }
-        performMenuItem(item)
+        performFromTheKeyboardOrAButton(item)
     }
 
     /// The −, the menus and the Delete key: removes the selected course or

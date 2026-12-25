@@ -886,10 +886,16 @@ public sealed partial class SidebarPane : UserControl
         };
         var showItem = new MenuFlyoutItem { Text = "Show in File Explorer", Icon = new FontIcon { Glyph = ExplorerGlyph } };
         // The dialog stays: nothing is asked. One Explorer window per folder.
-        showItem.Click += (_, _) =>
+        void ShowThem()
         {
             foreach (var inFolder in Chosen().GroupBy(b => Path.GetDirectoryName(b.FilePath), StringComparer.OrdinalIgnoreCase))
                 FolderActions.ShowInFileExplorer(inFolder.First().FilePath);
+        }
+        showItem.Click += async (_, _) =>
+        {
+            // The folder has gone: this dialog closes first, as for Restore…, and the window says so (#1068, ruling 225.5).
+            if (askedIn is null || await FolderThatIsAway.LookAsync(askedIn) is null) ShowThem();
+            else AskAfterClosing(() => { ShowThem(); return Task.CompletedTask; });
         };
         // Its words are set as the menu opens, for what it will delete (deleteBackup.titles).
         var deleteItem = new MenuFlyoutItem { Text = BackupDeleteWording.DeleteBackupsCommand(1), Icon = new FontIcon { Glyph = Glyphs.Remove } };
@@ -936,6 +942,7 @@ public sealed partial class SidebarPane : UserControl
             pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (!await _window.TheFolderIsThereAsync()) return;
         await ask();
     }
 
@@ -1367,7 +1374,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         // Backing up stays available mid-preview — it only reads (row 106).
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
-            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
+            MenuItem("Back Up Now", RestoreGlyph, SelectingWithoutAsking(row, () => _ = BackUpCourse(course)))));
         // #241: a frozen copy, kept beside the live course. Offered on a live
         // course only; a copy of a frozen copy has no purpose.
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.KeepACopyForReference,
@@ -1927,7 +1934,7 @@ public sealed partial class SidebarPane : UserControl
 
     // ---- Footer actions --------------------------------------------------
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _ = OpenNewCourseWizard();
+    private void Add_Click(object sender, RoutedEventArgs e) => _window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());
 
     /// <summary>
     /// The − button runs Remove Course, Remove Section or Remove Group through the menu
@@ -2753,6 +2760,18 @@ public sealed partial class SidebarPane : UserControl
     private async Task OpenLinksChecklist(Course course, int section)
     {
         if (Workspace.WorkspacePath is not { } folder) return;
+        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is null
+            || !Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
+        {
+            // Nothing found, in a folder that has just gone, says nothing of the section (#1068, ruling 225.5).
+            switch (await _window.AskForTheFolderAsync())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await OpenLinksChecklist(course, section);
+                    return;
+            }
+        }
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is not { } offer) return;
         string? said;
         if (!Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
@@ -2777,7 +2796,10 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         string? said = await StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                          () => TheFolderMovedUnderThisConfirmation(folder), showInTurn: ShowWhenTheSlotIsFree);
+                                                          () => TheFolderMovedUnderThisConfirmation(folder),
+                                                          behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),
+                                                          behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),
+                                                          askForTheFolder: _window.AskForTheFolderAsync, showInTurn: ShowWhenTheSlotIsFree);
         await SayAfterStartOfYear(said);
     }
 

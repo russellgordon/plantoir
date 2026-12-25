@@ -715,7 +715,11 @@ final class ClubNounTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(source.contains("SectionVerbs.addClassCounts(model.way, noun: course.configuration.classNoun)"))
-        XCTAssertTrue(source.contains("AssistWording.untickedAtDeployCounts(count: hidden.count, noun: course.configuration.classNoun)"))
+        let atDeploy: String = try String(
+            contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/Section/LaterClassesAtDeployAnswer.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(atDeploy.contains("AssistWording.untickedAtDeployCounts(count: hidden.count, noun: noun)"))
     }
 
     /// Review 2, MEDIUM 2: a make-room plan that runs out of dates tells a

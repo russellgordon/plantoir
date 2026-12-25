@@ -381,6 +381,13 @@ public static class SubjectMenuRules
     };
 
     /// <summary>
+    /// Whether <paramref name="item"/> asks for the working folder before it begins
+    /// (<c>aCommandWhileTheFolderIsAway</c>, #1068): all but those that need none,
+    /// and Preview and Back Up Now, which say it in their own words.
+    /// </summary>
+    public static bool AsksForTheFolder(Item item) => item != Item.BackUpNow && !NeedNoFolder.Contains(item);
+
+    /// <summary>
     /// The enabled items that stay enabled while the working folder's drive is
     /// not connected (#1068, ruling 225.5). Preview stays only as Stop Preview:
     /// starting one reads the folder.

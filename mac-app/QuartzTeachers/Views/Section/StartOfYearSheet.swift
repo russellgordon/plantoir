@@ -50,6 +50,10 @@ final class StartOfYearSheetModel {
         /// versions of several pages were kept (`VersionsKeptStep`).
         case versionsKept(AnotherProgramChangedAPage)
 
+        /// The working folder is away (#1068, ruling 225.5): the plan Try
+        /// Again carries out, or nil when none could be read yet.
+        case folderAway(StartOfYearPlan?)
+
         /// Put Everything Back or Finish has worked: the sheet closes.
         case settled
     }
@@ -68,6 +72,11 @@ final class StartOfYearSheetModel {
     /// The last stop, for the alert over the sheet; nil once tried again.
     private(set) var stoppedChange: StoppedChange?
 
+    /// The window's commands, which remember a front page left behind.
+    /// Asked when Go or Try Again has ended, never while the sheet is drawn:
+    /// the first asking makes them.
+    private let windowsVerbs: () -> SectionVerbs?
+
     /// The day "already taught" is counted from. Injectable for tests.
     private let readToday: () -> CalendarDay
 
@@ -78,6 +87,10 @@ final class StartOfYearSheetModel {
 
     /// The copy the stopped Go saved, which Try Again uses (#1068).
     private var copyOfTheStoppedGo: URL?
+
+    /// A copy saved before another change finished, which the next Go saves a
+    /// new one in place of (`theCopyOfTheCourse`).
+    private var copyToReplace: URL?
 
     /// When this section's own scheduled deploy will run, if one is set.
     /// Injectable so a test can show the sheet with that warning (#589's
@@ -91,6 +104,8 @@ final class StartOfYearSheetModel {
     var planShown: StartOfYearPlan? {
         switch stage {
         case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
+            return plan
+        case .folderAway(let plan):
             return plan
         default:
             return nil
@@ -117,6 +132,7 @@ final class StartOfYearSheetModel {
     init(course: Course,
          sectionNumber: Int,
          workspaceURL: URL,
+         windowsVerbs: @escaping () -> SectionVerbs? = { return nil },
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
          backUp: @escaping (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
              return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
@@ -129,6 +145,7 @@ final class StartOfYearSheetModel {
         self.course = course
         self.sectionNumber = sectionNumber
         self.workspaceURL = workspaceURL
+        self.windowsVerbs = windowsVerbs
         self.readToday = today
         self.backUp = backUp
         self.readScheduledDeploy = scheduledDeploy
@@ -144,6 +161,11 @@ final class StartOfYearSheetModel {
             today: readToday(), scheduledDeploy: scheduled
         ) {
         case .failure(let problem):
+            if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+                // A section with no pages, read from a folder that has gone.
+                say(away, over: nil)
+                return
+            }
             stage = .problem(problem.sentence)
         case .success(let plan):
             stage = .ready(plan)
@@ -161,13 +183,37 @@ final class StartOfYearSheetModel {
 
     /// Press Try Again: the same plan from the start, held to the pages as
     /// they are now, so one that has changed is shown before it is carried out.
+    /// Where only the front page is behind, it alone is tried (#1175).
     func tryAgain() async {
         switch stage {
+        case .done(let done):
+            guard let behind = stoppedChange?.frontPage else {
+                return
+            }
+            stoppedChange = nil
+            stage = .working
+            let stillBehind: FrontPageStillShows? = await StartOfYearPreparation.tryTheFrontPageAgain(behind, in: course)
+            stage = .done(done)
+            say(stillBehind)
         case .saveStopped(_, let plan), .backupStopped(_, let plan):
             await carryOut(plan)
+        case .folderAway(let plan):
+            if let plan {
+                await carryOut(plan)
+                return
+            }
+            stoppedChange = nil
+            load()
         default:
             return
         }
+    }
+
+    /// The working folder is away (#1068, ruling 225.5), over the plan if one
+    /// was read.
+    private func say(_ away: FolderThatIsAway, over plan: StartOfYearPlan?) {
+        stage = .folderAway(plan)
+        stoppedChange = StoppedChange.theFolderIsAway(away)
     }
 
     private func carryOut(_ plan: StartOfYearPlan) async {
@@ -180,18 +226,27 @@ final class StartOfYearSheetModel {
             workspaceURL: workspaceURL,
             today: readToday(),
             copyAlreadySaved: copyOfTheStoppedGo,
+            copyToReplace: copyToReplace,
             backUp: backUp
         )
         switch outcome {
         case .done(let done):
             stage = .done(done)
+            say(done.frontPageStillShows)
         case .changedSinceShown(let fresh):
             notice = StartOfYearWording.changedSinceShown
             stage = .ready(fresh)
         case .refused(let sentence):
+            if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+                say(away, over: plan)
+                return
+            }
             stage = .problem(sentence)
         case .saveStopped(let stopped, let copy):
-            copyOfTheStoppedGo = copy
+            // One saved before another change finished does not hold it, so
+            // Try Again saves a new one in its place.
+            copyOfTheStoppedGo = stopped.isForAnotherChange ? nil : copy
+            copyToReplace = stopped.isForAnotherChange ? copy : nil
             stage = .saveStopped(stopped, plan)
             stoppedChange = StoppedChange(stopped)
         case .backupStopped(let stopped):
@@ -234,6 +289,19 @@ final class StartOfYearSheetModel {
         stoppedChange = StoppedChange(left)
     }
 
+    /// Get Ready is done, and the front page is behind: the alert is over
+    /// the answer (#1175). The window remembers it, or forgets it once right.
+    private func say(_ behind: FrontPageStillShows?) {
+        windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
+        if let behind {
+            stoppedChange = StoppedChange(behind)
+        }
+    }
+
+    /// The alert's Done, where the sheet stays with its answer to read.
+    func letGoOfTheStop() {
+        stoppedChange = nil
+    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
@@ -375,6 +443,10 @@ struct StartOfYearSheet: View {
             model.load()
         }
         .stoppedChangeAlert(model.stoppedChange, leave: {
+            if model.stoppedChange?.closesItsSheet == false {
+                model.letGoOfTheStop()
+                return
+            }
             dismiss()
         }, tryAgain: {
             Task { @MainActor in
@@ -405,13 +477,13 @@ struct StartOfYearSheet: View {
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .reading, .working, .settled:
+        case .reading, .working, .settled, .folderAway(nil):
             ProgressView()
                 .accessibilityLabel(Text(StartOfYearWording.wheel))
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .ready, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
+        case .ready, .saveStopped, .backupStopped, .leftPartWay, .versionsKept, .folderAway:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -616,7 +688,8 @@ struct StartOfYearSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
+            case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan),
+                 .folderAway(let plan?):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
@@ -638,7 +711,7 @@ struct StartOfYearSheet: View {
                 // button the default button." Escape is still Cancel.
                 .defaultButton(isEnabled: !plan.changesNothing, isTheDefault: false)
                 .accessibilityIdentifier("startOfYearGo")
-            case .reading, .working, .settled:
+            case .reading, .working, .settled, .folderAway(nil):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }

@@ -168,17 +168,24 @@ builder.Services.AddMcpServer(options =>
         }
         var topBefore = workspace.TopOfTheUndoList;
         // #990: the window names the menu its item is in, in the call's _meta,
-        // so the copy saved before it names Section or Classes. These four are
+        // so the copy saved before it names Section or Classes. These five are
         // this call's alone (#1096), and forgotten after it.
         workspace.MenuOfTheChange = AssistWorkspace.MenuNamed(
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
         // #1027: the selected section's course, for a sentence with no course of its own.
         workspace.MenuCourseOfTheCall = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.CourseMetaKey);
-        // #1068: Try Again uses the copy of the course the stopped attempt saved.
-        workspace.IsTryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey) == "yes";
+        // #1068: Try Again uses the copy of the course the stopped attempt saved, or saves one in its place.
+        string? tryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey);
+        workspace.IsTryingAgain = tryingAgain is AssistWorkspace.TryingAgainWithItsCopy or AssistWorkspace.TryingAgainWithANewCopy;
+        if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();
+        // #1068: the classes unticked at Deploy are never called the pages ticked.
+        workspace.HidesWhatWasUntickedAtDeploy = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.UntickedAtDeployMetaKey) == "yes";
         // #1068: the changes left part way that the window still shows. Only
         // from Plantoir's own windows: an outside assistant's is never heard.
         if (workspace.ServesTheLocalWindow) ChangesLeftPartWay.HearFrom(context.Params?.Meta?[ChangesLeftPartWay.MetaKey]);
+        // #1175: a front page the window put right with Try Again is no longer refused.
+        if (workspace.ServesTheLocalWindow)
+            workspace.HearOfFrontPagesPutRight(context.Params?.Meta?[AssistWorkspace.FrontPagesPutRightMetaKey]);
         // #957: what the Roll Over dialog chose for each custom domain, in an
         // argument no schema declares.
         workspace.MenuDomainsOfTheCall = AssistWorkspace.MenuDomainsIn(arguments);
@@ -197,6 +204,7 @@ builder.Services.AddMcpServer(options =>
             workspace.MenuOfTheChange = Plantoir.Core.Models.SubjectMenuLayout.Menu.Section;
             workspace.MenuCourseOfTheCall = null;
             workspace.IsTryingAgain = false;
+            workspace.HidesWhatWasUntickedAtDeploy = false;
             workspace.MenuDomainsOfTheCall = null;
         }
         return PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.WaitsItsTurn(context.Params?.Name));

@@ -35,9 +35,15 @@ public static class RefusedForAnotherChange
     public static string AddClass(string noun, string course, bool listIsBusy) =>
         $"The {noun} could not be added {Ending(course, listIsBusy)}";
 
-    /// <summary><c>addClass</c> for a course's class word: "class", or "meeting" in a club.</summary>
-    public static string AddClass(Plantoir.Core.Models.ClassNoun noun, string course, bool listIsBusy) =>
-        AddClass(noun == Plantoir.Core.Models.ClassNoun.Meeting ? "meeting" : "class", course, listIsBusy);
+    /// <summary><c>addClass</c> for a course's class word: "class", or "meeting" in a club; plural for a <paramref name="count"/> of several (ruling 220.3).</summary>
+    public static string AddClass(Plantoir.Core.Models.ClassNoun noun, int count, string course, bool listIsBusy) =>
+        AddClass((noun == Plantoir.Core.Models.ClassNoun.Meeting, count == 1) switch
+        {
+            (true, true) => "meeting",
+            (true, false) => "meetings",
+            (false, true) => "class",
+            (false, false) => "classes",
+        }, course, listIsBusy);
 
     /// <summary><c>unitWord</c>.</summary>
     public static string UnitWord(string course, bool listIsBusy) =>

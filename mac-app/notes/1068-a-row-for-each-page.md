@@ -55,7 +55,7 @@ The counted changes, the banner, an assistant's words and one page alone are not
 - Two pages of one name in different folders are two rows that read the same.
 - A page changed by hand while the table is up: its row says what it was when the table came.
 - The course is deployed from elsewhere while the table is up: Put Everything Back and Finish do nothing and the table comes again (as the alert did). The banner's two are grey then.
-- A change that is counted, whose window closes while its alert is up or a button is at work: no banner, as before this packet.
+- A change that is counted, whose window closes while its alert is up or a button is at work: no banner, as before this packet. (Since then it has one, Get Ready excepted: `1068-one-class-alone-at-deploy.md`.)
 - The question about later classes at Deploy counts on `onDisappear` to be a Cancel when its window closes (`SectionVerbSheet`). In the test host `onDisappear` was not told, so the deploy may be left waiting. Older than this packet, not looked into.
 - At Deploy, put back by another window while the table is up: the ordinary alert comes, and its Try Again only closes the sheet. The deploy was cancelled already.
 - The section's front page is a row, "Front page" (follow-up 2 is with the owner).

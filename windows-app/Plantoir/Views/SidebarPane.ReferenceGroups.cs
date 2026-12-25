@@ -47,18 +47,18 @@ public sealed partial class SidebarPane
         {
             menu.Items.Clear();
             _newReferenceCourseItem = MenuItem(ReferenceCreation.Wording["newReferenceCourseMenuItem"], Glyphs.Add,
-                () => _ = OpenNewCourseWizard(forReference: true));
+                () => _window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard(forReference: true)));
             _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
             menu.Items.Add(_newReferenceCourseItem);
             ReferenceShelf.Reading shelf = ShelfNow();
-            var newGroup = MenuItem(Said("newGroupMenuItem"), "", () => _ = AskForAGroupsName(renaming: null, moving: null));
+            var newGroup = MenuItem(Said("newGroupMenuItem"), "", () => _window.WhenTheFolderIsThere(() => _ = AskForAGroupsName(renaming: null, moving: null)));
             newGroup.IsEnabled = shelf.Refusal is null && TheFoldersDriveIsThere;
             menu.Items.Add(newGroup);
             if (!TheFoldersDriveIsThere) return;   // #1068: nothing is known of the groups meanwhile
             if (shelf.Refusal is not { } refusal) return;
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = refusal, IsEnabled = false });
-            if (shelf.MayStartAgain) menu.Items.Add(MenuItem(Said("startAgainMenuItem"), "", () => _ = StartTheGroupsAgain()));
+            if (shelf.MayStartAgain) menu.Items.Add(MenuItem(Said("startAgainMenuItem"), "", () => _window.WhenTheFolderIsThere(() => _ = StartTheGroupsAgain())));
         }
         Fill();
         menu.Opening += (_, _) => Fill();

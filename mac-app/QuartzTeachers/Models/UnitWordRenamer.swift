@@ -548,7 +548,7 @@ nonisolated enum UnitWordRenamer {
     static func addClassWaits(in course: Course) -> String? {
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
             return RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
-                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+                noun: course.configuration.classNoun, count: 1, course: course.displayCode, listIsBusy: false
             ))
         }
         if interruptedRenameTarget(in: course, clearingAStaleRecord: false) != nil {

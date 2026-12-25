@@ -291,6 +291,10 @@ extension SectionDetailView {
         guard let folder = workspace.workspaceURL else {
             return
         }
+        // Before a preview that works is stopped (#1068, ruling 225.5).
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: makeTheCoverageMapAgain) {
+            return
+        }
         let previewIsRunning: Bool = previewLease != nil || previewRunner.isRunning
         Task { @MainActor in
             await SectionCoverage.makeAgain(
@@ -365,6 +369,10 @@ extension SectionDetailView {
     /// does: the page is not gone from the course.
     func openCoverageCode(_ url: URL) {
         guard let link = CoverageLink.parse(url), let folder = workspace.workspaceURL, !workspace.folderIsAway else {
+            return
+        }
+        // Nor is it gone when the whole folder is, unseen until now.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { openCoverageCode(url) }) {
             return
         }
         let coverage: SectionCoverage = SectionCoverage.shared

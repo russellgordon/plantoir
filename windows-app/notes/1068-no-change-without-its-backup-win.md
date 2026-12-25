@@ -33,7 +33,7 @@ An assistant's Duplicate on a PC says "nothing was moved" until follow-up 6 of r
 
 ## Set aside
 
-- At Deploy's question about later classes, the ticked classes are recorded as kept (`LaterClassesKept.KeepAtDeploy`, a step of its own) before the unticked ones are hidden. If that hide's backup fails, no page is changed and nothing is deployed, but the record was written and the message still says "nothing was changed", with only Done. The Mac does the same (223-A's review, LOW 1), and that sheet is before the owner.
+- No longer set aside: at Deploy's question about later classes, the ticked classes are recorded as kept (`LaterClassesKept.KeepAtDeploy`) only once the deploy goes ahead, after the unticked ones are hidden. If that hide's backup fails, nothing is recorded, and the message has Try Again and Cancel. The Mac does the same.
 - An assistant's Roll Over with every date already right makes no backup, so there is none to fail. The same on the Mac; before the owner.
 
 ## Owed

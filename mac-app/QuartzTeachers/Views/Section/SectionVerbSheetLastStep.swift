@@ -80,6 +80,11 @@ extension SectionVerbSheetModel {
     /// Try Again compares the next one with (`hasShown`).
     func show(finished outcome: AssistToolOutcome) {
         letGoOfTheStop()
+        if let away = outcome.folderAway {
+            stoppedChange = StoppedChange.theFolderIsAway(away)
+            stage = stageLastRead
+            return
+        }
         if kind == .rollOver, let stop = outcome.rollOverStoppedAt {
             rollOverStoppedAt = stop
             stoppedChange = StoppedChange(rollOver: stop, course: courseName, section: sectionNumber, noun: noun)
@@ -88,6 +93,7 @@ extension SectionVerbSheetModel {
         }
         if let stopped = outcome.saveStopped {
             saveStopped = stopped
+            wasStoppedForAnotherChange = stopped.isForAnotherChange
             stoppedChange = StoppedChange(stopped)
             stage = stageLastRead
             return
@@ -98,18 +104,28 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
-            if left.isSaidInATable {
-                showInTheTable(left)
-                return
-            }
-            stoppedChange = StoppedChange(left)
-            stage = stageLastRead
+            showThatItIsLeftPartWay(left)
             return
         }
         body = outcome.summary
         stage = .finished
-        if let another = outcome.anotherProgramChanged {
+        // The change was made: its answer is behind the alert (#1175).
+        if let behind = outcome.frontPageStillShows {
+            stoppedChange = StoppedChange(behind)
+        } else if let another = outcome.anotherProgramChanged {
             stoppedChange = StoppedChange(another)
+        }
+    }
+
+    /// Try Again on the front page alone: the wheel, then the change's own
+    /// answer again, with the alert over it while the front page is behind.
+    func tryTheFrontPageAgain(_ again: () async -> FrontPageStillShows?) async {
+        letGoOfTheStop()
+        stage = .working
+        let stillBehind: FrontPageStillShows? = await again()
+        stage = .finished
+        if let stillBehind {
+            stoppedChange = StoppedChange(stillBehind)
         }
     }
 
@@ -136,13 +152,14 @@ extension SectionVerbSheetModel {
         // First: a button that worked with another program's version kept
         // still has its page rows, and nothing of it is left part way.
         let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil
-        if !hasWorked && stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
-            showInTheTable(stillLeft)
+        if !hasWorked && !stillLeft.wasPutBackElsewhere {
+            showThatItIsLeftPartWay(stillLeft)
             return false
         }
         stoppedChange = StoppedChange(stillLeft)
         if stillLeft.wasPutBackElsewhere {
             saveStopped = stillLeft.notMade
+            wasStoppedForAnotherChange = false
         }
         stage = stageLastRead
         return false

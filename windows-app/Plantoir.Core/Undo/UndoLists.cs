@@ -53,11 +53,15 @@ internal sealed class UndoLists
     /// making the folder's id when it has none yet (as a step's begin does);
     /// with no working folder, the no-folder list. Throws
     /// <see cref="UndoJournalException"/> (<see cref="UndoJournalFailure.CouldNotWrite"/>)
-    /// when the id can be neither read nor made.
+    /// when the id can be neither read nor made, and when the folder is not
+    /// there: the Edit menu asks each time a window comes to the front, and
+    /// making the id would make a folder that was moved anew (#1068).
     /// </summary>
     internal UndoForThisProcess ForWorkingFolder(string? workingFolder)
     {
         if (workingFolder is null) return NoFolder();
+        if (!Directory.Exists(workingFolder))
+            throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder is not there.");
         string identity = new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).ReadOrMake()
             ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder's identifier could not be read or made.");
         return Made(UndoJournalLocation.FolderFor(Root, identity));

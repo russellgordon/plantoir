@@ -51,8 +51,8 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || folderNotOpened != nil || anotherProgramsChange != nil
-            || versionsKept != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || frontPageLeftAtDeploy != nil
+            || anotherProgramsChange != nil || versionsKept != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -107,9 +107,15 @@ extension SectionDetailView {
     }
 
     /// Section ▸ Publish Pages… and the rest: what each one opens or does.
+    ///
+    /// Not while the working folder is away (#1068, ruling 225.5): the window
+    /// says so, and Try Again comes back here.
     func performVerb(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) {
         if !verbMayRunNow(item, afterTheDates: afterTheDates) {
             NSSound.beep()
+            return
+        }
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
@@ -117,10 +123,16 @@ extension SectionDetailView {
         }
         switch item {
         case .publishPages, .hidePages:
-            verbSheet = SectionVerbSheetModel.choosingPages(
+            let model: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
                 publishing: item == .publishPages, course: course, sectionNumber: sectionNumber,
                 workspaceURL: workspace.workspaceURL
             )
+            // No page to list, from a folder that has just gone, is not a
+            // section with none.
+            if model.pageRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
+            verbSheet = model
         case .publishClassForADate:
             let model: SectionVerbSheetModel = SectionVerbSheetModel(
                 kind: .publishClass, course: course, sectionNumber: sectionNumber,
@@ -159,6 +171,9 @@ extension SectionDetailView {
                 item: item
             )
             model.classRows = SectionVerbSheetModel.classRows(course: course, sectionNumber: sectionNumber)
+            if model.classRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
             model.chosenClass = model.classRows.first?.title ?? ""
             verbSheet = model
         case .addClass:
@@ -216,6 +231,10 @@ extension SectionDetailView {
         if !SectionVerbs.hasNoTimetable(forSection: sectionNumber, in: course) {
             return false
         }
+        // No dates on file, in a folder that has just gone.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+            return true
+        }
         let noun: ClassNoun = course.configuration.classNoun
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .classDates, course: course, sectionNumber: sectionNumber, title: "", item: .classDates
@@ -264,6 +283,19 @@ extension SectionDetailView {
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
             refreshEditedMarker()
+            if let away = outcome.folderAway {
+                if working != nil && verbSheet?.id == working?.id {
+                    verbSheet = nil
+                }
+                // Kept until nothing is on the window, its own sheet
+                // included: an alert asked for while a sheet is closing can
+                // be lost.
+                folderAwayToSay = {
+                    workspace.say(away, goingOnWith: { performVerb(item) })
+                }
+                showAVerbResultIfWaiting()
+                return
+            }
             if SectionDetailView.theTeacherHasSeenTheAnswer(
                 outcome, item: item, courseCode: course.code, sectionNumber: sectionNumber
             ) {
@@ -321,10 +353,17 @@ extension SectionDetailView {
     }
 
     /// An answer that waited for the window to be free, shown now that it is:
-    /// a folder the last preview or deploy could not open first (#870), then
-    /// a function's own.
+    /// the working folder being away first, which says why nothing else could
+    /// be done (#1068), then a folder the last preview or deploy could not
+    /// open (#870), then a front page left behind at Deploy (#1175), then a
+    /// function's own.
     func showAVerbResultIfWaiting() {
         if somethingIsUpOnThisWindow {
+            return
+        }
+        if let sayTheFolderIsAway = folderAwayToSay {
+            folderAwayToSay = nil
+            sayTheFolderIsAway()
             return
         }
         // A build's sheet waits while Coverage shows (`alertsWait`); an answer
@@ -339,11 +378,36 @@ extension SectionDetailView {
             folderNotOpened = folder
             return
         }
+        if let behind = frontPageStillBehindSinceTheDeploy() {
+            deployRun.noteTheFrontPageShown()
+            frontPageLeftAtDeploy = StoppedChange(behind)
+            return
+        }
         guard let waiting = pendingVerbResult else {
             return
         }
         pendingVerbResult = nil
         verbSheet = waiting
+    }
+
+    /// The front page left behind at Deploy, looked at again, since the hide
+    /// may have been undone meanwhile: dropped when the page no longer shows
+    /// that class in place of the right one. One that cannot be read just now
+    /// is kept, and looked at again when the window comes to the front or the
+    /// section is shown (#1175).
+    func frontPageStillBehindSinceTheDeploy() -> FrontPageStillShows? {
+        guard let behind = deployRun.frontPageToShow else {
+            return nil
+        }
+        switch SectionIndexPointer.lookAgain(at: behind, in: course) {
+        case .stillBehind:
+            return behind
+        case .noLongerBehind:
+            deployRun.dropTheFrontPage()
+            return nil
+        case .couldNotBeRead:
+            return nil
+        }
     }
 
     /// The sheet's default button, at whatever stage it is.
@@ -479,10 +543,23 @@ extension SectionDetailView {
     /// out; one that differs is shown, since the pages changed meanwhile.
     /// A page that could not be saved is tried again the same way (#1068),
     /// and so is a backup that could not be, which is then made afresh;
-    /// a class added at once was shown no plan, so it is simply added.
+    /// a class added at once was shown no plan, so it is simply added. At
+    /// Deploy the same classes are hidden, and the deploy still waits for it.
     func tryAgain(_ model: SectionVerbSheetModel) {
+        if let behind = model.stoppedChange?.frontPage {
+            tryTheFrontPageAgain(behind, in: model)
+            return
+        }
         let theSaveStopped: Bool = model.saveStopped != nil
         model.letGoOfTheStop()
+        if model.answerAtDeploy != nil {
+            answerAtDeploy(model, isTryingAgain: theSaveStopped)
+            return
+        }
+        if model.kind == .laterClassesAtDeploy {
+            hideAgainWithTheDeployOver(model, isTryingAgain: theSaveStopped)
+            return
+        }
         if model.hasNoPlanToTryAgain {
             goAhead(model, isTryingAgain: theSaveStopped)
             return
@@ -493,12 +570,67 @@ extension SectionDetailView {
         }
         model.stage = .working
         Task { @MainActor in
-            let outcome: AssistToolOutcome = await verbs.plan(planCall)
+            let outcome: AssistToolOutcome = await verbs.plan(planCall, isTryingAgain: true)
             if model.hasShown(outcome) {
                 goAhead(model, isTryingAgain: theSaveStopped)
                 return
             }
             show(outcome, in: model)
+        }
+    }
+
+    /// Try Again once the deploy is cancelled: the classes unticked in the
+    /// question were left part way hidden, and another window put them back.
+    private func hideAgainWithTheDeployOver(_ model: SectionVerbSheetModel, isTryingAgain: Bool) {
+        guard let verbs = workspace.sectionVerbs() else {
+            verbSheet = nil
+            return
+        }
+        model.stage = .working
+        Task { @MainActor in
+            await model.hideAgainWithTheDeployOver(with: verbs, isTryingAgain: isTryingAgain)
+            refreshEditedMarker()
+        }
+    }
+
+    /// Try Again when only the front page is behind (#1175): no page is
+    /// published or hidden again.
+    private func tryTheFrontPageAgain(_ behind: FrontPageStillShows, in model: SectionVerbSheetModel) {
+        guard let verbs = workspace.sectionVerbs(), let item = model.itemTheFrontPageFollows else {
+            verbSheet = nil
+            return
+        }
+        Task { @MainActor in
+            await model.tryTheFrontPageAgain {
+                return await verbs.tryTheFrontPageAgain(behind, item: item)
+            }
+            refreshEditedMarker()
+        }
+    }
+
+    /// Done on the front page left behind at Deploy: what waited for the
+    /// alert is shown.
+    func leaveTheFrontPageLeftAtDeploy() {
+        frontPageLeftAtDeploy = nil
+        showAnythingWaiting()
+        showAVerbResultIfWaiting()
+    }
+
+    /// Try Again on it: the front page alone, and the same alert again while
+    /// it still cannot be changed.
+    func tryTheFrontPageLeftAtDeployAgain() {
+        guard let behind = frontPageLeftAtDeploy?.frontPage, let verbs = workspace.sectionVerbs() else {
+            leaveTheFrontPageLeftAtDeploy()
+            return
+        }
+        Task { @MainActor in
+            let stillBehind: FrontPageStillShows? = await verbs.tryTheFrontPageAgain(behind, item: .hidePages)
+            refreshEditedMarker()
+            if let stillBehind {
+                frontPageLeftAtDeploy = StoppedChange(stillBehind)
+                return
+            }
+            leaveTheFrontPageLeftAtDeploy()
         }
     }
 
@@ -539,7 +671,7 @@ extension SectionDetailView {
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.perform(
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model),
-                isTryingAgain: isTryingAgain
+                isTryingAgain: isTryingAgain || model.wasStoppedForAnotherChange
             )
             model.show(finished: outcome)
             refreshEditedMarker()
@@ -550,10 +682,7 @@ extension SectionDetailView {
     /// answer that nothing goes.
     func cancelVerbSheet(_ model: SectionVerbSheetModel) {
         if model.kind == .laterClassesAtDeploy {
-            if model.answerAtDeploy != nil {
-                noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
-            }
-            model.answerAtDeploy?(.cancelled)
+            model.cancelTheDeploy()
         } else if model.stage == .planned, model.stoppedChange == nil, let item = model.item {
             // After a stop the trail has said already that nothing changed.
             workspace.sectionVerbsIfMade?.noteCancelled(
@@ -721,6 +850,7 @@ extension SectionDetailView {
                 title: AssistWording.laterClassesTitle(noun: course.configuration.classNoun), item: nil
             )
             model.ask(about: flagged, nextDay: nextDay)
+            model.dayAsked = today
             model.route = route
             model.answerAtDeploy = { answer in
                 once.give(answer)
@@ -748,84 +878,39 @@ extension SectionDetailView {
     /// all, and a course that publishes its term ahead, as every
     /// pre-populated one does, is asked once. The ones the teacher UNticked
     /// are hidden first, so the preview is left showing what the deployed
-    /// site will (Russell's ruling 2), through Hide Pages…'s own call
-    /// (`unpublish_pages` on this window's runner: a copy of the course
-    /// first, and Undo Last Change takes it back), without a preview first —
-    /// the deploy builds the site itself straight after. If an unticked class
-    /// is still visible afterwards, nothing is deployed and the sheet says why,
-    /// and the trail says cancelled, as Windows' does (#533).
-    func answerAtDeploy(_ model: SectionVerbSheetModel) {
-        let hidden: [ClassesDatedLater.Flagged] = model.laterHidden
-        let kept: [ClassesDatedLater.Flagged] = model.laterKept
-        ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
-        if hidden.isEmpty {
-            noteLaterClassesAnswer(model, hidden: 0, kept: kept.count, cancelled: false)
-            model.answerAtDeploy?(.goAhead)
+    /// site will (Russell's ruling 2). While they could not be hidden the
+    /// deploy waits (`LaterClassesAtDeployAnswer.swift`, ruling 225.10), and
+    /// Try Again comes back here. With every class left ticked nothing is
+    /// hidden, and the folder is asked for here, before they are kept (#1068).
+    func answerAtDeploy(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
+        if model.laterHidden.isEmpty {
+            if let folderPath = workspace.workspaceURL?.path, let away = workspace.lookForTheFolder(folderPath) {
+                // Keeping the ticked classes would make the folder anew.
+                model.stoppedChange = StoppedChange.theFolderIsAway(away)
+                return
+            }
+            model.letTheDeployGoAhead()
             verbSheet = nil
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
-            noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
-            model.answerAtDeploy?(.cancelled)
+            model.cancelTheDeploy()
             verbSheet = nil
             return
         }
-        var names: [String] = []
-        var places: Set<String> = []
-        for page in hidden {
-            names.append(page.place)
-            places.insert(page.place)
-        }
         model.stage = .working
+        let run: SectionDeployRun = deployRun
         Task { @MainActor in
-            verbs.toolRunner.previewFollowsAChange = false
-            let outcome: AssistToolOutcome = await verbs.perform(
-                SectionVerbs.hidePages(course: course.code, section: sectionNumber, names: names, planning: false),
-                item: .hidePages, courseCode: course.code, sectionNumber: sectionNumber,
-                counts: AssistWording.untickedAtDeployCounts(count: hidden.count, noun: course.configuration.classNoun)
+            let hide: AssistToolOutcome? = await model.hideTheUntickedClasses(
+                with: verbs, for: run, isTryingAgain: isTryingAgain
             )
-            verbs.toolRunner.previewFollowsAChange = true
             refreshEditedMarker()
-            var stillShowing: Bool = outcome.leftPartWay != nil
-            for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: CalendarDay.today())
-            where places.contains(page.place) {
-                stillShowing = true
-            }
-            if stillShowing {
-                noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
-                if let left = outcome.leftPartWay, left.isSaidInATable {
-                    model.showInTheTable(left)
-                    return
-                }
-                model.body = outcome.summary
-                model.stage = .finished
-                if let left = outcome.leftPartWay {
-                    // One page alone, or a change that counts: this sheet
-                    // has no such buttons, so the banner has them.
-                    ChangesLeftPartWay.shared.notNow(left)
-                }
-                model.answerAtDeploy?(.cancelled)
+            guard let hide else {
                 return
             }
-            noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)
-            anotherProgramsChangeAtDeploy = outcome.anotherProgramChanged
-            model.answerAtDeploy?(.goAhead)
+            anotherProgramsChangeAtDeploy = hide.anotherProgramChanged
+            model.letTheDeployGoAhead()
             verbSheet = nil
         }
-    }
-
-    /// The trail's line for the question at Deploy, answered: the one place
-    /// that writes it. Called once the hide's outcome is known (#533), so it
-    /// never says a class was hidden that is still visible.
-    func noteLaterClassesAnswer(_ model: SectionVerbSheetModel, hidden: Int, kept: Int, cancelled: Bool) {
-        ActivityTrail.note(
-            .laterClassesAsked,
-            ClassesDatedLater.askedLine(
-                route: model.route, flagged: model.laterClasses.count,
-                hidden: hidden, kept: kept, cancelled: cancelled,
-                noun: course.configuration.classNoun
-            ),
-            course: course.code, section: sectionNumber
-        )
     }
 }

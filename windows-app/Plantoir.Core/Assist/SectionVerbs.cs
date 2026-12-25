@@ -267,6 +267,7 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// False for the hide the question at Deploy makes (#475): no preview is
     /// stopped before it or started after it (<see cref="AssistToolRunner.PreviewFollowsAChange"/>).
     /// </param>
+    /// <param name="untickedAtDeploy">True for that same hide: what could not be hidden is called the classes unticked (ruling 226.1).</param>
     /// <param name="menu">The menu the item is in (<see cref="SubjectMenuLayout.MenuContaining"/>),
     /// sent to the server so the copy it saves names it (#990). It has no
     /// default, so a caller that forgets it does not compile; null only for an
@@ -275,7 +276,20 @@ public sealed class SectionVerbs : IAsyncDisposable
                                                 SubjectMenuLayout.Menu? menu,
                                                 string? counts = null, CancellationToken cancellation = default,
                                                 Action<string>? progress = null, bool previewFollows = true,
-                                                bool tryingAgain = false)
+                                                string? tryingAgain = null, bool untickedAtDeploy = false)
+    {
+        (AssistToolAnswer answer, bool wasCarriedOut) =
+            await PerformIt(call, item, course, section, menu, counts, cancellation, progress, previewFollows, tryingAgain, untickedAtDeploy);
+        // The folder may have gone since the press: what an empty folder made the
+        // call say of the course is not said, nor is a plan read from it (#1068, ruling 225.5).
+        if (wasCarriedOut || answer.SaysWhatStoppedIt) return answer;
+        return await FolderThatIsAway.LookAsync(_folder) is { } away ? answer with { FolderAway = away } : answer;
+    }
+
+    /// <summary><see cref="Perform"/>'s call, and whether it changed something.</summary>
+    private async Task<(AssistToolAnswer Answer, bool WasCarriedOut)> PerformIt(JsonObject call, string item, string course, int section,
+                                                SubjectMenuLayout.Menu? menu, string? counts, CancellationToken cancellation,
+                                                Action<string>? progress, bool previewFollows, string? tryingAgain, bool untickedAtDeploy)
     {
         string name = call["function"]?["name"]?.GetValue<string>() ?? "";
         bool writes = AssistToolRunner.IsWriteTool(name);
@@ -299,7 +313,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                     if (_server is not null) _changesToUndo = before = 0;
                 }
                 var server = _server ?? (needsTheServer ? null : NoServer.Instance);
-                if (server is null) return AssistToolAnswer.Same(CouldNotBeDone);
+                if (server is null) return (AssistToolAnswer.Same(CouldNotBeDone), false);
                 var runner = _runnerFor(course, section, progress is null ? server : new Relaying(server, progress));
                 runner.PreviewFollowsAChange = previewFollows;
                 if (server is IHearsTheMenu hears)
@@ -307,6 +321,9 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.MenuOfTheNextCalls = SubjectMenuLayout.ContractName(menu ?? SubjectMenuLayout.Menu.Section);
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
+                    hears.TheNextCallsHideWhatWasUnticked = untickedAtDeploy;
+                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown);
+                    _refusedWithNoServer.Clear();
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -315,7 +332,8 @@ public sealed class SectionVerbs : IAsyncDisposable
                     {
                         heard.MenuOfTheNextCalls = null;
                         heard.CourseOfTheNextCalls = null;
-                        heard.TheNextCallsTryAgain = false;
+                        heard.TheNextCallsTryAgain = null;
+                        heard.TheNextCallsHideWhatWasUnticked = false;
                     }
                 }
             }
@@ -326,13 +344,13 @@ public sealed class SectionVerbs : IAsyncDisposable
                 await ForgetTheServer();
                 ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu,
                     $"{item} — could not be done: {error.Message}", course, section);
-                return AssistToolAnswer.Same(CouldNotBeDone);
+                return (AssistToolAnswer.Same(CouldNotBeDone), false);
             }
             if (answer.ChangesToUndo is { } now) _changesToUndo = now;
+            string ending = Ending(name, answer, before, _changesToUndo, course, section);
             if (writes)
-                ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu,
-                    TrailLine(item, Ending(name, answer, before, _changesToUndo, course, section), counts), course, section);
-            return answer;
+                ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu, TrailLine(item, ending, counts), course, section);
+            return (answer, writes && ending is "carried out" or "rebuilt");
         }
         finally
         {
@@ -341,6 +359,93 @@ public sealed class SectionVerbs : IAsyncDisposable
             _oneAtATime.Release();
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Try Again on a front page that could not follow a change of the pages
+    /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
+    /// section held as <see cref="Perform"/> holds it. Nothing but the front
+    /// page is written, and no server is needed. Null once it is right.
+    /// </summary>
+    /// <param name="item">Where the item that moved the pages is in the menus.</param>
+    public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    {
+        await _oneAtATime.WaitAsync();
+        Interlocked.Increment(ref _running);
+        Changed?.Invoke();
+        IDisposable claim = SectionMenuActivity.Begin(_folder, behind.CourseCode, behind.Section);
+        try
+        {
+            var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
+            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
+            if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
+            return stillBehind;
+        }
+        finally
+        {
+            claim.Dispose();
+            Interlocked.Decrement(ref _running);
+            _oneAtATime.Release();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Whether a running preview is left alone after Get Ready's Try Again: a
+    /// folder is being renamed or the course deployed, by any program, as its
+    /// Go asks, and a preview stopped now could not start again. The front page
+    /// is written all the same. A menu's own command was held off by its menu item.
+    /// </summary>
+    private bool MustWait(FrontPageStillShows behind) =>
+        behind.Change.Act == FrontPageStillShows.Act.MadeReady
+        && (CourseActivity.FolderRenameRefusal(_folder, behind.CourseCode) is not null || CourseActivity.IsBeingDeployed(_folder, behind.CourseCode));
+
+    /// <summary>The front pages refused while this window had no server, which is told of them when it starts. Read and changed only in turn (<see cref="_oneAtATime"/>).</summary>
+    private readonly Dictionary<(string Course, int Section), string> _refusedWithNoServer = new();
+
+    /// <summary>
+    /// Get Ready's sheet, which needs no server, was refused the front page
+    /// (#1175): this window's commands are one conversation, so its server
+    /// remembers it as one of its own.
+    /// </summary>
+    public async Task TheFrontPageWasRefused(FrontPageStillShows behind)
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows);
+            else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
+        }
+        finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Get Ready itself put the front page right (#1175): an earlier refusal is forgotten, by this window and by its server.</summary>
+    public async Task TheFrontPageWasPutRight(string courseCode, int section)
+    {
+        await _oneAtATime.WaitAsync();
+        try { ForgetTheRefusal(courseCode, section); }
+        finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Called only in turn (<see cref="_oneAtATime"/>).</summary>
+    private void ForgetTheRefusal(string courseCode, int section)
+    {
+        _refusedWithNoServer.Remove((courseCode, section));
+        if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
+    }
+
+    /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
+    public static Task<bool?> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
+        Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
+
+    /// <summary>Writing the front page runs no launcher.</summary>
+    private sealed class NoLauncher : ILauncherRunner
+    {
+        public Task<LaunchOutcome> Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                       IProgress<string>? progress, CancellationToken cancellation) =>
+            throw new InvalidOperationException("Writing a front page runs no launcher.");
     }
 
     private int? _changesToUndo;

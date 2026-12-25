@@ -225,6 +225,57 @@ public class SectionVerbsUiTests
     }
 
     /// <summary>
+    /// Ruling 223.10, end to end: another change still being made (the Undo
+    /// list's own lock, held here) stops Add Class, which says so under its own
+    /// sentence with Try Again. Once it is let go, Try Again adds the class in
+    /// the way that was chosen, with a copy of the course saved in place of the
+    /// first, which does not hold the other change. MUST FAIL with Done alone,
+    /// with the way forgotten, or with the first copy used again or left.
+    /// </summary>
+    [UiFact]
+    public void AddClassStoppedByAnotherChangeOffersTryAgain()
+    {
+        using var app = ACourseWithTwoClasses();
+        string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
+        string[] Copies() => Directory.Exists(backups)
+            ? Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip") : Array.Empty<string>();
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
+        WaitFor(app, "sectionVerbAddClassWay-inANewUnit", "the second way").AsRadioButton().IsChecked = true;
+        string listsLock = Plantoir.Core.Undo.UndoJournalLocation.LockOfTheListOf(app.WorkspacePath, app.StateDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(listsLock)!);
+        string first;
+        using (var held = new FileStream(listsLock, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                                         FileShare.ReadWrite | FileShare.Delete))
+        {
+            Assert.True(Retry.WhileFalse(() => TheListIsHeld(held), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(200)).Result,
+                        "the Undo list's lock was never free to hold");
+            Press(app, "PrimaryButton", "Add Class… (Add)");
+            Assert.Equal(Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment,
+                         WaitFor(app, "sectionVerbSaveStoppedMessage", "what to do").Name);
+            Assert.NotNull(MenuBar.Dialog(app, "the change that stopped").FindFirstDescendant(
+                cf => cf.ByName("The class could not be added because another change is still being made.")));
+            Assert.False(File.Exists(Page(app, "Unit 2, Day 1")), "a page was made while another change was being made");
+            first = Assert.Single(Copies());
+        }
+        Press(app, "PrimaryButton", "Try Again");
+        WaitFor(app, "sectionVerbResult", "what Add Class… did");
+        MenuBar.CloseDialog(app);
+        Assert.True(File.Exists(Page(app, "Unit 2, Day 1")), "Try Again did not add the class in a new unit");
+        // The app deletes it once the call has ended.
+        Assert.True(Retry.WhileFalse(() => !File.Exists(first), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200)).Result,
+                    "the copy the new one took the place of was left");
+        Assert.Single(Copies());
+    }
+
+    /// <summary>Takes the byte the Undo list's lock is, as another Plantoir would; false while the app holds it for a moment.</summary>
+    private static bool TheListIsHeld(FileStream file)
+    {
+        try { file.Lock(0, 1); }
+        catch (IOException) { return false; }
+        return true;
+    }
+
+    /// <summary>
     /// #927, as a copy: the copy list (Page and Date), a class chosen,
     /// Continue, the plan, Duplicate. The copy is the section's NEXT class,
     /// hidden however the source was, and nothing else moves
@@ -578,6 +629,104 @@ public class SectionVerbsUiTests
         WaitFor(app, "sectionVerbResult", "what the rollover did");
         MenuBar.CloseDialog(app);
         Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
+    }
+
+    // ---- A front page that could not follow (#1175) -----------------------------------
+
+    private static string FrontPage(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "section1", "index.md");
+
+    /// <summary>One class published and on the front page, a later one hidden, and the front page read-only.</summary>
+    private static DrivenApp ACourseWithAReadOnlyFrontPage()
+    {
+        var app = new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" },
+                                 frontPage: "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n# Most Recent Class\n![[Unit 1, Day 1]]\n");
+            EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
+                               "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
+            EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
+                               "title: Unit 1, Day 2\npublish: false\ncreated: 2026-09-10T07:00:00.000-0400", "The second lesson.");
+            string front = Path.Combine(courses, Code, "section1", "index.md");
+            File.SetAttributes(front, File.GetAttributes(front) | FileAttributes.ReadOnly);
+        });
+        app.SelectSection(Code, 1);
+        return app;
+    }
+
+    private static void ClearReadOnly(string path) => File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+
+    /// <summary>Publishes Unit 1, Day 2 from the Section menu, up to the message that the front page did not follow.</summary>
+    private static void PublishUpToTheMessage(DrivenApp app)
+    {
+        EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
+        WaitFor(app, "sectionVerbPage0", "the checklist's first page", TimeSpan.FromMinutes(2));
+        var box = Retry.WhileNull(() => DrivenApp.Once("the class's box", () => app.OpenDialog()?.FindAllDescendants(
+                                          cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox))
+                                      .FirstOrDefault(each => each.Name.Contains("Unit 1, Day 2", StringComparison.Ordinal))),
+                                  TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(250)).Result
+                  ?? throw new Xunit.Sdk.XunitException("Unit 1, Day 2 is not in the checklist");
+        box.AsCheckBox().Toggle();
+        Press(app, "PrimaryButton", "Publish Pages… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the plan", TimeSpan.FromMinutes(2));
+        Press(app, "PrimaryButton", "Publish Pages… (Publish)");
+        TheMessageIsUp(app);
+        Assert.DoesNotContain("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 2")));
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage(app)));
+    }
+
+    private static void TheMessageIsUp(DrivenApp app)
+    {
+        string said = WaitFor(app, "sectionVerbFrontPageMessage", "the message about the front page", TimeSpan.FromMinutes(5)).Name;
+        Assert.StartsWith(Plantoir.Core.Assist.FrontPageStillShows.OnePublishedReadOnly, said);
+        Assert.Contains("clear the Read-only checkbox", said);
+        string title = Plantoir.Core.Assist.FrontPageStillShows.TitleFor("Unit 1, Day 1");
+        Assert.True(Retry.WhileNull(() => DrivenApp.Once("the title", () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),
+                                    TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(200)).Result is not null, $"the dialog's title is not \"{title}\"");
+    }
+
+    private static void TheTrailSays(DrivenApp app, string line) =>
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line, StringComparison.Ordinal),
+                                     TimeSpan.FromMinutes(2), TimeSpan.FromMilliseconds(250)).Result, $"the trail never said \"{line}\"");
+
+    /// <summary>
+    /// Try Again on a front page that is still read-only says the same again;
+    /// with the checkbox cleared it changes the front page, and the publish's own
+    /// answer is there to read. MUST FAIL with the button doing nothing.
+    /// </summary>
+    [UiFact]
+    public void AReadOnlyFrontPageIsSaidAfterAPublish_AndTryAgainPutsItRight()
+    {
+        using var app = ACourseWithAReadOnlyFrontPage();
+        try
+        {
+            PublishUpToTheMessage(app);
+            Press(app, "PrimaryButton", "the front page's message (Try Again, still read-only)");
+            TheTrailSays(app, "Section ▸ Publish Pages… — changed nothing, the front page only");
+            TheMessageIsUp(app);
+        }
+        finally { ClearReadOnly(FrontPage(app)); }
+        Press(app, "PrimaryButton", "the front page's message (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what Publish did", TimeSpan.FromMinutes(2));
+        MenuBar.CloseDialog(app);
+        Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(FrontPage(app)));
+        Assert.Contains("Section ▸ Publish Pages… — carried out, the front page only", MenuBar.Trail(app));
+    }
+
+    /// <summary>Done leaves the front page as it is and goes on to the publish's own answer. MUST FAIL with Done closing the dialog.</summary>
+    [UiFact]
+    public void DoneOnAFrontPageLeftBehindGoesOnToThePublishsOwnAnswer()
+    {
+        using var app = ACourseWithAReadOnlyFrontPage();
+        try
+        {
+            PublishUpToTheMessage(app);
+            Press(app, "CloseButton", "the front page's message (Done)");
+            string said = WaitFor(app, "sectionVerbResult", "what Publish did", TimeSpan.FromMinutes(2)).Name;
+            Assert.DoesNotContain("front page", said);
+            MenuBar.CloseDialog(app);
+            Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage(app)));
+        }
+        finally { ClearReadOnly(FrontPage(app)); }
     }
 
     [UiFact]
