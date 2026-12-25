@@ -11,6 +11,8 @@ public enum TipAudience
     Earlier,
     /// <summary>Opens in the same place when the tip before it goes (<see cref="TipRules.ToFollow"/>), never by itself.</summary>
     AfterTheFirst,
+    /// <summary>Every teacher, new or not, of a course whose code gives it (<see cref="SubjectTips"/>, #1194). It does not retire.</summary>
+    Subject,
 }
 
 /// <summary>How a tip that was showing went (<c>tips.whenATipIsShowing</c>).</summary>
@@ -30,9 +32,12 @@ public enum TipWentBy
 /// One tip and its words, exactly the contract's. A tip with a button opens
 /// either a page of Help (<see cref="ButtonOpensHelpPage"/>) or Settings, at
 /// the pane that holds the switch (<see cref="ButtonOpensSettings"/>).
+/// <see cref="WaitsFor"/> names the issue whose feature is not finished: until
+/// then the tip never comes.
 /// </summary>
 public sealed record Tip(string Id, TipAudience Audience, string Title, string Text,
-                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false)
+                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false,
+                         string? WaitsFor = null)
 {
     /// <summary>The title and the text as one, for Narrator, which WinUI has read a tip's name and nothing else.</summary>
     public string Spoken => Title + (Title.EndsWith('?') ? " " : ". ") + Text;
@@ -76,7 +81,7 @@ public static class TipRules
     /// <summary>A day between tips, in hours.</summary>
     public const int HoursBetweenTips = 24;
 
-    /// <summary>Every tip, in the contract's order: when several could show, the first does.</summary>
+    /// <summary>The general tips, in the contract's order: when several could show, the first does. The subject tips are <see cref="SubjectTips.All"/>.</summary>
     public static readonly IReadOnlyList<Tip> All =
     [
         new("newToPlantoir", TipAudience.New,
@@ -131,14 +136,45 @@ public static class TipRules
     public static bool IsHeld(bool hasStateDirectory, bool isForPictures, IReadOnlyCollection<string> arguments) =>
         (hasStateDirectory || isForPictures) && !arguments.Contains(ShowTipsArgument);
 
-    /// <summary>The tip to show now; null for none (<c>tips.cases</c>).</summary>
+    /// <summary>
+    /// The tip to show now; null for none (<c>tips.cases</c>,
+    /// <c>tips.subjectTips.cases</c>): a subject tip only when no general one
+    /// could show.
+    /// </summary>
     public static Tip? ToShow(TipFacts facts)
     {
         if (facts.HoursSinceLastTip is { } hours && hours < HoursBetweenTips) return null;
-        if (AudienceOf(facts) is not { } audience) return null;
-        return All.FirstOrDefault(one => one.Audience == audience && !facts.Seen.Contains(one.Id)
-                                         && !facts.Used.Contains(one.Id) && facts.PlacesReady.Contains(one.Id));
+        return GeneralToShow(facts) ?? SubjectToShow(facts);
     }
+
+    private static Tip? GeneralToShow(TipFacts facts)
+    {
+        if (AudienceOf(facts) is not { } audience) return null;
+        return FirstDue(All.Where(one => one.Audience == audience), facts);
+    }
+
+    /// <summary>
+    /// A subject tip asks no release, since it does not retire. A new teacher's
+    /// waits until the quick start tip was seen or the quick start opened, so
+    /// it comes on a later day.
+    /// </summary>
+    private static Tip? SubjectToShow(TipFacts facts)
+    {
+        if (!TipsCanCome(facts)) return null;
+        if (AudienceOf(facts) == TipAudience.New && FirstTipIsStillToCome(facts)) return null;
+        return FirstDue(SubjectTips.All, facts);
+    }
+
+    private static bool FirstTipIsStillToCome(TipFacts facts) =>
+        All.Any(one => one.Audience == TipAudience.New && !facts.Seen.Contains(one.Id) && !facts.Used.Contains(one.Id));
+
+    /// <summary>The first of <paramref name="tips"/> not seen, its feature not used, and its place ready.</summary>
+    private static Tip? FirstDue(IEnumerable<Tip> tips, TipFacts facts) =>
+        tips.FirstOrDefault(one => !facts.Seen.Contains(one.Id) && !facts.Used.Contains(one.Id)
+                                   && facts.PlacesReady.Contains(one.Id));
+
+    /// <summary>Whether any tip at all can come: tips are on, and this run shows them.</summary>
+    private static bool TipsCanCome(TipFacts facts) => facts.TipsAreOn && !facts.HeldForThisRun;
 
     /// <summary>
     /// The tip that opens where one has just gone, the same day; null for none
@@ -152,10 +188,10 @@ public static class TipRules
         return All.FirstOrDefault(one => one.Audience == TipAudience.AfterTheFirst && !facts.Seen.Contains(one.Id));
     }
 
-    /// <summary>Whose tips can come at all: a new teacher's, or an earlier one's while they are new; null for nobody's.</summary>
+    /// <summary>Whose general tips can come: a new teacher's, or an earlier one's while they are new; null for nobody's.</summary>
     private static TipAudience? AudienceOf(TipFacts facts)
     {
-        if (!facts.TipsAreOn || facts.HeldForThisRun) return null;
+        if (!TipsCanCome(facts)) return null;
         if (FeatureRelease(facts.FirstRelease) is not { } first || FeatureRelease(facts.RunningRelease) is not { } running) return null;
         if (first == running) return TipAudience.New;
         // Only what is new retires, so only these look at the release.
