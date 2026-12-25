@@ -43,9 +43,10 @@ final class AssistAddsToTheConnectionTests: XCTestCase {
         return try XCTUnwrap(forms["assistant"] as? [String: Any])
     }
 
-    /// A course with three expectations, and nothing else in it.
+    /// A course with three expectations, and nothing else in it. The section's
+    /// own window makes the change: an outside assistant's is never on the list.
     private func makeCourse() throws -> AssistFixture.Made {
-        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp, curriculumFolders: ["Curriculum"])
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local, curriculumFolders: ["Curriculum"])
         let folder: URL = made.course.directoryURL.appendingPathComponent("Curriculum")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for code in ["A1.1", "B1.1", "B1.2"] {
