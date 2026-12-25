@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
@@ -110,6 +111,15 @@ public sealed class ChangesLeftPartWay
             }
         }
         catch (OperationCanceledException) { }
+        // Nothing waits for these tries, so an error would end them unsaid.
+        catch (Exception error)
+        {
+            string next = IsWaiting(change) ? UndoRecovery.ChangeLeftAsItWas : "";
+            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
+                               ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.SettlingAChangeThatStopped, null,
+                                                                   ActivityTrail.ErrorKind(error), next).TrimEnd(),
+                               change.CourseCode, change.Section);
+        }
     }
 
     /// <summary>Null when every page is as it was before the command; otherwise the change as it stands now, to be said again.</summary>

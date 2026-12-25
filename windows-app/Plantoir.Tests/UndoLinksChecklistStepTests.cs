@@ -296,7 +296,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
     /// The answered record cannot be written over (read-only) after the
     /// pages went in, and the first page cannot be put back: some of the
     /// press went in, and it says the mac's checklist part-way sentence,
-    /// naming the kept file, never "Nothing was changed". The words are read
+    /// never "Nothing was changed". The words are read
     /// from <c>shared-rules.json</c> → <c>linksChecklist.wording.pagesYouTicked</c>,
     /// never retyped.
     /// </summary>
@@ -318,7 +318,8 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         Assert.StartsWith(AssistWording.PublishStoppedPartWay(contractWords, ""), refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains(UndoSwap.StagedMarker, refusal.Message, StringComparison.Ordinal);
+        // The kept copy went with Plantoir's own tries, so it is not named (#1068).
+        Assert.DoesNotContain(UndoSwap.StagedMarker, refusal.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -30,11 +30,25 @@ Written, not built. No Windows machine was used: nothing here has been compiled 
 
 Ruling 223's entries 6 and 8 are NOT built: 223-E's contract commit is not in the tree. Nor are 7 and 9. A change with no title drawn (pages ticked or named, Duplicate, Make Room, Re-date, Add Class) keeps the sentence it had.
 
+Two places 223-G must not miss, since a copy that is still there is still named in them:
+
+- the links checklist has a branch of its own, `AssistWorkspace.LinksChecklist.cs`, `RefusalForAPressThatStopped`, the `UndoStepLeftPartWayException` case;
+- one page that could not be put back because its drive went has no title drawn (223-F's follow-up 3).
+
+## When this is joined with others
+
+`QuestionDialogScanTests.AQuestionKeepsItsPictureAndAProblemHasNone` counts `reportsAProblem: true` in the app: 5 on this branch, the fifth in `ChangeLeftPartWayDialog.cs`. A branch joined beside it that adds one more makes it 6.
+
+## After the review of 2026-12-24
+
+The two MEDIUMs, the tests the Mac had and Windows did not, the proof list, doc 12, and an error that ends Plantoir's tries (now `action met an error` in the activity record). Not done: a test of the wire between the server and the window (`ToMeta` through `HearFrom`), which needs the app's own list.
+
 ## Read closely
 
 - `UndoRecovery.Settle`, the two wishes: Put Everything Back when every file went in, Finish when some are still before.
 - `UndoLeftPartWay.StandingOf`: a page that cannot be read now.
-- Those old sentences name the hidden copy kept beside a page. Plantoir's own tries tidy a copy whose content the list holds, so the name can be of a file already gone. The Mac has the same.
+- Those old sentences name the hidden copy kept beside a page, now only when it is there: Plantoir's own tries tidy a copy whose content the list holds (`UndoStepLeftPartWayException.AfterItsTries`). Without it the words are the contract's `publishStoppedPartWay` with the reason alone; `undo.wording.keptBesideIt` is a sentence of its own, once per kept file. The Mac still names a copy that is gone.
+- A copy on a drive that is not there cannot be looked for, so it is still named.
 - Tests that made a put-back fail once now hold the page open too (`EverythingStaysInUse`), since Plantoir's tries would put it back.
 
 ## Classes to run

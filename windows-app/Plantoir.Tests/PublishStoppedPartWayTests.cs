@@ -102,7 +102,9 @@ public class PublishStoppedPartWayTests : IDisposable
                 return;
             }
             Assert.StartsWith(AssistWording.PublishStoppedPartWay(what, ""), said);
-            Assert.Contains(".Unit 1, Day 1.md.plantoir-undo-", said);
+            // Plantoir's own tries removed the copy kept beside Day 1, which the list holds: never named once it is gone.
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Page("Unit 1, Day 1"))!, ".*.plantoir-undo-*-orig"));
+            Assert.DoesNotContain(".plantoir-undo-", said);
             if (inTheWindow)
                 Assert.EndsWith(AssistWording.RestoreSectionPutsItBack("1"), said);
             else

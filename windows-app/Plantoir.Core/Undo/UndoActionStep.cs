@@ -63,6 +63,33 @@ internal sealed class UndoStepLeftPartWayException(UndoRefusal refusal, IReadOnl
 
     /// <summary>The refusal's own reason, for when every page has been put back after all and the step is a refused one.</summary>
     internal string Reason { get; init; } = message;
+
+    /// <summary>The refusal's reason, then where each page's earlier content is kept, for the kept files that are there now.</summary>
+    internal static UndoStepLeftPartWayException Naming(UndoRefusal refusal, IReadOnlyList<string> keptOriginals, string reason, UndoLeftPartWay? left)
+    {
+        var said = new StringBuilder(reason);
+        var stillThere = new List<string>();
+        foreach (string kept in keptOriginals)
+        {
+            if (IsGone(kept)) continue;
+            stillThere.Add(kept);
+            string name = Path.GetFileName(kept);
+            said.Append(' ').Append(UndoActionStep.KeptSentence("“" + (UndoSwap.PlaceOfStagedName(name) ?? name) + "”", name));
+        }
+        return new UndoStepLeftPartWayException(refusal, stillThere, said.ToString()) { Left = left, Reason = reason };
+    }
+
+    /// <summary>
+    /// The same once Plantoir has tried to put the pages back and could not: a
+    /// try removes a kept file whose content the list holds, and a file that is
+    /// gone is never named (#1068).
+    /// </summary>
+    internal UndoStepLeftPartWayException AfterItsTries() =>
+        KeptOriginals.Any(IsGone) ? Naming(Refusal, KeptOriginals, Reason, Left) : this;
+
+    /// <summary>Whether a kept file is gone from its folder. One whose drive is not there cannot be looked for, and is not.</summary>
+    private static bool IsGone(string kept) =>
+        UndoCurrent.ReadWithoutFollowingALink(kept) is UndoCurrent.Absent && Directory.Exists(Path.GetDirectoryName(kept));
 }
 
 /// <summary>
@@ -1310,13 +1337,10 @@ internal sealed class UndoActionStep
             kept.Add(name);
             UndoSwap.HideAKeptFileLeft(name);
         }
-        var said = new StringBuilder(Reason(refusal));
-        foreach (string name in kept)
-            said.Append(' ').Append(KeptSentence("“" + (UndoSwap.PlaceOfStagedName(Path.GetFileName(name)) ?? Path.GetFileName(name)) + "”", Path.GetFileName(name)));
         UndoLeftPartWay? left = outcome.Seq is { } seq ? TheStepLeft(seq, kept) : null;
         if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack))
             return new UndoStepRefusedException(refusal, Reason(refusal));
-        return new UndoStepLeftPartWayException(refusal, kept, said.ToString()) { Left = left, Reason = Reason(refusal) };
+        return UndoStepLeftPartWayException.Naming(refusal, kept, Reason(refusal), left);
     }
 
     /// <summary>The step left in flight, as it stands at the stop; null for a step of no course or no folder, which no banner can show.</summary>

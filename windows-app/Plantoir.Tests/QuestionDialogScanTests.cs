@@ -464,7 +464,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(4, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(5, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

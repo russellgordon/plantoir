@@ -26,17 +26,22 @@ internal sealed class EverythingStaysInUse : IDisposable
 
     // ---- Initializer -----------------------------------------------------------------
 
-    internal EverythingStaysInUse(int? fileInUseAtSwap, int? putBackFailsAt, bool everythingStaysInUse = true) => Seams = new UndoSeams
+    /// <param name="anotherProgramSaves">Called for each page as its new content goes in, as another program's save would come.</param>
+    /// <param name="asThePutBackFails">Called when the put-back is refused.</param>
+    internal EverythingStaysInUse(int? fileInUseAtSwap, int? putBackFailsAt, bool everythingStaysInUse = true,
+                                  Action<int, string>? anotherProgramSaves = null, Action? asThePutBackFails = null) => Seams = new UndoSeams
     {
         BeforeEachSwap = (index, fullPath) =>
         {
             _swapped[index] = fullPath;
             if (index == fileInUseAtSwap) Hold(fullPath);
         },
+        BetweenKeepingAndRenaming = anotherProgramSaves,
         PutBackFailsAt = index =>
         {
             if (_isLetGo || index != putBackFailsAt) return false;
             if (everythingStaysInUse && _swapped.TryGetValue(index, out string? page)) Hold(page);
+            asThePutBackFails?.Invoke();
             return true;
         },
     };

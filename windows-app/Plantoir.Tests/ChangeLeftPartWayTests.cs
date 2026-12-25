@@ -3,6 +3,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 using Plantoir.Mcp;
 
@@ -298,7 +299,125 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Null(ChangeLeftPartWay.FromJson(new JsonObject { ["seq"] = 1 }));
     }
 
+    /// <summary>Another program saved a page at the moment of the stop: nothing is put back unsaid, and its version is kept where the teacher can see it.</summary>
+    [Fact]
+    public async Task AnotherProgramsVersionIsKeptUnderANameToSee()
+    {
+        const string Theirs = "Edited in Obsidian as the change went in.\n";
+        using var door = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0, anotherProgramSaves: (index, page) =>
+        {
+            if (index != 0) return;
+            using var inPlace = new FileStream(page, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            inPlace.Write(System.Text.Encoding.UTF8.GetBytes(Theirs));
+            inPlace.SetLength(inPlace.Position);
+        });
+        ChangeLeftPartWay left = await TheUnitHalfDone(door);
+        Assert.False(left.Left.MayBePutBackSilently);
+        door.LetGo();
+        Assert.Null(await Registry().PutEverythingBack(left));
+        Assert.Empty(PublishedDays());
+        string kept = Path.Combine(ClassFolder, "Unit 1, Day 1 (kept by Undo).md");
+        Assert.Equal(Theirs, File.ReadAllText(kept));
+        Assert.False(File.GetAttributes(kept).HasFlag(FileAttributes.Hidden), "File Explorer would not show the kept page");
+        Assert.DoesNotContain(Directory.GetFiles(ClassFolder), file => file.Contains(UndoSwap.StagedMarker, StringComparison.Ordinal));
+    }
+
+    /// <summary>An error nothing expected ends the tries: the activity record says so, by its kind alone.</summary>
+    [Fact]
+    public async Task AnErrorThatEndsTheTriesIsWrittenDown()
+    {
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = await TheUnitHalfDone(door);
+        door.LetGo();
+        string trail = Path.Combine(_root, "trail.txt");
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            ChangesLeftPartWay registry = Registry(TimeSpan.FromMilliseconds(20));
+            registry.ShowTheSectionAsItIsNow = _ => throw new InvalidOperationException("the system's own words");
+            registry.NotNow(left);
+            string Written()
+            {
+                if (!File.Exists(trail)) return "";
+                // Shared, so a line can be written while the file is read.
+                using var reader = new StreamReader(new FileStream(trail, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                return reader.ReadToEnd();
+            }
+            await Until(() => Written().Contains("recording a change met an error settling a change that stopped: InvalidOperationException 0x", StringComparison.Ordinal),
+                        "nothing is written down");
+            Assert.DoesNotContain("the system's own words", Written());
+        }
+        finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
+    }
+
     // ---- Functions: a later change of the same pages -------------------------------------
+
+    /// <summary>Hiding is the same: only some of the unit was hidden, and some of its pages, the one already hidden among them, are hidden again.</summary>
+    [Fact]
+    public async Task HidingSomeOfThePagesAgainKeepsTheOneHiddenFirst()
+    {
+        await TheWorkspace().ApplyWholeUnit(Code, 1, unit: 1, publishing: true, preview: false);
+        Assert.Equal([1, 2, 3], PublishedDays());
+        using EverythingStaysInUse door = TheDoor();
+        AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(
+            () => TheWorkspace(door).ApplyWholeUnit(Code, 1, unit: 1, publishing: false, preview: false));
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+        List<int> stillPublished = PublishedDays();
+        Assert.Equal(2, stillPublished.Count);
+        ChangesLeftPartWay registry = Registry();
+        registry.NotNow(left);
+        door.LetGo();
+
+        // The page already hidden, and one that is not.
+        int alreadyHidden = Enumerable.Range(1, 3).Single(day => !stillPublished.Contains(day));
+        await new PlantoirTools(TheWorkspace()).UnpublishPages(Code, 1, new Progress<ProgressNotificationValue>(_ => { }), default,
+                                                              [$"Unit 1, Day {alreadyHidden}", $"Unit 1, Day {stillPublished[0]}"]);
+        Assert.Null(await registry.PutEverythingBack(left));
+        Assert.Equal([stillPublished[1]], PublishedDays());
+    }
+
+    /// <summary>A try put Day 1 back while the later command was saving its copy of the course: Day 1 was asked for, so it is written with the others.</summary>
+    [Fact]
+    public async Task APageHiddenSinceItWasFoundRightIsWritten()
+    {
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = await TheUnitHalfDone(door);
+        AssistWorkspace workspace = TheWorkspace();
+        PublishPlan plan = workspace.PlanPublish(Code, 1, ["Unit 1, Day 1", "Unit 1, Day 2"]);
+        Assert.Contains(plan.PagesFoundRight, page => page.Title == "Unit 1, Day 1");
+        door.LetGo();
+        Assert.Null(await Registry().PutEverythingBack(left));
+        Assert.Empty(PublishedDays());
+        await workspace.Apply(plan, preview: false);
+        Assert.Equal([1, 2], PublishedDays());
+    }
+
+    /// <summary>Published again, and stopped part way again: the later one is settled first, and then nothing of either is left.</summary>
+    [Fact]
+    public async Task TwoChangesLeftPartWayAreSettledTheLaterFirst()
+    {
+        using EverythingStaysInUse firstDoor = TheDoor();
+        ChangeLeftPartWay first = await TheUnitHalfDone(firstDoor);
+        ChangesLeftPartWay registry = Registry();
+        registry.NotNow(first);
+        firstDoor.LetGo();
+        using EverythingStaysInUse secondDoor = TheDoor();
+        AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(
+            () => TheWorkspace(secondDoor).ApplyWholeUnit(Code, 1, unit: 1, publishing: true, preview: false));
+        ChangeLeftPartWay second = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+        registry.NotNow(second);
+        Assert.Equal([1, 2], PublishedDays());
+        secondDoor.LetGo();
+
+        Assert.NotNull(await registry.PutEverythingBack(first));
+        Assert.Equal([1, 2], PublishedDays());
+        Assert.Null(await registry.PutEverythingBack(second));
+        Assert.Equal([1], PublishedDays());
+        Assert.NotNull(registry.ChangeOf(_folder, Code, 1));
+        Assert.Null(await registry.PutEverythingBack(first));
+        Assert.Empty(PublishedDays());
+        Assert.Null(registry.ChangeOf(_folder, Code, 1));
+    }
 
     /// <summary>What the teacher does after Not Now is the newer wish, and is never taken back: the contract's own cases.</summary>
     [Theory]

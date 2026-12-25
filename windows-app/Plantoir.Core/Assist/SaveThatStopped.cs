@@ -354,7 +354,7 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
             }
             catch (UndoStepLeftPartWayException partWay)
             {
-                if (!EverythingIsPutBack(partWay.Left, since)) throw;
+                if (!EverythingIsPutBack(partWay.Left, since)) throw partWay.AfterItsTries();
                 if (!MayPassByItself(partWay.Refusal, folder) || since.Elapsed >= TryFor)
                     throw new UndoStepRefusedException(partWay.Refusal, partWay.Reason);
                 Thread.Sleep(Between);

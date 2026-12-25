@@ -874,7 +874,7 @@ public class ReDateTests : IDisposable
     /// <summary>
     /// #899 W7b1 review 1, MEDIUM 2: Bring Pages into Date left part way (one
     /// page moved, the next read-only, and the first cannot be put back) is
-    /// said as part way, naming the kept file, never "That couldn’t be read".
+    /// said as part way, never "That couldn’t be read".
     /// </summary>
     [Fact]
     public void SyncingLeftPartWayIsSaidAsPartWay()
@@ -903,7 +903,8 @@ public class ReDateTests : IDisposable
             Assert.StartsWith(AssistWording.PublishStoppedPartWay("the pages’ dates", ""), refused.Message);
             Assert.Contains("createdSection1: 2026-10-13", File.ReadAllText(first));
             Assert.Contains("createdSection1: 2026-02-01", File.ReadAllText(second));
-            Assert.Contains("." + Path.GetFileName(first) + ".plantoir-undo-", refused.Message);
+            // The kept copy went with Plantoir's own tries, so it is not named.
+            Assert.DoesNotContain(".plantoir-undo-", refused.Message);
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }
     }

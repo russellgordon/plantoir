@@ -47,10 +47,10 @@ public partial class StartOfYearTests
     }
 
     /// <summary>The app's Go on the plain year, with the door made to fail; the Undo list it wrote on is <see cref="_list"/>.</summary>
-    private StartOfYearOutcome GoWithTheDoor(EverythingStaysInUse door, string? copyAlreadySaved = null)
+    private StartOfYearOutcome GoWithTheDoor(EverythingStaysInUse door, string? copyAlreadySaved = null, UndoForThisProcess? list = null)
     {
         Directory.CreateDirectory(ListFolder);
-        _list = new UndoForThisProcess(ListFolder, null);
+        _list = list ?? new UndoForThisProcess(ListFolder, null);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.Menu,
@@ -191,6 +191,61 @@ public partial class StartOfYearTests
             Assert.True(InDraftNow(visibleBefore) == stopCase["expectInDraftAfter"]!.GetValue<int>(), $"{name}: pages hidden afterwards");
             waiting.ForgetAll();
         }
+    }
+
+    /// <summary>
+    /// The list cannot be read again once the step has stopped part way, and
+    /// "Nothing was changed." is still never said.
+    /// </summary>
+    [Fact]
+    public void AListThatCannotBeReadIsNeverNothingWasChanged()
+    {
+        LayOut(ThePlainYear);
+        List<string> visibleBefore = PlannedPagesVisibleNow();
+        var heldLists = new List<FileStream>();
+        try
+        {
+            using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0, asThePutBackFails: () =>
+            {
+                foreach (string segment in Directory.GetFiles(ListFolder, "journal-*.jsonl"))
+                    heldLists.Add(new FileStream(segment, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+            });
+            StartOfYearOutcome outcome = null!;
+            string trail = TrailWhile(() => outcome = GoWithTheDoor(inUse));
+            Assert.NotEmpty(heldLists);
+            Assert.Equal(1, InDraftNow(visibleBefore));
+            Assert.False(outcome.Changed);
+            Assert.Null(outcome.SaveStopped);
+            Assert.StartsWith($"{Code} Section 1 is only partly ready for the start of the year.", outcome.Message);
+            Assert.DoesNotContain("nothing was changed", outcome.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("nothing was changed", trail, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { foreach (FileStream held in heldLists) held.Dispose(); }
+    }
+
+    /// <summary>Not Now, then Get Ready pressed again and it goes in: nothing of it is taken back by a try.</summary>
+    [Fact]
+    public async Task ASecondGetReadyIsNeverTakenBack()
+    {
+        LayOut(ThePlainYear);
+        List<string> visibleBefore = PlannedPagesVisibleNow();
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(GoWithTheDoor(inUse).LeftPartWay);
+        Assert.Equal(1, InDraftNow(visibleBefore));
+        var waiting = new ChangesLeftPartWay();
+        try
+        {
+            waiting.NotNow(left);
+            inUse.LetGo();
+            StartOfYearOutcome again = GoWithTheDoor(new EverythingStaysInUse(null, null), list: _list);
+            Assert.True(again.Changed, again.Message);
+            Assert.Equal(visibleBefore.Count, InDraftNow(visibleBefore));
+            Assert.Null(await waiting.PutEverythingBack(left));
+            Assert.Equal(visibleBefore.Count, InDraftNow(visibleBefore));
+            Assert.Equal(UndoStepState.Done, Assert.Single(StepsNow(), step => step.IsOnTheList).State);
+            Assert.Null(waiting.ChangeOf(_folder, Code, 1));
+        }
+        finally { waiting.ForgetAll(); }
     }
 
     /// <summary>The line names the backup, for whoever reads the record, and counts no kept file (#1068).</summary>
