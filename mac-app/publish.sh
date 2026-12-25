@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Builds the macOS release bundle: build, sign, package DMG, notarize, staple.
+# Builds the macOS release bundle: build, sign, notarize and staple the app,
+# package the DMG from the stapled app, then sign, notarize and staple the DMG.
 #
 #     ./publish.sh              # unsigned / ad-hoc bundle (local packaging test)
 #     ./publish.sh -Sign        # signed & notarized production release DMG
@@ -22,7 +23,11 @@
 # HEAD` rises with every commit, never resets, and carries across marketing
 # versions forever — see "Build numbers" in RELEASING.md.
 #
-set -euo pipefail
+set -Eeuo pipefail
+
+# A step that fails stops the release here, and this names it. (The refusals
+# below that say their own reason and `exit 1` do not come through here.)
+trap 'echo "❌ The release stopped: publish.sh line ${LINENO} failed: ${BASH_COMMAND}. Nothing in dist/ may be released." >&2' ERR
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${HERE}"
@@ -236,6 +241,14 @@ if [[ "${SIGN}" == true ]]; then
   # #204). This can, and refuses BEFORE a five-minute notarization round trip.
   ./release/check-signatures.sh "${STAGE_APP}"
   echo "✅ Application bundle signed and verified."
+
+  # The app gets a ticket of its own BEFORE the image is made from it (#970).
+  # The image's ticket does not travel with the app a teacher drags out, and
+  # an app with none has to be looked up with Apple at its first open.
+  # Nothing may sign the app after this: signing invalidates the ticket.
+  echo ""
+  echo "☁️  Step 4a: Notarizing and stapling the app..."
+  ./release/notarize-and-staple.sh "${STAGE_APP}" "${KEYCHAIN_PROFILE}"
 else
   echo ""
   echo "⚠️  Step 4: Skipping code signing (-Sign not given) - for local testing only."
@@ -296,24 +309,27 @@ rm -f "${ULMO_PATH}"
 hdiutil convert "${DMG_PATH}" -format ULMO -o "${ULMO_PATH}" -quiet
 mv -f "${ULMO_PATH}" "${DMG_PATH}"
 
-# ---- 6. Sign DMG, Notarize & Staple ------------------------------------------
+# ---- 6-9. Sign, Notarize, Staple & Check the DMG ------------------------------------------
 if [[ "${SIGN}" == true ]]; then
   echo ""
   echo "🔏 Step 6: Signing DMG..."
   codesign --force --timestamp --sign "${IDENTITY}" "${DMG_PATH}"
 
   echo ""
-  echo "☁️  Step 7: Submitting to Apple Notarization Service..."
-  xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${KEYCHAIN_PROFILE}" --wait
+  echo "☁️  Step 7: Notarizing and stapling the disk image..."
+  ./release/notarize-and-staple.sh "${DMG_PATH}" "${KEYCHAIN_PROFILE}"
 
   echo ""
-  echo "📎 Step 8: Stapling Notarization Ticket to DMG..."
-  xcrun stapler staple "${DMG_PATH}"
+  echo "📎 Step 8: Checking the app inside the disk image carries its own ticket..."
+  ./release/check-stapled-image.sh "${DMG_PATH}"
 
   echo ""
   echo "🛡️  Step 9: Assessing Gatekeeper Acceptance..."
-  spctl --assess --type open --context context:primary-signature --verbose "${DMG_PATH}" || true
-  echo "✅ DMG notarized and stapled."
+  if ! spctl --assess --type open --context context:primary-signature --verbose "${DMG_PATH}"; then
+    echo "❌ Gatekeeper does not accept ${DMG_PATH}."
+    exit 1
+  fi
+  echo "✅ App and disk image notarized and stapled."
 fi
 
 # ---- Summary -----------------------------------------------------------------

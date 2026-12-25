@@ -823,8 +823,19 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    then the app; refuses unless every updater item and the app are on the
    app's own team with the runtime (`release/check-signatures.sh` —
    `codesign --verify --deep --strict` cannot see a helper left ad-hoc); then
-   creates a drag-and-drop DMG, signs the DMG, notarizes with Apple, staples the ticket,
-   and verifies Gatekeeper acceptance.
+   notarizes the app and staples its ticket to it (#970), creates a
+   drag-and-drop DMG from the stapled app, signs the DMG, notarizes and
+   staples it too (`release/notarize-and-staple.sh`, both times), opens the
+   finished DMG and refuses it unless the app inside carries a valid ticket of
+   its own (`release/check-stapled-image.sh`), and verifies Gatekeeper
+   acceptance. Two notarizations, so two uploads and two waits. A step that
+   fails stops the script and says which; run it again from the start.
+
+   **Once per release, prove it with no network (#970):** in a clean macOS
+   guest, download the DMG, turn the guest's network off, mount the image with
+   `hdiutil attach` (the way the one refused open was mounted), copy Plantoir
+   out and open it. `spctl -a -vv` on the copy must say
+   `source=Notarized Developer ID`.
 
    **Before the first `-Sign` of a cut, run the two release test files** —
    `python3 mac-app/release/test_release_signing.py` and
@@ -1295,7 +1306,7 @@ Sparkle's own validation, is the evidence).
 
 ## Bundle format
 
-- **macOS**: A styled drag-and-drop disk image (`Plantoir-macOS.dmg`) containing `Plantoir.app` and an `/Applications` shortcut. The DMG is code-signed, notarized by Apple, and stapled with its ticket for offline Gatekeeper verification.
+- **macOS**: A styled drag-and-drop disk image (`Plantoir-macOS.dmg`) containing `Plantoir.app` and an `/Applications` shortcut. The app and the DMG are each code-signed, notarized by Apple, and stapled with a ticket of their own for offline Gatekeeper verification (#970).
 - **Windows**: An Inno Setup installer (`PlantoirSetup.exe`) configured for `PrivilegesRequired=lowest` (per-user installation to `%LOCALAPPDATA%\Programs\Plantoir`, requiring zero administrator rights). A portable zip (`Plantoir-win-x64.zip`) is also emitted.
 
 ## Brand images
