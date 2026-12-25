@@ -697,10 +697,6 @@ public class ContractTests
         ["NothingNamedForAMeeting"] =
             "the mac's own sentence (AssistPublishPlan, a publish that names nothing), said there inline and so " +
             "generated into no contract; here only a club's teacher reads it (#1031; ClubNounTests)",
-        ["CurriculumConnectionsGoOnActivities"] =
-            "ruling 145's sentence, held in shared-rules.json (curriculumRules.connectionForms.assistant.onAClassPage) and " +
-            "compared there by CurriculumMentionsTests until the mac's half of #1070's assistant puts it in AssistWording; " +
-            "delete this row the day assist-wording.json is generated with the key curriculumConnectionsGoOnActivities",
         // ScheduleADeployNeedsATime left this list with #466: the mac
         // implemented #424's frames (#449) and the key is generated now.
     };

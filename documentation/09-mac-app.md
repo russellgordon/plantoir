@@ -22031,6 +22031,22 @@ the change takes its claim, since a write of the settings waits for the claim.
 One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
 thrown, leaves its trail line, and the button goes back.
 
+**What the assistant adds (#1070, piece S, rulings 145 and 234).** An
+expectation goes at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers, in front of a line that begins `## Things to
+do`. `CurriculumConnectionPage.adding` is `with_expectations` of the same
+Python file step for step, and what counts as a connection, and where it ends,
+is the rewrite's own test, never a search for a marker. A class page is refused
+in `AssistToolRunner.mentionsPlan`, which both tools ask first, so neither
+makes a copy, a step or a write. The course's form travels in the plan, and the
+plan made again after the copy is the one written. A marked block that opens
+with other words is no connection by the contract's rule, so such a page gets a
+connection of its own, but for one: the list Plantoir for Windows wrote up to
+v1.9.3 ("Today's work points here:") is still added to, as before, until the
+owner has said whether it counts. Tests:
+`AssistAddsToTheConnectionTests`.
+
 **The two choices on screen (#1070, piece R, rulings 92 to 94, 234 and
 238.5)** are `CurriculumConnectionsView`, last in Course Settings' Content
 Structure: the label and its ⓘ, two radio buttons, directly under them the
