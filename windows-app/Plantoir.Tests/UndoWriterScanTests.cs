@@ -165,6 +165,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/SharedMedia/SharedMediaStore.cs"] = (8, "notAStep: a small backup's zip, list copy, pending list and kept Media files in courses/_backups and its hidden store (the store folder marked Hidden when Plantoir makes it, #912 E), never a teacher's page (the mac's SharedMediaStore writes outside Undo, #912 W5)"),
         ["Plantoir.Core/Undo/FolderIdentityFile.cs"] = (6, "door: a working folder's courses/.internal/folder-id, made the first time a step is recorded there"),
         ["Plantoir.Core/Undo/UndoJournal.cs"] = (3, "door: the list itself, outside every working folder"),
+        ["Plantoir.Core/Undo/OutsideUndoLists.cs"] = (7, "door: the list of ONE whole-course change outside Undo (#1070), its folder and lock made once and its files removed when the change ends, outside every working folder"),
         ["Plantoir.Core/Undo/UndoLists.cs"] = (3, "door: a working folder's list unused for 60 days removed whole at launch, outside every working folder (#949 W1)"),
         ["Plantoir.Core/Undo/UndoActionStep.cs"] = (1, "door: an outside assistant's list of its own, in the temporary folder, removed once its change is made (#949 W1, the mac's M7)"),
         ["Plantoir.Core/Undo/UndoJournalWriter.cs"] = (10, "door: the list's segments and content, and a taken-in folder's files streamed into the content store a megabyte at a time (#899 W-U4c-1: its folder made, the temporary written, moved onto its name, a torn copy's move tried once more; the mac's count went 19 to 27 for the same copy)"),

@@ -962,6 +962,11 @@ internal sealed partial class UndoDoor
             run = _journal.WithLock(writer => UndoRecovery.Run(writer, _journal, trySwapsNow: true, leavingStepsThatRederive: false,
                                                                 _maintainers, _trail, _seams, _places));
         }
+        catch (UndoJournalException gone) when (gone.Failure == UndoJournalFailure.ListIsGone)
+        {
+            // The change has ended and its list with it (#1070): nothing to settle, and no error.
+            return new UndoRecoveryRun([], StoppedByATest: false);
+        }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
             // Never fails the caller, and says why it did not run, so the
@@ -972,7 +977,8 @@ internal sealed partial class UndoDoor
             return new UndoRecoveryRun([], StoppedByATest: false, NotRun: $"{error.GetType().Name}: {error.Message}");
         }
         if (!run.StoppedByATest) RederiveWhatRecoverySettled(run);
-        SettleCutOffWebsitesInTheBackground();
+        // A change outside Undo sets no website, and its list may go as soon as this returns.
+        if (!_journal.IsMadeOnce) SettleCutOffWebsitesInTheBackground();
         return run;
     }
 

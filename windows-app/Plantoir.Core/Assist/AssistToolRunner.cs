@@ -229,7 +229,7 @@ public sealed class AssistToolRunner
     internal static string? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
     {
         if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
-        if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
+        if (!Plantoir.Core.Models.CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, courseCode)) return null;
         return Plantoir.Core.Undo.RefusedForAnotherChange.Said(
             Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(noun, courseCode, listIsBusy: false));
     }

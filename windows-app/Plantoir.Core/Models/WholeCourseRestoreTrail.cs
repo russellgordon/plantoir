@@ -19,7 +19,7 @@ public static class WholeCourseRestoreTrail
     {
         FolderRename, Busy, OutsideSession, AnotherRestore, EarlierRestore, BuildingElsewhere,
         NotEnoughSpace, RanOutOfSpace, Unreadable, MediaNotPutBack, AMoveFailed, LockedAtTheTop, CourseFolderLocked, OtherProblem,
-        UnitWordRename, FolderInTheWay,
+        UnitWordRename, FolderInTheWay, AnotherChange,
     }
 
     /// <summary>When a refusal was asked (the mac's <c>AskedWhen</c>); <see cref="Phrase(AskedWhen)"/> says it.</summary>
@@ -41,6 +41,7 @@ public static class WholeCourseRestoreTrail
     {
         DidNotGoAhead.FolderRename => "refused: a folder of the course is being renamed",
         DidNotGoAhead.UnitWordRename => "refused: the course's Unit word is being renamed",
+        DidNotGoAhead.AnotherChange => "refused: another change to the course is being made",
         DidNotGoAhead.Busy => "refused: the course is previewing or deploying here",
         DidNotGoAhead.OutsideSession => "refused: an outside assistant's session holds the course",
         DidNotGoAhead.AnotherRestore => "refused: another restore of the course has not finished",
@@ -71,6 +72,7 @@ public static class WholeCourseRestoreTrail
     {
         CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay => DidNotGoAhead.FolderRename,
         CourseRestorer.WholeCourseRefusal.UnitWordRenameUnderWay => DidNotGoAhead.UnitWordRename,
+        CourseRestorer.WholeCourseRefusal.AnotherChangeUnderWay => DidNotGoAhead.AnotherChange,
         CourseRestorer.WholeCourseRefusal.Busy => DidNotGoAhead.Busy,
         CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore => DidNotGoAhead.OutsideSession,
         CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay => DidNotGoAhead.AnotherRestore,

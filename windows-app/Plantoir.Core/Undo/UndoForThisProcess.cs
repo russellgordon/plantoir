@@ -30,19 +30,25 @@ internal sealed class UndoForThisProcess
     /// <param name="trail">Where Undo's trail lines go: the real activity trail in the app.</param>
     /// <param name="clock">The clock the limits are judged by; the system's in the app.</param>
     /// <param name="maintainers">Who re-derives the files a rule keeps true: the app's own (<see cref="UndoSectionFrontPage"/>) unless a test passes its own.</param>
+    /// <param name="memory">The process's memory of the list, when its owner keeps one for several (<see cref="OutsideUndoLists"/>); its own otherwise.</param>
+    /// <param name="isMadeOnce"><see cref="UndoJournal.IsMadeOnce"/>.</param>
+    /// <param name="lookedForAt"><see cref="UndoJournal.LookedForAt"/>.</param>
     internal UndoForThisProcess(string folder, Action<UndoTrailLine>? trail, TimeProvider? clock = null,
-                                IUndoMaintainers? maintainers = null)
+                                IUndoMaintainers? maintainers = null, UndoProcessMemory? memory = null,
+                                bool isMadeOnce = false, string? lookedForAt = null)
     {
         Folder = folder;
         Maintainers = maintainers ?? new UndoSectionFrontPage();
         Trail = trail;
         TimeProvider theClock = clock ?? TimeProvider.System;
-        Memory = new UndoProcessMemory();
+        Memory = memory ?? new UndoProcessMemory();
         Journal = new UndoJournal(folder, theClock, UndoJournalChecks.ProcessIsAlive,
                                   step => UndoJournalChecks.FolderIsReachable(step, theClock),
                                   memory: Memory)
         {
             TrustsItsOwnCanReach = false,
+            IsMadeOnce = isMadeOnce,
+            LookedForAt = lookedForAt,
         };
     }
 
@@ -54,9 +60,12 @@ internal sealed class UndoForThisProcess
     /// <summary>The runners every door of this process is given (W4's review, LOW 5: never none, or a draft holding a recompute would be refused).</summary>
     internal IUndoMaintainers Maintainers { get; }
 
+    /// <summary>A test's seams for this list's doors (a kill inside a recovery, #1070); none in the app.</summary>
+    internal UndoSeams? Seams { get; init; }
+
     /// <summary>A door for one action, over this process's journal, with its maintainers, writing Undo's trail lines to its trail.</summary>
     internal UndoDoor Door(IUndoExternalPlaces? places = null) =>
-        new(Journal, Maintainers, trail: Trail, places: places);
+        new(Journal, Maintainers, seams: Seams, trail: Trail, places: places);
 
     /// <summary>
     /// Recovery at launch (W3's <see cref="UndoDoor.Recover"/>): every step a

@@ -82,11 +82,13 @@ public static class CoursePageCopy
     /// destination, by this app or by another program (#1152), with the
     /// sentence the write refuses with; a deploy only reads the source.
     /// </summary>
-    public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination)
+    /// <param name="page">The page chosen, as <see cref="Offered"/> lists it; null for none, which greys Copy by itself.</param>
+    public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination, string? page = null)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, source.Code) is { } sourceRenaming) return sourceRenaming;
         // A whole-course restore of the source greys Copy too, with its reason (#899 Win-37, the mac's u7-23 M1).
         if (CourseActivity.CourseIsBeingRestored(workspacePath, source.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        if (WhyAnotherChangeWaits(workspacePath, source, page) is { } sourceChanging) return sourceChanging;
         string course = ReferenceCourse.ShownCode(source);
         if (pagesOffered == 0) return CopyPageWording.Say("thisCourseHasNoPagesToCopy", ("course", course));
         if (destinationsOffered == 0) return CopyPageWording.Say("thereIsNoCourseToCopyInto");
@@ -95,10 +97,22 @@ public static class CoursePageCopy
             return CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(destination)));
         if (CourseActivity.FolderRenameRefusal(workspacePath, destination.Code) is { } destinationRenaming) return destinationRenaming;
         if (CourseActivity.CourseIsBeingRestored(workspacePath, destination.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        if (WhyAnotherChangeWaits(workspacePath, destination, page) is { } destinationChanging) return destinationChanging;
         return CourseActivity.IsBeingDeployed(workspacePath, destination.Code)
             ? CopyPageWording.Say("thatCourseIsDeployingRightNow", ("course", ReferenceCourse.ShownCode(destination)))
             : null;
     }
+
+    /// <summary>
+    /// Copy a Page's refusal while a whole-course change outside Undo is being
+    /// made in <paramref name="course"/>, the source or the destination
+    /// (#1070), or null: at the press, and in the grey once a page is chosen.
+    /// </summary>
+    public static string? WhyAnotherChangeWaits(string workspacePath, Course course, string? page) =>
+        page is not null && CourseActivity.CourseIsChangingOutsideUndo(workspacePath, course.Code)
+            ? Undo.RefusedForAnotherChange.Said(Undo.RefusedForAnotherChange.CopyPage(
+                Path.GetFileNameWithoutExtension(page), ReferenceCourse.ShownCode(course), listIsBusy: false))
+            : null;
 
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>
     public static List<string> FoldersOffered(Course destination) => FoldersOnDisk(destination);

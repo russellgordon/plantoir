@@ -127,6 +127,7 @@ public sealed class CopyAPageDialog
         // window's, which is the one a window closed with the dialog up and
         // the marketing capture's dialog (never closed by itself) reach.
         CourseActivity.FolderRenameChanged += FolderRenameChanged;
+        CourseActivity.UndoHoldsChanged += FolderRenameChanged;   // a whole-course change outside Undo (#1070)
         // #1152: and a deploy, by this app or by another program.
         CourseActivity.PublishChanged += DeployChanged;
         LeaseWatcher.Changed += DeployChanged;
@@ -189,6 +190,7 @@ public sealed class CopyAPageDialog
     private void LetGo()
     {
         CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        CourseActivity.UndoHoldsChanged -= FolderRenameChanged;
         CourseActivity.PublishChanged -= DeployChanged;
         LeaseWatcher.Changed -= DeployChanged;
         _owner.Closed -= OwnerClosed;
@@ -244,7 +246,7 @@ public sealed class CopyAPageDialog
         // A Rename folder of the source (first) or of the destination (last)
         // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal),
         // as a deploy of the destination does (#1152).
-        string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
+        string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination, _chosenPage);
         _askNote.Text = problem ?? "";
         _askNote.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string);
@@ -353,6 +355,7 @@ public sealed class CopyAPageDialog
                 // before anything is planned; the source is asked first.
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
+                if (WhyAnotherChangeWaits(destination) is { } changing) { ShowRefusal(changing); return; }
                 _unticked.Clear();
                 _request = new CoursePageCopy.Request(_source, destination, _chosenPage, folder, _alsoLinked.IsChecked == true);
                 _firstPlan = _plan = CoursePageCopy.MakePlan(_request);
@@ -370,6 +373,10 @@ public sealed class CopyAPageDialog
         }
     }
 
+    private string? WhyAnotherChangeWaits(Course destination) =>
+        CoursePageCopy.WhyAnotherChangeWaits(_workspacePath, _source, _chosenPage)
+        ?? CoursePageCopy.WhyAnotherChangeWaits(_workspacePath, destination, _chosenPage);
+
     private async Task CopyNow()
     {
         var request = _request! with { Unticked = _unticked.ToHashSet() };
@@ -381,6 +388,8 @@ public sealed class CopyAPageDialog
         // source first (#1067 W2), then the destination.
         if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
+        // A whole-course change outside Undo of either (#1070), here and at the press before the checklist.
+        if (WhyAnotherChangeWaits(destination) is { } changing) { ShowRefusal(changing); return; }
         string course = ReferenceCourse.ShownCode(destination);
         _copyIsRunning = true;
         DialogButtons.EnablePrimary(_dialog, false);
