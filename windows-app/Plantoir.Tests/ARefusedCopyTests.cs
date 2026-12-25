@@ -378,7 +378,7 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.True(saving >= 0 && press > saving && finallyAfterPress > press,
                     "the links checklist's Publish no longer runs between showing that it saves a copy and its finally");
         int publish = links.IndexOf(".PublishAndRemember(", StringComparison.Ordinal);
-        int pressPublish = links.IndexOf("private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(", StringComparison.Ordinal);
+        int pressPublish = links.IndexOf("private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp, ChangeLeftPartWay? Left)> PressPublish(", StringComparison.Ordinal);
         Assert.True(pressPublish >= 0 && publish > pressPublish, "the links checklist reaches PublishAndRemember other than through PressPublish");
         Assert.Equal(publish, links.LastIndexOf(".PublishAndRemember(", StringComparison.Ordinal));
     }

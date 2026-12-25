@@ -25,6 +25,9 @@ public sealed partial class SectionDetailView
         ChangeLeftPartWay? before = _changeLeftPartWay;
         _changeLeftPartWay = _window.Workspace.WorkspacePath is { } folder
             ? ChangesLeftPartWay.Current.ChangeOf(folder, _course.Code, _sectionNumber) : null;
+        // The change may be a Publish from Links to Hidden Pages, whose answer is one of its files: put back, that
+        // line comes back, and finished, it goes, whoever did it (offeredWhen.whenItIsRead, #1184).
+        if (before?.Id != _changeLeftPartWay?.Id) ReadTheHiddenPages();
         if (_changeLeftPartWay is not { } change)
         {
             // The keyboard is never left on a button that has gone.

@@ -27,6 +27,15 @@ final class LinksChecklistSheetModel: Identifiable {
         /// The safety copy could not be saved (ruling 222.2): the same, and
         /// Try Again saves the copy afresh.
         case backupStopped(BackupStopped)
+        /// Only some of the pages were published (ruling 225.G2): Publish
+        /// Pages' table and three buttons, in place of the list.
+        case leftPartWay(ChangeLeftPartWay)
+        /// Put Everything Back or Finish is at work: the table stays, its
+        /// buttons greyed.
+        case settling(ChangeLeftPartWay)
+        /// One of them has worked, and another program's versions of several
+        /// pages were kept (ruling 224.G1).
+        case versionsKept(AnotherProgramChangedAPage)
     }
 
     // MARK: - Stored properties
@@ -91,6 +100,12 @@ final class LinksChecklistSheetModel: Identifiable {
     /// press saves a new one in place of (`theCopyOfTheCourse`).
     private var copyToReplace: URL?
 
+    /// The table is up and none of its buttons has been pressed.
+    private var waitsForAnAnswer: Bool = false
+
+    /// The sheet has gone from the screen, so nothing more can be asked in it.
+    private(set) var sheetHasGone: Bool = false
+
     /// The last press found the working folder away, so the next is its Try
     /// Again and may use the copy an earlier press saved (#1068).
     private var theFolderWasAway: Bool = false
@@ -109,10 +124,16 @@ final class LinksChecklistSheetModel: Identifiable {
         return stage == .savingACopy
     }
 
-    /// Whether Publish's press is under way, the copy or the pages: the
-    /// ticks, Publish and Not Now are greyed throughout (#899 mac-c).
+    /// Whether a press is under way, the copy or the pages, or a button of
+    /// the table: everything that could be pressed is greyed throughout (#899
+    /// mac-c).
     var isWaitingForThePress: Bool {
-        return stage == .savingACopy || stage == .writing
+        switch stage {
+        case .savingACopy, .writing, .settling:
+            return true
+        case .choosing, .done, .problem, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
+            return false
+        }
     }
 
     var id: String {
@@ -134,7 +155,14 @@ final class LinksChecklistSheetModel: Identifiable {
     }
 
     var title: String {
-        return LinksChecklistWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
+        switch stage {
+        case .leftPartWay(let left), .settling(let left):
+            return left.title
+        case .versionsKept(let kept):
+            return kept.title
+        case .choosing, .savingACopy, .writing, .done, .problem, .saveStopped, .backupStopped:
+            return LinksChecklistWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
+        }
     }
 
     var fromAClassRows: [LinksChecklistOffer.Row] {
@@ -361,7 +389,7 @@ final class LinksChecklistSheetModel: Identifiable {
         switch stage {
         case .choosing, .saveStopped, .backupStopped:
             return true
-        case .savingACopy, .writing, .done, .problem:
+        case .savingACopy, .writing, .done, .problem, .leftPartWay, .settling, .versionsKept:
             return false
         }
     }
@@ -439,7 +467,75 @@ final class LinksChecklistSheetModel: Identifiable {
             copyOfTheStoppedPress = nil
             stage = .backupStopped(stopped)
             stoppedChange = StoppedChange(stopped)
+        case .leftPartWay(let left):
+            say(left)
         }
+    }
+
+    /// Only some of the pages were published: the table, or for one page
+    /// alone the alert over the list. With the sheet gone already nobody can
+    /// answer: Not Now.
+    private func say(_ left: ChangeLeftPartWay) {
+        guard !sheetHasGone else {
+            ChangesLeftPartWay.shared.notNow(left)
+            return
+        }
+        if left.isSaidInATable {
+            waitsForAnAnswer = true
+            stage = .leftPartWay(left)
+        } else {
+            stage = .choosing
+            stoppedChange = StoppedChange(left)
+        }
+    }
+
+    /// Not Now at the table: the section's banner stands, and Plantoir keeps
+    /// trying. Once only, and nothing when another button was pressed.
+    func leaveItPartWay() {
+        guard waitsForAnAnswer, case .leftPartWay(let left) = stage else {
+            return
+        }
+        waitsForAnAnswer = false
+        ChangesLeftPartWay.shared.notNow(left)
+    }
+
+    /// The sheet has gone. Without a button pressed, that is Not Now.
+    func theSheetWentAway() {
+        sheetHasGone = true
+        leaveItPartWay()
+    }
+
+    /// Put Everything Back or Finish. True once it has worked, with nothing
+    /// more to say; otherwise what there is to say is said.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> Bool {
+        stoppedChange = nil
+        waitsForAnAnswer = false
+        stage = left.isSaidInATable ? .settling(left) : .writing
+        let stillLeft: ChangeLeftPartWay?
+        if wish == .everythingMade {
+            stillLeft = await ChangesLeftPartWay.shared.finish(left)
+        } else {
+            stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        }
+        guard let stillLeft else {
+            return true
+        }
+        if let kept = stillLeft.anotherProgramsVersion {
+            if kept.isSaidInATable {
+                stage = .versionsKept(kept)
+            } else {
+                stage = .choosing
+                stoppedChange = StoppedChange(kept)
+            }
+            return false
+        }
+        if stillLeft.wasPutBackElsewhere {
+            stage = .saveStopped(stillLeft.notMade)
+            stoppedChange = StoppedChange(stillLeft.notMade)
+            return false
+        }
+        say(stillLeft)
+        return false
     }
 
     /// Press Not Now: nothing is published and nothing is answered.
@@ -532,7 +628,13 @@ struct LinksChecklistSheet: View {
             dismiss()
         }, tryAgain: {
             publish()
+        }, settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
+            settle(left, wish)
         })
+        // With Not Now greyed, Escape would still close the sheet by itself.
+        .interactiveDismissDisabled(model.isWaitingForThePress)
+        // The table gone without an answer is Not Now.
+        .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: model.theSheetWentAway))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("linksChecklistSheet")
         .task {
@@ -583,6 +685,10 @@ struct LinksChecklistSheet: View {
         case .problem(let sentence):
             Text(sentence)
                 .fixedSize(horizontal: false, vertical: true)
+        case .leftPartWay(let left), .settling(let left):
+            ChangeLeftPartWayStep(change: left)
+        case .versionsKept(let kept):
+            VersionsKeptStep(kept: kept)
         }
     }
 
@@ -616,6 +722,32 @@ struct LinksChecklistSheet: View {
 
     @ViewBuilder
     var buttons: some View {
+        switch model.stage {
+        case .leftPartWay(let left), .settling(let left):
+            ChangeLeftPartWayButtons(
+                isWorking: model.isWaitingForThePress,
+                notNow: {
+                    model.leaveItPartWay()
+                    dismiss()
+                },
+                putEverythingBack: {
+                    settle(left, .everythingBack)
+                },
+                finish: {
+                    settle(left, .everythingMade)
+                }
+            )
+        case .versionsKept(let kept):
+            VersionsKeptButtons(kept: kept, close: {
+                dismiss()
+            })
+        case .choosing, .savingACopy, .writing, .saveStopped, .backupStopped, .done, .problem:
+            listButtons
+        }
+    }
+
+    /// The list's own buttons, and Done under what a press said.
+    var listButtons: some View {
         HStack {
             Spacer()
             switch model.stage {
@@ -655,6 +787,8 @@ struct LinksChecklistSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+            case .leftPartWay, .settling, .versionsKept:
+                EmptyView()
             }
         }
     }
@@ -666,6 +800,15 @@ struct LinksChecklistSheet: View {
         Task { @MainActor in
             await model.publish()
             onPublished()
+        }
+    }
+
+    /// Put Everything Back or Finish; the sheet goes once it has worked.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) {
+        Task { @MainActor in
+            if await model.settle(left, wish) {
+                dismiss()
+            }
         }
     }
 }

@@ -186,13 +186,13 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static List<Asked> EveryOtherChange() =>
     [
         new(TheTitle("onlySomeTickedPublished"), AssistSurface.Menu, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeTickedHidden"), AssistSurface.Menu, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlySomeNamedPublished"), AssistSurface.LocalWindow, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeNamedHidden"), AssistSurface.LocalWindow, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlyPartlyDuplicated"), AssistSurface.LocalWindow, false, Duplicate, OneOfThree),
         new(TheTitle("roomOnlyPartlyMade"), AssistSurface.Menu, false, MakeRoom, OneOfThree),
         new(TheTitle("onlySomeReDated"), AssistSurface.Menu, false, ReDate, OneOfThree),
@@ -242,13 +242,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     }
 
     [Fact]
-    public void TheRowsAndTheirPagesAreTheContracts()
+    public void TheRowsAreTheContracts()
     {
-        JsonArray cases = Rule["pageListCases"]!.AsArray();
-        Assert.True(cases.Count >= 4, $"only {cases.Count} pageListCases");
-        foreach (JsonNode? each in cases)
-            Assert.Equal(each!["expect"]!.ToString(), ChangeLeftPartWay.ListOf([.. each["pages"]!.AsArray().Select(page => page!.ToString())]));
-
         var changes = new Dictionary<string, SaveThatStopped.Change>
         {
             ["published"] = new SaveThatStopped.Change.Published(TheUnit), ["hidden"] = new SaveThatStopped.Change.Hidden(TheUnit),
@@ -460,13 +455,27 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void AsSentencesIsTheContracts()
     {
         JsonArray cases = Rule["asSentences"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 3);
+        Assert.True(cases.Count >= 7, $"only {cases.Count} asSentences.cases");
         foreach (JsonNode? each in cases)
         {
             IReadOnlyList<string> Pages(string key) => [.. Enumerable.Range(1, each![key]!.GetValue<int>()).Select(number => $"courses/ICS3U/{key} {number}.md")];
             var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { IsOnAListOfItsOwn = each!["outside"]!.GetValue<bool>() };
             Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.Of(ChangeOf(each), ClassNoun.Class, left,
                                                                           new UndoStanding(Pages("done"), Pages("toDo")))!.AsSentences);
+        }
+    }
+
+    /// <summary>Rulings 225.8 and 227.8: an assistant hears how many pages, never one of their names, and nothing of the front page.</summary>
+    [Fact]
+    public void AnAssistantIsToldHowManyPagesAndNeverTheirNames()
+    {
+        var standing = new UndoStanding(["courses/ICS3U/section1/All Classes/Unit 3, Day 1.md"], ["courses/ICS3U/Concepts/Worksheet.md"]);
+        foreach (SaveThatStopped.Change change in new SaveThatStopped.Change[] { new SaveThatStopped.Change.Published(TheUnit), new SaveThatStopped.Change.Hidden(TheUnit) })
+        {
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(change, ClassNoun.Class, new UndoLeftPartWay(1, 1, _folder, Code, 1) { StandingAtTheStop = standing }, standing);
+            foreach (string name in new[] { "Day 1", "Worksheet", "ront page" }) Assert.DoesNotContain(name, said.AsSentences);
+            Assert.Contains(": 1 page. ", said.AsSentences);
+            Assert.Contains("Worksheet", said.PageRows.Select(row => row.Page));
         }
     }
 
@@ -544,6 +553,12 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
             Assert.Equal(asked.Title, left.Title);
             Assert.True(asked.Rows.SequenceEqual(RowsSaid(left)), $"{asked.Title} {string.Join(" ", RowsSaid(left))}");
+            // Which page is which is the table's, for a publish or a hide.
+            if (left.IsSaidInATable)
+            {
+                (string done, string stillToDo) = asked.StartsPublished ? ("Hidden", "Published") : ("Published", "Hidden");
+                Assert.Equal(new[] { ("Unit 1, Day 1", done), ("Unit 1, Day 2", stillToDo) }, left.PageRows.Select(row => (row.Page, row.Now)));
+            }
             Assert.NotEqual(before, EveryPage());
 
             door.LetGo();

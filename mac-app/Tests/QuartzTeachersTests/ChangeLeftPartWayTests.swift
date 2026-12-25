@@ -46,22 +46,22 @@ final class ChangeLeftPartWayTests: XCTestCase {
         Asked(
             tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
             title: "Only some of the pages you ticked were published.",
-            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+            rows: ["Published: 1 page", "Hidden: 1 page"]
         ),
         Asked(
             tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
             startsPublished: true, title: "Only some of the pages you ticked were hidden.",
-            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+            rows: ["Hidden: 1 page", "Published: 1 page"]
         ),
         Asked(
             tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
             title: "Only some of the pages you named were published.",
-            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+            rows: ["Published: 1 page", "Hidden: 1 page"]
         ),
         Asked(
             tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
             startsPublished: true, title: "Only some of the pages you named were hidden.",
-            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+            rows: ["Hidden: 1 page", "Published: 1 page"]
         ),
         Asked(
             tool: "add_next_class", arguments: ["duplicate": "Unit 1, Day 1"], surface: .local,
@@ -148,14 +148,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(ChangesLeftPartWay.shared.keepsTryingEvery, .seconds(try XCTUnwrap(banner["keepsTryingEverySeconds"] as? Int)))
     }
 
-    func testTheRowsAndTheirPagesAreTheContracts() throws {
-        let cases: [[String: Any]] = try XCTUnwrap(rules()["pageListCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4)
-        for testCase in cases {
-            XCTAssertEqual(
-                ChangeLeftPartWay.list(of: try XCTUnwrap(testCase["pages"] as? [String])), testCase["expect"] as? String
-            )
-        }
+    /// The contract's rows for every change, each page counted and none named
+    /// (ruling 225.8).
+    func testTheRowsAreTheContracts() throws {
         let words: [String: String] = try XCTUnwrap(rules()["wording"] as? [String: String])
         let rows: [String: Any] = try XCTUnwrap(rules()["rows"] as? [String: Any])
         let unit: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
@@ -175,6 +170,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
             var labels: [String] = []
             for row in ChangeLeftPartWay.rows(of: change, standing: standing) {
                 labels.append(row.label)
+                if row.label != ChangeLeftPartWay.Wording.likelyCause {
+                    XCTAssertEqual(row.value, "1 page", "\(key): \(row.label)")
+                }
             }
             XCTAssertEqual(labels, expected, key)
         }
@@ -251,6 +249,39 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 try change(of: testCase), noun: .class, left: left, standing: standing
             )
             XCTAssertEqual(said.asSentences, testCase["expect"] as? String)
+        }
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+    }
+
+    /// One page alone, for an assistant: its title names it, and it has the
+    /// likely cause and no count.
+    /// A guard: it had no count before the pages were counted either.
+    func testOnePageAloneIsNotCounted() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local)
+        roots.append(made.root)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "Day 1.", in: made.course)
+        // One of the step's two files goes in, and nothing goes back.
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        let step: JournaledStep = JournaledStep(course: made.course, section: 1, maker: UndoStepMaker.sheet("publishPages"))
+        step.write("New.", to: AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course))
+        step.write("{}", to: made.course.directoryURL.appendingPathComponent("a-record.json"))
+        do {
+            try await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+                try await step.makeTryingAgain()
+            }
+            XCTFail("the step went in")
+        } catch {
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "Unit 1, Day 1", isSeveral: false)
+            let left: ChangeLeftPartWay = try XCTUnwrap(
+                ChangeLeftPartWay.from(error, change: .published(asked), course: made.course, section: 1)
+            )
+            XCTAssertEqual(
+                left.asSentences,
+                "Plantoir could not finish publishing “Unit 1, Day 1”. "
+                    + "Plantoir can put everything back as it was, or finish the job. "
+                    + "Likely cause: The drive was disconnected."
+            )
+            XCTAssertFalse(left.isSaidInATable)
         }
     }
 
@@ -444,7 +475,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let outcome: AssistToolOutcome = await publishTheUnit(made)
         XCTAssertNil(outcome.leftPartWay)
         XCTAssertTrue(
-            outcome.detail.hasPrefix("Only some of Unit 1 was published. Plantoir can put everything back as it was, or finish the job. Published: Unit 1, Day 1."),
+            outcome.detail.hasPrefix("Only some of Unit 1 was published. Plantoir can put everything back as it was, or finish the job. Published: 1 page. Hidden: 2 pages. Likely cause: "),
             outcome.detail
         )
         XCTAssertNotNil(banner(of: made), "no banner")
@@ -507,7 +538,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
     func testAnOutsideAssistantIsToldTheFactsAlone() async throws {
         let made: AssistFixture.Made = try aUnitHalfDone(surface: .mcp)
         let outcome: AssistToolOutcome = await publishTheUnit(made)
-        XCTAssertTrue(outcome.detail.hasPrefix("Only some of Unit 1 was published. Published: Unit 1, Day 1. Hidden:"), outcome.detail)
+        XCTAssertTrue(outcome.detail.hasPrefix("Only some of Unit 1 was published. Published: 1 page. Hidden: 2 pages. Likely cause: "), outcome.detail)
         XCTAssertNil(banner(of: made))
     }
 
@@ -748,6 +779,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let text: String = try String(contentsOf: page, encoding: .utf8)
         try (text + "\nA line more.\n").write(to: page, atomically: true, encoding: .utf8)
         XCTAssertEqual(left.asItStandsNow().rows, left.rows)
+        XCTAssertEqual(left.asItStandsNow().pageRows, left.pageRows)
     }
 
     // MARK: - Tests: the alert
@@ -842,6 +874,12 @@ final class ChangeLeftPartWayTests: XCTestCase {
             XCTAssertEqual(said.factsUnderTheTable, [FactsQuestionRow(
                 label: "Likely cause", value: "The drive was disconnected, or another program changed a page"
             )], name)
+            // The counts are an assistant's: beside the table they are not
+            // said. A guard: the names they replaced were not said here either.
+            XCTAssertEqual(said.paragraphsUnderTheTitle, [
+                "Plantoir can put everything back as it was, or finish the job.",
+                "Likely cause: The drive was disconnected, or another program changed a page",
+            ], name)
         }
     }
 

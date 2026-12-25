@@ -1148,7 +1148,7 @@ struct SectionVerbSheet: View {
             // A change left part way, its sheet gone without an answer, is
             // Not Now. #475's question at Deploy, gone without one — the
             // window closed under it, say — is a Cancel: nothing deploys.
-            .modifier(ToldWhenItsSheetGoes(model: model))
+            .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: model.theSheetWentAway))
         }
     }
 
