@@ -48,6 +48,7 @@ import print_settings
 import quizzes
 import my_progress
 import reference_course
+import scheme_colours
 import stop_preview
 import toolchain_paths
 from datetime import date, datetime, timezone
@@ -1506,14 +1507,17 @@ COLOUR_JSON_CANDIDATES = [
 ]
 
 def load_colour_schemes():
+    """The schemes as a site wears them: a colour too faint for links and
+    folder names is made readable here (#1195, scheme_colours.py), so every
+    reader in the build gets the same one."""
     for p in COLOUR_JSON_CANDIDATES:
         if p.exists():
             try:
                 with open(p, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, dict) and "schemes" in data:
-                    return data["schemes"]
-                return data
+                    data = data["schemes"]
+                return scheme_colours.readable_schemes(data)
             except Exception as e:
                 print(f"⚠️ Failed to load colour_schemes.json from {p}: {e}")
     print("⚠️ colour_schemes.json not found — using existing Quartz colors.")

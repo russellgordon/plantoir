@@ -322,7 +322,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-7 | **Custom footer** | `quartz.layout.ts`, `quartz/components/Footer.tsx` | Normalizes the layout to `Component.Footer()` and replaces the footer JSX with the teacher's raw HTML (via `dangerouslySetInnerHTML`, as an escaped string literal since #871: see "Settings written inside a TypeScript string (#871)" below). Typically a licence notice. |
 | C2-8 | **Page title** | `quartz.config.ts` | Sets `pageTitle` to `"<emoji> <label> S<N>"` — per-section emoji, the uppercased course code (or the club's custom short label when the code has no grade digit), and the optional section marker. The whole title is written as an escaped string literal (#871), so a quote or a backslash in a short label or an emoji reads back as typed. |
 | C2-9 | **Locale** | `quartz.config.ts` | Sets `locale:` to the configured code (affects all UI strings via the layer-D locale files, plus date formatting). |
-| C2-10 | **Colour scheme** | `quartz.config.ts` | Replaces the entire `colors: { lightMode: {...}, darkMode: {...} }` block with the section's chosen scheme from `colour_schemes.json` (brace-counting replacement, not regex, to handle the nested object safely). |
+| C2-10 | **Colour scheme** | `quartz.config.ts` | Replaces the entire `colors: { lightMode: {...}, darkMode: {...} }` block with the section's chosen scheme from `colour_schemes.json` (brace-counting replacement, not regex, to handle the nested object safely). A `secondary` too faint against the page is made readable first (section V, #1195). |
 | C2-11 | **Social-media previews toggle** | `quartz.config.ts` | Comments/uncomments the `Plugin.CustomOgImages()` emitter line per the `--include-social-media-previews` flag. Generating Open Graph images roughly doubles build time, so it is opt-in and typically used only for deploys. |
 | C2-12 | **Computed landing title** | `content/index.md` | The home page's frontmatter title is REPLACED with one computed from the current settings: `course_name`, the per-section grade toggle (`show_grade_in_title`), and the section-marker setting (which governs the ", Section N" suffix). Only the merged copy is written; the teacher's source file is never touched. |
 | C2-13 | **Social sharing card** | `quartz/static/og-image.png` | `social_card.py` (Pillow) redraws the 1200×630 share image every build in the section's colour scheme and fonts — course name large, emoji + course code (+ marker) beneath. Replaces the stock Quartz card the site's head already links. |
@@ -5796,6 +5796,49 @@ Playwright.
 Rejected: a link round each picture to its own file (the visitor leaves the
 page); a hand-made overlay (the dialog already has the keyboard, the screen
 reader and Escape right).
+
+## V. A scheme's links can be read (#1195, v2.0.0)
+
+**The rule** (rulings 238.1 and 238.2, 2026-12-25). A scheme's `secondary` is
+what links, the sidebar's folder names, buttons and plots wear, on the page
+colour `light`. Where the two are under **4.5 to 1** (WCAG 2.2, 1.4.3, the
+level for words), the colour is made lighter or darker, only as far as it
+needs. Where it is black or grey (its red, green and blue within 8 of each
+other), the scheme's other colour, `tertiary`, takes its place, moved the same
+way if it needs it. A look that already reads is unchanged, byte for byte.
+
+**Why.** Of the 86 looks (43 schemes, light and dark) 24 were under 4.5, and
+seven dark ones under 1.2: black links on a black page.
+
+| Look | Before | After |
+|---|---|---|
+| New York Yankees, dark | 1.07 | 5.45 (its other colour) |
+| Pittsburgh Pirates, dark | 1.06 | 10.60 (its other colour, gold) |
+| Arizona Diamondbacks, dark | 1.17 | 4.52 |
+| Toronto Blue Jays, light | 2.35 | 4.51 |
+| Solar Dawn, light | 2.07 | 4.53 |
+
+**Where it lives.** `scripts/scheme_colours.py`, applied where the schemes are
+read: `build_site.load_colour_schemes` (the site and the Coverage tab's map)
+and `social_card._load_scheme_colors` (the sharing card's title). The VALUE of
+`--secondary` changes and no variable is added, so everything that reads it
+follows, plots and pie charts included. A scheme added later is covered, and a
+course that exists gets it at its next build. Hue and saturation are kept;
+lightness moves 0.002 at a time until the ratio is met, so a moved colour
+ends between 4.50 and 4.56. `scripts/test_scheme_colours.py` measures every
+look with arithmetic of its own.
+
+**The apps still read the file as written.** The first swatch in the
+colour-scheme picker and the link in a section's picture in Course Settings
+(both light only) show the scheme's own colour, which differs from the site's
+in 11 light looks.
+
+**Rejected.** Black becomes grey, with no other colour brought in (1b): grey
+links look much like the words around them. Mending the plots only (1c): links
+and folder names stay unreadable. 3 to 1, the level for buttons and charts:
+links and folder names are words, and 24 looks would still miss it. Editing
+`support/colour_schemes.json`: a scheme added later would not be covered, and
+the scheme's own colours would be lost.
 
 ## E. Summary: what is *not* customized
 

@@ -348,6 +348,9 @@ COPY scripts/page_visibility.py /opt/scripts/page_visibility.py
 # printed page. Both imported by build_site.py by bare name.
 COPY scripts/page_features.py /opt/scripts/page_features.py
 COPY scripts/print_settings.py /opt/scripts/print_settings.py
+# A colour scheme's links and folder names can be read (#1195) — imported by
+# build_site.py and social_card.py by bare name.
+COPY scripts/scheme_colours.py /opt/scripts/scheme_colours.py
 # Diagrams and graphs (#485 E1): finds the fences, draws and checks them
 # through support/figures/plantoir-figures.mjs, caches, and gates what the site
 # carries. Imported by build_site.py by bare name.

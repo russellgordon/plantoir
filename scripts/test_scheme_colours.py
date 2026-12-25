@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""
+A scheme's links and folder names can be read (GitHub #1195, ruling 238.1
+and 238.2).
+
+In every look (a scheme in light or in dark), the colour that links, folder
+names, buttons and plots wear stands out from the page by at least 4.5 to 1
+(WCAG 2.2, 1.4.3), and a look that already did is unchanged. Measured on what
+the build READS (build_site.load_colour_schemes), so a site, not only the
+arithmetic, is what is held to the rule. The sharing card's half is in
+test_grove_colours.py, which runs where Pillow is.
+
+The arithmetic here is written out again on purpose: a test that borrowed
+scheme_colours.contrast would agree with any mistake in it.
+
+    python3 scripts/test_scheme_colours.py
+"""
+import contextlib
+import copy
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import build_site  # noqa: E402
+
+SCHEMES_FILE = HERE.parent / "support" / "colour_schemes.json"
+LEAST = 4.5
+# A colour that was moved stops at the first step that reads: 4.55 at most in
+# the shipped schemes.
+NOT_FAR_PAST = 4.6
+MODES = ("lightMode", "darkMode")
+
+# The five looks the owner was shown: the ratio before, and after.
+SHOWN_TO_THE_OWNER = [
+    ("mlb-new-york-yankees", "darkMode", 1.1, 5.5),
+    ("mlb-pittsburgh-pirates", "darkMode", 1.1, 10.6),
+    ("mlb-arizona-diamondbacks", "darkMode", 1.2, 4.5),
+    ("mlb-toronto-blue-jays", "lightMode", 2.4, 4.5),
+    ("solar-dawn", "lightMode", 2.1, 4.5),
+]
+
+
+def channels(colour):
+    return [int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16)]
+
+
+def luminance(colour):
+    """WCAG 2.2's relative luminance."""
+    linear = []
+    for value in channels(colour):
+        share = value / 255
+        linear.append(share / 12.92 if share <= 0.04045 else ((share + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def ratio(one, two):
+    lighter, darker = sorted((luminance(one), luminance(two)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def is_grey(colour):
+    return max(channels(colour)) - min(channels(colour)) < 8
+
+
+def as_written():
+    return json.loads(SCHEMES_FILE.read_text(encoding="utf-8"))
+
+
+def looks():
+    """(id, listed, mode, colours in the file, colours the build uses)."""
+    result = []
+    built = build_site.load_colour_schemes()
+    for scheme in as_written():
+        used = build_site.find_scheme_by_id(built, scheme["id"])
+        for mode in MODES:
+            result.append((scheme["id"], scheme.get("listed", True), mode,
+                           scheme["colors"][mode], used["colors"][mode]))
+    return result
+
+
+class EveryLook(unittest.TestCase):
+
+    def test_the_arithmetic_is_wcags(self):
+        self.assertAlmostEqual(ratio("#000000", "#ffffff"), 21.0, places=6)
+        self.assertAlmostEqual(ratio("#777777", "#ffffff"), 4.478, places=3)
+        self.assertAlmostEqual(ratio("#767676", "#ffffff"), 4.542, places=3)
+
+    def test_the_colour_can_be_read_on_the_page(self):
+        too_faint = []
+        for scheme_id, listed, mode, _, used in looks():
+            strength = ratio(used["secondary"], used["light"])
+            if strength < LEAST:
+                too_faint.append(f"{scheme_id} {mode} {strength:.2f}{'' if listed else ' (unlisted)'}")
+        self.assertEqual(too_faint, [], f"{len(too_faint)} looks are too faint")
+
+    def test_24_of_the_86_looks_change(self):
+        """A count, so that a changed rule or threshold is noticed; a new
+        scheme that needs mending changes it, and that is all it means."""
+        changed = 0
+        total = 0
+        for _, listed, _, written, used in looks():
+            if listed:
+                total += 1
+                changed += written != used
+        self.assertEqual((changed, total), (24, 86))
+
+    def test_a_look_that_could_be_read_is_unchanged(self):
+        for scheme_id, _, mode, written, used in looks():
+            if ratio(written["secondary"], written["light"]) >= LEAST:
+                self.assertEqual(json.dumps(used), json.dumps(written), f"{scheme_id} {mode}")
+
+    def test_nothing_but_that_colour_changes(self):
+        for scheme_id, _, mode, written, used in looks():
+            self.assertEqual(list(used), list(written), f"{scheme_id} {mode}")
+            for key in written:
+                if key != "secondary":
+                    self.assertEqual(used[key], written[key], f"{scheme_id} {mode} {key}")
+
+    def test_the_five_looks_the_owner_was_shown(self):
+        for scheme_id, mode, before, after in SHOWN_TO_THE_OWNER:
+            for look_id, _, look_mode, written, used in looks():
+                if (look_id, look_mode) == (scheme_id, mode):
+                    self.assertEqual(round(ratio(written["secondary"], written["light"]), 1), before, scheme_id)
+                    self.assertEqual(round(ratio(used["secondary"], used["light"]), 1), after, scheme_id)
+
+    def test_only_as_far_as_it_needs(self):
+        for scheme_id, _, mode, written, used in looks():
+            if used["secondary"] in (written["secondary"], written["tertiary"]):
+                continue
+            strength = ratio(used["secondary"], used["light"])
+            self.assertLess(strength, NOT_FAR_PAST, f"{scheme_id} {mode}")
+
+    def test_only_black_or_grey_takes_the_other_colour(self):
+        took_the_other = 0
+        for scheme_id, listed, mode, written, used in looks():
+            if used["secondary"] == written["secondary"]:
+                continue
+            if not is_grey(written["secondary"]):
+                self.assertNotEqual(used["secondary"], written["tertiary"], f"{scheme_id} {mode}")
+                continue
+            took_the_other += listed
+            self.assertFalse(is_grey(used["secondary"]), f"{scheme_id} {mode} is still grey")
+            if ratio(written["tertiary"], written["light"]) >= LEAST:
+                self.assertEqual(used["secondary"], written["tertiary"], f"{scheme_id} {mode}")
+        self.assertEqual(took_the_other, 9)
+
+
+class WhatTheSiteIsGiven(unittest.TestCase):
+
+    CONFIG = "theme: {\n  typography: {},\n      colors: {\n        lightMode: {},\n        darkMode: {},\n      },\n}\n"
+
+    def applied(self, path, scheme_id):
+        scheme = build_site.find_scheme_by_id(build_site.load_colour_schemes(), scheme_id)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site.apply_color_scheme_to_quartz_config(path, scheme["colors"])
+        return path.read_text(encoding="utf-8")
+
+    def test_the_sites_settings_hold_the_readable_colour_and_a_second_build_the_same(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "quartz.config.ts"
+            path.write_text(self.CONFIG, encoding="utf-8")
+            first = self.applied(path, "mlb-pittsburgh-pirates")
+            light, dark = re.findall(r'secondary: "([^"]+)"', first)
+            self.assertGreaterEqual(ratio(light, "#FFFFFF"), LEAST)
+            self.assertEqual(dark, "#FDB827")
+            # Words, not spaces: every build indents the block a little more.
+            self.assertEqual(self.applied(path, "mlb-pittsburgh-pirates").split(), first.split())
+
+    def test_the_coverage_tab_wears_the_same_colours(self):
+        for scheme_id in ("mlb-new-york-yankees", "solar-dawn", "quartz-standard"):
+            expected = build_site.find_scheme_by_id(build_site.load_colour_schemes(), scheme_id)["colors"]
+            config = {"color_schemes": {"section1": scheme_id}}
+            self.assertEqual(build_site.coverage_tab_scheme_colours(config, 1), expected)
+
+
+class TheRuleItself(unittest.TestCase):
+    """scheme_colours on its own: a scheme added later, or an odd one."""
+
+    def setUp(self):
+        import scheme_colours
+        self.rule = scheme_colours
+
+    def test_twice_is_the_same_as_once(self):
+        once = self.rule.readable_schemes(as_written())
+        self.assertEqual(self.rule.readable_schemes(once), once)
+
+    def test_what_it_is_given_is_not_changed(self):
+        given = as_written()
+        kept = copy.deepcopy(given)
+        self.rule.readable_schemes(given)
+        self.assertEqual(given, kept)
+
+    def test_any_colour_on_any_page_can_be_made_readable(self):
+        shades = ("00", "55", "80", "aa", "ff")
+        colours = []
+        for red in shades:
+            for green in shades:
+                for blue in shades:
+                    colours.append(f"#{red}{green}{blue}")
+        for page in colours:
+            for colour in colours[::7]:
+                look = self.rule.readable_look({"light": page, "secondary": colour, "tertiary": colours[31]})
+                self.assertGreaterEqual(ratio(look["secondary"], page), LEAST, f"{colour} on {page}")
+
+    def test_black_with_no_other_colour_is_lightened(self):
+        for other in ({}, {"tertiary": "gold"}, {"tertiary": "#222222"}):
+            look = self.rule.readable_look({"light": "#121417", "secondary": "#1b1b1b", **other})
+            self.assertGreaterEqual(ratio(look["secondary"], "#121417"), LEAST)
+
+    def test_a_colour_it_cannot_measure_is_left_alone(self):
+        for look in ({}, {"light": "#ffffff"}, {"light": "white", "secondary": "#fefefe"},
+                     {"light": "#ffffff", "secondary": "rgba(1, 2, 3, 0.5)"},
+                     {"light": "#ffffff", "secondary": None}):
+            self.assertEqual(self.rule.readable_look(look), look)
+        odd = [{"id": "no-colours"}, {"id": "odd", "colors": None}, {"id": "half", "colors": {"lightMode": None}}, "x"]
+        self.assertEqual(self.rule.readable_schemes(odd), odd)
+
+
+if __name__ == "__main__":
+    unittest.main()
