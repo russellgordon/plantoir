@@ -2139,6 +2139,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Rulings 222.12 and 223.19 (2026-12-24)** add one list, AUTHORED: `schedule-rules.json` → `rowsBeforeRemembering.cases` (10), run by `ScheduleRulesContractTests` on both platforms. Added by hand, not re-taken with the walker.
 
+**Ruling 225.4 (2026-12-24), #886** adds no list. `assist-wording.json` loses two generated sentences, `classDatesPurpose` and `classDatesPurposeForAMeeting`: Class Dates has no sentence that explains.
+
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
 objects only*: an array inside a case is a FIELD of that case (each

@@ -10823,6 +10823,10 @@ and Remember These Dates is greyed (`NothingWouldChange`). From
 follows the source box as it is typed in. The words are the mac's:
 `schedule-rules.json`, `rowsBeforeRemembering`.
 
+**Nothing explains the dialog** (ruling 225.4). Its form begins with the route
+picker, or with the line that says which command asked for the dates
+(`sectionScheduleReason`).
+
 ### Escape is never trapped (item 1)
 
 **Measured: an AutoSuggestBox in a ContentDialog TRAPS Escape.** With its list
@@ -10849,19 +10853,20 @@ window has it — the flake `SpecialFoldersHelpUiTests` records.
 ### One dialog title shape (item 3)
 
 Every title was already a plain string in WinUI's own title style; what
-differed was the explanation under it in the five dialogs that carry one — 12
+differed was the explanation under it in the five dialogs that carried one — 12
 at 70%, 13 at 80%, the default at 70%, and Keep a Copy's at the BOTTOM.
 `FormBuilders.DialogExplanation(text)` (14, `TextFillColorSecondaryBrush`,
 wrapped at 460, 12 below) is now FIRST in the content of Add Section, Keep a
 Copy for Reference (what the copy IS moved to the top; what it leaves behind
-and why it never deploys stay below the form), Class Dates, Special Folders
+and why it never deploys stay below the form), Special Folders
 and every credential request (`CredentialRequestPanel`, so the Deploying
-pane's inline instructions use it too). Titles stay in sentence case — and
+pane's inline instructions use it too). Class Dates was the fifth until ruling
+225.4 took its explanation out. Titles stay in sentence case — and
 stay as they were: "Add a Section to ICS3U" is the mac's title too.
 `DialogTitleScanTests` holds a per-file census of every ContentDialog made (64
 on 2026-10-15) the way the mac's `SheetTitleScanTests` censuses sheets, so a
 new dialog arrives having been looked at; it also refuses a `TitleTemplate` or
-an element as a title, and checks the five call the helper.
+an element as a title, and checks the four call the helper.
 
 ### Open in Obsidian locks a reference course again first (item 4)
 
