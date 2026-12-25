@@ -1,0 +1,125 @@
+import Foundation
+
+/// Which tip, if any, shows now (#851): plain functions over the facts of
+/// `contracts/shared-rules.json` → `tips`. The only place that decides.
+///
+/// Not ruled, so neither answer is built: whether a teacher who has already
+/// used a feature still gets its tip (`tips.owed`). There is no fact for it.
+nonisolated enum TipRules {
+
+    // MARK: - Types
+
+    /// `tips.facts`.
+    nonisolated struct Facts: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// The switch in Settings.
+        var tipsAreOn: Bool
+        /// A run made by a test or for pictures, which shows no tip.
+        var heldForThisRun: Bool
+        /// The first version of Plantoir this teacher used.
+        var firstRelease: String
+        /// The version running now.
+        var runningRelease: String
+        /// Whole hours since a tip was last shown, or nil when none has been.
+        var hoursSinceLastTip: Int?
+        /// The ids of the tips already shown.
+        var seen: [String]
+        /// The tips whose place is on screen now and can be used.
+        var placesReady: Set<PlantoirTip>
+    }
+
+    /// A version's feature release, its first two numbers: 2.0.0 and 2.0.4
+    /// are both 2.0, and "1.9.3 (3120)" is 1.9.
+    nonisolated struct FeatureRelease: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let major: Int
+        let minor: Int
+
+        // MARK: - Initializer
+
+        init(major: Int, minor: Int) {
+            self.major = major
+            self.minor = minor
+        }
+
+        /// Nil when the words do not start with two numbers.
+        init?(version: String) {
+            let beforeTheBuild: String = version.components(separatedBy: " ")[0]
+            let parts: [String] = beforeTheBuild.components(separatedBy: ".")
+            guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else {
+                return nil
+            }
+            self.major = major
+            self.minor = minor
+        }
+
+        // MARK: - Functions
+
+        func isEarlier(than other: FeatureRelease) -> Bool {
+            if major != other.major {
+                return major < other.major
+            }
+            return minor < other.minor
+        }
+    }
+
+    // MARK: - Stored properties
+
+    /// The release whose new features the `earlier` tips are about.
+    static let release: FeatureRelease = FeatureRelease(major: 2, minor: 0)
+
+    /// "No more than one a day": a day is 24 hours.
+    static let hoursBetweenTips: Int = 24
+
+    /// Asks for tips in a run that would otherwise show none. For tests only.
+    static let showTipsFlag: String = "--ui-test-show-tips"
+
+    // MARK: - Functions
+
+    /// The tips to show now, in order; empty for none.
+    static func tipsToShow(_ facts: Facts) -> [PlantoirTip] {
+        return []
+    }
+
+    /// Whose tips this teacher gets, or nil for neither: what is new retires
+    /// at the next feature release, and the new teacher's tip never does.
+    static func audience(firstRelease: String, runningRelease: String) -> PlantoirTip.Audience? {
+        guard let first = FeatureRelease(version: firstRelease),
+              let running = FeatureRelease(version: runningRelease) else {
+            return nil
+        }
+        if first == running {
+            return .new
+        }
+        if first.isEarlier(than: running) && running == release {
+            return .earlier
+        }
+        return nil
+    }
+
+    /// `tips.firstReleaseRule`: the first version of Plantoir this teacher
+    /// used, from what is kept.
+    static func firstRelease(recorded: String?, lastLaunched: String?, running: String) -> String {
+        if let recorded {
+            return recorded
+        }
+        if let lastLaunched {
+            return lastLaunched
+        }
+        return running
+    }
+
+    /// `tips.facts.heldForThisRun`: a run made by a test or for pictures shows
+    /// no tip, unless it asks for them.
+    static func isHeld(isInsideTestBundle: Bool, isUnderUITest: Bool, hasStateDirectory: Bool,
+                       arguments: [String]) -> Bool {
+        if arguments.contains(showTipsFlag) {
+            return false
+        }
+        return isInsideTestBundle || isUnderUITest || hasStateDirectory
+    }
+}
