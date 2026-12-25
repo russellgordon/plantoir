@@ -116,24 +116,8 @@ public sealed class TipsViewsWiringTests
     public void ATipGoesWhenItsPlaceGoes()
     {
         string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
-        Assert.Contains("if (!stillThere) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);", source);
-        Assert.Contains("ReferenceEquals(place.Control, at.Control) && place.Stands", source);
-    }
-
-    /// <summary>
-    /// Closed by the teacher is the close button or Escape, and anything else
-    /// that took a tip away is its place going, after which nothing follows. The
-    /// next opens only once the last has left the screen, and a tip drawn is
-    /// not opened again while it is closing. MUST FAIL with Escape taken for the place going.
-    /// </summary>
-    [Fact]
-    public void AWindowTellsHowATipWentAndDrawsOneAtATime()
-    {
-        string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
-        Assert.Contains("args.Reason == TeachingTipCloseReason.CloseButton || ReferenceEquals(_closedByEscape, drawn)", source);
-        Assert.Contains("App.Tips.Close(tip, byTheTeacher ? TipWentBy.Closed : TipWentBy.ItsPlaceWent);", source);
-        Assert.Contains("_closedByEscape = drawn; drawn.IsOpen = false;", source);
-        Assert.Contains("if (_drawn is not null || _leaving.Count > 0) return;", source);
+        Assert.Contains("if (now is not { Stands: true }) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);", source);
+        Assert.Contains("ReferenceEquals(place.Control, _at.Control)", source);
     }
 
     /// <summary>

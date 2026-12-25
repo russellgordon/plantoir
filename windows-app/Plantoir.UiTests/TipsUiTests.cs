@@ -128,6 +128,7 @@ public class TipsUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBoth, beforeLaunch: workspace => UsedAnEarlierVersion(workspace), extraArguments: AskingForTips);
         Tip off = TipOf("tipsCanBeTurnedOff");
         TheFirstGoesAndTheSecondComes(app, () => Assert.Single(CloseButtons(app)).AsButton().Invoke());
+        AClickElsewhereLeavesIt(app, off, CourseFixtures.NeverAsked);
 
         app.Window.FindAllDescendants(cf => cf.ByName(off.Button!)).First(found => !found.IsOffscreen).AsButton().Invoke();
         WaitUntilGone(app, off);
@@ -154,6 +155,7 @@ public class TipsUiTests
         Tip first = TipOf("findAnswersInHelp"), second = TipOf("tipsCanBeTurnedOff");
         int top = TopOf(app, first);
         Assert.DoesNotContain(second.Title, MenuBar.Trail(app));
+        AClickElsewhereLeavesIt(app, first, CourseFixtures.Renamed);
 
         close();
 
@@ -164,16 +166,20 @@ public class TipsUiTests
         WaitForTheLine(app, TipTrail.Shown(second));
     }
 
+    /// <summary>A real click outside the tip, one that does something a teacher sees, and the tip stands where it was (237.2). MUST FAIL with a TeachingTip that a click elsewhere closes.</summary>
+    private static void AClickElsewhereLeavesIt(DrivenApp app, Tip tip, string courseToChoose)
+    {
+        int top = TopOf(app, tip);
+        app.SelectCourse(courseToChoose);
+        Assert.InRange(TopOf(app, tip), top - 4, top + 4);
+        Assert.DoesNotContain(TipTrail.Closed(tip, withItsButton: false), MenuBar.Trail(app));
+    }
+
     /// <summary>Choosing Coverage, by a click that lands outside the tip, takes away the tip about it (237.3), and the second follows in its place.</summary>
     [UiFact]
     public void ChoosingCoverageTakesItsTipAway()
     {
-        using var app = new DrivenApp(CoverageTabUiTests.WithACurriculum, beforeLaunch: workspace =>
-        {
-            CoverageTabUiTests.SeedAMap(workspace);
-            // The others a section's page has a place for are seen, so whichever control is drawn first, this one comes.
-            UsedAnEarlierVersion(workspace, "planYourUnits", "findAnswersInHelp", "printAPageAsAHandout", "seeTheWebsiteInYourFolder");
-        }, extraArguments: AskingForTips);
+        using DrivenApp app = WithACoverageTab();
         Tip covers = TipOf("seeWhatYourCourseCovers");
         app.SelectSection(CoverageTabUiTests.Code, 1);
         WaitForTip(app, covers);
@@ -185,6 +191,89 @@ public class TipsUiTests
         Assert.Null(TitleOf(app, covers));
         WaitForTheLine(app, TipTrail.Closed(covers, withItsButton: false));
     }
+
+    /// <summary>
+    /// A teacher who came for Coverage chooses it as its tip opens (237.3):
+    /// WinUI undoes a close made during the opening animation, and says nothing
+    /// of a tip taken away before its first frame. So once as soon as the model
+    /// has shown it, which is before anything is drawn, and once as soon as its
+    /// title is there, again and again: a tip lost in one round is missed in the
+    /// next. MUST FAIL with a tip taken away by closing it and nothing more.
+    /// </summary>
+    [UiFact]
+    public void ChoosingCoverageAsItsTipOpensTakesTheTipAway()
+    {
+        using DrivenApp app = WithACoverageTab();
+        Tip covers = TipOf("seeWhatYourCourseCovers"), off = TipOf("tipsCanBeTurnedOff");
+        app.SelectSection(CoverageTabUiTests.Code, 1);
+        WaitForTip(app, covers);
+        var website = app.Find("sectionTabWebsite", "the Website tab").Patterns.SelectionItem.Pattern;
+        var coverage = app.Find("sectionTabCoverage", "the Coverage tab").Patterns.SelectionItem.Pattern;
+        int TimesShown() => MenuBar.Trail(app).Split(TipTrail.Shown(covers)).Length - 1;
+
+        for (int round = 1; round <= 6; round++)
+        {
+            website.Select();
+            int before = TimesShown();
+            bool atItsTitle = round % 2 == 0;
+            // Watched from another thread: the menu's own press returns only after a while.
+            Task<bool> chosen = Task.Run(() =>
+            {
+                bool opens = Retry.WhileFalse(() => TimesShown() > before && (!atItsTitle || TitleOf(app, covers) is not null),
+                                              Patience, TimeSpan.FromMilliseconds(5)).Result;
+                if (opens) coverage.Select();
+                return opens;
+            });
+            EndToEnd.PressMenuBarItem(app, "Help", "helpShowTipsAgain");
+            Assert.True(chosen.GetAwaiter().GetResult(), $"round {round}: the tip never came");
+
+            WaitForTip(app, off);
+            Assert.Null(TitleOf(app, covers));
+        }
+    }
+
+    /// <summary>
+    /// An Undo that reads the course again makes its page anew, and the tip at
+    /// the Planning tab stays, at the new page's tab, as on the mac; using the
+    /// tab then takes it away. MUST FAIL with the new page's tab not given to the tip.
+    /// </summary>
+    [UiFact]
+    public void AnUndoLeavesThePlanningTip() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        const string code = "SNC2D";
+        using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, code, "Grade 10 Science", new[] { "Concepts" }),
+                                      beforeLaunch: workspace => UsedAnEarlierVersion(workspace, "findAnswersInHelp"), extraArguments: AskingForTips);
+        Tip units = TipOf("planYourUnits");
+        app.SelectCourse(code);
+        int top = TopOf(app, units);
+        string Written()
+        {
+            try { return File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", code, "course_config.json")); }
+            catch (IOException) { return ""; }   // being written
+        }
+        string before = Written();
+        app.Find("printBlank_class_number", "the Class # switch").AsToggleButton().Toggle();
+        Assert.True(Retry.WhileFalse(() => Written() is var now && now != before && now.Contains("class_number"), Patience).Result,
+                    "the switch never reached the file");
+        int[] tabBefore = app.Find("courseTabPlanning", "the Planning tab").Properties.RuntimeId.Value;
+
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("courseTabPlanning") is { } tab && tab.Properties.RuntimeId.ValueOrDefault is { } id && !id.SequenceEqual(tabBefore), Patience).Result,
+                    "the page was never made anew");
+
+        Assert.InRange(TopOf(app, units), top - 4, top + 4);
+        Assert.DoesNotContain(TipTrail.Closed(units, withItsButton: false), MenuBar.Trail(app));
+        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        WaitUntilGone(app, units);
+        WaitForTip(app, TipOf("tipsCanBeTurnedOff"));
+    });
+
+    private static DrivenApp WithACoverageTab() => new(CoverageTabUiTests.WithACurriculum, beforeLaunch: workspace =>
+    {
+        CoverageTabUiTests.SeedAMap(workspace);
+        // The others a section's page has a place for are seen, so whichever control is drawn first, this one comes.
+        UsedAnEarlierVersion(workspace, "planYourUnits", "findAnswersInHelp", "printAPageAsAHandout", "seeTheWebsiteInYourFolder");
+    }, extraArguments: AskingForTips);
 
     /// <summary>
     /// Off in Settings takes the tip away and Help ▸ Show Tips Again brings it
