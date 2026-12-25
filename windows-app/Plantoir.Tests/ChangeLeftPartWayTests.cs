@@ -175,13 +175,13 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static List<Asked> EveryOtherChange() =>
     [
         new(TheTitle("onlySomeTickedPublished"), AssistSurface.Menu, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeTickedHidden"), AssistSurface.Menu, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlySomeNamedPublished"), AssistSurface.LocalWindow, false, workspace => TwoPages(workspace, hiding: false),
-            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+            ["Published: 1 page", "Hidden: 1 page"]),
         new(TheTitle("onlySomeNamedHidden"), AssistSurface.LocalWindow, true, workspace => TwoPages(workspace, hiding: true),
-            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+            ["Hidden: 1 page", "Published: 1 page"]),
         new(TheTitle("onlyPartlyDuplicated"), AssistSurface.LocalWindow, false, Duplicate, OneOfThree),
         new(TheTitle("roomOnlyPartlyMade"), AssistSurface.Menu, false, MakeRoom, OneOfThree),
         new(TheTitle("onlySomeReDated"), AssistSurface.Menu, false, ReDate, OneOfThree),
@@ -542,6 +542,12 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
             Assert.Equal(asked.Title, left.Title);
             Assert.True(asked.Rows.SequenceEqual(RowsSaid(left)), $"{asked.Title} {string.Join(" ", RowsSaid(left))}");
+            // Which page is which is the table's, for a publish or a hide.
+            if (left.IsSaidInATable)
+            {
+                (string done, string stillToDo) = asked.StartsPublished ? ("Hidden", "Published") : ("Published", "Hidden");
+                Assert.Equal(new[] { ("Unit 1, Day 1", done), ("Unit 1, Day 2", stillToDo) }, left.PageRows.Select(row => (row.Page, row.Now)));
+            }
             Assert.NotEqual(before, EveryPage());
 
             door.LetGo();

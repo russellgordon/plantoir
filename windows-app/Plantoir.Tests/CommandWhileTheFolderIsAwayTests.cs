@@ -160,7 +160,8 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     public void OneTrailLineEachTimeItIsSaid()
     {
         new FolderThatIsAway(LastWorkingFolder.Gone, _folder).NoteThatItWasSaid();
-        Assert.Contains($"working folder not reopened (gone) — a command that needs it, {_folder}", Trail);
+        // The trail never holds the name of the teacher's own home folder (problemReportRedaction).
+        Assert.Contains(LogRedactor.Redacting($"working folder not reopened (gone) — a command that needs it, {_folder}"), Trail);
     }
 
     /// <summary>What never asks: the contract's <c>staysLive</c>, and the two that say it in their own words.</summary>
