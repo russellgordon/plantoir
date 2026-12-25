@@ -1127,11 +1127,12 @@ struct SectionVerbSheet: View {
                     settle(left, wish)
                 }
             )
+            // The table of pages left part way, gone without an answer, is
+            // Not Now.
+            .modifier(ToldWhenItsSheetGoes(model: model))
             // #475's question at Deploy, gone without an answer — the window
-            // closed under it, say — is a Cancel: nothing deploys. The table
-            // of pages left part way, gone the same way, is Not Now.
+            // closed under it, say — is a Cancel: nothing deploys.
             .onDisappear {
-                model.theSheetWentAway()
                 if model.kind == .laterClassesAtDeploy {
                     model.answerAtDeploy?(.cancelled)
                 }

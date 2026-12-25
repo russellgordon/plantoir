@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The step of the Section menu's sheet that says only some of the pages were
@@ -55,6 +56,65 @@ struct ChangeLeftPartWayButtons: View {
             }
             .defaultButton(isEnabled: true)
             .accessibilityIdentifier("changeLeftPartWaySheetFinish")
+        }
+    }
+}
+
+/// Tells the model when its sheet has gone, from AppKit's own events: the
+/// sheet has ended, or the window it hangs from closes. `onDisappear` alone
+/// is not enough: MEASURED (macOS 26.6, `ChangeLeftPartWayTests`), it is told
+/// of neither within five seconds.
+struct ToldWhenItsSheetGoes: ViewModifier {
+
+    // MARK: - Types
+
+    /// The sheet's window and the one it hangs from, held weakly: the sheet
+    /// holds this view.
+    @MainActor
+    final class Windows {
+
+        // MARK: - Stored properties
+
+        weak var sheet: NSWindow? = nil
+        weak var parent: NSWindow? = nil
+    }
+
+    // MARK: - Stored properties
+
+    let model: SectionVerbSheetModel
+
+    @State var windows: Windows = Windows()
+
+    // MARK: - Body
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowAccessor { (window: NSWindow) in
+                windows.sheet = window
+            })
+            .onChange(of: model.stage) {
+                // The sheet is up by the time it moves to another step.
+                if let parent = windows.sheet?.sheetParent {
+                    windows.parent = parent
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { notification in
+                lookAt(notification)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
+                lookAt(notification)
+            }
+            .onDisappear {
+                model.theSheetWentAway()
+            }
+    }
+
+    // MARK: - Functions
+
+    /// One sheet at a time hangs from a window, so its end is this one's.
+    private func lookAt(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === windows.parent {
+            model.theSheetWentAway()
         }
     }
 }
