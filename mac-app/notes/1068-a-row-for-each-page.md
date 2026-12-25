@@ -60,6 +60,6 @@ The counted changes, the banner, an assistant's words and one page alone are not
 
 Heights measured by `testTheTableShowsTwentyRowsAndTheSheetComesBackToItsSize`: 337 points with 5 rows, 697 with 20 and with 21.
 
-Last run (`w224a-g4`, second Mac): 230 tests in twelve classes, 0 failures.
+Last run (`w224a-g5`, second Mac, with the tree b024d5292 merged in): 231 tests in twelve classes, 0 failures.
 
 NOT measured: a drive really taken out, macOS 15, VoiceOver, and the look on the screen: no picture was taken.
