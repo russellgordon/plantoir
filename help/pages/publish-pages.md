@@ -158,6 +158,7 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
 - **The {{sheet}} says every page is already published**, or that no page is published. There is nothing to tick.
 - **{{control:continueButton}} is greyed.** No page is ticked yet. Space ticks the selected row.
 - **The {{sheet}} says that only some of the pages were published, or hidden.** See the part on pages that were only partly changed, above.
+- **After a deploy, Plantoir says which class the section's front page still shows.** You unticked classes when Deploy asked about classes dated later, and Plantoir hid them as {{menu:hidePages}} does. The classes stay hidden. Only the front page could not be changed. {{control:frontPageStillShowsTryAgain}} changes the front page only. See [Classes dated after the next class, at Deploy](page:later-classes).
 
 {{mac}}
 - **Plantoir says it could not finish publishing a page**, or hiding one. The change was to one page only, and Plantoir could neither finish it nor put the page back. The message names the page:
