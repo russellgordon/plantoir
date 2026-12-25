@@ -4,6 +4,8 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
 
@@ -25,6 +27,7 @@ public sealed class FolderDriveAwayUiTests : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
     private static readonly string[] FileNeedsTheFolder = { "fileNewCourse", "fileReloadCourses" };
     private static readonly string[] FileStays = { "fileOpenWorkingFolder", "fileOpenRecent" };
+    private static readonly string[] OverAPlan = { "planningUnitPopup", "planningBack", "planningForward", "planningReload", "planningOpenInBrowser" };
 
     private string? _drive;
 
@@ -136,4 +139,56 @@ public sealed class FolderDriveAwayUiTests : IDisposable
                     "the drive is back and the page is still greyed");
         foreach (var (id, live) in FileMenu(app)) Assert.True(live, $"{id} is still greyed after the drive came back");
     }
+
+    /// <summary>
+    /// Ruling 228.1: the five controls over a plan go grey together with the
+    /// drive and come back together, and the plan and the unit the list names
+    /// stay meanwhile. Two links on and one Back first, so that Back and
+    /// Forward both have a page to go to.
+    /// </summary>
+    [UiFact]
+    public void TheWholeBarOverAPlanIsGreyWhileTheDriveIsGone() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            string course = EndToEnd.WriteCourse(courses, Code, "A folder on a drive", new[] { "Concepts" });
+            PlanningTabUiTests.WriteAPlan(course, "unit-1-cells", "Unit 1", "Cells", "2001-02-05", "2001-02-16");
+            PlanningTabUiTests.WriteAPlan(course, "unit-2-forces", "Unit 2", "Forces", "2001-03-05", "2001-03-16");
+            string plans = UnitPlans.PlanningFolder(course);
+            File.WriteAllText(Path.Combine(plans, PlanningTab.PageName), PlanningTabUiTests.LinkTo("unit-1-cells/index.html"));
+            File.WriteAllText(Path.Combine(plans, "unit-1-cells", PlanningTab.PageName), PlanningTabUiTests.LinkTo("../unit-2-forces/index.html"));
+        });
+        string parent = Path.GetDirectoryName(app.WorkspacePath)!;
+        _drive = AFreeDrive();
+        Subst(_drive, parent);
+        EndToEnd.PressMenuBarItem(app, "File", "fileOpenWorkingFolder");
+        EndToEnd.ChooseInFolderPicker(app, _drive + @"\" + Path.GetFileName(app.WorkspacePath));
+        app.WaitUntilReady(DrivenApp.ReadyPatience);
+        app.SelectCourse(Code);
+        PlanningTabUiTests.WaitToShow(app, "courseTabPlanning");
+        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        PlanningTabUiTests.WaitToShow(app, "planningWebView");
+        PlanningTabUiTests.WaitForPage(app, "planning/index.html");
+        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
+        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        PlanningTabUiTests.WaitForPage(app, "unit-2-forces/index.html");
+        app.ClickMiddleOf(app.Find("planningBack", "Back"));
+        PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
+        foreach (string id in OverAPlan) Assert.True(Soon(() => IsLive(app, id)), $"{id} is not live to begin with");
+        Assert.True(Soon(() => PlanningTabUiTests.Listed(app) == "Unit 1: Cells"), $"the list says \"{PlanningTabUiTests.Listed(app)}\"");
+
+        Subst(_drive, "/D");
+        FolderTrailUiTests.LeaveTheFrontAndComeBack(app);
+        foreach (string id in OverAPlan)
+            Assert.True(Soon(() => app.FindOrNull(id, TimeSpan.FromSeconds(2)) is { IsEnabled: false }), $"{id} is not greyed after the drive went");
+        PlanningTabUiTests.WaitToShow(app, "planningWebView");
+        PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
+        Assert.Equal("Unit 1: Cells", PlanningTabUiTests.Listed(app));
+
+        Subst(_drive, parent);
+        FolderTrailUiTests.LeaveTheFrontAndComeBack(app);
+        foreach (string id in OverAPlan) Assert.True(Soon(() => IsLive(app, id)), $"{id} is still greyed once the drive is back");
+        PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
+    });
 }

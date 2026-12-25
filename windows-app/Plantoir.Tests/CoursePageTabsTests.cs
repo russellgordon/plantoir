@@ -191,8 +191,8 @@ public class CoursePageTabsTests
         Assert.Contains("IconButton(\"\\uE72A\", PlanningTabWording.Forward, \"planningForward\")", Planning);
         Assert.Contains("IconButton(\"\\uE72C\", PlanningTabWording.Reload, \"planningReload\")", Planning);
         Assert.Contains("MinWidth = 34, MinHeight = 30, IsEnabled = false,", Planning);
-        Assert.Contains("_back.IsEnabled = core?.CanGoBack == true;", Planning);
-        Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true;", Planning);
+        Assert.Contains("_back.IsEnabled = core?.CanGoBack == true && isThere;", Planning);
+        Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true && isThere;", Planning);
         Assert.Contains("_reload.Click += (_, _) => LookAgain(pressed: true);", Planning);
         Assert.Contains("ToolTipService.SetToolTip(button, name);", Planning);
     }

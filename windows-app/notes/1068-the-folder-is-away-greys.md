@@ -20,6 +20,7 @@ Written on the Mac, **not built**. The rule is `contracts/shared-rules.json` →
 - From the review: Set School Year… on a reference course's page, Make the Map (Again), Finish and Put Everything Back, Fix with… and a row's repair, the unit word's Rename…, How I Teach, Plan a Unit with… and what shares a plan, and Delete in an open All Backups.
 - From the confirmation (C1 to C4): the Preview offered in Course Settings after a change is saved, asked again before anything is stopped; the Planning tab's Reload and Open in Browser (which keeps its ordinary help: the page is not gone); Set Up This Folder. A click on a code on the Coverage tab opens and says nothing. `PlanningTabView.LookAgain` reads nothing while the drive is gone.
 - From the second confirmation (D1): Rename… on a folder in Course Settings' two lists of folders. It moves the folder, so the pencil is greyed, the right-click menu leaves it out, and a double-click and F2 do nothing (F2 is still spent, so it never renames the course). The rows are not drawn again when the drive goes, so the selection and the keyboard stay.
+- Ruling 228.1: the Planning tab's list of units, Back and Forward too, so the five controls over a plan go grey together and come back together (`planningBar`). The plan and the unit the list names stay. A unit pressed in a list still open as the drive went changes nothing.
 - While the drive is gone the list of courses is kept, not read again. Once it is back, a list not read meanwhile, or lost before the look, is read by itself (`WorkspaceViewModel.ReadTheFolderIfOwed`). The Coverage and Planning tabs and the shares are likewise not read from a folder that is not there.
 - A folder that opens is never away, whatever is said of its root (a network share whose top folder cannot be looked at).
 
@@ -32,9 +33,9 @@ Written on the Mac, **not built**. The rule is `contracts/shared-rules.json` →
 
 - Another drive takes the same letter: the drive is there, so nothing is greyed.
 - The drive goes while a command's own dialog is open.
-- Planning tab: the unit list, Back and Forward stay live while the drive is away; a page not yet opened cannot be shown then. Chosen for the first time while the drive is away, the tab is empty until the drive is back.
+- Planning tab: chosen for the first time while the drive is away, the tab is empty until the drive is back.
 - Course Settings' fields, switches and lists (+ and −) stay live: a change that cannot be saved says so itself.
 
 ## To prove
 
-`vm-tools/guest/225-e-win-proof.json`, 26 rows. `FolderDriveAwayUiTests` takes a drive letter with `subst`: a virtual machine only. One step leaves the window in front, so the drive's own notice must be heard; if only that step fails, `subst` may not raise the notice: try a detached virtual disk.
+Ruling 228.1: `vm-tools/guest/1068-g-win-proof.json`, 6 rows, written on a Mac and not built. `vm-tools/guest/225-e-win-proof.json`, 26 rows. `FolderDriveAwayUiTests` takes a drive letter with `subst`: a virtual machine only. One step leaves the window in front, so the drive's own notice must be heard; if only that step fails, `subst` may not raise the notice: try a detached virtual disk.
