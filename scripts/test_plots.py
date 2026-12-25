@@ -332,6 +332,26 @@ class ReadingABlock(PlotsTestCase):
         self.problem("type: probability\nfile: a.csv", {"reason": "settingNotForThisKind", "line": 2, "name": "file"})
         self.problem("type: probability\ncolumn: A", {"reason": "settingNotForThisKind", "line": 2, "name": "column"})
 
+    def test_the_columns_a_plot_from_a_file_needs(self):
+        for kind in ("scatter", "residuals"):
+            self.problem(f"type: {kind}\nfile: a.csv", {"reason": "settingMissing", "line": 2, "name": "xColumn"})
+            self.problem(f"type: {kind}\nyColumn: Sleep\nfile: a.csv",
+                         {"reason": "settingMissing", "line": 3, "name": "xColumn"})
+            self.problem(f"type: {kind}\ncolumn: Sleep\n---\n1, 2",
+                         {"reason": "settingNotForThisKind", "line": 2, "name": "column"})
+        for kind in ("bar", "boxplot", "histogram", "stemleaf"):
+            self.problem(f"type: {kind}\nfile: a.csv", {"reason": "settingMissing", "line": 2, "name": "column"})
+            self.problem(f"type: {kind}\nxColumn: A\nfile: a.csv\ncolumn: B",
+                         {"reason": "settingNotForThisKind", "line": 2, "name": "xColumn"})
+        self.problem("type: boxplot\nfile: a.csv\ngroupColumn: Route",
+                     {"reason": "settingMissing", "line": 2, "name": "column"})
+
+    def test_a_column_and_no_file_is_said_on_the_first_columns_line(self):
+        self.problem("type: scatter\nyColumn: Sleep\nxColumn: Height\n---\n1, 2",
+                     {"reason": "settingMissing", "line": 2, "name": "file"})
+        self.problem("type: boxplot\ngroupColumn: Route\n---\n1, 2",
+                     {"reason": "settingMissing", "line": 2, "name": "file"})
+
     def test_a_group_with_no_numbers(self):
         self.problem("type: boxplot\n---\nBus:", {"reason": "notANumber", "line": 3, "value": ""})
 
@@ -354,19 +374,14 @@ class ReadingABlock(PlotsTestCase):
 class NothingThatWaitsIsBuilt(PlotsTestCase):
 
     def test_a_setting(self):
-        self.waits("type: boxplot\nfile: Survey.csv\ncolumn: Minutes\ngroupColumn: How", "fileColumns")
+        for setting in contracts.section("shared-rules", "plotFences", "settings"):
+            if setting["name"] == "groupColumn":
+                setting["owed"] = "later"
+        self.waits("type: boxplot\nfile: Survey.csv\ncolumn: Minutes\ngroupColumn: How", "later")
 
-    def test_two_columns_of_a_file(self):
-        for kind in ("scatter", "residuals", "bar"):
-            self.waits(f"type: {kind}\nfile: Survey.csv\ncolumn: Minutes", "fileColumns")
-        self.waits("type: scatter\ncolumn: Minutes\n---\n1, 2", "fileColumns")
-
-    def test_a_mark_that_is_gone_is_not_guessed_past(self):
-        """He answers and the contract's mark goes before the code is written:
-        that stops, loudly, and draws nothing."""
-        del contracts.section("shared-rules", "plotFences", "file", "fileColumns")["owed"]
-        with self.assertRaises(plots.NotBuilt):
-            typed("type: scatter\nfile: Survey.csv")
+    def test_a_kind_with_no_code_is_not_guessed_at(self):
+        """The contract has the kind before the code does: that stops, loudly,
+        and draws nothing."""
         contracts.section("shared-rules", "plotFences", "kinds").append({"type": "pie", "data": "numbers"})
         with self.assertRaises(plots.NotBuilt):
             typed("type: pie\n---\n1")
@@ -437,9 +452,12 @@ class ReadingAFile(PlotsTestCase):
         self.assertEqual(self.from_file(b"Minutes\n0.1\n0.4\n", kind="histogram")["drawn"]["interval"], 0.05)
 
     def from_file(self, raw, kind="dotplot", column="Minutes"):
+        return self.from_columns(raw, f"type: {kind}\nfile: Survey.csv\ncolumn: {column}")
+
+    def from_columns(self, raw, body):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "Survey.csv").write_bytes(raw)
-            return plots.work_out(f"type: {kind}\nfile: Survey.csv\ncolumn: {column}", "Lesson.md", folder)
+            return plots.work_out(body, "Lesson.md", folder)
 
     def test_a_byte_order_mark_before_the_column_used(self):
         result = self.from_file(b"\xef\xbb\xbfMinutes,How\r\n12,Bus\r\n4.50,Walk\r\n")
@@ -459,9 +477,9 @@ class ReadingAFile(PlotsTestCase):
         for rest in (b"15,Walk\n", b"15,Walk\n" * 30000):
             with self.subTest(length=len(rest)):
                 self.assertEqual(self.from_file(b'Minutes,How\n12,"Bus\n' + rest)["problem"],
-                                 {"reason": "quotationMarkInFile", "line": None, "fileRow": 2})
+                                 {"reason": "quotationMarkInFile", "line": 2, "fileRow": 2})
         self.assertEqual(self.from_file(b'"Minutes,How\n12,Bus\n')["problem"],
-                         {"reason": "quotationMarkInFile", "line": None, "fileRow": 1})
+                         {"reason": "quotationMarkInFile", "line": 2, "fileRow": 1})
         # The word on row 2 comes first.
         self.assertEqual(self.from_file(b'Minutes,How\nten,Bus\n12,"Bus\n')["problem"]["reason"], "notANumber")
 
@@ -470,21 +488,99 @@ class ReadingAFile(PlotsTestCase):
         self.assertEqual([box["name"] for box in result["drawn"]["boxes"]], [None])
         self.assertEqual(result["table"], {"header": [None], "rows": [["1, 2, 3"]]})
 
-    def test_a_mistake_names_its_line_or_its_row(self):
+    def test_a_mistake_names_its_line_and_its_row(self):
         self.assertEqual(self.from_file(b"Minutes\n1\n", column="Time")["problem"],
                          {"reason": "columnNotFound", "line": 3, "value": "Time"})
         self.assertEqual(self.from_file(b"Minutes\n")["problem"], {"reason": "noData", "line": 3})
         self.assertEqual(self.from_file(b"Minutes\n1\nabsent\n")["problem"],
-                         {"reason": "notANumber", "line": None, "fileRow": 3, "value": "absent"})
+                         {"reason": "notANumber", "line": 3, "fileRow": 3, "value": "absent"})
         self.assertEqual(self.from_file(b"Minutes\n1\n-2\nabsent\n", kind="stemleaf")["problem"],
-                         {"reason": "negativeInStemAndLeaf", "line": None, "fileRow": 3, "value": "-2"})
+                         {"reason": "negativeInStemAndLeaf", "line": 3, "fileRow": 3, "value": "-2"})
 
-    def test_what_waits_in_a_file(self):
-        self.assertEqual(self.from_file(b"Minutes,How\n1,Bus\n,Walk\n")["awaits"], "emptyCell")
-        self.assertEqual(self.from_file(b"How,Minutes\nBus,1\nWalk\n")["awaits"], "emptyCell")
-        self.assertEqual(self.from_file(b"Minutes,Dur\xe9e\n1,2\n")["awaits"], "csvEncoding")
-        # A word above the empty cell is the first mistake whatever he decides.
-        self.assertEqual(self.from_file(b"Minutes,How\nten,Bus\n,Walk\n")["problem"]["reason"], "notANumber")
+    SCATTER = "type: scatter\nfile: Survey.csv\nxColumn: Height\nyColumn: Sleep"
+
+    def test_a_row_is_left_out_whole(self):
+        """Out of the drawing and out of the table, and what is left keeps its
+        partner. A row may also end early."""
+        raw = b"Height,Route,Sleep\n150,Red,8\n,Red,9\n160,Blue,\n170\n,,\n180,,7.5\n"
+        result = self.from_columns(raw, self.SCATTER)
+        self.assertEqual(result["data"], {"pairs": [["150", "8"], ["180", "7.5"]]})
+        self.assertEqual(result["drawn"]["points"], [[150, 8], [180, 7.5]])
+        self.assertEqual(result["table"], {"header": [None, None], "rows": [["150", "8"], ["180", "7.5"]]})
+        boxes = self.from_columns(raw, "type: boxplot\nfile: Survey.csv\ncolumn: Height\ngroupColumn: Route")
+        self.assertEqual(boxes["data"], {"groups": [{"name": "Red", "numbers": ["150"]},
+                                                    {"name": "Blue", "numbers": ["160"]}]})
+        self.assertEqual([box["name"] for box in boxes["drawn"]["boxes"]], ["Red", "Blue"])
+
+    def test_across_and_up_are_what_the_lines_say_in_any_order(self):
+        raw = b"Sleep,Height\n8,150\n9,160\n"
+        for body in (self.SCATTER, "type: scatter\nyColumn: Sleep\nxColumn: Height\nfile: Survey.csv"):
+            self.assertEqual(self.from_columns(raw, body)["drawn"]["points"], [[150, 8], [160, 9]])
+
+    def test_a_residual_plot_and_a_line_from_a_file(self):
+        raw = b"Height,Sleep\n0,1\n2,1\n4,4\n"
+        body = self.SCATTER + "\nyLabel: Hours of sleep"
+        result = self.from_columns(raw, body.replace("scatter", "residuals"))
+        self.assertEqual(result["drawn"]["points"], [[0, 0.5], [2, -1], [4, 0.5]])
+        self.assertEqual(result["table"]["header"], [None, None])
+        self.assertEqual(self.from_columns(raw, body + "\nline: best fit")["drawn"]["line"]["slope"], 0.75)
+        upright = b"Height,Sleep\n2,1\n2,3\n"
+        for needs_a_line in (body.replace("scatter", "residuals"), body + "\nline: best fit"):
+            self.assertEqual(self.from_columns(upright, needs_a_line)["problem"], {"reason": "sameAcross", "line": None})
+        self.assertEqual(self.from_columns(upright, body)["state"], "plot")
+
+    def test_a_mistake_in_one_of_two_columns_is_on_its_own_line(self):
+        def problem(raw, body=self.SCATTER):
+            return self.from_columns(raw, body)["problem"]
+
+        self.assertEqual(problem(b"Height,Rest\n1,2\n"), {"reason": "columnNotFound", "line": 4, "value": "Sleep"})
+        self.assertEqual(problem(b"Tall,Rest\n1,2\n"), {"reason": "columnNotFound", "line": 3, "value": "Height"})
+        self.assertEqual(problem(b"Height,Sleep\ntall,long\n"),
+                         {"reason": "notANumber", "line": 3, "fileRow": 2, "value": "tall"})
+        turned = "type: scatter\nyColumn: Sleep\nxColumn: Height\nfile: Survey.csv"
+        self.assertEqual(problem(b"Tall,Rest\n1,2\n", turned), {"reason": "columnNotFound", "line": 2, "value": "Sleep"})
+        self.assertEqual(problem(b"Height,Sleep\ntall,long\n", turned),
+                         {"reason": "notANumber", "line": 2, "fileRow": 2, "value": "long"})
+        self.assertEqual(problem(b"Height,Sleep\n150,\n160,\n"), {"reason": "noData", "line": 4})
+        self.assertEqual(problem(b'Height,Sleep\n150,"8\n', turned),
+                         {"reason": "quotationMarkInFile", "line": 4, "fileRow": 2})
+        # Another column may hold anything: it is not used.
+        self.assertIsNone(self.from_columns(b"Height,Sleep,How\n150,8,absent\n", self.SCATTER).get("problem"))
+
+    def test_a_bar_chart_counts_the_words_and_shows_them(self):
+        """Any words, a number among them: they are names, and are counted."""
+        result = self.from_file(b"Route\n12\nRed\n\n12\nRed line\n12\n", kind="bar", column="Route")
+        self.assertEqual(result["data"], {"words": ["12", "Red", "12", "Red line", "12"]})
+        self.assertEqual(result["drawn"], {"names": None, "stacked": False, "groups": [
+            {"name": "12", "heights": [3]}, {"name": "Red", "heights": [1]}, {"name": "Red line", "heights": [1]}]})
+        self.assertEqual(result["table"], {"header": [None], "rows": [["12, Red, 12, Red line, 12"]]})
+        self.assertEqual(json.loads(json.dumps(result)), result)
+
+    def test_no_encoding_stops_a_plot(self):
+        words = "Durée,Route\n12,Été\n15,Été\n"
+        for encoding in ("utf-8", "utf-8-sig", "windows-1252", "utf-16"):
+            with self.subTest(encoding=encoding):
+                result = self.from_file(words.encode(encoding), kind="bar", column="Route")
+                self.assertEqual(result["drawn"]["groups"], [{"name": "Été", "heights": [2]}])
+        backwards = b"\xfe\xff" + words.encode("utf-16-be")
+        self.assertEqual(self.from_file(backwards, column="Durée")["drawn"]["stacks"], [[12, 1], [15, 1]])
+
+    def test_a_byte_that_is_no_letter_stops_nothing(self):
+        for byte in (b"\x81", b"\x8d", b"\x8f", b"\x90", b"\x9d"):
+            with self.subTest(byte=byte):
+                raw = b"Minutes,Route\n12," + byte + b"\n"
+                self.assertEqual(self.from_file(raw)["drawn"]["stacks"], [[12, 1]])
+                self.assertEqual(self.from_file(raw, kind="bar", column="Route")["data"], {"words": ["\ufffd"]})
+
+    def test_a_spreadsheet_is_known_by_its_first_bytes_whatever_its_name(self):
+        for raw in (b"PK\x03\x04\x14\x00", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\x00"):
+            self.assertEqual(self.from_file(raw)["problem"], {"reason": "notCsvFile", "line": 2, "value": "Survey.csv"})
+        self.assertEqual(self.from_file(b"PK,Minutes\n1,12\n")["state"], "plot")
+
+    def test_too_many_bars_from_a_file(self):
+        result = self.from_columns(b"Minutes\n12\n15171820\n",
+                                   "type: histogram\nfile: Survey.csv\ncolumn: Minutes\ninterval: 5")
+        self.assertEqual(result["problem"], {"reason": "tooManyParts", "line": None, "value": "3034363"})
 
 
 if __name__ == "__main__":

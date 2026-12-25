@@ -366,35 +366,53 @@ class PlotPagesTests(unittest.TestCase):
         (beside / name).write_text("Student,Minutes\n1,12\n2,{file}\n", encoding="utf-8")
         (beside / "Empty.csv").write_text("Student,Minutes\n", encoding="utf-8")
         (beside / "Open.csv").write_text("Minutes,How\n12,\"Bus\n15,Walk\n", encoding="utf-8")
+        (beside / "Survey.xlsx").write_bytes(b"PK\x03\x04 and the rest")
+        (beside / "Points.csv").write_text("Hours,Mark,Class\n1,52,\n2,absent,\n", encoding="utf-8")
+        (beside / "Groups.csv").write_text("Minutes,How\n12,\n15,\n", encoding="utf-8")
         body = "type: histogram\nfile: {}\ncolumn: Minutes"
+        points = "type: scatter\nfile: Points.csv\nxColumn: Hours\nyColumn: Mark"
         for typed, expected in (
-            (body.replace("{}", "Not There.csv"), "Not There.csv isn’t beside the page, in the course folder or in Media "
-                                                  "- check the name, or put the file beside the page"),
-            ("type: dotplot\nfile: Empty.csv", "there is no column: line - add one with a word from the top row of the "
-                                               "file, such as column: Minutes"),
+            (body.replace("{}", "Not There.csv"), "line 8: Not There.csv isn’t beside the page, in the course folder or "
+                                                  "in Media - check the name, or put the file beside the page"),
+            (body.replace("{}", "Survey.xlsx"),
+             "line 8: Survey.xlsx isn’t a CSV file - save the spreadsheet as CSV, and name that file here"),
+            ("type: dotplot\nfile: Empty.csv", "line 8: there is no column: line - add one with a word from the top row "
+                                               "of the file, such as column: Minutes"),
+            (points.replace("\nxColumn: Hours", ""), "line 8: there is no xColumn: line - add one with a word from the "
+                                                     "top row of the file, such as xColumn: Hours"),
+            (points.replace("\nyColumn: Mark", ""), "line 8: there is no yColumn: line - add one with a word from the "
+                                                    "top row of the file, such as yColumn: Mark"),
             (body.replace("{}", name).replace("Minutes", "Time"),
-             name + " has no column named Time - use a word from the top row of the file"),
+             "line 9: " + name + " has no column named Time - use a word from the top row of the file"),
             (body.replace("{}", "Empty.csv"),
-             "Empty.csv has nothing under Minutes - add the numbers, or name another column"),
+             "line 9: Empty.csv has nothing under Minutes - add the numbers, or name another column"),
+            (points.replace("Mark", "Class"),
+             "line 10: Points.csv has nothing under Class - add the numbers, or name another column"),
+            (body.replace("histogram", "boxplot").replace("{}", "Groups.csv") + "\ngroupColumn: How",
+             "line 10: Groups.csv has nothing under How - add the numbers, or name another column"),
             (body.replace("{}", name),
-             "row 3 of " + name + " has “{file}” under Minutes - type a number, or leave the cell empty"),
+             "line 9: row 3 of " + name + " has “{file}” under Minutes - type a number, or leave the cell empty"),
+            (points, "line 10: row 3 of Points.csv has “absent” under Mark - type a number, or leave the cell empty"),
             (body.replace("{}", "Empty.csv") + "\n---\n12",
-             "this plot has a file: line and typed data - keep one of them"),
+             "line 11: this plot has a file: line and typed data - keep one of them"),
             (body.replace("{}", "Open.csv"),
-             "row 2 of Open.csv has a quotation mark out of place - open the file and take it out"),
+             "line 8: row 2 of Open.csv has a quotation mark out of place - open the file and take it out"),
         ):
             with self.subTest(expected=expected):
-                self.assertEqual(self.said_of(typed).split(": ", 1)[1], expected)
+                self.assertEqual(self.said_of(typed), expected)
 
-    def test_a_mistake_in_a_file_names_the_column_on_its_line(self):
-        """Of points, the `line` says which of the two columns it is."""
-        body = "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark"
-        settings = {"type": "scatter", "file": "Study Survey.csv", "xColumn": "Hours", "yColumn": "Mark"}
-        for line, column in ((3, "Hours"), (4, "Mark")):
-            problem = {"reason": "notANumber", "line": line, "fileRow": 3, "value": "absent"}
-            worked = {"state": "mistake", "type": "scatter", "problem": problem, "settings": settings}
-            self.assertEqual(plot_words.sentence(worked, body), f"row 3 of Study Survey.csv has “absent” under {column} "
-                                                                "- type a number, or leave the cell empty")
+    def test_a_plot_from_a_file_is_described_as_a_typed_one_is(self):
+        (self.content / "Survey.csv").write_text(
+            "Minutes,How,Mark\n12,Bus,50\n4,Walking,61\n15,Bus,\n9,Walking,\n", encoding="utf-8")
+        for settings, expected in (
+            ("type: bar\ncolumn: How\nyLabel: Students", "Bar chart. Students. 2 bars: Bus, Walking."),
+            ("type: boxplot\ncolumn: Minutes\ngroupColumn: How",
+             "Box plots. Bus: 2 values, from 12 to 15. Walking: 2 values, from 4 to 9."),
+            ("type: scatter\nxColumn: Minutes\nyColumn: Mark\nyLabel: Mark", "Scatter plot. Mark, from 50 to 61. 2 points."),
+        ):
+            with self.subTest(expected=expected):
+                worked = plots.work_out(settings + "\nfile: Survey.csv", "Lesson.md", self.content)
+                self.assertEqual(plot_words.description(worked, None), expected)
 
     def test_a_mistake_with_no_sentence_yet_is_not_on_the_problems_tab(self):
         """A column and no file: the owner has not given its sentence."""

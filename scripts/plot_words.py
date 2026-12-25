@@ -80,13 +80,13 @@ def sentence(worked: dict, body: str):
 
 
 def _column_with_the_mistake(settings: dict, problem: dict, body: str):
-    """What the block's line with the mistake names: a file's mistake has the
-    line of `column`, `xColumn` or `yColumn`. `column` when it has no line."""
+    """The column the block's line with the mistake names, or None when that
+    line names none."""
     lines_of = plots._settings_and_rows(body)[1]
-    for name in ("column", "xColumn", "yColumn"):
+    for name in ("column", "xColumn", "yColumn", "groupColumn"):
         if name in settings and lines_of[name] == problem["line"]:
             return settings[name]
-    return settings.get("column")
+    return None
 
 
 def engine_sentence(reason: str) -> str:

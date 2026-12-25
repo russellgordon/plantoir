@@ -421,9 +421,12 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("file", "cases"):
             with self.subTest(case=case["name"]):
                 raw = base64.b64decode(case["base64"]) if "base64" in case else case["text"].encode("utf-8")
-                self.met(case, lambda case=case, raw=raw: self.assertEqual(
-                    plots.read_column(raw, case["column"]),
-                    {"numbers": case["numbers"], "problem": case["problem"], "awaits": None}))
+                self.met(case, lambda case=case, raw=raw: self.one_column(case, raw))
+
+    def one_column(self, case, raw):
+        rows, problem, _ = plots.read_columns(raw, {"column": case["column"]}, "dotplot")
+        self.assertEqual(problem, case["problem"])
+        self.assertEqual(rows and [row["column"] for row in rows], case["numbers"])
 
     def test_what_each_column_is_for(self):
         for case in rules("file", "columnCases"):
