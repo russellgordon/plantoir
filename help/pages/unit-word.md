@@ -7,6 +7,7 @@ covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift
 - contracts/shared-rules.json
 - contracts/class-planning.json
+- contracts/course-management.json
 keywords:
 - unit
 - units
@@ -86,23 +87,23 @@ Taking the rename back does not change a website already deployed. If you deploy
   {{say:course-management#backups.stoppedByTheBackup.wording.anyOther}}
 
 {{mac}}
-- **The disk is full.** Nothing is renamed:
+- **The disk is full:**
   {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.title.mac}}
   {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.sentence}}
 {{/mac}}
 
 {{windows}}
-- **The backup could not be made because a file is in use.** The message names the file, and the program using it when Windows can tell:
+- **The backup could not be made because a file is in use.** The message names the file if it is one you can see, and the program using it when Windows can tell:
   {{say:course-management#backups.stoppedByTheBackup.wording.closeThatFile}}
-- **The disk is full.** Nothing is renamed:
+- **The disk is full:**
   {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.title.windows}}
   {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.sentence}}
-- **A page is in use.** Another program has it open, and nothing is renamed. The page is named as File Explorer shows it, so a section's front page is index:
+- **A page is in use.** Another program has it open. The page is named as File Explorer shows it, so a section's front page is index:
   {{say:shared-rules#specialNames.renameUnitWord.problems.aPageInUse.title ; page = Unit 1, Day 3}}
   {{say:course-management#backups.stoppedByTheBackup.wording.closeThatFile}}
 {{/windows}}
 
-After any of these, trying again uses the word you typed. If you cancel, the {{sheet}} is there again with your word still in it.
+When the message has a Try Again button, pressing it renames with the word you typed. If you press Cancel in that message, the {{sheet}} is there again with your word still in it.
 
 - **The rename stopped part way.** Plantoir recognises this. Open the {{sheet}} again, type the same new word, and press {{control:unitWordRenameSheetRenameButton}} to finish.
 - **The word is refused.** A word with a digit or a comma in it cannot be used. Neither can an empty field, or the word the course already uses.

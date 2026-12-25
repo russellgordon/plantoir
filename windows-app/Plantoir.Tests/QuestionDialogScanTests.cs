@@ -402,7 +402,7 @@ public class QuestionDialogScanTests
     /// follow the box, and in no paragraph (ruling 225.1): the only line of
     /// its own is an interrupted rename's, and what is typed changes the rows
     /// where they stand. Nothing moves as she types: the dialog has one width,
-    /// and the refusal's line has its room whether or not it is said.
+    /// and the refusal has its room whether or not it is said.
     /// </summary>
     [Fact]
     public void TheRenameDialogForTheWordForAUnitSaysItsFactsInRows()
@@ -418,7 +418,7 @@ public class QuestionDialogScanTests
         Assert.Contains("FactsQuestionDialog.SayAgain(planRows, UnitWordRenameWording.Rows(survey, oldWord, field.Text));", Between(rename, "void Recheck()", "field.TextChanged += (_, _) => Recheck();"));
         Assert.Contains("dialog.Resources[\"ContentDialogMinWidth\"] = FactsQuestionDialog.Width;", rename);
         Assert.Contains("dialog.Resources[\"ContentDialogMaxWidth\"] = FactsQuestionDialog.Width;", rename);
-        Assert.Contains("entry.RowDefinitions[2].MinHeight = 20;", rename);
+        Assert.Contains("entry.RowDefinitions[2].MinHeight = interruptedTarget is null ? 20 : 36;", rename);
     }
 
     private static string Between(string source, string start, string end)

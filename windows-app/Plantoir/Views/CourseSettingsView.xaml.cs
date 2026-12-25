@@ -849,9 +849,10 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetAutomationId(field, "renameUnitWordField");
         Border planRows = FactsQuestionDialog.TheFacts(UnitWordRenameWording.Rows(survey, oldWord, field.Text), "renameUnitWord");
         var entry = new RefusedEntry(field, "renameUnitWordProblem");
-        // One line's room for the sentence under the box, its margin and its
-        // line, whether or not it is said: the rows under it stay where they are.
-        entry.RowDefinitions[2].MinHeight = 20;
+        // Room for the sentence under the box, its margin and its line, whether
+        // or not it is said: the rows under it stay where they are. The one said
+        // while a stopped rename waits to be finished is always two lines.
+        entry.RowDefinitions[2].MinHeight = interruptedTarget is null ? 20 : 36;
         // What no other word would put right marks no box (#1154).
         var problem = new TextBlock
         {

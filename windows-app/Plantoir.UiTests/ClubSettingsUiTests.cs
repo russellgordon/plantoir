@@ -103,28 +103,50 @@ public class ClubSettingsUiTests
 
     /// <summary>
     /// The rows of the unit word's sheet stay where they are as she types: when
-    /// the refusal goes and comes back, and when the word is a long one.
+    /// the refusal goes and comes back, and when the word makes its row the
+    /// widest thing in the sheet.
     /// </summary>
     [UiFact]
     public void TheUnitWordsRowsStayWhereTheyAre()
     {
-        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBothAndAClub(courses);
+            // With a page to rename, the row of names has both words in it.
+            File.WriteAllText(Path.Combine(courses, CourseFixtures.NeverAsked, "section1", "All Classes", "Unit 1, Day 1.md"), "# Unit 1, Day 1\n");
+        });
         app.SelectCourse(CourseFixtures.NeverAsked);
         app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
         // It opens on the present word, which is refused.
         app.Find("renameUnitWordProblem", "the refusal of the present word");
+
+        // Where the first row is once it has stopped moving: two readings in a
+        // row the same. WinUI draws a dialog a little large as it opens, and
+        // shrinks it to its size.
         System.Drawing.Point Place()
         {
-            System.Drawing.Rectangle row = app.Find("renameUnitWordRow0", "the first row").BoundingRectangle;
-            return new System.Drawing.Point(row.Left, row.Top);
+            System.Drawing.Point? before = null;
+            System.Drawing.Point now = default;
+            Assert.True(Retry.WhileFalse(() =>
+            {
+                System.Drawing.Rectangle row = app.Find("renameUnitWordRow0", "the first row").BoundingRectangle;
+                now = new System.Drawing.Point(row.Left, row.Top);
+                bool isStill = row.Width > 0 && before == now;
+                before = now;
+                return isStill;
+            }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the first row never stopped moving");
+            return now;
         }
+
         System.Drawing.Point opened = Place();
-        foreach (string word in new[] { "Module", "Investigation", "" })
+        foreach (string word in new[] { "Module", "Research Investigation", "" })
         {
             app.Find("renameUnitWordField", "the new word").AsTextBox().Text = word;
             bool refused = word.Length == 0;
-            Assert.True(Retry.WhileFalse(() => (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
-                        $"the refusal is not as it should be for \"{word}\"");
+            string shown = refused ? "Unit" : word;
+            Assert.True(Retry.WhileFalse(() => app.Find("renameUnitWordRow1", "the row of names").Name.Contains($"becomes “{shown} 1, Day 1”")
+                                               && (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
+                        $"the sheet never followed \"{word}\"");
             Assert.Equal(opened, Place());
         }
     }
