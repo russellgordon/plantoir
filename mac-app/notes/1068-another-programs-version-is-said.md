@@ -1,6 +1,6 @@
 # #1068, packet 223-F: another program's version is said (rulings 223.7, 223.9, 224.G2, 224.G3)
 
-Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth-window` 5e93382ab (223-E is in).
+Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth-window` 5e93382ab (223-E is in); the tree merged in again at b024d5292 (223-A and 223-G).
 
 **Invariant: when another program's change reached a page at the same moment, the teacher is told once, with the page's name and a button that shows it.**
 
@@ -51,7 +51,7 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 
 `undo.rule.aRaceOnOneFileActs` is unchanged: a publish does not settle its race there, since that rule counts files.
 
-**Red on Windows until 224-D, by reading:** `ChangeLeftPartWayTests` (`TheWordsAreTheContracts`, already owed by 223-G, and any test that runs `titleCases`), `QuestionDialogScanTests` (two messages with no dialog).
+**Red on Windows until 224-D, by reading:** `ChangeLeftPartWayTests` (its words and its title cases: 223-G knows the sixteen before these nine), `QuestionDialogScanTests` (two messages with no dialog).
 
 ## Readings taken
 

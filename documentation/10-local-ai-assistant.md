@@ -5984,8 +5984,8 @@ Two details that make the backups usable rather than merely present:
   and a second write arriving while the first copy is still being zipped —
   which an outside assistant can now do, because the main thread is free —
   waits for THAT copy rather than making another. A copy that failed is not
-  remembered: the next write tries again, and no write says "backed up" about
-  it. Each real zip leaves one trail line, "assistant backed up a course",
+  remembered: the next write tries again, and the change it was for is not
+  made ([09-mac-app.md](09-mac-app.md) → "No change without its backup"). Each real zip leaves one trail line, "assistant backed up a course",
   with its file name, size and seconds; a reused copy leaves none. **What
   froze the window after Approve was not the zip, though**: it was the
   conversation's LAZY stack, placing itself in a loop that never ended and

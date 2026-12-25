@@ -57881,10 +57881,6 @@
           { "change": "hidden", "what": "Unit 3, Day 1", "fromASheet": false, "pagesChanged": ["Unit 3, Day 1", "Ohm's Law"], "expect": "Only some of the pages you named were hidden." },
           { "change": "published", "what": "Unit 3, Day 1", "expect": "Plantoir could not finish publishing “Unit 3, Day 1”." }
         ],
-        "windowsUntilItsHalf": {
-          "note": "NOT the rule. Until Windows' half is built, for the changes named here Windows says assist-wording.json publishStoppedPartWay, with Done. The Mac says it for none of them. Windows' half takes this object out.",
-          "changes": ["published, the pages ticked or named", "hidden, the pages ticked or named", "duplicated", "madeRoom", "reDated", "added"]
-        },
         "rows": {
           "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted. One page alone, published or hidden, has likelyCause and no other row (ruling 224.G3): driveDisconnected, or driveOrAnotherProgram when something another program wrote is beside the page after all (mayPutBackSilently).",
           "published": [

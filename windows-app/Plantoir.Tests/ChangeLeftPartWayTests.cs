@@ -52,7 +52,9 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     // ---- Helpers ---------------------------------------------------------------------
 
     /// <summary>A fresh working folder: unit 1 has three hidden pages, Day 1 to Day 3 (<c>aLaterChange.howToRun</c>).</summary>
-    private void LayOut()
+    private void LayOut() => LayOut([1, 2, 3]);
+
+    private void LayOut(int[] days, bool published = false)
     {
         _folder = Path.Combine(_root, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(ClassFolder);
@@ -63,8 +65,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
              "per_section_folders": ["All Classes"], "per_section_files": [], "unit_word": "Unit",
              "deploy_target": "netlify", "deploy_folder_path": ""}
             """);
-        for (int day = 1; day <= 3; day++)
-            File.WriteAllText(PageOf(day), $"---\npublish: false\ncreated: 2026-09-{6 + day * 2:00}T07:00:00.000-0400\n---\nBody of day {day}.\n");
+        foreach (int day in days)
+            File.WriteAllText(PageOf(day), $"---\npublish: {(published ? "true" : "false")}\ncreated: 2026-09-{6 + day * 2:00}T07:00:00.000-0400\n---\nBody of day {day}.\n");
         _list = new UndoForThisProcess(Path.Combine(_root, "undo-" + Guid.NewGuid().ToString("N")), line => _trail.Enqueue(line.Words));
     }
 
@@ -100,6 +102,108 @@ public sealed class ChangeLeftPartWayTests : IDisposable
 
     private static EverythingStaysInUse TheDoor() => new(fileInUseAtSwap: 1, putBackFailsAt: 0);
 
+    /// <summary>The change a contract case names.</summary>
+    private static SaveThatStopped.Change ChangeOf(JsonNode testCase)
+    {
+        bool isAWholeUnit = testCase["isAWholeUnit"]?.GetValue<bool>() ?? false;
+        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit) { IsAWholeUnit = isAWholeUnit };
+        return testCase["change"]!.ToString() switch
+        {
+            "published" => new SaveThatStopped.Change.Published(asked),
+            "hidden" => new SaveThatStopped.Change.Hidden(asked),
+            "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
+            "duplicated" => new SaveThatStopped.Change.Duplicated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
+            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "added" => new SaveThatStopped.Change.Added(testCase["count"]?.GetValue<int>() ?? 1),
+            string other => throw new Xunit.Sdk.XunitException($"no change called {other}"),
+        };
+    }
+
+    /// <summary>The contract's title for a change, in the course's own word.</summary>
+    private static string TheTitle(string key, string noun = "class", string nouns = "classes") =>
+        Rule["wording"]![key]!.ToString().Replace("{nouns}", nouns, StringComparison.Ordinal).Replace("{noun}", noun, StringComparison.Ordinal);
+
+    /// <summary>One of the eight changes of rulings 223.6 and 223.8, as it is asked for.</summary>
+    /// <param name="Rows">The rows but the last, which never changes.</param>
+    private sealed record Asked(string Title, AssistSurface Surface, bool StartsPublished, Func<AssistWorkspace, Task> Ask, string[] Rows);
+
+    private static readonly string[] OneOfThree = ["Done: 1 page", "Still to do: 2 pages"];
+
+    private static Task TwoPages(AssistWorkspace workspace, bool hiding) =>
+        workspace.Apply(workspace.PlanPublish(Code, 1, ["Unit 1, Day 1", "Unit 1, Day 2"], draft: hiding, publishes: !hiding), preview: false);
+
+    private static Task MakeRoom(AssistWorkspace workspace)
+    {
+        workspace.ApplyInsertClasses(workspace.PlanInsertClasses(Code, 1, unit: 1, atDay: 2, count: 1));
+        return Task.CompletedTask;
+    }
+
+    private static Task ReDate(AssistWorkspace workspace)
+    {
+        workspace.ApplyReDate(workspace.PlanReDate(Code, 1, Timetable.Parse("Block F,\nOct-13,1\nOct-14,2\nOct-15,3\n", "F", 2026), [], []));
+        return Task.CompletedTask;
+    }
+
+    private static Task Duplicate(AssistWorkspace workspace)
+    {
+        workspace.ApplyDuplicateClass(workspace.PlanDuplicateClass(Code, 1, "Unit 1, Day 1"));
+        return Task.CompletedTask;
+    }
+
+    private static Task AddThreeClasses(AssistWorkspace workspace)
+    {
+        workspace.ApplyAddClasses(workspace.PlanAddClasses(Code, 1, 2, workspace.DayToCarryOnFrom(Code, 1, 2), 3));
+        return Task.CompletedTask;
+    }
+
+    private static List<Asked> EveryOtherChange() =>
+    [
+        new(TheTitle("onlySomeTickedPublished"), AssistSurface.Menu, false, workspace => TwoPages(workspace, hiding: false),
+            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+        new(TheTitle("onlySomeTickedHidden"), AssistSurface.Menu, true, workspace => TwoPages(workspace, hiding: true),
+            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+        new(TheTitle("onlySomeNamedPublished"), AssistSurface.LocalWindow, false, workspace => TwoPages(workspace, hiding: false),
+            ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]),
+        new(TheTitle("onlySomeNamedHidden"), AssistSurface.LocalWindow, true, workspace => TwoPages(workspace, hiding: true),
+            ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]),
+        new(TheTitle("onlyPartlyDuplicated"), AssistSurface.LocalWindow, false, Duplicate, OneOfThree),
+        new(TheTitle("roomOnlyPartlyMade"), AssistSurface.Menu, false, MakeRoom, OneOfThree),
+        new(TheTitle("onlySomeReDated"), AssistSurface.Menu, false, ReDate, OneOfThree),
+        new(TheTitle("severalOnlyPartlyAdded"), AssistSurface.LocalWindow, false, AddThreeClasses, OneOfThree),
+    ];
+
+    /// <summary>The section meets every second day from the first class, which the new classes and the moved ones land on.</summary>
+    private void RememberTheTimetable()
+    {
+        var dates = new List<DateOnly>();
+        for (int meeting = 0; meeting < 10; meeting++) dates.Add(new DateOnly(2026, 9, 8).AddDays(meeting * 2));
+        Assert.True(TimetableMemory.Write(_folder, Code, 1, dates, "typed in by hand", new DateOnly(2026, 9, 8),
+                                          new UndoStepMaker("sheet", "rememberTimetable"),
+                                          new UndoForThisProcess(Path.Combine(_root, "undo-" + Guid.NewGuid().ToString("N")), null)));
+    }
+
+    /// <summary>The refusal of a change stopped by <paramref name="door"/>.</summary>
+    private async Task<AssistRefusal> Stopped(Asked asked, EverythingStaysInUse door) =>
+        await Assert.ThrowsAsync<AssistRefusal>(() => asked.Ask(TheWorkspace(door, asked.Surface)));
+
+    /// <summary>What the rows say, but the last.</summary>
+    private static List<string> RowsSaid(ChangeLeftPartWay left)
+    {
+        var said = new List<string>();
+        foreach (ChangeLeftPartWay.Row row in left.Rows)
+            if (row.Label != ChangeLeftPartWay.LikelyCause) said.Add($"{row.Label}: {row.Value}");
+        return said;
+    }
+
+    /// <summary>Every file beside the classes, by name, the hidden ones among them.</summary>
+    private SortedDictionary<string, string> EveryPage()
+    {
+        var pages = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.GetFiles(ClassFolder)) pages[Path.GetFileName(file)] = File.ReadAllText(file);
+        return pages;
+    }
+
     // ---- Functions: the words ----------------------------------------------------------
 
     [Fact]
@@ -122,12 +226,14 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         var changes = new Dictionary<string, SaveThatStopped.Change>
         {
             ["published"] = new SaveThatStopped.Change.Published(TheUnit), ["hidden"] = new SaveThatStopped.Change.Hidden(TheUnit),
-            ["madeReady"] = new SaveThatStopped.Change.MadeReady(Code, 1),
+            ["madeReady"] = new SaveThatStopped.Change.MadeReady(Code, 1), ["duplicated"] = new SaveThatStopped.Change.Duplicated(),
+            ["madeRoom"] = new SaveThatStopped.Change.MadeRoom(), ["reDated"] = new SaveThatStopped.Change.ReDated(),
+            ["added"] = new SaveThatStopped.Change.Added(3),
         };
         Assert.Equal(changes.Keys.Order(), Rule["saidFor"]!.AsObject().Select(pair => pair.Key).Order());
         foreach ((string key, SaveThatStopped.Change change) in changes)
         {
-            Assert.NotNull(ChangeLeftPartWay.TitleOf(change));
+            Assert.NotNull(ChangeLeftPartWay.TitleOf(change, ClassNoun.Class));
             var expected = Rule["rows"]![key]!.AsArray().Select(word => ChangeLeftPartWay.ByKey[word!.ToString()]);
             Assert.Equal(expected, ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/One.md"], ["a/Two.md"])).Select(row => row.Label));
             // A row with no page is left out.
@@ -135,31 +241,105 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         }
     }
 
-    /// <summary>The changes with no title drawn keep the sentence they had.</summary>
+    /// <summary>Every change has its own title, in the course's own word (<c>titleCases</c>).</summary>
     [Fact]
-    public void OnlyWhatIsDrawnIsSaid()
+    public void EveryChangeHasItsOwnTitle()
     {
-        foreach (SaveThatStopped.Change change in new SaveThatStopped.Change[]
-                 {
-                     new SaveThatStopped.Change.Published(new("Unit 3, Day 1", false)), new SaveThatStopped.Change.Hidden(new(SaveThatStopped.PagesYouTicked, true)),
-                     new SaveThatStopped.Change.Duplicated(), new SaveThatStopped.Change.MadeRoom(), new SaveThatStopped.Change.ReDated(), new SaveThatStopped.Change.Added(1),
-                 })
-            Assert.Null(ChangeLeftPartWay.TitleOf(change));
+        JsonArray cases = Rule["titleCases"]!.AsArray();
+        Assert.True(cases.Count >= 16, $"only {cases.Count} titleCases");
+        foreach (JsonNode? each in cases)
+        {
+            ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
+            Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.TitleOf(ChangeOf(each), noun));
+        }
+    }
+
+    /// <summary>One page published or hidden by itself has no title here, and keeps the sentence it had (<c>saidForNote</c>).</summary>
+    [Fact]
+    public void OnePageByItselfHasNoTitleHere()
+    {
+        Assert.Null(ChangeLeftPartWay.TitleOf(new SaveThatStopped.Change.Published(new("Unit 3, Day 1", false)), ClassNoun.Class));
+        Assert.Null(ChangeLeftPartWay.TitleOf(new SaveThatStopped.Change.Hidden(new("Unit 3, Day 1", false)), ClassNoun.Class));
+    }
+
+    /// <summary>
+    /// Pages are counted, each once (<c>countCases</c>): the step is written on
+    /// the list and stopped before its first file, the files are laid as the
+    /// case has them now, and the count is read from the disk.
+    /// </summary>
+    [Fact]
+    public void PagesAreCountedOnceEach()
+    {
+        JsonArray cases = Rule["countCases"]!.AsArray();
+        Assert.True(cases.Count >= 5, $"only {cases.Count} countCases");
+        foreach (JsonNode? each in cases)
+        {
+            string name = each!["name"]!.ToString();
+            LayOut([]);
+            var newNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string Place(JsonNode file) => Path.Combine(ClassFolder, file.ToString());
+            string Relative(JsonNode file) => $"courses/{Code}/section1/All Classes/{file}";
+            foreach (JsonNode? file in each["files"]!.AsArray())
+            {
+                if (file!["before"] is { } before) File.WriteAllText(Place(file["file"]!), before.ToString());
+                if (file["newName"] is { } newName) newNames[Relative(file["file"]!)] = Relative(newName);
+            }
+            var step = new UndoActionStep(new UndoStepMaker("menu", "makeRoomForClasses"), _folder, Code, 1,
+                door: new UndoDoor(_list.Journal, seams: new UndoSeams { StopsHere = (point, _) => point == "afterBegin" }));
+            foreach (JsonNode? file in each["files"]!.AsArray())
+            {
+                if (file!["after"] is { } after) step.Write(Place(file["file"]!), after.ToString());
+                else step.Remove(Place(file["file"]!));
+            }
+            Assert.Throws<UndoStepStoppedByATestException>(step.Make);
+            foreach (JsonNode? file in each["files"]!.AsArray())
+            {
+                if (file!["now"] is { } now) File.WriteAllText(Place(file["file"]!), now.ToString());
+                else File.Delete(Place(file["file"]!));
+            }
+
+            long seq = Assert.Single(_list.Journal.Read().Folded.Steps.Values).Step.Seq;
+            UndoStanding standing = Assert.IsType<UndoStanding>(_list.Door().StandingOf(seq, _folder, [], newNames));
+            Assert.True(each["done"]!.GetValue<int>() == standing.Done.Count, $"{name}: done {string.Join(", ", standing.Done)}");
+            Assert.True(each["stillToDo"]!.GetValue<int>() == standing.StillToDo.Count, $"{name}: still to do {string.Join(", ", standing.StillToDo)}");
+        }
     }
 
     [Fact]
     public void AsSentencesIsTheContracts()
     {
         JsonArray cases = Rule["asSentences"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 2);
+        Assert.True(cases.Count >= 3);
         foreach (JsonNode? each in cases)
         {
-            Assert.Equal("madeReady", each!["change"]!.ToString());
             IReadOnlyList<string> Pages(string key) => [.. Enumerable.Range(1, each![key]!.GetValue<int>()).Select(number => $"courses/ICS3U/{key} {number}.md")];
-            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { IsOnAListOfItsOwn = each["outside"]!.GetValue<bool>() };
-            Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.Of(new SaveThatStopped.Change.MadeReady(Code, 1), left,
+            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { IsOnAListOfItsOwn = each!["outside"]!.GetValue<bool>() };
+            Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.Of(ChangeOf(each), ClassNoun.Class, left,
                                                                           new UndoStanding(Pages("done"), Pages("toDo")))!.AsSentences);
         }
+    }
+
+    /// <summary>
+    /// What the window's server sends it is what the window reads, for every
+    /// change and either word: the title, the rows and the page with a new name.
+    /// </summary>
+    [Fact]
+    public void WhatIsSentIsWhatIsRead()
+    {
+        var newNames = new Dictionary<string, string> { ["a/Four.md"] = "a/Five.md" };
+        var left = new UndoLeftPartWay(7, 11, _folder, Code, 1) { NewNames = newNames, StandingAtTheStop = new UndoStanding(["a/One.md"], ["a/Two.md"]) };
+        foreach (JsonNode? each in Rule["titleCases"]!.AsArray())
+        {
+            ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
+            ChangeLeftPartWay sent = ChangeLeftPartWay.Of(ChangeOf(each), noun, left, left.StandingAtTheStop)!;
+            ChangeLeftPartWay read = Assert.IsType<ChangeLeftPartWay>(ChangeLeftPartWay.FromJson(JsonNode.Parse(sent.ToJson().ToJsonString())));
+            Assert.Equal(each["expect"]!.ToString(), read.Title);
+            Assert.Equal(sent.AsSentences, read.AsSentences);
+            Assert.Equal(sent.NotMade.Title, read.NotMade.Title);
+            Assert.Equal("a/Five.md", read.Left.NewNames["a/Four.md"]);
+        }
+        ChangeLeftPartWay ready = ChangeLeftPartWay.Of(new SaveThatStopped.Change.MadeReady(Code, 1), ClassNoun.Class, left, left.StandingAtTheStop)!;
+        Assert.Equal(ready.Title, ChangeLeftPartWay.FromJson(ready.ToJson())?.Title);
     }
 
     /// <summary>What may be put back with nothing said: never when another program's version is beside a page.</summary>
@@ -181,6 +361,116 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         File.Delete(kept);
     }
 
+    // ---- Functions: every other change, on a real course ---------------------------------
+
+    /// <summary>
+    /// The eight changes of rulings 223.6 and 223.8 stopped part of the way:
+    /// the title, the rows, and what each button leaves. Put Everything Back
+    /// leaves every page as it was, none new among them and none under another
+    /// name; Finish leaves the pages of a change that never stopped.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EveryOtherChangeIsPutBackOrFinished(bool finishing)
+    {
+        foreach (Asked asked in EveryOtherChange())
+        {
+            LayOut([1, 2, 3], asked.StartsPublished);
+            RememberTheTimetable();
+            SortedDictionary<string, string> before = EveryPage();
+            using EverythingStaysInUse door = TheDoor();
+            AssistRefusal refusal = await Stopped(asked, door);
+            Assert.StartsWith(asked.Title + " " + ChangeLeftPartWay.CanPutBackOrFinish, refusal.ForTheTeacher);
+            ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+            Assert.Equal(asked.Title, left.Title);
+            Assert.True(asked.Rows.SequenceEqual(RowsSaid(left)), $"{asked.Title} {string.Join(" ", RowsSaid(left))}");
+            Assert.NotEqual(before, EveryPage());
+
+            door.LetGo();
+            SortedDictionary<string, string> expected = before;
+            if (finishing)
+            {
+                Assert.Null(await Registry().Finish(left));
+                SortedDictionary<string, string> finished = EveryPage();
+                LayOut([1, 2, 3], asked.StartsPublished);
+                RememberTheTimetable();
+                await asked.Ask(TheWorkspace(surface: asked.Surface));
+                expected = EveryPage();
+                Assert.NotEqual(before, expected);
+                Assert.True(expected.SequenceEqual(finished), $"{asked.Title} finished: {string.Join(" | ", finished)}");
+                continue;
+            }
+            Assert.Null(await Registry().PutEverythingBack(left));
+            Assert.True(expected.SequenceEqual(EveryPage()), $"{asked.Title} put back: {string.Join(" | ", EveryPage())}");
+        }
+    }
+
+    /// <summary>
+    /// The numbers of a unit have a gap, so Make Room takes a file away: Day 4
+    /// becomes Day 5. Stopped with the page under both names, it is one page,
+    /// still to do.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APageUnderBothItsNamesIsCountedOnce(bool finishing)
+    {
+        LayOut([1, 2, 4]);
+        RememberTheTimetable();
+        SortedDictionary<string, string> before = EveryPage();
+        // Day 5 is written and Day 4 taken away; Day 4 is put back, and Day 5 cannot be.
+        using var door = new EverythingStaysInUse(fileInUseAtSwap: 2, putBackFailsAt: 0);
+        AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(() => MakeRoom(TheWorkspace(door)));
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+        Assert.True(File.Exists(PageOf(4)) && File.Exists(PageOf(5)), string.Join(", ", EveryPage().Keys));
+        Assert.Equal(["Still to do: 3 pages"], RowsSaid(left));
+        // The same once the window has read it from its server.
+        Assert.Equal("courses/ICS3U/section1/All Classes/Unit 1, Day 5.md",
+                     ChangeLeftPartWay.FromJson(left.ToJson())!.Left.NewNames["courses/ICS3U/section1/All Classes/Unit 1, Day 4.md"]);
+
+        door.LetGo();
+        if (finishing)
+        {
+            Assert.Null(await Registry().Finish(left));
+            Assert.Equal(["Unit 1, Day 1.md", "Unit 1, Day 2.md", "Unit 1, Day 3.md", "Unit 1, Day 5.md"], EveryPage().Keys.ToList());
+            return;
+        }
+        Assert.Null(await Registry().PutEverythingBack(left));
+        Assert.Equal(before, EveryPage());
+    }
+
+    /// <summary>A club reads its own word, in the dialog and on the banner; the model reads the class form.</summary>
+    [Fact]
+    public async Task AClubReadsItsOwnWord()
+    {
+        string settings = Path.Combine(_folder, "courses", Code, "course_config.json");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"num_sections\": 1,", "\"num_sections\": 1, \"class_noun\": \"meeting\","));
+        using EverythingStaysInUse door = TheDoor();
+        AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(() => ReDate(TheWorkspace(door)));
+        string title = TheTitle("onlySomeReDated", "meeting", "meetings");
+        Assert.StartsWith(title + " " + ChangeLeftPartWay.CanPutBackOrFinish, refusal.ForTheTeacher);
+        Assert.StartsWith(TheTitle("onlySomeReDated") + " " + ChangeLeftPartWay.CanPutBackOrFinish, refusal.Message);
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+        Assert.Equal(title, left.Title);
+        Assert.Equal(title, left.AsItStandsNow().Title);
+        Assert.Equal("The meetings were not re-dated.", left.NotMade.Title);
+    }
+
+    /// <summary>The step cannot be found again on its list: the title alone, and never that nothing was changed (<c>saidForNote</c>).</summary>
+    [Fact]
+    public void AStepThatCannotBeFoundAgainSaysItsTitleAlone()
+    {
+        var error = new UndoStepLeftPartWayException(new UndoRefusal(UndoRefusalKind.FileIsInUse), [], "a page is in use");
+        AssistRefusal refusal = Assert.IsType<AssistRefusal>(
+            TheWorkspace().RefusalForAChangeLeftPartWay(error, new SaveThatStopped.Change.MadeRoom(), ClassNoun.Meeting));
+        Assert.Equal(TheTitle("roomOnlyPartlyMade", "meeting", "meetings"), refusal.ForTheTeacher);
+        Assert.Equal(TheTitle("roomOnlyPartlyMade"), refusal.Message);
+        Assert.Null(refusal.LeftPartWay);
+        Assert.Null(TheWorkspace().RefusalForAChangeLeftPartWay(
+            error, new SaveThatStopped.Change.Published(new("Unit 1, Day 1", false)), ClassNoun.Class));
+    }
+
     // ---- Functions: the change, the banner and the tries ---------------------------------
 
     /// <summary>The stop says what is so, and nothing of it is "Nothing was changed."; Finish makes the rest, as one step Undo takes back.</summary>
@@ -190,8 +480,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         using EverythingStaysInUse door = TheDoor();
         ChangeLeftPartWay left = await TheUnitHalfDone(door);
         Assert.Equal("Only some of Unit 1 was published.", left.Title);
-        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.PublishedLabel, "Unit 1, Day 1"), left.Rows[0]);
-        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.HiddenLabel, "Unit 1, Day 2 and Day 3"), left.Rows[1]);
+        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.PublishedLabel, "Unit 1, Day 1"), left.AsQuestion.Rows[0]);
+        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.HiddenLabel, "Unit 1, Day 2 and Day 3"), left.AsQuestion.Rows[1]);
         ChangesLeftPartWay registry = Registry();
 
         // While the pages are still in use, the same message again.

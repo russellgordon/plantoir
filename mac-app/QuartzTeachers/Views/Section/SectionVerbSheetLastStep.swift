@@ -11,6 +11,12 @@ extension SectionVerbSheetModel {
         return reDateTable != nil || !otherChanges.isEmpty
     }
 
+    /// Whether Try Again makes the change at once: the teacher was shown no
+    /// plan, so there is none to work out again (a class added at once).
+    var hasNoPlanToTryAgain: Bool {
+        return planningCall == nil
+    }
+
     /// Back is there on every step of Roll Over… but the first.
     var canGoBack: Bool {
         guard kind == .rollOver else {
