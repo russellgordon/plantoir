@@ -3226,6 +3226,8 @@ enum ScheduledDeploy {
         // How many files and folders kept by Undo this run's build left off
         // (#1068).
         KeptByUndoLeftOffReport.noteOnTheTrail(from: text)
+        // Why this run's build could not set up the site's diagrams (#566).
+        DiagramsNotSetUpReport.noteOnTheTrail(from: text)
         // A front page's title this run's build quoted in the teacher's own
         // page (#584) — a change to their files nobody watched happen.
         BuildRepairReport.noteOnTheTrail(from: text)

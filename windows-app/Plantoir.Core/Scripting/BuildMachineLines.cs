@@ -47,7 +47,7 @@ public static class BuildMachineLines
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
         PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker, KeptByUndoLeftOffReport.Marker,
         BuildRepairReport.Marker, KeptDownloadsReport.Marker, SiteFilesReport.Marker,
-        CourseFolderNotOpened.Marker, CloudflareProjectRemade.Marker,
+        CourseFolderNotOpened.Marker, CloudflareProjectRemade.Marker, DiagramsNotSetUpReport.Marker,
     };
 
     /// <summary>
@@ -123,6 +123,14 @@ public static class BuildMachineLines
         if (KeptByUndoLeftOffReport.Parse(line) is { } keptByUndo)
         {
             ActivityTrail.Note(ActivityTrail.Event.PagesKeptByUndoLeftOff, keptByUndo.TrailSentence, keptByUndo.Course, keptByUndo.Section, moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_DIAGRAMS: (#566): why the build could not set up the
+        // site's diagrams, which its own message leaves out.
+        if (DiagramsNotSetUpReport.Parse(line) is { } diagrams)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.DiagramsCouldNotBeSetUp, diagrams.TrailSentence, diagrams.Course, diagrams.Section, moment);
             return new Read(null, null, true);
         }
 

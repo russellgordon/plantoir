@@ -1156,6 +1156,12 @@
         "line": "keptByUndoOffTheWebsite.trailLine"
       },
       {
+        "carries": "the course and section built, which of three things the build could not do (look through the pages for diagrams, put what draws diagrams on the website, or stop the diagrams coming from another website), and the computer's own reason: the system's words without a path, or the kind of error. Never a page's name or anything written on a page.",
+        "event": "diagrams could not be set up",
+        "why": "#566, ruling 232.1. The build tells the teacher what students will see; why it happened (a full disk, a file that changed shape) is said nowhere a teacher reads, so without this line a problem report cannot say. Read from the build's PLANTOIR_DIAGRAMS: line (mermaidDiagrams.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started). One line for each marker line, so a build that could neither look nor serve leaves two. A build with nothing wrong prints no line and records nothing.",
+        "line": "mermaidDiagrams.marker.trail.line"
+      },
+      {
         "carries": "the course, and that Course Settings made an EMPTY page (so no counts); or that it could not, and why.",
         "event": "How I Teach page started",
         "why": "#329: Course Settings' 'Create and Open' puts a page the teacher did not write into the course folder, and the assistant then calls it 'not written yet' (howITeachPage.emptyPageIsNotWritten) - so 'where did this page come from?' is answerable by this line and nothing else. The #209 lines cover reads and ASSISTANT writes, not this door. Opening a page that is there writes nothing, as Course Settings' Open in Obsidian writes nothing (a SECTION's Open in Obsidian writes 'page opened in Obsidian' since #518). No appliesOn: Windows gets the same row and owes the same line.",
@@ -34409,7 +34415,7 @@
           "notCopied": "the build could not put what draws diagrams on the website",
           "notServed": "the build left the diagrams coming from another website"
         },
-        "owed": "BOTH apps owe the reader: it writes this line on the activity trail, which a problem report carries, from the same places as PLANTOIR_KEPT_BY_UNDO: (keptByUndoOffTheWebsite.marker). Until then the line is hidden and lost. The change that adds the readers also adds the event to activityTrail.mustRecord, since both apps' tests fail on an event listed there that an app does not have."
+        "readers": "Both apps read the marker from the same places as PLANTOIR_KEPT_BY_UNDO: (keptByUndoOffTheWebsite.marker) and write this line on the activity trail, which a problem report carries (activityTrail.mustRecord). `{course}/{section} · ` is the place every trail line about a section starts with (activityTrail.lineShape.placeCases), so a reader words only what follows it. A line cut short, or whose `what` is not one of whatWords, records nothing."
       }
     }
   },

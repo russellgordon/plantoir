@@ -256,6 +256,19 @@ class ForTheGateTests(Workspace):
         self.assertEqual(self.said, [])
         self.assertEqual(self.reported, [("notChecked", "RuntimeError"), ("notServed", "changed shape")])
 
+    def test_the_reason_is_an_event_both_apps_must_record(self):
+        """The marker's way into a problem report: `marker.trail` names an
+        event of `activityTrail.mustRecord`, on both platforms, once."""
+        marker = contracts.section("shared-rules", "mermaidDiagrams", "marker")
+        rows = []
+        for row in contracts.section("shared-rules", "activityTrail", "mustRecord"):
+            if row["event"] == marker["trail"]["event"]:
+                rows.append(row)
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("appliesOn", rows[0])
+        self.assertEqual(rows[0]["line"], "mermaidDiagrams.marker.trail.line")
+        self.assertEqual(set(marker["trail"]["whatWords"]), set(marker["what"]))
+
     def test_the_marker_is_the_contracts(self):
         marker = contracts.section("shared-rules", "mermaidDiagrams", "marker")
         for example in marker["examples"]:

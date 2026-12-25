@@ -1574,6 +1574,10 @@ nonisolated enum ActivityTrail {
         /// rulings 211.11 and 218.1): how many, never a name. Read from the build's
         /// `PLANTOIR_KEPT_BY_UNDO:` line.
         case pagesKeptByUndoLeftOff = "pages kept by Undo left off the website"
+        /// A build could not set up a site's diagrams (#566, ruling 232.1):
+        /// which part, and the computer's own reason. Read from the build's
+        /// `PLANTOIR_DIAGRAMS:` line.
+        case diagramsCouldNotBeSetUp = "diagrams could not be set up"
         /// Course Settings made an EMPTY How I Teach page (#329) — or could
         /// not, and why: carries the course. A page the teacher did not
         /// write appears in the course folder, and the assistant then calls

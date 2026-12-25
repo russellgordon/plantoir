@@ -1114,6 +1114,9 @@ class ScriptRunner {
         // How many files and folders kept by Undo this build left off the
         // website (#1068).
         KeptByUndoLeftOffReport.noteOnTheTrail(from: text)
+        // Why this build could not set up the site's diagrams (#566), which
+        // the build's own message leaves out.
+        DiagramsNotSetUpReport.noteOnTheTrail(from: text)
         // Something the build put right in the teacher's own files, such as
         // a front page's title it quoted (#584).
         if !holdsTheStepsLines {

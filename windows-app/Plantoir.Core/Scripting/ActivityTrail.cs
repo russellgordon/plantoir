@@ -287,6 +287,11 @@ public static class ActivityTrail
         /// </summary>
         PagesKeptByUndoLeftOff,
         /// <summary>
+        /// A build could not set up a site's diagrams (#566, ruling 232.1; the
+        /// build's PLANTOIR_DIAGRAMS: line). Which part, and the computer's own reason.
+        /// </summary>
+        DiagramsCouldNotBeSetUp,
+        /// <summary>
         /// A teacher put a section back to how it was when an assistant
         /// conversation started. Carries the course, the section and the
         /// backup's file name -- never a page. The one line that explains a
@@ -1217,6 +1222,7 @@ public static class ActivityTrail
         Event.HowITeachPageWritten => "How I Teach page written",
         Event.HowITeachPageKeptOff => "How I Teach page kept off the website",
         Event.PagesKeptByUndoLeftOff => "pages kept by Undo left off the website",
+        Event.DiagramsCouldNotBeSetUp => "diagrams could not be set up",
         Event.SectionRestored => "section restored",
         Event.UndoRolledBack => "undo rolled back",
         Event.UndoFoundAFolderSetAside => "undo found a folder set aside",
