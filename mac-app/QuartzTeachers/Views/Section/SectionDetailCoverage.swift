@@ -171,6 +171,7 @@ extension SectionDetailView {
                 browserHasThePreview: previewIsInTheBrowser,
                 folderIsReady: !(workspace.isBeingCopied(course.code) || workspace.folderIsGettingReady || workspace.folderIsAway),
                 folderNotReadyReason: workspace.folderReadinessReason,
+                folderIsAway: workspace.folderIsAway,
                 makeAgain: makeTheCoverageMapAgain,
                 openCode: openCoverageCode
             )
@@ -249,9 +250,11 @@ extension SectionDetailView {
             }
     }
 
-    /// Reads this section's map record again.
+    /// Reads this section's map record again. Left as it is while the
+    /// folder's drive is not connected (#1068): a folder that is not there
+    /// says nothing about its map.
     func reloadTheCoverage(afterThisRunsMarker: Bool) {
-        guard let folder = workspace.workspaceURL else {
+        guard let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         SectionCoverage.shared.reload(
@@ -357,9 +360,11 @@ extension SectionDetailView {
     /// A click on a code in the map: the record read again, the file it
     /// names checked again (`CoverageItem.resolve`), then opened through
     /// Open in Obsidian's own route. Anything else says why in the tab and
-    /// on the trail, and opens nothing.
+    /// on the trail, and opens nothing. While the folder's drive is not
+    /// connected (#1068) it does nothing, as the greyed Open in Obsidian
+    /// does: the page is not gone from the course.
     func openCoverageCode(_ url: URL) {
-        guard let link = CoverageLink.parse(url), let folder = workspace.workspaceURL else {
+        guard let link = CoverageLink.parse(url), let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         let coverage: SectionCoverage = SectionCoverage.shared

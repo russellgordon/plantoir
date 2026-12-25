@@ -58,6 +58,7 @@ extension SectionDetailView {
         .onChange(of: workspace.folderIsAway) { _, isAway in
             if !isAway {
                 reloadTheFindings()
+                reloadTheCoverage(afterThisRunsMarker: false)
             }
         }
     }

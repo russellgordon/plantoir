@@ -417,6 +417,7 @@ struct CourseSettingsView: View {
                         Button(SpecialNames.settingsSavedWhilePreviewingButton) {
                             previewAgain(sections: saveNotice.sectionsToPreviewAgain)
                         }
+                        .disabled(folderIsAway)
                         .accessibilityIdentifier("settingsPreviewAgainButton")
                     }
                 }
@@ -1066,6 +1067,11 @@ struct CourseSettingsView: View {
     /// the assistant uses, which stop and start it the way its own button
     /// does. A section whose preview has since stopped is left alone.
     func previewAgain(sections: [Int]) {
+        // Asked again before anything is stopped (#1068): a preview that is
+        // up could not be started again from a folder that is not there.
+        if folderIsAway {
+            return
+        }
         // The preview sentence is answered; a sentence about the Save itself
         // (another window's sidebar change replaced) stays to be read.
         saveNotice = saveNotice?.withoutPreviewAgain()

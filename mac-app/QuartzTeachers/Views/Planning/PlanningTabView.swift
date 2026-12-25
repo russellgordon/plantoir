@@ -35,7 +35,9 @@ final class PlanningTabModel {
 /// **When it looks again**: when it appears, when the window becomes key
 /// (the teacher was in their terminal while an assistant built the plan,
 /// and came back), and on Reload. Each time it first makes the plan's
-/// `assets/` the app's own (`PlanningAssets`). No file watcher and no
+/// `assets/` the app's own (`PlanningAssets`). While the folder's drive is
+/// not connected (#1068) it does not look, and the plan on screen stays; it
+/// looks once the drive is back. No file watcher and no
 /// timer: coming back to the window is the moment a teacher expects to see
 /// what changed.
 struct PlanningTabView: View {
@@ -150,16 +152,8 @@ struct PlanningTabView: View {
             // Reloaded when the tab is drawn again after Settings: the plan
             // may have changed meanwhile, and its history is kept.
             lookAgain(reloadingThePage: true)
-            // Once per appearance: what the tab had to offer (review M1).
-            // While no plan can be shown, the line says so rather than
-            // counting plans the teacher cannot see (708 fix review L3).
-            if model.controller?.couldNotShow ?? false {
-                ActivityTrail.note(.lookedAtUnitPlans, PlanningTrail.couldNotShowText(courseCode: course.code))
-            } else {
-                ActivityTrail.note(
-                    .lookedAtUnitPlans,
-                    PlanningTab.openedTrailText(courseCode: course.code, choices: model.look.choices)
-                )
+            if model.hasLooked {
+                noteTheAppearance()
             }
         }
         .onChange(of: model.controller?.currentPage) { (_: URL?, page: URL?) in
@@ -174,6 +168,16 @@ struct PlanningTabView: View {
         // its result here too, with nothing to click (#899 M4, Round 26).
         .onChange(of: workspace.undoResultsShown) { (_: Int, _: Int) in
             lookAgain(reloadingThePage: true)
+        }
+        // Back again: what was not read while the drive was away (#1068).
+        .onChange(of: workspace.folderIsAway) { (_: Bool, isAway: Bool) in
+            if !isAway {
+                let isTheFirstLook: Bool = !model.hasLooked
+                lookAgain(reloadingThePage: true)
+                if isTheFirstLook {
+                    noteTheAppearance()
+                }
+            }
         }
         .alert(
             doorThatFailed.didNotOpenTitle,
@@ -263,13 +267,16 @@ struct PlanningTabView: View {
             }
             .labelStyle(.iconOnly)
             .help(PlanningWording.reload)
+            .disabled(workspace.folderIsAway)
             .accessibilityIdentifier("planningReload")
             Button(PlanInTheBrowser.buttonTitle, systemImage: "safari") {
                 openInBrowser()
             }
             .labelStyle(.iconOnly)
-            .help(PlanInTheBrowser.helpText(for: browserAnswer))
-            .disabled(browserAnswer.page == nil)
+            // While the drive is not connected the page is not gone from the
+            // plans, so its ordinary help stays (#1068).
+            .help(workspace.folderIsAway ? PlanInTheBrowser.help : PlanInTheBrowser.helpText(for: browserAnswer))
+            .disabled(browserAnswer.page == nil || workspace.folderIsAway)
             .accessibilityIdentifier("planningOpenInBrowser")
         }
         .padding(.horizontal, 12)
@@ -319,10 +326,29 @@ struct PlanningTabView: View {
 
     // MARK: - Functions
 
+    /// Once per appearance: what the tab had to offer (review M1). While no
+    /// plan can be shown, the line says so rather than counting plans the
+    /// teacher cannot see (708 fix review L3).
+    func noteTheAppearance() {
+        if model.controller?.couldNotShow ?? false {
+            ActivityTrail.note(.lookedAtUnitPlans, PlanningTrail.couldNotShowText(courseCode: course.code))
+        } else {
+            ActivityTrail.note(
+                .lookedAtUnitPlans,
+                PlanningTab.openedTrailText(courseCode: course.code, choices: model.look.choices)
+            )
+        }
+    }
+
     /// Reads the planning folder again, after making its `assets/` the
     /// app's own, and shows what is chosen: the same unit when it is still
     /// there (reloaded when asked), otherwise the unit the popup starts on.
+    /// A folder whose drive is not connected is not read (#1068): it would
+    /// say that the course has no plans.
     func lookAgain(reloadingThePage: Bool) {
+        if workspace.folderIsAway {
+            return
+        }
         let refreshed: WorkspaceModel.MirrorOutcome? = PlanningAssets.refresh(planningFolder: planningFolder)
         if let refreshed, refreshed.failed > 0, !lookFailureNoted {
             lookFailureNoted = true

@@ -91,15 +91,25 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         }
     }
 
+    // MARK: - Stored properties
+
+    /// A title no other window has, to find a test's window by.
+    private let windowTitle: String = "folder-drive-away-\(UUID().uuidString)"
+
     // MARK: - Functions
 
     override func setUp() async throws {
         useThrowawayTrail(prefix: "folder-drive-away-trail")
         CourseActivity.reset()
         SectionProblems.shared.reset()
+        SectionCoverage.shared.reset()
+        PreviewLeases.reset()
     }
 
     override func tearDown() async throws {
+        FakePreview.shared.forget()
+        PreviewLeases.reset()
+        SectionCoverage.shared.reset()
         SectionProblems.shared.reset()
         CourseActivity.reset()
     }
@@ -147,6 +157,37 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         workspace.chooseWorkspace(at: made.root)
         removeWhenTestEndsAfterTheWindowLetsGo(made.root)
         return workspace
+    }
+
+    /// Whether the control identified as `identifier` can be pressed; nil
+    /// while the window shows no such control.
+    private func isLive(_ identifier: String, in host: TableHost) -> Bool? {
+        host.window.title = windowTitle
+        host.window.subtitle = ""
+        let found: [AccessibilityTree.Element] = AccessibilityTree(ofWindowTitled: windowTitle).elements(identifiedAs: identifier)
+        guard let control = found.first else {
+            return nil
+        }
+        return control.enabled == "1"
+    }
+
+    /// The folder is there, and then its drive goes: the folder is moved out
+    /// of reach, as unplugging does.
+    private func unplug(_ root: URL, of workspace: WorkspaceModel, on drives: Drives) throws -> URL {
+        let elsewhere: URL = root.deletingLastPathComponent()
+            .appendingPathComponent("unplugged-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.moveItem(at: root, to: elsewhere)
+        drives.set(root.path, away: true)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { workspace.folderIsAway })
+        return elsewhere
+    }
+
+    private func plugIn(_ elsewhere: URL, as root: URL, of workspace: WorkspaceModel, on drives: Drives) throws {
+        try FileManager.default.moveItem(at: elsewhere, to: root)
+        drives.set(root.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { !workspace.folderIsAway })
     }
 
     private func situation(of workspace: WorkspaceModel) -> SubjectMenuRules.Situation {
@@ -416,6 +457,156 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         XCTAssertTrue(runUntil { times() == 2 }, "not judged again when the drive was back")
     }
 
+    /// The Preview offered in Course Settings after a change is saved: the
+    /// preview that is up is never stopped, since it could not be started
+    /// again.
+    func testThePreviewInCourseSettingsWaitsForTheDrive() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, holdingALease: true)
+        let lease: PreviewLeases.Lease = try XCTUnwrap(PreviewLeases.active.first)
+        let course: Course = try XCTUnwrap(workspace.courses.first)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        session.saveNotice = SettingsSaveNotice(
+            sentences: [SpecialNames.settingsSavedWhilePreviewing], sectionsToPreviewAgain: [1], olderPreviews: [lease.start]
+        )
+        let host: TableHost = TableHost(
+            CourseDetailContent(course: course, session: session, showsPlanning: false) {
+                Color.white
+            }
+            .environment(workspace),
+            size: NSSize(width: 760, height: 900)
+        )
+        defer {
+            host.close()
+        }
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        let button: String = "settingsPreviewAgainButton"
+        XCTAssertTrue(runUntil { isLive(button, in: host) == true }, "not live with the drive there")
+
+        drives.set(made.root.path, away: true)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { workspace.folderIsAway })
+        XCTAssertTrue(runUntil { isLive(button, in: host) == false }, "live while the drive is away")
+        _ = AccessibilityTree.press(identifiedAs: button, inWindowTitled: windowTitle)
+        host.pump()
+        XCTAssertEqual(FakePreview.shared.events, [], "a preview that works was taken away")
+
+        drives.set(made.root.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { isLive(button, in: host) == true }, "not live once the drive is back")
+    }
+
+    /// The Planning tab keeps the plan it shows, reads nothing from a folder
+    /// that is not there, and looks again by itself once it is.
+    func testThePlanStaysWhileTheDriveIsAwayAndIsReadOnceItIsBack() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let course: Course = try XCTUnwrap(workspace.courses.first)
+        let planning: URL = course.directoryURL.appendingPathComponent(UnitPlans.folderPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: planning, withIntermediateDirectories: true)
+        let page: URL = PlanningTab.page(for: .allPlans, planningFolder: planning)
+        try "<html><body>Plans</body></html>".write(to: page, atomically: true, encoding: .utf8)
+        let model: PlanningTabModel = PlanningTabModel()
+        let host: TableHost = TableHost(
+            PlanningTabView(course: course, folder: made.root, model: model).environment(workspace),
+            size: NSSize(width: 760, height: 700)
+        )
+        defer {
+            host.close()
+        }
+        XCTAssertTrue(runUntil { model.look.choices == [.allPlans] }, "the plan was never read")
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        XCTAssertTrue(runUntil { isLive("planningReload", in: host) == true })
+
+        let elsewhere: URL = try unplug(made.root, of: workspace, on: drives)
+        XCTAssertTrue(runUntil { isLive("planningReload", in: host) == false }, "Reload is live while the drive is away")
+        XCTAssertEqual(isLive("planningOpenInBrowser", in: host), false)
+        // One of the moments the tab looks again at.
+        workspace.undoResultsShown += 1
+        host.pump()
+        XCTAssertEqual(model.look.choices, [.allPlans], "the tab emptied as if the course had no plans")
+
+        try FileManager.default.removeItem(
+            at: elsewhere.appendingPathComponent("courses/ICS3U/" + UnitPlans.folderPath + "/index.html")
+        )
+        try plugIn(elsewhere, as: made.root, of: workspace, on: drives)
+        XCTAssertTrue(runUntil { model.look.choices.isEmpty }, "the plans were not read again once the drive was back")
+    }
+
+    /// A click on a code in the map while the drive is away: nothing is said,
+    /// least of all that the page is no longer in the course; and the map is
+    /// not read from a folder that is not there.
+    func testACodeOnTheMapSaysNothingWhileTheDriveIsAway() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let course: Course = try XCTUnwrap(workspace.courses.first)
+        let output: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
+        let coverageFolder: URL = output.appendingPathComponent(CoverageTab.folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: coverageFolder, withIntermediateDirectories: true)
+        try "build-1\n".write(to: output.appendingPathComponent(CoverageTab.buildIdName), atomically: true, encoding: .utf8)
+        try "<p>map</p>".write(to: coverageFolder.appendingPathComponent("map-build-1.html"), atomically: true, encoding: .utf8)
+        try """
+            {"version": 1, "buildId": "build-1", "page": "map-build-1.html", "startedNs": null,
+             "maps": [{"title": "Curriculum Coverage", "folder": "Curriculum", "expectations": 1, "notYetAddressed": 1,
+                       "pages": {"A1.1": "Curriculum/A1.1.md"}}]}
+            """.write(to: coverageFolder.appendingPathComponent(CoverageTab.recordName), atomically: true, encoding: .utf8)
+        let host: TableHost = TableHost(
+            SectionDetailView(course: course, sectionNumber: 1).environment(workspace), size: NSSize(width: 900, height: 700)
+        )
+        defer {
+            host.close()
+        }
+        let coverage: SectionCoverage = SectionCoverage.shared
+        let key: String = coverage.key(folder: made.root, course: course, sectionNumber: 1)
+        SectionProblems.shared.show(.coverage, folder: made.root, courseCode: course.code, sectionNumber: 1)
+        XCTAssertTrue(runUntil {
+            coverage.entry(key).reading?.kind == .thisBuild && coverage.controllers[key] != nil
+        }, "the Coverage tab never read its map")
+        let click: URL = try XCTUnwrap(URL(string: CoverageLink.scheme + ":open/build-1/0/A1.1"))
+        XCTAssertNotNil(CoverageLink.parse(click))
+
+        _ = try unplug(made.root, of: workspace, on: drives)
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        host.pump()
+        XCTAssertEqual(coverage.entry(key).reading?.kind, .thisBuild, "the map went with the drive")
+        let before: String = ActivityTrail.store.activityText(includingPrompts: false)
+        coverage.controllers[key]?.navigationGuard.handToTheApp(click)
+        XCTAssertNil(coverage.entry(key).clickLine, "a page that is only out of reach was said to be gone")
+        XCTAssertEqual(ActivityTrail.store.activityText(includingPrompts: false), before)
+    }
+
+    /// Set Up This Folder waits for the drive; choosing another folder does not.
+    func testSettingUpAFolderWaitsForItsDrive() throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("folder-drive-away-empty-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: folder, asking: drives)
+        XCTAssertTrue(workspace.workspaceCanBeInitialized)
+        let host: TableHost = TableHost(
+            WorkspacePickerView().environment(workspace), size: NSSize(width: 760, height: 700)
+        )
+        defer {
+            host.close()
+        }
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        XCTAssertTrue(runUntil { isLive("initializeFolderButton", in: host) == true })
+        drives.set(folder.path, away: true)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { isLive("initializeFolderButton", in: host) == false }, "live while the drive is away")
+        XCTAssertEqual(isLive("chooseFolderButton", in: host), true, "another folder can still be chosen")
+        drives.set(folder.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { isLive("initializeFolderButton", in: host) == true }, "not live once the drive is back")
+    }
+
     /// Read from the source, since no control can be clicked in a window that
     /// is never on screen: each button and row menu asks the one fact.
     func testEachButtonAsksWhetherTheDriveIsThere() throws {
@@ -448,8 +639,15 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             // The unit word's Rename…, and How I Teach.
             ("Views/CourseSettings/CourseSettingsView.swift", "unitWordRenameWaits != nil || folderIsAway)", 1),
             ("Views/CourseSettings/CourseSettingsView.swift", "howITeachWait.isWaiting || folderIsAway)", 1),
+            // The Preview offered after a change is saved, and at its press.
+            ("Views/CourseSettings/CourseSettingsView.swift", ".disabled(folderIsAway)", 1),
+            ("Views/CourseSettings/CourseSettingsView.swift", "        if folderIsAway {\n            return\n        }\n", 1),
+            // Set Up This Folder.
+            ("Views/WorkspacePickerView.swift", "!workspace.isInitializingWorkspace && !workspace.folderIsAway,", 1),
             // Plan a Unit with…, one for each assistant, and what shares a plan.
-            ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 3),
+            // and Reload.
+            ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 4),
+            ("Views/Planning/PlanningTabView.swift", ".disabled(browserAnswer.page == nil || workspace.folderIsAway)", 1),
             ("Views/Planning/PlanningTabView.swift", "folderIsAway: workspace.folderIsAway)", 1),
             ("Views/Planning/PlanShareBar.swift", "return folderIsAway || planRunner.runner.isRunning", 1),
         ]

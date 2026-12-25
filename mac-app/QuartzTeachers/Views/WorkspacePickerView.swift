@@ -119,9 +119,10 @@ struct WorkspacePickerView: View {
                 // a synced folder is showing, when going ahead is a
                 // decision and a Return pressed out of habit must not make
                 // it. Grey, not dim blue, while it cannot be pressed
-                // (#457, the HIG sweep).
+                // (#457, the HIG sweep), nor while the folder's drive is not
+                // connected (#1068).
                 .defaultButton(
-                    isEnabled: !workspace.isInitializingWorkspace,
+                    isEnabled: !workspace.isInitializingWorkspace && !workspace.folderIsAway,
                     isTheDefault: !workspace.needsCloudSyncDecision
                 )
                 .accessibilityIdentifier("initializeFolderButton")
