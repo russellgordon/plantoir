@@ -186,22 +186,27 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             host.close()
         }
         let workspaceCentre: NotificationCenter = NSWorkspace.shared.notificationCenter
-        let events: [(NotificationCenter, Notification.Name)] = [
-            (NotificationCenter.default, NSWindow.didBecomeKeyNotification),
-            (workspaceCentre, NSWorkspace.didMountNotification),
-            (workspaceCentre, NSWorkspace.didUnmountNotification),
+        // The system's own listeners need the window that became key.
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: -7000, y: -7000, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: true
+        )
+        window.isReleasedWhenClosed = false
+        let events: [(NotificationCenter, Notification.Name, NSWindow?)] = [
+            (NotificationCenter.default, NSWindow.didBecomeKeyNotification, window),
+            (workspaceCentre, NSWorkspace.didMountNotification, nil),
+            (workspaceCentre, NSWorkspace.didUnmountNotification, nil),
         ]
         XCTAssertTrue(SubjectMenuRules.enabledItems(situation(of: workspace)).contains(.newCourse))
-        for (centre, name) in events {
+        for (centre, name, sender) in events {
             drives.set(made.root.path, away: true)
-            centre.post(name: name, object: nil)
+            centre.post(name: name, object: sender)
             XCTAssertTrue(runUntil { workspace.folderIsAway }, "gone, after \(name.rawValue)")
             XCTAssertEqual(
                 SubjectMenuRules.enabledItems(situation(of: workspace)), [.openWorkingFolder, .openRecent], name.rawValue
             )
 
             drives.set(made.root.path, away: false)
-            centre.post(name: name, object: nil)
+            centre.post(name: name, object: sender)
             XCTAssertTrue(runUntil { !workspace.folderIsAway }, "back, after \(name.rawValue)")
             XCTAssertTrue(SubjectMenuRules.enabledItems(situation(of: workspace)).contains(.newCourse), name.rawValue)
         }
