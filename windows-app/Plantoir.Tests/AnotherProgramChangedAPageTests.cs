@@ -192,7 +192,7 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         if (isKept) rows.Add(new("Also kept", "“Unit 1, Day 1 (kept by Undo)”, the page as the other program saved it"));
         Assert.Equal(rows, said.Rows);
         Assert.Equal("Open it in Obsidian to check it.", said.Message);
-        Assert.Equal(isKept ? [PageOf(1), KeptOf(1)] : [PageOf(1)], said.FilesToShow);
+        Assert.Equal(isKept ? new[] { PageOf(1), KeptOf(1) } : new[] { PageOf(1) }, said.FilesToShow);
         Assert.Equal(("Show in File Explorer", "OK"), (said.AsQuestion.Action, said.AsQuestion.Cancel));
         Assert.Equal(string.Join(" ", rows.Select(row => $"{row.Label}: {row.Value}.").Prepend(said.Title + " " + said.Message)), said.AsSentences);
         AnotherProgramChangedAPage read = Assert.IsType<AnotherProgramChangedAPage>(AnotherProgramChangedAPage.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
@@ -286,7 +286,7 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         AnotherProgramChangedAPage said = Assert.IsType<AnotherProgramChangedAPage>(answer.AnotherProgramChangedAPage);
         Assert.Equal(hiding ? AnotherProgramChangedAPage.Moment.AsItWasHidden : AnotherProgramChangedAPage.Moment.AsItWasPublished, said.When);
         Assert.Equal([PageOf(1), KeptOf(1)], said.FilesToShow);
-        Assert.Equal(hiding ? [2, 3] : [1], PublishedDays());
+        Assert.Equal(hiding ? new List<int> { 2, 3 } : new List<int> { 1 }, PublishedDays());
         IsInSight();
         Assert.Single(_list.Journal.Read().Folded.Steps.Values, step => step.IsOnTheList);
         Assert.Equal(UndoOutcomeKind.Undone, _list.Door().Undo().Kind);
@@ -384,7 +384,7 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         registry.NotNow(left);
         door.LetGo();
         IsToldOfDayOne(finishing ? await registry.Finish(left) : await registry.PutEverythingBack(left));
-        Assert.Equal(finishing ? [1, 2, 3] : [], PublishedDays());
+        Assert.Equal(finishing ? new List<int> { 1, 2, 3 } : new List<int>(), PublishedDays());
         Assert.Null(registry.ChangeOf(_folder, Code, 1));
     }
 
