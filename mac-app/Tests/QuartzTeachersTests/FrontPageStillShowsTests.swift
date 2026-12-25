@@ -375,6 +375,26 @@ final class FrontPageStillShowsTests: XCTestCase {
         )
     }
 
+    /// A class whose title on the site is not its file's name is named by its
+    /// file, published by itself, in a unit, and when asked for again.
+    func testTheOnePageIsNamedByItsFile() async throws {
+        let sentence: String = try sentenceWhenLocked("onePublished", page: "Unit 1, Day 3")
+        for asked in ["Unit 1, Day 3", "Unit 1"] {
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-10", body: "Body.", in: made.course)
+            let page: URL = AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course)
+            try text(of: page).replacingOccurrences(of: "title: Unit 1, Day 3", with: "title: Loops")
+                .write(to: page, atomically: true, encoding: .utf8)
+            try lock(frontPage(of: made.course))
+            let first: AssistToolOutcome = await AssistFixture.run("publish_pages", with: ["pages": [asked]], on: made.runner)
+            XCTAssertEqual(first.frontPageStillShows?.paragraphsUnderTheTitle.first, sentence, asked)
+            let again: AssistToolOutcome = await AssistFixture.run(
+                "publish_class_on", with: ["date": "2026-09-14"], on: made.runner
+            )
+            XCTAssertEqual(again.frontPageStillShows?.paragraphsUnderTheTitle.first, sentence, "\(asked), again")
+        }
+    }
+
     /// Hide Pages, one page and a whole unit.
     func testAHideSaysHidden() async throws {
         let ways: [(pages: [String], sentence: String)] = [
@@ -799,9 +819,7 @@ final class FrontPageStillShowsTests: XCTestCase {
         let stepsBefore: Int = try stepsOnTheList()
         let followed: AssistToolOutcome = await reDate(second, rolling: true)
         XCTAssertNil(followed.frontPageStillShows)
-        XCTAssertTrue(followed.summary.contains("website"), "the website is lost: \(followed.summary)")
-        XCTAssertTrue(followed.summary.hasSuffix("\n\n" + (try nowShows("Unit 1, Day 2"))), followed.summary)
-        XCTAssertFalse(followed.summary.contains("already on the day"), followed.summary)
+        XCTAssertEqual(followed.summary, outcome.summary)
         XCTAssertTrue(try text(of: frontPage(of: second.course)).contains("![[Unit 1, Day 2]]"))
         XCTAssertEqual(try stepsOnTheList(), stepsBefore + 1, "the front page made a step of its own")
 

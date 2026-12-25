@@ -1708,6 +1708,9 @@ enum AssistPublishPlanner {
 
         let movedTitles: [String]
 
+        /// The same pages, by their files.
+        let movedFiles: [URL]
+
         let leftAlone: [String]
     }
 
@@ -1792,6 +1795,7 @@ enum AssistPublishPlanner {
         // teacher is told is built from these, not from the plan.
         var leftAlone: [String] = []
         var movedTitles: [String] = []
+        var movedFiles: [URL] = []
         do {
             for path in paths {
                 guard let edit = editsByPath[path] else {
@@ -1841,10 +1845,11 @@ enum AssistPublishPlanner {
                 saved.append(AssistSavedFile(fileURL: edit.url, before: before, after: text))
                 if visibilityMoved {
                     movedTitles.append(title)
+                    movedFiles.append(edit.url)
                 }
             }
         }
-        return PlannedWrites(saved: saved, movedTitles: movedTitles, leftAlone: leftAlone)
+        return PlannedWrites(saved: saved, movedTitles: movedTitles, movedFiles: movedFiles, leftAlone: leftAlone)
     }
 
     /// Whether the page certainly reads as asked, as `appendChanges` judges.

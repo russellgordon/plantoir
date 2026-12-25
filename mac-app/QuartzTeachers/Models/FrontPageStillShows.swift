@@ -77,7 +77,7 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
     /// The change that moved the pages.
     enum Change: Equatable, Sendable {
-        /// One page, by the name Plantoir gives it everywhere else.
+        /// One page, by its file's name without `.md`.
         case onePublished(page: String)
         case severalPublished
         case hidden(isSeveral: Bool)
@@ -175,8 +175,8 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
     // MARK: - Functions
 
-    /// The change that published these pages: the ones whose place on the
-    /// site moved, so one page alone is named.
+    /// The change that published these pages, by their files' names: one
+    /// page alone is named.
     static func publishing(_ pages: [String]) -> Change {
         if pages.count == 1 {
             return .onePublished(page: pages[0])

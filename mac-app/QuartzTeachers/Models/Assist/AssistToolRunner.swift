@@ -1570,8 +1570,8 @@ final class AssistToolRunner {
 
         var touched: [AssistSavedFile] = []
         var changedAnything: Bool = false
-        // The pages written, by title, and how the front page followed.
-        var movedTitles: Set<String> = []
+        // The pages written, and how the front page followed.
+        var movedFiles: Set<URL> = []
         var frontPage: SectionIndexPointer.Following = .nothingToChange
         // Pages the writer declined, at plan time or at the write (#186). A
         // unit whose every page was declined is NOT "already hidden".
@@ -1623,7 +1623,7 @@ final class AssistToolRunner {
                 for title in planned.leftAlone where !leftAlone.contains(title) {
                     leftAlone.append(title)
                 }
-                movedTitles.formUnion(planned.movedTitles)
+                movedFiles.formUnion(planned.movedFiles)
                 if !planned.saved.isEmpty {
                     touched = AssistChangeHistory.merging(touched, with: planned.saved)
                     changedAnything = true
@@ -1691,8 +1691,7 @@ final class AssistToolRunner {
             }
             var pagesAsked: [String] = []
             for page in pages {
-                let text: String = (try? String(contentsOf: page.fileURL, encoding: .utf8)) ?? ""
-                pagesAsked.append(AssistSectionGraph.displayName(forPageAt: page.fileURL, in: text))
+                pagesAsked.append(page.title)
             }
             return await everythingIsAsAsked(
                 already,
@@ -1720,11 +1719,15 @@ final class AssistToolRunner {
             for: located.course, sectionNumber: located.sectionNumber
         ))
 
+        var pagesWritten: [String] = []
+        for file in movedFiles {
+            pagesWritten.append(file.deletingPathExtension().lastPathComponent)
+        }
         return saying(
             FrontPageStillShows.from(
                 frontPage,
                 change: publishing
-                    ? FrontPageStillShows.publishing(Array(movedTitles)) : .hidden(isSeveral: movedTitles.count != 1),
+                    ? FrontPageStillShows.publishing(pagesWritten) : .hidden(isSeveral: pagesWritten.count != 1),
                 course: located.course, sectionNumber: located.sectionNumber
             ),
             after: telling(raced, publishes: publishing, in: AssistToolOutcome.wrote(said, detail: detail))
@@ -2273,7 +2276,7 @@ final class AssistToolRunner {
             if let already = plan.nothingToDoSentence {
                 var pagesAsked: [String] = []
                 for page in plan.namedPages {
-                    pagesAsked.append(page.displayTitle)
+                    pagesAsked.append(page.title)
                 }
                 return await everythingIsAsAsked(
                     already,
@@ -2413,7 +2416,7 @@ final class AssistToolRunner {
 
         var pagesWritten: [String] = []
         for pageChange in plan.changes where !declinedNow.contains(pageChange.page.displayTitle) {
-            pagesWritten.append(pageChange.page.displayTitle)
+            pagesWritten.append(pageChange.page.title)
         }
         return saying(
             FrontPageStillShows.from(
@@ -6047,13 +6050,6 @@ final class AssistToolRunner {
                 rebuildsThePreview: false,
                 files: files
             ))
-        }
-        if case .nowShows(let className) = triedAgain {
-            // What has just changed, and no "already" (ruling 227.3).
-            return AssistToolRunner.saying(
-                FrontPageStillShows.Wording.nowShows(class: className),
-                afterTheWebsite: settled.said, forTheModel: settled.said
-            )
         }
         var said: String = already
         if !settled.said.isEmpty {
