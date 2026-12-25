@@ -123,7 +123,7 @@ name_the_question() {
 
 # Called immediately before every question this script asks: $1 its id in
 # contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
-# instead, then the question's facts as name and value pairs. Exit code 3 means
+# instead (empty when nothing in Plantoir would), then the question's facts as name and value pairs. Exit code 3 means
 # "a question went unanswered" and nothing else, matching deploy.sh and
 # deploy.py's NEEDS_AN_ANSWER.
 #
@@ -144,7 +144,7 @@ assert_can_ask() {
   echo ""
   echo "This build was set to happen on its own, so nobody is here to answer:"
   echo "   $question"
-  echo " $instead"
+  if [[ -n "$instead" ]]; then echo " $instead"; fi
   echo " Nothing was built."
   exit 3
 }
@@ -228,16 +228,17 @@ COURSE="$(printf '%s' "$COURSE" | tr '[:lower:]' '[:upper:]')"
 
 # Guardrail: catch 'Open' course codes mistyped with trailing zero (e.g., ICD20)
 # Ontario course codes are 3 letters + digit + level letter (U/C/M/E/O). Open ends in 'O' (oh), not zero.
-if [[ "$COURSE" =~ ^[A-Z]{3}[0-9]0$ ]]; then
+# A course of that very code is taken as typed: nothing is asked about it (#1019, S3).
+if [[ "$COURSE" =~ ^[A-Z]{3}[0-9]0$ && ! -d "courses/$COURSE" ]]; then
   SUGGESTED="${COURSE%0}O"
   echo ""
   echo "🤔 It looks like you entered '${COURSE}' (ends with zero)."
   echo "   Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
   # If a correctly-named course already exists, mention it to build confidence
-  if [[ -f "courses/$SUGGESTED/course_config.json" && ! -f "courses/$COURSE/course_config.json" ]]; then
+  if [[ -f "courses/$SUGGESTED/course_config.json" ]]; then
     echo "   I see setup data for '$SUGGESTED' on disk."
   fi
-  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "Preview this section once from Plantoir, where you can answer it." course "$COURSE" suggested "$SUGGESTED"
+  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "" course "$COURSE" suggested "$SUGGESTED"
   read -rp "   Fix course code to '$SUGGESTED'? [Y/n]: " _ans
   _ans="${_ans:-Y}"
   if [[ "$_ans" =~ ^[Yy]$ ]]; then
