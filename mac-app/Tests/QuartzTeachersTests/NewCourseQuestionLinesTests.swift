@@ -30,6 +30,26 @@ final class NewCourseQuestionLinesTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Whether the `python3` the stand-in will find (the same PATH it sets) is new
+    /// enough for `setup_course.py`, which is written for Python 3.10 and later.
+    static func thisMacsPythonRunsTheSetupScript() -> Bool {
+        let check: Process = Process()
+        check.executableURL = URL(fileURLWithPath: "/bin/bash")
+        check.arguments = [
+            "-c",
+            "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"; exec python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'",
+        ]
+        check.standardOutput = FileHandle.nullDevice
+        check.standardError = FileHandle.nullDevice
+        do {
+            try check.run()
+        } catch {
+            return false
+        }
+        check.waitUntilExit()
+        return check.terminationStatus == 0
+    }
+
     func writeTheStandInSetup() throws {
         let repository: String = UndoContractReplay.repositoryURL().path
         let script: String = """
@@ -81,6 +101,10 @@ final class NewCourseQuestionLinesTests: XCTestCase {
     // MARK: - Functions
 
     func testACourseOfTwoSectionsIsMadeWithEveryQuestionNamed() async throws {
+        try XCTSkipUnless(
+            NewCourseQuestionLinesTests.thisMacsPythonRunsTheSetupScript(),
+            "The stand-in runs scripts/setup_course.py with this Mac's own python3, which must be 3.10 or newer; the app itself never uses it."
+        )
         try writeTheStandInSetup()
         let creator: NewCourseCreator = NewCourseCreator()
         creator.createCourse(configuration: NewCourseQuestionLinesTests.configuration(), workspaceURL: root)
