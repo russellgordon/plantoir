@@ -50028,13 +50028,14 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). A video whose name ends in .m4v is shown in its player in both forms (ruling 225.G4). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
       "Russell, 2026-12-24 (ruling 222.6), of a video whose name ends in capitals, ![Our experiment](Media/IMG_1234.MOV): \"Make it work.\"",
       "Russell, 2026-12-24 (ruling 222.7): \"Open the PDF at the page you typed, and add the line to Help.\"",
+      "Russell, 2026-12-24 (ruling 225.G4), of a video whose name ends in .m4v, ![[clip.m4v]] and ![Our experiment](Media/clip.m4v): \"both ways will play\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -50981,6 +50982,56 @@
           "video": {
             "label": "IMG_1234.MP4",
             "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, in Obsidian's own form, is shown in its player (ruling 225.G4)",
+        "page": "![[clip.m4v]]",
+        "expect": {
+          "video": {
+            "label": "clip.m4v",
+            "src": "clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, with words and a width typed",
+        "page": "![[Media/clip.m4v|Our experiment|400]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals",
+        "page": "![[IMG_1234.M4V|Our experiment]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "IMG_1234.M4V"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, written the way a picture is",
+        "page": "![Our experiment](Media/clip.m4v)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals, written the way a picture is",
+        "page": "![Our experiment](Media/IMG_1234.M4V)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/IMG_1234.M4V"
           }
         }
       },
