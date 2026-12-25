@@ -1840,14 +1840,11 @@ public sealed class CourseConfiguration
         SharedFolders.Concat(SharedFiles).Concat(PerSectionFolders).Concat(PerSectionFiles).ToList();
 
     /// <summary>
-    /// Whether this course's code names a club rather than a course —
-    /// delegates to ClubCodeRule, the shared rule both apps ask
-    /// (contracts/course-management.json -> courseCode.clubDetection): the
-    /// catalog is asked first and its answer is final, and only a code the
-    /// catalog has never heard of falls back to the fourth-character guess.
+    /// Whether Course Settings has the box for a club's short label. Only
+    /// "This is a club" writes a numbered scheme, so that records a club.
     /// </summary>
-    public bool IsClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
-        ClubCodeRule.IsClub(CourseCode, catalog);
+    public bool HasAShortLabelBox(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.HasABox(CourseCode, Naming.IsNumbered, CustomShortName, catalog);
 
     // ---- Section numbers (matching the mac app's three tiers) -----------
 

@@ -683,13 +683,12 @@ struct NewCourseWizardView: View {
         return nil
     }
 
-    /// Whether this code names a club rather than a course — which is what
-    /// puts the "Short label" field on screen and what decides whether
-    /// `custom_short_name` is written into `course_config.json`. The rule
-    /// itself lives in `ClubCodeRule`, and is a contract case, because
-    /// Windows asks the same question and had the same bug.
-    var isClubCode: Bool {
-        return ClubCodeRule.isClub(courseCode)
+    /// Whether the "Short label" field is on screen, and `custom_short_name`
+    /// written into `course_config.json`: while "This is a club" is on,
+    /// whatever the code (ruling 233.6), and for a club's code however the
+    /// switch is set. The rule is Course Settings' own (`ClubShortLabel`).
+    var hasAShortLabelBox: Bool {
+        return ClubShortLabel.hasABox(code: courseCode, isRecordedAsAClub: isClubCourse, savedLabel: "")
     }
 
     /// Whether the course will take the ready-made pages written for its
@@ -1289,7 +1288,7 @@ struct NewCourseWizardView: View {
                             .font(.callout)
                         }
                     }
-                    if isClubCode {
+                    if hasAShortLabelBox {
                     // The same shape as Course Name and Timetable Section
                     // Numbers: an explicit `LabeledContent` so the label
                     // sits in the leading column and the typed text reads
@@ -2342,7 +2341,7 @@ struct NewCourseWizardView: View {
         var config: [String: Any] = [
             "course_code": code,
             "course_name": CourseName.cleaned(name),
-            "custom_short_name": NewCourseWizardView.shortLabelToWrite(typed: customShortName, isClub: isClubCode),
+            "custom_short_name": NewCourseWizardView.shortLabelToWrite(typed: customShortName, isClub: hasAShortLabelBox),
             "locale": locale,
             "emojis": ["sections": emojiMap],
             "num_sections": sectionNumbers.count,

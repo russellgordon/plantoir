@@ -1433,6 +1433,9 @@ public sealed partial class CourseSettingsView : UserControl
 
     // ---- Form ------------------------------------------------------------
 
+    /// <summary>Clearing a club's short label does not take its box away while this page is open.</summary>
+    private bool _showsTheShortLabel;
+
     private void BuildForm()
     {
         Form.Children.Clear();
@@ -1489,7 +1492,8 @@ public sealed partial class CourseSettingsView : UserControl
             RefreshUnitWordButton();
         }
 
-        if (Config.IsClub(CourseNameCatalogs.Shared))
+        _showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);
+        if (_showsTheShortLabel)
         {
             TextBox shortBox = FormBuilders.ClubShortLabelBox(Config.CustomShortName, setting: () => Config.CustomShortName);
             AutomationProperties.SetAutomationId(shortBox, "clubShortLabelField");

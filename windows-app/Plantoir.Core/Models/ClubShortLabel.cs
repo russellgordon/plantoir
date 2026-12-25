@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Plantoir.Core.Catalogs;
 
 namespace Plantoir.Core.Models;
 
@@ -11,6 +12,15 @@ namespace Plantoir.Core.Models;
 public static class ClubShortLabel
 {
     public const int Limit = 12;
+
+    /// <summary>
+    /// Whether a course has the box at all (<c>clubShortLabel.shownWhen</c>, ruling 233.6): one recorded
+    /// as a club, whatever its code; one whose code is a club's; and one whose code is too short to judge
+    /// and that has a label saved, which its teacher must be able to change or clear.
+    /// </summary>
+    public static bool HasABox(string code, bool isRecordedAsAClub, string savedLabel, CourseNameCatalog catalog) =>
+        isRecordedAsAClub || ClubCodeRule.IsClub(code, catalog) ||
+        OneLineText.Cleaned(savedLabel).Trim().Length > 0 && ClubCodeRule.CannotJudge(code, catalog);
 
     /// <summary>What the box holds after an edit that would turn <paramref name="earlier"/> into <paramref name="typed"/>.</summary>
     /// <param name="afterTheCaret">

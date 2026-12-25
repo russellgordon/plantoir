@@ -527,12 +527,14 @@ class CourseConfiguration {
         set { values["locale"] = newValue }
     }
 
-    /// Whether this is a club, by its code (`ClubCodeRule`, one rule for the
-    /// whole app): Course Settings offers the short label to a club alone.
-    /// Until #1185 this looked at the fourth character only, so every British
-    /// Columbia course was offered it, and 1,091 of Ontario's.
-    var isClub: Bool {
-        return ClubCodeRule.isClub(courseCode)
+    /// Whether Course Settings has the box for a club's short label
+    /// (`ClubShortLabel`). Only "This is a club" writes a numbered scheme, so
+    /// that records a club. Until #1185 the fourth character of the code
+    /// decided, so every British Columbia course had the box.
+    var hasAShortLabelBox: Bool {
+        return ClubShortLabel.hasABox(
+            code: courseCode, isRecordedAsAClub: classPageNaming.isNumbered, savedLabel: customShortName
+        )
     }
 
     var sectionNumbers: [Int] {

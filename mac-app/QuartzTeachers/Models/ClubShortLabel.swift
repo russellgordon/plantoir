@@ -11,6 +11,19 @@ nonisolated enum ClubShortLabel {
 
     // MARK: - Functions
 
+    /// Whether a course has the box at all (`clubShortLabel.shownWhen`, ruling
+    /// 233.6): one recorded as a club, whatever its code; one whose code is a
+    /// club's; and one whose code is too short to judge and that has a label
+    /// saved, which its teacher must be able to change or clear.
+    @MainActor
+    static func hasABox(code: String, isRecordedAsAClub: Bool, savedLabel: String) -> Bool {
+        if isRecordedAsAClub || ClubCodeRule.isClub(code) {
+            return true
+        }
+        let trimmedLabel: String = OneLineText.cleaned(savedLabel).trimmingCharacters(in: .whitespaces)
+        return !trimmedLabel.isEmpty && ClubCodeRule.cannotJudge(code)
+    }
+
     /// What the box holds after an edit that would turn `earlier` into `typed`.
     ///
     /// `afterTheCaret` is what follows the caret once the edit is made, which

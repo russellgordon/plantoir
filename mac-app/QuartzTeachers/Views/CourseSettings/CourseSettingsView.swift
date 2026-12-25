@@ -22,6 +22,10 @@ struct CourseSettingsView: View {
 
     @State var isShowingFoldersHelp: Bool = false
 
+    /// Set once the box for a club's short label is drawn: clearing the label
+    /// does not take the box away while the form is open.
+    @State var hasShownTheShortLabel: Bool = false
+
     /// Create and Open while the Undo list is busy (#899 mac-c): greyed
     /// with a small spinner until the page is made.
     @State var howITeachWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
@@ -75,7 +79,7 @@ struct CourseSettingsView: View {
                         .accessibilityIdentifier("courseNameField")
                         .writtenWhenTheEditEnds("course_name")
 
-                    if configuration.isClub {
+                    if configuration.hasAShortLabelBox || hasShownTheShortLabel {
                         ClubShortLabelField(
                             title: "Short label beside emoji (clubs, ≤ 12 characters)",
                             label: $configuration.customShortName
@@ -86,6 +90,9 @@ struct CourseSettingsView: View {
                             .accessibilityLabel(Text("Short label beside emoji"))
                             .accessibilityIdentifier("customShortNameField")
                             .writtenWhenTheEditEnds("custom_short_name")
+                            .onAppear {
+                                hasShownTheShortLabel = true
+                            }
                     }
 
                     VStack(alignment: .leading, spacing: 4) {

@@ -2,9 +2,9 @@ import Foundation
 
 /// Whether a course code names a CLUB rather than a course.
 ///
-/// It decides two things a teacher can see: whether the New Course wizard
-/// offers a "Short label" field, and whether `custom_short_name` is written
-/// into `course_config.json`. Both apps ask it, so it is a contract case
+/// It decides whether "This is a club" starts ticked in the New Course wizard,
+/// and is one of the things that put the "Short label" field on screen
+/// (`ClubShortLabel.hasABox`). Both apps ask it, so it is a contract case
 /// (`contracts/course-management.json` → `courseCode.clubDetection`) rather
 /// than a private idea inside either wizard.
 ///
@@ -39,6 +39,13 @@ enum ClubCodeRule {
         }
         let characters: [Character] = Array(trimmed)
         return !characters[3].isNumber
+    }
+
+    /// Whether `code` is too short for the guess above, and in no list of
+    /// courses: it says neither club nor course.
+    static func cannotJudge(_ code: String) -> Bool {
+        let trimmed: String = code.trimmingCharacters(in: .whitespaces)
+        return trimmed.count < 4 && CourseNameCatalog.names(forCode: trimmed) == nil
     }
 
     /// Whether "This is a club" is ticked (`shared-rules.json` →
