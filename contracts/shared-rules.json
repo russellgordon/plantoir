@@ -774,6 +774,12 @@
         "why": "Added with #397. Pressing Preview can offer to change the one class line on the section's front page; Show on Front Page REWRITES the teacher's own page. 'Why does my front page say Day 5?' is asked later, and the answer is that the teacher said yes."
       },
       {
+        "event": "changed a front page left behind",
+        "carries": "the course and section; the class the front page now shows and the class it was refused with - FILE NAMES, names in the course folder, never the page's title or anything written on a page.",
+        "line": "{course}/{section} · changed a front page left behind — {class} in place of {shown}",
+        "why": "Ruling 227.5 (#1175). A change was refused the front page, the teacher pressed Done, and the next preview or deploy changed it and said nothing on screen (class-planning.json -> sectionIndexPointer.whenItCannotFollow.afterDone). A change to a teacher's own page that nothing announces must be answerable later. No line when it was refused again, or left alone because the teacher had chosen another class."
+      },
+      {
         "event": "left the front page as it was",
         "carries": "the course and section; WHICH answer - Not Today, already showed today's class, it changed while the teacher was asked, or could not be saved; the class offered and the class the page showed - file names only.",
         "line": "{course}/{section} · left the front page as it was — {Not Today|already showed today's class|it changed while the teacher was asked|could not be saved}: {class} offered, it showed {shown}",
