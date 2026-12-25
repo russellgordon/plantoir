@@ -583,6 +583,8 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         XCTAssertEqual(buttons.chosen, .listed)
         XCTAssertNil(try setting(of: course))
         XCTAssertFalse(trailText().contains("Labs"), "the trail names a teacher's folder")
+        let id: String = try XCTUnwrap(FolderIdentityFile.existingIdentifier(forWorkingFolder: root))
+        XCTAssertEqual(OutsideUndoLists.lists(forWorkingFolderID: id).count, 0, "something is left on the list")
         // A folder's rename still passes over it.
         XCTAssertEqual(SpecialFolderRenamer.markdownPages(in: course.directoryURL).count, 1)
 
@@ -615,16 +617,30 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         }
     }
 
-    /// A folder that can be opened a moment later, once it has come down from
-    /// another computer: the change is made, and nothing is said.
+    /// A folder that can be opened a moment later, or a page that can be read
+    /// then, once it has come down from another computer: the change is made,
+    /// and nothing is said.
     func testAFolderOpenedInAMomentIsTriedAgainWithNothingSaid() async throws {
+        try await assertMadeWhenItOpens("Tasks", isAFolder: true)
+    }
+
+    func testAPageReadInAMomentIsTriedAgainWithNothingSaid() async throws {
+        try await assertMadeWhenItOpens("Tasks/Testing.md", isAFolder: false)
+    }
+
+    private func assertMadeWhenItOpens(_ place: String, isAFolder: Bool) async throws {
         let course: Course = try aListedCourse()
-        let folder: URL = course.directoryURL.appendingPathComponent("Tasks", isDirectory: true)
-        try shut(folder)
+        let shutPlace: URL = course.directoryURL.appendingPathComponent(place, isDirectory: isAFolder)
+        if isAFolder {
+            try shut(shutPlace)
+        } else {
+            try stop(place, in: course, because: "cannotBeRead")
+        }
+        let permissions: Int = isAFolder ? 0o755 : 0o644
         let opening: Task<Void, any Error> = Task {
             // The moment itself, inside the few seconds the change tries for.
             try await Task.sleep(for: .milliseconds(200))
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: shutPlace.path)
         }
         let buttons: CurriculumConnectionChoice = choice(for: course)
         try await buttons.choose(.folded)

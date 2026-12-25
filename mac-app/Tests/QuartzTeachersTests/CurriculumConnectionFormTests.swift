@@ -162,8 +162,9 @@ final class CurriculumConnectionFormTests: XCTestCase {
         assertSame(CurriculumConnectionForm.listed.rewriting(listed), listed, name + ", listed twice")
     }
 
-    /// Every heading of `printablePages.curriculumConnection.headings`: the
-    /// handout's own test of the words, asked of the app's.
+    /// Every heading of `printablePages.curriculumConnection.headings`, and
+    /// every title of a box in `callouts`: the handout's own test of the
+    /// words, asked of the app's.
     func testTheWordsOfAHeadingAreJudgedAsTheHandoutJudgesThem() throws {
         let printed: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["printablePages", "curriculumConnection"])
         XCTAssertEqual(CurriculumConnectionForm.headingWords, printed["headingWords"] as? [String])
@@ -174,6 +175,12 @@ final class CurriculumConnectionFormTests: XCTestCase {
             XCTAssertEqual(
                 CurriculumConnectionForm.namesAConnection(heading), testCase["curriculum"] as? Bool, heading
             )
+        }
+        let boxes: [[String: Any]] = try XCTUnwrap(printed["callouts"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(boxes.count, 5, "callouts has shrunk")
+        for testCase in boxes {
+            let title: String = try XCTUnwrap(testCase["title"] as? String)
+            XCTAssertEqual(CurriculumConnectionForm.namesAConnection(title), testCase["curriculum"] as? Bool, title)
         }
     }
 
