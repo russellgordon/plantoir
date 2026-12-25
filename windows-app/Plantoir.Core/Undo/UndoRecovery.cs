@@ -1628,11 +1628,16 @@ internal static class UndoRecovery
                         // its line comes first, and the line below names only
                         // what is still hidden.
                         KeepPagesWhosePlaceIsTaken(step, root, trail);
+                        // The hidden name is recovery's own exception: a button
+                        // never leaves another program's version of a page under
+                        // one (whenPuttingBackFails.buttons.anotherProgramsVersion).
+                        List<UndoKeptVersion> namedByAButton = wish == UndoSettleWish.EverythingBack
+                            ? UndoVersionsKept.NameEach(step, inTheWay, root, journal, trail) : [];
                         List<string> keptLeft = KeptOriginalsLeft(step, root);
                         notes.RecoveryWroteItsLine = true;
                         trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotPutBack, course, section,
                                                         UndoTrail.CouldNotPutBackWords(phase, leftPartWay.Count, keptLeft), keptLeft));
-                        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, UndoRecoveryOutcome.Interrupted, step, root, 0, leftPartWay.Count), false, false);
+                        return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, UndoRecoveryOutcome.Interrupted, step, root, 0, leftPartWay.Count) { VersionsNamed = namedByAButton }, false, false);
                     }
                 }
             }

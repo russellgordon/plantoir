@@ -6393,15 +6393,19 @@ public sealed partial class AssistWorkspace
             {
                 while (!File.Exists(file)) await Task.Delay(50);
                 letGo();
-            }));
+            }), anotherProgramSaves: file + AnotherProgramSavesSuffix);
         }
     }
+
+    /// <summary>Beside the file of <see cref="StopsPartWayForUiTestsUntil"/>: when it is there, another program saves its content into a change's first page as that goes in (#1068, ruling 223.7).</summary>
+    public const string AnotherProgramSavesSuffix = ".saves";
 
     /// <summary>What a Debug build's window tells its own server: the file of <see cref="StopsPartWayForUiTestsUntil"/>.</summary>
     public const string StopsPartWayVariable = "PLANTOIR_STOPS_PART_WAY_FOR_TESTS_UNTIL";
 
     /// <param name="whenToLetGo">Given what lets the held files go, once and for all.</param>
-    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo)
+    /// <param name="anotherProgramSaves">A file whose content is saved into the first page, in place, once; none when it is not there.</param>
+    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo, string? anotherProgramSaves = null)
     {
         var guard = new object();
         var holders = new List<FileStream>();
@@ -6424,6 +6428,13 @@ public sealed partial class AssistWorkspace
                     if (index == 0) first = fullPath;
                     if (index == 1 && holders.Count == 0) Hold(fullPath);
                 }
+            },
+            BetweenKeepingAndRenaming = (index, fullPath) =>
+            {
+                if (index != 0 || anotherProgramSaves is null || !File.Exists(anotherProgramSaves)) return;
+                using var page = new FileStream(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                page.Write(File.ReadAllBytes(anotherProgramSaves));
+                page.SetLength(page.Position);
             },
             PutBackFailsAt = index =>
             {

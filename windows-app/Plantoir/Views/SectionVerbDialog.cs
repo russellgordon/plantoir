@@ -1821,6 +1821,8 @@ internal sealed class SectionVerbDialog
         if (table is not null) KeepTheButtonsInView(body, table);
         SetContent(body);
         AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);
+        // Return is OK, as in Get Ready's dialog; a table has the focus itself.
+        if (table is null && Named(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>

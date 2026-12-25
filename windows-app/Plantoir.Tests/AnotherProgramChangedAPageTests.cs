@@ -478,6 +478,56 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         Assert.DoesNotContain(PublishedDays(), day => day == 1);
     }
 
+    /// <summary>The list no longer has what the page held before, so nothing can be put back: the button closes the change, and the version is named and told all the same.</summary>
+    [Fact]
+    public async Task AChangeThatCanNeverBePutBackTellsOfTheVersion()
+    {
+        using EverythingStaysInUse door = ARaceOnTheFirstOfAUnit();
+        var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), _folder, Code, 1, door: new UndoDoor(_list.Journal, seams: door.Seams));
+        // Written whole, so what each page held is kept as content and not as a line.
+        step.Write(PageOf(1), "Another page.\nOf other lines.\n");
+        step.Write(PageOf(2), "Another page still.\nOf other lines.\n");
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(ChangeLeftPartWay.For(Assert.Throws<UndoStepLeftPartWayException>(step.Make), TheUnit, ClassNoun.Class));
+        door.LetGo();
+        Directory.Delete(Path.Combine(_list.Folder, "content"), recursive: true);
+        IsToldOfDayOne(await Registry().PutEverythingBack(left));
+        Assert.Equal(UndoStepState.Interrupted, _list.Journal.Read().Folded.Steps[left.Left.Seq].State);
+    }
+
+    /// <summary>The version is held open as Finish closes the change: the change stands, and the next press names it and tells of it.</summary>
+    [Fact]
+    public async Task AVersionHeldOpenIsToldByTheNextPress()
+    {
+        using EverythingStaysInUse door = ARaceOnTheFirstOfAUnit();
+        ChangeLeftPartWay left = await TheUnitHalfDone(door);
+        ChangesLeftPartWay registry = Registry();
+        registry.NotNow(left);
+        door.LetGo();
+        string hidden = Assert.Single(StillHidden(), file => File.ReadAllText(file) == Theirs);
+        using (new FileStream(hidden, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Assert.Null(Assert.IsType<ChangeLeftPartWay>(await registry.Finish(left)).AnotherProgramsVersion);
+            Assert.True(File.Exists(hidden));
+            Assert.NotNull(registry.ChangeOf(_folder, Code, 1));
+        }
+        Assert.Equal([1, 2, 3], PublishedDays());
+        IsToldOfDayOne(await registry.Finish(left));
+        Assert.Null(registry.ChangeOf(_folder, Code, 1));
+    }
+
+    /// <summary>Two versions of ONE page are not two pages: its name in the title, and a row for each version.</summary>
+    [Fact]
+    public void TwoVersionsOfOnePageAreOnePage()
+    {
+        string second = Path.Combine(ClassFolder, "Unit 1, Day 1 (kept by Undo) 2.md");
+        const string Page = "courses/ICS3U/section1/All Classes/Unit 1, Day 1.md";
+        AnotherProgramChangedAPage said = AnotherProgramChangedAPage.AfterAButton([new(Page, PageOf(1), KeptOf(1)), new(Page, PageOf(1), second)])!;
+        Assert.Equal("Another program changed “Unit 1, Day 1” at the same moment.", said.Title);
+        Assert.False(said.IsSaidInATable);
+        Assert.Equal(["Also kept", "Also kept"], said.Rows.Select(row => row.Label));
+        Assert.Equal([KeptOf(1), second], said.FilesToShow);
+    }
+
     /// <summary>Two pages of the unit each have another program's version beside them: one table, and both are shown.</summary>
     [Fact]
     public async Task VersionsOfTwoPagesAreToldTogether()

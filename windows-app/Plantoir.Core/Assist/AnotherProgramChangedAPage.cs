@@ -54,13 +54,16 @@ public sealed record AnotherProgramChangedAPage
     /// <summary>The other program's versions, whole paths, under names the teacher can see. Empty when both programs saved the same thing.</summary>
     public IReadOnlyList<string> VersionsKept { get; private init; } = [];
 
+    /// <summary>How many pages they are versions of: one page may have two.</summary>
+    private int PagesChanged { get; init; } = 1;
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>Versions of two or more pages: a table, a page to a row (ruling 224.G1).</summary>
-    public bool IsSaidInATable => When == Moment.AfterAButton && VersionsKept.Count > 1;
+    public bool IsSaidInATable => When == Moment.AfterAButton && PagesChanged > 1;
 
     public string Title => IsSaidInATable
-        ? SeveralChanged.Replace("{count}", VersionsKept.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+        ? SeveralChanged.Replace("{count}", PagesChanged.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
         : (When switch
         {
             Moment.AsItWasPublished => ReachedAsPublished,
@@ -132,6 +135,7 @@ public sealed record AnotherProgramChangedAPage
         When = Moment.AfterAButton,
         Page = SaveThatStopped.PageName(kept[0].Page) ?? NameOf(kept[0].PageFile), PageFile = kept[0].PageFile,
         VersionsKept = kept.Select(version => version.KeptFile).ToList(),
+        PagesChanged = kept.Select(version => version.Page).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
     };
 
     // ---- Functions -------------------------------------------------------------------
@@ -156,7 +160,7 @@ public sealed record AnotherProgramChangedAPage
     /// <summary>As it travels in <c>_meta</c> (<see cref="AssistToolAnswer.AnotherProgramChangedAPageKey"/>).</summary>
     public JsonObject ToJson() => new()
     {
-        ["when"] = When.ToString(), ["page"] = Page, ["pageFile"] = PageFile,
+        ["when"] = When.ToString(), ["page"] = Page, ["pageFile"] = PageFile, ["pagesChanged"] = PagesChanged,
         ["versionsKept"] = new JsonArray(VersionsKept.Select(kept => (JsonNode?)kept).ToArray()),
     };
 
@@ -166,7 +170,8 @@ public sealed record AnotherProgramChangedAPage
         if (node is not JsonObject sent || !Enum.TryParse(TextOf(sent["when"]), out Moment when)
             || TextOf(sent["page"]) is not { } page || TextOf(sent["pageFile"]) is not { } pageFile) return null;
         List<string> kept = sent["versionsKept"] is JsonArray listed ? listed.Select(TextOf).OfType<string>().ToList() : [];
-        return new AnotherProgramChangedAPage { When = when, Page = page, PageFile = pageFile, VersionsKept = kept };
+        int pages = sent["pagesChanged"] is JsonValue many && many.TryGetValue(out int count) ? count : 1;
+        return new AnotherProgramChangedAPage { When = when, Page = page, PageFile = pageFile, VersionsKept = kept, PagesChanged = pages };
     }
 
     private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;

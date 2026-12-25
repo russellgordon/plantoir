@@ -170,6 +170,7 @@ internal sealed partial class UndoDoor
         string stepsRoot = left.Folder;
         var seen = new List<UndoVersionSeen>(left.VersionsSeen);
         IReadOnlyList<UndoKeptVersion> named = [];
+        bool isClosed = false;
         bool isSettled = _journal.WithLock(writer =>
         {
             UndoLaterChange.SetAsideWhatLaterStepsWrote(writer, _trail);
@@ -177,7 +178,13 @@ internal sealed partial class UndoDoor
             if (!writer.Folded.Steps.TryGetValue(seq, out UndoFoldedStep? record)) return !IsStillToBeTold();
             step = record.Step;
             stepsRoot = RootOf(record.Step) ?? left.Folder;
-            if (!record.IsInFlight) return !IsStillToBeTold();
+            if (!record.IsInFlight)
+            {
+                if (IsStillToBeTold()) return false;
+                // What closed it could not give a version its visible name, another program holding the file then: a button does now.
+                if (!silently) named = UndoVersionsKept.NameEach(record.Step, [], stepsRoot, _journal, _trail);
+                return NothingIsStillHidden(record.Step);
+            }
             if (!record.Readable || UndoLaterChange.IsUnderWay(record, writer)) return false;
             foreach ((string path, _, string kept) in UndoVersionsKept.Hidden(record.Step, [], stepsRoot, _journal))
             {
@@ -190,11 +197,13 @@ internal sealed partial class UndoDoor
             if (UndoRecovery.SettleAtOnce(record, stepsRoot, writer, _journal, _trail, _seams, _places, wish) is not { } result) return false;
             named = result.VersionsNamed;
             NameWhatIsNoPage(record.Step, stepsRoot);
-            return true;
+            isClosed = true;
+            return NothingIsStillHidden(record.Step);
         }, wait: _finishWait);
-        if (!isSettled) return null;
+        if (!isSettled && !isClosed) return null;   // closed by this very work: its rules are kept true below, whatever is still to be told
         _journal.Memory.ForgetLeftToTheTeacher(UndoRecovery.AbandonedKeyOf(_journal, seq, UndoStepState.Begun, left.Process));
         if (step is not null) Rederive(step.Ops, stepsRoot);
+        if (!isSettled) return null;
         var versions = new List<UndoKeptVersion>(UndoVersionsKept.Told(seen, stepsRoot));
         foreach (UndoKeptVersion version in named)
         {
@@ -204,6 +213,9 @@ internal sealed partial class UndoDoor
 
         // Something else has named a version, and only a button may tell of it.
         bool IsStillToBeTold() => silently && UndoVersionsKept.Told(seen, stepsRoot).Count > 0;
+
+        // A version another program holds open cannot be named now: the change stands, and the next press names it and tells of it.
+        bool NothingIsStillHidden(UndoStep closed) => UndoVersionsKept.Hidden(closed, [], stepsRoot, _journal).Count == 0;
     }
 
     /// <summary>

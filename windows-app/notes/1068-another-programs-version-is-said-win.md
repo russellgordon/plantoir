@@ -21,7 +21,7 @@
 | `asSentences` | `PlantoirTools.Saying` |
 | `whenPuttingBackFails.titleCases` (one page), `onWindows` (NEW, 225.6) | `ChangeLeftPartWay.TitleOf`, `RowsOf`, by `UndoLeftPartWay.PagesChanged` |
 
-- **Never left hidden (the review's H1).** Every path that closes the step names the version: a button, a recovery, a later change, a put-back stopped by a page changed by hand. The one exception is the contract's own: `couldNotPutBack` (`changeTheKeptOriginal`) keeps the hidden name.
+- **Never left hidden (the review's H1).** Every path that closes the step names the version: a button, a recovery, a later change, a put-back stopped by a page changed by hand. The one exception is the contract's own, for a RECOVERY alone: `couldNotPutBack` (`changeTheKeptOriginal`) keeps the hidden name. A button that closes the change so names the version and tells it. A version another program holds open cannot be named: the change stands, and the next press names it and tells it.
 - **Two processes.** The menu's change is made in a server. What is untold is therefore never remembered in one process: the change carries each version's page and SHA (`VersionsSeen`), and a button looks for that content beside the page, whoever named it. What Plantoir itself read or wrote travels too (`PlantoirsOwn`), so its own copy is not said to be another program's.
 - **Plantoir's own tries are silent** (`Settle(wish, silently: true)`): while a version is untold they leave the step, or the banner once something else has closed it. A version written during such a try keeps the banner too.
 - **The version is asked for first** where a button's answer is read, in `SectionVerbDialog` and `StartOfYearDialog`, with both parts of the review's guard (J1).
@@ -42,9 +42,9 @@
 
 ## Tests to run
 
-`vm-tools/guest/224-d-win-proof.json`; must-fail rows `vm-tools/guest/224-d-win-mustfail.json`, never run. New: `AnotherProgramChangedAPageTests`, and two window tests in `ChangeLeftPartWayTableUiTests`. Changed because the rule changed: `ChangeLeftPartWayTests` (`OnePageByItselfHasNoTitleHere` is gone), `PublishStoppedPartWayTests`, `UndoRecoveryTests`, `UndoRecoveryContractTests` (the changed `recoveryCases` row).
+`vm-tools/guest/224-d-win-proof.json`; must-fail rows `vm-tools/guest/224-d-win-mustfail.json`, never run. New: `AnotherProgramChangedAPageTests`, and four window tests in `ChangeLeftPartWayTableUiTests` (for one page alone, a Debug build's server saves another program's content into the page: `<file>.saves` beside the file of `--menu-change-stops-part-way-for-tests`). Changed because the rule changed: `ChangeLeftPartWayTests` (`OnePageByItselfHasNoTitleHere` is gone), `PublishStoppedPartWayTests`, `UndoRecoveryTests`, `UndoRecoveryContractTests` (the changed `recoveryCases` row).
 
-NOT covered by a window test: the message from the banner, at Deploy, in Get Ready's dialog, and of one page alone; a file gone at the press; Narrator.
+NOT covered by a window test: the message at Deploy and in Get Ready's dialog; a file gone at the press; Narrator.
 
 ## For the owner
 
@@ -55,7 +55,8 @@ NOT covered by a window test: the message from the banner, at Deploy, in Get Rea
 - Several versions, all gone when Show in File Explorer is pressed: nothing opens and nothing is said.
 - One page of two files, one of them gone at the press: the sentence is said and neither file is shown.
 - Finish after a second window put everything back, with a version kept: only the version is said, not that nothing was published.
-- `couldNotPutBack` keeps the version hidden for good.
+- A RECOVERY that ends `couldNotPutBack` keeps the version hidden until a button of the banner is pressed.
+- A version held open as the change closed: the activity record has already said it was kept under its new name.
 - A version found by a recovery at launch is named and nobody is told; Plantoir's own copy can be named there too, since that process does not know what the last one read.
 - An outside assistant's own put-back that is raced again: named, not told.
 - Another program's version of the section's record of dates: named, not told.
@@ -63,3 +64,4 @@ NOT covered by a window test: the message from the banner, at Deploy, in Get Rea
 - A restore over the step, or a step dropped from the list unsettled, leaves the version hidden.
 - Links to Hidden Pages keeps its own sentence, and a race on its one page is not finished at once.
 - Two pages of one name read the same in the table.
+- Left from the review: the rows do not give way in a short window from the banner, at Deploy or in Get Ready; a second window's recovery while the first dialog is up may keep an extra copy; an older kept copy of the same content may be the one shown.

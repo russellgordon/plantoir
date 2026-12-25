@@ -20,10 +20,16 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
 
     private const string Code = "UIPART";
     private const string Part = "sectionVerbLeftPartWay";
+    /// <summary><c>AssistWorkspace.AnotherProgramSavesSuffix</c>, which only a Debug build has.</summary>
+    private const string AnotherProgramSaves = ".saves";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
     private readonly string _letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
 
-    public void Dispose() => File.Delete(_letGo);
+    public void Dispose()
+    {
+        File.Delete(_letGo);
+        File.Delete(_letGo + AnotherProgramSaves);
+    }
 
     // MARK: - Functions: the way there
 
@@ -56,6 +62,12 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
     /// <summary>Ticks the whole unit, goes ahead, and waits for the table.</summary>
     private static AutomationElement PublishTheUnit(DrivenApp app)
     {
+        GoAheadWithTheUnit(app);
+        return WaitFor(app, Part + "PageTable");
+    }
+
+    private static void GoAheadWithTheUnit(DrivenApp app)
+    {
         app.SelectSection(Code, 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
         WaitFor(app, "sectionVerbPickerTable");
@@ -67,7 +79,6 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         picker.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         WaitFor(app, "sectionVerbPlanTable");
         MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
-        return WaitFor(app, Part + "PageTable");
     }
 
     /// <summary>
@@ -218,6 +229,46 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Keyboard.Type(VirtualKeyShort.RETURN);
         Until(() => app.OpenDialog() is null, "Return is not OK");
         foreach (string file in kept) Assert.True(File.Exists(file), file);
+    }
+
+    /// <summary>From the banner, the version is a dialog of its own once Finish has worked, and OK closes it with the banner gone.</summary>
+    [UiFact]
+    public void TheBannersFinishSaysTheVersionInADialogOfItsOwn()
+    {
+        using var app = Launch(3);
+        PublishTheUnit(app);
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "Not Now left the dialog up");
+        string kept = Assert.Single(AnotherProgramSaved(app, 1));
+        LetThePagesGo(app, 3);
+        app.Find("changeLeftPartWayFinish", "the banner's Finish").AsButton().Invoke();
+        string title = AnotherProgramChangedAPage.ChangedAtTheSameMoment.Replace("{page}", "Unit 1, Day 1");
+        Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+        Assert.True(File.Exists(kept), kept);
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "OK left the dialog up");
+        app.AssertAbsent("changeLeftPartWayNotice", "the banner", Patience);
+        Assert.Equal(3, PublishedOf(app, 3));
+    }
+
+    /// <summary>One page alone, saved by another program as the server publishes it: said first, and OK then shows the answer in the same dialog (ruling 223.7).</summary>
+    [UiFact]
+    public void OnePageAloneIsSaidAndThenItsAnswer()
+    {
+        File.WriteAllText(_letGo + AnotherProgramSaves, "Saved in Obsidian.\n");
+        using var app = Launch(1);
+        GoAheadWithTheUnit(app);
+        string title = AnotherProgramChangedAPage.ReachedAsPublished.Replace("{page}", "Unit 1, Day 1");
+        Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+        Assert.Equal((AnotherProgramChangedAPage.ShowButton, AnotherProgramChangedAPage.OkButton),
+                     (Button(app, "PrimaryButton").Name, Button(app, "CloseButton").Name));
+        Assert.Equal(1, PublishedOf(app, 1));
+        string page = Page(Path.Combine(app.WorkspacePath, "courses"), 1);
+        Assert.Equal("Saved in Obsidian.\n", File.ReadAllText(Path.Combine(Path.GetDirectoryName(page)!, "Unit 1, Day 1 (kept by Undo).md")));
+        Button(app, "CloseButton").AsButton().Invoke();
+        WaitFor(app, "sectionVerbResult");
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "Done left the dialog up");
     }
 
     [UiFact]
