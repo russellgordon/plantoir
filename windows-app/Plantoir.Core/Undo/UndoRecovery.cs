@@ -1561,6 +1561,8 @@ internal static class UndoRecovery
                         {
                             StopsHere = (point, index) => seams.Stops(point == "beforeSwap" ? "recoveryBeforeSwap" : point, index),
                             FolderExchangeStopsAt = seams.FolderExchangeStopsAt,
+                            // A test that holds a file by its name holds it for recovery's own try too.
+                            RenameAnswers = seams.RenameAnswers,
                         };
                         // A course's contents that took effect (#949 S4a's leftover, the mac's
                         // UndoRecovery 1246) are put back first, and only by the same staged
