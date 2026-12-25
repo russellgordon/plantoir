@@ -163,6 +163,9 @@ public static partial class AssistWording
         $"Nothing to add — every {One(noun)} asked for in {where} already exists.";
     public static string NothingToAddEveryClassExistsForAMeeting(string where) => NothingToAddEveryClassExists(where, ClassNoun.Meeting);
 
+    /// <summary>Of a named class students cannot see, after its title (rulings 131 and 225.G1: "hidden", never "not published").</summary>
+    public const string HiddenSoTheDeployShipsWithoutIt = "hidden, so the deploy would ship without it.";
+
     /// <summary>Above the classes a caller named for a deploy set for later.</summary>
     public static string TheClassesThisDeployCarries(ClassNoun noun = ClassNoun.Class) => $"The {Many(noun)} this deploy is meant to carry:";
     public static string TheClassesThisDeployCarriesForAMeeting() => TheClassesThisDeployCarries(ClassNoun.Meeting);

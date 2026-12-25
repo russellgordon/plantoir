@@ -171,7 +171,7 @@ public sealed class BackupStoppedTests : IDisposable
     {
         { "publish", "nothingChanged" }, { "wholeUnit", "nothingChanged" }, { "reDate", "noDatesChanged" },
         { "syncDates", "noDatesChanged" }, { "curriculum", "pageNotChanged" }, { "makeRoom", "nothingMoved" },
-        { "duplicate", "nothingMoved" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
+        { "duplicate", "nothingCopied" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
     };
 
     /// <summary>Each of the nine says its own ending, the file and the program, changes nothing, and shows no path. MUST FAIL with the system's message.</summary>
@@ -252,10 +252,9 @@ public sealed class BackupStoppedTests : IDisposable
 
     /// <summary>
     /// The rows of <c>places</c> that are the Mac's alone: an assistant's
-    /// Duplicate, until it is ruled for a PC, and an assistant's class dates,
-    /// before which Windows makes no backup (ruling 224.2).
+    /// class dates, before which Windows makes no backup (ruling 224.2).
     /// </summary>
-    private static readonly string[] TheMacsPlaces = ["duplicateAClassFromAnAssistant", "classDatesFromAnAssistant"];
+    private static readonly string[] TheMacsPlaces = ["classDatesFromAnAssistant"];
 
     /// <summary>A page students cannot see yet, for the change that publishes it.</summary>
     private const string HiddenPage = "Unit 1, Day 3";
@@ -275,6 +274,7 @@ public sealed class BackupStoppedTests : IDisposable
         "makeRoom" => FromTheMenuAndFromAnAssistant("makeRoom"),
         "addClass" => FromTheMenuAndFromAnAssistant("addClass"),
         "duplicateAClassFromTheMenu" => [("menuCopy", AssistSurface.Menu)],
+        "duplicateAClassFromAnAssistant" => [("duplicate", AssistSurface.LocalWindow), ("duplicate", AssistSurface.Outside)],
         "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
         "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
         "renameUnitWord" => [("renameUnitWord", AssistSurface.LocalWindow)],   // Course Settings asks: no assistant and no menu does

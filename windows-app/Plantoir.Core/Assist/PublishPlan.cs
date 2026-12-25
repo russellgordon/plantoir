@@ -31,6 +31,13 @@ public sealed class PublishPlan
         init => Publishes = !value;
     }
 
+    /// <summary>
+    /// The word that begins an undo's clause after a publish or a hide, as it
+    /// follows "you": "you hid Unit 4" (ruling 225.G1). "Unit 4 was hidden."
+    /// is the other form, a different word.
+    /// </summary>
+    public static string WhatYouDid(bool publishing) => publishing ? "published" : "hid";
+
     /// <summary>Page names the teacher or model named that matched nothing.</summary>
     public IReadOnlyList<string> UnknownNames { get; init; } = Array.Empty<string>();
 

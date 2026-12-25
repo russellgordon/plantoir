@@ -2123,7 +2123,7 @@
         { "place": "makeRoom", "notDone": "nothingMoved", "ruled": "223.2" },
         { "place": "addClass", "notDone": "noPagesCreated", "ruled": "223.2" },
         { "place": "duplicateAClassFromTheMenu", "notDone": "nothingCopied", "ruled": "224.G4" },
-        { "place": "duplicateAClassFromAnAssistant", "notDone": "nothingCopied", "ruled": "224.G4", "appliesOn": ["mac"] },
+        { "place": "duplicateAClassFromAnAssistant", "notDone": "nothingCopied", "ruled": "224.G4" },
         { "place": "addCurriculumMentions", "notDone": "pageNotChanged", "ruled": "224.G4" },
         { "place": "rollOverFromAnAssistant", "notDone": "nothingChanged", "ruled": "223.1" },
         { "place": "renameUnitWord", "notDone": "nothingRenamed", "ruled": "225.2" },
