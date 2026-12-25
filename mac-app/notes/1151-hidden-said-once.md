@@ -50,7 +50,7 @@ Mac: `vm-tools/guest/222-i-mustfail.json`, 12 rows. Windows: `vm-tools/guest/222
 
 ## After the review (M1)
 
-The answer after an assistant adds classes said hidden three times, once as "an unpublished page". It now leaves out the plan's sentence (`PlaceholderClassPlan.describe(noun:afterwards:)`) and says "a hidden page" (rulings 131, 132 and 222.5). Mac only: Windows' answer does not repeat the plan. Test: `NextClassTests.testTheAnswerAfterAddingClassesSaysHiddenOnce`, seen red first; must-fail rows 11 and 12.
+The answer after an assistant adds classes said hidden three times, once as "an unpublished page". It now leaves out the plan's sentence (`PlaceholderClassPlan.describe(noun:afterwards:)`) and says "a hidden page" (rulings 131, 132 and 222.5). Mac only: Windows' answer does not repeat the plan. Test: `NextClassTests.testTheAnswerAfterAddingClassesSaysHiddenOnce`, seen red first; must-fail rows 11 and 12. With the tree at 11d788380 merged: the 13 classes, 342 tests, 0 failures. Mac rows 2, 3, 4, 5, 8, 10, 11 and 12 red here; 1, 6, 7 and 9 red in the review.
 
 Make Room's plan keeps both its sentences: 221.8 was accepted with both drawn. "Unit 4 was unpublished." is already on the owner's page eleven.
 
