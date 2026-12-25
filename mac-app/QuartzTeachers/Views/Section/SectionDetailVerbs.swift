@@ -565,6 +565,10 @@ extension SectionDetailView {
     /// the sheet is shown.
     func verbSheetWentAway() {
         refreshEditedMarker()
+        if let another = anotherProgramsChangeAtDeploy {
+            anotherProgramsChangeAtDeploy = nil
+            anotherProgramsChange = StoppedChange(another)
+        }
         if let next = afterTheVerbSheet {
             afterTheVerbSheet = nil
             next()
@@ -788,10 +792,15 @@ extension SectionDetailView {
                 noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
                 model.body = outcome.summary
                 model.stage = .finished
+                if let left = outcome.leftPartWay {
+                    // This sheet has no such buttons, so the banner has them.
+                    ChangesLeftPartWay.shared.notNow(left)
+                }
                 model.answerAtDeploy?(.cancelled)
                 return
             }
             noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)
+            anotherProgramsChangeAtDeploy = outcome.anotherProgramChanged
             model.answerAtDeploy?(.goAhead)
             verbSheet = nil
         }

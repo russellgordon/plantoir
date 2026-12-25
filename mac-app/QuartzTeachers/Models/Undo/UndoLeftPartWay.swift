@@ -1,6 +1,35 @@
 import Foundation
 import Synchronization
 
+/// Another program's version of a file, given a name the teacher can see once
+/// the step beside it was settled.
+nonisolated struct UndoKeptVersion: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    /// The page as Obsidian shows it, or nil for a file that is no page.
+    let page: String?
+
+    /// The file it is a version of, inside the working folder.
+    let relativePath: String
+    let fileURL: URL
+    let kept: URL
+}
+
+/// How a step that changed one page alone went in while another program saved
+/// that page (`whenAnotherProgramChangedAPage.onePageAlone`): the page holds
+/// what the step wrote, and the step is on the Undo list.
+nonisolated struct UndoRaceOnOnePage: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let page: String
+    let pageURL: URL
+
+    /// Empty when both programs saved the same thing.
+    let versionsKept: [URL]
+}
+
 /// A step of several pages this process left part way (#1068, page four,
 /// drawings 25b and 26b): a page could not be saved, and a page already
 /// changed could not be put back. It is still in flight on its list, so what
@@ -60,6 +89,29 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
         return UndoStepsLeftHere.key(seq, in: journal)
     }
 
+    /// The pages the step changes, as Obsidian shows them: a page with a new
+    /// name once, by that name. The section's front page is not one, and nor
+    /// is a file that is no page.
+    var pagesChanged: [String] {
+        var written: Set<String> = []
+        for change in changes where change.after != nil {
+            written.insert(change.relativePath)
+        }
+        var pages: [String] = []
+        for change in changes {
+            if let newPlace = change.newPlace, written.contains(newPlace) {
+                continue
+            }
+            if SaveThatStopped.isTheFrontPage(atPath: change.relativePath) {
+                continue
+            }
+            if let page = SaveThatStopped.pageName(atPath: change.relativePath) {
+                pages.append(page)
+            }
+        }
+        return pages
+    }
+
     private var place: String {
         return UndoLeftPartWay.place(course: course, section: section, root: root)
     }
@@ -112,26 +164,32 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     }
 
     /// Puts everything back, or finishes the step, and closes it on its list.
-    /// True when the step is settled, by this or by anything else since;
-    /// false when it stands as it did and can be tried again. Waits for the
-    /// list's lock, so never on the main actor.
-    func settle(_ wish: UndoSettleWish) -> Bool {
+    /// Answers another program's versions of its files, each now under a name
+    /// to see, when the step is settled, by this or by anything else since;
+    /// nil when it stands as it did and can be tried again. `silently` leaves
+    /// it so while such a version is there, since nobody would be told of it
+    /// (`mayPutBackSilently`). Waits for the list's lock, so never on the
+    /// main actor.
+    func settle(_ wish: UndoSettleWish, silently: Bool = false) -> [UndoKeptVersion]? {
         do {
-            return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> Bool in
+            return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> [UndoKeptVersion]? in
                 UndoLaterChange.setAsideWhatLaterStepsWrote(writer, resolveRoot: UndoReach.root)
                 guard let record = UndoStoppedStep.inFlightRecord(seq, writer) else {
                     UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                    return true
+                    return []
                 }
                 if UndoLaterChange.isUnderWay(over: record, writer) {
-                    return false
+                    return nil
+                }
+                if silently && !UndoLeftPartWay.holdsNothingElse(keptOriginals, beside: changes, root: root) {
+                    return nil
                 }
                 var folder: URL? = UndoCheck.root(of: record.step, resolveRoot: UndoReach.root)
                 if isOnAListOfItsOwn {
                     folder = root
                 }
                 guard let folder else {
-                    return false
+                    return nil
                 }
                 var swapRefused: Bool = false
                 var leftFor: UndoRefusal? = nil
@@ -139,64 +197,123 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
                     record, root: folder, writer: writer, wanting: wish, swapRefused: &swapRefused, leftFor: &leftFor
                 )
                 guard result != nil else {
-                    return false
+                    return nil
                 }
                 UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                nameWhatAnotherProgramWrote(record.step, folder: folder)
-                return true
+                return nameWhatAnotherProgramWrote(record.step, folder: folder)
             }
         } catch {
-            return false
+            return nil
         }
     }
 
     /// `settle`, off the main actor, then the front page made true again as
     /// after every recovery.
     @concurrent
-    func settleOffTheMainActor(_ wish: UndoSettleWish) async -> Bool {
-        guard settle(wish) else {
-            return false
+    func settleOffTheMainActor(_ wish: UndoSettleWish, silently: Bool = false) async -> [UndoKeptVersion]? {
+        guard let kept = settle(wish, silently: silently) else {
+            return nil
         }
         await UndoMaintainers.rederive(stepNumbered: seq, in: journal, resolveRoot: UndoReach.root)
-        return true
+        return kept
+    }
+
+    /// Finishes a step that changed one page alone when another program saved
+    /// that page as the step went in. Nil, with nothing changed, when it is
+    /// not such a step, when nothing but what the page held before is kept
+    /// beside it (its drive went, and no other program wrote), and when the
+    /// step cannot be finished just now.
+    func settleARaceOnItsOnePage() -> UndoRaceOnOnePage? {
+        guard pagesChanged.count == 1 else {
+            return nil
+        }
+        for change in changes where SaveThatStopped.pageName(atPath: change.relativePath) == pagesChanged.first {
+            guard anotherProgramWrote(into: change), let kept = settle(.everythingMade) else {
+                return nil
+            }
+            let page: URL = UndoPlacePath.url(root: root, relative: change.relativePath)
+            var versionsKept: [URL] = []
+            for version in kept where version.relativePath == change.relativePath {
+                versionsKept.append(version.kept)
+            }
+            return UndoRaceOnOnePage(page: pagesChanged[0], pageURL: page, versionsKept: versionsKept)
+        }
+        return nil
+    }
+
+    /// Read from what is kept beside the page (`onePageCases`): anything but
+    /// what Plantoir read there is another program's.
+    private func anotherProgramWrote(into change: UndoFileChange) -> Bool {
+        return UndoLeftPartWay.anotherProgramWrote(keptOriginals, beside: change, root: root)
+    }
+
+    static func anotherProgramWrote(_ keptOriginals: [String], beside change: UndoFileChange, root: URL) -> Bool {
+        let page: String = UndoPlacePath.join(root: root.path, relative: change.relativePath)
+        for name in hiddenNames(keptOriginals, of: change) {
+            let kept: Data? = UndoItem.read(at: UndoPlacePath.url(beside: page, named: name)).data
+            if let kept, kept != change.before {
+                return true
+            }
+        }
+        return false
     }
 
     /// Another program's version of a page, still hidden beside it once the
     /// step is settled, gets a name the teacher can see.
-    private func nameWhatAnotherProgramWrote(_ step: UndoStep, folder: URL) {
+    private func nameWhatAnotherProgramWrote(_ step: UndoStep, folder: URL) -> [UndoKeptVersion] {
+        var versions: [UndoKeptVersion] = []
         for change in changes {
             let page: URL = UndoPlacePath.url(root: folder, relative: change.relativePath)
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: page) {
-                _ = UndoSwap.renameToAVisibleName(
+                var visibleURL: URL? = nil
+                let isNamed: Bool = UndoSwap.renameToAVisibleName(
                     kept, place: page, isAPage: change.relativePath.hasSuffix(".md"), tellingFirst: { (candidate: URL) in
+                        visibleURL = candidate
                         UndoTrailHook.keptAPageLine?(
                             course, section, change.relativePath, UndoRecovery.insideTheFolder(candidate, root: folder)
                         )
                     }
                 )
+                if isNamed, let visibleURL {
+                    versions.append(UndoKeptVersion(
+                        page: SaveThatStopped.pageName(atPath: change.relativePath),
+                        relativePath: change.relativePath, fileURL: page, kept: visibleURL
+                    ))
+                }
             }
         }
+        return versions
     }
 
     /// The same change, naming no hidden file that is gone from beside its
     /// page. One whose folder cannot be seen just now is still named.
     func namingOnlyWhatIsThere() -> UndoLeftPartWay {
+        var named: UndoLeftPartWay = self
+        named.keptOriginalsNamed = UndoLeftPartWay.stillThere(keptOriginals, beside: changes, root: root)
+        return named
+    }
+
+    /// Two pages in two folders can have one file name, so a hidden file is
+    /// gone only when it is beside neither.
+    static func stillThere(_ keptOriginals: [String], beside changes: [UndoFileChange], root: URL) -> [String] {
         var stillThere: [String] = []
         for name in keptOriginals {
-            var isGone: Bool = false
+            var placesLookedAt: Int = 0
+            var placesItIsGoneFrom: Int = 0
             for change in changes where !UndoLeftPartWay.hiddenNames([name], of: change).isEmpty {
                 let page: String = UndoPlacePath.join(root: root.path, relative: change.relativePath)
                 let kept: URL = UndoPlacePath.url(beside: page, named: name)
-                isGone = UndoItem.read(at: kept) == .absent
-                    && UndoItem.read(at: kept.deletingLastPathComponent()) == .notAFile
+                placesLookedAt += 1
+                if UndoItem.read(at: kept) == .absent
+                    && UndoItem.read(at: kept.deletingLastPathComponent()) == .notAFile {
+                    placesItIsGoneFrom += 1
+                }
             }
-            if !isGone {
+            if placesLookedAt == 0 || placesItIsGoneFrom < placesLookedAt {
                 stillThere.append(name)
             }
         }
-        var named: UndoLeftPartWay = self
-        named.keptOriginalsNamed = stillThere
-        return named
+        return stillThere
     }
 
     // MARK: - Functions: the last one left

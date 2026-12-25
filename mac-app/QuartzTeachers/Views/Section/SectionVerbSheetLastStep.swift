@@ -98,11 +98,14 @@ extension SectionVerbSheetModel {
         }
         body = outcome.summary
         stage = .finished
+        if let another = outcome.anotherProgramChanged {
+            stoppedChange = StoppedChange(another)
+        }
     }
 
     /// Put Everything Back or Finish, in the alert: the wheel while it works.
-    /// True once it has worked; otherwise the same is said again, as it
-    /// stands now.
+    /// True once it has worked; otherwise what there is to say is said: the
+    /// same again, as it stands now, or another program's version kept.
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> Bool {
         letGoOfTheStop()
         stage = .working

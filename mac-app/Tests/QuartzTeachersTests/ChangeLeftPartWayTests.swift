@@ -132,6 +132,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
             "done": ChangeLeftPartWay.Wording.done,
             "stillToDo": ChangeLeftPartWay.Wording.stillToDo,
             "likelyCause": ChangeLeftPartWay.Wording.likelyCause,
+            "couldNotFinishPublishing": ChangeLeftPartWay.Wording.couldNotFinishPublishing("{page}"),
+            "couldNotFinishHiding": ChangeLeftPartWay.Wording.couldNotFinishHiding("{page}"),
+            "driveDisconnected": ChangeLeftPartWay.Wording.driveDisconnected,
             "driveOrAnotherProgram": ChangeLeftPartWay.Wording.driveOrAnotherProgram,
             "notNowButton": ChangeLeftPartWay.Wording.notNowButton,
             "putEverythingBackButton": ChangeLeftPartWay.Wording.putEverythingBackButton,
@@ -178,19 +181,15 @@ final class ChangeLeftPartWayTests: XCTestCase {
     /// 223.8), in the course's own word: the contract's own cases.
     func testEveryChangeHasItsOwnTitle() throws {
         let cases: [[String: Any]] = try XCTUnwrap(rules()["titleCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 16)
+        XCTAssertGreaterThanOrEqual(cases.count, 25)
         for testCase in cases {
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             let noun: ClassNoun = (testCase["noun"] as? String) == "meeting" ? .meeting : .class
-            XCTAssertEqual(ChangeLeftPartWay.title(of: try change(of: testCase), noun: noun), expected)
+            let pagesChanged: [String] = testCase["pagesChanged"] as? [String] ?? []
+            XCTAssertEqual(
+                ChangeLeftPartWay.title(of: try change(of: testCase), noun: noun, pagesChanged: pagesChanged), expected
+            )
         }
-    }
-
-    /// One page by itself is not "some of" anything (ruling 223.7).
-    func testOnePageByItselfHasNoTitleHere() {
-        let one: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "Unit 3, Day 1", isSeveral: false)
-        XCTAssertNil(ChangeLeftPartWay.title(of: .published(one), noun: .class))
-        XCTAssertNil(ChangeLeftPartWay.title(of: .hidden(one), noun: .class))
     }
 
     /// A page with a new name is two files and one page: the contract's own
@@ -245,10 +244,10 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 done: pages(try XCTUnwrap(testCase["done"] as? Int), named: "Done"),
                 stillToDo: pages(try XCTUnwrap(testCase["toDo"] as? Int), named: "To Do")
             )
-            let said: ChangeLeftPartWay? = ChangeLeftPartWay(
+            let said: ChangeLeftPartWay = ChangeLeftPartWay(
                 try change(of: testCase), noun: .class, left: left, standing: standing
             )
-            XCTAssertEqual(said?.asSentences, testCase["expect"] as? String)
+            XCTAssertEqual(said.asSentences, testCase["expect"] as? String)
         }
     }
 
@@ -487,8 +486,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertFalse(left.left.mayBePutBackSilently)
         UndoKillPoints.beforeTheRename = nil
         StartOfYearLeftPartWayTests.Door.open()
-        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
-        XCTAssertNil(stillLeft)
+        let said: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNotNil(said?.anotherProgramsVersion)
+        XCTAssertNil(banner(of: made))
         XCTAssertEqual(try publishedCount(made), 0)
         let folder: URL = ClassPages.folderURL(forSection: 1, in: made.course)
         let kept: String = try String(
@@ -812,7 +812,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let what: String = testCase["what"] as? String ?? ""
         let isAWholeUnit: Bool = testCase["isAWholeUnit"] as? Bool ?? false
         let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
-            what: what, isSeveral: !isAWholeUnit, isAWholeUnit: isAWholeUnit
+            what: what, isSeveral: what.hasPrefix("The pages you"), isAWholeUnit: isAWholeUnit,
+            isFromASheet: testCase["fromASheet"] as? Bool ?? false
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),

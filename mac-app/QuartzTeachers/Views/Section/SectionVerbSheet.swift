@@ -1108,7 +1108,15 @@ struct SectionVerbSheet: View {
             // it opens the sheet at the size above.
             .presentationSizing(.fitted)
             .stoppedChangeAlert(
-                model.stoppedChange, leave: cancel, tryAgain: tryAgain,
+                model.stoppedChange,
+                leave: {
+                    if model.stoppedChange?.closesItsSheet == false {
+                        model.letGoOfTheStop()
+                    } else {
+                        cancel()
+                    }
+                },
+                tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
                     Task { @MainActor in
                         if await model.settle(left, wish) {
