@@ -82,3 +82,5 @@ NOT measured: macOS 15, VoiceOver, a page really held by another program (the fo
 | Whether a deploy waits until the front page is put right | `Views/Section/SectionDetailVerbs.swift` 801, `answerAtDeploy` |
 
 **Windows owes the same:** the refused front page kept per conversation (an outside assistant's server is one, a window's commands are one), and the message after the deploy.
+
+Runs after the review, on the second Mac: at e2afa3606 (tests first) five of the new tests red, 39 failures; `testARunKeepsTheFrontPageUntilItsDeployIsOver` was green there, its rows cover it. At 4b6a44352, ten classes: Executed 292 tests, with 0 failures. The 21 rows are NOT run.
