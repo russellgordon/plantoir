@@ -51,7 +51,13 @@ PAGE = {
     "residuals": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n" + PAIRS,
     "dotplot": ("type: dotplot\ntitle: Friday’s quiz\nxLabel: Quiz mark out of 10\n---\n"
                 "5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10"),
-    "stemleaf": "type: stemleaf\ntitle: Getting to school\n---\n" + BUS,
+    "stemleaf": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n" + BUS,
+    "bestfit": ("type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n"
+                + PAIRS),
+    "polygon": ("type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n"
+                "polygon: yes\n---\n" + BUS),
+    "normal": ("type: normal\ntitle: Seedlings\nxLabel: Height of a seedling (cm)\nmean: 32\n"
+               "standard deviation: 10.2\nshade: 24 to 38"),
 }
 
 # Awkward numbers: tenths, below 0, one value, wide values, many bars.
@@ -68,6 +74,14 @@ AWKWARD = {
     "all on the line": "type: residuals\n---\n0, 1\n1, 3\n2, 5",
     "dots close together": "type: dotplot\nyLabel: Students in the class\n---\n-1.1, -1.2, -1.2, 9",
     "stems of two digits": "type: stemleaf\nxLabel: Below\nyLabel: Beside\n---\n100, 131, 131, 9",
+    "a line that falls": "type: scatter\nline: best fit\n---\n-3, 9.5\n0, 2\n8, -40",
+    "a line past the numbers on the axis": "type: scatter\nline: best fit\n---\n0, 0\n10, 100",
+    "a polygon in tenths": "type: histogram\ninterval: 0.1\npolygon: yes\n---\n0.1, 0.2, 0.3, 0.7",
+    "a polygon of one bar": "type: histogram\ninterval: 5\npolygon: yes\n---\n12, 13",
+    "nothing shaded": "type: normal\nmean: 0\nstandard deviation: 1",
+    "shaded below": "type: normal\nmean: 100\nstandard deviation: 15\nshade: below 85",
+    "shaded above": "type: normal\nmean: -4.5\nstandard deviation: 0.25\nshade: above -4.25",
+    "shaded past the end of the curve": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 500",
 }
 
 
@@ -119,26 +133,129 @@ def use_the_repository():
     contracts.reset_cache()
 
 
+def owed(name: str) -> bool:
+    """Whether the contract still says that plots.py does not do this."""
+    for line in contracts.section("shared-rules", "plotFences", "ruledNotBuilt"):
+        if line["id"] == name:
+            return True
+    return False
+
+
 def worked_out(body: str) -> dict:
-    answer = plots.work_out(body, "Lesson.md", "/nowhere")
+    settings, _, data = body.partition("---\n")
+    given = dict(line.split(": ", 1) for line in settings.splitlines())
+    stand_in = {}
+    if given["type"] == "normal" and owed("normalSettings"):
+        return dict({"state": "plot", "type": "normal", "leftOut": []}, drawn=_normal(given), **_words_of(given))
+    if "polygon" in given and owed("polygonSetting"):
+        settings = settings.replace("polygon: yes\n", "")
+        stand_in = _polygon
+    if given["type"] == "stemleaf" and owed("stemleafKey"):
+        settings = "".join(line for line in settings.splitlines(True) if not line.startswith("unit: "))
+        stand_in = _key
+    if "line" in given and owed("bestFitEnds"):
+        stand_in = _ends
+    answer = plots.work_out(settings + "---\n" + data if data else settings, "Lesson.md", "/nowhere")
     if answer["state"] != "plot":
         raise AssertionError(answer)
+    if stand_in:
+        stand_in(answer["drawn"], given)
     return answer
 
 
+# What plots.py will hand over and does not yet (#1093, piece P1a), written from
+# plotFences.workedOut. Each is used only while the contract has its mark, and
+# StandInTests holds it to the contract's cases. They go with the last mark.
+
+def _words_of(given: dict) -> dict:
+    return {"title": given.get("title"), "xLabel": given.get("xLabel"), "yLabel": given.get("yLabel")}
+
+
+def _normal(given: dict) -> dict:
+    number = lambda typed: plots._plain(plots.number(typed))
+    shade = None
+    if "shade" in given:
+        parts = given["shade"].split(" ")
+        if parts[0] == "below":
+            shade = [None, number(parts[1])]
+        elif parts[0] == "above":
+            shade = [number(parts[1]), None]
+        else:
+            shade = sorted([number(parts[0]), number(parts[2])])
+    return {"mean": number(given["mean"]), "standardDeviation": number(given["standard deviation"]), "shade": shade}
+
+
+def _polygon(drawn: dict, given: dict) -> None:
+    interval = plot_drawing._exact(drawn["interval"])
+    first = plot_drawing._exact(drawn["bars"][0]["from"])
+    counts = [0] + [bar["count"] for bar in drawn["bars"]] + [0]
+    drawn["polygon"] = []
+    for index, count in enumerate(counts):
+        drawn["polygon"].append([plots._plain(first + interval * index - interval / 2), count])
+
+
+def _key(drawn: dict, given: dict) -> None:
+    for stem, leaves in drawn["stems"]:
+        if leaves:
+            drawn["key"] = f"{stem} | {leaves[0]} means {stem * 10 + leaves[0]}"
+            if "unit" in given:
+                drawn["key"] += " " + given["unit"]
+            return
+
+
+def _ends(drawn: dict, given: dict) -> None:
+    line = drawn["line"]
+    across = [x for x, _ in drawn["points"]]
+    past = (max(across) - min(across)) / 20
+    for name, x in (("from", min(across) - past), ("to", max(across) + past)):
+        line[name] = [x, line["slope"] * x + line["intercept"]]
+
+
 def with_words(body: str, words: str) -> str:
-    """`body` with its title and both labels, and a box plot's names, `words`."""
-    settings, data = body.split("---\n", 1)
-    kept = [line for line in settings.splitlines() if line.split(":")[0] not in ("title", "xLabel", "yLabel")]
+    """`body` with its title and both labels, a box plot's names and the unit of
+    a stem-and-leaf plot, `words`."""
+    settings, _, data = body.partition("---\n")
+    kept = [line for line in settings.splitlines()
+            if line.split(":")[0] not in ("title", "xLabel", "yLabel", "unit")]
     for name in ("title", "xLabel", "yLabel"):
         kept.append(f"{name}: {words}")
     if "type: boxplot" in kept:
         data = f"{words}: {BUS}\nB {words}: 1, 2, 3"
-    return "\n".join(kept) + "\n---\n" + data
+    if "type: stemleaf" in kept:
+        kept.append(f"unit: {words}")
+    return "\n".join(kept) + ("\n---\n" + data if data else "")
 
 
 def squeezed(text: str) -> str:
     return re.sub(r"\s+", "", text)
+
+
+class StandInTests(unittest.TestCase):
+
+    def test_what_piece_p1a_will_hand_over_is_the_contracts(self):
+        """Every case of the parts drawn here, whether plots.py gives it or a
+        stand-in above does."""
+        use_the_repository()
+        drawn_here = ("normal", "histogram", "scatter", "stemleaf")
+        seen = 0
+        for case in contracts.section("shared-rules", "plotFences", "workedOut", "cases"):
+            kind = case["body"].split("\n")[0].split(": ")[1]
+            if kind not in drawn_here or (case.get("owed") == "noInterval" and owed("noInterval")):
+                continue
+            seen += 1
+            with self.subTest(case["name"]):
+                plot = worked_out(case["body"])
+                for name, expected in case["drawn"].items():
+                    if name == "line":
+                        for part, wanted in expected.items():
+                            found = plot["drawn"]["line"][part]
+                            for one, other in zip(*[item if isinstance(item, list) else [item]
+                                                    for item in (found, wanted)]):
+                                self.assertAlmostEqual(one, other, places=9)
+                    else:
+                        self.assertEqual(plot["drawn"][name], expected)
+                self.assertTrue(plot_drawing.job(plot, 1)["key"])
+        self.assertGreaterEqual(seen, 9)
 
 
 # ---- The description ------------------------------------------------------------
@@ -166,7 +283,7 @@ class DescriptionTests(unittest.TestCase):
                             "bin", "aggregate", "transform", "stack", "timeUnit", "sort", "url", "href",
                             "signal", "expr", "labelExpr", "condition", "params", "impute", "tooltip"), path)
                     if path and path[-1] == "type" and "mark" in path:
-                        self.assertIn(thing, ("rect", "rule", "text", "circle"))
+                        self.assertIn(thing, ("rect", "rule", "text", "circle", "line", "area"))
 
     def test_what_a_teacher_typed_is_only_ever_a_value(self):
         """With hostile words and with plain ones, the description is the same
@@ -184,7 +301,7 @@ class DescriptionTests(unittest.TestCase):
                             held.append(thing)
                         elif isinstance(thing, str):
                             self.assertNotIn(words, thing)
-                    typed = 5 if kind == "boxplot" else 3
+                    typed = {"boxplot": 5, "stemleaf": 4}.get(kind, 3)
                     self.assertEqual(squeezed("".join(held)).count(squeezed(words)), typed)
 
     def test_every_colour_is_one_of_the_sites_names(self):
@@ -198,8 +315,9 @@ class DescriptionTests(unittest.TestCase):
                 for layer in description["layer"]:
                     self.assertIn("color", layer["mark"])
 
-    def test_the_axes_of_page_seventeen(self):
-        """The numbers written along each axis are the ones the page drew."""
+    def test_the_axes_of_the_two_pages(self):
+        """The numbers written along each axis are the ones pages seventeen and
+        twenty-two drew, and `axes` gives the first and the last of them."""
         expected = {
             "histogram": ([10, 20, 30, 40, 50, 60], [0, 2, 4, 6]),
             "boxplot": ([0, 10, 20, 30, 40, 50, 60], None),
@@ -207,17 +325,79 @@ class DescriptionTests(unittest.TestCase):
             "residuals": ([0, 2, 4, 6, 8, 10], [-6, -4, -2, 0, 2, 4, 6]),
             "dotplot": ([4, 5, 6, 7, 8, 9, 10], None),
             "stemleaf": (None, None),
+            "bestfit": ([0, 2, 4, 6, 8, 10], [40, 50, 60, 70, 80, 90]),
+            "polygon": ([0, 10, 20, 30, 40, 50, 60, 70], [0, 2, 4, 6]),
+            "normal": ([12, 22, 32, 42, 52], None),
         }
-        for kind, both in expected.items():
+        self.assertEqual(list(expected), list(PAGE))
+        for kind, (across, up) in expected.items():
             with self.subTest(kind):
-                layer = plot_drawing.describe(worked_out(PAGE[kind]))["layer"][-1]
-                if kind == "boxplot":
-                    layer = plot_drawing.describe(worked_out(PAGE[kind]))["layer"][-2]
-                found = []
-                for channel in ("x", "y"):
-                    axis = layer["encoding"][channel]["axis"]
-                    found.append(axis["values"] if axis else None)
-                self.assertEqual(tuple(found), both)
+                plot = worked_out(PAGE[kind])
+                found = {"x": None, "y": None}
+                for layer in plot_drawing.describe(plot)["layer"]:
+                    for channel in found:
+                        axis = layer["encoding"][channel].get("axis")
+                        if axis:
+                            self.assertIn(found[channel], (None, axis["values"]))
+                            found[channel] = axis["values"]
+                self.assertEqual((found["x"], found["y"]), (across, up))
+                self.assertEqual(plot_drawing.axes(plot), {
+                    "x": [across[0], across[-1]] if across else None, "y": [up[0], up[-1]] if up else None})
+
+    def test_the_lettering_is_the_contracts(self):
+        """Every number, label, name and key. The title is larger, and so are
+        the digits of a stem-and-leaf plot."""
+        size = contracts.section("shared-rules", "plotFences", "look", "lettering", "size")
+        larger = {"title": plot_drawing.TITLE, "stems": 15, "leaves": 15}
+        for kind, body in PAGE.items():
+            for layer in plot_drawing.describe(worked_out(body))["layer"]:
+                with self.subTest(kind=kind, part=layer["name"]):
+                    if layer["mark"]["type"] == "text":
+                        self.assertEqual(layer["mark"]["fontSize"], larger.get(layer["name"], size))
+                    for channel in ("x", "y"):
+                        axis = layer["encoding"].get(channel, {}).get("axis")
+                        if axis:
+                            self.assertEqual(axis["labelFontSize"], size)
+
+    def test_lines_of_words_stand_clear_of_one_another(self):
+        """Above and below the plot, with long words too: no line reaches into
+        the next, or past the edge of the drawing."""
+        for kind, body in PAGE.items():
+            for words in ("Minutes", LONG):
+                with self.subTest(kind=kind, words=words[:10]):
+                    description = plot_drawing.describe(worked_out(with_words(body, words)))
+                    bottom = description["height"] + description["padding"]["bottom"]
+                    lines = []
+                    for layer in description["layer"]:
+                        if layer["name"] in ("title", "xLabel", "key"):
+                            mark = layer["mark"]
+                            for index in range(len(layer["data"]["values"][0]["words"])):
+                                at = layer["encoding"]["y"]["value"] + index * mark["lineHeight"]
+                                lines.append((at - 0.95 * mark["fontSize"], at + 0.25 * mark["fontSize"]))
+                    lines.sort()
+                    self.assertGreaterEqual(lines[0][0], -description["padding"]["top"])
+                    self.assertLessEqual(lines[-1][1], bottom)
+                    for one, other in zip(lines, lines[1:]):
+                        self.assertLessEqual(one[1], other[0] + 0.01)
+
+    def test_the_numbers_under_a_curve(self):
+        """The mean is in the middle, with round steps to each side of it, and
+        fewer of them when they are wide."""
+        for mean, deviation, expected in (
+                ("0", "1", [-2, -1, 0, 1, 2]), ("100", "15", [60, 80, 100, 120, 140]),
+                ("32.5", "10.2", [12.5, 22.5, 32.5, 42.5, 52.5]), ("0.3", "0.02", [0.26, 0.28, 0.3, 0.32, 0.34]),
+                ("1234567.25", "1", [1234565.25, 1234567.25, 1234569.25]),
+                ("5000000000000.123456", "1", [5000000000000.123456])):
+            with self.subTest(mean=mean, deviation=deviation):
+                plot = worked_out(f"type: normal\nmean: {mean}\nstandard deviation: {deviation}")
+                axis = plot_drawing.describe(plot)["layer"][-1]["encoding"]["x"]
+                self.assertEqual(axis["axis"]["values"], expected)
+                low, high = axis["scale"]["domain"]
+                self.assertAlmostEqual(high - low, 6 * float(deviation), delta=0.01)
+                widest = max(plot_drawing._wide(format(value, axis["axis"]["format"])) for value in expected)
+                if len(expected) > 1:
+                    step = (expected[1] - expected[0]) / (high - low) * plot_drawing.describe(plot)["width"]
+                    self.assertGreaterEqual(step, widest)
 
     def test_an_axis_holds_every_number_and_never_passes_0_for_nothing(self):
         for low, high in ((0, 0), (7, 7), (0.001, 0.0013), (-3, -1), (-5, 0), (0, 9), (1e6, 5e6),
@@ -240,25 +420,39 @@ class DescriptionTests(unittest.TestCase):
         self.assertEqual(plot_drawing._lines("one\ttwo\x07", 150), ["one two"])
         self.assertEqual(plot_drawing._lines(None, 150), [])
 
-    def test_a_setting_the_owner_has_now_settled_stops_the_code(self):
-        fitted = worked_out(PAGE["scatter"].replace("---", "line: best fit\n---"))
-        plot_drawing.describe(fitted)
-        for plot in (fitted, worked_out(PAGE["stemleaf"])):
-            settled = dict(plot, leftOut=[])
-            with self.subTest(plot["type"]), self.assertRaises(plots.NotBuilt):
-                plot_drawing.describe(settled)
+    def test_a_picture_that_lacks_its_key_or_its_line_is_never_drawn(self):
+        for kind, part in (("stemleaf", "key"), ("bestfit", "line")):
+            plot = worked_out(PAGE[kind])
+            lacking = dict(plot, drawn=dict(plot["drawn"]))
+            if part == "line":
+                lacking["drawn"]["line"] = {"slope": 1, "intercept": 0}
+            else:
+                del lacking["drawn"][part]
+            with self.subTest(kind), self.assertRaises(KeyError):
+                plot_drawing.job(lacking, 1)
         with self.assertRaises(plots.NotBuilt):
-            plot_drawing.describe({"type": "normal"})
+            plot_drawing.describe({"type": "bar"})
+        for kind, body in PAGE.items():
+            self.assertEqual(plot_drawing.job(worked_out(body), 4)["id"], 4, kind)
 
-    def test_a_picture_that_waits_for_the_owner_is_never_a_job(self):
-        """The line of best fit and the key are not drawn yet, so a build cannot
-        place such a picture by accident. Nothing else is refused."""
-        fitted = worked_out(PAGE["scatter"].replace("---", "line: best fit\n---"))
-        for plot in (fitted, worked_out(PAGE["stemleaf"])):
-            with self.subTest(plot["type"]), self.assertRaises(plots.NotBuilt):
-                plot_drawing.job(plot, 1)
-        for kind in ("histogram", "boxplot", "scatter", "residuals", "dotplot"):
-            self.assertEqual(plot_drawing.job(worked_out(PAGE[kind]), 4)["id"], 4)
+    def test_the_axes_hold_both_ends_of_the_line_of_best_fit(self):
+        """Up and down as well as across. An end a little past the last number
+        lengthens the axis and writes no new number; a whole step past does."""
+        for body in (PAGE["bestfit"], AWKWARD["a line that falls"], AWKWARD["a line past the numbers on the axis"]):
+            plot = worked_out(body)
+            line = plot["drawn"]["line"]
+            encoding = plot_drawing.describe(plot)["layer"][-1]["encoding"]
+            for channel, place in (("x", 0), ("y", 1)):
+                low, high = encoding[channel]["scale"]["domain"]
+                for end in (line["from"], line["to"]):
+                    with self.subTest(body=body, channel=channel, end=end):
+                        self.assertTrue(low <= end[place] <= high, (low, high))
+        self.assertEqual(plot_drawing.axes(plot), {"x": [0, 15], "y": [0, 150]})
+        self.assertEqual(encoding["x"]["scale"]["domain"], [-0.5, 15])
+        axis = plot_drawing._axis(0, 10)
+        self.assertEqual(axis.ticks, [0, 5, 10])
+        longer = plot_drawing._holding(axis, -7, 14.5)
+        self.assertEqual((longer.ticks, longer.low, longer.high), ([-5, 0, 5, 10], -7, 14.5))
 
     def test_a_histograms_edges_have_no_more_decimals_than_they_need(self):
         for body, expected in (
@@ -352,6 +546,19 @@ class Drawing:
             found.append((x, x + float(line.get("x2")), y, y + float(line.get("y2"))))
         return found
 
+    def path(self, name: str) -> list:
+        """The corners of the one line or shape called `name`."""
+        marks = self.marks(name)
+        if len(marks) != 1:
+            raise AssertionError(f"{len(marks)} of {name}")
+        corners = re.fullmatch(r"M([-\d.e]+,[-\d.e]+(?:L[-\d.e]+,[-\d.e]+)*)Z?", marks[0].get("d")).group(1)
+        base = moved(marks[0])
+        found = []
+        for corner in corners.split("L"):
+            x, y = corner.split(",")
+            found.append((base[0] + float(x), base[1] + float(y)))
+        return found
+
     def places(self, name: str) -> list:
         return [moved(mark) for mark in self.marks(name)]
 
@@ -415,8 +622,7 @@ class DrawingTests(unittest.TestCase):
     def answers(self, bodies: list, command=None) -> list:
         jobs = []
         for number, body in enumerate(bodies, 1):
-            # Not `job`, which refuses a stem-and-leaf plot until it has its key.
-            jobs.append(plot_drawing.job_of(plot_drawing.describe(worked_out(body)), number))
+            jobs.append(plot_drawing.job(worked_out(body), number))
         said = []
         results = figures.run_jobs(jobs, command or figures.helper_command(self.section), printer=said.append)
         self.assertEqual(said, [])
@@ -435,10 +641,27 @@ class DrawingTests(unittest.TestCase):
             for value, wanted in zip(one, other):
                 self.assertAlmostEqual(value, wanted, delta=1e-9 * max(1, abs(wanted)) * 1000, msg=why)
 
+    def near_on_a_path(self, found: list, expected: list, read, why="") -> None:
+        """As `near`, for the corners of a path, which the engine writes to a
+        thousandth of a place. `read` is the axis that gave the numbers."""
+        self.assertEqual(len(found), len(expected), why)
+        within = 0.0011 * abs(read(1) - read(0))
+        for value, wanted in zip(found, expected):
+            self.assertAlmostEqual(value, wanted, delta=within, msg=why)
+
     def check(self, plot: dict, drawing: Drawing, why: str) -> None:
         numbers = plot["drawn"]
         kind = plot["type"]
-        if kind == "histogram":
+        if kind == "histogram" and numbers.get("polygon"):
+            for read, which in ((drawing.x, 0), (drawing.y, 1)):
+                wanted = [corner[which] for corner in numbers["polygon"]]
+                self.near_on_a_path([read(corner[which]) for corner in drawing.path("polygon")], wanted, read, why)
+                self.near([(read(corner[which]),) for corner in drawing.places("corners")],
+                          [(one,) for one in wanted], why)
+            self.assertEqual(drawing.marks("bars"), [], "the polygon is in place of the bars")
+        elif kind == "normal":
+            self.check_curve(numbers, drawing, why)
+        elif kind == "histogram":
             expected = []
             for bar in numbers["bars"]:
                 if bar["count"]:
@@ -454,6 +677,15 @@ class DrawingTests(unittest.TestCase):
             for x, y in drawing.places("points"):
                 found.append((drawing.x(x), drawing.y(y)))
             self.near(found, numbers["points"], why)
+            line = numbers.get("line")
+            self.assertEqual(len(drawing.marks("line")), 1 if line else 0)
+            if line:
+                left, right, start, end = drawing.rules("line")[0]
+                self.near([(drawing.x(left), drawing.y(start)), (drawing.x(right), drawing.y(end))],
+                          [line["from"], line["to"]], why)
+                tall, wide = float(drawing.root.get("height")), float(drawing.root.get("width"))
+                for x, y in ((left, start), (right, end)):
+                    self.assertTrue(0 <= x <= wide and 0 <= y <= tall, why)
         elif kind == "dotplot":
             stacks = {}
             for x, y in drawing.places("dots"):
@@ -472,6 +704,32 @@ class DrawingTests(unittest.TestCase):
             for (_, y), leaf in leaves:
                 rows[y][1].append(int(leaf))
             self.assertEqual([rows[y] for y in sorted(rows)], numbers["stems"], why)
+            self.assertEqual(drawing.words("key"), [numbers["key"]], why)
+
+    def check_curve(self, numbers: dict, drawing: Drawing, why: str) -> None:
+        mean, deviation = numbers["mean"], numbers["standardDeviation"]
+        curve = drawing.path("curve")
+        self.near_on_a_path([drawing.x(curve[0][0]), drawing.x(curve[-1][0])],
+                            [mean - 3 * deviation, mean + 3 * deviation], drawing.x, why)
+        peak = min(y for _, y in curve)
+        # The bottom of the plot: its highest place is 1 of 1.08 parts.
+        base = peak + plot_drawing.HEIGHT / 1.08
+        on_the_curve = lambda x: math.exp(-((drawing.x(x) - mean) / deviation) ** 2 / 2)
+        for x, y in curve:
+            self.assertAlmostEqual((base - y) / (base - peak), on_the_curve(x), delta=2e-5, msg=why)
+        if numbers["shade"] is None:
+            self.assertEqual(drawing.marks("shade"), [], why)
+            return
+        shape = drawing.path("shade")
+        top, bottom = shape[:len(shape) // 2], shape[len(shape) // 2:]
+        for x, y in top:
+            self.assertAlmostEqual((base - y) / (base - peak), on_the_curve(x), delta=2e-5, msg=why)
+        self.assertEqual({round(y, 2) for _, y in bottom}, {round(base, 2)}, why)
+        low, high = numbers["shade"]
+        # An end that runs on, or lies past the curve, is the curve's own end.
+        low = mean - 3 * deviation if low is None else max(low, mean - 3 * deviation)
+        high = mean + 3 * deviation if high is None else min(high, mean + 3 * deviation)
+        self.near_on_a_path([drawing.x(top[0][0]), drawing.x(top[-1][0])], [low, high], drawing.x, why)
 
     def check_boxes(self, boxes: list, drawing: Drawing, why: str) -> None:
         expected, middles, lines, ends, outliers = [], [], [], [], []
@@ -602,6 +860,8 @@ class DrawingTests(unittest.TestCase):
                 drawing = Drawing(svg)
                 for name in ("title", "xLabel", "yLabel"):
                     self.assertEqual(squeezed("".join(drawing.words(name))), squeezed(words))
+                if kind == "stemleaf":
+                    self.assertEqual(squeezed("".join(drawing.words("key"))), squeezed("1 | 2 means 12" + words))
                 if kind == "boxplot":
                     self.assertEqual([squeezed(name) for name in drawing.words("names")],
                                      [squeezed(words), squeezed("B " + words)])

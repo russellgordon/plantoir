@@ -24,9 +24,8 @@ network.
   drawing serves a light page, a dark page and paper, as other figures do
   (figures.scss).
 
-What the plot still lacks because the owner has not settled it (`leftOut`) is
-not drawn, and `job` refuses a plot whose picture lacks something, so no page
-is given it. Once it is settled, `NotBuilt` stops the code until it is drawn.
+A plot handed over without a part its picture needs (a stem-and-leaf plot
+without its key) stops the code, so no page is given half a picture.
 """
 
 import hashlib
@@ -39,7 +38,8 @@ import plots
 
 ENGINE = "statplot"
 
-# What a picture may still lack (plots.py: leftOut) and not be shown without.
+# Nothing here reads this. plot_pages.py does, until piece P3a of #1093 takes its
+# loop out; the two go together. plots.py leaves nothing out once P1a is in.
 UNFINISHED = ("bestFitEnds", "stemleafKey")
 
 # The sizes drawn on page seventeen: about 400 wide, made smaller by the page.
@@ -49,9 +49,9 @@ HEIGHT = 172
 BOX_ROW = 62
 STEM_ROW = 24
 LEAF = 17
-LETTERING = 12
+LETTERING = 13
 TITLE = 14
-LINE = 15
+LINE = 16
 TITLE_LINE = 18
 
 INK = "var(--dark)"
@@ -172,6 +172,24 @@ class _Axis:
         }
 
 
+def _holding(axis: _Axis, *values) -> _Axis:
+    """
+    `axis`, made to hold `values` too. It runs a little past its last number
+    when that is enough: a line that begins at -0.5 needs no -2 written.
+    """
+    step = axis.ticks[1] - axis.ticks[0]
+    ticks = list(axis.ticks)
+    low, high = axis.low, axis.high
+    for value in values:
+        value = _exact(value)
+        while value <= ticks[0] - step:
+            ticks.insert(0, ticks[0] - step)
+        while value >= ticks[-1] + step:
+            ticks.append(ticks[-1] + step)
+        low, high = min(low, ticks[0], value), max(high, ticks[-1], value)
+    return _Axis(ticks, step, low, high)
+
+
 def _hidden(field: str, high, reverse=False) -> dict:
     """A place from 0 to `high` on an axis that is not drawn."""
     return {"field": field, "type": "quantitative", "axis": None,
@@ -253,14 +271,19 @@ class _Frame:
         self.left = max(self.left, half)
         self.right = max(self.right, half)
 
-    def finish(self, layers: list, numbered: bool = True) -> dict:
+    def finish(self, layers: list, numbered: bool = True, key=None) -> dict:
+        """`key` is a line of words between the plot and the label below it."""
         whole = self.left + self.width + self.right
         above = _lines(self.plot["title"], whole - 4, TITLE * 1.05)
         below = _lines(self.plot["xLabel"], self.width)
         top = 10 + (TITLE_LINE * len(above) + 4 if above else 0)
         under = 24 if numbered else 8
-        bottom = under + (LINE * len(below) + 7 if below else 0)
+        meaning = _lines(key, self.width)
         words = []
+        if meaning:
+            words.append(_words("key", meaning, 0, self.height + under + 14, align="left", color=SOFT))
+            under += LINE * len(meaning) + 7
+        bottom = under + (LINE * len(below) + 7 if below else 0)
         if above:
             words.append(_words("title", above, 2 - self.left, TITLE + 2 - top, align="left",
                                 fontSize=TITLE, fontWeight="bold", lineHeight=TITLE_LINE))
@@ -312,7 +335,15 @@ def _histogram(plot: dict) -> dict:
             rows.append({"from": bar["from"], "to": bar["to"], "count": bar["count"], "floor": 0})
     up = _axis(0, highest, whole=True)
     frame = _Frame(plot, HEIGHT, side=up.widest(), smallest_left=46)
-    across = _edges(drawn, frame.width)
+    interval = _exact(drawn["interval"])
+    edges = [_exact(drawn["bars"][0]["from"])]
+    for bar in drawn["bars"]:
+        edges.append(_exact(bar["to"]))
+    if drawn.get("polygon"):
+        # It comes down to 0 in the empty interval at each end.
+        edges = [edges[0] - interval] + edges + [edges[-1] + interval]
+        return _polygon(drawn["polygon"], frame, _edges(edges, interval, frame.width), up, len(edges) - 1)
+    across = _edges(edges, interval, frame.width)
     frame.room_for(across)
     each = frame.width / len(drawn["bars"])
     return frame.finish([_layer("bars", rows, {
@@ -323,14 +354,31 @@ def _histogram(plot: dict) -> dict:
     })])
 
 
-def _edges(drawn: dict, room: float) -> _Axis:
-    """The axis of a histogram, numbered at the edges of its bars: every one,
-    or every 2nd, 5th, 10th and so on when they would touch."""
-    interval = _exact(drawn["interval"])
-    edges = [_exact(drawn["bars"][0]["from"])]
-    for bar in drawn["bars"]:
-        edges.append(_exact(bar["to"]))
-    each = room / len(drawn["bars"])
+def _polygon(points: list, frame, across: _Axis, up: _Axis, intervals: int) -> dict:
+    """A frequency polygon, in place of the bars: a dot at each corner."""
+    frame.room_for(across)
+    rows = []
+    for at, count in points:
+        rows.append({"at": at, "count": count})
+    x = across.channel("at", grid=False, line=True)
+    y = up.channel("count", grid=True, line=False)
+    radius = max(2.5, min(5, frame.width / intervals / 3))
+    outlines, dots = _dots("corners", rows, x, y, radius)
+    return frame.finish([outlines, _layer("polygon", rows, _stroke("line"), {"x": x, "y": y}), dots])
+
+
+def _stroke(kind: str) -> dict:
+    """A line drawn from the data: a best fit, a polygon, a curve."""
+    look = {"type": kind, "color": COLOUR, "strokeWidth": 2}
+    if kind == "line":
+        look["strokeJoin"] = "round"
+    return look
+
+
+def _edges(edges: list, interval: Fraction, room: float) -> _Axis:
+    """The axis of a histogram, numbered at the edges of its intervals: every
+    one, or every 2nd, 5th, 10th and so on when they would touch."""
+    each = room / (len(edges) - 1)
     for step in _steps(Fraction(1)):
         ticks = []
         for edge in edges:
@@ -404,28 +452,36 @@ def _boxplot(plot: dict) -> dict:
     return frame.finish(layers)
 
 
-def _across_and_up(plot: dict, up: _Axis):
-    """The frame, the bottom axis and the rows of a plot of points."""
+def _across_and_up(plot: dict, up: _Axis, ends=()):
+    """The frame, the bottom axis and the rows of a plot of points. `ends` are
+    more numbers the bottom axis holds."""
     rows, firsts = [], []
     for x, y in plot["drawn"]["points"]:
         rows.append({"x": x, "y": y})
         firsts.append(x)
     frame = _Frame(plot, HEIGHT, side=up.widest(), smallest_left=46)
-    across = _axis(min(firsts), max(firsts), room=frame.width, below=True)
+    across = _holding(_axis(min(firsts), max(firsts), room=frame.width, below=True), *ends)
     frame.room_for(across)
     return frame, across, rows
 
 
 def _scatter(plot: dict) -> dict:
-    if plot["drawn"]["line"] is not None and "bestFitEnds" not in plot["leftOut"]:
-        raise plots.NotBuilt("the ends of the line of best fit are settled, and are not drawn yet")
+    line = plot["drawn"]["line"]
+    ends = [line["from"], line["to"]] if line is not None else []
     seconds = []
     for _, y in plot["drawn"]["points"]:
         seconds.append(y)
-    up = _axis(min(seconds), max(seconds), below=True)
-    frame, across, rows = _across_and_up(plot, up)
-    return frame.finish(_dots("points", rows, across.channel("x", grid=False, line=True),
-                              up.channel("y", grid=True, line=False)))
+    up = _holding(_axis(min(seconds), max(seconds), below=True), *[y for _, y in ends])
+    frame, across, rows = _across_and_up(plot, up, [x for x, _ in ends])
+    x = across.channel("x", grid=False, line=True)
+    y = up.channel("y", grid=True, line=False)
+    outlines, dots = _dots("points", rows, x, y)
+    if line is None:
+        return frame.finish([outlines, dots])
+    row = {"x": ends[0][0], "y": ends[0][1], "toX": ends[1][0], "toY": ends[1][1]}
+    fitted = _layer("line", [row], _stroke("rule"),
+                    {"x": x, "x2": {"field": "toX"}, "y": y, "y2": {"field": "toY"}})
+    return frame.finish([outlines, fitted, dots])
 
 
 def _residuals(plot: dict) -> dict:
@@ -481,8 +537,6 @@ def _dotplot(plot: dict) -> dict:
 
 
 def _stemleaf(plot: dict) -> dict:
-    if "stemleafKey" not in plot["leftOut"]:
-        raise plots.NotBuilt("the key of a stem-and-leaf plot is settled, and is not drawn yet")
     rows = plot["drawn"]["stems"]
     widest = 0
     most = 0
@@ -507,7 +561,68 @@ def _stemleaf(plot: dict) -> dict:
                {"x": x, "y": y, "y2": {"field": "to"}}),
         _layer("stems", stems, dict(text, align="right", fontWeight="bold"), {"text": digits, "x": x, "y": y}),
         _layer("leaves", leaves_of, dict(text, align="left"), {"text": digits, "x": x, "y": y}),
-    ], numbered=False)
+    ], numbered=False, key=plot["drawn"]["key"])
+
+
+# How far a normal curve is drawn to each side, in standard deviations, how
+# many pieces it is drawn in, and the room above its top.
+REACH = 3
+PIECES = 120
+CURVE_TOP = 1.08
+
+
+def _normal(plot: dict) -> dict:
+    drawn = plot["drawn"]
+    mean, deviation = _exact(drawn["mean"]), _exact(drawn["standardDeviation"])
+    low, high = mean - REACH * deviation, mean + REACH * deviation
+    frame = _Frame(plot, HEIGHT)
+    across = _around(mean, deviation, frame.width)
+    frame.room_for(across)
+
+    def under_the_curve(first: Fraction, last: Fraction) -> list:
+        rows = []
+        for index in range(PIECES + 1):
+            at = first + (last - first) * index / PIECES
+            # To 6 places, so that every machine writes the same digits.
+            height = round(math.exp(-float((at - mean) / deviation) ** 2 / 2), 6)
+            rows.append({"at": _plain(at), "height": height, "floor": 0})
+        return rows
+
+    x = across.channel("at", grid=False, line=True)
+    y = _hidden("height", CURVE_TOP)
+    layers = []
+    if drawn["shade"] is not None:
+        first, last = drawn["shade"]
+        # An end that runs on, or lies past the curve, is the curve's own end.
+        first = low if first is None else max(low, _exact(first))
+        last = high if last is None else min(high, _exact(last))
+        if first < last:
+            layers.append(_layer("shade", under_the_curve(first, last), {"type": "area", "color": WASH},
+                                 {"x": x, "y": y, "y2": {"field": "floor"}}))
+    layers.append(_layer("curve", under_the_curve(low, high), _stroke("line"), {"x": x, "y": y}))
+    return frame.finish(layers)
+
+
+def _around(mean: Fraction, deviation: Fraction, room: float) -> _Axis:
+    """The axis under a normal curve: the mean, and two numbers to each side of
+    it by the largest round step that keeps them under the curve; one to each
+    side, or the mean alone, when they are too wide for that."""
+    reach = REACH * deviation
+    for each_side in (2, 1, 0):
+        step = Fraction(0)
+        if each_side:
+            for larger in _steps(reach / each_side / 10):
+                if larger * each_side > reach:
+                    break
+                step = larger
+        ticks = []
+        for index in range(-each_side, each_side + 1):
+            ticks.append(mean + index * step)
+        # As many decimals as the mean or the step has.
+        places = max(_places(mean), _places(step))
+        axis = _Axis(ticks, Fraction(1, 10 ** places), mean - reach, mean + reach)
+        if not each_side or axis.widest() + 8 <= float(step / (2 * reach)) * room:
+            return axis
 
 
 _DESCRIBE = {
@@ -517,6 +632,7 @@ _DESCRIBE = {
     "residuals": _residuals,
     "dotplot": _dotplot,
     "stemleaf": _stemleaf,
+    "normal": _normal,
 }
 
 
@@ -530,14 +646,21 @@ def describe(plot: dict) -> dict:
     return _DESCRIBE[plot["type"]](plot)
 
 
+def axes(plot: dict) -> dict:
+    """{"x": [first, last], "y": [first, last]}: the numbers written along each
+    axis of the drawing, or None where it has no such axis. What a screen
+    reader may be told when the numbers are hidden (plotFences.description)."""
+    found = {"x": None, "y": None}
+    for layer in describe(plot)["layer"]:
+        for channel in found:
+            axis = layer["encoding"][channel].get("axis")
+            if axis:
+                found[channel] = [axis["values"][0], axis["values"][-1]]
+    return found
+
+
 def job(plot: dict, number: int) -> dict:
-    """
-    One job for `figures.run_jobs`. A picture that still lacks something the
-    owner has not settled is refused, so no page can be given it.
-    """
-    for waiting in UNFINISHED:
-        if waiting in plot["leftOut"]:
-            raise plots.NotBuilt(f"the picture is not finished: it waits for {waiting}")
+    """One job for `figures.run_jobs`."""
     return job_of(describe(plot), number)
 
 
