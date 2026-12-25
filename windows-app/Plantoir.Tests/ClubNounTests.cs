@@ -402,10 +402,18 @@ public sealed class ClubNounTests : IDisposable
     [Fact]
     public void MakingRoomAfterGoSaysMeetingOnlyToTheTeacher()
     {
+        // The backup is named by when it was made, never by its file (ruling
+        // 211.23), and the two are made a moment apart: that time is left out.
+        static string WithoutWhenTheBackupWasMade(string said)
+        {
+            var when = new System.Text.RegularExpressions.Regex(@"(the backup of ICS3U made ).+?(, in Plantoir's Backups list)");
+            Assert.Matches(when, said);
+            return when.Replace(said, "$1$2");
+        }
         var asAClass = Club(null).MakeRoomForClasses("ICS3U", 1, 1, 2);
-        string classModel = ModelCopy(asAClass).Replace(System.Text.RegularExpressions.Regex.Match(ModelCopy(asAClass), @"[^ ]*\.zip").Value, "");
+        string classModel = WithoutWhenTheBackupWasMade(ModelCopy(asAClass));
         var meeting = Club("meeting").MakeRoomForClasses("ICS3U", 1, 1, 2);
-        string meetingModel = ModelCopy(meeting).Replace(System.Text.RegularExpressions.Regex.Match(ModelCopy(meeting), @"[^ ]*\.zip").Value, "");
+        string meetingModel = WithoutWhenTheBackupWasMade(ModelCopy(meeting));
         Assert.Equal(classModel, meetingModel);
         Assert.DoesNotContain("meeting", meetingModel, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(AssistWording.MadeRoomForAMeeting(1, "Week 2"), TeacherCopy(meeting));

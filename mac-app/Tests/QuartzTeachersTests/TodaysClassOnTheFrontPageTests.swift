@@ -472,12 +472,11 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         let pressed: String = try TodaysClassOnTheFrontPageTests.body(of: "func previewButtonPressed(opensAt:", in: view)
         let notRunning: String = try XCTUnwrap(pressed.components(separatedBy: "stopPreview()").dropFirst().first)
         XCTAssertTrue(notRunning.contains("pressPreview(opensAt:"), "the not-running branch presses")
-        XCTAssertEqual(view.components(separatedBy: "previewButtonPressed(opensAt:").count - 1, 4,
-                       "previewButtonPressed(opensAt:) is declared once and called by the toolbar button, the Section menu's route and its Option alternate's (#504)")
+        XCTAssertEqual(view.components(separatedBy: "previewButtonPressed(opensAt:").count - 1, 3,
+                       "previewButtonPressed(opensAt:) is declared once and called by the toolbar button and the Section menu's route, which its Option alternate shares (#504, #523)")
         let siteMenu: String = try TodaysClassOnTheFrontPageTests.body(of: "func performSiteMenuItem(", in: view)
         XCTAssertTrue(siteMenu.contains("previewButtonPressed(opensAt:"), "Section ▸ Preview presses the same button")
-        let fromTheMenu: String = try TodaysClassOnTheFrontPageTests.body(of: "func previewFromTheSectionMenu(", in: view)
-        XCTAssertTrue(fromTheMenu.contains("previewButtonPressed(opensAt:"), "the Option alternate presses the same button")
+        XCTAssertTrue(siteMenu.contains("request.previewOpensAt"), "the Option alternate presses it for its own start page")
 
         // Plan review, 1: the answer never starts the preview from inside the
         // alert's own action; `afterThePreviewAlert` does, once it has gone.

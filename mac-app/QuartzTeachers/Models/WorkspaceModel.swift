@@ -821,7 +821,8 @@ class WorkspaceModel {
     /// at the click, which is the guard that counts.
     var sheetIsUp: Bool = false
 
-    /// One of the assistant's functions asked for from a section row's
+    /// A command asked for from the Section and Classes menus
+    /// (`askTheSelectedSection`, #523), or from a section row's
     /// context menu (#457 batch B) — Publish Pages…, Hide Pages…, Publish
     /// Class for a Date… and Add Class…, which took Add Next Class's place
     /// in #897 (ruled by Russell on 2026-11-13). The row is
@@ -830,6 +831,10 @@ class WorkspaceModel {
     /// the request only when it names its own course and section
     /// (`SectionDetailView.takeAVerbRequestIfItIsMine`).
     var sectionVerbRequest: SectionVerbRequest?
+
+    /// A command of the Course or Section menu for this window's sidebar to
+    /// run (`askTheSidebar`, #523).
+    var sidebarCommandRequest: SidebarCommandRequest?
 
     /// This window's runner for the Section menu's functions, made the first
     /// time one is used (`sectionVerbs()`), so its undo list is the window's.
@@ -1698,7 +1703,28 @@ class WorkspaceModel {
         ActivityTrail.note(.syncedFolderAccepted, howTheyWentOn + ", kept in sync with \(syncedFolder.serviceName)")
     }
 
-    /// Drops a context-menu request whose section is no longer selected.
+    /// Section ▸ and Classes ▸: hands `item` to the window showing the
+    /// selected section. The selection is read here, when the command is
+    /// chosen, so it cannot reach a section the teacher has left (#523).
+    /// Nothing is asked with no section selected, or one whose course is not
+    /// in the sidebar: no window is showing that could take it.
+    func askTheSelectedSection(for item: SubjectMenuRules.Item, previewOpensAt: PreviewOpensAt? = nil) {
+        guard case .section(_, let number) = selection, let course = selectedCourse else {
+            return
+        }
+        sectionVerbRequest = SectionVerbRequest(
+            item: item, courseCode: course.code, sectionNumber: number,
+            from: .sectionMenu, previewOpensAt: previewOpensAt
+        )
+    }
+
+    /// Course ▸ and the rest of Section ▸: hands `item` to THIS window's
+    /// sidebar, for the row selected now (#523).
+    func askTheSidebar(for item: SubjectMenuRules.Item) {
+        sidebarCommandRequest = SidebarCommandRequest(item: item, selection: selection)
+    }
+
+    /// Drops a request whose section is no longer selected.
     func dropAVerbRequestForAnotherRow() {
         guard let request = sectionVerbRequest else {
             return

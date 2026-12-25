@@ -251,6 +251,20 @@ internal static class EndToEnd
     }
 
     /// <summary>
+    /// Back Up Now from the course's row, and OK on the alert that says it is
+    /// backed up: while that alert is up it covers the sidebar's rows.
+    /// </summary>
+    public static void BackUpNow(DrivenApp app, string courseFolder)
+    {
+        app.PressRowMenuItem("sidebar-" + courseFolder, "Back Up Now");
+        string title = Plantoir.Core.Models.AlertTitles.BackedUp(courseFolder);
+        bool IsUp() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title);
+        Assert.True(Retry.WhileFalse(IsUp, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300)).Result, $"\"{title}\" never came");
+        app.Find("CloseButton", "OK").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => !IsUp(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(300)).Result, $"\"{title}\" did not close");
+    }
+
+    /// <summary>
     /// The automation id of the row of <paramref name="courseFolder"/>'s own backup, its
     /// zip named <c>FOLDER_backup_…</c>, with Backups open. Looked for in the whole
     /// window: the rows of the sidebar are one flat list to UI Automation, never one

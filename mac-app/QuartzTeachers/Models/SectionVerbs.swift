@@ -411,8 +411,9 @@ final class SectionVerbs {
     }
 }
 
-/// One of the assistant's functions asked for from a section row's context
-/// menu, waiting for that section's window to take it.
+/// A command for one section, asked for from its row's context menu or from
+/// the Section and Classes menus, waiting for that section's window to take
+/// it. It names its section, so no other window can answer it (#523).
 struct SectionVerbRequest: Equatable, Identifiable {
 
     // MARK: - Stored properties
@@ -421,6 +422,12 @@ struct SectionVerbRequest: Equatable, Identifiable {
     let item: SubjectMenuRules.Item
     let courseCode: String
     let sectionNumber: Int
+
+    /// Where it was chosen, for Open in Browser's trail line (#850).
+    var from: DeployedFolderShows.From = .sidebar
+
+    /// The start page a press of Preview asks for (#504); nil for the setting.
+    var previewOpensAt: PreviewOpensAt? = nil
 }
 
 /// Which sections the Section menu is changing right now — the menu's own
