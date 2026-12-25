@@ -30,6 +30,8 @@ public sealed class RollOverRecordsTests : IDisposable
     private const string Stamp = "2026-09-08_070000";
     private const string LastYear = """{"site_id": "last-year", "name": "last-year"}""";
     private const string LegacyNetlify = "legacyNetlify";
+    /// <summary>The contract's case that needs a deny rule to bite.</summary>
+    private const string TheRecordsFolder = "theRecordsFolder";
     private static readonly AssistSurface[] Surfaces = [AssistSurface.Menu, AssistSurface.LocalWindow, AssistSurface.Outside];
 
     private readonly UndoScribe _scribe = new();
@@ -184,21 +186,65 @@ public sealed class RollOverRecordsTests : IDisposable
     public static TheoryData<int, AssistSurface, bool> RecordCases()
     {
         var rows = new TheoryData<int, AssistSurface, bool>();
-        for (int index = 0; index < Sheet["whenTheRecordCannotBeUpdated"]!["cases"]!.AsArray().Count; index++)
+        JsonArray cases = Sheet["whenTheRecordCannotBeUpdated"]!["cases"]!.AsArray();
+        for (int index = 0; index < cases.Count; index++)
+        {
+            // Facts of its own, below: a theory's row cannot be skipped where a deny rule does not bite.
+            if (cases[index]!["locked"]!.ToString() == TheRecordsFolder) continue;
             foreach (AssistSurface surface in Surfaces)
                 foreach (bool datesAlreadyRight in new[] { false, true }) rows.Add(index, surface, datesAlreadyRight);
+        }
         return rows;
     }
 
     /// <summary>
-    /// Every case of <c>whenTheRecordCannotBeUpdated</c>, from each surface,
-    /// whether or not a date changes: the whole reply is the ruled sentence,
+    /// Every case of <c>whenTheRecordCannotBeUpdated</c> but the locked folder,
+    /// which has facts of its own below, from each surface, whether or not a
+    /// date changes: the whole reply is the ruled sentence,
     /// and not one file of the course is changed and no Undo is offered. MUST
     /// FAIL with the step's own sentence, which names a hidden file.
     /// </summary>
     [Theory]
     [MemberData(nameof(RecordCases))]
-    public void ARecordThatCannotBeUpdatedStopsTheRolloverInPlainWords(int index, AssistSurface surface, bool datesAlreadyRight)
+    public void ARecordThatCannotBeUpdatedStopsTheRolloverInPlainWords(int index, AssistSurface surface, bool datesAlreadyRight) =>
+        AssertTheRecordStopsIt(index, surface, datesAlreadyRight);
+
+    /// <summary>
+    /// The contract's locked folder, from each surface and whether or not a
+    /// date changes: one fact for each, so an account the deny rule does not
+    /// stop (an administrator's token, as over SSH) counts each as skipped.
+    /// </summary>
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsTheMenu() => AssertTheLockedFolderStopsIt(AssistSurface.Menu, datesAlreadyRight: false);
+
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsTheMenuWithTheDatesRight() => AssertTheLockedFolderStopsIt(AssistSurface.Menu, datesAlreadyRight: true);
+
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsTheAssistantsWindow() => AssertTheLockedFolderStopsIt(AssistSurface.LocalWindow, datesAlreadyRight: false);
+
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsTheAssistantsWindowWithTheDatesRight() => AssertTheLockedFolderStopsIt(AssistSurface.LocalWindow, datesAlreadyRight: true);
+
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsAnOutsideAssistant() => AssertTheLockedFolderStopsIt(AssistSurface.Outside, datesAlreadyRight: false);
+
+    [ClosedFolderFact]
+    public void ALockedRecordFolderStopsAnOutsideAssistantWithTheDatesRight() => AssertTheLockedFolderStopsIt(AssistSurface.Outside, datesAlreadyRight: true);
+
+    private void AssertTheLockedFolderStopsIt(AssistSurface surface, bool datesAlreadyRight) =>
+        AssertTheRecordStopsIt(IndexOfTheOneCase(Sheet["whenTheRecordCannotBeUpdated"]!["cases"]!, "locked", TheRecordsFolder), surface, datesAlreadyRight);
+
+    /// <summary>Where the one case whose <paramref name="key"/> is <paramref name="value"/> stands; fails when there is none, or more than one.</summary>
+    internal static int IndexOfTheOneCase(JsonNode cases, string key, string value)
+    {
+        var found = new List<int>();
+        for (int index = 0; index < cases.AsArray().Count; index++)
+            if (cases[index]![key]!.ToString() == value) found.Add(index);
+        return Assert.Single(found);
+    }
+
+    private void AssertTheRecordStopsIt(int index, AssistSurface surface, bool datesAlreadyRight)
     {
         JsonNode rule = Sheet["whenTheRecordCannotBeUpdated"]!;
         string locked = rule["cases"]![index]!["locked"]!.ToString();
@@ -281,7 +327,7 @@ public sealed class RollOverRecordsTests : IDisposable
     }
 
     /// <summary>A record's folder that cannot be listed, the dates already right: found while the rollover is planned.</summary>
-    [Fact]
+    [ClosedFolderFact]
     public void ARecordWhoseFolderCannotBeListedStopsTheRolloverInPlainWords()
     {
         Lay(Netlify);
