@@ -6732,7 +6732,7 @@ another plan when the section has changed. Which sentence Get Ready says goes by
 who asked: an assistant keeps `startOfYearNeedsABackup`. Roll Over's own sheet for
 a held record or class page still comes first (`RollOverStoppedAt`).
 
-Every other change stops the same way before anything is written (rulings 223.2
+Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2
 and 224.G4), and an assistant's Roll Over says "nothing was changed" as the
 menu's does. `BackupStoppedTests.EachPlaceSaysTheRuledMessage` replays the
 contract's `places`, leaving out only the row whose `appliesOn` is the Mac.
