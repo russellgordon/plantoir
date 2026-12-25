@@ -114,7 +114,10 @@ final class ExplainAndBackUpTests: XCTestCase {
         let said: String = await run(made.runner, "back_up_course", ["course": "ICS3U", "section": 1])
 
         XCTAssertTrue(said.contains("ICS3U"), said)
-        XCTAssertTrue(said.contains(".zip"), "It must name the copy: \(said)")
+        // The copy is named by when it was made, as Restore from a Backup lists it
+        // (#1001, H1: the sentence as the owner accepted it), never by its file name.
+        XCTAssertTrue(said.contains("The backup made "), "It must name the copy: \(said)")
+        XCTAssertFalse(said.contains(".zip"), "A teacher is not shown a file name: \(said)")
         XCTAssertTrue(
             said.contains("Backups"),
             "A teacher needs to know where to restore it from: \(said)"
