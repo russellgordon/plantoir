@@ -2734,8 +2734,6 @@ final class SharedRulesContractTests: XCTestCase {
             (rename["rowCaption"] as? String)?.replacingOccurrences(of: "{word}", with: "Module")
         )
         XCTAssertEqual(UnitWordRenameWording.renameLockedNumbered, rename["renameLockedNumbered"] as? String)
-        XCTAssertEqual(UnitWordRenameWording.explanation, rename["explanation"] as? String)
-        XCTAssertEqual(UnitWordRenameWording.proseIsLeftAlone, rename["proseIsLeftAlone"] as? String)
 
         let problems: [String: Any] = try XCTUnwrap(rename["problems"] as? [String: Any])
         XCTAssertEqual(UnitWordRenameWording.problemEmpty, problems["empty"] as? String)
@@ -2784,36 +2782,8 @@ final class SharedRulesContractTests: XCTestCase {
             problems["recordNotWritten"] as? String
         )
 
-        let preview: [String: Any] = try XCTUnwrap(rename["preview"] as? [String: Any])
-        XCTAssertEqual(
-            UnitWordRenameWording.previewPages(courseCode: "ICS3U", pages: 0, sections: [], old: "Unit", new: "Module"),
-            (preview["pagesNone"] as? String)?
-                .replacingOccurrences(of: "{code}", with: "ICS3U")
-                .replacingOccurrences(of: "{old}", with: "Unit")
-                .replacingOccurrences(of: "{new}", with: "Module")
-        )
-        XCTAssertEqual(
-            UnitWordRenameWording.previewPages(courseCode: "ICS3U", pages: 1, sections: [3], old: "Unit", new: "Module"),
-            (preview["pagesOne"] as? String)?
-                .replacingOccurrences(of: "{sections}", with: "Section 3")
-                .replacingOccurrences(of: "{old}", with: "Unit")
-                .replacingOccurrences(of: "{new}", with: "Module")
-        )
-        XCTAssertEqual(
-            UnitWordRenameWording.previewPages(courseCode: "ICS3U", pages: 86, sections: [1, 2, 4], old: "Unit", new: "Module"),
-            (preview["pagesMany"] as? String)?
-                .replacingOccurrences(of: "{pages}", with: "86")
-                .replacingOccurrences(of: "{sections}", with: "Sections 1, 2 and 4")
-                .replacingOccurrences(of: "{old}", with: "Unit")
-                .replacingOccurrences(of: "{new}", with: "Module")
-        )
+        // The rows shown before the press are `UnitWordRenameRowsTests`'.
         XCTAssertEqual(UnitWordRenameWording.sectionsPhrase([1, 3]), "Sections 1 and 3")
-        XCTAssertEqual(UnitWordRenameWording.previewLinks(count: 0), preview["linksNone"] as? String)
-        XCTAssertEqual(UnitWordRenameWording.previewLinks(count: 1), preview["linksOne"] as? String)
-        XCTAssertEqual(
-            UnitWordRenameWording.previewLinks(count: 12),
-            (preview["linksMany"] as? String)?.replacingOccurrences(of: "{count}", with: "12")
-        )
 
         XCTAssertEqual(
             UnitWordRenameWording.done(from: "Unit", to: "Module"),

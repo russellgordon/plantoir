@@ -3,10 +3,11 @@ import SwiftUI
 /// The sheet that renames a course's word for a unit after the course is in
 /// use — the half of `unit_word` that waited for an undo.
 ///
-/// It reads like the folder rename sheet next to it and behaves the same
-/// way: it commits to disk straight away and says so. What it adds is the
-/// plan — how many pages, in which sections, how many links — shown BEFORE
-/// the teacher agrees, because this renames pages their links point at.
+/// Like the folder rename sheet next to it, it commits to disk straight
+/// away. What it adds is the plan — how many pages, in which sections, how
+/// many links, and what is not changed — shown BEFORE the teacher agrees,
+/// because this renames pages their links point at. The plan is rows under
+/// the box, and there is no paragraph (ruling 225.1).
 /// The survey is made when the sheet opens and again after a failure, from
 /// the course's CURRENT word alone: it is a preview made before a word has
 /// been typed, so when a stopped rename is being finished it counts the
@@ -71,23 +72,13 @@ struct UnitWordRenameSheet: View {
         return coursesDirectoryURL.deletingLastPathComponent().path
     }
 
-    /// The proposal in the word typed so far, so "Unit 1, Day 1 becomes
-    /// Module 1, Day 1" follows the field.
-    var previewLines: [String] {
+    /// What would be renamed, in the word typed so far; empty until the
+    /// course's pages have been looked over.
+    var rows: [FactsQuestionRow] {
         guard let survey else {
             return []
         }
-        let typed: String = ClassPageTerm.cleaned(proposedWord)
-        var lines: [String] = [
-            UnitWordRenameWording.previewPages(
-                courseCode: course.code, pages: survey.pages,
-                sections: survey.sections, old: currentWord, new: typed
-            ),
-        ]
-        if survey.pages > 0 {
-            lines.append(UnitWordRenameWording.previewLinks(count: survey.links))
-        }
-        return lines
+        return UnitWordRenameWording.rows(for: survey, currentWord: currentWord, typed: proposedWord)
     }
 
     // MARK: - Body
@@ -118,14 +109,7 @@ struct UnitWordRenameSheet: View {
             }
 
             if survey != nil {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(previewLines, id: \.self) { line in
-                        Text(line)
-                            .font(.callout)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityIdentifier("unitWordPreview")
+                FactsQuestionFacts(rows: rows, identifier: "unitWordRename")
             } else {
                 HStack(spacing: 6) {
                     ProgressView()
@@ -135,15 +119,6 @@ struct UnitWordRenameSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
-
-            Text(UnitWordRenameWording.explanation)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(UnitWordRenameWording.proseIsLeftAlone)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             if let sentence = failure ?? problem {
                 RefusedEntry.sentence(sentence)
