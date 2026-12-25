@@ -854,11 +854,14 @@ public sealed partial class SidebarPane : UserControl
         dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
+        void ShowWhetherTheChosenCanGo() =>
+            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0 && TheFoldersDriveIsThere, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
         {
             dialog.PrimaryButtonText = DeleteBackupsLabel(list.SelectedItems.Count);
-            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0 && TheFoldersDriveIsThere, PrimaryKind.NotTheDefault);
+            ShowWhetherTheChosenCanGo();
         };
+        void TheDriveWasLookedAt() => DispatcherQueue.TryEnqueue(ShowWhetherTheChosenCanGo);   // #1068
 
         List<BackupItem> Chosen() => list.SelectedItems.OfType<ListViewItem>().Select(r => (BackupItem)r.Tag).ToList();
 
@@ -873,7 +876,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
+            if (chosen.Count > 0 && TheFoldersDriveIsThere) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -925,7 +928,10 @@ public sealed partial class SidebarPane : UserControl
             DeleteChosen();
         };
 
-        var result = await ShowDialogSafelyAsync(dialog);
+        ContentDialogResult result;
+        WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;
+        try { result = await ShowDialogSafelyAsync(dialog); }
+        finally { WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt; }
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
             pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;

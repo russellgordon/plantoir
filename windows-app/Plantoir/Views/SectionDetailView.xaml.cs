@@ -553,7 +553,12 @@ public sealed partial class SectionDetailView : UserControl
         if (_isTornDown || TheFolderIsAway == _folderWasAway) return;
         _folderWasAway = TheFolderIsAway;
         RefreshChrome();
-        if (!_folderWasAway) ReadTheHiddenPages();
+        ShowTheChangeLeftPartWay();
+        _problemsView.ShowWhetherTheFolderIsThere();
+        if (_coverageView is { Visibility: Visibility.Visible } coverage) coverage.Draw();
+        if (_folderWasAway) return;
+        ReadTheHiddenPages();
+        ReadTheCoverage();
     });
 
     // ---- What a deploy needs from Settings (#1129) --------------------------

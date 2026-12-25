@@ -254,6 +254,17 @@ public sealed class PlanningTabView : UserControl
         _planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ? Visibility.Visible : Visibility.Collapsed;
         _planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ? Visibility.Visible : Visibility.Collapsed;
         _planWithCopilot.Visibility = OutsideAssistantPresence.CopilotIsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        bool isThere = !WorkingFolderDrive.IsAway(_workingFolder);
+        _planWithClaude.IsEnabled = isThere;
+        _planWithCodex.IsEnabled = isThere;
+        _planWithCopilot.IsEnabled = isThere;
+    }
+
+    /// <summary>Plan a Unit with… and what shares a plan need the folder: greyed while its drive is not connected (#1068, ruling 225.5). The course's page says when that changes.</summary>
+    internal void ShowWhetherTheFolderIsThere()
+    {
+        ShowTheDoors();
+        _shareBar.LookAgain();
     }
 
     /// <summary>A title and a sentence in place of the plan, drawn as the window's other empty panes are (<c>MainWindow.EmptyState</c>).</summary>

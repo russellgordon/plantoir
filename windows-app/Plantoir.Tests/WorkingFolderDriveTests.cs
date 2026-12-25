@@ -42,6 +42,19 @@ public sealed class WorkingFolderDriveTests
         Assert.Equal(LastWorkingFolder.Gone, LastWorkingFolder.WhyItCannotBeReopened(gone));
     }
 
+    /// <summary>
+    /// The top folder of a network share may be one the teacher is not let look
+    /// at: the folder inside it opens, so its commands are not greyed for good.
+    /// </summary>
+    [Fact]
+    public void AFolderThatOpensIsNeverAway()
+    {
+        const string folder = @"\\school\staff\Teaching";
+        Assert.False(LastWorkingFolder.DriveIsNotConnected(folder, path => path == folder));
+        Assert.True(LastWorkingFolder.DriveIsNotConnected(folder, _ => false));
+        Assert.False(LastWorkingFolder.DriveIsNotConnected(folder, path => path != folder));   // only moved
+    }
+
     /// <summary>Away once seen, back by itself at the next look, each told once; an answer about another folder says nothing of this one.</summary>
     [Fact]
     public async Task ItFollowsTheDriveAndKeepsEachFoldersOwnAnswer()
@@ -95,6 +108,46 @@ public sealed class WorkingFolderDriveTests
         Assert.Contains("FollowTheFoldersDrive(true);", settings);
         Assert.Contains("FollowTheFoldersDrive(false);", settings);
     }
+
+    /// <summary>
+    /// New Course… cancelled while the drive is gone reads the folder again: the
+    /// list stays, and is read once the drive is back. A list lost before the
+    /// look comes back too, and Undo and Redo are judged again both ways.
+    /// </summary>
+    [Fact]
+    public void TheListStaysAndIsReadOnceTheDriveIsBack()
+    {
+        string model = Source("ViewModels", "WorkspaceViewModel.cs");
+        string reload = model[model.IndexOf("    public void Reload()\n", StringComparison.Ordinal)..];
+        int keeps = reload.IndexOf("if (WorkingFolderDrive.IsAway(_state.FolderPath) && WorkingFolder.IsTheSame(_folderTheListIsOf, _state.FolderPath))\n        {\n            _readingIsOwed = true;\n            return;", StringComparison.Ordinal);
+        Assert.InRange(keeps, 0, reload.IndexOf("Courses = new List<Course>();", StringComparison.Ordinal));
+        Assert.Contains("if (State != WorkspaceState.Ready) WorkingFolderDrive.LookAt(_state.FolderPath);\n        else _folderTheListIsOf = _state.FolderPath;", reload);
+        Assert.Contains("(State == WorkspaceState.Ready && !_readingIsOwed)) return;\n        ReloadKeepingUnsavedEdits(Courses);", model);
+        Assert.Contains("folderWasAway = isAway;\n                if (!isAway) Workspace.ReadTheFolderIfOwed();\n                JudgeTheEditMenuAgain();", Source("MainWindow.xaml.cs"));
+    }
+
+    /// <summary>Each command button in the window beside the toolbar's, and what makes each follow the drive.</summary>
+    [Theory]
+    [InlineData("ReferenceSummaryView.cs", "_setYear.IsEnabled = !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);", 1)]          // Set School Year…
+    [InlineData("SectionDetailView.Coverage.cs", "|| ThisSectionIsBeingUndone || TheFolderIsAway, why);", 1)]                                // Make the Map (Again)
+    [InlineData("SectionDetailView.LeftPartWay.cs", "CanBeSettledNow(change) && !TheFolderIsAway;", 1)]                                      // Finish, Put Everything Back
+    [InlineData("SectionProblemsView.cs", "button.IsEnabled = state.CanPress(assistant) && !TheFolderIsAway;", 1)]                           // Fix with…
+    [InlineData("SectionProblemsView.cs", "repair.IsEnabled = !TheFolderIsAway;", 2)]                                                        // a row's repair, made and followed
+    [InlineData("CourseSettingsView.xaml.cs", "_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;", 1)]
+    [InlineData("CourseSettingsView.xaml.cs", "owITeachButton.IsEnabled = !TheFolderIsAway;", 2)]                                            // How I Teach, made and followed
+    [InlineData("CourseSettingsView.xaml.cs", "_planning?.ShowWhetherTheFolderIsThere();", 1)]
+    [InlineData("PlanningTabView.cs", ".IsEnabled = isThere;", 3)]                                                                           // Plan a Unit with…
+    [InlineData("PlanShareBarView.cs", "WorkingFolderDrive.IsAway(_folder) || _isAsking || _share.IsUnderWay", 1)]                           // what shares a plan
+    [InlineData("SidebarPane.xaml.cs", "WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;", 1)]                                       // All Backups
+    [InlineData("SidebarPane.xaml.cs", "WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt;", 1)]
+    [InlineData("SectionDetailView.xaml.cs", "ShowTheChangeLeftPartWay();\n        _problemsView.ShowWhetherTheFolderIsThere();\n        if (_coverageView is { Visibility: Visibility.Visible } coverage) coverage.Draw();", 1)]
+    public void EachCommandButtonFollowsTheDrive(string file, string text, int times) =>
+        Assert.Equal(times, Source("Views", file).Split(text).Length - 1);
+
+    /// <summary>The page of a reference course hears it from the window.</summary>
+    [Fact]
+    public void TheReferenceCoursesPageIsToldByTheWindow() =>
+        Assert.Contains("if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();", Source("MainWindow.xaml.cs"));
 
     /// <summary>A row's menu leaves out what needs the folder, read as it opens and while it is open.</summary>
     [Fact]

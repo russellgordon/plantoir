@@ -112,7 +112,8 @@ public sealed partial class SectionDetailView
     /// <param name="afterThisRunsMarker">This page's own preview has just printed its problems line: its map step has run.</param>
     private async void ReadTheCoverage(bool afterThisRunsMarker = false)
     {
-        if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
+        // A folder that is not there says nothing about its map: the tab stays as it was (#1068).
+        if (_isTornDown || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         try
         {
             _coverageView?.LookForObsidian();
@@ -210,7 +211,7 @@ public sealed partial class SectionDetailView
             why = CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code, _sectionNumber) ? CourseActivity.AvailableOnceDeployCompleted
                 : other.Kind == WorkLease.Building ? SectionButtons.BuildingElsewhere(_course.Code)
                 : WhyAPreviewIsDeclined(folder, other);
-        return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone, why);
+        return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone || TheFolderIsAway, why);
     }
 
     // ---- Make the Map (Again) (refresh, sequenceRule) ----------------------------------

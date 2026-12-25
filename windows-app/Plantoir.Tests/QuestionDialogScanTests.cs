@@ -414,7 +414,7 @@ public class QuestionDialogScanTests
         Assert.Contains("DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);", rename);
         Assert.Contains("await ShowInTurn(message);", rename);
         string settings = AppSource("Views/CourseSettingsView.xaml.cs");
-        Assert.Contains("_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;", settings);
+        Assert.Contains("_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;", settings);
         Assert.Single(Regex.Matches(settings, @"(?<!Task )OpenRenameUnitWordDialog\(\)"));
         Assert.Matches(@"if \(_renamingUnitWord\) return;\s*_renamingUnitWord = true;\s*RefreshUnitWordButton\(\);\s*try \{ await OpenRenameUnitWordDialog\(\); \}\s*finally\s*\{\s*_renamingUnitWord = false;\s*RefreshUnitWordButton\(\);",
                        Drawn("Views/CourseSettingsView.xaml.cs", "private async Task RenameTheUnitWord()"));

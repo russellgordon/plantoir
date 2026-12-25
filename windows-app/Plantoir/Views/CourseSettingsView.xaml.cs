@@ -120,11 +120,26 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>Open in Obsidian is greyed without Obsidian, and while the working folder's drive is not connected (#1068, ruling 225.5).</summary>
     private void RefreshObsidianButton() =>
-        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !TheFolderIsAway;
+
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
+    private Button? _howITeachButton;
+
+    /// <summary>The page's commands: greyed while the drive is not connected. Its fields, switches and lists are not commands.</summary>
+    private void ShowWhetherTheFolderIsThere()
+    {
+        RefreshObsidianButton();
+        RefreshUnitWordButton();
+        if (_howITeachButton is not null) _howITeachButton.IsEnabled = !TheFolderIsAway;
+        _planning?.ShowWhetherTheFolderIsThere();
+    }
 
     private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>
     {
-        if (!_window.IsClosed) RefreshObsidianButton();
+        if (_window.IsClosed) return;
+        ShowWhetherTheFolderIsThere();
+        if (!TheFolderIsAway) LookAtThePlansAgain();
     });
 
     private void FollowTheFoldersDrive(bool follow)
@@ -132,7 +147,7 @@ public sealed partial class CourseSettingsView : UserControl
         WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
         if (!follow) return;
         WorkingFolderDrive.Looks.Changed += OnTheFoldersDriveLookedAt;
-        RefreshObsidianButton();
+        ShowWhetherTheFolderIsThere();
     }
 
     private bool _listeningForOtherActions;
@@ -239,7 +254,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
         string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
-        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;
+        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;
         _renameUnitWordWaits.Text = waits ?? "";
         _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_renameUnitWordButton, waits);
@@ -1681,6 +1696,8 @@ public sealed partial class CourseSettingsView : UserControl
             if (page is not null)
                 _window.SidebarPane.OpenHowITeachPageInObsidian(_course, page);
         };
+        _howITeachButton = howITeachButton;
+        howITeachButton.IsEnabled = !TheFolderIsAway;   // #1068, ruling 225.5
         howITeachRow.Children.RemoveAt(1);
         howITeachRow.Children.Add(howITeachButton);
         howITeachRow.Children.Add(FormBuilders.ExampleCaption(HowITeachSettingsRow.Caption));

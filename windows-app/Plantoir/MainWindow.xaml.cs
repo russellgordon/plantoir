@@ -300,7 +300,10 @@ public sealed partial class MainWindow : Window
                 bool isAway = WorkingFolderDrive.IsAway(Workspace.WorkspacePath);
                 if (isAway == folderWasAway) return;   // another window's folder, or a first look that found nothing wrong
                 folderWasAway = isAway;
+                if (!isAway) Workspace.ReadTheFolderIfOwed();
+                JudgeTheEditMenuAgain();
                 RefreshReadiness();   // + and the menus, − with them
+                if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();
                 if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry
                     || (Workspace.Selection is null && Workspace.Courses.Count == 0)) ShowDetailForSelection();
             });

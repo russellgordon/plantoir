@@ -111,6 +111,18 @@ public sealed class FolderDriveAwayUiTests : IDisposable
         foreach (string id in FileNeedsTheFolder) Assert.False(away[id], $"{id} stayed live after the drive went");
         foreach (string id in FileStays) Assert.True(away[id], $"{id} is greyed, and it needs no folder");
 
+        // Back, still in front, by the drive's own notice: then gone the same way with New Course… open.
+        Subst(_drive, parent);
+        Assert.True(Soon(() => IsLive(app, "previewButton")), "the drive's own notice was not heard with the window in front");
+        app.Find("addCourseButton", "the sidebar's +").AsButton().Invoke();
+        var wizard = Retry.WhileNull(() => app.FindOrNull("CloseButton", TimeSpan.FromSeconds(1)), Patience).Result;
+        Assert.True(wizard is not null, "New Course… never opened");
+        Subst(_drive, "/D");
+        Assert.True(Soon(() => !IsLive(app, "previewButton")), "the drive's going was not heard with New Course… open");
+        wizard!.AsButton().Invoke();
+        Assert.True(Soon(() => app.OpenDialog() is null), "New Course… would not close");
+        Assert.NotNull(app.FindOrNull("sidebar-" + Code, TimeSpan.FromSeconds(5)));   // the course did not go with the drive
+
         // The drive is back: nothing is chosen again.
         Subst(_drive, parent);
         FolderTrailUiTests.LeaveTheFrontAndComeBack(app);

@@ -63,8 +63,15 @@ public static class LastWorkingFolder
     /// only been moved, renamed or deleted says false. Asks the disk, which can
     /// take half a minute: never on a window's thread.
     /// </summary>
-    public static bool DriveIsNotConnected(string path) =>
-        SafeRoot(path) is { } root && !Directory.Exists(root);
+    public static bool DriveIsNotConnected(string path) => DriveIsNotConnected(path, Directory.Exists);
+
+    /// <summary>
+    /// A folder that opens is on a drive that is there, whatever is said of its
+    /// root: the top folder of a network share may be one the teacher is not
+    /// let look at.
+    /// </summary>
+    internal static bool DriveIsNotConnected(string path, Func<string, bool> exists) =>
+        !exists(path) && SafeRoot(path) is { } root && !exists(root);
 
     private static string? SafeRoot(string path)
     {

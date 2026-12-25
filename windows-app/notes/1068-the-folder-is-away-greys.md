@@ -16,7 +16,10 @@ Written on the Mac, **not built**. The rule is `contracts/shared-rules.json` →
 - The section's page (Deploy, Preview unless it is Stop, Open in Obsidian, the hidden pages' Review… and Dismiss), Course Settings' Open in Obsidian, the sidebar's + and −, All Backups' buttons, and the pages of a backup, an archive and an empty folder follow it, with their ordinary help.
 - Row menus leave the items out (`ReadsAgainWhileOpen`). A menu with nothing left shows its items greyed, the existing rule of `LeaveOutWhatCannotBeUsed`.
 - The hidden pages' line is not read again while the course's folder is not there, so it stays. The problems' line needs nothing here: its records are under `%LOCALAPPDATA%`, and Show and Dismiss stay live.
-- Edit ▸ Undo and Redo keep their own rule.
+- Edit ▸ Undo and Redo keep their own rule, judged again when the drive goes and when it is back.
+- From the review: Set School Year… on a reference course's page, Make the Map (Again), Finish and Put Everything Back, Fix with… and a row's repair, the unit word's Rename…, How I Teach, Plan a Unit with… and what shares a plan, and Delete in an open All Backups.
+- While the drive is gone the list of courses is kept, not read again. Once it is back, a list not read meanwhile, or lost before the look, is read by itself (`WorkspaceViewModel.ReadTheFolderIfOwed`). The Coverage and Planning tabs and the shares are likewise not read from a folder that is not there.
+- A folder that opens is never away, whatever is said of its root (a network share whose top folder cannot be looked at).
 
 ## Guidance
 
@@ -27,9 +30,8 @@ Written on the Mac, **not built**. The rule is `contracts/shared-rules.json` →
 
 - Another drive takes the same letter: the drive is there, so nothing is greyed.
 - The drive goes while a command's own dialog is open.
-- Course Settings' other controls and the Problems tab's repair buttons are not covered.
-- Reload of the folder while it is away empties the list, as before.
+- Course Settings' fields, switches and lists stay live: a change that cannot be saved says so itself.
 
 ## To prove
 
-`vm-tools/guest/225-e-win-proof.json`, 11 rows. `FolderDriveAwayUiTests` takes a drive letter with `subst`: a virtual machine only.
+`vm-tools/guest/225-e-win-proof.json`, 16 rows. `FolderDriveAwayUiTests` takes a drive letter with `subst`: a virtual machine only. One step leaves the window in front, so the drive's own notice must be heard; if only that step fails, `subst` may not raise the notice: try a detached virtual disk.
