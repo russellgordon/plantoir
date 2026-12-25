@@ -36,7 +36,7 @@ Windows: `NewClassesTests.AddingClassesSaysANewPageIsHidden`, `DuplicateClassTes
 
 ## Must-fail rows
 
-Mac: `vm-tools/guest/222-i-mustfail.json`, 10 rows. Windows: `vm-tools/guest/222-i-win-mustfail.json`, 10 rows, run by `222-i-win-proof.json`.
+Mac: `vm-tools/guest/222-i-mustfail.json`, 12 rows. Windows: `vm-tools/guest/222-i-win-mustfail.json`, 10 rows, run by `222-i-win-proof.json`.
 
 | Broken | Mac row | Windows row |
 |---|---|---|
@@ -48,11 +48,11 @@ Mac: `vm-tools/guest/222-i-mustfail.json`, 10 rows. Windows: `vm-tools/guest/222
 | Make Room's own answer without its sentence | 8 | 9 |
 | "unpublishing" back in the short line | 9 (a unit), 10 (pages) | 10 |
 
-## For the owner (no ruling gives the words; nothing changed)
+## After the review (M1)
 
-1. When an assistant adds the next class on a Mac, the answer it reads out also says "The preview was not rebuilt, because an unpublished page does not appear on the site." Proposed: "a hidden page" for "an unpublished page". (`AssistToolRunner.addNextClass`; Windows does not say it.)
-2. That same answer repeats the plan, so it says hidden before and after the class is added; and Make Room's plan from a Mac assistant says "New, and hidden until you publish it:" and, at its end, "The new pages start hidden, so nothing changes on the site until you publish them." Proposed: say it once in each, as 222.16 does for a copy.
-3. "Unit 4 was unpublished." is follow-up 9 of ruling 224, still open. "undo that" then names the same change "unpublished Unit 4".
+The answer after an assistant adds classes said hidden three times, once as "an unpublished page". It now leaves out the plan's sentence (`PlaceholderClassPlan.describe(noun:afterwards:)`) and says "a hidden page" (rulings 131, 132 and 222.5). Mac only: Windows' answer does not repeat the plan. Test: `NextClassTests.testTheAnswerAfterAddingClassesSaysHiddenOnce`, seen red first; must-fail rows 11 and 12.
+
+Make Room's plan keeps both its sentences: 221.8 was accepted with both drawn. "Unit 4 was unpublished." is already on the owner's page eleven.
 
 ## Set aside
 

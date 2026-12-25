@@ -7494,10 +7494,10 @@ final class AssistToolRunner {
                 ))
             }
 
-            var detail: String = asked.plan.description + "\n\nDone: \(outcome.message)"
-            // No preview rebuild: the page starts unpublished, so rebuilding
+            var detail: String = asked.plan.describe(noun: .class, afterwards: true) + "\n\nDone: \(outcome.message)"
+            // No preview rebuild: the page starts hidden, so rebuilding
             // would take minutes to show exactly what is on screen already.
-            detail += "\n\nThe preview was not rebuilt, because an unpublished page does not appear on the "
+            detail += "\n\nThe preview was not rebuilt, because a hidden page does not appear on the "
                     + "site. Publishing it when it is written rebuilds by itself."
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
             detail += "\n\n" + AssistToolRunner.backedUpNote

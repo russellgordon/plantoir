@@ -323,7 +323,11 @@ struct PlaceholderClassPlan {
 
     /// The proposal in the course's own noun (#267): "meeting" on a club's
     /// card. Only the card takes this; see `AssistToolOutcome.planned`.
-    func describe(noun: ClassNoun) -> String {
+    ///
+    /// **`afterwards`:** the classes have been added, and the answer says for
+    /// itself that they are hidden, so the plan's sentence about that is left
+    /// out (ruling 222.5 gives it to "before it adds classes").
+    func describe(noun: ClassNoun, afterwards: Bool = false) -> String {
         var lines: [String] = []
 
         if changesNothing {
@@ -352,7 +356,9 @@ struct PlaceholderClassPlan {
         lines.append("")
         // Said plainly, because it is the difference between a teacher seeing
         // their new pages in the preview and wondering where they went.
-        lines.append(AssistWording.addClassesPlanNewPagesAreHidden(count: classes.count))
+        if !afterwards {
+            lines.append(AssistWording.addClassesPlanNewPagesAreHidden(count: classes.count))
+        }
         if sharingTheLastDay > 0 {
             // Said out loud, because a date shared with another class is the
             // one thing on this list a teacher has to go and fix.
