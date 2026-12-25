@@ -354,6 +354,7 @@ class ReleaseSigningTests(unittest.TestCase):
     # A "ticket" is the file stapler really writes, Contents/CodeResources.
     STAND_IN_XCRUN = """#!/bin/bash
 echo "$*" >> "$FAKE_LOG"
+[[ -n "${FAKE_REFUSE_IMAGE:-}" && "$3" == *.dmg ]] && FAKE_STATUS=Invalid
 case "$1 $2" in
   "notarytool submit")
     echo '{"id": "an-id", "status": "'"$FAKE_STATUS"'"}'; exit "${FAKE_SUBMIT_EXIT:-0}" ;;
@@ -431,6 +432,55 @@ esac
         result, _ = self.with_stand_in("notarize-and-staple.sh", str(self.small_app()), "a-profile", staple="fails")
         self.assertEqual(result.returncode, 1)
         self.assertIn("could not be stapled", result.stdout)
+
+    def publish_with_stand_ins(self, *arguments: str, build_works: bool = True) -> tuple[subprocess.CompletedProcess, Path]:
+        """A COPY of publish.sh, with every tool that builds, signs or reaches Apple replaced."""
+        root = Path(tempfile.mkdtemp(dir=self.folder))
+        mac, tools = root / "mac-app", root / "tools"
+        for folder in (mac / "release", mac / "Vendor", mac / "dist", tools):
+            folder.mkdir(parents=True)
+        shutil.copy(MAC_APP / "publish.sh", mac)
+        shutil.copy(RELEASE / "notarize-and-staple.sh", mac / "release")
+        (mac / "dist" / "Plantoir-macOS.dmg").write_text("the last release", encoding="utf-8")
+        nothing = "#!/bin/bash\nexit 0\n"
+        programs = {tools / name: nothing for name in ("xcodegen", "codesign", "security", "spctl")}
+        for name in ("fetch-llama", "fetch-sparkle", "fetch-helpers", "fetch-obsidian-addons"):
+            programs[mac / "Vendor" / f"{name}.sh"] = nothing
+        for name in ("check-update-keys", "check-no-bytecode", "sign-updater", "sign-helpers",
+                     "check-signatures", "check-stapled-image"):
+            programs[mac / "release" / f"{name}.sh"] = nothing
+        programs[tools / "xcrun"] = self.STAND_IN_XCRUN
+        programs[tools / "xcodebuild"] = ("#!/bin/bash\n[[ $1 == -version ]] && exit 0\n" + (
+            "mkdir -p build/DerivedData/Build/Products/Release/Plantoir.app/Contents\n" if build_works else "exit 65\n"))
+        programs[tools / "create-dmg"] = '#!/bin/bash\necho "this run" > "${@: -2:1}"\n'
+        programs[tools / "hdiutil"] = '#!/bin/bash\n[[ $1 == convert ]] && cp "$2" "$6"\n'
+        for path, text in programs.items():
+            path.write_text(text, encoding="utf-8")
+            path.chmod(0o755)
+        environment = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", FAKE_LOG=str(root / "log.txt"),
+                           FAKE_STATUS="Accepted", FAKE_STAPLE="works", FAKE_REFUSE_IMAGE="yes" if "refuse" in arguments else "")
+        passed = [argument for argument in arguments if argument != "refuse"]
+        result = subprocess.run([str(mac / "publish.sh"), *passed], capture_output=True, text=True, env=environment)
+        return result, mac / "dist"
+
+    def test_only_a_finished_run_leaves_an_image_under_the_release_name(self) -> None:
+        signed = ("-Sign", "--identity", "Stand-in")
+        with self.subTest("finished"):
+            result, dist = self.publish_with_stand_ins(*signed)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                             ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS.dmg"])
+        with self.subTest("the image refused by Apple"):
+            result, dist = self.publish_with_stand_ins(*signed, "refuse")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Notarization of Plantoir-macOS.dmg failed", result.stdout)
+            self.assertIn("The release stopped", result.stderr)
+            self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                             ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS-REFUSED.dmg"])
+        with self.subTest("the build failed"):
+            result, dist = self.publish_with_stand_ins(*signed, build_works=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual([path.name for path in dist.iterdir()], ["Plantoir-macOS-PREVIOUS.dmg"])
 
     # MARK: publish.sh calls them, in order
 

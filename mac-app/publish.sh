@@ -88,6 +88,29 @@ if [[ -n "${REHEARSAL_FEED}" ]]; then
   echo "🎭 REHEARSAL BUILD — feed ${REHEARSAL_FEED}. This DMG must never be attached to a release."
 fi
 
+# ---- Where the image goes ------------------------------------------------------
+DIST_DIR="${HERE}/dist"
+mkdir -p "${DIST_DIR}"
+DMG_PATH="${DIST_DIR}/Plantoir-macOS.dmg"
+if [[ -n "${REHEARSAL_FEED}" ]]; then
+  # A name the cut-release skill refuses to attach (it takes only the frozen
+  # asset names), so a rehearsal DMG can never reach a teacher by mistake.
+  DMG_PATH="${DIST_DIR}/Plantoir-macOS-REHEARSAL.dmg"
+fi
+# The release name belongs only to an image a run FINISHED (#970): the last
+# run's is moved aside now, and this run's is moved aside if anything fails.
+if [[ -e "${DMG_PATH}" ]]; then
+  mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-PREVIOUS.dmg"
+fi
+set_aside_an_unfinished_image() {
+  local status=$?
+  if [[ "${status}" -ne 0 && -e "${DMG_PATH}" ]]; then
+    mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-REFUSED.dmg"
+    echo "❌ The unfinished image is now ${DMG_PATH%.dmg}-REFUSED.dmg. Do not release it." >&2
+  fi
+}
+trap set_aside_an_unfinished_image EXIT
+
 # ---- Preflight ---------------------------------------------------------------
 if [[ "${SIGN}" == true ]]; then
   echo "🔍 Preflighting code signing & notarization credentials..."
@@ -257,16 +280,6 @@ fi
 # ---- 5. Package DMG ----------------------------------------------------------
 echo ""
 echo "💿 Step 5: Packaging Drag-and-Drop DMG..."
-DIST_DIR="${HERE}/dist"
-mkdir -p "${DIST_DIR}"
-DMG_PATH="${DIST_DIR}/Plantoir-macOS.dmg"
-if [[ -n "${REHEARSAL_FEED}" ]]; then
-  # A name the cut-release skill refuses to attach (it takes only the frozen
-  # asset names), so a rehearsal DMG can never reach a teacher by mistake.
-  DMG_PATH="${DIST_DIR}/Plantoir-macOS-REHEARSAL.dmg"
-fi
-rm -f "${DMG_PATH}"
-
 DMG_STAGE="${BUILD_DIR}/dmg_staging"
 rm -rf "${DMG_STAGE}"
 mkdir -p "${DMG_STAGE}"
