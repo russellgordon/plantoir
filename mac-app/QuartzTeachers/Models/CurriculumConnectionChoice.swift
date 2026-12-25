@@ -27,6 +27,9 @@ final class CurriculumConnectionChoice {
     /// any other, and would refuse this one.
     @ObservationIgnored private let whenSettingsAreWritten: () async -> Void
 
+    /// What says that another program holds a course.
+    @ObservationIgnored private let leaseWatchers: LeaseWatchers
+
     // MARK: - Computed properties
 
     /// The button shown as chosen: the one just pressed while its change is
@@ -37,21 +40,34 @@ final class CurriculumConnectionChoice {
     }
 
     /// Whether the buttons are greyed: a preview, a deploy or another change
-    /// is under way, this one among them, or the course is kept for reference.
+    /// is under way, here or in another program, this one among them, or the
+    /// course is kept for reference. Reads no file, and moves by itself.
     var isGreyed: Bool {
         if formBeingMade != nil || course.isKeptForReference {
             return true
         }
         return CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code)
             || ChangeOutsideUndo.isBusyInThisCopy(courseCode: course.code, folderPath: course.workingFolderPath)
+            || isHeldByAnotherProgram
+    }
+
+    /// Whether another program is previewing, building or deploying the
+    /// course. Any section of it: the change is of the whole course.
+    private var isHeldByAnotherProgram: Bool {
+        let watcher: LeaseWatcher? = leaseWatchers.watcher(forFolder: course.workingFolderURL)
+        return watcher?.holdingElsewhere[course.code.uppercased()] != nil
     }
 
     // MARK: - Initializer
 
     /// `whenSettingsAreWritten` is the settings autosave's
     /// `untilEverythingIsWritten`.
-    init(course: Course, whenSettingsAreWritten: @escaping () async -> Void) {
+    init(
+        course: Course, leaseWatchers: LeaseWatchers = LeaseWatchers.shared,
+        whenSettingsAreWritten: @escaping () async -> Void
+    ) {
         self.course = course
+        self.leaseWatchers = leaseWatchers
         self.whenSettingsAreWritten = whenSettingsAreWritten
     }
 

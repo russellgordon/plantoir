@@ -48,7 +48,9 @@ enum CurriculumConnectionChange {
     /// may be let go in a moment is made again from the start for a few
     /// seconds, every page read again, before it is thrown
     /// (`undo.savesOfSeveralPages.retry`); a try that finds the one before
-    /// it part way puts that back first. Answers how many pages were written.
+    /// it part way puts that back first. One that left another program's
+    /// version of a page beside it is thrown at once, never passed over.
+    /// Answers how many pages were written.
     ///
     /// Throws the door's errors, `NoRoomToRecordTheStep`,
     /// `ChangeOutsideUndoProblem` and `CurriculumConnectionChangeProblem`.
@@ -59,12 +61,35 @@ enum CurriculumConnectionChange {
         let clock: ContinuousClock = ContinuousClock()
         let patience: JournaledStep.Patience = JournaledStep.patience
         let giveUpAt: ContinuousClock.Instant = clock.now.advanced(by: patience.tryFor)
+        // Set while a try of this change is left part way, as far as is known.
+        var leftPartWay: Error? = nil
         while true {
+            let leftBefore: String? = lastLeftPartWay(in: course)?.key
             do {
                 return try await makeOnce(form, in: course)
             } catch {
-                guard mayPassByItself(error), clock.now < giveUpAt, !Task.isCancelled else {
-                    throw error
+                let thereIsTime: Bool = clock.now < giveUpAt && !Task.isCancelled
+                if let leftPartWay, isAnotherChange(error) {
+                    // Something began between two tries. The course is half
+                    // changed, so it is that which is told.
+                    if !thereIsTime {
+                        throw leftPartWay
+                    }
+                } else if case JournaledStepError.leftPartWay = error {
+                    // Tried once more at least.
+                    guard let left = lastLeftPartWay(in: course), left.key != leftBefore, left.mayBePutBackSilently,
+                          leftPartWay == nil || thereIsTime else {
+                        throw error
+                    }
+                    leftPartWay = error
+                } else {
+                    guard mayPassByItself(error), thereIsTime else {
+                        throw error
+                    }
+                    if !(error is ChangeOutsideUndoProblem) {
+                        // This try put the one before it back.
+                        leftPartWay = nil
+                    }
                 }
             }
             // The pause is the point, not a wait for something to settle:
@@ -78,18 +103,24 @@ enum CurriculumConnectionChange {
         if error is CurriculumConnectionChangeProblem || error is ChangeOutsideUndoProblem {
             return true
         }
-        guard let stepError = error as? JournaledStepError else {
-            return false
-        }
-        switch stepError {
-        case .refused(let refusal, _):
+        if case JournaledStepError.refused(let refusal, _) = error {
             return JournaledStep.mayPassByItself(refusal)
-        case .leftPartWay:
-            // The next try puts it back before it does anything else.
+        }
+        return false
+    }
+
+    private static func isAnotherChange(_ error: Error) -> Bool {
+        switch error as? JournaledStepError {
+        case .anotherChangeIsUnderWay, .theListIsBusy:
             return true
         default:
             return false
         }
+    }
+
+    /// The last change of the whole course left part way in this copy.
+    private static func lastLeftPartWay(in course: Course) -> UndoLeftPartWay? {
+        return UndoLeftPartWay.newest(course: course.code, section: nil, inWorkingFolderAt: course.workingFolderURL)
     }
 
     /// One try: every page read, then all of it written or none.

@@ -22017,7 +22017,9 @@ the pages and the setting into one step. A class page is passed over before it
 is read; a page that is not UTF-8 is left; one that cannot be read stops the
 change. A page that may be let go in a moment has the few seconds of
 `JournaledStep.Patience`, and each try is a whole new change, so one that
-stopped part way is put back before the next. `CurriculumConnectionChoice` is
+stopped part way is put back before the next. The stop itself is what is thrown
+when another program's version of a page was left beside it, or when another
+change begins between two tries. `CurriculumConnectionChoice` is
 what the two buttons bind to: it waits for settings still being written BEFORE
 the change takes its claim, since a write of the settings waits for the claim.
 Two stops have no words yet (`connectionForms.owed`: aPageThatCannotBeRead,

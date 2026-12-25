@@ -44,6 +44,8 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     override func tearDown() async throws {
         UndoKillPoints.hook = nil
         UndoKillPoints.fileInUseAtSwap = nil
+        UndoKillPoints.beforeTheRename = nil
+        UndoKillPoints.putBackFailsAt = nil
         OutsideUndoLists.processSeam.value = nil
         CourseActivity.reset()
         UndoLaunchRecovery.forgetForATest()
@@ -176,6 +178,25 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         }
     }
 
+    /// A lease of a course held by a program that is alive and not this one:
+    /// what it holds, and where, so that a seam may write it.
+    private func leaseOfAnotherProgram(kind: String, course: String) throws -> (url: URL, held: Data) {
+        let pid: Int32 = getppid()
+        guard case .found(let name, _, let started) = ProcessLiveness.askTheProcessTable(pid: pid) else {
+            XCTFail("the process this one was started by is not to be seen")
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let directory: URL = WorkLeaseFiles.activityDirectory(
+            coursesDirectory: root.appendingPathComponent("courses", isDirectory: true)
+        )
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let moment: String = ProcessLiveness.leaseMomentText(Date(timeIntervalSinceNow: -60))
+        return (
+            url: directory.appendingPathComponent(WorkLeaseFiles.fileName(courseCode: course, kind: kind, pid: pid)),
+            held: Data("\(pid)\n\(name)\n\(moment)\n\(started)\n".utf8)
+        )
+    }
+
     private func isOnThisPlatform(_ row: [String: Any]) -> Bool {
         let platform: String? = row["platform"] as? String
         return platform != "windows"
@@ -233,9 +254,16 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             let written: [String: String] = try XCTUnwrap(testCase["written"] as? [String: String])
             var after: [String: Data] = try files(of: course)
             if stoppedBy?["because"] as? String == "readOnly" {
-                for place in after.keys where isACopyKeptBeside(place) {
+                // That one copy, the page's own bytes, and nothing else.
+                var keptBeside: [String: Data] = [:]
+                for (place, held) in after where isACopyKeptBeside(place) {
+                    keptBeside[place] = held
                     after[place] = nil
                 }
+                XCTAssertEqual(keptBeside, [
+                    "Tasks/.Testing Conductivity.md.plantoir-undo-1-apply-orig":
+                        try XCTUnwrap(before["Tasks/Testing Conductivity.md"]),
+                ], name)
             }
             var expected: [String: Data] = before
             for (place, text) in written {
@@ -538,7 +566,109 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         }
     }
 
+    /// Another program saved a page as the change went in, and the page could
+    /// not be put back: that is told, and no later try passes over it. MUST
+    /// FAIL when every part-way stop is tried again: the change then goes in
+    /// with the other program's version set aside and nothing said.
+    func testAnotherProgramsVersionStopsTheChangeAndIsNotPassedOver() async throws {
+        let course: Course = try aListedCourse()
+        UndoUITestSeam.installIfAsked(arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Testing.md"])
+        let buttons: CurriculumConnectionChoice = choice(for: course)
+        do {
+            try await press(.folded, buttons)
+            XCTFail("another program's version was passed over with nothing said")
+        } catch JournaledStepError.leftPartWay {
+        }
+        XCTAssertNil(buttons.stopped)
+        XCTAssertNil(try setting(of: course))
+        XCTAssertEqual(buttons.chosen, .listed)
+        var versionsKept: Int = 0
+        for (_, held) in try files(of: course)
+        where String(decoding: held, as: UTF8.self).contains("Edited in Obsidian as the change went in.") {
+            versionsKept += 1
+        }
+        XCTAssertEqual(versionsKept, 1, "the other program's version is not kept")
+        XCTAssertTrue(trailText().contains("(curriculum_connections to folded) — stopped part way"), trailText())
+    }
+
+    /// The first try is left part way, and a preview in another program
+    /// begins before the second: the half-changed course is what is told,
+    /// never "another change". MUST FAIL when the first stop is forgotten.
+    func testAChangeThatBeginsBetweenTwoTriesDoesNotHideTheStop() async throws {
+        let course: Course = try aListedCourse()
+        let lease: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: "preview", course: "TST1O")
+        let leaseURL: URL = lease.url
+        let leaseHeld: Data = lease.held
+        let hasStopped: LockedValue<Bool> = LockedValue(false)
+        UndoKillPoints.fileInUseAtSwap = { (index: Int) -> Bool in
+            if index == 1 && !hasStopped.value {
+                hasStopped.value = true
+                try? leaseHeld.write(to: leaseURL)
+            }
+            return hasStopped.value
+        }
+        UndoKillPoints.putBackFailsAt = { (index: Int) -> Bool in
+            return index == 0
+        }
+        let buttons: CurriculumConnectionChoice = choice(for: course)
+        do {
+            try await press(.folded, buttons)
+            XCTFail("the half-changed course was not told: \(buttons.stopped?.title ?? "nothing said")")
+        } catch JournaledStepError.leftPartWay {
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: leaseURL.path), "no preview began, so this proves nothing")
+        XCTAssertNil(buttons.stopped)
+        XCTAssertNil(try setting(of: course))
+
+        // The way clear, Try Again puts it back and makes the change.
+        UndoKillPoints.fileInUseAtSwap = nil
+        UndoKillPoints.putBackFailsAt = nil
+        try FileManager.default.removeItem(at: leaseURL)
+        try await buttons.tryAgain()
+        XCTAssertEqual(try setting(of: course), "folded")
+        for place in ["Concepts/Loops.md", "Tasks/Testing.md"] {
+            XCTAssertEqual(try files(of: course)[place], Data(CurriculumConnectionChangeTests.foldedPage.utf8), place)
+        }
+    }
+
     // MARK: - Tests: the buttons
+
+    /// Another program's preview or deploy of this course greys the buttons,
+    /// and they are drawn again when it begins and when it ends.
+    func testAnotherProgramsPreviewOrDeployGreysTheButtons() async throws {
+        let course: Course = try aListedCourse()
+        let watchers: LeaseWatchers = LeaseWatchers()
+        watchers.follow([root])
+        defer {
+            watchers.follow([])
+        }
+        let watcher: LeaseWatcher = try XCTUnwrap(watchers.watcher(forFolder: root))
+        let buttons: CurriculumConnectionChoice = CurriculumConnectionChoice(
+            course: course, leaseWatchers: watchers, whenSettingsAreWritten: {
+            }
+        )
+        let another: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: "preview", course: "TST2O")
+        try another.held.write(to: another.url)
+        watcher.reread()
+        XCTAssertFalse(buttons.isGreyed, "greyed for another course")
+
+        for kind in ["preview", "build", "publish"] {
+            let lease: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: kind, course: "TST1O")
+            let isDrawnAgain: XCTestExpectation = XCTestExpectation(description: "drawn again: " + kind)
+            withObservationTracking {
+                XCTAssertFalse(buttons.isGreyed, kind)
+            } onChange: {
+                isDrawnAgain.fulfill()
+            }
+            try lease.held.write(to: lease.url)
+            watcher.reread()
+            await fulfillment(of: [isDrawnAgain], timeout: 5)
+            XCTAssertTrue(buttons.isGreyed, "not greyed beside another program's " + kind)
+            try FileManager.default.removeItem(at: lease.url)
+            watcher.reread()
+            XCTAssertFalse(buttons.isGreyed, kind + ", ended")
+        }
+    }
 
     /// A setting still on its way to the file is written first, and the
     /// buttons are greyed from the press.
