@@ -406,11 +406,14 @@ class OneHome(unittest.TestCase):
 # ---------- The picture of a deploy under way (#492) ----------
 
 def swift_function(name: str) -> str:
-    """One function of the capture tests, comment lines left out, from its
-    `func` line to the closing brace at the same indentation."""
+    """One function of the UI tests, comment lines left out, from its `func`
+    line to the closing brace at the same indentation."""
     lines: list[str] = []
     inside = False
-    for line in UI_TESTS.read_text(encoding="utf-8").split("\n"):
+    text = ""
+    for path in sorted(UI_TESTS.parent.glob("*.swift")):
+        text += path.read_text(encoding="utf-8")
+    for line in text.split("\n"):
         if line.startswith(f"    func {name}("):
             inside = True
         if inside and not line.strip().startswith("//"):
@@ -462,6 +465,15 @@ class DeployPicture(unittest.TestCase):
         for name in sorted(found):
             carried = re.search(r'accessibilityIdentifier(?:\(|: )"' + name + '"', views)
             self.assertIsNotNone(carried, f"no view is called {name} any more")
+
+    def test_no_ui_test_presses_a_button_the_question_has_lost(self):
+        # #694 removed Keep All and Deploy; a UI test went on looking for it,
+        # found nothing, and waited behind the question.
+        sheet = (REPO / "mac-app" / "QuartzTeachers" / "Views" / "Section" / "SectionVerbSheet.swift")
+        carried = set(re.findall(r'accessibilityIdentifier\("(sectionVerbSheet\w*)', sheet.read_text(encoding="utf-8")))
+        for path in sorted(UI_TESTS.parent.glob("*.swift")):
+            for name in re.findall(r'"(sectionVerbSheet\w*)', path.read_text(encoding="utf-8")):
+                self.assertIn(name, carried, f"{path.name} looks for {name}")
 
 
 # ---------- What Windows' provision scene is given (#459) ----------

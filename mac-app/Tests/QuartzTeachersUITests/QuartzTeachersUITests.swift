@@ -799,12 +799,10 @@ final class QuartzTeachersUITests: XCTestCase {
         application.buttons["deployButton"].click()
         // #475's question, when the fixture has classes dated after the
         // next one: keep them all, which deploys straight on.
-        let keepAll: XCUIElement = application.buttons["sectionVerbSheetKeepAll"]
-        if keepAll.waitForExistence(timeout: 3) {
-            keepAll.click()
-        }
-        let milestoneLabel: XCUIElement = application.staticTexts["taskMilestoneLabel"]
-        XCTAssertTrue(milestoneLabel.waitForExistence(timeout: 15), "The deploy should be under way")
+        XCTAssertTrue(
+            keepAllClassesDatedLaterIfAsked(in: application, orUntil: application.staticTexts["taskMilestoneLabel"]),
+            "The deploy should be under way"
+        )
         XCTAssertTrue(waitForLines(in: callsURL, count: 1, timeout: 15), "The stub should have started once")
 
         sectionTwo.click()

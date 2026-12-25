@@ -22,14 +22,17 @@ Setting the demo dates ahead was option 2 on the issue, and was not chosen.
   (`shared-rules.json` → `classesDatedLater`). The ruling's effect is built
   with that button.
 
-**Built.** `keepAllClassesDatedLaterIfAsked` watches for the question and the
+**Built.** `keepAllClassesDatedLaterIfAsked` (`DeployQuestion.swift`) watches for the question and the
 progress together, presses Return if the question comes, and waits for the
 sheet to go. No picture is saved unless progress is described. Nothing in
 `capture.py`, `shots.json` or `folders.json` had to change.
 
-**Tests.** `website/shots/test_demo_folders.py`, class `DeployPicture`, four
+`testReturningToASectionMidDeployShowsTheDeploy` looked for the removed Keep All
+button; it now uses the same function.
+
+**Tests.** `website/shots/test_demo_folders.py`, class `DeployPicture`, five
 tests that read the source; red before the change, green after. The UI test
-files were type-checked in Swift 6 mode, not run.
+files were compiled on the second Mac (run `492-build`), not run.
 
 **Owed, with a build and the screen, after the last interface merge.**
 
@@ -38,3 +41,4 @@ files were type-checked in Swift 6 mode, not run.
    light pass meets the question and the dark pass does not. This really
    deploys the demo site.
 2. `python3 website/shots/capture.py --hero`, and both appearances looked at.
+3. The UI test `testReturningToASectionMidDeployShowsTheDeploy`, run once.
