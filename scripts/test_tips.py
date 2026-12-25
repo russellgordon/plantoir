@@ -86,7 +86,7 @@ def showing_after(case, block):
     """`tips.whenATipIsShowing`: the id showing once something has happened."""
     if case["happens"] in ("clickElsewhere", "greyed", "anotherFeatureUsed"):
         return case["showing"]
-    if case["happens"] in ("placeGone", "turnedOff"):
+    if case["happens"] in ("placeGone", "turnedOff", "shownAgain"):
         return None
     if case["happens"] not in ("closed", "itsButton", "used"):
         raise ValueError(case["happens"])

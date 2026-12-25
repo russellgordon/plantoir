@@ -2119,7 +2119,7 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Rulings 220.4 and 220.5 (2026-12-24), #1160** add one list, AUTHORED: `shared-rules.json` → `undo.lockedFiles.whoseFileCases` (14): whose a file is, the teacher's own or Plantoir's, run on both platforms by `UndoAndLockedFilesTests`. `undo.wording` loses the twelve sentences about "one of this course's files" being locked or read-only, and gains six that name the teacher's own file. The count is one more than the tree it is merged on (added by hand, not re-taken with the walker).
 
-**#851, tips (2026-12-25)** adds four lists, AUTHORED: `shared-rules.json` → `tips.tips` (8), `.cases` (26), `.firstReleaseCases` (5), `.actionCases` (14) and, with ruling 237, `.whenATipIsShowing.cases` (16). `activityTrail.mustRecord` grows by **four**. Added by hand, not re-taken with the walker.
+**#851, tips (2026-12-25)** adds four lists, AUTHORED: `shared-rules.json` → `tips.tips` (8), `.cases` (26), `.firstReleaseCases` (5), `.actionCases` (14) and, with ruling 237, `.whenATipIsShowing.cases` (17). `activityTrail.mustRecord` grows by **four**. Added by hand, not re-taken with the walker.
 
 **#1194, subject tips (2026-12-25)** adds seven lists, AUTHORED: `shared-rules.json` → `tips.subjectTips.tips` (11), `.whichCourse.cases` (51), `.place.cases` (13), `.cases` (19), `.showingCases` (7), `.usedInPages.holdsCases` (14) and `.usedInPages.countsCases` (6). No row of `activityTrail.mustRecord`. Added by hand, not re-taken with the walker.
 

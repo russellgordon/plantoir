@@ -64233,12 +64233,12 @@
         "why": "What was used is forgotten too, so every tip comes back, used or not. A feature used after that keeps its tip away again."
       }
     ],
-    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button, its feature being used and its place going only take it away. A click elsewhere does not (237.2). Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
+    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and its place going only take it away. Its feature being used takes it away too, and is kept in `used` (237.3). A click elsewhere does nothing (237.2). Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
     "whenATipIsShowing": {
-      "rule": "One tip shows at a time. The tip that is showing goes when the teacher closes it (its close button, or Escape when the keyboard is in it), presses its own button, uses the feature it is about (237.3), when its place goes (another page or tab bar, a closed window), and when tips are turned off. Nothing else takes it away: not a click elsewhere (237.2), not another feature being used, not its control being greyed, and no clock.",
-      "whatFollows": "When a tip goes because it was closed, its own button was pressed or its feature was used, tipsCanBeTurnedOff opens in the same place at once, the same day, if the teacher used an earlier version, the running feature release is `release`, and it has not been seen. When a tip goes because its place went, nothing follows, and tipsCanBeTurnedOff comes after the next tip instead, on a later day. Nothing follows tipsCanBeTurnedOff itself. No other tip follows a tip: the day rule holds.",
+      "rule": "One tip shows at a time. The tip that is showing goes when the teacher closes it (its close button, or Escape when the keyboard is in it), presses its own button, uses the feature it is about (237.3), when its place goes (another page or tab bar, a closed window), when tips are turned off, and when Show Tips Again is chosen. Nothing else takes it away: not a click elsewhere (237.2), not another feature being used, not its control being greyed, and no clock.",
+      "whatFollows": "When a tip goes because it was closed, its own button was pressed or its feature was used, tipsCanBeTurnedOff opens in the same place at once, the same day, if the teacher used an earlier version, the running feature release is `release`, and it has not been seen. When a tip goes because its place went, nothing follows, and tipsCanBeTurnedOff comes after the next tip instead, on a later day. Nothing follows when tips are turned off. Nothing follows when Show Tips Again is chosen either: every tip is forgotten, that one too, and what is due is asked afresh by tips.cases, so a tip whose place is ready shows at once. Nothing follows tipsCanBeTurnedOff itself. No other tip follows a tip: the day rule holds.",
       "itsOwnButton": "Its own button closes the tip and opens what it names. The one that follows opens in the same place then, though Help is now in front of it: it stays, so it is there when the teacher comes back.",
-      "howToRunACase": "The facts are tips.factDefaults with `seen` holding what is `showing` and hoursSinceLastTip 0, then the case's `given` laid over them. `happens` is closed, itsButton, used (`the feature of the tip that is showing`), anotherFeatureUsed, clickElsewhere, greyed, placeGone or turnedOff. `expect` is the id showing afterwards, or null.",
+      "howToRunACase": "The facts are tips.factDefaults with `seen` holding what is `showing` and hoursSinceLastTip 0, then the case's `given` laid over them. `happens` is closed, itsButton, used (`the feature of the tip that is showing`), anotherFeatureUsed, clickElsewhere, greyed, placeGone, turnedOff or shownAgain (Show Tips Again). `expect` is the id showing afterwards, or null; after shownAgain it is what is there before the fresh ask.",
       "cases": [
         {
           "name": "an earlier teacher closes the first tip",
@@ -64365,6 +64365,13 @@
           "showing": "planYourUnits",
           "happens": "turnedOff",
           "expect": null
+        },
+        {
+          "name": "Show Tips Again is chosen",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "shownAgain",
+          "expect": null,
+          "why": "It no longer counts as seen, so it must not stay beside the tip that comes next."
         },
         {
           "name": "a new teacher closes the quick start tip",
