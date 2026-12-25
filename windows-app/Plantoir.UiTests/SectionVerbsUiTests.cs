@@ -681,7 +681,7 @@ public class SectionVerbsUiTests
     private static void TheMessageIsUp(DrivenApp app)
     {
         string said = WaitFor(app, "sectionVerbFrontPageMessage", "the message about the front page", TimeSpan.FromMinutes(5)).Name;
-        Assert.StartsWith(Plantoir.Core.Assist.FrontPageStillShows.OnePublishedReadOnly, said);
+        Assert.StartsWith(Plantoir.Core.Assist.FrontPageStillShows.OnePublishedReadOnly.Replace("{page}", "Unit 1, Day 2", StringComparison.Ordinal), said);
         Assert.Contains("clear the Read-only checkbox", said);
         string title = Plantoir.Core.Assist.FrontPageStillShows.TitleFor("Unit 1, Day 1");
         Assert.True(Retry.WhileNull(() => DrivenApp.Once("the title", () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),

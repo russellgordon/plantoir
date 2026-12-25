@@ -543,7 +543,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         }
         switch (place, diskIsFull) {
         case ("theUndoList", true):
-            try putTheListOnAFullDisk()
+            try UndoUnitWordRenameStepTests.putTheListOnAFullDisk(under: root)
         case ("theUndoList", false):
             try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: listFolder.path)
@@ -580,7 +580,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
 
     /// The list in a small disk of its own with no room left on it: never the
     /// Mac's own disk.
-    private func putTheListOnAFullDisk() throws {
+    static func putTheListOnAFullDisk(under root: URL) throws {
         let parent: URL = root.appendingPathComponent(".small-disk", isDirectory: true)
         let mountPoint: URL = parent.appendingPathComponent("disk", isDirectory: true)
         try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)

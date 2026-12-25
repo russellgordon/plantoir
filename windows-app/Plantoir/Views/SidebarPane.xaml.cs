@@ -2799,7 +2799,8 @@ public sealed partial class SidebarPane : UserControl
                                                           () => TheFolderMovedUnderThisConfirmation(folder),
                                                           behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),
                                                           behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),
-                                                          askForTheFolder: _window.AskForTheFolderAsync, showInTurn: ShowWhenTheSlotIsFree);
+                                                          askForTheFolder: _window.AskForTheFolderAsync, showInTurn: ShowWhenTheSlotIsFree,
+                                                          theFrontPageWasLeft: behind => _window.TheFrontPageWasLeftAfterGetReady(folder, behind));
         await SayAfterStartOfYear(said);
     }
 
@@ -3206,42 +3207,77 @@ public sealed partial class SidebarPane : UserControl
         }
     }
 
+    /// <summary>
+    /// Rename Course. One that is stopped by another change, or at the folder
+    /// itself, says why with Try Again (rulings 227.6 and 227.7): from the
+    /// start, so whatever can stand in its way is looked at again, with the
+    /// code already typed. Stopped before there was one, it asks for it.
+    /// </summary>
     public async Task OpenRenameCourseDialog(Course course)
     {
-        if (Workspace.WorkspacePath is not { } folder) return;
-        // Never a course kept for reference, from ANY route (#241): its folder
-        // and its code are allowed to disagree only there.
-        if (ReferenceCourse.IsKeptForReference(course)) return;
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
-        string? askedIn = folder;
-
-        // A Rename Unit Word of the course first, at the click (#949 E7
-        // review, MEDIUM 2; the mac's rename): Round 15's sentence.
-        if (CourseRenamer.UnitWordRenameRefusal(folder, course.Code) is { } unitWord)
+        string? typed = null;
+        while (true)
         {
-            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), unitWord);
-            return;
+            if (Workspace.WorkspacePath is not { } folder) return;
+            // Never a course kept for reference, from ANY route (#241): its folder
+            // and its code are allowed to disagree only there.
+            if (ReferenceCourse.IsKeptForReference(course)) return;
+            // Which folder this confirmation belongs to, taken BEFORE it goes up.
+            string? askedIn = folder;
+            // A Rename Unit Word of the course first, at the click (#949 E7
+            // review, MEDIUM 2; the mac's rename).
+            CourseRenameStopped? stopped = CourseRenamer.UnitWordRenameRefusal(folder, course.Code);
+            if (stopped is null)
+            {
+                if (await SaidWhyItCannotBeRenamedNow(course, folder)) return;
+                typed ??= await AskForTheNewCode(course, folder);
+                if (typed is null) return;
+                stopped = await RenameTheCourse(course, typed, folder);
+            }
+            if (stopped is null) return;
+            if (!await AskToTryAgain(stopped.Title, stopped.Message, CourseRenameStopped.CancelButton)) return;
+            await TheSlotIsFree();
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            // The course as the list has it now, which may have been read
+            // again while the message was up.
+            foreach (Course listed in Workspace.Courses)
+            {
+                if (listed.Code != course.Code || ReferenceCourse.IsKeptForReference(listed)) continue;
+                course = listed;
+                break;
+            }
         }
+    }
+
+    /// <summary>The refusals that trying again would not help, each in its own words with OK; true when one was said.</summary>
+    private async Task<bool> SaidWhyItCannotBeRenamedNow(Course course, string folder)
+    {
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), renaming);
-            return;
+            return true;
         }
         if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
             || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code))   // another program's deploy too (ruling 209.19)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
-            return;
+            return true;
         }
         // Until #468 an assistant's hold was told "is previewing or deploying"
         // here too — the wrong cause. Each now in its own words.
         if (CourseActivity.AssistHoldRefusal(folder, course.Code, CourseActivity.StructuralWork.Rename) is { } held)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), held);
-            return;
+            return true;
         }
+        return false;
+    }
 
+    /// <summary>The Rename dialog: the code as it was typed, or null when there is nothing to rename to.</summary>
+    /// <param name="askedIn">The working folder the rename was asked for in.</param>
+    private async Task<string?> AskForTheNewCode(Course course, string askedIn)
+    {
         // A course the Filter box hides comes back into the list, as on the mac,
         // whose rename field is in the course's row (ruling 213.10, #1164).
         if (!Workspace.FilteredCourses.Any(shown => shown.Code == course.Code)) FilterBox.Text = "";
@@ -3295,13 +3331,26 @@ public sealed partial class SidebarPane : UserControl
         codeBox.TextChanged += (_, _) => Validate();
         Validate();
 
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return null;
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return null;
 
         string requestedCode = codeBox.Text.Trim();
         string newNormalized = CourseCodeValidator.Normalize(requestedCode);
-        if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return;
+        if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return null;
+        return requestedCode;
+    }
 
+    /// <summary>
+    /// Asks about Obsidian when the course is open there, then renames. The
+    /// answer is what stopped it, for the caller to say with Try Again once
+    /// Obsidian's vaults are open again; null when it was renamed, or ended
+    /// some other way, already said.
+    /// </summary>
+    private async Task<CourseRenameStopped?> RenameTheCourse(Course course, string requestedCode, string folder)
+    {
+        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        string? askedIn = folder;
+        string newNormalized = CourseCodeValidator.Normalize(requestedCode);
         string coursesDir = Path.Combine(folder, "courses");
         string renamedFolder = Path.Combine(coursesDir, newNormalized);
 
@@ -3368,7 +3417,7 @@ public sealed partial class SidebarPane : UserControl
                 // Open in Obsidian adds it, or says why it cannot (#1008).
                 if (await RenameNow() && FolderActions.ObsidianIsInstalled && !FolderActions.ObsidianIsRunning)
                     _ = FolderActions.RegisterVault(renamedFolder);
-                return;
+                return null;
             }
 
             var obsidianDialog = new ContentDialog
@@ -3396,12 +3445,19 @@ public sealed partial class SidebarPane : UserControl
                 rename: async () => !TheFolderMovedUnderThisConfirmation(askedIn) && await RenameNow());
             if (ended == RenameCourseObsidianQuestion.Ended.ObsidianDidNotClose)
                 await ShowError(RenameCourseObsidianQuestion.DidNotCloseTitle, RenameCourseObsidianQuestion.DidNotCloseText(course.Code));
+            return null;
+        }
+        catch (CourseRenameStopped stopped)
+        {
+            // Obsidian's vaults are open again by now, where they were.
+            return stopped;
         }
         catch (Exception ex)
         {
             // For the course asked about, not the row selected by now; in its
             // turn, since the window stays live while the course renames.
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), ex.Message, waitForTheSlot: true);
+            return null;
         }
     }
 }

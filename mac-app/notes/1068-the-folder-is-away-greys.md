@@ -19,6 +19,7 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 - From the confirmation (C1 to C4): the Preview offered in Course Settings after a change is saved, asked again before anything is stopped; the Planning tab's Reload and Open in Browser (which keeps its ordinary help: the page is not gone); Set Up This Folder. A click on a code on the Coverage tab opens and says nothing. The map and the plans are not read while the drive is away, and are read once it is back.
 - From the second confirmation (D1): Rename… on a folder in Course Settings' two lists of folders. It moves the folder, so the pencil is greyed, the right-click menu leaves it out and a double-click does nothing.
 - `DeployFolderTests` posted "became key" with no window (C5): both posts have one now.
+- Ruling 228.1: the Planning tab's list of units, Back and Forward too, so the five controls over a plan go grey together and come back together (`planningBar`). The plan and the unit the list names stay.
 - While the drive is gone the list of courses is kept, not read again. Once it is back, a list not read meanwhile, or lost before the look, is read by itself (`theFoldersDriveWentOrCameBack`).
 - Edit ▸ Undo and Redo grey by their own rule, judged again both ways (`UndoMenuReading.folderDriveChanged`). Change Deploy Time… and Remove Scheduled Deploy are greyed: each is an Undo step kept in the folder.
 
@@ -32,9 +33,10 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 
 - The home folder itself on a drive, or a drive mounted inside the home folder.
 - The drive goes while a command's own dialog is open.
-- Planning tab: the unit list, Back and Forward stay live while the drive is away; a page not yet opened cannot be shown then. Chosen for the first time while the drive is away, the tab is empty until the drive is back.
+- Planning tab: chosen for the first time while the drive is away, the tab is empty until the drive is back.
+- A Planning tab's list of units already open as the drive goes stays open; a unit chosen from it then is still asked for.
 - Course Settings' fields, switches and lists (+ and −) stay live: a change that cannot be saved says so itself.
 
 ## To prove
 
-`WorkingFolderDriveAwayTests`, `SubjectMenuRulesTests`, `SubjectMenusHIGTests`; must-fail rows in `vm-tools/guest/225-e-mustfail.json`.
+`WorkingFolderDriveAwayTests`, `SubjectMenuRulesTests`, `SubjectMenusHIGTests`; must-fail rows in `vm-tools/guest/225-e-mustfail.json` and `1068-g-mac-mustfail.json`.

@@ -397,6 +397,15 @@ final class AssistChangeHistory {
         )
     }
 
+    /// The newest change was taken back by the Undo list itself (Cancel at
+    /// Deploy, #1068). Nothing when the newest change is another section's.
+    func forgetTheNewestChange(courseCode: String, sectionNumber: Int) {
+        guard let newest = changes.last, newest.courseCode == courseCode, newest.sectionNumber == sectionNumber else {
+            return
+        }
+        changes.removeLast()
+    }
+
     /// Put the most recent change back.
     func undo() -> AssistUndoResult {
         guard let change = changes.last else {

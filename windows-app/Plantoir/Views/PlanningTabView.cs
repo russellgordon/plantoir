@@ -260,7 +260,7 @@ public sealed class PlanningTabView : UserControl
         _planWithCopilot.IsEnabled = isThere;
     }
 
-    /// <summary>Plan a Unit with…, Reload, Open in Browser and what shares a plan need the folder: greyed while its drive is not connected (#1068, ruling 225.5). The course's page says when that changes.</summary>
+    /// <summary>Plan a Unit with…, the five controls over the plan and what shares a plan need the folder: greyed while its drive is not connected (#1068, rulings 225.5 and 228.1). The course's page says when that changes.</summary>
     internal void ShowWhetherTheFolderIsThere()
     {
         ShowTheDoors();
@@ -570,9 +570,11 @@ public sealed class PlanningTabView : UserControl
     private void ShowWhatTheButtonsCanDo()
     {
         CoreWebView2? core = _site is null ? null : _web?.CoreWebView2;
-        _back.IsEnabled = core?.CanGoBack == true;
-        _forward.IsEnabled = core?.CanGoForward == true;
+        // The five go grey together and come back together (ruling 228.1): a plan is read from the drive that has gone.
         bool isThere = !WorkingFolderDrive.IsAway(_workingFolder);
+        _unitButton.IsEnabled = isThere;
+        _back.IsEnabled = core?.CanGoBack == true && isThere;
+        _forward.IsEnabled = core?.CanGoForward == true && isThere;
         _reload.IsEnabled = core is not null && isThere;
         PlanInTheBrowser.Answer answer = PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);
         // While the drive is not connected the page is not gone from the plans, so its ordinary help stays (#1068).
@@ -693,9 +695,18 @@ public sealed class PlanningTabView : UserControl
     private void TellATrimmedTitle() =>
         ToolTipService.SetToolTip(_unitButton, _unitTitle.IsTextTrimmed ? _unitTitle.Text : null);
 
-    /// <summary>Always loads, even the entry the list already names: a link may have led elsewhere.</summary>
+    /// <summary>
+    /// Always loads, even the entry the list already names: a link may have led elsewhere.
+    /// From a list still open as the drive went, nothing is chosen: the plan stays, and the list names its unit.
+    /// </summary>
     private void Choose(PlanningTab.Choice choice)
     {
+        if (WorkingFolderDrive.IsAway(_workingFolder))
+        {
+            _drawn = null;   // the press moved the menu's own mark
+            DrawTheList();
+            return;
+        }
         _chosen = choice;
         _justChosen = true;
         _drawn = null;   // the press moved the menu's own mark

@@ -8,6 +8,7 @@ covers:
 - contracts/class-planning.json
 - contracts/assist-wording.json
 - mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - snow day
@@ -98,7 +99,7 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.reDated.anyOther ; nouns = classes}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
-  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
 
 {{windows}}
@@ -111,7 +112,7 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.reDated.anyOther ; nouns = classes}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the dialog says so again.
-  {{control:frontPageStillShowsDone}} leaves the front page as it is, and the dialog shows its answer to read.
+  {{control:frontPageStillShowsDone}} leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The dialog shows its answer to read.
 {{/windows}}
 
 - **{{menu:reDateClasses}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.

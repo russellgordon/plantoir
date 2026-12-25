@@ -29,7 +29,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     /// </summary>
     private static readonly (string File, string Method, string Call, string Before)[] EntryPoints =
     [
-        ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog(", One, "IsPreviewingOrPublishing("),
+        ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task<bool> SaidWhyItCannotBeRenamedNow(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenAddSectionDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task Remove(", One, "new ContentDialog"),
         // Both of its questions are made by the shared FactsQuestionDialog; the zip is read for the first of them
@@ -73,7 +73,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
 
     private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
     private const string LinksOffer = "public static async Task<string?> OfferAsync(";
-    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(";
+    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp, ChangeLeftPartWay? Left)> PressPublish(";
     private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
     private const string GetReadysGo = "private static string? Go(";
 

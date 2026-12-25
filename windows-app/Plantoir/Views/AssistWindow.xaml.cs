@@ -586,9 +586,11 @@ public sealed partial class AssistWindow : Window
             // Building and deploying automate the main window's own flows —
             // once, on screen — rather than running again behind the chat.
             ShowPreviewInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section),
+            ShowPreviewAskedForInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section, isAskedFor: true),
             // "Rebuild" means rebuild (#489, Q1): a serving preview is stopped
             // and started again, where ShowPreviewFor would leave it as it was.
             RebuildPreviewInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section) ?? Task.FromResult<string?>(null),
+            RebuildPreviewAskedForInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section, isAskedFor: true) ?? Task.FromResult<string?>(null),
             // #949 E5: "undo that" and "redo that" are Edit > Undo and Redo on
             // this window's folder (Round 24), through a window on it.
             EditUndoFromThisWindow = EditUndoFromThisWindow,

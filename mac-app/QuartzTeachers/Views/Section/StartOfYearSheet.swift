@@ -295,12 +295,27 @@ final class StartOfYearSheetModel {
         windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
         if let behind {
             stoppedChange = StoppedChange(behind)
+        } else {
+            FrontPageLeftBehind.forgetUnlessStillBehind(forSection: sectionNumber, in: course)
         }
     }
 
-    /// The alert's Done, where the sheet stays with its answer to read.
+    /// The alert's Done, where the sheet stays with its answer to read. A
+    /// front page left behind is remembered for the next preview or deploy
+    /// (ruling 227.5).
     func letGoOfTheStop() {
+        if let behind = stoppedChange?.frontPage {
+            FrontPageLeftBehind.leave(behind, in: course, windowsVerbs: windowsVerbs())
+        }
         stoppedChange = nil
+    }
+
+    /// The sheet has gone with its message up: a front page left behind is
+    /// remembered as at Done.
+    func theSheetWentAway() {
+        if stoppedChange?.frontPage != nil {
+            letGoOfTheStop()
+        }
     }
 }
 
@@ -442,6 +457,10 @@ struct StartOfYearSheet: View {
         .onAppear {
             model.load()
         }
+        // The window it hangs from is known once the message is up.
+        .modifier(ToldWhenItsSheetGoes(
+            stage: model.stoppedChange != nil, theSheetWentAway: model.theSheetWentAway
+        ))
         .stoppedChangeAlert(model.stoppedChange, leave: {
             if model.stoppedChange?.closesItsSheet == false {
                 model.letGoOfTheStop()

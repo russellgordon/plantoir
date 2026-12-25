@@ -643,14 +643,14 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();", server, StringComparison.Ordinal);
         Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
         string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
-        Assert.Contains("tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);", dialog, StringComparison.Ordinal);
+        Assert.Contains("}), tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
         Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
-        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
+        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>

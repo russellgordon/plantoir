@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -322,8 +323,9 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
                     hears.TheNextCallsHideWhatWasUnticked = untickedAtDeploy;
-                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown);
+                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown, isWrittenDown: false);
                     _refusedWithNoServer.Clear();
+                    while (_leftAtDone.TryDequeue(out FrontPageStillShows? left)) hears.TheFrontPageWasRefused(left.CourseCode, left.Section, left.StillShows, isWrittenDown: true);
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -365,10 +367,11 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// Try Again on a front page that could not follow a change of the pages
     /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
     /// section held as <see cref="Perform"/> holds it. Nothing but the front
-    /// page is written, and no server is needed. Null once it is right.
+    /// page is written, and no server is needed.
     /// </summary>
     /// <param name="item">Where the item that moved the pages is in the menus.</param>
-    public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    /// <param name="previewFollows">False at Deploy, which builds the site itself straight after, as for the hide it follows.</param>
+    public async Task<FrontPageTry> TryTheFrontPageAgain(FrontPageStillShows behind, string item, bool previewFollows = true)
     {
         await _oneAtATime.WaitAsync();
         Interlocked.Increment(ref _running);
@@ -377,11 +380,11 @@ public sealed class SectionVerbs : IAsyncDisposable
         try
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
-            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
-            if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
-            if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
-            NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
-            return stillBehind;
+            FrontPageTry tried = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (tried.StillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
+            if (tried.Written && previewFollows && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            NoteRan(item, tried.Written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
+            return tried;
         }
         finally
         {
@@ -415,11 +418,23 @@ public sealed class SectionVerbs : IAsyncDisposable
         await _oneAtATime.WaitAsync();
         try
         {
-            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows);
+            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows, isWrittenDown: false);
             else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
         }
         finally { _oneAtATime.Release(); }
     }
+
+    /// <summary>The front pages left refused at Done, which the server is told of with its next call. Written from any thread.</summary>
+    private readonly ConcurrentQueue<FrontPageStillShows> _leftAtDone = new();
+
+    /// <summary>
+    /// Done left the front page refused, and the course remembers it (#1175,
+    /// ruling 227.5): from here the course's record decides for this window's
+    /// commands too, so whatever puts the front page right later, a window, an
+    /// assistant or a deploy with no window, they forget it. Waits for nothing:
+    /// a command may be waiting for the preview that puts it right.
+    /// </summary>
+    public void TheFrontPageWasLeftAtDone(FrontPageStillShows behind) => _leftAtDone.Enqueue(behind);
 
     /// <summary>Get Ready itself put the front page right (#1175): an earlier refusal is forgotten, by this window and by its server.</summary>
     public async Task TheFrontPageWasPutRight(string courseCode, int section)
@@ -436,9 +451,34 @@ public sealed class SectionVerbs : IAsyncDisposable
         if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
     }
 
-    /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
-    public static Task<bool?> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
-        Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
+    /// <summary>The front page before the classes unticked at Deploy are hidden (<see cref="AssistWorkspace.FrontPageBeforeTheHideAtDeploy"/>), off the caller's thread.</summary>
+    public static Task<string?> TheFrontPageBeforeTheHide(string folder, string courseCode, int section) => Task.Run(() =>
+    {
+        try { return TheMenusOwn(folder).FrontPageBeforeTheHideAtDeploy(courseCode, section); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException) { return null; }   // no working folder: the hide says so
+    });
+
+    /// <summary>Whether it followed them (<see cref="AssistWorkspace.FrontPageAfterTheHideAtDeploy"/>), after a Finish too, off the caller's thread.</summary>
+    public static Task<FrontPageAtDeploy> TheFrontPageAfterTheHide(string folder, string courseCode, int section,
+                                                                   int pagesHidden, string? before) => Task.Run(() =>
+    {
+        try { return TheMenusOwn(folder).FrontPageAfterTheHideAtDeploy(courseCode, section, pagesHidden, before); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException or IOException or UnauthorizedAccessException) { return new FrontPageAtDeploy(null, CannotTell: true); }
+    });
+
+    /// <summary>
+    /// Before a preview or a deploy somebody asked for, a scheduled one
+    /// included: a front page left refused is changed
+    /// (<see cref="AssistWorkspace.ChangeTheFrontPageLeftBehind"/>). On the
+    /// caller's thread, which a page held by another program may keep a moment.
+    /// </summary>
+    public static void ChangeTheFrontPageLeftBehind(string folder, string courseCode, int section)
+    {
+        try { TheMenusOwn(folder).ChangeTheFrontPageLeftBehind(courseCode, section); }
+        catch { }   // no working folder, or anything else: the run that follows goes on, and says what is so
+    }
+
+    private static AssistWorkspace TheMenusOwn(string folder) => new(folder, new NoLauncher()) { Surface = AssistSurface.Menu };
 
     /// <summary>Writing the front page runs no launcher.</summary>
     private sealed class NoLauncher : ILauncherRunner

@@ -38,6 +38,7 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
 
     private var roots: [URL] = []
     private var hosts: [SheetHost] = []
+    private var lockedPages: [URL] = []
     private var listFolder: URL = URL(fileURLWithPath: "/")
 
     // MARK: - Set up
@@ -61,6 +62,9 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         }
         UndoJournalLocation.folderOverride = nil
         try? FileManager.default.removeItem(at: listFolder)
+        for page in lockedPages {
+            try? setLocked(false, page)
+        }
         for root in roots {
             try? FileManager.default.removeItem(at: root)
         }
@@ -234,6 +238,92 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         XCTAssertEqual(closed.times, 0, "the sheet went with its answer")
         XCTAssertEqual(model.stage, .finished)
         XCTAssertNil(model.stoppedChange, "it would be said again")
+    }
+
+    // MARK: - Tests: a locked front page as well (#1175)
+
+    /// Another program saved the one page, and the front page could not
+    /// follow: the front page's message, its Done, then the other one, whose
+    /// OK leaves the answer. MUST FAIL with the second message dropped.
+    func testALockedFrontPageAndAnotherProgramsChangeAreBothRead() async throws {
+        for publishes in [true, false] {
+            let closed: Closed = Closed()
+            let (made, outcome): (AssistFixture.Made, AssistToolOutcome) = try await bothHappen(publishes: publishes)
+            let (model, host): (SectionVerbSheetModel, SheetHost) = aSheet(on: made, closed: closed)
+            model.show(finished: outcome)
+            let first: NSWindow = try await theAlert(of: host, default: "Try Again")
+            let firstWords: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+            XCTAssertTrue(firstWords.contains("The section’s front page still shows"), firstWords)
+            XCTAssertFalse(firstWords.contains("Another change"), firstWords)
+
+            press("Done", in: first)
+            let second: NSWindow = try await theAlert(of: host, default: "OK")
+            try theOtherProgramIsSaid(in: second, publishes: publishes)
+            XCTAssertEqual(closed.times, 0, "the sheet went with its answer")
+
+            press("OK", in: second)
+            let isRead: Bool = await until { return model.stoppedChange == nil && host.sheet?.attachedSheet == nil }
+            XCTAssertTrue(isRead, "a message is still up")
+            XCTAssertEqual(model.stage, .finished)
+            XCTAssertEqual(model.body, outcome.summary)
+            XCTAssertEqual(closed.times, 0, "the sheet went with its answer")
+        }
+    }
+
+    /// Try Again says the front page again while it is locked, and the other
+    /// message comes once it has worked. MUST FAIL with Try Again forgetting it.
+    func testTheOtherProgramIsSaidOnceTryAgainHasWorked() async throws {
+        let closed: Closed = Closed()
+        let (made, outcome): (AssistFixture.Made, AssistToolOutcome) = try await bothHappen(publishes: true)
+        let (model, host): (SectionVerbSheetModel, SheetHost) = aSheet(on: made, closed: closed, tryAgain: {
+            (model: SectionVerbSheetModel) in
+            guard let behind = model.stoppedChange?.frontPage else {
+                return
+            }
+            Task { @MainActor in
+                await model.tryTheFrontPageAgain(behind) {
+                    return await made.runner.tryTheFrontPageAgain(behind)
+                }
+            }
+        })
+        model.show(finished: outcome)
+        let firstStop: StoppedChange = try XCTUnwrap(model.stoppedChange)
+        press("Try Again", in: try await theAlert(of: host, default: "Try Again"))
+        let isSaidAgain: Bool = await until {
+            guard let stop = model.stoppedChange else {
+                return false
+            }
+            return stop != firstStop
+        }
+        XCTAssertTrue(isSaidAgain, "still locked, and nothing says so")
+        XCTAssertNotNil(model.stoppedChange?.frontPage, "the other message came before the front page's was over")
+
+        let again: NSWindow = try await theAlert(of: host, default: "Try Again")
+        try setLocked(false, SectionIndexPointer.indexURL(forSection: 1, in: made.course))
+        press("Try Again", in: again)
+        let last: NSWindow = try await theAlert(of: host, default: "OK")
+        try theOtherProgramIsSaid(in: last, publishes: true)
+        XCTAssertTrue(
+            try String(contentsOf: SectionIndexPointer.indexURL(forSection: 1, in: made.course), encoding: .utf8)
+                .contains("![[Unit 1, Day 2]]")
+        )
+        press("OK", in: last)
+        let isRead: Bool = await until { return model.stoppedChange == nil }
+        XCTAssertTrue(isRead)
+        XCTAssertEqual(model.body, outcome.summary)
+    }
+
+    /// The window closed under the front page's message: nobody is there to
+    /// be told of the other. MUST FAIL with an alert left for a sheet that has gone.
+    func testTheWindowClosedUnderTheFirstMessageSaysNoSecond() async throws {
+        let (made, outcome): (AssistFixture.Made, AssistToolOutcome) = try await bothHappen(publishes: true)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+        )
+        model.show(finished: outcome)
+        XCTAssertNotNil(model.stoppedChange?.frontPage)
+        model.theSheetWentAway()
+        XCTAssertNil(model.stoppedChange)
     }
 
     // MARK: - Tests: one page alone that Plantoir could not finish (ruling 224.G3)
@@ -772,6 +862,42 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         return made
     }
 
+    /// Unit 1, Day 2 published, or hidden, as another program saves it, with
+    /// the front page locked on the class it should no longer show.
+    private func bothHappen(publishes: Bool) async throws -> (AssistFixture.Made, AssistToolOutcome) {
+        openTheDoor()
+        let made: AssistFixture.Made = try aSection(surface: .menu, days: [], published: false)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "One.", in: made.course)
+        try AssistFixture.write(
+            page: "Unit 1, Day 2", publish: publishes ? "false" : "true", date: "2026-09-10", body: "Two.", in: made.course
+        )
+        let frontPage: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        let shown: String = publishes ? "Unit 1, Day 1" : "Unit 1, Day 2"
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n\n![[\(shown)]]\n"
+            .write(to: frontPage, atomically: true, encoding: .utf8)
+        lockedPages.append(frontPage)
+        try setLocked(true, frontPage)
+        race(into: "Unit 1, Day 2.md")
+        let outcome: AssistToolOutcome = await change(["Unit 1, Day 2"], publishes: publishes, on: made)
+        XCTAssertNotNil(outcome.frontPageStillShows, outcome.detail)
+        XCTAssertNotNil(outcome.anotherProgramChanged, outcome.detail)
+        return (made, outcome)
+    }
+
+    /// The second message, with its own words and buttons.
+    private func theOtherProgramIsSaid(in alert: NSWindow, publishes: Bool) throws {
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: alert), ["OK": "\r", "Show in Finder": ""])
+        let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
+        XCTAssertTrue(
+            words.contains("Another change reached “Unit 1, Day 2” as it was \(publishes ? "published" : "hidden")."), words
+        )
+    }
+
+    /// Locks a page as Get Info does, or unlocks it.
+    private func setLocked(_ isLocked: Bool, _ page: URL) throws {
+        try FileManager.default.setAttributes([.immutable: isLocked], ofItemAtPath: page.path)
+    }
+
     private func change(_ pages: [String], publishes: Bool, on made: AssistFixture.Made) async -> AssistToolOutcome {
         return await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
             return await AssistFixture.run(
@@ -846,7 +972,10 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         )
     }
 
-    private func aSheet(on made: AssistFixture.Made, closed: Closed) -> (SectionVerbSheetModel, SheetHost) {
+    private func aSheet(
+        on made: AssistFixture.Made, closed: Closed,
+        tryAgain: @escaping (SectionVerbSheetModel) -> Void = { (_: SectionVerbSheetModel) in }
+    ) -> (SectionVerbSheetModel, SheetHost) {
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .publishPages, course: made.course, sectionNumber: 1,
             title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
@@ -857,6 +986,9 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
             },
             cancel: {
                 closed.times += 1
+            },
+            tryAgain: {
+                tryAgain(model)
             }
         ))
         hosts.append(host)

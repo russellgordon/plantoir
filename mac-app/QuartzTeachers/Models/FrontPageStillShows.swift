@@ -16,9 +16,6 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
         // MARK: - Stored properties
 
-        static let onePublishedLocked: String = "The page was published, but the front page is locked."
-        static let onePublishedReadOnly: String = "The page was published, but the front page is read-only."
-        static let onePublishedAnyOther: String = "The page was published, but the front page could not be changed."
         static let severalPublishedLocked: String = "The pages were published, but the front page is locked."
         static let severalPublishedReadOnly: String = "The pages were published, but the front page is read-only."
         static let severalPublishedAnyOther: String = "The pages were published, but the front page could not be changed."
@@ -33,10 +30,27 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
         static let doneButton: String = "Done"
         static let tryAgainButton: String = "Try Again"
 
+        /// `atDeploy.cancelButton`, in place of Done.
+        static let cancelButton: String = "Cancel"
+
         // MARK: - Functions
 
         static func title(class className: String) -> String {
             return "The section’s front page still shows “\(className)”."
+        }
+
+        /// `askedAgain.nowShows`: the front page has just been changed.
+        static func nowShows(class className: String) -> String {
+            return "The section’s front page now shows “\(className)”."
+        }
+
+        /// `askedAgain.wouldShow`: only the front page is left to change.
+        static func wouldShow(_ due: SectionIndexPointer.AnotherClassShown) -> String {
+            return "The section’s front page would show “\(due.shouldShow)” instead of “\(due.shown)”."
+        }
+
+        static func onePublished(page: String, _ problem: UndoWriteProblem) -> String {
+            return "“\(page)” was published, " + butTheFrontPage(problem)
         }
 
         static func reDated(nouns: String, _ problem: UndoWriteProblem) -> String {
@@ -51,7 +65,7 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
             return "\(course) Section \(section) is ready for the start of the year, " + butTheFrontPage(problem)
         }
 
-        /// How each of the three sentences above ends.
+        /// How each of the four sentences above ends.
         private static func butTheFrontPage(_ problem: UndoWriteProblem) -> String {
             switch problem {
             case .locked:
@@ -66,13 +80,47 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
     /// The change that moved the pages.
     enum Change: Equatable, Sendable {
-        case published(isSeveral: Bool)
+        /// One page, by its file's name without `.md`.
+        case onePublished(page: String)
+        case severalPublished
         case hidden(isSeveral: Bool)
         case reDated(noun: ClassNoun)
 
         /// Roll Over and Get Ready name the course as the sidebar shows it.
         case rolledOver(course: String)
         case madeReady(course: String)
+    }
+
+    /// What became of a front page that was tried again by itself.
+    enum TriedAgain: Equatable, Sendable {
+
+        /// It has just been changed, and shows this class now.
+        case nowShows(String)
+
+        /// It shows the right class already.
+        case nothingToChange
+        case behind(FrontPageStillShows)
+
+        // MARK: - Computed properties
+
+        /// What there is still to say, or nil once it is right.
+        var stillBehind: FrontPageStillShows? {
+            guard case .behind(let said) = self else {
+                return nil
+            }
+            return said
+        }
+    }
+
+    /// Whether the front page followed the classes hidden at Deploy (ruling
+    /// 227.2).
+    enum AtDeploy: Equatable, Sendable {
+        case hasFollowed
+        case behind(FrontPageStillShows)
+
+        /// It could not be read before the hide nor after it, or the course
+        /// is not there: which class it shows is not known.
+        case cannotTell
     }
 
     // MARK: - Stored properties
@@ -83,11 +131,16 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     let stillShows: String
 
     /// Whether the page itself is locked or read-only.
-    let problem: UndoWriteProblem
+    var problem: UndoWriteProblem
 
     /// The section, for Try Again.
     let courseCode: String
     let sectionNumber: Int
+
+    /// Whether every page was as asked already, so that the front page was
+    /// all there was to change: once Try Again has changed it, that is the
+    /// whole answer (ruling 227.3).
+    var isAllThatWasLeft: Bool = false
 
     // MARK: - Computed properties
 
@@ -98,12 +151,14 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     /// What was done, and why the front page did not follow.
     private var whatWasDone: String {
         switch (change, problem) {
-        case (.published(let isSeveral), .locked):
-            return isSeveral ? Wording.severalPublishedLocked : Wording.onePublishedLocked
-        case (.published(let isSeveral), .readOnly):
-            return isSeveral ? Wording.severalPublishedReadOnly : Wording.onePublishedReadOnly
-        case (.published(let isSeveral), .notTold):
-            return isSeveral ? Wording.severalPublishedAnyOther : Wording.onePublishedAnyOther
+        case (.onePublished(let page), _):
+            return Wording.onePublished(page: page, problem)
+        case (.severalPublished, .locked):
+            return Wording.severalPublishedLocked
+        case (.severalPublished, .readOnly):
+            return Wording.severalPublishedReadOnly
+        case (.severalPublished, .notTold):
+            return Wording.severalPublishedAnyOther
         case (.hidden(let isSeveral), .locked):
             return isSeveral ? Wording.severalHiddenLocked : Wording.oneHiddenLocked
         case (.hidden(let isSeveral), .readOnly):
@@ -148,6 +203,15 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     }
 
     // MARK: - Functions
+
+    /// The change that published these pages, by their files' names: one
+    /// page alone is named.
+    static func publishing(_ pages: [String]) -> Change {
+        if pages.count == 1 {
+            return .onePublished(page: pages[0])
+        }
+        return .severalPublished
+    }
 
     /// What to say for how the front page followed, or nil when it did, or
     /// when it shows the right class already and only its date is behind.

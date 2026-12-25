@@ -392,7 +392,7 @@ public sealed class BackupStoppedTests : IDisposable
         // A section changed before Try Again shows its list as it stands now, at its turn.
         Assert.Contains("if (copyForTryAgain is not null || notSaved is not null || backupStopped is not null)", ready);
         Assert.Contains("OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile,", ready);
-        Assert.Contains("showInTurn: ShowWhenTheSlotIsFree);", View("SidebarPane.xaml.cs"));
+        Assert.Contains("showInTurn: ShowWhenTheSlotIsFree,", View("SidebarPane.xaml.cs"));
         // Roll Over's Try Again looks at the website and its domains again, as its own stop does.
         Assert.Contains("if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);", View("SectionVerbDialog.cs"));
     }

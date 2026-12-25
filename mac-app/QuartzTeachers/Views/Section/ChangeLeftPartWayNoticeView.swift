@@ -55,6 +55,13 @@ extension SectionDetailView {
         VStack(spacing: 0) {
             changeLeftPartWayBanner
         }
+        // The change may be a Publish from Links to Hidden Pages, whose
+        // answer is one of its files: put back, that line comes back, and
+        // finished, it goes, whoever did it.
+        .onChange(of: changeOnTheBanner?.id) {
+            refreshEditedMarker()
+            reloadTheHiddenPages()
+        }
         .stoppedChangeAlert(anotherProgramsChange, leave: {
             anotherProgramsChange = nil
             // What waited for this alert to go (`showAnythingWaiting`).
@@ -68,12 +75,18 @@ extension SectionDetailView {
         })
     }
 
+    private var changeOnTheBanner: ChangeLeftPartWay? {
+        guard let folder = workspace.workspaceURL?.path else {
+            return nil
+        }
+        return ChangesLeftPartWay.shared.change(
+            folderPath: folder, courseCode: course.code, sectionNumber: sectionNumber
+        )
+    }
+
     @ViewBuilder
     private var changeLeftPartWayBanner: some View {
-        if let folder = workspace.workspaceURL?.path,
-           let change = ChangesLeftPartWay.shared.change(
-               folderPath: folder, courseCode: course.code, sectionNumber: sectionNumber
-           ) {
+        if let change = changeOnTheBanner {
             ChangeLeftPartWayNoticeView(
                 title: change.title,
                 canPress: ChangesLeftPartWay.shared.canBeSettledNow(change) && !workspace.folderIsAway,

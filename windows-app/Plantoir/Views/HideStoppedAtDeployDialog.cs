@@ -1,8 +1,6 @@
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Models;
-using Plantoir.Services;
 
 namespace Plantoir.Views;
 
@@ -37,13 +35,7 @@ internal static class HideStoppedAtDeployDialog
         return dialog;
     }
 
-    /// <summary>Asks when the window's one place is free. True for Try Again, once it has left the window; Cancel, Escape and a window that has gone are all Cancel.</summary>
-    internal static async Task<bool> AskInTurn(MainWindow window, FactsQuestion stopped)
-    {
-        bool triesAgain = await DialogGate.ShowInTurnAsync(() => Make(stopped), () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed)
-            == ContentDialogResult.Primary;
-        if (!triesAgain) return false;
-        await DialogGate.WhenFreeAsync(() => window.IsClosed ? null : window.Content?.XamlRoot);
-        return !window.IsClosed;
-    }
+    /// <summary>Asks when the window's one place is free. True for Try Again; Cancel, Escape and a window that has gone are all Cancel.</summary>
+    internal static Task<bool> AskInTurn(MainWindow window, Action showsTheSection, FactsQuestion stopped) =>
+        window.AsksToTryAgain(showsTheSection, () => Make(stopped));
 }

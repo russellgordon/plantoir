@@ -1554,8 +1554,9 @@ public sealed partial class AssistWorkspace
     /// backwards, and hiding the newest one falls back to the previous
     /// without a line of code for the case.
     /// </summary>
+    /// <param name="frontPage">Its text, where the caller has it; null reads it, and one that cannot be read is then null too.</param>
     private IndexChange? IndexChangeFor(
-        Course course, int section, IReadOnlyList<PlannedPage> pages, IReadOnlyList<PlannedDate> inherited)
+        Course course, int section, IReadOnlyList<PlannedPage> pages, IReadOnlyList<PlannedDate> inherited, string? frontPage = null)
     {
         var classPages = ClassPages(course, section);
         if (classPages.Count == 0) return null;
@@ -1577,9 +1578,12 @@ public sealed partial class AssistWorkspace
         if (newest is null) return null;   // nothing published: leave the front page alone
 
         string indexPath = SectionIndex.PathFor(course, section);
-        string? indexText;
-        try { indexText = ReadTheFrontPage(indexPath); }
-        catch { return null; }
+        string? indexText = frontPage;
+        if (indexText is null)
+        {
+            try { indexText = ReadTheFrontPage(indexPath); }
+            catch { return null; }
+        }
         if (indexText is null) return null;
 
         var pointer = PointerFor(course, section, newest);
@@ -1843,6 +1847,9 @@ public sealed partial class AssistWorkspace
         // deploy, and grey what waits for one (#991).
         using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing, section);
 
+        // A front page left refused is changed before the build is judged (#1175, ruling 230.1).
+        ChangeTheFrontPageLeftBehind(course.Code, section);
+
         // Built first only when something asks for it (#799, Russell's ruling
         // on #768: every way of deploying reuses the last build when nothing
         // has changed), as the Deploy button asks, and as the mac's
@@ -2088,6 +2095,7 @@ public sealed partial class AssistWorkspace
 
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         using var claim = ClaimTheBuildOrDecline(course, section, "an assistant's rebuild");
+        bool frontPageWasChanged = ChangeTheFrontPageLeftBehind(course.Code, section);   // left refused earlier (#1175)
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         if (build.NeededAnAnswer)
             return new AssistResult(false,
@@ -2100,13 +2108,13 @@ public sealed partial class AssistWorkspace
         return build.Succeeded
             ? new AssistResult(true,
                 AppendingFindings(course, section, build,
-                    $"Rebuilt the preview of {course.Code} Section {section}. No content was changed. " +
+                    $"Rebuilt the preview of {course.Code} Section {section}. {(frontPageWasChanged ? "" : "No content was changed. ")}" +
                     "Look it over in Plantoir, and deploy it there when you're happy."), null)
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
                     // A folder that could not be opened says exactly the ruled
                     // words (#870): nothing goes in front of its title.
-                    (build.FolderNotOpened is null ? "Nothing was changed. " : "")
+                    (build.FolderNotOpened is null && !frontPageWasChanged ? "Nothing was changed. " : "")
                     + PreviewDidNotBuildHere(course, section, build)), null);
     }
 
@@ -2244,7 +2252,8 @@ public sealed partial class AssistWorkspace
         // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
         AnotherProgramChangedAPage? raced = null;
         string? frontPageShows = null;
-        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced };
+        long? stepMade = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade, PagesMoved = changed.Count };
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -2308,10 +2317,11 @@ public sealed partial class AssistWorkspace
 
             bool makesAStep = step.ChangesAnything;
             MakeTheUndoStep(step, tryingAgain: true);
+            stepMade = step.MadeSeq;
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
             // Said of pages that were moved, never of a call that moved none.
             (behind, frontPageShows) = TheFrontPageAfterTheStep(
-                changed.Count == 0 ? null : new FrontPageStillShows.After(plan.Hiding, IsSeveral: changed.Count != 1), course, section);
+                changed.Count == 0 ? null : FrontPageStillShows.After.PublishedOrHid(plan.Hiding, changed), course, section);
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2649,7 +2659,7 @@ public sealed partial class AssistWorkspace
             changedAnything = MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
             if (changed.Count > 0)
-                (behind, _) = TheFrontPageAfterTheStep(new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: changed.Count != 1), course, section);
+                (behind, _) = TheFrontPageAfterTheStep(FrontPageStillShows.After.PublishedOrHid(hidden: !publishing, changed), course, section);
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2684,7 +2694,7 @@ public sealed partial class AssistWorkspace
             return new AssistResult(true, already, backup)
             {
                 EverythingWasAsAsked = declinedSentence is null
-                    ? new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: unitPages.Count != 1) : null,
+                    ? FrontPageStillShows.After.PublishedOrHid(hidden: !publishing, unitPages.Select(page => page.Title).ToList()) : null,
             };
         }
 
@@ -2778,6 +2788,8 @@ public sealed partial class AssistWorkspace
             text = asItIs;
             withDate = index.Pointer is null ? null : SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail);
         }
+        // Held so that it cannot even be read: it has not followed (#1068).
+        catch (Exception error) when (CouldNotBeReadNow(error)) { return new FrontPageFollowing.Refused(IsReadOnly: false, ClassShownInstead(index)); }
         catch { return new FrontPageFollowing.NothingToChange(); }
         if (withDate is null || withDate == text) return new FrontPageFollowing.NothingToChange();
         try { Save(path, withDate); }
@@ -6803,6 +6815,12 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
 
     /// <summary>One page published or hidden while another program saved it (ruling 223.7); null otherwise. Its caller says it.</summary>
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
+
+    /// <summary>The number of the step a publish or hide made on the Undo list, for Cancel at Deploy (ruling 227.2); null when it made none.</summary>
+    public long? StepMade { get; init; }
+
+    /// <summary>How many pages it published or hid, pages that links led to counted.</summary>
+    public int PagesMoved { get; init; }
 }
 
 /// <summary>

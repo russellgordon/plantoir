@@ -15,6 +15,27 @@ import Foundation
 /// a refusal it can retry forever.
 struct AssistToolOutcome: Sendable, Equatable {
 
+    // MARK: - Types
+
+    /// A hide as it went in.
+    nonisolated struct HideMade: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let step: UndoStepOnItsList
+
+        /// Every page hidden, those that links led to counted
+        /// (`whenItCannotFollow.sentencesFill`).
+        let pagesHidden: Int
+
+        /// The section's preview was stopped for it.
+        let previewWasStopped: Bool
+
+        /// It is the newest of the window's own changes: not after a Finish,
+        /// which those do not hold.
+        let isTheNewestChange: Bool
+    }
+
     // MARK: - Stored properties
 
     /// One line for the transcript, in the teacher's language.
@@ -105,6 +126,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// same moment (#1068, ruling 223.7): the change is made, and the menu's
     /// sheet says this over its answer. An assistant reads it in its answer.
     var anotherProgramChanged: AnotherProgramChangedAPage?
+
+    /// The hide this was, for the menu alone: a deploy that waits for it may
+    /// have to take it back (#1068, ruling 227.2). Nil when no page changed.
+    var hideMade: HideMade?
 
     /// The working folder was away, so nothing was read or changed. Only for
     /// the menu's own functions (`SectionVerbs`), never an assistant's answer

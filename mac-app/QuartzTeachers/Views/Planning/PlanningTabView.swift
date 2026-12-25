@@ -239,7 +239,9 @@ struct PlanningTabView: View {
     }
 
     /// The thin bar above the plan: the unit popup, Back, Forward, Reload
-    /// and Open in Browser (#803).
+    /// and Open in Browser (#803). All five are grey while the folder's drive
+    /// is not connected, and come back with it (ruling 228.1): a plan is read
+    /// from that drive.
     var planBar: some View {
         HStack(spacing: 8) {
             Picker(PlanningWording.unitPopup, selection: choiceBinding) {
@@ -249,6 +251,7 @@ struct PlanningTabView: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
+            .disabled(workspace.folderIsAway)
             .accessibilityIdentifier("planningUnitPopup")
             Spacer()
             Button(PlanningWording.back, systemImage: "chevron.left") {
@@ -256,14 +259,14 @@ struct PlanningTabView: View {
             }
             .labelStyle(.iconOnly)
             .help(PlanningWording.back)
-            .disabled(!(model.controller?.canGoBack ?? false))
+            .disabled(!(model.controller?.canGoBack ?? false) || workspace.folderIsAway)
             .accessibilityIdentifier("planningBack")
             Button(PlanningWording.forward, systemImage: "chevron.right") {
                 model.controller?.goForward()
             }
             .labelStyle(.iconOnly)
             .help(PlanningWording.forward)
-            .disabled(!(model.controller?.canGoForward ?? false))
+            .disabled(!(model.controller?.canGoForward ?? false) || workspace.folderIsAway)
             .accessibilityIdentifier("planningForward")
             Button(PlanningWording.reload, systemImage: "arrow.clockwise") {
                 workspace.whenTheFolderIsThere {

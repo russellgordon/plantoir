@@ -305,10 +305,10 @@ public class QuestionDialogScanTests
         ["codexDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["copilotDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["reviseWithCannotStart"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),   // with Try Again it is drawn by AskToTryAgain, as earlierRestoreNotTidied is (#1031, rulings 227.6 and 227.7)
         ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
-        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
+        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
         ["folderCouldNotBeOpened"] = ("MainWindow.Menus.cs", "private async Task OpenRecentChosen("),   // Open Recent; a folder outside the home folder is the mac's alone
         ["coursePagesAreLocked"] = ("Views/SidebarPane.Reference.cs", "private async Task OpenReferenceInObsidian("),
         ["obsidianAddOnsOffer"] = ("Views/ObsidianWorld.cs", "AskOfferAsync(ObsidianAddOnsRequest request)"),
@@ -335,7 +335,7 @@ public class QuestionDialogScanTests
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
-        ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // after a deploy; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
+        ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // at Deploy, which waits; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
         ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)
         ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
@@ -512,6 +512,8 @@ public class QuestionDialogScanTests
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheBackupStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFrontPageIsBehind(", "dialog.Title = behind.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, kept);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]

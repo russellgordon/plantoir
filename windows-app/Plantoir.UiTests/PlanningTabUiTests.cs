@@ -73,7 +73,7 @@ public class PlanningTabUiTests
         catch { return false; }
     }
 
-    private static void WaitToShow(DrivenApp app, string id) =>
+    internal static void WaitToShow(DrivenApp app, string id) =>
         Assert.True(Retry.WhileFalse(() => Showing(app, id), Patience).Result, $"{id} never showed");
 
     /// <summary>The ids of the element with the keyboard and of everything around it.</summary>
@@ -96,7 +96,7 @@ public class PlanningTabUiTests
         catch { return null; }
     }
 
-    private static string Listed(DrivenApp app) => app.Find("planningUnitPopup", "the list of unit plans").Properties.ItemStatus.ValueOrDefault ?? "";
+    internal static string Listed(DrivenApp app) => app.Find("planningUnitPopup", "the list of unit plans").Properties.ItemStatus.ValueOrDefault ?? "";
 
     private static List<string> InTheOpenList(DrivenApp app)
     {
@@ -202,7 +202,7 @@ public class PlanningTabUiTests
     });
 
     /// <summary>A page that is one link, as large as the view, so a click in its middle follows it.</summary>
-    private static string LinkTo(string href) =>
+    internal static string LinkTo(string href) =>
         "<!doctype html><title>plan</title><body style='margin:0'><a href='" + href
         + "' style='display:block;width:100vw;height:100vh;background:#ddd'>next</a></body>";
 
@@ -210,7 +210,7 @@ public class PlanningTabUiTests
     private static string OnScreen(DrivenApp app) =>
         app.FindOrNull("planningReload", TimeSpan.FromMilliseconds(300))?.Properties.ItemStatus.ValueOrDefault ?? "";
 
-    private static void WaitForPage(DrivenApp app, string ending) =>
+    internal static void WaitForPage(DrivenApp app, string ending) =>
         Assert.True(Retry.WhileFalse(() => OnScreen(app).EndsWith(ending, StringComparison.OrdinalIgnoreCase), Patience).Result,
                     $"the plan never showed {ending}; it is on {OnScreen(app)}");
 

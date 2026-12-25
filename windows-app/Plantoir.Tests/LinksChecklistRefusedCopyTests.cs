@@ -279,7 +279,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(tryAt >= 0, "no try before the checklist's Publish");
         string between = code.Substring(tryAt, publish - tryAt);
         Assert.DoesNotContain("}", between, StringComparison.Ordinal);
-        string catchLine = "catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }";
+        const string catchLine = "catch (AssistRefusal refusal)";
         int caught = code.IndexOf(catchLine, publish, StringComparison.Ordinal);
         Assert.True(caught > publish, "no catch of the refusal after the checklist's Publish");
         string afterPublish = code.Substring(publish, caught - publish);
@@ -289,6 +289,8 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
             if (letter == '}') closing += 1;
         }
         Assert.Equal(1, closing);
+        Assert.Contains("refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null", code[caught..], StringComparison.Ordinal);
+        Assert.Contains("return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", code[caught..], StringComparison.Ordinal);
     }
 
     // MARK: - Functions: helpers

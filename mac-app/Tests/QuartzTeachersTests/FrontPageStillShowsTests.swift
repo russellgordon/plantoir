@@ -108,12 +108,14 @@ final class FrontPageStillShowsTests: XCTestCase {
         return try WorkLeaseLivenessTests.contract("class-planning.json", ["sectionIndexPointer", "whenItCannotFollow"])
     }
 
-    private func change(_ name: String, noun: ClassNoun = .class) -> FrontPageStillShows.Change? {
+    private func change(
+        _ name: String, noun: ClassNoun = .class, page: String = "Unit 3, Day 3"
+    ) -> FrontPageStillShows.Change? {
         switch name {
         case "onePublished":
-            return .published(isSeveral: false)
+            return .onePublished(page: page)
         case "severalPublished":
-            return .published(isSeveral: true)
+            return .severalPublished
         case "oneHidden":
             return .hidden(isSeveral: false)
         case "severalHidden":
@@ -137,12 +139,36 @@ final class FrontPageStillShowsTests: XCTestCase {
         )
     }
 
-    /// A contract sentence with its course, section and noun.
-    private func filled(_ sentence: String?, noun: ClassNoun) -> String? {
+    /// A contract sentence with its page, course, section and noun.
+    private func filled(_ sentence: String?, noun: ClassNoun, page: String = "Unit 3, Day 3") -> String? {
         return sentence?
+            .replacingOccurrences(of: "{page}", with: page)
             .replacingOccurrences(of: "{nouns}", with: noun.plural)
             .replacingOccurrences(of: "{course}", with: "ICS3U")
             .replacingOccurrences(of: "{section}", with: "1")
+    }
+
+    /// `sentences` of the contract, for a front page that is locked.
+    private func sentenceWhenLocked(_ change: String, page: String = "") throws -> String {
+        let sentences: [String: [String: Any]] = try XCTUnwrap(rule()["sentences"] as? [String: [String: Any]])
+        let forLocked: [String: String] = try XCTUnwrap(sentences[change]?["locked"] as? [String: String], change)
+        return try XCTUnwrap(filled(forLocked["mac"], noun: .class, page: page), change)
+    }
+
+    /// `askedAgain.nowShows` of the contract: the whole answer once the front
+    /// page has gone in.
+    private func nowShows(_ className: String) throws -> String {
+        let askedAgain: [String: Any] = try XCTUnwrap(rule()["askedAgain"] as? [String: Any])
+        return try XCTUnwrap(askedAgain["nowShows"] as? String)
+            .replacingOccurrences(of: "{class}", with: className)
+    }
+
+    /// `askedAgain.wouldShow` of the contract: the plan.
+    private func wouldShow(_ className: String, insteadOf shown: String) throws -> String {
+        let askedAgain: [String: Any] = try XCTUnwrap(rule()["askedAgain"] as? [String: Any])
+        return try XCTUnwrap(askedAgain["wouldShow"] as? String)
+            .replacingOccurrences(of: "{class}", with: className)
+            .replacingOccurrences(of: "{shown}", with: shown)
     }
 
     // MARK: - Tests: the contract
@@ -184,7 +210,9 @@ final class FrontPageStillShowsTests: XCTestCase {
         for each in try XCTUnwrap(rule()["cases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(each["change"] as? String)
             let noun: ClassNoun = each["nouns"] as? String == "meetings" ? .meeting : .class
-            guard let change = change(name, noun: noun), each["platform"] as? String != "windows" else {
+            let page: String = each["page"] as? String ?? ""
+            XCTAssertEqual(name == "onePublished", !page.isEmpty, "only one page published is named")
+            guard let change = change(name, noun: noun, page: page), each["platform"] as? String != "windows" else {
                 continue
             }
             casesRun += 1
@@ -195,6 +223,54 @@ final class FrontPageStillShowsTests: XCTestCase {
             XCTAssertEqual(said.asSentences, each["asAnAssistant"] as? String, "\(name) \(cause)")
         }
         XCTAssertEqual(casesRun, 10)
+    }
+
+    /// Every case of `askedAgain`, run whole: refused first, then the plan
+    /// and the answer of the same thing asked for again, with the front page
+    /// unlocked meanwhile or still locked (rulings 227.3 and 227.4).
+    func testEveryAskedAgainCaseSaysTheContractsWords() async throws {
+        let askedAgain: [String: Any] = try XCTUnwrap(rule()["askedAgain"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(askedAgain["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 3)
+        for each in cases {
+            let shown: String = try XCTUnwrap(each["shown"] as? String)
+            let newClass: String = try XCTUnwrap(each["class"] as? String)
+            let canBeWritten: Bool = try XCTUnwrap(each["canBeWritten"] as? Bool)
+            let isAHide: Bool = each["change"] as? String == "oneHidden"
+            for surface in [AssistToolRunner.Surface.local, .mcp] {
+                let what: String = "\(surface) \(each)"
+                let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: surface)
+                roots.append(made.root)
+                try AssistFixture.write(
+                    page: "Unit 3, Day 1", publish: "true", date: "2026-09-08", body: "Body.", in: made.course
+                )
+                try AssistFixture.write(
+                    page: "Unit 3, Day 3", publish: isAHide ? "true" : "false", date: "2026-09-14", body: "Body.",
+                    in: made.course
+                )
+                try writeTheFrontPage(showing: shown, dated: isAHide ? "2026-09-14" : "2026-09-08", in: made.course)
+                try lock(frontPage(of: made.course))
+                let tool: String = isAHide ? "unpublish_pages" : "publish_pages"
+                let asked: [String: Any] = ["pages": ["Unit 3, Day 3"]]
+                let first: AssistToolOutcome = await AssistFixture.run(tool, with: asked, on: made.runner)
+                let refusal: String = try XCTUnwrap(rule()["title"] as? String)
+                    .replacingOccurrences(of: "{class}", with: shown) + howToUnlockIt
+                XCTAssertTrue(first.summary.hasSuffix("\n\n" + refusal), "\(what): \(first.summary)")
+
+                if canBeWritten {
+                    try unlock(frontPage(of: made.course))
+                }
+                let plan: AssistToolOutcome = await AssistFixture.run("plan_" + tool, with: asked, on: made.runner)
+                XCTAssertTrue(plan.isPlan, what)
+                XCTAssertEqual(plan.forTheCard, each["plan"] as? String, what)
+                let answer: AssistToolOutcome = await AssistFixture.run(tool, with: asked, on: made.runner)
+                XCTAssertEqual(answer.summary, each["answer"] as? String ?? refusal, what)
+                XCTAssertEqual(answer.detail, each["answer"] as? String ?? refusal, what)
+                XCTAssertTrue(
+                    try text(of: frontPage(of: made.course)).contains("![[\(canBeWritten ? newClass : shown)]]"), what
+                )
+            }
+        }
     }
 
     /// The steps are the ones another change stopped by the front page gives,
@@ -241,11 +317,11 @@ final class FrontPageStillShowsTests: XCTestCase {
         let pages: [String: Data] = otherPages(of: made.course)
         XCTAssertEqual(try stepsOnTheList(), 1)
 
-        let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+        let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
         XCTAssertEqual(stillBehind, behind, "still locked, the same is said again")
 
         try unlock(frontPage(of: made.course))
-        let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+        let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
         XCTAssertNil(now)
         XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"))
         XCTAssertEqual(otherPages(of: made.course), pages, "Try Again wrote a page")
@@ -267,9 +343,11 @@ final class FrontPageStillShowsTests: XCTestCase {
     /// what was really done.
     func testEachWayOfPublishingAndHidingSaysWhatWasDone() async throws {
         let ways: [(tool: String, arguments: [String: Any], sentence: String)] = [
-            ("publish_pages", ["pages": ["Unit 1, Day 2"]], "The page was published, but the front page is locked."),
-            ("publish_pages", ["pages": ["Unit 1"]], "The pages were published, but the front page is locked."),
-            ("publish_class_on", ["date": "2026-09-14"], "The page was published, but the front page is locked."),
+            ("publish_pages", ["pages": ["Unit 1, Day 2"]],
+             try sentenceWhenLocked("onePublished", page: "Unit 1, Day 2")),
+            ("publish_pages", ["pages": ["Unit 1"]], try sentenceWhenLocked("severalPublished")),
+            ("publish_class_on", ["date": "2026-09-14"],
+             try sentenceWhenLocked("onePublished", page: "Unit 1, Day 3")),
         ]
         for way in ways {
             let made: AssistFixture.Made = try aSection(surface: .menu)
@@ -278,6 +356,42 @@ final class FrontPageStillShowsTests: XCTestCase {
             let behind: FrontPageStillShows = try XCTUnwrap(outcome.frontPageStillShows, "\(way) \(outcome.summary)")
             XCTAssertEqual(behind.title, title)
             XCTAssertEqual(behind.paragraphsUnderTheTitle.first, way.sentence)
+        }
+    }
+
+    /// One page of a unit was still hidden: the unit is published by that one
+    /// page, which is the one named. MUST FAIL when the unit's own pages are
+    /// counted in place of the ones that moved.
+    func testAUnitWithOnePageLeftToPublishNamesThatPage() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-10", body: "Body.", in: made.course)
+        try lock(frontPage(of: made.course))
+        let outcome: AssistToolOutcome = await AssistFixture.run(
+            "publish_pages", with: ["pages": ["Unit 1"]], on: made.runner
+        )
+        XCTAssertEqual(
+            outcome.frontPageStillShows?.paragraphsUnderTheTitle.first,
+            try sentenceWhenLocked("onePublished", page: "Unit 1, Day 3")
+        )
+    }
+
+    /// A class whose title on the site is not its file's name is named by its
+    /// file, published by itself, in a unit, and when asked for again.
+    func testTheOnePageIsNamedByItsFile() async throws {
+        let sentence: String = try sentenceWhenLocked("onePublished", page: "Unit 1, Day 3")
+        for asked in ["Unit 1, Day 3", "Unit 1"] {
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-10", body: "Body.", in: made.course)
+            let page: URL = AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course)
+            try text(of: page).replacingOccurrences(of: "title: Unit 1, Day 3", with: "title: Loops")
+                .write(to: page, atomically: true, encoding: .utf8)
+            try lock(frontPage(of: made.course))
+            let first: AssistToolOutcome = await AssistFixture.run("publish_pages", with: ["pages": [asked]], on: made.runner)
+            XCTAssertEqual(first.frontPageStillShows?.paragraphsUnderTheTitle.first, sentence, asked)
+            let again: AssistToolOutcome = await AssistFixture.run(
+                "publish_class_on", with: ["date": "2026-09-14"], on: made.runner
+            )
+            XCTAssertEqual(again.frontPageStillShows?.paragraphsUnderTheTitle.first, sentence, "\(asked), again")
         }
     }
 
@@ -390,7 +504,7 @@ final class FrontPageStillShowsTests: XCTestCase {
 
                 let plan: AssistToolOutcome = await AssistFixture.run("plan_publish_pages", with: asked, on: made.runner)
                 XCTAssertTrue(plan.isPlan, "\(what): \(plan.summary)")
-                XCTAssertEqual(plan.forTheCard, title, what)
+                XCTAssertEqual(plan.forTheCard, try wouldShow("Unit 1, Day 3", insteadOf: "Unit 1, Day 1"), what)
 
                 try unlock(frontPage(of: made.course))
                 let steps: Int = try stepsOnTheList()
@@ -399,7 +513,8 @@ final class FrontPageStillShowsTests: XCTestCase {
                 XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 1]]"), "a plan wrote")
 
                 let done: AssistToolOutcome = await AssistFixture.run("publish_pages", with: asked, on: made.runner)
-                XCTAssertTrue(done.summary.contains("already been published"), "\(what): \(done.summary)")
+                XCTAssertEqual(done.summary, try nowShows("Unit 1, Day 3"), what)
+                XCTAssertEqual(done.detail, try nowShows("Unit 1, Day 3"), what)
                 XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"), what)
                 XCTAssertEqual(otherPages(of: made.course), written, what)
                 XCTAssertEqual(try stepsOnTheList(), steps, what)
@@ -500,9 +615,9 @@ final class FrontPageStillShowsTests: XCTestCase {
         }
     }
 
-    /// Publish Class for a Date, where the front page was refused: an
-    /// assistant's plan says the front page, and asking again, from the menu
-    /// too, puts it right.
+    /// Publish Class for a Date, where the front page was refused: its plan
+    /// says what the front page would show, in the menu's own sheet too and
+    /// with no table there, and asking again puts it right and says so.
     func testAClassForADateAskedForAgainTriesTheFrontPage() async throws {
         for surface in [AssistToolRunner.Surface.local, .mcp, .menu] {
             let made: AssistFixture.Made = try aSection(surface: surface)
@@ -511,13 +626,99 @@ final class FrontPageStillShowsTests: XCTestCase {
             _ = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
             let plan: AssistToolOutcome = await AssistFixture.run("plan_publish_class_on", with: asked, on: made.runner)
             XCTAssertTrue(plan.isPlan, "\(surface)")
-            if surface != .menu {
-                XCTAssertEqual(plan.forTheCard, title, "\(surface)")
+            XCTAssertEqual(plan.forTheCard, try wouldShow("Unit 1, Day 3", insteadOf: "Unit 1, Day 1"), "\(surface)")
+            XCTAssertNil(plan.planTable, "\(surface)")
+            let refused: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            if surface == .menu {
+                XCTAssertEqual(
+                    refused.frontPageStillShows?.paragraphsUnderTheTitle.first,
+                    try sentenceWhenLocked("onePublished", page: "Unit 1, Day 3")
+                )
+            } else {
+                XCTAssertEqual(refused.summary, title + howToUnlockIt, "\(surface)")
             }
             try unlock(frontPage(of: made.course))
-            _ = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            let done: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            XCTAssertEqual(done.summary, try nowShows("Unit 1, Day 3"), "\(surface)")
+            XCTAssertEqual(done.detail, try nowShows("Unit 1, Day 3"), "\(surface)")
+            XCTAssertNil(done.frontPageStillShows, "\(surface)")
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"), "\(surface)")
         }
+    }
+
+    /// Try Again in the sheet, once the front page is unlocked. After Publish
+    /// Class for a Date asked for again, with nothing else to change, the
+    /// answer is what the front page shows now, never "already published";
+    /// after a first publish it is that publish's own; and put right by hand
+    /// meanwhile, "already" stays.
+    func testTryAgainThatWorksEndsOnTheRightAnswer() async throws {
+        let asked: [String: Any] = ["date": "2026-09-14"]
+        for way in ["the first time", "asked again", "put right by hand"] {
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            try lock(frontPage(of: made.course))
+            var outcome: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            let firstAnswer: String = outcome.summary
+            if way != "the first time" {
+                outcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            }
+            let sheet: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: .publishClass, course: made.course, sectionNumber: 1, title: "", item: .publishClassForADate
+            )
+            sheet.show(finished: outcome)
+            // Still locked, then unlocked.
+            for isUnlocked in [false, true] {
+                let behind: FrontPageStillShows = try XCTUnwrap(sheet.stoppedChange?.frontPage, way)
+                if isUnlocked {
+                    try unlock(frontPage(of: made.course))
+                    if way == "put right by hand" {
+                        try writeTheFrontPage(showing: "Unit 1, Day 3", dated: "2026-09-14", in: made.course)
+                    }
+                }
+                await sheet.tryTheFrontPageAgain(behind) {
+                    return await made.runner.tryTheFrontPageAgain(behind)
+                }
+            }
+            XCTAssertNil(sheet.stoppedChange, way)
+            XCTAssertEqual(sheet.stage, .finished, way)
+            var answer: String = firstAnswer
+            if way == "asked again" {
+                answer = try nowShows("Unit 1, Day 3")
+            } else if way == "put right by hand" {
+                answer = AssistWording.alreadyPublishedOne
+            }
+            XCTAssertEqual(sheet.body, answer, way)
+        }
+    }
+
+    /// The front page was refused, and somebody has put the right class on it
+    /// since: nothing was left to change, so the ordinary plan and the
+    /// ordinary answer are given, from every surface.
+    func testAFrontPagePutRightByHandGetsTheOrdinaryAnswer() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp, .menu] {
+            let made: AssistFixture.Made = try aSection(surface: surface)
+            let asked: [String: Any] = ["date": "2026-09-14"]
+            try lock(frontPage(of: made.course))
+            _ = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            try unlock(frontPage(of: made.course))
+            try writeTheFrontPage(showing: "Unit 1, Day 3", dated: "2026-09-14", in: made.course)
+            let plan: AssistToolOutcome = await AssistFixture.run("plan_publish_class_on", with: asked, on: made.runner)
+            XCTAssertFalse(plan.forTheCard.contains("front page"), "\(surface): \(plan.forTheCard)")
+            XCTAssertEqual(plan.planTable != nil, surface == .menu, "\(surface)")
+            let done: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            XCTAssertEqual(done.summary, AssistWording.alreadyPublishedOne, "\(surface)")
+        }
+    }
+
+    /// Publish Pages from the menu keeps its own answer before anything is
+    /// agreed to: only Publish Class for a Date plans the front page there.
+    func testPublishPagesFromTheMenuStillSaysAlreadyPublished() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let asked: [String: Any] = ["pages": ["Unit 1, Day 3"]]
+        try lock(frontPage(of: made.course))
+        _ = await AssistFixture.run("publish_pages", with: asked, on: made.runner)
+        let plan: AssistToolOutcome = await AssistFixture.run("plan_publish_pages", with: asked, on: made.runner)
+        XCTAssertFalse(plan.isPlan)
+        XCTAssertEqual(plan.summary, AssistWording.alreadyPublishedOne)
     }
 
     // MARK: - Tests: Re-date Classes, Roll Over and Get Ready (ruling 223.4)
@@ -599,10 +800,10 @@ final class FrontPageStillShowsTests: XCTestCase {
             XCTAssertEqual(sheet.stoppedChange?.closesItsSheet, false)
 
             let pages: [String: Data] = otherPages(of: made.course)
-            let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+            let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
             XCTAssertEqual(stillBehind, behind)
             try unlock(frontPage(of: made.course))
-            let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+            let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
             XCTAssertNil(now)
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 2]]"))
             XCTAssertEqual(otherPages(of: made.course), pages, "Try Again wrote a page")
@@ -736,14 +937,15 @@ final class FrontPageStillShowsTests: XCTestCase {
 
             let plan: AssistToolOutcome = await AssistFixture.run("plan_re_date_classes", with: [:], on: made.runner)
             XCTAssertTrue(plan.isPlan, "\(surface): \(plan.summary)")
-            XCTAssertEqual(plan.forTheCard, behind, "\(surface)")
+            XCTAssertEqual(plan.forTheCard, try wouldShow("Unit 1, Day 2", insteadOf: "Unit 1, Day 4"), "\(surface)")
             let again: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
             XCTAssertEqual(again.summary, behind + howToUnlockIt, "\(surface)")
             XCTAssertEqual(again.detail, behind + howToUnlockIt, "\(surface)")
 
             try unlock(frontPage(of: made.course))
             let done: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
-            XCTAssertTrue(done.summary.contains("already on the day"), "\(surface): \(done.summary)")
+            XCTAssertEqual(done.summary, try nowShows("Unit 1, Day 2"), "\(surface)")
+            XCTAssertEqual(done.detail, try nowShows("Unit 1, Day 2"), "\(surface)")
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 2]]"), "\(surface)")
             XCTAssertEqual(otherPages(of: made.course), pages, "\(surface)")
             XCTAssertEqual(try stepsOnTheList(), steps, "\(surface)")
@@ -767,7 +969,12 @@ final class FrontPageStillShowsTests: XCTestCase {
             let answer: [String: Any] = ["rollover": "yes", "website": "same"]
             let plan: AssistToolOutcome = await AssistFixture.run("plan_re_date_classes", with: answer, on: made.runner)
             XCTAssertTrue(plan.isPlan, "\(surface)")
-            XCTAssertEqual(plan.forTheCard, behind + "\n\nKeep deploying this section to the old website.", "\(surface)")
+            XCTAssertEqual(
+                plan.forTheCard,
+                try wouldShow("Unit 1, Day 2", insteadOf: "Unit 1, Day 4")
+                    + "\n\nKeep deploying this section to the old website.",
+                "\(surface)"
+            )
 
             let second: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: answer, on: made.runner)
             XCTAssertTrue(second.summary.contains("website"), "\(surface): the website is lost: \(second.summary)")
@@ -777,7 +984,11 @@ final class FrontPageStillShowsTests: XCTestCase {
 
             try unlock(frontPage(of: made.course))
             let third: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: answer, on: made.runner)
-            XCTAssertFalse(third.summary.contains("front page"), "\(surface): \(third.summary)")
+            XCTAssertTrue(third.summary.contains("website"), "\(surface): the website is lost: \(third.summary)")
+            for said in [third.summary, third.detail] {
+                XCTAssertTrue(said.hasSuffix("\n\n" + (try nowShows("Unit 1, Day 2"))), "\(surface): \(said)")
+                XCTAssertFalse(said.contains("already on the day"), "\(surface): \(said)")
+            }
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 2]]"), "\(surface)")
         }
     }
@@ -900,7 +1111,8 @@ final class FrontPageStillShowsTests: XCTestCase {
                 SectionVerbs.publishClass(course: "ICS3U", section: 1, on: firstDay, planning: false),
                 item: .publishClassForADate, courseCode: "ICS3U", sectionNumber: 1
             )
-            XCTAssertTrue(said.summary.contains("already"), said.summary)
+            let answer: String = triedAgain ? AssistWording.alreadyPublishedOne : try nowShows("Unit 1, Day 1")
+            XCTAssertEqual(said.summary, answer)
             let shown: String = triedAgain ? "![[Unit 1, Day 3]]" : "![[Unit 1, Day 1]]"
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains(shown), "tried again: \(triedAgain)")
         }
@@ -939,6 +1151,44 @@ final class FrontPageStillShowsTests: XCTestCase {
         XCTAssertNil(quiet.stoppedChange)
     }
 
+    /// The trail says that nothing was changed only when nothing was: not
+    /// where Get Ready asked for again changed the front page.
+    func testTheTrailDoesNotSayNothingWasChangedWhenTheFrontPageWas() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: surface)
+            try lock(frontPage(of: made.course))
+            let source: String = surface == .mcp ? "mcp" : "assistant"
+            let line: String = ActivityTrail.startOfYearNotDoneLine(source: source, reason: "nothingToDo")
+            var linesExpected: Int = 0
+            for step in ["made ready", "still refused", "changed", "nothing left"] {
+                if step == "changed" {
+                    try unlock(frontPage(of: made.course))
+                }
+                let planned: AssistToolOutcome = await AssistFixture.run(
+                    "plan_prepare_for_start_of_year", with: [:], on: made.runner
+                )
+                var code: String = StartOfYearPlanner.planCode(in: planned.detail) ?? ""
+                if code.isEmpty {
+                    guard case .success(let plan) = StartOfYearPlanner.plan(
+                        forSection: 1, in: made.course, workspaceURL: made.root, today: made.runner.today,
+                        scheduledDeploy: nil
+                    ) else {
+                        return XCTFail("\(surface) \(step): no plan")
+                    }
+                    code = plan.fingerprint
+                }
+                _ = await AssistFixture.run("prepare_for_start_of_year", with: ["planCode": code], on: made.runner)
+                if step == "still refused" || step == "nothing left" {
+                    linesExpected += 1
+                }
+                let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+                XCTAssertEqual(
+                    trail.components(separatedBy: line).count - 1, linesExpected, "\(surface) \(step): \(trail)"
+                )
+            }
+        }
+    }
+
     /// From an assistant: under the answer; asked again, its plan carries a
     /// code, and the front page is tried before "nothing to do".
     func testAnAssistantsGetReadyAskedAgainTriesTheFrontPage() async throws {
@@ -957,7 +1207,10 @@ final class FrontPageStillShowsTests: XCTestCase {
 
             let plan: AssistToolOutcome = await AssistFixture.run("plan_prepare_for_start_of_year", with: [:], on: made.runner)
             XCTAssertTrue(plan.isPlan, "\(surface): \(plan.summary)")
-            XCTAssertTrue(plan.forTheCard.hasPrefix(behind), "\(surface): \(plan.forTheCard)")
+            XCTAssertEqual(
+                plan.forTheCard, try wouldShow("Unit 1, Day 1", insteadOf: "Unit 1, Day 3"),
+                "\(surface): the teacher's card is the sentence alone"
+            )
             let secondCode: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: plan.detail), "\(surface): no code")
             let again: AssistToolOutcome = await AssistFixture.run(
                 "prepare_for_start_of_year", with: ["planCode": secondCode], on: made.runner
@@ -968,7 +1221,7 @@ final class FrontPageStillShowsTests: XCTestCase {
             let done: AssistToolOutcome = await AssistFixture.run(
                 "prepare_for_start_of_year", with: ["planCode": secondCode], on: made.runner
             )
-            XCTAssertFalse(done.summary.contains("front page"), "\(surface): \(done.summary)")
+            XCTAssertEqual(done.summary, try nowShows("Unit 1, Day 1"), "\(surface)")
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 1]]"), "\(surface)")
             XCTAssertEqual(try stepsOnTheList(), steps, "\(surface)")
         }
@@ -976,29 +1229,29 @@ final class FrontPageStillShowsTests: XCTestCase {
 
     // MARK: - Tests: Deploy
 
-    /// The classes unticked at Deploy are hidden and the front page is
-    /// locked: kept by the section's run while it deploys, and handed over
-    /// once when the deploy is over.
-    func testARunKeepsTheFrontPageUntilItsDeployIsOver() {
-        let left: FrontPageStillShows = behind(.hidden(isSeveral: true), .locked)
-        let run: SectionDeployRun = SectionDeployRun()
-        run.keepTheFrontPage(leftBehind: left, aDeployFollows: true)
-        XCTAssertNil(run.frontPageToShow, "said before the deploy began")
-        run.isPreparing = true
-        run.noteTheDeployIsOver()
-        XCTAssertNil(run.frontPageToShow, "said while another deploy of the section runs")
-        run.isPreparing = false
-        XCTAssertEqual(run.frontPageToShow, left)
-        run.noteTheFrontPageShown()
-        XCTAssertNil(run.frontPageToShow, "said twice")
-
-        run.keepTheFrontPage(leftBehind: left, aDeployFollows: false)
-        XCTAssertEqual(run.frontPageToShow, left, "nothing is deployed, so there is nothing to wait for")
-        run.keepTheFrontPage(leftBehind: nil, aDeployFollows: false)
-        XCTAssertNil(run.frontPageToShow, "the front page followed this time")
+    /// Every Mac case of `atDeploy`, whole, with its buttons: Cancel in place
+    /// of Done, and the sheet goes with it.
+    func testAtDeployTheContractsWordsAndButtons() throws {
+        let atDeploy: [String: Any] = try XCTUnwrap(rule()["atDeploy"] as? [String: Any])
+        XCTAssertEqual(atDeploy["cancelButton"] as? String, FrontPageStillShows.Wording.cancelButton)
+        var casesRun: Int = 0
+        for each in try XCTUnwrap(atDeploy["cases"] as? [[String: Any]]) where each["platform"] as? String != "windows" {
+            let name: String = try XCTUnwrap(each["change"] as? String)
+            XCTAssertEqual(each["cause"] as? String, "locked")
+            let said: StoppedChange = StoppedChange(holdingTheDeploy: FrontPageStillShows(
+                change: try XCTUnwrap(change(name)), stillShows: try XCTUnwrap(each["shows"] as? String),
+                problem: .locked, courseCode: "ICS3U", sectionNumber: 1
+            ))
+            XCTAssertEqual([said.title] + said.paragraphs, each["sheet"] as? [String], name)
+            XCTAssertEqual([said.leaveButton, said.tryAgainButton], each["buttons"] as? [String], name)
+            XCTAssertTrue(said.closesItsSheet, name)
+            casesRun += 1
+        }
+        XCTAssertEqual(casesRun, 2)
+        XCTAssertFalse(StoppedChange(behind(.severalPublished, .locked)).closesItsSheet, "Publish Pages… lost its answer")
     }
 
-    /// Looked at again before it is said: still behind only while the page
+    /// Looked at again: still behind only while the page
     /// shows the class it named and that is not the newest visible one.
     func testAFrontPageLeftBehindIsLookedAtAgain() throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)
@@ -1026,25 +1279,6 @@ final class FrontPageStillShowsTests: XCTestCase {
         XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .couldNotBeRead)
     }
 
-    /// Deploy's own path: the hide is given the section's own run, which keeps
-    /// what it says of the front page (run in `DeployOffersTryAgainTests`), and
-    /// every way out of the deploy lets it be said.
-    func testDeployHandsOverWhatTheHideSaid() throws {
-        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
-            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
-        ))
-        let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
-        XCTAssertTrue(answer.contains("let run: SectionDeployRun = deployRun\n"), "another section's run, once she has gone there")
-        XCTAssertTrue(answer.contains("with: verbs, for: run, isTryingAgain: isTryingAgain"))
-        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
-            "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
-        ))
-        let deploy: String = try DeployAsksAboutLaterClassesTests.body(of: "    func deployAndWait(", in: view)
-        let over: Range<String.Index> = try XCTUnwrap(deploy.range(of: "run.noteTheDeployIsOver()"))
-        let firstWayOut: Range<String.Index> = try XCTUnwrap(deploy.range(of: "SectionDetailView.deployIsUnderWay("))
-        XCTAssertLessThan(over.lowerBound, firstWayOut.lowerBound, "a deploy refused early never says it")
-    }
-
     /// An outside assistant's own undo takes the front page back with the
     /// pages, though it followed them later.
     func testAnOutsideAssistantsUndoTakesTheFrontPageBackToo() async throws {
@@ -1060,5 +1294,436 @@ final class FrontPageStillShowsTests: XCTestCase {
         _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
         XCTAssertTrue(try text(of: AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course)).contains("publish: false"))
         XCTAssertEqual(try text(of: frontPage(of: made.course)), before)
+    }
+
+    // MARK: - Tests: left behind, and put right at the next preview or deploy
+
+    /// What the course remembers, or nil.
+    private func remembered(in course: Course) -> String? {
+        return FrontPageLeftBehind.refusedWith(courseDirectory: course.directoryURL, section: 1)
+    }
+
+    /// Unit 3, Day 1 published and on the front page, and Day 3 hidden.
+    private func aUnitWithDayThreeHidden(surface: AssistToolRunner.Surface) throws -> AssistFixture.Made {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: surface)
+        roots.append(made.root)
+        let pages: [(title: String, publish: String, date: String)] = [
+            ("Unit 3, Day 1", "true", "2026-09-08"), ("Unit 3, Day 2", "true", "2026-09-04"),
+            ("Unit 3, Day 3", "false", "2026-09-14"),
+        ]
+        for page in pages {
+            try AssistFixture.write(
+                page: page.title, publish: page.publish, date: page.date, body: "Body.", in: made.course
+            )
+        }
+        try writeTheFrontPage(showing: "Unit 3, Day 1", dated: "2026-09-08", in: made.course)
+        return made
+    }
+
+    /// Publishes with the front page locked: from an assistant, or from the
+    /// menu's sheet, whose alert's Done is then pressed.
+    private func leaveTheFrontPageBehind(
+        in made: AssistFixture.Made, verbs: SectionVerbs? = nil, publishing pages: [String] = ["Unit 3, Day 3"]
+    ) async throws {
+        try lock(frontPage(of: made.course))
+        let outcome: AssistToolOutcome = await AssistFixture.run("publish_pages", with: ["pages": pages], on: made.runner)
+        guard outcome.frontPageStillShows != nil else {
+            return
+        }
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+        )
+        model.show(finished: outcome)
+        XCTAssertNil(remembered(in: made.course), "remembered before Done")
+        model.leaveTheStop(verbs)
+        XCTAssertNil(model.stoppedChange)
+        XCTAssertEqual(model.stage, .finished, "Done took the answer away")
+    }
+
+    private func linesOfAFrontPagePutRight() -> [String] {
+        var lines: [String] = []
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        for line in trail.components(separatedBy: "\n") where line.contains("changed a front page left behind") {
+            lines.append(line)
+        }
+        return lines
+    }
+
+    /// Every case of `afterDone`: refused, left, then the next preview, deploy
+    /// or scheduled deploy (rulings 227.5, 230.1 and 230.2).
+    func testEveryAfterDoneCaseLeavesWhatTheContractSays() async throws {
+        let afterDone: [String: Any] = try XCTUnwrap(rule()["afterDone"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(afterDone["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 9)
+        for each in cases {
+            let what: String = "\(each)"
+            let isAnAssistants: Bool = each["leftBy"] as? String == "assistant"
+            let surfaces: [AssistToolRunner.Surface] = isAnAssistants ? [.local, .mcp] : [.menu]
+            for surface in surfaces {
+                let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+                let linesBefore: Int = linesOfAFrontPagePutRight().count
+                try await leaveTheFrontPageBehind(in: made)
+                let refusedWith: String = try XCTUnwrap(each["refusedWith"] as? String)
+                XCTAssertEqual(remembered(in: made.course), refusedWith, what)
+
+                try unlock(frontPage(of: made.course))
+                let showsAtTheNext: String = try XCTUnwrap(each["showsAtTheNext"] as? String)
+                if showsAtTheNext != refusedWith {
+                    try writeTheFrontPage(showing: showsAtTheNext, dated: "2026-09-04", in: made.course)
+                }
+                if each["canBeWritten"] as? Bool == false {
+                    try lock(frontPage(of: made.course))
+                }
+                let steps: Int = try stepsOnTheList()
+                let pages: [String: Data] = otherPages(of: made.course)
+                if each["next"] as? String == "scheduledDeploy" {
+                    ScheduledDeploy.putTheFrontPageRight(
+                        section: (courseDirectory: made.course.directoryURL, courseCode: "ICS3U", sectionNumber: 1)
+                    )
+                } else {
+                    FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+                }
+
+                let showsAfter: String = try XCTUnwrap(each["showsAfter"] as? String)
+                XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[\(showsAfter)]]"), what)
+                let isStillRemembered: Bool = remembered(in: made.course) != nil
+                XCTAssertEqual(isStillRemembered, each["remembered"] as? Bool, what)
+                XCTAssertEqual(try stepsOnTheList(), steps, "\(what): an Undo step of its own")
+                XCTAssertEqual(otherPages(of: made.course), pages, "\(what): a page was written")
+                let lines: [String] = linesOfAFrontPagePutRight()
+                XCTAssertEqual(lines.count - linesBefore, showsAfter == showsAtTheNext ? 0 : 1, what)
+                if showsAfter != showsAtTheNext {
+                    XCTAssertTrue(lines.last?.hasSuffix(
+                        "ICS3U/1 · changed a front page left behind — \(showsAfter) in place of \(refusedWith)"
+                    ) == true, "\(lines)")
+                }
+            }
+        }
+    }
+
+    /// The record's place, keys and bytes, which Windows reads and writes too.
+    func testTheRecordIsTheContracts() async throws {
+        let format: [String: Any] = try WorkLeaseLivenessTests.contract("file-formats.json", ["frontPageLeftBehind"])
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made)
+        let place: URL = FrontPageLeftBehind.fileURL(courseDirectory: made.course.directoryURL, section: 1)
+        let path: String = try XCTUnwrap(format["path"] as? String)
+            .replacingOccurrences(of: "<CODE>", with: "ICS3U").replacingOccurrences(of: "<N>", with: "1")
+        XCTAssertTrue(place.path.hasSuffix("/" + path), place.path)
+        XCTAssertEqual(
+            try text(of: place), "{\n  \"refusedWith\" : \"Unit 3, Day 1\",\n  \"version\" : 1\n}"
+        )
+        let written: [String: Any] = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: place)) as? [String: Any]
+        )
+        let keys: [String: Any] = try XCTUnwrap(format["keys"] as? [String: Any])
+        XCTAssertEqual(Set(written.keys), Set(keys.keys))
+        // As Windows' other records are written: other spacing, a version in
+        // quotes and a line end.
+        try "{\r\n  \"version\": \"1\",\r\n  \"refusedWith\": \"Unit 3, Day 2\"\r\n}\r\n"
+            .write(to: place, atomically: true, encoding: .utf8)
+        XCTAssertEqual(remembered(in: made.course), "Unit 3, Day 2")
+    }
+
+    /// Get Ready's own Done, with its window's commands and without.
+    func testGetReadysDoneIsRememberedToo() async throws {
+        for hasVerbs in [true, false] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: .menu)
+            let verbs: SectionVerbs? = hasVerbs ? SectionVerbs(folderPath: made.root.path, siteWork: made.siteWork) : nil
+            try lock(frontPage(of: made.course))
+            let model: StartOfYearSheetModel = await getReady(made, verbs: verbs)
+            XCTAssertNil(remembered(in: made.course), "remembered before Done")
+            model.letGoOfTheStop()
+            XCTAssertNil(model.stoppedChange)
+            XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 3", "its window's commands: \(hasVerbs)")
+            try unlock(frontPage(of: made.course))
+            FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 1]]"))
+            XCTAssertNil(remembered(in: made.course))
+        }
+    }
+
+    /// The window closed with the message up counts as Done; with the message
+    /// that holds a deploy up it is the deploy's Cancel, and nothing is kept.
+    func testTheSheetGoneWithItsMessageUpRemembersTheFrontPage() async throws {
+        for holdsTheDeploy in [false, true] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+            try lock(frontPage(of: made.course))
+            let outcome: AssistToolOutcome = await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Unit 3, Day 3"]], on: made.runner
+            )
+            let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+            )
+            model.show(finished: outcome)
+            XCTAssertNotNil(model.stoppedChange?.frontPage)
+            model.stoppedChange?.holdsTheDeploy = holdsTheDeploy
+            XCTAssertNil(remembered(in: made.course))
+            model.theSheetWentAway()
+            XCTAssertEqual(
+                remembered(in: made.course), holdsTheDeploy ? nil : "Unit 3, Day 1", "holds the deploy: \(holdsTheDeploy)"
+            )
+        }
+    }
+
+    /// The same for Get Ready's sheet, which is told when it goes.
+    func testGetReadysSheetGoneWithItsMessageUpRemembersTheFrontPage() async throws {
+        let made: AssistFixture.Made = try aYearToGetReady(surface: .menu)
+        try lock(frontPage(of: made.course))
+        let model: StartOfYearSheetModel = await getReady(made)
+        XCTAssertNotNil(model.stoppedChange?.frontPage)
+        XCTAssertNil(remembered(in: made.course))
+        model.theSheetWentAway()
+        XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 3")
+        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift"
+        ))
+        XCTAssertTrue(view.contains("ToldWhenItsSheetGoes("), "nothing tells the sheet that it has gone")
+        XCTAssertTrue(view.contains("theSheetWentAway: model.theSheetWentAway"))
+    }
+
+    /// A later change that the front page follows forgets it.
+    func testAFrontPageThatFollowsALaterChangeIsForgotten() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made, publishing: ["Unit 1, Day 2"])
+        XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 1")
+        try unlock(frontPage(of: made.course))
+        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 3"]], on: made.runner)
+        XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"))
+        XCTAssertNil(remembered(in: made.course))
+    }
+
+    /// Undo of the change it was refused after forgets it, so a class the
+    /// teacher has on the front page stays.
+    func testUndoOfTheChangeForgetsTheFrontPage() async throws {
+        for surface in [AssistToolRunner.Surface.menu, .local] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            try await leaveTheFrontPageBehind(in: made)
+            XCTAssertEqual(remembered(in: made.course), "Unit 3, Day 1", "\(surface)")
+            try await undoTheNewest(in: made)
+            XCTAssertNil(remembered(in: made.course), "\(surface)")
+            try unlock(frontPage(of: made.course))
+            // Published by hand in Obsidian, with the older class kept there.
+            try AssistFixture.write(
+                page: "Unit 3, Day 3", publish: "true", date: "2026-09-14", body: "Body.", in: made.course
+            )
+            FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 3, Day 1]]"), "\(surface)")
+        }
+    }
+
+    /// Put right at a preview, then the change undone: the front page goes
+    /// back with the pages, from the Edit menu and from an outside assistant.
+    func testUndoAfterItWasPutRightPutsTheFrontPageBack() async throws {
+        for surface in [AssistToolRunner.Surface.menu, .local, .mcp] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            let before: String = try text(of: frontPage(of: made.course))
+            try await leaveTheFrontPageBehind(in: made)
+            try unlock(frontPage(of: made.course))
+            FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 3, Day 3]]"), "\(surface)")
+            if surface == .mcp {
+                _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+            } else {
+                try await undoTheNewest(in: made)
+            }
+            XCTAssertTrue(
+                try text(of: AssistFixture.pageURL(of: "Unit 3, Day 3", in: made.course)).contains("publish: false")
+            )
+            XCTAssertEqual(try text(of: frontPage(of: made.course)), before, "\(surface)")
+        }
+    }
+
+    /// An outside assistant's own undo forgets it, for the change it was
+    /// refused after and no other.
+    func testAnOutsideAssistantsUndoForgetsTheFrontPage() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .mcp)
+        try await leaveTheFrontPageBehind(in: made)
+        XCTAssertEqual(remembered(in: made.course), "Unit 3, Day 1")
+        _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertNil(remembered(in: made.course))
+    }
+
+    /// Cancel at Deploy takes back a hide that nothing was remembered of: a
+    /// front page an earlier change left behind is still remembered.
+    func testAHideTakenBackAtDeployKeepsWhatAnEarlierChangeLeft() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made, publishing: ["Unit 1, Day 2", "Unit 1, Day 3"])
+        _ = await AssistFixture.run("unpublish_pages", with: ["pages": ["Unit 1, Day 3"]], on: made.runner)
+        XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 1")
+        UndoMaintainers.registerTheAppsFrontPage()
+        let list: UndoJournal = try UndoJournalLocation.theOneListOfATest()
+        let hide: Int = try XCTUnwrap(list.read().stepsOnTheList.last?.step.seq)
+        let root: URL = made.root
+        let outcome: UndoOutcome = await list.undoNewestAndRederive(
+            judged: .takingBack(hide), resolveRoot: { (_: UndoWorkingFolder) -> URL? in return root }
+        )
+        guard case .undone = outcome else {
+            return XCTFail("\(outcome)")
+        }
+        XCTAssertEqual(remembered(in: made.course), "Unit 1, Day 1")
+    }
+
+    /// Put right at a preview, and an older class then put back by the
+    /// teacher: the same conversation, or window, asked again leaves it.
+    func testWhatAConversationWasRefusedIsForgottenOnceItHasGoneIn() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp, .menu] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            let verbs: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: made.siteWork)
+            let before: String = try text(of: frontPage(of: made.course))
+            let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-14"))
+            let call: AssistToolCall = SectionVerbs.publishClass(course: "ICS3U", section: 1, on: day, planning: false)
+            if surface == .menu {
+                try lock(frontPage(of: made.course))
+                let outcome: AssistToolOutcome = await verbs.perform(
+                    call, item: .publishClassForADate, courseCode: "ICS3U", sectionNumber: 1
+                )
+                verbs.leaveTheFrontPageBehind(try XCTUnwrap(outcome.frontPageStillShows))
+            } else {
+                try await leaveTheFrontPageBehind(in: made)
+            }
+            try unlock(frontPage(of: made.course))
+            FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+            try before.write(to: frontPage(of: made.course), atomically: true, encoding: .utf8)
+            let again: AssistToolOutcome
+            if surface == .menu {
+                again = await verbs.perform(call, item: .publishClassForADate, courseCode: "ICS3U", sectionNumber: 1)
+            } else {
+                again = await made.runner.run(call: call)
+            }
+            XCTAssertTrue(again.summary.contains("already"), "\(surface): \(again.summary)")
+            XCTAssertEqual(try text(of: frontPage(of: made.course)), before, "\(surface)")
+        }
+    }
+
+    /// A front page that cannot be read tells nothing: it is tried again the
+    /// time after.
+    func testAFrontPageThatCannotBeReadIsStillRemembered() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made)
+        let place: URL = frontPage(of: made.course)
+        try unlock(place)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: place.path)
+        FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+        XCTAssertEqual(remembered(in: made.course), "Unit 3, Day 1")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: place.path)
+        FrontPageLeftBehind.putRight(forSection: 1, in: made.course)
+        XCTAssertTrue(try text(of: place).contains("![[Unit 3, Day 3]]"))
+    }
+
+    /// A record that names no class is of no use, so it goes, and the front
+    /// page is left alone. One that cannot be read just now is kept.
+    func testARecordThatNamesNoClassIsRemoved() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made)
+        try unlock(frontPage(of: made.course))
+        let before: String = try text(of: frontPage(of: made.course))
+        let record: URL = FrontPageLeftBehind.fileURL(courseDirectory: made.course.directoryURL, section: 1)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: record.path)
+        XCTAssertFalse(FrontPageLeftBehind.putRight(forSection: 1, in: made.course))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: record.path)
+        for unusable in ["not a record", "{\"version\": 1}"] {
+            try Data(unusable.utf8).write(to: record)
+            XCTAssertFalse(FrontPageLeftBehind.putRight(forSection: 1, in: made.course))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), unusable)
+        }
+        XCTAssertEqual(try text(of: frontPage(of: made.course)), before)
+    }
+
+    /// A course kept for reference is never written, neither its front page
+    /// nor what is remembered.
+    func testACourseKeptForReferenceIsNeverWritten() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made)
+        try unlock(frontPage(of: made.course))
+        let settings: URL = made.course.directoryURL.appendingPathComponent("course_config.json")
+        var values: [String: Any] = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: settings)) as? [String: Any]
+        )
+        values["kept_for_reference"] = true
+        try JSONSerialization.data(withJSONObject: values).write(to: settings)
+        let kept: Course = Course(
+            code: "ICS3U", directoryURL: made.course.directoryURL,
+            configuration: try CourseConfiguration(contentsOf: settings)
+        )
+        XCTAssertTrue(kept.isKeptForReference)
+        let before: String = try text(of: frontPage(of: kept))
+        FrontPageLeftBehind.putRight(forSection: 1, in: kept)
+        XCTAssertEqual(try text(of: frontPage(of: kept)), before)
+        XCTAssertEqual(remembered(in: kept), "Unit 3, Day 1", "the reference course's folder was written")
+        XCTAssertFalse(FrontPageLeftBehind.remember(refusedWith: "Unit 3, Day 2", forSection: 1, in: kept))
+        XCTAssertEqual(remembered(in: kept), "Unit 3, Day 1")
+    }
+
+    /// Rebuild Preview, asked for, changes it before the site is built.
+    func testARebuildAskedForPutsTheFrontPageRightFirst() async throws {
+        for surface in [AssistToolRunner.Surface.mcp, .menu] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            try await leaveTheFrontPageBehind(in: made)
+            try unlock(frontPage(of: made.course))
+            let place: URL = frontPage(of: made.course)
+            var shownAtTheBuild: String = ""
+            made.siteWork.whenARebuildStarts = {
+                shownAtTheBuild = (try? String(contentsOf: place, encoding: .utf8)) ?? ""
+            }
+            _ = await AssistFixture.run("rebuild_preview", with: [:], on: made.runner)
+            XCTAssertTrue(shownAtTheBuild.contains("![[Unit 3, Day 3]]"), "\(surface): \(shownAtTheBuild)")
+        }
+    }
+
+    /// Where it is put right: at the Preview button before today's class is
+    /// asked about, at a rebuild asked for, and at Deploy once nothing can
+    /// refuse it and before what to build is decided. Never in the start every
+    /// preview Plantoir begins by itself goes through.
+    func testItIsPutRightOnlyWhereTheTeacherPreviewsOrDeploys() throws {
+        let putRight: String = "FrontPageLeftBehind.putRight("
+        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
+        ))
+        func isBefore(_ first: String, _ second: String, in body: String) throws -> Bool {
+            let one: Range<String.Index> = try XCTUnwrap(body.range(of: first), "no \(first)")
+            let other: Range<String.Index> = try XCTUnwrap(body.range(of: second), "no \(second)")
+            return one.lowerBound < other.lowerBound
+        }
+        XCTAssertEqual(view.components(separatedBy: putRight).count - 1, 2)
+        let rightBefore: String = "putTheFrontPageRightBeforeAPreview()"
+        let looks: String = try DeployAsksAboutLaterClassesTests.body(of: "func \(rightBefore)", in: view)
+        XCTAssertTrue(try isBefore("guard frontPageQuestionMayBeAsked()", putRight, in: looks))
+        let press: String = try DeployAsksAboutLaterClassesTests.body(of: "func pressPreview(opensAt:", in: view)
+        XCTAssertTrue(try isBefore(rightBefore, "todaysClassOffer()", in: press))
+        // Preview Again is pressed too: after a repair, and in Course Settings.
+        let repair: String = try DeployAsksAboutLaterClassesTests.body(of: "func rebuildAfterRepair()", in: view)
+        XCTAssertTrue(try isBefore("await stopPreviewAndWait()", rightBefore, in: repair))
+        XCTAssertTrue(try isBefore(rightBefore, "startPreview()", in: repair))
+        XCTAssertTrue(view.contains("putTheFrontPageRight: { \(rightBefore) }"))
+        XCTAssertEqual(
+            view.components(separatedBy: rightBefore).count - 1, 4,
+            "declared once, and called at the button, after a repair and for Course Settings"
+        )
+        let settings: String = try DeployAsksAboutLaterClassesTests.body(
+            of: "func previewAgain(sections:",
+            in: DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+                "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
+            ))
+        )
+        XCTAssertTrue(try isBefore("await controller.stopPreview()", "controller.putTheFrontPageRight()", in: settings))
+        XCTAssertTrue(try isBefore("controller.putTheFrontPageRight()", "controller.startPreview()", in: settings))
+        let deploy: String = try DeployAsksAboutLaterClassesTests.body(of: "func deployAndWait(", in: view)
+        XCTAssertTrue(try isBefore("WorkLeaseRegistry.claimAPublish(", putRight, in: deploy))
+        XCTAssertTrue(try isBefore("if run.runner.isRunning", putRight, in: deploy))
+        XCTAssertTrue(try isBefore(putRight, "BuildFreshness.whyRebuild(", in: deploy))
+
+        let runner: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift"
+        ))
+        let beforeEachCall: [String] = Array(runner.components(separatedBy: putRight).dropLast())
+        XCTAssertEqual(beforeEachCall.count, 2, "a window's preview and the one with no window")
+        for before in beforeEachCall {
+            XCTAssertTrue(
+                before.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("if !afterAChange {"),
+                "a preview that follows a change is not one the teacher asked for"
+            )
+        }
     }
 }

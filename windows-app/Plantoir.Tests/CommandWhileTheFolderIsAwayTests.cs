@@ -299,7 +299,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         string view = App("Views", "SectionDetailView.xaml.cs");
         string question = view[view.IndexOf("    internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)", StringComparison.Ordinal)..];
         question = question[..question.IndexOf("\n    }\n", StringComparison.Ordinal)];
-        int asked = question.IndexOf("if (hiding.Count == 0 && await _window.AskForTheFolderAsync() == WhereTheFolderIs.Away)", StringComparison.Ordinal);
+        int asked = question.IndexOf("if (hiding.Count == 0 && await AsksForTheFolderAsync() == WhereTheFolderIs.Away)", StringComparison.Ordinal);
         int kept = question.IndexOf("LaterClassesKept.KeepAtDeploy(", StringComparison.Ordinal);
         int lastStop = question.LastIndexOf("return LaterClassesAnswer.Cancelled;", StringComparison.Ordinal);
         int goesAhead = question.IndexOf("return LaterClassesAnswer.GoAhead;", StringComparison.Ordinal);
@@ -393,7 +393,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("Views/SidebarPane.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());")]
     [InlineData("Views/SidebarPane.xaml.cs", "askForTheFolder: _window.AskForTheFolderAsync")]
     [InlineData("Views/SectionDetailView.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = DeployAsync());")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "stopped => HideStoppedAtDeployDialog.AskInTurn(_window, stopped), _window.AskForTheFolderAsync);")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "stopped => HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, stopped), AsksForTheFolderAsync,")]
     [InlineData("Views/SectionDetailView.Coverage.cs", "if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "if (!await _window.TheFolderIsThereAsync()) return;")]
     [InlineData("Views/PlanningTabView.cs", "if (pressed && !await MainWindow.TheFolderIsThereAsync(XamlRoot)) return;")]
@@ -455,7 +455,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("StartOfYearDialog.cs", "dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(folder);",
                 "Task.Run(() => GoAndSayWhereItStopped(", "if (away is not null) ShowThatTheFolderIsAway(dialog, away);")]
     [InlineData("LinksChecklistDialog.cs", "ui._dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(workspacePath);",
-                "if (away is null) (said, stopped, notBackedUp) = await PressPublish(", "ui.ShowThatTheFolderIsAway(away);")]
+                "if (away is null) (said, stopped, notBackedUp, left) = await PressPublish(", "ui.ShowThatTheFolderIsAway(away);")]
     public void TheLastButtonAsksBeforeTheCopy(string file, string press, string asks, string copies, string says)
     {
         string dialog = App("Views", file);

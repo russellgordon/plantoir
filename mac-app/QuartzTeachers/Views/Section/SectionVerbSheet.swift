@@ -248,6 +248,10 @@ final class SectionVerbSheetModel: Identifiable {
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
+    /// The page another program saved in the same change, waiting while the
+    /// alert says the front page (#1175): said once that one is over.
+    var anotherProgramToSayNext: AnotherProgramChangedAPage?
+
     /// The table of pages left part way has been shown
     /// (`ChangeLeftPartWayStep`).
     var hasShownPagesLeftPartWay: Bool = false
@@ -280,6 +284,31 @@ final class SectionVerbSheetModel: Identifiable {
     /// and where it was asked from, for the trail.
     var answerAtDeploy: ((LaterClassesAnswer) -> Void)?
     var route: String = ""
+
+    /// The hide of the classes unticked at Deploy, once made, by Finish too:
+    /// what a Cancel then takes back (`LaterClassesAtDeployAnswer.swift`).
+    var hideAtDeploy: AssistToolOutcome.HideMade?
+
+    /// The section's front page as it was before that hide.
+    var frontPageBeforeTheHide: SectionIndexPointer.AsRead = .couldNotBeRead
+
+    /// How a Cancel publishes those classes again, while the deploy waits
+    /// with them hidden; and whether it is doing so.
+    var takesBackTheHide: (() async -> Void)?
+    var isTakingBackTheHide: Bool = false
+
+    /// The hide, or the look at the front page after it, is at work; and the
+    /// deploy was cancelled meanwhile, which is answered at its end.
+    var isAtWorkOnTheHide: Bool = false
+    var isCancelledWhileAtWork: Bool = false
+
+    /// Finish has worked at Deploy, so closing what it said goes on with the
+    /// deploy.
+    var finishHasWorkedAtDeploy: Bool = false
+
+    /// The page another program saved during that hide, said once the sheet
+    /// has gone, whether the deploy goes on or not.
+    var anotherProgramAtDeploy: AnotherProgramChangedAPage?
 
     // MARK: - Computed properties
 
@@ -915,6 +944,10 @@ struct SectionVerbSheet: View {
     var tryAgain: () -> Void = {
     }
 
+    /// Finish has worked at Deploy: the deploy goes on.
+    var goOnWithTheDeploy: () -> Void = {
+    }
+
     /// The window's runner, read for the copy being saved before a change
     /// while the sheet waits (#351) — read here, in the sheet's own body, so
     /// the line follows it.
@@ -1148,7 +1181,9 @@ struct SectionVerbSheet: View {
             // A change left part way, its sheet gone without an answer, is
             // Not Now. #475's question at Deploy, gone without one — the
             // window closed under it, say — is a Cancel: nothing deploys.
-            .modifier(ToldWhenItsSheetGoes(model: model))
+            .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: {
+                model.theSheetWentAway(verbs)
+            }))
         }
     }
 
@@ -1159,12 +1194,12 @@ struct SectionVerbSheet: View {
     /// a front page left behind, or one page another program saved as well.
     private func leaveTheStop() {
         if model.stoppedChange?.closesItsSheet == false {
-            model.letGoOfTheStop()
+            model.leaveTheStop(verbs)
             return
         }
         // Not Now is done by the alert itself: the sheet going is not another.
         model.waitsForAnAnswer = false
-        cancel()
+        closeOrGoOn()
     }
 
     // MARK: - Parts
@@ -1591,7 +1626,7 @@ struct SectionVerbSheet: View {
                 }
             )
         } else if let kept = model.versionsKept {
-            VersionsKeptButtons(kept: kept, close: cancel)
+            VersionsKeptButtons(kept: kept, close: closeOrGoOn)
         } else {
             stepButtons
         }
@@ -1643,8 +1678,18 @@ struct SectionVerbSheet: View {
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) {
         Task { @MainActor in
             if await model.settle(left, wish) {
-                cancel()
+                closeOrGoOn()
             }
+        }
+    }
+
+    /// Nothing is left to read: the sheet closes, and after a Finish at Deploy
+    /// the deploy goes on.
+    func closeOrGoOn() {
+        if model.finishHasWorkedAtDeploy {
+            goOnWithTheDeploy()
+        } else {
+            cancel()
         }
     }
 

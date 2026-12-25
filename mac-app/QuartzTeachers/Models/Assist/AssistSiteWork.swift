@@ -359,7 +359,6 @@ final class AssistToolchainWork: AssistSiteWork {
                 succeeded: false, message: need.asText, isAboutTheDestination: true, isAboutAnAccount: true
             )
         }
-        let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)
         // `course` here is already the saved copy — #322's reading at the
         // call — so the deploy follows the file.
         CourseActivity.beginPublish(
@@ -389,6 +388,11 @@ final class AssistToolchainWork: AssistSiteWork {
             )
             return AssistSiteWorkResult.builtElsewhere(course: course)
         }
+
+        // As the Deploy button does, once nothing can refuse the deploy and
+        // before what to build is decided (#1175).
+        FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course)
+        let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)
 
         // The same sequencer the Deploy button uses. Built separately
         // here once, this path sent a Cloudflare course to Netlify —

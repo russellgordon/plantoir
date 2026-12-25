@@ -16,14 +16,14 @@
 | `table.cases`, the order | `ChangeLeftPartWay.PageRows`, `IsSaidInATable` |
 | `table.mostRowsShown.windows`, 8 | `PageTableLayout.MostListRows`, 280 high with rows of 32 |
 | `table.note`, a step of the same dialog | `SectionVerbDialog.ShowThatItIsLeftPartWay`, `ChangeLeftPartWayDialog.PutTheTableIn` |
-| `table.note`, at Deploy | `SectionVerbDialog.ShowTheHideLeftPartWay`, through `DialogGate.ShowInTurnAsync`; the deploy is cancelled |
+| `table.note`, at Deploy | `SectionVerbDialog.ShowTheHideLeftPartWay`, through `DialogGate.ShowInTurnAsync`; the deploy waits, and Finish goes on with it (ruling 228.2) |
 | `buttons.notNow`, the window closed | `SectionVerbDialog.TheWindowWent`, also while a button is at work |
 
 - **For 224-D: `PageListTable(identifier, headings, rows)`**, one heading or two. The missing pictures' dialog now uses it too; its look and automation ids are meant to be as they were.
 - **Return** is Finish while the list has the focus: the list keeps that key, as in `ShowPlanTable`.
 - **A short window, or large text:** the rows give way, never the buttons (`PageTableLayout.ListMostTall`). At the smallest window fewer than eight rows show.
 - **"Put Everything Back"** takes a second line where its third of the dialog is too narrow. Get Ready's dialog has the same button and gets this too.
-- **At Deploy, put back by another window meanwhile:** the ordinary stop, whose Try Again hides the classes again. The deploy stays cancelled.
+- **At Deploy, put back by another window meanwhile:** the ordinary stop, whose Try Again hides the classes again. The deploy waits for it (ruling 228.2).
 - **For the tests, a Debug build only:** `--menu-change-stops-part-way-for-tests <file>` makes the window's own server stop part way and hold two pages until a button is pressed.
 
 ## Guidance, read live 2026-12-24

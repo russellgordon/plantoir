@@ -277,11 +277,6 @@ struct SectionDetailView: View {
     /// its run, which outlives this view (`folderNotOpenedToShow()`).
     @State var folderThePreviewCouldNotOpen: CourseFolderNotOpened?
 
-    /// The front page left behind by the classes hidden at Deploy, while its
-    /// alert is up (#1175). Until then it waits in the section's run
-    /// (`frontPageToShow`), which outlives this view.
-    @State var frontPageLeftAtDeploy: StoppedChange?
-
     /// What runs once the sheet in front has gone: the function the class
     /// dates were asked for (#457's plan review, blocker 1).
     @State var afterTheVerbSheet: (() -> Void)?
@@ -621,7 +616,8 @@ struct SectionDetailView: View {
     /// program holds the course in a way that would refuse the press
     /// (`heldElsewhere`, #729: `LeaseWatcher`): on the sections its lease
     /// names, or on every section of the course when it names none (#835).
-    /// Not while a folder the course deploys to cannot be used (#986).
+    /// Not while a folder the course deploys to cannot be used (#986), nor
+    /// while Deploy's own question is up in any window (#1068).
     static func deployIsAvailable(
         run: SectionDeployRun,
         folderPath: String?,
@@ -634,6 +630,10 @@ struct SectionDetailView: View {
         accountNeed: DeployAccountNeed? = nil
     ) -> Bool {
         if deployIsUnderWay(run: run, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
+            return false
+        }
+        // A window of this section is asking what goes out (#1068).
+        if run.waitsForAnAnswer {
             return false
         }
         if heldElsewhere || !deployFoldersAreUsable || accountNeed != nil {
@@ -822,7 +822,7 @@ struct SectionDetailView: View {
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
                 leaseWatcher?.reread()
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
                 refreshEditedMarker()
                 leaseWatcher?.reread()
                 // A build this window did not watch — a scheduled deploy, the
@@ -830,11 +830,6 @@ struct SectionDetailView: View {
                 // to hidden pages, or the list opened from the menu answered
                 // them (#991).
                 reloadTheHiddenPages()
-                // A front page that could not be read when its deploy ended is
-                // looked at again (#1175).
-                if (notification.object as? NSWindow) === workspace.window, deployRun.frontPageToShow != nil {
-                    showAVerbResultIfWaiting()
-                }
             }
             // The SAVED destinations: what a deploy pressed now would use
             // (#335).
@@ -1098,7 +1093,9 @@ struct SectionDetailView: View {
                             await workspace.openInObsidianAndWait(course: course, sectionNumber: sectionNumber)
                         },
                         // #793: the Coverage tab's own button.
-                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() }
+                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() },
+                        // #1175: Preview Again in Course Settings.
+                        putTheFrontPageRight: { putTheFrontPageRightBeforeAPreview() }
                     )
                 )
                 // A command asked for from a menu before this window was
@@ -1269,6 +1266,7 @@ struct SectionDetailView: View {
                     pressDefault: { pressDefault(in: model) },
                     cancel: { cancelVerbSheet(model) },
                     tryAgain: { tryAgain(model) },
+                    goOnWithTheDeploy: { goOnWithTheDeploy(model) },
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
@@ -1282,11 +1280,6 @@ struct SectionDetailView: View {
                     found: found, courseName: course.displayCode, courseDirectory: course.directoryURL
                 )
             })
-            // Classes hidden first at Deploy, with a front page that could
-            // not follow (#1175).
-            .stoppedChangeAlert(
-                frontPageLeftAtDeploy, leave: leaveTheFrontPageLeftAtDeploy, tryAgain: tryTheFrontPageLeftAtDeployAgain
-            )
     }
 
     /// A request from the Section menu, a deploy refusal answered, and a
@@ -1318,13 +1311,6 @@ struct SectionDetailView: View {
             .onChange(of: deployRun.endings) { _, _ in
                 takeWhatTheDeployLeft()
             }
-            // Over, or refused before it began: the front page left behind by
-            // the classes hidden for it can be said (#1175).
-            .onChange(of: deployRun.frontPageToShow != nil) { _, mayBeSaid in
-                if mayBeSaid {
-                    showAVerbResultIfWaiting()
-                }
-            }
     }
 
     /// Takes what this section's deploy left for the view showing it
@@ -1334,7 +1320,7 @@ struct SectionDetailView: View {
         if !run.isBusy {
             reloadTheFindings()
         }
-        if run.folderNotOpenedToShow() != nil || run.frontPageToShow != nil {
+        if run.folderNotOpenedToShow() != nil {
             showAVerbResultIfWaiting()
         }
         // This view is showing how it ended — live, or on appearing — so the
@@ -1388,8 +1374,7 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil || frontPageLeftAtDeploy != nil || anotherProgramsChange != nil
-            || versionsKept != nil {
+            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
@@ -1517,6 +1502,7 @@ struct SectionDetailView: View {
                     await stopPreviewAndWait()
                 },
                 start: {
+                    putTheFrontPageRightBeforeAPreview()
                     startPreview()
                 }
             )
@@ -1772,12 +1758,27 @@ struct SectionDetailView: View {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
         pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
+        // First, so the question reads the page as it then is (#1175).
+        putTheFrontPageRightBeforeAPreview()
         if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
             previewAlert = .todaysClass(offer)
             previewAlertIsUp = true
             return
         }
         startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
+    }
+
+    /// A front page an earlier change left behind (#1175), before a preview
+    /// the teacher pressed for: the Preview button, and Preview Again after a
+    /// repair or in Course Settings. Not while the preview would be refused or
+    /// a build writes the same file.
+    func putTheFrontPageRightBeforeAPreview() {
+        guard frontPageQuestionMayBeAsked() else {
+            return
+        }
+        if FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course) {
+            refreshEditedMarker()
+        }
     }
 
     /// The question for this section today, or nil.
@@ -2691,11 +2692,6 @@ struct SectionDetailView: View {
         let run: SectionDeployRun = SectionRuns.shared.deploy(
             folder: workspaceURL, courseCode: course.code, sectionNumber: sectionNumber
         )
-        // On every way out, a refusal's too: what the classes hidden for this
-        // deploy left behind can be said now (#1175).
-        defer {
-            run.noteTheDeployIsOver()
-        }
         // The toolbar button disables itself while the section deploys, but
         // the assistant reaches this function directly, with no button to
         // have disabled — guard here too, or two overlapping deploys can run
@@ -2859,6 +2855,10 @@ struct SectionDetailView: View {
                 )
             )
         }
+
+        // A front page an earlier change left behind (#1175): once nothing can
+        // refuse this deploy, and before what to build is decided.
+        FrontPageLeftBehind.putRight(forSection: sectionNumber, in: saved)
 
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: saved, sectionNumber: sectionNumber)
 

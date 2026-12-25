@@ -511,6 +511,16 @@
     "writtenBy": "the app only, after Publish or the band's Dismiss (#991) - never the build (two writers never share a file). Removed on rollover.",
     "rule": "shared-rules.json -> linksChecklist.offeredWhen.onlyWhenSomethingNew: an offer whose every page is in `offered` shows no line in the band; a new page brings it back, and a page in `leftUnticked` starts unticked."
   },
+  "frontPageLeftBehind": {
+    "path": "courses/<CODE>/.publish_state/section<N>.front-page-left-behind.json",
+    "keys": {
+      "version": "1",
+      "refusedWith": "the class page the front page's line named when it could not be written, by its file name without .md"
+    },
+    "writtenBy": "the app only, its server for assistants included, never the build: when the teacher presses Done on, or closes, the message that the front page could not follow a change (class-planning.json -> sectionIndexPointer.whenItCannotFollow, ruling 227.5), and when an assistant's change is refused the front page (ruling 230.1). A later refusal replaces it. It is Plantoir's own memory, so it is no Undo step. Removed once the front page has been changed, is right, or shows another class, and when the change it was refused after is undone.",
+    "rule": "class-planning.json -> sectionIndexPointer.whenItCannotFollow.afterDone: at the section's next preview or deploy, a scheduled one included (ruling 230.2), the front page is changed only if its line still names `refusedWith`.",
+    "whyHidden": "Inside `.publish_state`, like frontPageNotToday: hidden from the course's fingerprint and from the “— Edited” marker, and never published. Not the app's preferences: those are per Mac, and an outside assistant, a separate process, writes it for the app to read."
+  },
   "laterClassesKept": {
     "path": "courses/<CODE>/.publish_state/section<N>.later-classes-kept.json",
     "keys": {

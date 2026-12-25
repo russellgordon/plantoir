@@ -39,6 +39,27 @@ public static class ClassesDatedLater
     /// <param name="Visible">Whether students meet it on the built site.</param>
     public sealed record Page(string Place, string Title, DateOnly? Date, bool Visible);
 
+    /// <summary>How the hide of the classes unticked at Deploy ended.</summary>
+    /// <param name="Answer">The last answer, null when there was none.</param>
+    /// <param name="Cancelled">The teacher chose not to go on: nothing is deployed.</param>
+    public sealed record HideAtDeploy(AssistToolAnswer? Answer, bool Cancelled)
+    {
+        /// <summary>The hide that was left part way and that Finish made whole; null for any other.</summary>
+        public ChangeLeftPartWay? Finished { get; init; }
+
+        /// <summary>The number of the hide's step on the Undo list; null when it made none.</summary>
+        public long? Step => Finished?.Left.Seq ?? Answer?.StepMade;
+
+        /// <summary>How many pages were hidden, pages that links led to counted.</summary>
+        public int PagesHidden => Finished?.Left.PagesChanged.Count ?? Answer?.PagesMoved ?? 0;
+
+        /// <summary>Whether the hide did its work.</summary>
+        public bool WasDone => Finished is not null || TheHideWasDone(Answer);
+
+        /// <summary>What it said of a class still visible; a hide finished later said it of pages since hidden.</summary>
+        public string Said => Finished is null && Answer is { } answer ? answer.Summary : SectionVerbs.CouldNotBeDone;
+    }
+
     /// <summary>The earliest class date strictly after <paramref name="today"/>, hidden pages included; null when none is.</summary>
     public static DateOnly? NextClassDay(DateOnly today, IEnumerable<Page> classPages)
     {
@@ -123,10 +144,10 @@ public static class ClassesDatedLater
     /// <param name="hide">The hide, told how it is a Try Again: <see cref="AssistWorkspace.TryingAgainWithItsCopy"/>, <see cref="AssistWorkspace.TryingAgainWithANewCopy"/>, or null when it is none, or no copy has been saved.</param>
     /// <param name="triesAgain">Says why it stopped. True for Try Again; anything else, its window closed among them, is Cancel.</param>
     /// <param name="askForTheFolder">The window's door, which says that the folder is away and offers Try Again itself. Null: a folder that is away ends it.</param>
-    /// <returns>The last answer, null when there was none, and whether the teacher cancelled.</returns>
-    public static async Task<(AssistToolAnswer? Answer, bool Cancelled)> HideUntilAnswered(
+    /// <param name="askAboutTheRest">Shows the table of a hide left part way and answers once it has gone (<c>classesDatedLater.leftPartWay</c>, ruling 228.2): Finish that worked goes on, and any other way out ends it. Null: such a hide is given back as it is.</param>
+    public static async Task<HideAtDeploy> HideUntilAnswered(
         Func<string?, Task<AssistToolAnswer?>> hide, Func<FactsQuestion, Task<bool>> triesAgain,
-        Func<Task<WhereTheFolderIs>>? askForTheFolder = null)
+        Func<Task<WhereTheFolderIs>>? askForTheFolder = null, Func<ChangeLeftPartWay, Task<TheRestAtDeploy>>? askAboutTheRest = null)
     {
         string? tryingAgain = null;
         bool hasSavedACopy = false;
@@ -137,12 +158,22 @@ public static class ClassesDatedLater
             if (answer?.FolderAway is not null)
             {
                 // The same try again, with the copy it was told of.
-                if (askForTheFolder is null || await askForTheFolder() == WhereTheFolderIs.Away) return (answer, true);
+                if (askForTheFolder is null || await askForTheFolder() == WhereTheFolderIs.Away) return new(answer, true);
                 continue;
             }
             FactsQuestion? stopped = answer?.BackupStopped?.AsQuestion ?? answer?.SaveStopped?.AsQuestion;
-            if (stopped is null) return (answer, false);
-            if (!await triesAgain(stopped)) return (answer, true);
+            if (stopped is null)
+            {
+                if (answer?.LeftPartWay is not { } left || askAboutTheRest is null) return new(answer, false);
+                TheRestAtDeploy rest = await askAboutTheRest(left);
+                if (rest.IsFinished) return new(answer, false) { Finished = left };
+                if (rest.PutBackElsewhere is not { } nothingHidden || !await triesAgain(nothingHidden.AsQuestion)) return new(answer, true);
+                // The same classes again, with the copy saved before their first page.
+                hasSavedACopy = true;
+                tryingAgain = AssistWorkspace.TryingAgainWithItsCopy;
+                continue;
+            }
+            if (!await triesAgain(stopped)) return new(answer, true);
             // The server names the copy it saved. A stopped backup saved none, and leaves the one there is waiting to be replaced.
             if (answer is { ConversationBackupPath: not null, BackupStopped: null }) hasSavedACopy = true;
             if (answer?.SaveStopped is { } save) stoppedForAnotherChange = save.IsForAnotherChange;
@@ -150,6 +181,48 @@ public static class ClassesDatedLater
                 : stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
                 : answer?.SaveStopped is not null ? AssistWorkspace.TryingAgainWithItsCopy : null;
         }
+    }
+
+    /// <summary>
+    /// Whether the front page has followed that hide: what the hide itself says
+    /// of it, else it is looked at now. A hide that moved no page, since another
+    /// window had hidden them all, leaves the front page alone, whatever class
+    /// it shows. Where the look cannot tell, the working folder may be away,
+    /// which is said (ruling 225.5), and it is looked at again once it is back.
+    /// </summary>
+    /// <param name="look">Given how many pages were hidden.</param>
+    public static async Task<FrontPageAtDeploy> TheFrontPageAfterTheHide(HideAtDeploy hid, Func<int, Task<FrontPageAtDeploy>> look,
+                                                                         Func<Task<WhereTheFolderIs>> askForTheFolder)
+    {
+        if (hid is { Finished: null, Answer.FrontPageStillShows: { } said }) return new FrontPageAtDeploy(said);
+        if (hid.Step is null) return default;
+        while (true)
+        {
+            FrontPageAtDeploy atDeploy = await look(hid.PagesHidden);
+            if (!atDeploy.CannotTell || await askForTheFolder() != WhereTheFolderIs.BackAgain) return atDeploy;
+        }
+    }
+
+    /// <summary>
+    /// Every unticked class is hidden and the front page still shows one of
+    /// them (<c>sectionIndexPointer.whenItCannotFollow.atDeploy</c>, ruling
+    /// 227.2): asked before anything is deployed, and again for as long as Try
+    /// Again is refused.
+    /// </summary>
+    /// <param name="triesAgain">Says it. True for Try Again; anything else, its window closed among them, is Cancel.</param>
+    /// <param name="tryAgain">Changes the front page alone: what is still so, null once it has followed.</param>
+    /// <returns>True once the front page has followed and the deploy goes on; false for Cancel.</returns>
+    public static async Task<bool> TheFrontPageFollows(FrontPageAtDeploy atDeploy, Func<FrontPageStillShows, Task<bool>> triesAgain,
+                                                       Func<FrontPageStillShows, Task<FrontPageStillShows?>> tryAgain)
+    {
+        if (atDeploy.CannotTell) return false;
+        FrontPageStillShows? behind = atDeploy.Behind;
+        while (behind is { } still)
+        {
+            if (!await triesAgain(still)) return false;
+            behind = await tryAgain(still);
+        }
+        return true;
     }
 
     /// <summary>

@@ -66,6 +66,8 @@ internal sealed class SectionVerbDialog
     private JsonObject? _changeThatStopped;
     /// <summary>The front page that could not follow a change that was made, and that change's own answer (#1175); null at every other stage.</summary>
     private (FrontPageStillShows Behind, string Answer)? _frontPage;
+    /// <summary>The page another program saved in that same change, said once the front page's message is over (#1175); null when there is none.</summary>
+    private AnotherProgramChangedAPage? _toldNext;
 
     /// <summary>The call the folder was away for, made again by Try Again (#1068, ruling 225.5); null at every other stage.</summary>
     private Func<Task>? _waitsForTheFolder;
@@ -79,8 +81,11 @@ internal sealed class SectionVerbDialog
     /// <summary>Whether an attempt of this dialog's change saved a copy: without one, an earlier change's would be used, or deleted.</summary>
     private bool _hasSavedACopy;
 
-    /// <summary>At Deploy, the change hides the classes unticked there, and a Try Again is never said to be of the pages ticked (ruling 226.1).</summary>
-    private bool _hidesWhatWasUntickedAtDeploy;
+    /// <summary>The table is over a deploy that waits for it (ruling 228.2): what is left of the hide is decided here, and the deploy goes on or not once the dialog has gone.</summary>
+    private bool _isAtDeploy;
+
+    /// <summary>How the dialog was left, for that deploy.</summary>
+    private TheRestAtDeploy _restAtDeploy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -174,9 +179,9 @@ internal sealed class SectionVerbDialog
             if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)
             {
                 args.Cancel = true;
-                _frontPage = null;
+                LeaveTheFrontPage();
                 _dialog.Title = _title;
-                ShowResult(left.Answer);
+                ShowWhatFollowsTheFrontPage(left.Answer);
                 return;
             }
             // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
@@ -1747,6 +1752,12 @@ internal sealed class SectionVerbDialog
         _stage = Stage.Stopped;
         _changeThatStopped = null;
         _frontPage = (behind, answer);
+        // The window closed while the change, or Try Again, was at work: nobody is here to press Done.
+        if (_windowHasGone)
+        {
+            LeaveTheFrontPage();
+            return;
+        }
         var body = FactsQuestionDialog.Body(behind.AsQuestion, "sectionVerbFrontPage", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
@@ -1758,18 +1769,46 @@ internal sealed class SectionVerbDialog
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
-    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, else the same message again.</summary>
+    /// <summary>
+    /// Done, Escape, or the window went, with the front page still refused:
+    /// remembered in the course, so the section's next preview or deploy
+    /// changes it (ruling 227.5). Nothing when no such message is up.
+    /// </summary>
+    private void LeaveTheFrontPage()
+    {
+        if (_frontPage is not { } left) return;
+        _frontPage = null;
+        if (FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows))
+            _verbs.TheFrontPageWasLeftAtDone(left.Behind);
+    }
+
+    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, or the class shown now where the front page was all there was to change (ruling 227.3), else the same message again.</summary>
     private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)
     {
         _frontPage = null;
         ShowWorking(AssistWording.MenuWorking);
-        FrontPageStillShows? stillBehind = behind;
-        try { stillBehind = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
+        var tried = new FrontPageTry(behind, null, Written: false);
+        try { tried = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
         finally
         {
-            if (stillBehind is null) ShowResult(answer);
-            else ShowThatTheFrontPageIsBehind(stillBehind, answer);
+            if (tried.StillBehind is { } stillBehind) ShowThatTheFrontPageIsBehind(stillBehind, answer);
+            else ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));
         }
+    }
+
+    /// <summary>
+    /// The front page's message is over, by Done or because Try Again worked:
+    /// what another program did to the page in the same change, when it did,
+    /// and its OK then shows the change's own answer; otherwise that answer.
+    /// </summary>
+    private void ShowWhatFollowsTheFrontPage(string answer)
+    {
+        if (_toldNext is { } raced)
+        {
+            _toldNext = null;
+            ShowWhatAnotherProgramChanged(raced, answer);
+        }
+        else ShowResult(answer);
     }
 
     /// <summary>
@@ -1798,68 +1837,45 @@ internal sealed class SectionVerbDialog
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }
 
-    /// <summary>
-    /// The table's keys and its height. A ContentDialog cuts off what does not
-    /// fit, its buttons first, so in a short window, or with Windows' text made
-    /// large, the rows give way. Counted from the dialog as it is laid out,
-    /// each time it is; nothing counted depends on the rows' own height.
-    /// </summary>
-    private void KeepTheButtonsInView(StackPanel body, PageListTable table)
-    {
-        // Return is Finish, or OK, and the focus is the table's, as in ShowPlanTable: a list keeps Return for itself.
-        table.List.PreviewKeyDown += (_, args) =>
+    /// <summary>The table's keys and its height (<see cref="ChangeLeftPartWayDialog.KeepTheButtonsInView"/>).</summary>
+    private void KeepTheButtonsInView(StackPanel body, PageListTable table) =>
+        ChangeLeftPartWayDialog.KeepTheButtonsInView(_dialog, body, table, () => WindowHeight, () =>
         {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            if (_stage == Stage.LeftPartWay)
-            {
-                args.Handled = true;
-                _ = Advance();
-            }
+            if (_stage == Stage.LeftPartWay) _ = Advance();
             // Its default is OK, which closes.
-            else if (_stage == Stage.Told)
-            {
-                args.Handled = true;
-                _dialog.Hide();
-            }
-        };
-        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
-
-        void Fit(object? sender, object args)
-        {
-            double title = Named(_dialog, "Title") is UIElement words ? words.DesiredSize.Height : 0;
-            double buttons = Named(_dialog, "CommandSpace") is UIElement row ? row.DesiredSize.Height : 0;
-            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
-            foreach (UIElement part in body.Children)
-            {
-                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
-            }
-            double most = PageTableLayout.ListMostTall(WindowHeight, title + buttons + 2 * DialogPadding, taken);
-            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
-        }
-        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
-        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
-    }
+            else if (_stage == Stage.Told) _dialog.Hide();
+            else return false;
+            return true;
+        });
 
     /// <summary>
     /// The classes unticked at Deploy, whose hide was left part way (ruling
     /// 224.1): the same table and buttons. The question's own dialog has
     /// closed, so this one takes its turn for the window's place. Not shown at
-    /// all is Not Now.
+    /// all is Not Now. The deploy waits for it (ruling 228.2).
     /// </summary>
     /// <param name="title">The question's, while a button is at work.</param>
-    internal static async Task ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
+    /// <returns>Whether Finish worked, or found every page put back by another window; as it is by default, nothing is deployed.</returns>
+    internal static async Task<TheRestAtDeploy> ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
                                                       string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
     {
         if (window.IsClosed || window.Content?.XamlRoot is not { } root)
         {
             ChangesLeftPartWay.Current.NotNow(left);
-            return;
+            return default;
         }
-        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _hidesWhatWasUntickedAtDeploy = true };
-        view._hasSavedACopy = true;   // the hide at Deploy saved one before its first page: Try Again here goes on with that copy
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _isAtDeploy = true };
         view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
-        await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
-        view.LeaveItForNow();
+        ContentDialog AtItsTurn()
+        {
+            window.ShowTheSection(left.Folder, left.CourseCode, left.Section);
+            return view._dialog;
+        }
+        await window.UnlessItCloses(
+            Plantoir.Services.DialogGate.ShowInTurnAsync(AtItsTurn, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed), null);
+        // A button still at work as the window closed decides itself, in SettleWhatIsLeft.
+        if (view._stage != Stage.Working) view.LeaveItForNow();
+        return window.IsClosed ? default : view._restAtDeploy;
     }
 
     /// <summary>
@@ -1886,7 +1902,7 @@ internal sealed class SectionVerbDialog
         ChangeLeftPartWay? now = left;
         try
         {
-            now = finishing ? await ChangesLeftPartWay.Current.Finish(left) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
+            now = finishing ? await ChangesLeftPartWay.Current.Finish(left, previewFollows: !_isAtDeploy) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
         }
         finally
         {
@@ -1898,6 +1914,8 @@ internal sealed class SectionVerbDialog
             _left = null;   // nothing more to say it in; what is still left was handed to the banner above
             return;
         }
+        // Null and a version kept both say that it worked, and at Deploy a Finish that worked goes on.
+        if (_isAtDeploy && finishing && now is null or { AnotherProgramsVersion: not null }) _restAtDeploy = new(IsFinished: true);
         // First: it worked, and this is what is said of it (ruling 223.9).
         if (now is { AnotherProgramsVersion: { } kept })
         {
@@ -1907,7 +1925,15 @@ internal sealed class SectionVerbDialog
         else if (now is { WasPutBackElsewhere: true })
         {
             _left = null;
-            ShowThatTheSaveStopped(now.NotMade, change!);
+            if (!_isAtDeploy)
+            {
+                ShowThatTheSaveStopped(now.NotMade, change!);
+                return;
+            }
+            // The deploy says it, and its Try Again hides the same classes again and goes on.
+            _restAtDeploy = new(IsFinished: false, PutBackElsewhere: now.NotMade);
+            _stage = Stage.Result;   // Working holds the dialog open
+            _dialog.Hide();
         }
         else if (now is null)
         {
@@ -1938,6 +1964,7 @@ internal sealed class SectionVerbDialog
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
     private void LeaveItForNow()
     {
+        LeaveTheFrontPage();
         _leftIsFollowed?.Dispose();
         if (_left is not { } left) return;
         _left = null;
@@ -2080,7 +2107,7 @@ internal sealed class SectionVerbDialog
             {
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
-            }), tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);
+            }), tryingAgain: tryingAgain);
         // The server names the copy it saved; a change refused before it reached the server names none.
         if (answer.ConversationBackupPath is not null && answer.BackupStopped is null) _hasSavedACopy = true;
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
@@ -2096,7 +2123,11 @@ internal sealed class SectionVerbDialog
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
-        else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);
+        else if (answer.FrontPageStillShows is { } behind)
+        {
+            _toldNext = answer.AnotherProgramChangedAPage;   // both are read, this one second
+            ShowThatTheFrontPageIsBehind(behind, answer.Summary);
+        }
         else if (answer.AnotherProgramChangedAPage is { } raced) ShowWhatAnotherProgramChanged(raced, answer.Summary);
         else ShowResult(answer.Summary);
     }

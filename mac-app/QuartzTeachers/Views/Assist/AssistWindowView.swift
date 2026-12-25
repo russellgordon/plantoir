@@ -860,7 +860,7 @@ private struct AssistApprovalView: View {
 /// is deliberate: a plan asks permission to CHANGE something, where this asks
 /// permission to ask a question. Somebody who pressed Return without reading
 /// gets a form they can close, not an edit they did not want.
-private struct AssistDatesOfferView: View {
+struct AssistDatesOfferView: View {
 
     // MARK: - Stored properties
 

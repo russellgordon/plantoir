@@ -3834,15 +3834,15 @@
     },
     "neverFoundBy": "The heading text. A front page headed anything, at any level, or with no heading at all, is repointed the same way; a transclusion of a page that is NOT a class page (Help Sessions, Key Links) is never replaced, whatever heading it sits under.",
     "whenItCannotFollow": {
-      "note": "Rulings 222.3, 223.4 and 223.5 (Russell, 2026-12-24; #1175). A change moved the section's pages, and the front page could not follow because it could not be written. The pages STAY as the change left them: this is never undo.savesOfSeveralPages' message, and never says that nothing was changed. Said only when the front page shows ANOTHER class than the one it should: {class} is the class its line names, read from the page (`found`) and never from the plan. Nothing is said when there is no such line, when no class is visible, or when only the page's date could not follow. The cause is told by the system's error and the file as it now is, as undo.savesOfSeveralPages.aPageLockedOrReadOnly tells it: `locked` (a Mac's), `readOnly`, and `anyOther` for everything else. Plantoir never unlocks the page. The sheet's message: the title; `sentences` for the change and the cause; then, for locked and readOnly, `steps`, and for anyOther one line `{label}: {value}` with todaysClassOnTheFrontPage.wording's likelyCauseLabel and couldNotSaveCause. Two buttons, doneButton (Escape) and tryAgainButton (the default). It comes after the pages are published and over the change's own answer, which Done leaves to be read. tryAgainButton changes the front page ONLY: no page is written again, no second Undo step is made, and Undo of the change still puts the front page back. The class is decided again by the rule at that moment. Still refused: the same message again. It went in, or the page is right by then: no message, and the preview is brought up to date. An assistant has no buttons: its own answer, a blank line, then the title, `itIs` and `steps.asAnAssistant` (for anyOther, the title and the likely cause as a sentence), a space between them; the model and the teacher are told alike. Asked again when every page is already as asked, it tries the front page before it says so, but ONLY where a change made earlier in the SAME conversation was refused the front page of that section, and the front page still shows the class it was refused with: there the \"already published\" or \"already hidden\" answer is not given until the front page is right. Anywhere else a front page showing another class than the newest visible one is as the teacher wants it (a term published ahead, with today's class put there by todaysClassOnTheFrontPage's Show on Front Page): \"already published\" or \"already hidden\" is the whole answer, the front page is not touched, and nothing is said of it. The commands of one window are one conversation in this sense, so Publish Class for a Date follows the same rule. A plan changes nothing, so a plan asked for where the front page was refused (publish_class_on's plan too) says the title and is agreed to like any other; anywhere else the plan is what it always was. At Deploy, when the classes left unticked were hidden first (shared-rules.json classesDatedLater) and the front page could not follow, the same message is said ONCE, over the section's window and with the same two buttons, once that deploy has ended however it ended (or, when nothing was deployed, once the question has gone); the deploy does not wait for it. The Undo list putting the front page right after an Undo or a Redo says nothing. Re-date Classes, Roll Over and Get Ready for the Start of the Year follow all of this (ruling 223.4). A rollover is a re-date inside, and is said as `rolledOver`, never as `reDated`. What Roll Over says of the website is its answer: the message comes over it or after it, never in its place. Asked again in the same conversation when the dates are right already, an assistant says what became of the website and then the front page, without \"already\" while the front page is behind; its plan says the title, then what it would do about the website. Get Ready's plan asked for again says the title and carries the plan code its change asks for.",
+      "note": "Rulings 222.3, 223.4 and 223.5 (Russell, 2026-12-24; #1175). A change moved the section's pages, and the front page could not follow because it could not be written. The pages STAY as the change left them: this is never undo.savesOfSeveralPages' message, and never says that nothing was changed. Said only when the front page shows ANOTHER class than the one it should: {class} is the class its line names, read from the page (`found`) and never from the plan. Nothing is said when there is no such line, when no class is visible, or when only the page's date could not follow. The cause is told by the system's error and the file as it now is, as undo.savesOfSeveralPages.aPageLockedOrReadOnly tells it: `locked` (a Mac's), `readOnly`, and `anyOther` for everything else. Plantoir never unlocks the page. The sheet's message: the title; `sentences` for the change and the cause; then, for locked and readOnly, `steps`, and for anyOther one line `{label}: {value}` with todaysClassOnTheFrontPage.wording's likelyCauseLabel and couldNotSaveCause. Two buttons, doneButton (Escape) and tryAgainButton (the default). It comes after the pages are published and over the change's own answer, which Done leaves to be read. tryAgainButton changes the front page ONLY: no page is written again, no second Undo step is made, and Undo of the change still puts the front page back. The class is decided again by the rule at that moment. Still refused: the same message again. It went in, or the page is right by then: no message, and the preview is brought up to date. An assistant has no buttons: its own answer, a blank line, then the title, `itIs` and `steps.asAnAssistant` (for anyOther, the title and the likely cause as a sentence), a space between them; the model and the teacher are told alike. Asked again when every page is already as asked, it tries the front page before it says so, but ONLY where a change made earlier in the SAME conversation was refused the front page of that section, and the front page still shows the class it was refused with: there, once the front page has gone in, the whole answer is askedAgain.nowShows, never \"already published\" or \"already hidden\" (ruling 227.3), and while it is refused the answer is the title, as above. Anywhere else, afterDone apart, a front page showing another class than the newest visible one is as the teacher wants it (a term published ahead, with today's class put there by todaysClassOnTheFrontPage's Show on Front Page): \"already published\" or \"already hidden\" is the whole answer, the front page is not touched, and nothing is said of it. The commands of one window are one conversation in this sense, so Publish Class for a Date follows the same rule. A plan changes nothing, so a plan asked for where the front page was refused, and where only the front page is left to change, says askedAgain.wouldShow and is agreed to like any other (ruling 227.4), publish_class_on's plan and Publish Class for a Date's own sheet too, on both platforms; anywhere else the plan is what it always was. At Deploy, when the classes left unticked were hidden first (shared-rules.json classesDatedLater) and the front page could not follow, the same message is said BEFORE the deploy, which waits for it: atDeploy (ruling 227.2). The Undo list putting the front page right after an Undo or a Redo says nothing, and nor does afterDone. Re-date Classes, Roll Over and Get Ready for the Start of the Year follow all of this (ruling 223.4). A rollover is a re-date inside, and is said as `rolledOver`, never as `reDated`. What Roll Over says of the website is its answer: the message comes over it or after it, never in its place. Asked again in the same conversation when the dates are right already, an assistant says what became of the website and then the front page, askedAgain.nowShows or the title, without \"already\"; its plan says askedAgain.wouldShow, then what it would do about the website. Get Ready's plan asked for again says askedAgain.wouldShow and carries the plan code its change asks for.",
       "title": "The section’s front page still shows “{class}”.",
       "sentences": {
         "onePublished": {
           "locked": {
-            "mac": "The page was published, but the front page is locked."
+            "mac": "“{page}” was published, but the front page is locked."
           },
-          "readOnly": "The page was published, but the front page is read-only.",
-          "anyOther": "The page was published, but the front page could not be changed."
+          "readOnly": "“{page}” was published, but the front page is read-only.",
+          "anyOther": "“{page}” was published, but the front page could not be changed."
         },
         "severalPublished": {
           "locked": {
@@ -3887,7 +3887,7 @@
           "anyOther": "{course} Section {section} is ready for the start of the year, but the front page could not be changed."
         }
       },
-      "sentencesFill": "“One” is one page whose place on the site changed, pages that links led to counted; otherwise “several”. {nouns} is the course's word, “classes” or a club's “meetings”. {course} is the code as the sidebar shows it.",
+      "sentencesFill": "“One” is one page whose place on the site changed, pages that links led to counted; otherwise “several”. {page} is that one page, by the name Plantoir’s other messages give it; when one page is hidden the sentence stays “The page was hidden”, because the title names that class already (ruling 227.1). {nouns} is the course's word, “classes” or a club's “meetings”. {course} is the code as the sidebar shows it.",
       "steps": {
         "note": "undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage in shared-rules.json, each without its first sentence; asAnAssistant is that rule's asAnAssistant.theFrontPage, the same way.",
         "locked": {
@@ -3923,6 +3923,205 @@
         "windows": [
           "tryAgainButton",
           "doneButton"
+        ]
+      },
+      "askedAgain": {
+        "note": "Rulings 227.3 and 227.4 (Russell, 2026-12-25, page thirteen, 3a and 4a). Said only where the front page is tried again in the same conversation, as the note says, and it still shows the class it was refused with. nowShows is the WHOLE answer once it has gone in (but for a rollover, whose answer says what became of the website first), to a model and to the teacher alike, from an assistant and from Publish Class for a Date: {class} is the class the front page shows now. wouldShow is the whole plan when only the front page is left to change (but for a rollover, whose plan says it first and then what it would do about the website), in the assistant's question and in Publish Class for a Date, where it stands in place of the table and of planNothingWouldChange: {class} is the class the rule would put there at that moment, {shown} the one there now. The plan does not ask whether the page can be written; the change finds that out. When the front page is right by then, nothing was left to change: the ordinary answer and the ordinary plan. After a hide, a re-date, a rollover and Get Ready the same two sentences.",
+        "nowShows": "The section’s front page now shows “{class}”.",
+        "wouldShow": "The section’s front page would show “{class}” instead of “{shown}”.",
+        "casesNote": "The front page was refused with `shown` earlier in the conversation. `canBeWritten` is whether it can be written now; every page is already as asked. `plan` is what is said before, `answer` after; an answer of null is the title with its cause and steps, as in `cases`.",
+        "cases": [
+          {
+            "change": "onePublished",
+            "shown": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "canBeWritten": true,
+            "plan": "The section’s front page would show “Unit 3, Day 3” instead of “Unit 3, Day 1”.",
+            "answer": "The section’s front page now shows “Unit 3, Day 3”."
+          },
+          {
+            "change": "onePublished",
+            "shown": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "canBeWritten": false,
+            "plan": "The section’s front page would show “Unit 3, Day 3” instead of “Unit 3, Day 1”.",
+            "answer": null
+          },
+          {
+            "change": "oneHidden",
+            "shown": "Unit 3, Day 3",
+            "class": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "plan": "The section’s front page would show “Unit 3, Day 1” instead of “Unit 3, Day 3”.",
+            "answer": "The section’s front page now shows “Unit 3, Day 1”."
+          }
+        ]
+      },
+      "atDeploy": {
+        "note": "Ruling 227.2 (Russell, 2026-12-25, page thirteen, 2a). At Deploy, the classes the teacher unticked were hidden and the front page could not follow. The message is this block's: the title, oneHidden's or severalHidden's sentence, and the steps or the likely cause; but it comes before anything is deployed, the deploy waits for it, and its buttons are Cancel and Try Again, never Done and never one that deploys anyway. It is not said again after the deploy. tryAgainButton changes the front page alone, as ever, and then the deploy goes on; still refused, the same message again and the deploy still waits. cancelButton, Escape, and the window closing under it: nothing is deployed, and the hide is taken back, so every page it hid is published as it was before Deploy was pressed and the step is off the Undo list; nothing is recorded as kept, so the next Deploy asks again. The in-app assistant's deploy waits for the same answer, and Cancel is assist-wording.json wording.deployWasCancelled to it. When the hide was left part way and Finish worked, this comes after it.",
+        "buttonOrder": {
+          "mac": [
+            "cancelButton",
+            "tryAgainButton"
+          ],
+          "windows": [
+            "tryAgainButton",
+            "cancelButton"
+          ]
+        },
+        "cancelButton": "Cancel",
+        "defaultButton": "tryAgainButton",
+        "cases": [
+          {
+            "change": "oneHidden",
+            "cause": "locked",
+            "shows": "Unit 4, Day 1",
+            "platform": "mac",
+            "sheet": [
+              "The section’s front page still shows “Unit 4, Day 1”.",
+              "The page was hidden, but the front page is locked.",
+              "To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+            ],
+            "buttons": [
+              "Cancel",
+              "Try Again"
+            ]
+          },
+          {
+            "change": "oneHidden",
+            "cause": "readOnly",
+            "shows": "Unit 4, Day 1",
+            "platform": "windows",
+            "sheet": [
+              "The section’s front page still shows “Unit 4, Day 1”.",
+              "The page was hidden, but the front page is read-only.",
+              "To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
+            ],
+            "buttons": [
+              "Try Again",
+              "Cancel"
+            ]
+          },
+          {
+            "change": "severalHidden",
+            "cause": "locked",
+            "shows": "Unit 4, Day 1",
+            "platform": "mac",
+            "sheet": [
+              "The section’s front page still shows “Unit 4, Day 1”.",
+              "The pages were hidden, but the front page is locked.",
+              "To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+            ],
+            "buttons": [
+              "Cancel",
+              "Try Again"
+            ]
+          }
+        ]
+      },
+      "afterDone": {
+        "note": "Rulings 227.5 (Russell, 2026-12-25, page thirteen, 5a), 230.1 and 230.2 (the same day, page sixteen, 1a and 2a). The front page was left refused after any change this block speaks of: the teacher pressed Done, or closed the message, or it was an assistant that was refused it, in Plantoir or outside, which has no Done. The next time Plantoir previews or deploys that section, a scheduled deploy included, before it is built, the front page is changed as tryAgainButton changes it (the front page alone, the class decided again by the rule, no Undo step of its own) and NOTHING is said, whether it goes in or is refused again. Only while the front page still shows the class it was refused with: another class there is the teacher's own choice, and it is left alone. It is remembered in the course (file-formats.json frontPageLeftBehind), so quitting Plantoir between the two does not lose it, and it is forgotten once the front page has gone in, is right, or shows another class, and when the change it was refused after is undone. It comes before todaysClassOnTheFrontPage's question, which reads the page as it then is. At Deploy it comes after classesDatedLater's question and any hide. A scheduled deploy, which Plantoir runs by itself with no window, changes it first as a pressed Deploy does; still refused, it deploys with the front page as it is. An assistant asked again in the same conversation before then still follows askedAgain, and what it was refused is forgotten once the front page has gone in.",
+        "casesNote": "The front page was refused while it showed `refusedWith`, and left so by `leftBy`: `done`, the teacher's Done, or `assistant`. `next` is what Plantoir does with the section next: preview, deploy (pressed) or scheduledDeploy; each goes on, whatever became of the front page. The class it should show is `class`. `showsAtTheNext` is the class on it at that moment, `canBeWritten` whether it can be written then. `showsAfter` is the class on it afterwards, and `remembered` whether it is tried again the time after. Nothing is said in any of them.",
+        "cases": [
+          {
+            "why": "The teacher has unlocked it.",
+            "leftBy": "done",
+            "next": "preview",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "It is still locked.",
+            "leftBy": "done",
+            "next": "deploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": false,
+            "showsAfter": "Unit 3, Day 1",
+            "remembered": true
+          },
+          {
+            "why": "The teacher put another class there since.",
+            "leftBy": "done",
+            "next": "preview",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 2",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 2",
+            "remembered": false
+          },
+          {
+            "why": "The teacher put the right class there since.",
+            "leftBy": "done",
+            "next": "deploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 3",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "An assistant was refused it; the teacher unlocked it and did not ask again (ruling 230.1).",
+            "leftBy": "assistant",
+            "next": "preview",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "An assistant was refused it, and the teacher put another class there since.",
+            "leftBy": "assistant",
+            "next": "deploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 2",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 2",
+            "remembered": false
+          },
+          {
+            "why": "The next deploy is a scheduled one (ruling 230.2).",
+            "leftBy": "done",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "It is still locked when the scheduled deploy runs: the deploy goes ahead with the front page as it is.",
+            "leftBy": "done",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": false,
+            "showsAfter": "Unit 3, Day 1",
+            "remembered": true
+          },
+          {
+            "why": "An assistant was refused it, and the next deploy is a scheduled one: both rulings.",
+            "leftBy": "assistant",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          }
         ]
       },
       "casesHow": "Each case is a change that went in while the front page's line names `shows` and could not be written for `cause`. `sheet` is the title, then each paragraph; `asAnAssistant` is what follows the answer and its blank line. A case with a `platform` is that platform's alone.",
@@ -3978,10 +4177,11 @@
           "change": "onePublished",
           "cause": "locked",
           "shows": "Unit 3, Day 1",
+          "page": "Unit 3, Day 3",
           "platform": "mac",
           "sheet": [
             "The section’s front page still shows “Unit 3, Day 1”.",
-            "The page was published, but the front page is locked.",
+            "“Unit 3, Day 3” was published, but the front page is locked.",
             "To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
           ],
           "asAnAssistant": "The section’s front page still shows “Unit 3, Day 1”. It is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
@@ -3990,10 +4190,11 @@
           "change": "onePublished",
           "cause": "readOnly",
           "shows": "Unit 3, Day 1",
+          "page": "Unit 3, Day 3",
           "platform": "windows",
           "sheet": [
             "The section’s front page still shows “Unit 3, Day 1”.",
-            "The page was published, but the front page is read-only.",
+            "“Unit 3, Day 3” was published, but the front page is read-only.",
             "To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
           ],
           "asAnAssistant": "The section’s front page still shows “Unit 3, Day 1”. It is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."

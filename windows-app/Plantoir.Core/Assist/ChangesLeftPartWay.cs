@@ -24,6 +24,8 @@ public sealed class ChangesLeftPartWay
     private readonly List<ChangeLeftPartWay> _waiting = [];
     /// <summary>The changes one of whose buttons, or Plantoir's own try, is at work.</summary>
     private readonly HashSet<string> _beingSettled = new(StringComparer.Ordinal);
+    /// <summary>The changes whose <see cref="ChangeLeftPartWay.NoteOnceFinished"/> has been called: once each, however many windows' Finish finds one done.</summary>
+    private readonly HashSet<string> _noted = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _tries = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -130,19 +132,21 @@ public sealed class ChangesLeftPartWay
     public Task<ChangeLeftPartWay?> PutEverythingBack(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingBack);
 
     /// <summary>Null when the change is wholly made; otherwise as <see cref="PutEverythingBack"/>.</summary>
-    public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingMade);
+    /// <param name="previewFollows">False at Deploy, which goes on to build the site itself: a preview built at the same moment would be in its way.</param>
+    public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change, bool previewFollows = true) =>
+        AButtonSettles(change, UndoSettleWish.EverythingMade, previewFollows);
 
-    private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish)
+    private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish, bool previewFollows = true)
     {
 #if DEBUG
         AButtonIsPressedForTests?.Invoke();
 #endif
-        return Settle(change, wish, silently: false);
+        return Settle(change, wish, silently: false, previewFollows);
     }
 
     /// <param name="silently">Plantoir's own try, which tells nobody: it leaves the change, and its banner, while another program's version
     /// of a page is still to be told of (<c>banner.note</c>, ruling 223.9).</param>
-    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay asked, UndoSettleWish wish, bool silently)
+    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay asked, UndoSettleWish wish, bool silently, bool previewFollows = true)
     {
         // As it waits now: a try of Plantoir's own may have added to what is still to be told.
         ChangeLeftPartWay change = AsItWaits(asked);
@@ -174,13 +178,28 @@ public sealed class ChangesLeftPartWay
             Changed?.Invoke();
         }
         if (!isSettled) return now;
-        if (ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
+        bool nothingWasMade = false;
+        if (wish == UndoSettleWish.EverythingMade)
+        {
+            // Finish, and not one page made: another program put it all back first.
+            UndoStanding standing = await Task.Run(change.Left.StandingNow).ConfigureAwait(false);
+            nothingWasMade = standing.Done.Count == 0 && standing.StillToDo.Count > 0;
+            if (!nothingWasMade) NoteThatItIsFinished(change);
+        }
+        if (previewFollows && ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
         if (versions.Count > 0) return change.SettledWith(versions);
-        // Finish, and not one page made: another program put it all back first.
-        UndoStanding standing = await Task.Run(change.Left.StandingNow).ConfigureAwait(false);
-        return wish == UndoSettleWish.EverythingMade && standing.Done.Count == 0 && standing.StillToDo.Count > 0
-            ? change with { WasPutBackElsewhere = true, PreviewWasStopped = false }
-            : null;
+        return nothingWasMade ? change with { WasPutBackElsewhere = true, PreviewWasStopped = false } : null;
+    }
+
+    /// <summary>The trail says of a finished change what it says of one that never stopped, also when another program's version was kept.</summary>
+    private void NoteThatItIsFinished(ChangeLeftPartWay change)
+    {
+        if (change.NoteOnceFinished is not { } note) return;
+        lock (_guard)
+        {
+            if (!_noted.Add(change.Id)) return;
+        }
+        note();
     }
 
     /// <summary>The change as it waits here now; as it was given when it does not wait.</summary>

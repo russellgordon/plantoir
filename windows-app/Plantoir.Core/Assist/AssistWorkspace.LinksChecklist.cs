@@ -295,7 +295,7 @@ public sealed partial class AssistWorkspace
     /// as <see cref="RefusalForAPressThatStopped"/> says it: a page the plan could not read, or a file the door
     /// could not read just now that really cannot be read, the unreadable-page sentence naming the course; a
     /// section page changed since it was checked, <c>linksChecklist.wording.pageChangedSince</c>; a step left
-    /// part way, the checklist's part-way sentence (<see cref="LinksChecklistWording.PagesYouTicked"/>);
+    /// part way, <see cref="AssistRefusal.LeftPartWay"/>, which the sheet says as Publish Pages does (ruling 225.G2);
     /// anything else, "Nothing was changed: …". Or the safety copy saved first could not be saved (#912 G,
     /// ruling 222.2): <see cref="AssistRefusal.BackupStopped"/>, which the sheet says with Try Again; nothing is published.</exception>
     public LinksChecklistPublished PublishAndRemember(LinksChecklistSheet sheet)
@@ -328,7 +328,7 @@ public sealed partial class AssistWorkspace
         try { MakeTheUndoStep(step, tryingAgain: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw RefusalForAPressThatStopped(error, sheet, planning: false);
+            throw RefusalForAPressThatStopped(error, sheet, planning: false, publishing: result);
         }
         recording.Done();
         NotePublished(sheet, result);
@@ -343,19 +343,28 @@ public sealed partial class AssistWorkspace
     /// just now that really cannot be read, are the unreadable-page sentence
     /// naming the course; a section page changed since it was checked is
     /// <c>linksChecklist.wording.pageChangedSince</c>, the page named as the
-    /// sheet names it; a file left holding the new content, its earlier
-    /// content kept beside it, is the checklist part-way sentence naming each
-    /// kept file, and nothing more (the mac's sheet points at no button
-    /// after it); anything else is "Nothing was changed: …".
+    /// sheet names it; only some of the pages published is Publish Pages' own
+    /// table and buttons (ruling 225.G2), or its title alone when the step
+    /// cannot be found again; anything else is "Nothing was changed: …".
     /// </summary>
-    internal AssistRefusal RefusalForAPressThatStopped(Exception error, LinksChecklistSheet sheet, bool planning)
+    /// <param name="publishing">What the press was publishing: what the trail says of it once Finish has worked.</param>
+    internal AssistRefusal RefusalForAPressThatStopped(Exception error, LinksChecklistSheet sheet, bool planning, LinksChecklistPublished? publishing = null)
     {
         var course = Course(sheet.CourseCode);
         if (planning) return new AssistRefusal(UnreadablePage(course.Code));
-        if (error is UndoStepLeftPartWayException)
+        var ticked = new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked(SaveThatStopped.PagesYouTicked, true));
+        ClassNoun noun = course.Configuration.ClassNoun;
+        if (ChangeLeftPartWay.For(error, ticked, noun) is { } left)
         {
-            NoteAChangeWithNoUndoEntry();
-            return new AssistRefusal(AssistWording.PublishStoppedPartWay(LinksChecklistWording.PagesYouTicked, ReasonItStopped(error)));
+            if (publishing is not null) left = left with { NoteOnceFinished = () => NotePublished(sheet, publishing) };
+            return new AssistRefusal(left.InTheClassForm.AsSentences, left.AsSentences) { LeftPartWay = left };
+        }
+        if (ChangeLeftPartWay.IsSomeOfItMade(error))
+        {
+            // The step cannot be found again to be put right: the title alone.
+            var pages = new List<string>();
+            foreach (string place in publishing?.Written ?? []) pages.Add(Path.GetFileName(place));
+            return new AssistRefusal(ChangeLeftPartWay.TitleOf(ticked, ClassNoun.Class, pages), ChangeLeftPartWay.TitleOf(ticked, noun, pages));
         }
         if (error is UndoStepRefusedException { Refusal: { Path: { } named } refusal })
         {
@@ -370,8 +379,7 @@ public sealed partial class AssistWorkspace
                 return new AssistRefusal(UnreadablePage(course.Code));
         }
         // Every page put back: the page in the way, with Try Again (#1068).
-        var ticked = new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked(SaveThatStopped.PagesYouTicked, true));
-        return RefusalForASaveThatStopped(error, ticked, LinksChecklistWording.PagesYouTicked, course, sheet.Section);
+        return RefusalForASaveThatStopped(error, ticked, course) ?? new AssistRefusal(NothingWasChanged(error));
     }
 
     /// <summary>The page at <paramref name="fullPath"/> as the sheet names it, or null when it is not one of the course's pages (the answered record, the kept record).</summary>
@@ -560,13 +568,13 @@ public sealed partial class AssistWorkspace
     /// before it, for the step can still be refused; it joins that earlier
     /// change (#1175).
     /// </summary>
-    /// <returns>The front page when it is still behind; null otherwise.</returns>
-    public FrontPageStillShows? ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
+    /// <returns>What became of that front page; the default when none was left behind.</returns>
+    public FrontPageTry ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
         bool triesTheFrontPage = ClassLeftOnTheFrontPage(course.Code, section) is not null;
         // Before anything is written. The menu saved its own a moment ago.
         if (triesTheFrontPage && !SpeaksFromTheMenu) BackUpBeforeTheFrontPage(course, section);
-        FrontPageStillShows? behind = null;
+        FrontPageTry frontPage = default;
         // A rollover onto a new website plans its records into this same
         // step (#949 S7b2a). A refusal is said as the mac says it here
         // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
@@ -609,15 +617,15 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
             }
-            if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
+            if (triesTheFrontPage) frontPage = TheFrontPageAfterARolloverOfTheRest(course, section);
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
                 recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         }
-        else if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
+        else if (triesTheFrontPage) frontPage = TheFrontPageAfterARolloverOfTheRest(course, section);
         if (newWebsite is not null) newWebsite.Released = released;
-        return behind;
+        return frontPage;
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>

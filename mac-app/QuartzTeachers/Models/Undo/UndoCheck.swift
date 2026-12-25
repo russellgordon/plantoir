@@ -2707,6 +2707,11 @@ nonisolated enum UndoJudgedStep: Equatable, Sendable {
     case noStep
     /// The judging found this step and took its lease.
     case numbered(Int)
+    /// This step alone, taken back for a teacher who did not press Undo
+    /// (Cancel at Deploy, #1068): under later steps too when none writes a
+    /// file of its own (`UndoTakenBack.answer`), and a refusal never clears
+    /// the list, since nothing says it.
+    case takingBack(Int)
 }
 
 /// Why the whole list was cleared: the `reason` of a `cleared` line.
@@ -2775,6 +2780,11 @@ nonisolated extension UndoJournal {
         let outcome: UndoOutcome = undoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
         if case .undone(let seq, _, _) = outcome {
             await UndoMaintainers.rederive(stepNumbered: seq, in: self, resolveRoot: resolveRoot)
+            // Nothing is remembered of a hide taken back at Deploy, so what
+            // an earlier change left behind stays remembered (#1175).
+            if judged != .takingBack(seq) {
+                FrontPageLeftBehind.forget(afterTheUndoOf: seq, in: self, resolveRoot: resolveRoot)
+            }
         }
         return outcome
     }
@@ -2843,6 +2853,16 @@ nonisolated extension UndoJournal {
         return seqs
     }
 
+    /// The step a move acts on now, asked twice in one move: to plan it, and
+    /// as it is said to be under way.
+    private func stepToMove(_ direction: UndoDirection, judged: UndoJudgedStep, fold: UndoFold) -> UndoAvailability {
+        let offer: UndoOffer = fold.offer(now: now())
+        if case .takingBack(let seq) = judged {
+            return UndoTakenBack.answer(seq, offer: offer, fold: fold)
+        }
+        return direction == .backward ? offer.undo : offer.redo
+    }
+
     private func move(
         _ direction: UndoDirection,
         judged: UndoJudgedStep,
@@ -2859,8 +2879,7 @@ nonisolated extension UndoJournal {
                 // forgotten, before the new move begins.
                 UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: true)
                 UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                let offer: UndoOffer = writer.fold.offer(now: now())
-                let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+                let answer: UndoAvailability = stepToMove(direction, judged: judged, fold: writer.fold)
                 var left: UndoRefusal? = nil
                 if case .anotherChangeIsUnderWay(let busy) = answer {
                     left = writer.leftByRecovery[busy.step.seq]
@@ -2912,8 +2931,13 @@ nonisolated extension UndoJournal {
         // The step judged alone (#899 u7-10c): a step other than the one
         // whose lease was taken, or one found where the judging found none,
         // is another change made meanwhile, and nothing of it is moved.
-        if case .numbered(let judgedSeq) = judged, judgedSeq != record.step.seq {
-            return .anotherChangeIsUnderWay
+        switch judged {
+        case .numbered(let judgedSeq), .takingBack(let judgedSeq):
+            if judgedSeq != record.step.seq {
+                return .anotherChangeIsUnderWay
+            }
+        case .notJudged, .noStep:
+            break
         }
         if judged == .noStep {
             return .anotherChangeIsUnderWay
@@ -2989,7 +3013,7 @@ nonisolated extension UndoJournal {
                 if case .contentMissing = refusal, let keptOriginalNotRead {
                     return .refused(.cannotTellNow(path: keptOriginalNotRead), clearedTheList: false)
                 }
-                return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction))
+                return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction, judged: judged))
             }
             return .listUnavailable
         }
@@ -3001,8 +3025,7 @@ nonisolated extension UndoJournal {
         var notTaken: UndoWhatTheListCouldNotTake = UndoWhatTheListCouldNotTake(outgoingOf: [], keptOriginalsHolding: [])
         do {
             try withLock { writer in
-                let offer: UndoOffer = writer.fold.offer(now: now())
-                let stillTheOne: UndoAvailability = direction == .backward ? offer.undo : offer.redo
+                let stillTheOne: UndoAvailability = stepToMove(direction, judged: judged, fold: writer.fold)
                 guard case .step(let current) = stillTheOne, current.step.seq == seq else {
                     throw UndoJournalError.notTheNewestStep(seq)
                 }
@@ -3125,7 +3148,7 @@ nonisolated extension UndoJournal {
             JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
             // Caught at the swap rather than the check: the same hand edit,
             // so the same answer (rulings 13 and 20; the core review's M2).
-            return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction))
+            return .refused(refusal, clearedTheList: answerARefusal(refusal, of: seq, direction: direction, judged: judged))
         case .notPutBack(let refusal, _):
             // Left IN FLIGHT (`undoing` or `redoing` with no closing event),
             // never `failed` and never a clearing: recovery settles it from
@@ -3243,7 +3266,12 @@ nonisolated extension UndoJournal {
     /// `UndoSwitch.undoRefusedForMissingContentClearsTheList`), a Redo drops
     /// only the redo branch (ruling 20). A file in use leaves the list as it
     /// was, to be tried again. True when it cleared.
-    private func answerARefusal(_ refusal: UndoRefusal, of seq: Int, direction: UndoDirection) -> Bool {
+    private func answerARefusal(
+        _ refusal: UndoRefusal, of seq: Int, direction: UndoDirection, judged: UndoJudgedStep
+    ) -> Bool {
+        if case .takingBack = judged {
+            return false
+        }
         let reason: UndoClearing
         switch refusal {
         case .changedSince, .websiteBeforeUnknown:
