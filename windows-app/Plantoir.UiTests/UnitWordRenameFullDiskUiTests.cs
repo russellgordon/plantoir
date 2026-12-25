@@ -6,9 +6,8 @@ using Plantoir.Core.Models;
 namespace Plantoir.UiTests;
 
 /// <summary>
-/// Ruling 224.3 in the real window: the disk is really filled, with one file
-/// of the test's own, which is removed again. For a virtual machine only:
-/// whatever else runs finds the disk full too.
+/// Ruling 224.3 in the real window: the disk is really filled
+/// (<see cref="FullDisk"/>), so it is for a virtual machine only.
 /// </summary>
 [Collection("drives the real app")]
 public sealed class UnitWordRenameFullDiskUiTests
@@ -20,6 +19,11 @@ public sealed class UnitWordRenameFullDiskUiTests
 
     private static bool Shows(DrivenApp app, string title) =>
         app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title);
+
+    /// <summary>For a failure only: the dialog on screen, and what Plantoir's own record says.</summary>
+    private static string WhatThereIsInstead(DrivenApp app) =>
+        "; on screen: " + (app.OpenDialog() is { } dialog ? dialog.Name + " | " + string.Join(" | ", DrivenApp.TextsUnder(dialog)) : "no dialog")
+        + "; the activity record: " + MenuBar.Trail(app).ReplaceLineEndings(" / ");
 
     /// <summary>Try Again renames with the word typed, the Rename dialog not coming back in between.</summary>
     [UiFact]
@@ -37,22 +41,20 @@ public sealed class UnitWordRenameFullDiskUiTests
             new Random(1182).NextBytes(bytes);
             File.WriteAllBytes(Path.Combine(courses, Code, "section1", "Handout.bin"), bytes);
         });
-        string filler = Path.Combine(Path.GetDirectoryName(app.WorkspacePath)!, "filler.bin");
+        FullDisk? disk = null;
         try
         {
             app.SelectCourse(Code);
             app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
             app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Module";
             Assert.True(Becomes(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { IsEnabled: true }), "Rename never became enabled");
-            using (var file = File.Create(filler))
-            {
-                file.SetLength(new DriveInfo(Path.GetPathRoot(filler)!).AvailableFreeSpace - Large / 2);
-            }
+            disk = new FullDisk(Path.GetDirectoryName(app.WorkspacePath)!, Large / 2);
             app.Find("PrimaryButton", "Rename").AsButton().Invoke();
-            Assert.True(Becomes(() => Shows(app, UnitWordRenameWording.DiskIsFullTitle)), "the message of a full disk never came");
+            if (!Becomes(() => Shows(app, UnitWordRenameWording.DiskIsFullTitle)))
+                Assert.Fail("the message of a full disk never came" + WhatThereIsInstead(app));
             Assert.True(File.Exists(Path.Combine(classes, "Unit 1, Day 1.md")), "the page was renamed");
 
-            File.Delete(filler);
+            disk.Dispose();
             app.Find("PrimaryButton", "Try Again").AsButton().Invoke();
             bool theSheetCameBack = false;
             Assert.True(Becomes(() =>
@@ -63,6 +65,6 @@ public sealed class UnitWordRenameFullDiskUiTests
             Assert.False(theSheetCameBack, "the Rename dialog came back while Try Again renamed");
             Assert.True(Becomes(() => app.OpenDialog() is null), "a dialog is still open after the rename");
         }
-        finally { File.Delete(filler); }   // nothing when it is gone already
+        finally { disk?.Dispose(); }
     }
 }
