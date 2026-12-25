@@ -75,6 +75,22 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         }
     }
 
+    /// What a window does as its folder's drive goes and comes back.
+    struct FollowsTheDrive: View {
+
+        // MARK: - Stored properties
+
+        let workspace: WorkspaceModel
+
+        // MARK: - Body
+
+        var body: some View {
+            Text("window").onChange(of: workspace.folderIsAway) {
+                workspace.theFoldersDriveWentOrCameBack()
+            }
+        }
+    }
+
     // MARK: - Functions
 
     override func setUp() async throws {
@@ -110,6 +126,26 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         workspace.workspaceURL = root
         workspace.reloadCourses(keepingUnsavedEdits: true)
         workspace.selection = SidebarSelection.section("ICS3U", 1)
+        return workspace
+    }
+
+    /// The window on screen, opened on a folder of this test's own, so that no
+    /// other class need have opened one. The drives are handed in first: the
+    /// window reads them as the folder is set.
+    private func theWindowOnAFolder(asking drives: Drives) throws -> WorkspaceModel {
+        let workspace: WorkspaceModel = try XCTUnwrap(
+            WorkspaceModel.windowModels.first, "No window model registered; the interface is not on screen"
+        )
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let ownLooks: DeployFolderLooks = workspace.driveLooks
+        addTeardownBlock { @MainActor in
+            workspace.driveLooks = ownLooks
+        }
+        workspace.driveLooks = DeployFolderLooks(folderIsUsable: { path in
+            return drives.isConnected(path)
+        })
+        workspace.chooseWorkspace(at: made.root)
+        removeWhenTestEndsAfterTheWindowLetsGo(made.root)
         return workspace
     }
 
@@ -194,17 +230,10 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
 
     /// A menu drawn before the drive went is asked again at the press.
     func testAPressIsAskedAgain() throws {
-        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first)
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = try theWindowOnAFolder(asking: drives)
         let window: NSWindow = try XCTUnwrap(workspace.window, "the interface is not on screen")
         let folder: URL = try XCTUnwrap(workspace.workspaceURL)
-        let drives: Drives = Drives()
-        let ownLooks: DeployFolderLooks = workspace.driveLooks
-        workspace.driveLooks = DeployFolderLooks(folderIsUsable: { path in
-            return drives.isConnected(path)
-        })
-        defer {
-            workspace.driveLooks = ownLooks
-        }
         XCTAssertNil(MenuRoute.interceptForTests)
         var ran: [SubjectMenuRules.Item] = []
         let pressed: [SubjectMenuRules.Item] = [.newCourse, .deploy, .openWorkingFolder, .openRecent]
@@ -287,12 +316,108 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         XCTAssertEqual(count(), 0, "read again once the folder is back")
     }
 
+    /// New Course… or Copy a Page… cancelled while the drive is away reads
+    /// the folder again: the list stays, and is read once the drive is back.
+    func testTheListStaysWhileTheDriveIsAwayAndIsReadOnceItIsBack() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let host: TableHost = TableHost(FollowsTheDrive(workspace: workspace))
+        defer {
+            host.close()
+        }
+        XCTAssertEqual(codes(of: workspace), ["ICS3U"])
+        let courses: URL = made.root.appendingPathComponent("courses", isDirectory: true)
+        let elsewhere: URL = made.root.deletingLastPathComponent()
+            .appendingPathComponent("unplugged-\(UUID().uuidString)", isDirectory: true)
+
+        drives.set(made.root.path, away: true)
+        try FileManager.default.moveItem(at: made.root, to: elsewhere)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { workspace.folderIsAway })
+        workspace.reloadCourses()
+        XCTAssertEqual(codes(of: workspace), ["ICS3U"], "every course vanished with the drive")
+        XCTAssertFalse(workspace.workspaceIsUnrecognized)
+        XCTAssertFalse(workspace.workspaceCanBeInitialized)
+
+        try FileManager.default.moveItem(at: elsewhere, to: made.root)
+        try FileManager.default.copyItem(
+            at: courses.appendingPathComponent("ICS3U"), to: courses.appendingPathComponent("ICS4U")
+        )
+        drives.set(made.root.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { codes(of: workspace).count == 2 }, "the reading owed was not made")
+    }
+
+    /// Read before the drive was found gone, the folder shows no courses:
+    /// they come back by themselves with the drive.
+    func testAListLostBeforeTheLookComesBackWithTheDrive() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let host: TableHost = TableHost(FollowsTheDrive(workspace: workspace))
+        defer {
+            host.close()
+        }
+        let elsewhere: URL = made.root.deletingLastPathComponent()
+            .appendingPathComponent("unplugged-\(UUID().uuidString)", isDirectory: true)
+        drives.set(made.root.path, away: true)
+        try FileManager.default.moveItem(at: made.root, to: elsewhere)
+        workspace.reloadCourses()
+        XCTAssertEqual(codes(of: workspace), [])
+        XCTAssertTrue(runUntil { workspace.folderIsAway }, "a reading that found no folder looks at its drive")
+
+        try FileManager.default.moveItem(at: elsewhere, to: made.root)
+        drives.set(made.root.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { codes(of: workspace) == ["ICS3U"] }, "the courses did not come back with the drive")
+    }
+
+    private func codes(of workspace: WorkspaceModel) -> [String] {
+        var codes: [String] = []
+        for course in workspace.courses {
+            codes.append(course.code)
+        }
+        return codes
+    }
+
+    /// Edit ▸ Undo and Redo are judged again both ways.
+    func testUndoIsJudgedAgainWhenTheDriveGoesAndIsBack() throws {
+        XCTAssertTrue(UndoMenuState.refreshPoints.contains(UndoMenuReading.folderDriveChanged))
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = try theWindowOnAFolder(asking: drives)
+        let folder: URL = try XCTUnwrap(workspace.workspaceURL)
+        let judged: Mutex<Int> = Mutex(0)
+        let listener: any NSObjectProtocol = NotificationCenter.default.addObserver(
+            forName: UndoMenuReading.folderDriveChanged, object: nil, queue: nil
+        ) { _ in
+            judged.withLock { count in
+                count += 1
+            }
+        }
+        defer {
+            NotificationCenter.default.removeObserver(listener)
+        }
+        func times() -> Int {
+            return judged.withLock { count in
+                return count
+            }
+        }
+        drives.set(folder.path, away: true)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { times() == 1 }, "not judged again when the drive went")
+        drives.set(folder.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { times() == 2 }, "not judged again when the drive was back")
+    }
+
     /// Read from the source, since no control can be clicked in a window that
     /// is never on screen: each button and row menu asks the one fact.
     func testEachButtonAsksWhetherTheDriveIsThere() throws {
         let tests: SectionProblemsTests = SectionProblemsTests()
         let expected: [(String, String, Int)] = [
             ("App/WindowRootView.swift", "workspace.lookAtTheFoldersDrive()", 2),
+            ("App/WindowRootView.swift", "workspace.theFoldersDriveWentOrCameBack()", 1),
             ("Views/SidebarView.swift", ".disabled(workspace.folderIsGettingReady || workspace.folderIsAway)", 1),
             // A course, a backup, an archive, and a reference course's two rows.
             ("Views/SidebarView.swift", "if !workspace.folderIsAway {", 5),
@@ -305,6 +430,23 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             ("Views/CourseSettings/CourseDetailView.swift", ".disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)", 1),
             ("Views/Section/SectionDetailFindings.swift", "canDismissHiddenPages: !workspace.folderIsAway,", 1),
             ("Views/Section/SectionFindingsBand.swift", ".disabled(!canDismissHiddenPages)", 1),
+            // Set School Year…, on a reference course's page.
+            ("Views/MainWindowView.swift", "folderIsAway: workspace.folderIsAway", 1),
+            ("Views/CourseSettings/ReferenceCourseSummaryView.swift", ".disabled(folderIsAway)", 1),
+            // Make the Map and Make the Map Again.
+            ("Views/Section/SectionDetailCoverage.swift", "|| workspace.folderIsGettingReady || workspace.folderIsAway),", 1),
+            // Put Everything Back and Finish.
+            ("Views/Section/ChangeLeftPartWayNoticeView.swift", "canBeSettledNow(change) && !workspace.folderIsAway,", 1),
+            // Fix with…, and a row's own repair.
+            ("Views/Section/ProblemsTableView.swift", "hasRows: hasRows) || workspace.folderIsAway)", 1),
+            ("Views/Section/ProblemsTableView.swift", ".disabled(workspace.folderIsAway)", 1),
+            // The unit word's Rename…, and How I Teach.
+            ("Views/CourseSettings/CourseSettingsView.swift", "unitWordRenameWaits != nil || folderIsAway)", 1),
+            ("Views/CourseSettings/CourseSettingsView.swift", "howITeachWait.isWaiting || folderIsAway)", 1),
+            // Plan a Unit with…, one for each assistant, and what shares a plan.
+            ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 3),
+            ("Views/Planning/PlanningTabView.swift", "folderIsAway: workspace.folderIsAway)", 1),
+            ("Views/Planning/PlanShareBar.swift", "return folderIsAway || planRunner.runner.isRunning", 1),
         ]
         for (file, text, times) in expected {
             let source: String = try tests.readSource("QuartzTeachers/" + file)

@@ -21,6 +21,9 @@ struct PlanShareBar: View {
     /// The working folder the launcher runs in.
     let folder: URL
 
+    /// The folder's drive is not connected (#1068, ruling 225.5).
+    var folderIsAway: Bool = false
+
     @State var planRunner: PlanShareRunner = PlanShareRunner()
 
     /// Every school year this course shares, newest first.
@@ -95,9 +98,9 @@ struct PlanShareBar: View {
     }
 
     /// While a share runs, or a later try puts one back by itself, nothing
-    /// here can start another.
+    /// here can start another; nor while the folder's drive is away.
     var isBusy: Bool {
-        return planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
+        return folderIsAway || planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
     }
 
     // MARK: - Body

@@ -15,7 +15,9 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 - A window looks when it opens a folder, when a drive comes or goes, and when it comes to the front. The answer is kept by path, so a late one says nothing about the folder the window has by then.
 - The section's page, Course Settings' Open in Obsidian, the sidebar's +, All Backups, the reference groups and the hidden pages' Review… and Dismiss follow it, with their ordinary help. Row menus leave the items out.
 - The hidden pages' line and the problems are not read again while the course's folder cannot be seen, so they stay.
-- Edit ▸ Undo and Redo already grey by their own rule. Change Deploy Time… and Remove Scheduled Deploy are greyed: each is an Undo step kept in the folder.
+- From the review: Set School Year… on a reference course's page, Make the Map (Again), Put Everything Back and Finish, Fix with… and a row's repair, the unit word's Rename…, How I Teach, Plan a Unit with… and what shares a plan.
+- While the drive is gone the list of courses is kept, not read again. Once it is back, a list not read meanwhile, or lost before the look, is read by itself (`theFoldersDriveWentOrCameBack`).
+- Edit ▸ Undo and Redo grey by their own rule, judged again both ways (`UndoMenuReading.folderDriveChanged`). Change Deploy Time… and Remove Scheduled Deploy are greyed: each is an Undo step kept in the folder.
 
 ## HIG, read live 2026-12-24
 
@@ -27,8 +29,7 @@ The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway
 
 - The home folder itself on a drive, or a drive mounted inside the home folder.
 - The drive goes while a command's own dialog is open.
-- Course Settings' other controls and the Problems tab's repair buttons are not covered.
-- Reload of the folder while it is away empties the list, as before.
+- Course Settings' fields, switches and lists stay live: a change that cannot be saved says so itself.
 
 ## To prove
 

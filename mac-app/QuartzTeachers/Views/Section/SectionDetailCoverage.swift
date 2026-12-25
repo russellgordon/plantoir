@@ -169,7 +169,7 @@ extension SectionDetailView {
                 otherWindow: anotherWindowHoldsThePreview,
                 previewIsShowing: previewRunner.isRunning && previewURL != nil,
                 browserHasThePreview: previewIsInTheBrowser,
-                folderIsReady: !(workspace.isBeingCopied(course.code) || workspace.folderIsGettingReady),
+                folderIsReady: !(workspace.isBeingCopied(course.code) || workspace.folderIsGettingReady || workspace.folderIsAway),
                 folderNotReadyReason: workspace.folderReadinessReason,
                 makeAgain: makeTheCoverageMapAgain,
                 openCode: openCoverageCode

@@ -137,7 +137,7 @@ struct CourseSettingsView: View {
                             // vocabulary chosen in the wizard (#267); and
                             // greyed while the course is being renamed or
                             // restored (#899 u7-24, Round 23 number 4).
-                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)
+                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil || folderIsAway)
                             .accessibilityIdentifier("renameUnitWordButton")
                         }
                     }
@@ -557,7 +557,7 @@ struct CourseSettingsView: View {
                         await openOrStartHowITeachPage()
                     }
                 }
-                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting)
+                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting || folderIsAway)
                 .help("Edit this course's pages in Obsidian")
                 .accessibilityIdentifier("howITeachButton")
                 // Greyed with the small spinner while the new page waits
@@ -892,6 +892,12 @@ struct CourseSettingsView: View {
             return CourseActivity.availableOnceTheCourseIsRestored
         }
         return nil
+    }
+
+    /// The folder's drive is not connected (#1068, ruling 225.5): the form's
+    /// commands are greyed. Never so for a form built outside any window.
+    var folderIsAway: Bool {
+        return workspace?.folderIsAway ?? false
     }
 
     /// The reason line under the Unit word's "Rename…", read where it renders.

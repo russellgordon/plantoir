@@ -137,7 +137,7 @@ struct PlanningTabView: View {
                             .accessibilityIdentifier("planningWebView")
                     }
                     // Sharing the plans (#709), below the plan it shares.
-                    PlanShareBar(course: course, folder: folder)
+                    PlanShareBar(course: course, folder: folder, folderIsAway: workspace.folderIsAway)
                 }
             }
         }
@@ -293,18 +293,21 @@ struct PlanningTabView: View {
                     Button(PlanAUnit.claudeButtonTitle) {
                         planAUnit(with: .claude)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("planAUnitWithClaude")
                 }
                 if presence.codexIsInstalled {
                     Button(PlanAUnit.codexButtonTitle) {
                         planAUnit(with: .codex)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("planAUnitWithCodex")
                 }
                 if presence.copilotIsInstalled {
                     Button(PlanAUnit.copilotButtonTitle) {
                         planAUnit(with: .copilot)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("planAUnitWithCopilot")
                 }
             }

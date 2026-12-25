@@ -109,6 +109,9 @@ struct WindowRootView: View {
             .modifier(LooksAgainAtDeployFolders {
                 workspace.lookAtTheFoldersDrive()
             })
+            .onChange(of: workspace.folderIsAway) {
+                workspace.theFoldersDriveWentOrCameBack()
+            }
             .onDisappear {
                 WorkspaceModel.unregisterWindowModel(workspace)
             }
