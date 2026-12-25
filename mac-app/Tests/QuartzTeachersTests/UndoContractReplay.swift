@@ -1873,6 +1873,30 @@ nonisolated enum UndoContractReplay {
         return JournaledWrite.perform(ops: removal(of: codes, root: root), in: journal)
     }
 
+    /// `undo.holdCases`' step with `renamedFrom` (#1193): the course made
+    /// under its old code, then its folder moved to the new one, as Rename
+    /// Course moves it, the step's course the new code.
+    static func renameACourse(from oldCode: String, to newCode: String, root: URL, in journal: UndoJournal) throws -> JournaledWriteOutcome {
+        try makeCourses([oldCode], root: root)
+        let from: String = "courses/" + oldCode
+        let to: String = "courses/" + newCode
+        let reading: UndoTreeReading = UndoTreeReading.read(at: root.appendingPathComponent(from), rule: UndoTreeListing.Rule.forPlace(from))
+        let listingSha: String = try XCTUnwrap(reading.listingSha)
+        let draft: UndoOpsDraft = UndoOpsDraft(
+            action: UndoAction(key: CourseRenamer.renameCourseAction, arguments: [:]),
+            madeBy: "menu",
+            workingFolderURL: root,
+            workingFolderPath: root.path,
+            course: newCode,
+            section: nil,
+            actionClass: "A",
+            holds: "course",
+            ops: [UndoOp.moveFolder(from: from, to: to, listingSha: listingSha)],
+            blobs: []
+        )
+        return JournaledWrite.perform(ops: draft, in: journal)
+    }
+
     /// The two courses as they stand: `before`, `after`, or `one of each`.
     static func twoCoursesNow(in root: URL, before: [String?]) -> String {
         var now: [String?] = []

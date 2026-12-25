@@ -322,6 +322,55 @@ final class UndoRenameCourseStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: ahead).path))
     }
 
+    /// #1193: once a Rename Course is undone, its Redo waits, greyed with
+    /// its title, while the old code is deployed; a deploy under neither
+    /// code leaves it live. MUST FAIL with the step holding its new code
+    /// alone.
+    func testRedoIsGreyedWhileTheOldCodeIsDeployed() async throws {
+        let course: Course = try makeCourse()
+        let workingRoot: URL = root
+        _ = try await rename(course, to: "ICS4U")
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }), .undone(seq: 1))
+
+        CourseActivity.beginPublish(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 1)
+        let whileDeploying: UndoAvailability = journal().availability(
+            .forward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in workingRoot }
+        )
+        guard case .heldElsewhere(let record) = whileDeploying else {
+            return XCTFail("Redo is not greyed: \(whileDeploying)")
+        }
+        XCTAssertEqual(record.step.seq, 1, "the answer names the step")
+
+        CourseActivity.reset()
+        CourseActivity.beginPublish(folderPath: root.path, courseCode: "SNC2D", sectionNumber: 1)
+        let afterwards: UndoAvailability = journal().availability(
+            .forward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in workingRoot }
+        )
+        guard case .step = afterwards else {
+            return XCTFail("Redo is not live again: \(afterwards)")
+        }
+    }
+
+    /// #1193: a recovery that may move a Rename Course holds both codes.
+    /// MUST FAIL with the step holding its new code alone.
+    func testRecoveryOfAStoppedRenameHoldsBothCodes() async throws {
+        let course: Course = try makeCourse()
+        let workingRoot: URL = root
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        _ = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+        UndoKillPoints.hook = nil
+        let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        let leases: [UndoStepLease] = await UndoRecoveryLeases.leasesOfWhatItMayMove(
+            later, resolveRoot: { _ in workingRoot }, settlingStepsLeftHere: false
+        )
+        var held: [String] = []
+        for lease in leases {
+            XCTAssertNil(lease.section, "the whole course")
+            held.append(lease.courseCode)
+        }
+        XCTAssertEqual(held.sorted(), ["ICS3U", "ICS4U"])
+    }
+
     /// The built site outside the working folder moves only when the step
     /// landed.
     func testTheBuiltSiteMovesWhenTheStepLands() async throws {
