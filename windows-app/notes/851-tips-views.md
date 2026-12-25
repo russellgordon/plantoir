@@ -4,7 +4,7 @@ Rulings 233.1 to 233.5 (page eighteen), 235.6, and 237.1 to 237.3 (page twenty-t
 
 - `App.Tips`: one `TipsModel` for the run, made when the first window asks, after the launch has settled the first release. Held under `--state-dir` or `--stage-scene`, unless `--ui-test-show-tips` (the Mac's name) is given.
 - `Views/WindowTips.cs`, one a window: draws the one tip `TipsModel.ShowingIn` answers as a TeachingTip, and asks for a tip only in front with no dialog up. `Views/TipPlace.cs`: a control, whether it stands, whether it is ready. `MainWindow.Tips.cs`: every place.
-- A tip stays at a click elsewhere (237.2) and when its control is greyed. It goes when it is closed, its feature is used (237.3), or its control leaves the screen: another page, a collapsed tab, a closed window; for Revise With, no section selected.
+- A tip stays at a click elsewhere (237.2) and when its control is greyed. It goes when it is closed, its feature is used (237.3), or its control leaves the screen: another page, a collapsed tab, a closed window; for Revise With, no section selected. An Undo that makes a course's page anew hands the Planning tip to the new page's tab (`WindowTips.ThePlaceIsNow`), so it stays, as on the Mac.
 - `Views/GeneralSettingsPane.cs`: first in Settings, the switch alone. Settings opened for the first time opens there, as on the Mac.
 - Show Tips Again: in the Help menu after Report a Problem…, in a group of its own, About Plantoir last (235.6, `tips.helpMenu.orderOnWindows`).
 
@@ -15,7 +15,9 @@ Rulings 233.1 to 233.5 (page eighteen), 235.6, and 237.1 to 237.3 (page twenty-t
 
 ## One after the other (237.1)
 
-"Tips can be turned off" opens where an earlier teacher's first tip was, once that has been closed, its button pressed or its feature used. The model shows it at once; the window keeps the place and opens it when the tip before it has said Closed, which is after its closing animation, so two are never on the screen.
+"Tips can be turned off" opens where an earlier teacher's first tip was, once that has been closed, its button pressed or its feature used. The model shows it at once; the window keeps the place and opens it when the tip before it has left the screen, so two are never on it.
+
+A tip the window takes away is removed from the tree, and its Unloaded says it has left (`TipOnScreen`, in Core, holds the order). Closed is not enough: WinUI sets `IsOpen` back to true when a tip is closed during its opening animation, about 0.3 s, and raises no Closed for one closed before its first frame. This costs the closing animation; the close button keeps its own. The close button or Escape pressed during the opening animation is undone by WinUI too, and has to be pressed again.
 
 How a tip went, from a TeachingTip's Closed: the reason CloseButton is the teacher. Programmatic is the teacher when Plantoir's own Escape handler closed it (`_closedByEscape`), and otherwise the control going, after which nothing follows.
 

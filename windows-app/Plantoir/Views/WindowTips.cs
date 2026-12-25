@@ -20,9 +20,10 @@ namespace Plantoir.Views;
 /// the control it points at gone from the screen. Not for a click elsewhere: a
 /// TeachingTip that closes so has no close button.</para>
 ///
-/// <para>The one that follows a tip opens at the same control, once the tip
-/// before it has left the screen: a TeachingTip says Closed only when its
-/// closing animation has ended.</para>
+/// <para>A tip this window takes away leaves the tree, and has left the screen
+/// at its Unloaded, when WinUI closes its popup. Its Closed is not enough: WinUI
+/// opens a tip again that is closed during its opening animation, and says
+/// nothing of one closed before its first frame. The next opens only then.</para>
 /// </remarks>
 internal sealed class WindowTips
 {
@@ -32,18 +33,16 @@ internal sealed class WindowTips
     private readonly Grid _root;
     private readonly Func<IReadOnlyList<TipPlace>> _places;
     private readonly RedrawOnce _look;
-
-    /// <summary>The tip drawn, and what draws it; null while none is.</summary>
-    private (Tip Tip, TeachingTip Drawing)? _drawn;
-
-    /// <summary>Taken away and still closing; the next waits for them.</summary>
-    private readonly HashSet<TeachingTip> _leaving = new();
+    private readonly TipOnScreen<TeachingTip> _screen;
 
     /// <summary>The one Escape closed: a TeachingTip gives the same reason for that as for its control going.</summary>
     private TeachingTip? _closedByEscape;
 
     /// <summary>Where the tip showing points; null while none is.</summary>
     private TipPlace? _at;
+
+    /// <summary>The control the tip points at, when its page was made anew and is not in the window yet.</summary>
+    private Control? _onItsWay;
 
     private bool _isInFront;
     private bool _waitsForADialog;
@@ -55,6 +54,7 @@ internal sealed class WindowTips
         _window = window;
         _root = root;
         _places = places;
+        _screen = new TipOnScreen<TeachingTip>(Make, TakeAway);
         // Low: after the layout that puts a new page's controls on the screen.
         _look = new RedrawOnce(work => window.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => work()), Look);
         App.Tips.Changed += LookSoon;
@@ -74,14 +74,35 @@ internal sealed class WindowTips
 
     public void LookSoon() => _look.Ask();
 
+    /// <summary>
+    /// A page was made anew, showing what it showed: the control
+    /// <paramref name="now"/> stands for <paramref name="before"/>, and a tip
+    /// that pointed there points here once the page is in the window.
+    /// </summary>
+    public void ThePlaceIsNow(Control before, Control now)
+    {
+        if (_at is not { } at || !ReferenceEquals(at.Control, before)) return;
+        _screen.Show(null, null);   // before WinUI closes it because its control went
+        _at = at with { Control = now };
+        _onItsWay = now;
+        void Loaded(object sender, RoutedEventArgs args)
+        {
+            now.Loaded -= Loaded;
+            if (ReferenceEquals(_onItsWay, now)) _onItsWay = null;
+            LookSoon();
+        }
+        now.Loaded += Loaded;
+    }
+
     private void Look()
     {
         if (_window.IsClosed) return;
         IReadOnlyList<TipPlace> places = _places();
         if (App.Tips.ShowingIn(_window) is { } showing)
         {
-            bool stillThere = _at is { } at && places.Any(place => place.Id == at.Id && ReferenceEquals(place.Control, at.Control) && place.Stands);
-            if (!stillThere) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);
+            TipPlace? now = _at is null ? null : places.FirstOrDefault(place => place.Id == _at.Id && ReferenceEquals(place.Control, _at.Control));
+            if (now is not null && ReferenceEquals(now.Control, _onItsWay)) return;   // its Loaded looks again
+            if (now is not { Stands: true }) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);
         }
         else if (_isInFront)
         {
@@ -89,7 +110,9 @@ internal sealed class WindowTips
             else if (App.Tips.ShowWhatIsDue(_window, places.Where(place => place.IsReady).Select(place => place.Id).ToList()))
                 _at = App.Tips.ShowingIn(_window) is { } came ? places.First(place => place.Id == came.Id) : null;
         }
-        Draw(App.Tips.ShowingIn(_window));
+        Tip? shown = App.Tips.ShowingIn(_window);
+        if (shown is null) _at = null;
+        _screen.Show(shown, _at?.Control);   // one that follows another keeps its place
     }
 
     private async Task LookWhenTheDialogHasGone()
@@ -101,27 +124,14 @@ internal sealed class WindowTips
         LookSoon();
     }
 
-    /// <summary>The screen as <paramref name="showing"/> has it. One that follows another keeps its place.</summary>
-    private void Draw(Tip? showing)
-    {
-        if (_drawn is { } drawn && drawn.Tip != showing) TakeAway(drawn.Drawing);
-        if (showing is null || _at is not { } at)
-        {
-            _at = null;
-            return;
-        }
-        // Drawn already, even if it is closing now; or the one before it is still leaving, and its Closed looks again.
-        if (_drawn is not null || _leaving.Count > 0) return;
-        TeachingTip tip = Make(showing);
-        tip.Target = at.Control;
-        tip.PreferredPlacement = at.Placement;
-        OpenOnceLoaded(tip);
-    }
-
     /// <summary>The TeachingTip for <paramref name="tip"/>, made and in the window's tree, where it takes no room.</summary>
     private TeachingTip Make(Tip tip)
     {
-        var drawn = new TeachingTip { Title = tip.Title, Subtitle = tip.Text, IsLightDismissEnabled = false };
+        var drawn = new TeachingTip
+        {
+            Title = tip.Title, Subtitle = tip.Text, IsLightDismissEnabled = false,
+            Target = _at?.Control, PreferredPlacement = _at?.Placement ?? TeachingTipPlacementMode.Auto,
+        };
         AutomationProperties.SetAutomationId(drawn, "tip-" + tip.Id);
         AutomationProperties.SetName(drawn, tip.Spoken);   // what WinUI has Narrator say as it opens
         if (tip.Button is { } button)
@@ -129,35 +139,34 @@ internal sealed class WindowTips
             drawn.ActionButtonContent = button;
             drawn.ActionButtonClick += (_, _) => Press(tip);
         }
+        drawn.Loaded += (_, _) =>
+        {
+            // Taken away before it was ever in the window: nothing to open.
+            if (_screen.IsDrawn(drawn)) Open(drawn);
+        };
+        drawn.Unloaded += (_, _) =>
+        {
+            if (_screen.HasLeft(drawn)) LookSoon();
+        };
         drawn.Closed += (_, args) =>
         {
             _root.Children.Remove(drawn);
-            if (_leaving.Remove(drawn))
-            {
-                LookSoon();
-                return;
-            }
-            if (_drawn is not { } now || !ReferenceEquals(now.Drawing, drawn)) return;
             // Not taken away here, so the teacher closed it, or WinUI did as the control it points at went.
-            _drawn = null;
+            if (!_screen.WentByItself(drawn)) return;
             bool byTheTeacher = args.Reason == TeachingTipCloseReason.CloseButton || ReferenceEquals(_closedByEscape, drawn);
             App.Tips.Close(tip, byTheTeacher ? TipWentBy.Closed : TipWentBy.ItsPlaceWent);
         };
-        _drawn = (tip, drawn);
         _root.Children.Add(drawn);
         return drawn;
     }
 
-    private void TakeAway(TeachingTip drawn)
+    /// <summary>Off the screen, whatever its animation is doing. Answers whether its Unloaded will tell.</summary>
+    private bool TakeAway(TeachingTip drawn)
     {
-        _drawn = null;
-        if (!drawn.IsOpen)
-        {
-            _root.Children.Remove(drawn);
-            return;
-        }
-        _leaving.Add(drawn);
-        drawn.IsOpen = false;   // its Closed then takes it out of the tree
+        bool tells = drawn.IsLoaded;
+        if (drawn.IsOpen) drawn.IsOpen = false;
+        _root.Children.Remove(drawn);
+        return tells;
     }
 
     /// <summary>
@@ -176,22 +185,6 @@ internal sealed class WindowTips
     }
 
     // ---- Opening, and Escape ---------------------------------------------------------
-
-    private void OpenOnceLoaded(TeachingTip drawn)
-    {
-        if (drawn.IsLoaded)
-        {
-            Open(drawn);
-            return;
-        }
-        void Loaded(object sender, RoutedEventArgs args)
-        {
-            drawn.Loaded -= Loaded;
-            // Taken away before it was ever on the screen: nothing to open.
-            if (_drawn is { } now && ReferenceEquals(now.Drawing, drawn)) Open(drawn);
-        }
-        drawn.Loaded += Loaded;
-    }
 
     private void Open(TeachingTip drawn)
     {
@@ -214,6 +207,7 @@ internal sealed class WindowTips
             args.Handled = true;
             _closedByEscape = drawn;
             drawn.IsOpen = false;   // its Closed then tells the model
+            if (drawn.IsOpen) _closedByEscape = null;   // still opening, and WinUI kept it open
         };
     }
 

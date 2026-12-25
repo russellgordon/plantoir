@@ -22,6 +22,9 @@ public sealed partial class MainWindow
     /// <summary>Something a tip may point at changed: look once, when the window has been laid out.</summary>
     internal void LookAtTheTipsSoon() => _tips?.LookSoon();
 
+    /// <summary>A page was made anew with <paramref name="now"/> where <paramref name="before"/> was: a tip there stays.</summary>
+    internal void TheTipsPlaceIsNow(Control before, Control now) => _tips?.ThePlaceIsNow(before, now);
+
     /// <summary>Every tip's place in this window, on the screen or not.</summary>
     private IReadOnlyList<TipPlace> TipPlaces()
     {
