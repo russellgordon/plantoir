@@ -53,20 +53,25 @@ Microsoft's guidance, read live on 2026-12-24 (learn.microsoft.com, Windows apps
 - The assistant's question at Deploy was answered but its deploy never reached a section window: the message waits for the end of that section's next deploy or question, and is said then if it is still so.
 - Two windows on one section: the message after a deploy asked for in one is put right from the other. The first window's server still remembers the refusal.
 - Re-date, Roll Over and Get Ready stay silent: ruling 223.4, its own piece.
+- For the owner: two rare things in the same moment, in the Publish or Hide sheet, on both platforms. A teacher publishes or hides one page, Obsidian or OneDrive saves that page at that same moment, and the section's front page is read-only (locked, on a Mac). She is told about the front page only. After Done, or after Try Again works, the sheet says "Published 1 page.", and she is never told that another program changed the page, nor that its version is beside it, as "Unit 1, Day 1 (kept by Undo)". Nothing is lost. An assistant says both.
 
 ## After the review of fcb2a31ac
 
 | Finding | Now |
 |---|---|
 | W1, the message after a deploy could come up over another section, or be lost | The section's own page says it (`SayAFrontPageLeftBehindAsync`), as #728 and #870 do for what a deploy leaves: the page showing the section then, or the first to show it later. It is taken from the run only at its dialog's turn, and given back when the dialog was not shown |
-| The Mac review's new L1, a kept message no longer true | Looked at again just before it is shown (`FrontPageIsStillBehind`): dropped when the hide was undone or another class was put there, and kept for the next look when the page cannot be read (N1). **The Mac does not do this yet** (`showAVerbResultIfWaiting`) |
+| The Mac review's new L1, a kept message no longer true | Looked at again just before it is shown (`FrontPageIsStillBehind`): dropped when the hide was undone or another class was put there, and kept for the next look when the page cannot be read (N1). The Mac does so too since 07ca7dfe0 |
 | W2, the menu's server remembered a refusal after Try Again had worked | The window tells it in the next call's `_meta` (`FrontPagesPutRightMetaKey`), as #1068's changes left part way are told |
 | W3, no window test pressed the message's buttons | Two in `SectionVerbsUiTests`: Try Again, still read-only and then not; and Done |
 | W4, H1's test asked only for a publish | Also pages and a unit already hidden |
 | W5, a front page that cannot be read | Set aside, above |
 
+## After the review of 50bbb092a
+
+An assistant on Windows said another program's version after the front page. It now says it first, after what became of the page, then a blank line and the front page, as the contract and the Mac have it (`PlantoirTools.cs`, `WithTheFrontPage` around `Saying`). One test on each platform has both at once: `AnAssistantSaysAnotherProgramsChangeBeforeTheFrontPage` in `FrontPageStillShowsTests`, and the Mac's of the same name. Neither has been built or run.
+
 ## Proof
 
-`vm-tools/guest/222-g-win-proof.json`, with 25 rows in `222-g-win-mustfail.json`; rows 23 and 24 are window rows, for a VM. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
+`vm-tools/guest/222-g-win-proof.json`, with 26 rows in `222-g-win-mustfail.json`; rows 23 and 24 are window rows, for a VM. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
 
-Joined beside a branch that adds a reported problem: `QuestionDialogScanTests` counts `reportsAProblem: true`, 10 here.
+Joined beside a branch that adds a reported problem: `QuestionDialogScanTests` counts `reportsAProblem: true`, 11 since tree sixteen was joined.

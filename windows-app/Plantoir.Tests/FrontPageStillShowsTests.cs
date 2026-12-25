@@ -287,6 +287,45 @@ public sealed class FrontPageStillShowsTests : IDisposable
     }
 
     /// <summary>
+    /// Another program saved the one page published at the same moment, and
+    /// the front page is read-only: both are said, first what became of the
+    /// page, then, after a blank line, the front page (the mac's
+    /// <c>testAnAssistantSaysAnotherProgramsChangeBeforeTheFrontPage</c>).
+    /// MUST FAIL with the front page said first.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow, "page")]
+    [InlineData(AssistSurface.Outside, "page")]
+    [InlineData(AssistSurface.LocalWindow, "unit")]
+    [InlineData(AssistSurface.LocalWindow, "date")]
+    public async Task AnAssistantSaysAnotherProgramsChangeBeforeTheFrontPage(AssistSurface surface, string way)
+    {
+        Write(2, published: true);   // so that Day 3 is the one page of the unit still to change
+        using var door = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0, everythingStaysInUse: false,
+            anotherProgramSaves: (_, page) => { if (Path.GetFileName(page) == "Unit 1, Day 3.md") SaveInPlace(page, "Edited in Obsidian as the change went in.\n"); });
+        var tools = new PlantoirTools(Open(surface, seams: door.Seams));
+        ReadOnly(true);
+        CallToolResult result = way switch
+        {
+            "page" => await tools.PublishPages(Code, 1, NoProgress(), default, ["Unit 1, Day 3"], preview: false),
+            "unit" => await tools.PublishPages(Code, 1, NoProgress(), default, ["Unit 1"], preview: false),
+            _ => await tools.PublishClassOn(Code, 1, "2026-09-12", NoProgress(), default, preview: false),
+        };
+
+        string both = " Another change reached “Unit 1, Day 3” as it was published. Open it in Obsidian to check it. "
+            + "Likely cause: Obsidian, or a sync service such as OneDrive, saved the page at the same moment. "
+            + "Also kept: “Unit 1, Day 3 (kept by Undo)”, the page as the other program saved it."
+            + "\n\n" + BehindDay1 + " It is read-only. " + Rule["steps"]!["asAnAssistant"]!["readOnly"]!["windows"];
+        AssistToolAnswer answer = Read(result);
+        Assert.EndsWith(both, answer.Summary.Replace("\r\n", "\n"));
+        Assert.EndsWith(both, result.Detail().Replace("\r\n", "\n"));
+        if (way == "page") Assert.Equal("Published 1 page." + both, answer.Summary);
+        Assert.Null(answer.AnotherProgramChangedAPage);
+        Assert.Null(answer.FrontPageStillShows);
+        Assert.Contains("publish: true", File.ReadAllText(Class(3)));
+    }
+
+    /// <summary>
     /// The review's H1: a term published ahead with an older class put on the
     /// front page is as the teacher wants it. Asked for a page or a unit
     /// already published, or already hidden, nothing is written, nothing is
@@ -569,9 +608,17 @@ public sealed class FrontPageStillShowsTests : IDisposable
         File.SetAttributes(FrontPage, isReadOnly ? now | FileAttributes.ReadOnly : now & ~FileAttributes.ReadOnly);
     }
 
-    private AssistWorkspace Open(AssistSurface surface, UndoHistory? history = null) => new(_folder, new FakeLauncher(), undo: history)
+    /// <summary>Another program saves <paramref name="page"/> in place, as Obsidian does.</summary>
+    private static void SaveInPlace(string page, string content)
     {
-        Surface = surface, Patience = Brief, ProgramsOfATest = new NoneNamed(), UndoList = new UndoForThisProcess(ListFolder, null),
+        using var inPlace = new FileStream(page, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        inPlace.Write(System.Text.Encoding.UTF8.GetBytes(content));
+        inPlace.SetLength(inPlace.Position);
+    }
+
+    private AssistWorkspace Open(AssistSurface surface, UndoHistory? history = null, UndoSeams? seams = null) => new(_folder, new FakeLauncher(), undo: history)
+    {
+        UndoSeams = seams, Surface = surface, Patience = Brief, ProgramsOfATest = new NoneNamed(), UndoList = new UndoForThisProcess(ListFolder, null),
     };
 
     /// <summary>The window's runner, whose server is never needed for the front page alone.</summary>

@@ -2380,15 +2380,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // caller saying "tomorrow" would otherwise be told "Published the
             // class on tomorrow", which is not a date anybody can check
             // against their timetable a week later.
-            return Saying(result.AnotherProgramChangedAPage, result.Succeeded
+            return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 // In the course's noun (#1027 review 3, M1), counting the day's
                 // classes this published (ruling 223.13): the mac's
                 // publishedTheClassesOn(count:noun:).
                 ? Answering(workspace.NounForCourse(course) == ClassNoun.Meeting
                                 ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
                                 : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
-                            text.ToString(), result.FrontPageStillShows)
-                : Answering(text.ToString(), result.FrontPageStillShows));
+                            text.ToString())
+                : Answering(text.ToString())));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2621,9 +2621,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return Saying(result.AnotherProgramChangedAPage, result.Succeeded
-                ? Answering(done, result.Message, result.FrontPageStillShows)
-                : Answering(result.Message, result.FrontPageStillShows));
+            return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+                ? Answering(done, result.Message)
+                : Answering(result.Message)));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2683,30 +2683,34 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                                     Relay(progress), cancellation);
         if (result.EverythingWasAsAsked is { } asked)
             return await EverythingIsAsAsked(result.Message, asked, course, section, preview, progress, cancellation);
-        return Saying(result.AnotherProgramChangedAPage, result.Succeeded
-            ? Answering(result.Message, result.Message, result.FrontPageStillShows)
-            : Answering(result.Message, result.FrontPageStillShows));
+        return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+            ? Answering(result.Message, result.Message)
+            : Answering(result.Message)));
     }
 
     // ---- A front page that could not follow (#1175) -----------------------
 
     /// <summary>
-    /// An answer with the front page that could not follow the change: from
-    /// the menu's server its facts, for the dialog; from an assistant its
-    /// sentences under the answer, to the model and the teacher alike.
+    /// The answer with the front page that could not follow the change: to
+    /// the menu as facts, for the dialog; to an assistant as sentences under
+    /// everything the answer says of the pages, what
+    /// <see cref="Saying"/> adds included, to the model and the teacher alike.
     /// </summary>
-    private CallToolResult Answering(string summary, string detail, FrontPageStillShows? behind)
+    private CallToolResult WithTheFrontPage(FrontPageStillShows? behind, CallToolResult answer)
     {
-        if (!workspace.SpeaksFromTheMenu)
-            return Answering(FrontPageStillShows.Under(summary, behind), FrontPageStillShows.Under(detail, behind));
-        var answer = Answering(summary, detail);
-        if (behind is not null) answer.Meta![AssistToolAnswer.FrontPageStillShowsKey] = behind.ToJson();
+        if (behind is null) return answer;
+        JsonObject meta = answer.Meta ??= new JsonObject();
+        if (workspace.SpeaksFromTheMenu)
+        {
+            meta[AssistToolAnswer.FrontPageStillShowsKey] = behind.ToJson();
+            return answer;
+        }
+        if (meta[AssistToolAnswer.TeacherSummaryKey]?.GetValue<string>() is { } summary)
+            meta[AssistToolAnswer.TeacherSummaryKey] = FrontPageStillShows.Under(summary, behind);
+        if (answer.Content.Count > 0 && answer.Content[0] is TextContentBlock said)
+            answer.Content[0] = new TextContentBlock { Text = FrontPageStillShows.Under(said.Text, behind) };
         return answer;
     }
-
-    /// <summary>The same for an answer that is the same words to both.</summary>
-    private CallToolResult Answering(string both, FrontPageStillShows? behind) =>
-        behind is null ? Answering(both) : Answering(both, both, behind);
 
     /// <summary>What a plan with nothing to do was asked for.</summary>
     private static FrontPageStillShows.After AskedOf(PublishPlan plan) => new(Hidden: !plan.Publishes, IsSeveral: plan.Named.Count() != 1);
@@ -2723,7 +2727,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         var (behind, written) = workspace.TryTheFrontPageWhenAskedAgain(course, section, asked);
         if (behind is not null)
-            return workspace.SpeaksFromTheMenu ? Answering(already, behind) : Answering(behind.AsSentences);
+            return workspace.SpeaksFromTheMenu ? WithTheFrontPage(behind, Answering(already)) : Answering(behind.AsSentences);
         if (written && preview
             && await workspace.BuildThePreviewAfterTheFrontPage(course, section, Relay(progress), cancellation) is { } note)
             return Answering(already, $"{already} {note}");

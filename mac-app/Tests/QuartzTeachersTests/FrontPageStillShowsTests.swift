@@ -32,6 +32,8 @@ final class FrontPageStillShowsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        UndoKillPoints.beforeTheRename = nil
+        UndoKillPoints.putBackFailsAt = nil
         UndoJournalLocation.folderOverride = nil
         UndoContractReplay.registerTheFrontPageMaintainer()
         for place in locked {
@@ -377,6 +379,32 @@ final class FrontPageStillShowsTests: XCTestCase {
                 XCTAssertEqual(otherPages(of: made.course), written, what)
                 XCTAssertEqual(try stepsOnTheList(), steps, what)
             }
+        }
+    }
+
+    /// Another program saved the one page published at the same moment, and
+    /// the front page is locked: an assistant says both, first what became
+    /// of the page, then, after a blank line, the front page.
+    func testAnAssistantSaysAnotherProgramsChangeBeforeTheFrontPage() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp] {
+            let made: AssistFixture.Made = try aSection(surface: surface)
+            try lock(frontPage(of: made.course))
+            UndoUITestSeam.installIfAsked(
+                arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Unit 1, Day 3.md"]
+            )
+            let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+                return await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 3"]], on: made.runner)
+            }
+            let both: String = "Another change reached “Unit 1, Day 3” as it was published. "
+                + "Open it in Obsidian to check it. "
+                + "Likely cause: Obsidian, or a sync service such as iCloud Drive, saved the page at the same moment. "
+                + "Also kept: “Unit 1, Day 3 (kept by Undo)”, the page as the other program saved it."
+                + "\n\n" + title + " It is locked. To unlock it, select “index” in the section’s folder in the "
+                + "Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            XCTAssertTrue(outcome.summary.hasSuffix(" " + both), "\(surface): \(outcome.summary)")
+            XCTAssertTrue(outcome.detail.hasSuffix("\n\n" + both), "\(surface): \(outcome.detail)")
+            XCTAssertNil(outcome.anotherProgramChanged, "\(surface)")
+            XCTAssertNil(outcome.frontPageStillShows, "\(surface)")
         }
     }
 
