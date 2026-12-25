@@ -356,6 +356,62 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertEqual(model.body, "Published 3 pages.")
     }
 
+    /// Classes unticked at Deploy were hidden and the front page is locked
+    /// (#1175): said over the section once its deploy is over, never while it
+    /// runs; Try Again with the page still locked says it again; Done puts it
+    /// away for good.
+    func testTheFrontPageLeftBehindAtDeployIsSaidOnceTheDeployIsOver() async throws {
+        let made: AssistFixture.Made = try made()
+        for number in 1...2 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "true", date: "2026-09-1\(number)", body: "Body.", in: made.course
+            )
+        }
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[Unit 1, Day 2]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        try lock(page)
+        let hidden: AssistToolOutcome = await AssistFixture.run(
+            "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: made.runner
+        )
+        let behind: FrontPageStillShows = try XCTUnwrap(hidden.frontPageStillShows, hidden.summary)
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = made.root
+        workspace.reloadCourses(keepingUnsavedEdits: true)
+        workspace.selection = SidebarSelection.section("ICS3U", 1)
+        let run: SectionDeployRun = SectionRuns.shared.deploy(folder: made.root, courseCode: "ICS3U", sectionNumber: 1)
+        run.isPreparing = true
+        run.keepTheFrontPage(leftBehind: behind, aDeployFollows: true)
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: workspace, previewRunner: ScriptRunner()))
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said while the section is being deployed")
+
+        run.isPreparing = false
+        run.noteTheDeployIsOver()
+        let first: NSWindow = try await alert(over: shown, "after the deploy")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “Unit 1, Day 2”."), words)
+        XCTAssertTrue(words.contains("The page was hidden, but the front page is locked."), words)
+        XCTAssertNil(run.frontPageToShow, "it would be said twice")
+
+        try pressReturn(in: first)
+        let saidAgain: Bool = await until(shown) {
+            guard let now = shown.sheet?.attachedSheet else {
+                return false
+            }
+            return now !== first
+        }
+        XCTAssertTrue(saidAgain, "still locked, and Try Again said nothing")
+        let second: NSWindow = try await alert(over: shown, "after Try Again")
+        try pressEscape(in: second)
+        let gone: Bool = await until(shown) { return shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said again after Done")
+    }
+
     /// Another change still being made: its own sentence is the title, and
     /// nothing says that nothing was changed.
     func testAnotherChangeIsSaidByTheAlertToo() async throws {

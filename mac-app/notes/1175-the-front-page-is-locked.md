@@ -60,3 +60,25 @@ Re-date, Roll Over and Get Ready are as silent as before (223-C): each reads `re
 On the second Mac: 12 tests before the behaviour was in, 41 failures; then, at bffa8eaec, 423 tests in fourteen classes, 0 failures, 1 skipped. `testAnOutsideAssistantsUndoTakesTheFrontPageBackToo`, the words and `testNothingIsSaid…` were green before too; the rows cover them. The 13 rows are written and NOT run: the hard stop came first.
 
 NOT measured: macOS 15, VoiceOver, a page really held by another program (the folder locked stands in for it).
+
+## After the review (2026-12-24, H1, M1 and the lows)
+
+**Invariant: the front page changes only because of what the teacher just asked for; a front page that could not follow is said once, and mended only by Try Again or by the same conversation that was refused.**
+
+- **H1.** "Already published" and "already hidden" no longer touch a front page that merely shows an older class than the newest (a term published ahead, today's class put there by Show on Front Page). `AssistToolRunner.frontPagesLeftBehind` keeps, by section, a front page this conversation was refused and the class it still showed; `classLeftOnTheFrontPage` answers only for that one, and only while that class is still on it. The menu's runner is its window's, so Publish Class for a Date follows the same rule. This replaces "Asked again" above and the last line of Set aside.
+- **M1.** At Deploy, when the unticked classes were hidden and the front page could not follow, the same alert, with its ruled words and buttons, is over the section's window once the deploy is over, however it ended, or once the question has gone when nothing was deployed. The section's run keeps it (`SectionDeployRun.keepTheFrontPage`), because the teacher may go to another section while it deploys. It is not said during the deploy: Try Again would write a page the build may be reading. **The deploy does not wait**, as before.
+- **L2.** An assistant's plan for a class by its date says the front page this conversation left behind, as the other plans do.
+- **L3, not built.** No ruled trail line says that the front page was refused after a publish or a hide. "left the front page as it was — could not be saved" (#397) names the class Preview offered, so it is not that line.
+- **L4.** Rows 14 to 21 of `222-f-mustfail.json`; row 6 has new text.
+
+**For the owner, still open and left exactly as they were:**
+
+| What | Where |
+|---|---|
+| The sentences for one page are the first writer's own words | `Models/FrontPageStillShows.swift` 19 to 27; `class-planning.json`, `whenItCannotFollow.sentences` |
+| Asked again after unlocking, the answer is only "It's already been published." and its like | `Models/Assist/AssistToolRunner.swift` 2461, `everythingIsAsAsked`; `Models/Assist/AssistWording.swift` 1470 to 1479, 1503, 1508 |
+| The title alone is an assistant's plan card | `Models/Assist/AssistToolRunner.swift` 2439, `planForTheFrontPageOnly` |
+| Publish Pages again from the menu after Done says "already published", and the front page stays behind | `Models/Assist/AssistToolRunner.swift` 2439, `planForTheFrontPageOnly` (nil from the menu) |
+| Whether a deploy waits until the front page is put right | `Views/Section/SectionDetailVerbs.swift` 801, `answerAtDeploy` |
+
+**Windows owes the same:** the refused front page kept per conversation (an outside assistant's server is one, a window's commands are one), and the message after the deploy.
