@@ -73,12 +73,14 @@ enum FolderScaffold {
     ///
     /// `curriculumPageNames` are the file names at the top of the course's
     /// primary curriculum folder, or nil when it has none. `template` is the
-    /// bundled template's text; nil leaves the template out.
+    /// bundled template's text; nil leaves the template out. `connections` is
+    /// the form the course's Curriculum connections take (#1070).
     nonisolated static func pages(
         forFolderNamed name: String,
         scope: FolderScope,
         sectionNumbers: [Int],
         curriculumPageNames: [String]?,
+        connections: CurriculumConnectionForm,
         created: String,
         template: String?
     ) -> [Page] {
@@ -95,7 +97,7 @@ enum FolderScaffold {
                     relativePath: name + "/" + templateFileName,
                     text: templateText(
                         from: template, sharedBy: sectionNumbers,
-                        curriculumStems: stems, created: created
+                        curriculumStems: stems, connections: connections, created: created
                     )
                 ))
             }
@@ -111,7 +113,7 @@ enum FolderScaffold {
                         relativePath: folderPath + "/" + templateFileName,
                         text: templateText(
                             from: template, sharedBy: nil,
-                            curriculumStems: stems, created: created
+                            curriculumStems: stems, connections: connections, created: created
                         )
                     ))
                 }
@@ -231,18 +233,21 @@ enum FolderScaffold {
 
     /// The template as setup would pour it: the date filled in, the
     /// "Curriculum connection" kept (pointing at an expectation the course
-    /// has) or taken out, and — in a SHARED folder — one date and one
-    /// published setting per section, held back in every one.
+    /// has, and in the form the course's connections take) or taken out, and
+    /// — in a SHARED folder — one date and one published setting per section,
+    /// held back in every one.
     ///
     /// The steps are setup's own, in setup's order (`install_file`):
-    /// `retargeted_expectation_references`, `strip_curriculum_blocks`,
-    /// `per_section_frontmatter`. The template is pinned byte for byte to
-    /// `foldersAddedLater.templateSource`, so each step reads the shape that
-    /// file has rather than every shape a teacher's page could.
+    /// `retargeted_expectation_references`, `fold_curriculum_connections`
+    /// (#1070), `strip_curriculum_blocks`, `per_section_frontmatter`. The
+    /// template is pinned byte for byte to `foldersAddedLater.templateSource`,
+    /// so each step reads the shape that file has rather than every shape a
+    /// teacher's page could.
     nonisolated static func templateText(
         from template: String,
         sharedBy sectionNumbers: [Int]?,
         curriculumStems: [String],
+        connections: CurriculumConnectionForm,
         created: String
     ) -> String {
         var text: String = template.replacingOccurrences(of: createdSentinel, with: created)
@@ -256,6 +261,7 @@ enum FolderScaffold {
                 with: "[[" + curriculumStems[0] + "]]"
             )
         }
+        text = connections.applied(toShippedPage: text)
         text = removingCurriculumMarkers(from: text, keepingContent: keepsTheConnection)
         if let sectionNumbers {
             text = splittingKeysPerSection(text, sectionNumbers: sectionNumbers)

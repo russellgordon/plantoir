@@ -588,6 +588,8 @@ internal static class NamedGapLedger
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
 
+    private const string Reason1070 = "which form a course's Curriculum connections take, listed in full or folded into a box (#1070): the mac's half reads it (2026-12-25), Windows' half of the same issue adds its reader to CourseConfiguration.cs and deletes this entry";
+
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
@@ -816,8 +818,9 @@ internal static class NamedGapLedger
 
         // ---- specialNames.platformWording.keys
 
-        // ---- file-formats.json → courseConfigKeys: none held open. The four
-        // print_* keys landed with #496's batch 5B (Course Settings → Printing).
+        // ---- file-formats.json → courseConfigKeys. The four print_* keys
+        // landed with #496's batch 5B (Course Settings → Printing).
+        Owed(CourseConfigKeys, 1070, V200, Reason1070, "curriculum_connections"),
 
         // ---- toolchain.json → pins: none held open. pagedjs, functionPlot
         // and nodeTikzjax (and latinModern, newly watched) landed in
