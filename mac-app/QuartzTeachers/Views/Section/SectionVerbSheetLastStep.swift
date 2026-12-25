@@ -129,6 +129,10 @@ extension SectionVerbSheetModel {
         guard let stillLeft else {
             return true
         }
+        if let kept = stillLeft.anotherProgramsVersion, kept.isSaidInATable {
+            stage = .versionsKept(kept)
+            return false
+        }
         // First: a button that worked with another program's version kept
         // still has its page rows, and nothing of it is left part way.
         let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil

@@ -239,6 +239,28 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
         XCTAssertEqual(try stopped.hiddenCount(), 3)
     }
 
+    /// Another program's versions of two pages were kept (ruling 224.G1): the
+    /// sheet stays, with a table in place of the plan, and no alert.
+    func testVersionsOfTwoPagesAreTheNextStepOfTheSheet() async throws {
+        for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+            let stopped: Stopped = try makeAtItsPlan()
+            defer { try? FileManager.default.removeItem(at: stopped.root) }
+            try await stopped.goAhead()
+            let left: ChangeLeftPartWay = try stopped.left()
+            for title in stopped.planned.prefix(2) {
+                try AnotherProgramChangedAPageTests.keepAVersion(beside: try XCTUnwrap(stopped.urls[title]), of: left)
+            }
+            await stopped.model.settle(left, wish)
+            let kept: AnotherProgramChangedAPage = try XCTUnwrap(stopped.model.versionsKept, "\(stopped.model.stage)")
+            XCTAssertEqual(stopped.model.title, "Another program changed 2 pages at the same moment.")
+            XCTAssertEqual(kept.tableRows.count, 2)
+            XCTAssertNil(stopped.model.stoppedChange, "said twice")
+            XCTAssertNil(stopped.model.planShown)
+            XCTAssertNil(banner(of: stopped))
+            XCTAssertEqual(try stopped.hiddenCount(), wish == .everythingMade ? 3 : 0)
+        }
+    }
+
     /// The list cannot be read again once the step has stopped part way:
     /// there is nothing to put it right from, and "Nothing was changed." is
     /// still never said.

@@ -51,7 +51,8 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || folderNotOpened != nil || anotherProgramsChange != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || anotherProgramsChange != nil
+            || versionsKept != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -363,8 +364,8 @@ extension SectionDetailView {
             goAhead(model)
         case .finished:
             verbSheet = nil
-        case .working, .leftPartWay:
-            // The table of pages left part way has buttons of its own.
+        case .working, .leftPartWay, .versionsKept:
+            // Each table of pages has buttons of its own.
             break
         }
     }

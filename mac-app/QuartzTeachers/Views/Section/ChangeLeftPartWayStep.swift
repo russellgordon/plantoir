@@ -131,8 +131,16 @@ extension SectionVerbSheetModel {
         return nil
     }
 
+    /// The versions the sheet is telling of, or nil at any other step.
+    var versionsKept: AnotherProgramChangedAPage? {
+        if case .versionsKept(let kept) = stage {
+            return kept
+        }
+        return nil
+    }
+
     /// Whether the sheet is fitted to what it shows, smaller as well as
-    /// larger: at the answer (#654), at the table of pages, and at the plan
+    /// larger: at the answer (#654), at either table of pages, and at the plan
     /// or choice shown again after that table. Not while it works, so the
     /// sheet does not shrink to the wheel and grow again.
     var fitsItsContent: Bool {
@@ -141,6 +149,8 @@ extension SectionVerbSheetModel {
             return true
         case .working:
             return false
+        case .versionsKept:
+            return true
         case .choosing, .askingAboutLaterClasses, .planned, .leftPartWay:
             return hasShownPagesLeftPartWay
         }
