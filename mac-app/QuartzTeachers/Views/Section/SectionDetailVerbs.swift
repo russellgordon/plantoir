@@ -363,7 +363,8 @@ extension SectionDetailView {
             goAhead(model)
         case .finished:
             verbSheet = nil
-        case .working:
+        case .working, .leftPartWay:
+            // The table of pages left part way has buttons of its own.
             break
         }
     }

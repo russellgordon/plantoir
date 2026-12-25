@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// What the alert says under the title of a change left part way (#1068,
-/// drawings 25b and 26b): the ways out, then a line for each row. The one
-/// view that shows which pages are done and which are not. It is given their
-/// names (`ChangeLeftPartWay.Row.says`), not a finished sentence.
+/// drawings 25b and 26b; ruling 223.8): the ways out, then a line for each
+/// row, its pages counted. A publish or a hide names its pages, in a table:
+/// `ChangeLeftPartWayStep`.
 struct ChangeLeftPartWayMessage: View {
 
     // MARK: - Stored properties
