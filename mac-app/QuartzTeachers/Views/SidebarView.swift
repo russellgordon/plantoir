@@ -3002,12 +3002,12 @@ private struct CourseRenameAlerts: ViewModifier {
                 Text(CourseRenamer.obsidianQuestion(openVaultCount: request.openVaultPaths.count))
             }
             .alertLook(.closeObsidianAndRename)
-            .alert(CourseRenamer.couldNotRenameTitle, isPresented: renameProblemBinding) {
+            .alert(workspace.renameProblem?.title ?? "", isPresented: renameProblemBinding) {
                 Button("OK") {
                     workspace.renameProblem = nil
                 }
             } message: {
-                Text(workspace.renameProblem ?? "")
+                Text(workspace.renameProblem?.message ?? "")
             }
             .alertLook(.couldNotRename)
             // Shown only when the rename had a consequence beyond itself. An

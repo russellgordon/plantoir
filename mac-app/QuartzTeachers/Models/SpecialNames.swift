@@ -36,14 +36,15 @@ enum SpecialNames {
     nonisolated static let lastGradedFolderBlockedWizard: String =
         "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”."
 
-    /// Why the folder that holds the class pages cannot be removed. A club
-    /// reads its own sentence, with the name on the row it pressed (#1031,
-    /// ruling 221.13); any other course reads the one that names All Classes.
+    /// Why the folder that holds the class pages cannot be removed. Both
+    /// sentences name the folder as its own row does (#1031, rulings 221.13
+    /// and 222.14); the noun is the word the course uses, so a club that
+    /// calls its meetings classes reads the class one.
     nonisolated static func classFolderBlocked(folder: String, noun: ClassNoun) -> String {
         if noun == .meeting {
             return "“\(folder)” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can."
         }
-        return "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can."
+        return "“\(folder)” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can."
     }
 
     nonisolated static func lastPerSectionFolderBlocked(noun: ClassNoun) -> String {

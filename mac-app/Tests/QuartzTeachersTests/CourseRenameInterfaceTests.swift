@@ -110,7 +110,7 @@ final class CourseRenameInterfaceTests: XCTestCase {
         await workspace.rename(course, to: "exc3o")?.value
         await settle()
 
-        XCTAssertNil(workspace.renameProblem, workspace.renameProblem ?? "")
+        XCTAssertNil(workspace.renameProblem, workspace.renameProblem?.message ?? "")
         XCTAssertNil(workspace.renamingCourseCode, "The field goes away once the rename lands")
 
         var renamedCodes: [String] = []
@@ -170,9 +170,10 @@ final class CourseRenameInterfaceTests: XCTestCase {
         await workspace.rename(course, to: "EXC3O")?.value
         await settle()
         XCTAssertEqual(
-            workspace.renameProblem,
+            workspace.renameProblem?.message,
             "\(course.code) is previewing or deploying right now. Stop that first, then rename."
         )
+        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename course")
         workspace.renameProblem = nil
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.directoryURL.path))
 

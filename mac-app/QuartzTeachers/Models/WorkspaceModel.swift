@@ -749,7 +749,7 @@ class WorkspaceModel {
     var renamingCourseCode: String?
 
     /// Why a rename could not go ahead, shown as an alert.
-    var renameProblem: String?
+    var renameProblem: CourseRenamer.CouldNotRename?
 
     /// The courses in this folder another program's Claude, Codex or GitHub Copilot session is
     /// holding right now (#458), upper-cased — the snapshot the sidebar's
@@ -3497,8 +3497,8 @@ class WorkspaceModel {
         // the grey, since the course rename moves the folder its swaps name.
         if isRenamingItsUnitWord(course.code) {
             renamingCourseCode = nil
-            renameProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(
-                course: course.displayCode, listIsBusy: false
+            renameProblem = CourseRenamer.CouldNotRename(course: course, message: RefusedForAnotherChange.said(
+                RefusedForAnotherChange.renameCourse(course: course.displayCode, listIsBusy: false)
             ))
             return nil
         }
@@ -3511,7 +3511,7 @@ class WorkspaceModel {
             waitsForAnyDeploy: true
         ) {
             renamingCourseCode = nil
-            renameProblem = refusal
+            renameProblem = CourseRenamer.CouldNotRename(course: course, message: refusal)
             return nil
         }
 
@@ -3732,7 +3732,7 @@ class WorkspaceModel {
             renameNotice = CourseRenamer.noticeAfterRenaming(outcome)
         } catch {
             renamingCourseCode = nil
-            renameProblem = error.localizedDescription
+            renameProblem = CourseRenamer.CouldNotRename(course: course, message: error.localizedDescription)
         }
     }
 
