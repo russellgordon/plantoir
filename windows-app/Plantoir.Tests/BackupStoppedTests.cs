@@ -240,16 +240,22 @@ public sealed class BackupStoppedTests : IDisposable
             case "addClass":
                 NewClassesPlan next = workspace.PlanAddNextClass(Code, 1);
                 return () => Task.Run(() => workspace.ApplyAddClasses(next));
+            case "howITeach":
+                return () => Task.Run(() => workspace.WriteHowITeach(Code, "I teach by asking first.", ""));
             default:
                 AssistWorkspace.MenuDuplicateRequest request = workspace.PlanMenuDuplicate(Code, 1, "section1/All Classes/Unit 1, Day 1.md");
                 return () => Task.Run(() => workspace.ApplyMenuDuplicate(request));
         }
     }
 
-    // ---- Functions: the contract's places (rulings 222.2, 223.1, 223.2 and 224.G4) ---------
+    // ---- Functions: the contract's places (rulings 222.2, 223.1, 223.2, 224.G4 and 224.2) ---------
 
-    /// <summary>The one row of <c>places</c> that is the Mac's alone, until an assistant's Duplicate on a PC is ruled.</summary>
-    private const string TheMacsPlace = "duplicateAClassFromAnAssistant";
+    /// <summary>
+    /// The rows of <c>places</c> that are the Mac's alone: an assistant's
+    /// Duplicate, until it is ruled for a PC, and an assistant's class dates,
+    /// before which Windows makes no backup (ruling 224.2).
+    /// </summary>
+    private static readonly string[] TheMacsPlaces = ["duplicateAClassFromAnAssistant", "classDatesFromAnAssistant"];
 
     /// <summary>A page students cannot see yet, for the change that publishes it.</summary>
     private const string HiddenPage = "Unit 1, Day 3";
@@ -272,6 +278,7 @@ public sealed class BackupStoppedTests : IDisposable
         "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
         "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
         "renameUnitWord" => [("renameUnitWord", AssistSurface.LocalWindow)],   // Course Settings asks: no assistant and no menu does
+        "writeHowITeach" => [("howITeach", AssistSurface.LocalWindow), ("howITeach", AssistSurface.Outside)],
         _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
     };
 
@@ -281,7 +288,7 @@ public sealed class BackupStoppedTests : IDisposable
     /// <summary>
     /// Every one of the contract's <c>places</c> that applies to Windows, its
     /// copy refused by the store: the ruled title and sentence, and not one
-    /// file changed. The one row left out is named, so its mark cannot
+    /// file changed. The rows left out are named, so no mark can
     /// outlive its reason. MUST FAIL with any place's old sentence back.
     /// </summary>
     [Fact]
@@ -290,7 +297,7 @@ public sealed class BackupStoppedTests : IDisposable
         Write(Path.Combine(CourseFolder, "section1", "All Classes", HiddenPage + ".md"),
               "---\ndraft: true\ncreated: 2026-09-10T07:00:00.000-0400\n---\nBody.\n");
         JsonArray places = Rule["places"]!.AsArray();
-        Assert.True(places.Count >= 12, $"Only {places.Count} places");
+        Assert.True(places.Count >= 15, $"Only {places.Count} places");
         var notOnWindows = new List<string>();
         foreach (JsonNode? each in places)
         {
@@ -321,7 +328,7 @@ public sealed class BackupStoppedTests : IDisposable
                 Assert.Equal(before, SectionSwapFixture.Snapshot(CourseFolder));
             }
         }
-        Assert.Equal(TheMacsPlace, Assert.Single(notOnWindows));
+        Assert.Equal(TheMacsPlaces, notOnWindows);
     }
 
     /// <summary>The change, ready to be asked for once the store refuses, and what it then says; null when that is not the ruled message.</summary>

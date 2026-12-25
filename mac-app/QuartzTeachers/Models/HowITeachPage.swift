@@ -434,18 +434,14 @@ enum HowITeachPage {
     /// or replaced, the word counts, and the backup made first. Never the
     /// words — the one question this line answers is "did I write this, or
     /// did an assistant?".
-    static func trailLineForAWrite(wordsBefore: Int?, wordsAfter: Int, backupName: String?) -> String {
+    static func trailLineForAWrite(wordsBefore: Int?, wordsAfter: Int, backupName: String) -> String {
         var line: String
         if let wordsBefore {
             line = "an outside assistant replaced the How I Teach page (\(wordsBefore) → \(counted(wordsAfter)))"
         } else {
             line = "an outside assistant wrote a new How I Teach page (\(counted(wordsAfter)))"
         }
-        if let backupName {
-            line += ", after backing up the course as \(backupName)"
-        } else {
-            line += ", with no backup, because one could not be made"
-        }
+        line += ", after backing up the course as \(backupName)"
         return line
     }
 

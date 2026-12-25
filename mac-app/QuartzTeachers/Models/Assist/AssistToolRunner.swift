@@ -1329,7 +1329,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
-                "Worked out what unpublishing those pages would do.",
+                "Worked out what hiding those pages would do.",
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1471,7 +1471,7 @@ final class AssistToolRunner {
         }
 
         return AssistToolOutcome.planned(
-            "Worked out what \(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit) would do.",
+            "Worked out what \(publishing ? "publishing" : "hiding") \(unitWord) \(unit) would do.",
             plan: lines.joined(separator: "\n")
         )
     }
@@ -2062,7 +2062,7 @@ final class AssistToolRunner {
     }
 
     /// A change that was not begun, because the backup saved first could not
-    /// be (rulings 223.1, 223.2 and 224.G4). Said straight after the backup
+    /// be (rulings 223.1, 223.2, 224.G4 and 224.2). Said straight after the backup
     /// fails, before the preview is stopped or a page is touched: the menu's
     /// sheet says it in an alert with Try Again, an assistant reads the same
     /// words as sentences.
@@ -4438,6 +4438,9 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
+            if !backedUp {
+                return refusedWithoutABackup(asked.located.course, notDone: .noDatesChanged)
+            }
             // Held again to the plan after the copy (#351's plan/write gap).
             guard case .success(let again) = timetablePlan(arguments),
                   again.plan.description == asked.plan.description else {
@@ -4470,9 +4473,7 @@ final class AssistToolRunner {
             var detail: String = asked.plan.description + "\n\nDone: \(summary)"
             detail += "\n\nNo page was touched and no student saw anything. New class pages take their "
                     + "dates from these, so this is worth reading back if a date ever looks wrong."
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
             return AssistToolOutcome.wrote(teachersSummary, detail: detail)
         }
     }
@@ -4684,7 +4685,7 @@ final class AssistToolRunner {
         let outcome: ClassChangeOutcome
         do {
             outcome = try await ClassInsertionPlanner.apply(
-                request.plan, in: request.located.course, into: duplicateStep
+                request.plan, in: request.located.course, into: duplicateStep, forACopy: true
             )
         } catch {
             return refusedWhenTheSaveStopped(
@@ -4740,12 +4741,16 @@ final class AssistToolRunner {
                 course: request.located.course.code, section: request.located.sectionNumber
             )
             let backupName: String? = conversationBackups[request.located.course.code]?.lastPathComponent
+            // The room made, and any other class left where it was named
+            // (ruling 223.11); the refusal names the copy's place itself.
+            let leftUndone: String = outcome.leftUndoneToFollow(alreadyNamed: request.newTitle)
             return AssistToolOutcome.refused(
-                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName),
+                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName)
+                    + leftUndone,
                 showingTheTeacher: AssistWording.thePlaceForTheCopyIsStillTaken(
                     page: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + leftUndone
             )
         }
 
@@ -4844,11 +4849,11 @@ final class AssistToolRunner {
             return AssistToolOutcome.refused(
                 AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName
-                ),
+                ) + outcome.leftUndoneToFollow(),
                 showingTheTeacher: AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + outcome.leftUndoneToFollow()
             )
         }
 
@@ -4909,7 +4914,8 @@ final class AssistToolRunner {
         detail += "\n\n" + AssistToolRunner.backedUpNote
 
         return AssistToolOutcome.wrote(
-            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle),
+            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle)
+                + outcome.leftUndoneToFollow(),
             detail: detail
         )
     }
@@ -7077,11 +7083,16 @@ final class AssistToolRunner {
                 count: asked.count, at: asked.plan.positionTitle,
                 noun: asked.located.course.configuration.classNoun
             )
-            // The Section menu shows only this line, so the pages that could
-            // not be dated or finished are said in it, in its own voice
-            // (#457 batch B's review, note 6); the model reads them in `detail`.
-            if surface == .menu && !outcome.leftUndoneFromTheMenu.isEmpty {
-                said += " " + outcome.leftUndoneFromTheMenu
+            // The Section menu and the assistant's window show only this line,
+            // so the pages that could not be dated or finished are said in it,
+            // each in its own voice (#457 batch B's review, note 6; ruling
+            // 223.11); the model reads them in `detail`.
+            if surface == .menu {
+                if !outcome.leftUndoneFromTheMenu.isEmpty {
+                    said += " " + outcome.leftUndoneFromTheMenu
+                }
+            } else {
+                said += outcome.leftUndoneToFollow()
             }
             return AssistToolOutcome.wrote(said, detail: detail)
         }
@@ -7494,10 +7505,10 @@ final class AssistToolRunner {
                 ))
             }
 
-            var detail: String = asked.plan.description + "\n\nDone: \(outcome.message)"
-            // No preview rebuild: the page starts unpublished, so rebuilding
+            var detail: String = asked.plan.describe(noun: .class, afterwards: true) + "\n\nDone: \(outcome.message)"
+            // No preview rebuild: the page starts hidden, so rebuilding
             // would take minutes to show exactly what is on screen already.
-            detail += "\n\nThe preview was not rebuilt, because an unpublished page does not appear on the "
+            detail += "\n\nThe preview was not rebuilt, because a hidden page does not appear on the "
                     + "site. Publishing it when it is written rebuilds by itself."
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
             detail += "\n\n" + AssistToolRunner.backedUpNote
@@ -7891,6 +7902,9 @@ final class AssistToolRunner {
         sections.sort()
         let standInSection: Int = sections.first ?? 1
         let backedUp: Bool = await backUpOnceForThisConversation(planned.course, forSection: standInSection)
+        guard backedUp, let backupURL = conversationBackups[planned.course.code] else {
+            return refusedWithoutABackup(planned.course, notDone: .pageNotChanged)
+        }
 
         // The copy is saved off the main actor (#351), and the teacher can be
         // typing in Obsidian while it runs: the page must still be the one
@@ -7936,16 +7950,12 @@ final class AssistToolRunner {
         if let existingText = planned.existingText, planned.existingIsWritten {
             wordsBefore = HowITeachPage.wordCount(of: existingText)
         }
-        var backupName: String? = nil
-        if backedUp, let backupURL = conversationBackups[planned.course.code] {
-            backupName = backupURL.lastPathComponent
-        }
         ActivityTrail.note(
             .howITeachPageWritten,
             "\(planned.course.code) · " + HowITeachPage.trailLineForAWrite(
                 wordsBefore: wordsBefore,
                 wordsAfter: HowITeachPage.wordCount(of: newText),
-                backupName: backupName
+                backupName: backupURL.lastPathComponent
             )
         )
 
@@ -7957,10 +7967,7 @@ final class AssistToolRunner {
                 saved += " " + AssistWording.howITeachOtherVersionKept(kept: name)
             }
         }
-        var detail: String = saved
-        if backedUp {
-            detail += "\n\n" + AssistToolRunner.backedUpNote
-        }
+        let detail: String = saved + "\n\n" + AssistToolRunner.backedUpNote
         return AssistToolOutcome.wrote(saved, detail: detail)
     }
 

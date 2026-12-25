@@ -2119,16 +2119,6 @@
     "file": "windows-app/Plantoir.Core/Undo/RenameCourseObsidianQuestion.cs"
    }
   },
-  "renameCourseCouldNotRename": {
-   "label": "Could not rename course",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift"
-   },
-   "windows": {
-    "label": "Could not rename course",
-    "file": "windows-app/Plantoir.Core/Models/CourseRenamer.cs"
-   }
-  },
   "sidebarArchived": {
    "label": "Archived",
    "mac": {

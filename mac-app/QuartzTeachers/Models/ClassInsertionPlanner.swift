@@ -320,12 +320,17 @@ enum ClassInsertionPlanner {
     /// for one was passed by no caller, and it zipped on the main actor.
     /// The assistant — the only caller that changes a course this way —
     /// saves its copy first, once per conversation, off the main actor.
+    ///
+    /// **`forACopy`:** Duplicate Class has said already that its copy is
+    /// hidden, so the message leaves out Make Room's sentence about the new
+    /// page (ruling 222.16).
     @discardableResult
     static func apply(
         _ plan: ClassInsertionPlan,
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("makeRoomForClasses"),
-        into outerStep: JournaledStep? = nil
+        into outerStep: JournaledStep? = nil,
+        forACopy: Bool = false
     ) async throws -> ClassChangeOutcome {
         if plan.courseCode != course.code {
             throw Problem.wrongCourse(plan.courseCode, course.code)
@@ -431,7 +436,13 @@ enum ClassInsertionPlanner {
             if wasRenamedHere {
                 pageURL = folderURL.appendingPathComponent(move.title + ".md")
             }
-            guard step.fileExists(pageURL), let text = step.readText(pageURL) else {
+            guard let text = step.readText(pageURL) else {
+                // There, and not to be read: it keeps its day and is named, by
+                // the name it has now (ruling 223.11). One deleted since the
+                // plan is nothing to look over.
+                if step.fileExists(pageURL) {
+                    notFinished.notReDated.append(pageURL.deletingPathExtension().lastPathComponent)
+                }
                 continue
             }
             let result: (text: String, outcome: FrontmatterWriteOutcome) = PageFrontmatter.settingCreated(
@@ -493,7 +504,7 @@ enum ClassInsertionPlanner {
             message = AssistWording.madeRoom(count: created.count, at: plan.positionTitle) + " "
         }
         message += "Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
-        if !created.isEmpty {
+        if !created.isEmpty && !forACopy {
             message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
         }
         message += " " + AssistWording.lookTheSectionOverBeforePublishing
@@ -519,6 +530,7 @@ enum ClassInsertionPlanner {
         }
         return ClassChangeOutcome(
             message: message, created: created, leftUndoneFromTheMenu: leftUndone.joined(separator: " "),
+            notDated: notDated, notFinished: unfinished,
             wroteSomething: !created.isEmpty || !renamed.isEmpty || moved > 0 || linksRewritten > 0
         )
     }

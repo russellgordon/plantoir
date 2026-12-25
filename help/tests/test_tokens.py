@@ -319,6 +319,13 @@ class TokenTests(unittest.TestCase):
         self.say_sending(" ; course = Science; and Art ; section = Section 2")
         self.assertIn(">Science; and Art, Section 2: ready on this Mac.<", self.page_html("second-look"))
 
+    def test_a_placeholder_named_with_an_underscore_is_filled(self) -> None:
+        self.fixture.replace(
+            "contracts/shared-rules.json", "Deploying {section} to the folder now.", "{CODE} was not saved, so {NOT_DONE}."
+        )
+        self.say_sending(" ; CODE = Science ; NOT_DONE = the page was not changed")
+        self.assertIn(">Science was not saved, so the page was not changed.<", self.page_html("second-look"))
+
     def test_the_machine_is_filled_by_the_platform_and_never_by_the_page(self) -> None:
         self.fixture.replace("contracts/shared-rules.json", "Deploying {section} to the folder now.", "It stays on this {machine}.")
         token: str = "{{say:" + self.SENDING + "}}"

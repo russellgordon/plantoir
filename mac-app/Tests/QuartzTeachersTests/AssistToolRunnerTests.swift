@@ -2925,6 +2925,20 @@ final class AssistToolRunnerTests: XCTestCase {
             XCTAssertFalse(planned.detail.contains("visible"), planned.detail)
         }
 
+        // The short line that goes with the plan (ruling 224, "only to tell
+        // you"): hiding, never unpublishing.
+        let shortLines: [(tool: String, pages: String, line: String)] = [
+            (tool: "plan_publish_pages", pages: "Unit 4", line: "Worked out what publishing Unit 4 would do."),
+            (tool: "plan_unpublish_pages", pages: "Unit 4", line: "Worked out what hiding Unit 4 would do."),
+            (tool: "plan_unpublish_pages", pages: "Unit 4, Day 1", line: "Worked out what hiding those pages would do."),
+        ]
+        for one in shortLines {
+            let planned: AssistToolOutcome = await made.runner.run(call: call(
+                one.tool, arguments: ["course": "ICS3U", "section": 1, "pages": one.pages]
+            ))
+            XCTAssertEqual(planned.summary, one.line, "\(one.tool) \(one.pages)")
+        }
+
         let nothing: AssistPublishPlan = AssistPublishPlan(
             courseCode: "ICS3U", sectionNumber: 1, publishes: false, unknownNames: ["Bananas"],
             namedPages: [], changes: [], alreadyRight: [], noRoomForAKey: [], kept: [],

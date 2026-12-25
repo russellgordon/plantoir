@@ -331,6 +331,109 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.True(File.Exists(ClassPath("Unit 1, Day 5")), "the room alone is made");
     }
 
+    /// <summary>
+    /// Ruling 223.11: Duplicate makes room with the same planner, so a later
+    /// class that cannot be read, and so keeps its old day, is named in its
+    /// answer too.
+    /// </summary>
+    [Fact]
+    public void AClassThatKeptItsOldDayIsNamedInTheAnswer()
+    {
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        string words = File.ReadAllText(ClassPath("Unit 2, Day 1"));
+
+        FileStream? hold = null;
+        string answered;
+        try
+        {
+            // Held once the backup is made, which reads every file.
+            answered = workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None))).Message;
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }), answered, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(ClassPath("Unit 2, Day 1")));
+        Assert.True(File.Exists(ClassPath("Unit 1, Day 3")), "the rest is made");
+    }
+
+    /// <summary>
+    /// Ruling 223.11: the line the assistant's window shows for a Duplicate
+    /// names a class that did not get its new day, not only the model's copy.
+    /// Here one whose settings have no place for a date, which needs no other
+    /// program to hold it.
+    /// </summary>
+    [Fact]
+    public void TheLineTheWindowShowsNamesAClassLeftOnItsOldDay()
+    {
+        FourClasses();
+        Write("Unit 2, Day 1", "---\n  a: 1\n---\nBody.\n");
+
+        var answer = new Plantoir.Mcp.PlantoirTools(Open()).AddNextClass("ICS3U", 1, duplicate: "Unit 1, Day 1");
+
+        Assert.Equal(
+            ClassChangeWording.Duplicated("Unit 1, Day 1", "Unit 1, Day 2") + " "
+            + AssistWording.PagesWhoseNewDatesCouldNotBeSet(new[] { "Unit 2, Day 1" }),
+            answer.Meta?[AssistToolAnswer.TeacherSummaryKey]?.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The same for a class that cannot be read: the teacher's line of the
+    /// answer the tool shows.
+    /// </summary>
+    [Fact]
+    public void TheTeachersLineNamesAClassThatCouldNotBeRead()
+    {
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        FileStream? hold = null;
+        AssistResult answered;
+        try
+        {
+            answered = workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None)));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.Equal(
+            ClassChangeWording.Duplicated("Unit 1, Day 1", "Unit 1, Day 2") + " "
+            + AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }),
+            answered.ForTheTeacher);
+    }
+
+    /// <summary>
+    /// Ruling 223.11: the copy refused once the room is made, because it could
+    /// not be made certainly hidden, still names a class that kept its old day,
+    /// to the teacher and to the model.
+    /// </summary>
+    [Fact]
+    public void ARefusedCopyStillNamesAClassThatKeptItsOldDay()
+    {
+        FourClasses();
+        Write("Unit 1, Day 1", "---\ntitle: Unit 1, Day 1\ntags:\n\t- a\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        FileStream? hold = null;
+        AssistRefusal refusal;
+        try
+        {
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None))));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        string named = " " + AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" });
+        Assert.Equal(ClassChangeWording.TheCopyCouldNotBeMadeHidden("Unit 1, Day 1", "Unit 1, Day 2", workspace.ConversationBackupPath) + named,
+                     refusal.Message);
+        Assert.EndsWith(named, refusal.ForTheTeacher, StringComparison.Ordinal);
+    }
+
     private sealed class AtTheRenames(Action then) : IProgress<string>
     {
         public void Report(string value) { if (value.StartsWith("Renaming the classes", StringComparison.Ordinal)) then(); }
@@ -566,6 +669,28 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.StartsWith(
             ClassChangeWording.CopiedTo("Unit 2, Day 2", "Unit 2, Day 3", new DateOnly(2026, 9, 16)),
             result.Message);
+    }
+
+    /// <summary>
+    /// Ruling 222.16: a copy that room was made for is said once to be hidden.
+    /// The words are the ruling's own. Make Room's own answer keeps its
+    /// sentence (<c>InsertClassesTests.MakingRoomSaysANewPageIsHiddenUntilYouPublishIt</c>).
+    /// </summary>
+    [Fact]
+    public void ACopyThatMadeRoomSaysItIsHiddenOnce()
+    {
+        FourClasses();
+        var workspace = Open();
+
+        string answered = workspace.ApplyDuplicateClass(
+            workspace.PlanDuplicateClass("ICS3U", 1, "Unit 2, Day 1")).Message;
+
+        Assert.StartsWith(
+            "“Unit 2, Day 1” was copied to “Unit 2, Day 2”, dated 2026-09-14. It is hidden, so nothing changed on the site " +
+            "— write it, then publish when it is ready.\n\nMade room for 1 class at Unit 2, Day 2. Renamed ",
+            answered, StringComparison.Ordinal);
+        Assert.Contains(". " + AssistWording.LookTheSectionOverBeforePublishing, answered, StringComparison.Ordinal);
+        Assert.Equal(2, answered.Split("hidden").Length);
     }
 
     // ---- Through the tool the card actually calls --------------------------

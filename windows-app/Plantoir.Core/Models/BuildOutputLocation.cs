@@ -324,7 +324,8 @@ public static class BuildOutputLocation
     /// every file of the step is in and BEFORE the step is closed, by the door
     /// and by recovery when it closes a cut-off step as finished, so a stop
     /// between the course's move and this one leaves a step recovery still
-    /// finishes. Called twice, the second moves nothing.
+    /// finishes. Called twice, the second moves nothing. A step recovery
+    /// closes any other way goes to <see cref="BringTheSiteToItsCourse"/>.
     ///
     /// <para>The codes are the folder names of the step's own move,
     /// <c>courses/&lt;OLD&gt;</c> to <c>courses/&lt;NEW&gt;</c>; no other step
@@ -337,18 +338,8 @@ public static class BuildOutputLocation
     internal static void FollowRenamedCourse(IReadOnlyList<UndoOp> ops, bool backward, string workingFolderPath)
     {
         if (workingFolderPath.Length == 0) return;
-        string? oldCode = null;
-        string? newCode = null;
-        foreach (UndoOp op in ops)
-        {
-            if (op.Kind == UndoOp.Move && op.ListingSha is not null
-                && CourseFolderName(op.From) is { } from && CourseFolderName(op.To) is { } to)
-            {
-                oldCode = from;
-                newCode = to;
-            }
-        }
-        if (oldCode is null || newCode is null) return;
+        if (CodesOfARename(ops) is not { } codes) return;
+        (string oldCode, string newCode) = codes;
         string leaving = backward ? newCode : oldCode;
         string current = backward ? oldCode : newCode;
         try
@@ -358,6 +349,53 @@ public static class BuildOutputLocation
             _ = MoveBuild(BuildsRootFor(workingFolderPath), leaving, current);   // its delete goes on in the background
         }
         catch (Exception) { /* the step is made: a site left behind costs one build */ }
+    }
+
+    /// <summary>
+    /// After recovery closes a cut-off Rename Course any other way than as
+    /// finished (#1158, the mac's <c>bringTheSiteToItsCourse</c>): the builds
+    /// folder goes to the code the course's folder is under now, whichever way
+    /// it was being carried. An Undo that left alone a deploy set for later
+    /// whose moment had gone by, cut off once the site had moved, is put back
+    /// this way.
+    ///
+    /// <para>Moved only when the one builds folder of the two codes is under
+    /// the other: with one already under the course's own code the site never
+    /// left it, and what is under the other is not this course's. Never
+    /// throws, as <see cref="FollowRenamedCourse"/>.</para>
+    /// </summary>
+    internal static void BringTheSiteToItsCourse(IReadOnlyList<UndoOp> ops, string workingFolderPath)
+    {
+        if (workingFolderPath.Length == 0) return;
+        if (CodesOfARename(ops) is not { } codes) return;
+        try
+        {
+            bool isUnderTheOldCode = Directory.Exists(Path.Combine(workingFolderPath, "courses", codes.Old));
+            bool isUnderTheNewCode = Directory.Exists(Path.Combine(workingFolderPath, "courses", codes.New));
+            if (isUnderTheOldCode == isUnderTheNewCode) return;
+            string codeNow = isUnderTheNewCode ? codes.New : codes.Old;
+            string otherCode = isUnderTheNewCode ? codes.Old : codes.New;
+            string buildsRoot = BuildsRootFor(workingFolderPath);
+            if (Directory.Exists(ForCourse(buildsRoot, codeNow))) return;
+            if (!Directory.Exists(ForCourse(buildsRoot, otherCode))) return;
+            _ = MoveBuild(buildsRoot, otherCode, codeNow);   // its delete goes on in the background
+        }
+        catch (Exception) { /* the step is settled: a site left behind costs one build */ }
+    }
+
+    /// <summary>The folder names a Rename Course step moves its course between, from the step's own move; null for a step that moves no course's folder.</summary>
+    private static (string Old, string New)? CodesOfARename(IReadOnlyList<UndoOp> ops)
+    {
+        (string Old, string New)? codes = null;
+        foreach (UndoOp op in ops)
+        {
+            if (op.Kind == UndoOp.Move && op.ListingSha is not null
+                && CourseFolderName(op.From) is { } from && CourseFolderName(op.To) is { } to)
+            {
+                codes = (from, to);
+            }
+        }
+        return codes;
     }
 
     /// <summary><c>&lt;name&gt;</c> for a step's path <c>courses/&lt;name&gt;</c>, null for any other.</summary>

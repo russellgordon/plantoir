@@ -2463,7 +2463,7 @@ public sealed partial class AssistWorkspace
             lines.Add(declinedSentence);
         }
 
-        string summary = $"Worked out what {(publishing ? "publishing" : "unpublishing")} {course.Configuration.UnitWord} {unit} would do.";
+        string summary = $"Worked out what {(publishing ? "publishing" : "hiding")} {course.Configuration.UnitWord} {unit} would do.";
         string planText = string.Join("\n", lines);
         return new WholeUnitPlanResult(
             HasPages: true,
@@ -5254,9 +5254,9 @@ public sealed partial class AssistWorkspace
     /// rewritten, each date moved and each new page planned, every page read
     /// through the step, then made together, all or none. A rename whose new
     /// name is taken and a new page whose name is taken are still carried
-    /// past and named, at plan time, and so is a class to be renamed that
-    /// cannot be read; one only to be given another day, or a page read only
-    /// for its links, that cannot be read is passed over; a page
+    /// past and named, at plan time, and so is a class to be renamed or given
+    /// another day that cannot be read (ruling 223.11); a page read only
+    /// for its links that cannot be read is passed over; a page
     /// that cannot be written changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
     /// says that room was only partly made (#1068, ruling 223.8).
@@ -5315,20 +5315,36 @@ public sealed partial class AssistWorkspace
         /// <summary>How many blank class pages are planned.</summary>
         internal int Created => CreatedPaths.Count;
 
-        /// <summary>The reply, said once the step is made: as Make Room has always said it.</summary>
-        internal AssistResult Reply(AssistWorkspace workspace, InsertPlan plan, Course course, int section, string backup)
+        /// <summary>
+        /// The classes left without their new day or name, named to follow an
+        /// answer or a refusal (ruling 223.11): a space first, empty when every
+        /// class was done. A page already named in the line it follows is not
+        /// named again (the mac's <c>leftUndoneToFollow</c>).
+        /// </summary>
+        internal string LeftUndone(AssistWorkspace workspace, string? alreadyNamed = null)
         {
-            string leftUndone = "";
-            if (Undated.Count > 0) leftUndone += " " + workspace.NewDatesCouldNotBeSet(Undated);
-            if (NotFinished.Count > 0)
-                leftUndone += " " + workspace.ChangeCouldNotFinish(NotFinished.Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+            List<string> Others(IReadOnlyList<string> names) => names
+                .Where(name => !string.Equals(name, alreadyNamed, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var undated = Others(Undated);
+            var notFinished = Others(NotFinished);
+            return (undated.Count > 0 ? " " + workspace.NewDatesCouldNotBeSet(undated) : "")
+                 + (notFinished.Count > 0 ? " " + workspace.ChangeCouldNotFinish(notFinished) : "");
+        }
+
+        /// <summary>The reply, said once the step is made: as Make Room has always said it.</summary>
+        /// <param name="forACopy">Duplicate Class has said already that its copy is hidden, so the reply does not say it again (ruling 222.16).</param>
+        internal AssistResult Reply(AssistWorkspace workspace, InsertPlan plan, Course course, int section, string backup,
+                                    bool forACopy = false)
+        {
+            string leftUndone = LeftUndone(workspace);
 
             string said =
                 (Created > 0 ? AssistWording.MadeRoom(Created, plan.PositionTitle) + " " : "") +
                 $"Renamed {Renamed}, moved {Moved} onto " +
                 $"later class days, and updated {Links} link" +
                 $"{(Links == 1 ? "" : "s")}. " +
-                (Created == 0 ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
+                (Created == 0 || forACopy ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 
@@ -5413,9 +5429,18 @@ public sealed partial class AssistWorkspace
                 notReDated++;
                 continue;
             }
-            // One that cannot be read keeps its day and is not counted, as on
-            // the mac, which names it only when it was to be renamed.
-            if (!step.Exists(full) || TextIfItCanBeRead(step, full) is not { } text) continue;
+            if (TextIfItCanBeRead(step, full) is not { } text)
+            {
+                // There, and not to be read: it keeps its day and is named, by
+                // the name it has now (ruling 223.11). One deleted since the
+                // plan is nothing to look over.
+                if (step.Exists(full))
+                {
+                    notFinished.Add(Path.GetFileNameWithoutExtension(full));
+                    notReDated++;
+                }
+                continue;
+            }
 
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, full);
             string key = sectionLocal ? "created" : "createdSection" + section;
@@ -5664,9 +5689,12 @@ public sealed partial class AssistWorkspace
                 MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     ActivityTrail.CopyPlaceTakenLine(course.Configuration.ClassNoun), course.Code, section);
+                // The room is made, so any other class left where it was is
+                // named (ruling 223.11); the refusal names the copy's place itself.
+                string leftUndone = room.LeftUndone(this, alreadyNamed: plan.NewTitle);
                 throw new AssistRefusal(
-                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup),
-                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup, course.Configuration.ClassNoun));
+                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup) + leftUndone,
+                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup, course.Configuration.ClassNoun) + leftUndone);
             }
 
             progress?.Report($"Copying “{plan.SourceTitle}”…");
@@ -5684,9 +5712,9 @@ public sealed partial class AssistWorkspace
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     ActivityTrail.CopyNotCertainlyHiddenLine(course.Configuration.ClassNoun), course.Code, section);
                 throw new AssistRefusal(
-                    ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup),
+                    ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup) + room.LeftUndone(this),
                     ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup,
-                                                                   course.Configuration.ClassNoun));
+                                                                   course.Configuration.ClassNoun) + room.LeftUndone(this));
             }
 
             step.Write(newPath, copied);
@@ -5710,14 +5738,18 @@ public sealed partial class AssistWorkspace
             // exactly this condition — that the backup is the way back rather
             // than "undo that". Saying ClassChangeWording.OtherClassesMoved
             // here as well would print it twice.
-            said += "\n\n" + room.Reply(this, plan.Insertion, course, section, backup).Message;
+            said += "\n\n" + room.Reply(this, plan.Insertion, course, section, backup, forACopy: true).Message;
         }
         else
         {
             said += "\n\n" + AssistWording.ACreatedPageCanBeTakenBack;
         }
 
-        return new AssistResult(true, said, backup);
+        // The line the assistant's window shows names a class left where it was (ruling 223.11).
+        return new AssistResult(true, said, backup)
+        {
+            ForTheTeacher = ClassChangeWording.Duplicated(plan.SourceTitle, plan.NewTitle) + room.LeftUndone(this),
+        };
     }
 
     /// <summary>
@@ -6044,7 +6076,7 @@ public sealed partial class AssistWorkspace
             (plan.Naming.UnitName(plan.Unit) is { } unitIn ? unitIn + " of " : "") +
             $"{course.Code} Section {section}, dated " +
             $"{DateText.Iso(plan.Classes[0].Date)} to {DateText.Iso(plan.Classes[^1].Date)}. " +
-            "They are unpublished, so nothing changed in the site — write them, then publish when ready.",
+            (plan.Classes.Count == 1 ? AssistWording.AddedClassesNewPageIsHidden : AssistWording.AddedClassesNewPagesAreHidden),
             backup);
     }
 
@@ -6276,7 +6308,7 @@ public sealed partial class AssistWorkspace
             date is what puts them in order under All Classes, so a new page needs
             one of its own.
 
-            This page is unpublished. Write it, then publish it when it is ready.
+            {AssistWording.NewClassPageNote}
             Delete this comment when you do — comments never reach the site either.
             %%
 
@@ -6366,30 +6398,66 @@ public sealed partial class AssistWorkspace
     {
         init
         {
-            if (!value) return;
-            var holders = new List<FileStream>();
-            string? first = null;
-            void LetGo()
+            if (value) UndoSeams = SeamsThatStopPartWay(letGo => ChangesLeftPartWay.AButtonIsPressedForTests = letGo);
+        }
+    }
+
+    /// <summary>
+    /// The same in the window's <c>plantoir-mcp</c> (#1068, 224-B), whose
+    /// buttons are in another process: the files are held until this file
+    /// exists. Set only from <see cref="StopsPartWayVariable"/>, in a Debug build.
+    /// </summary>
+    public string? StopsPartWayForUiTestsUntil
+    {
+        init
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            string file = value;
+            UndoSeams = SeamsThatStopPartWay(letGo => _ = Task.Run(async () =>
+            {
+                while (!File.Exists(file)) await Task.Delay(50);
+                letGo();
+            }));
+        }
+    }
+
+    /// <summary>What a Debug build's window tells its own server: the file of <see cref="StopsPartWayForUiTestsUntil"/>.</summary>
+    public const string StopsPartWayVariable = "PLANTOIR_STOPS_PART_WAY_FOR_TESTS_UNTIL";
+
+    /// <param name="whenToLetGo">Given what lets the held files go, once and for all.</param>
+    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo)
+    {
+        var guard = new object();
+        var holders = new List<FileStream>();
+        string? first = null;
+        void Hold(string fullPath) => holders.Add(new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        whenToLetGo(() =>
+        {
+            lock (guard)
             {
                 foreach (FileStream holder in holders) holder.Dispose();
                 holders.Clear();
             }
-            void Hold(string fullPath) => holders.Add(new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-            ChangesLeftPartWay.AButtonIsPressedForTests = LetGo;
-            UndoSeams = new UndoSeams
+        });
+        return new UndoSeams
+        {
+            BeforeEachSwap = (index, fullPath) =>
             {
-                BeforeEachSwap = (index, fullPath) =>
+                lock (guard)
                 {
                     if (index == 0) first = fullPath;
                     if (index == 1 && holders.Count == 0) Hold(fullPath);
-                },
-                PutBackFailsAt = index =>
+                }
+            },
+            PutBackFailsAt = index =>
+            {
+                lock (guard)
                 {
                     if (index == 0 && holders.Count == 1 && first is not null) Hold(first);
                     return index == 0;
-                },
-            };
-        }
+                }
+            },
+        };
     }
 #endif
 
