@@ -57,6 +57,9 @@ final class SectionVerbSheetModel: Identifiable {
         /// Only some of the pages were published or hidden: which, in a
         /// table (`ChangeLeftPartWayStep`, ruling 224.1).
         case leftPartWay(ChangeLeftPartWay)
+        /// Put Everything Back or Finish has worked, and another program's
+        /// versions of several pages were kept (`VersionsKeptStep`).
+        case versionsKept(AnotherProgramChangedAPage)
         case finished
     }
 
@@ -138,7 +141,7 @@ final class SectionVerbSheetModel: Identifiable {
             switch stage {
             case .choosing, .askingAboutLaterClasses, .planned:
                 stageLastRead = stage
-            case .working, .leftPartWay, .finished:
+            case .working, .leftPartWay, .versionsKept, .finished:
                 break
             }
         }
@@ -452,7 +455,7 @@ final class SectionVerbSheetModel: Identifiable {
             default:
                 return AssistWording.menuPublishButton
             }
-        case .working, .finished, .leftPartWay:
+        case .working, .finished, .leftPartWay, .versionsKept:
             return AssistWording.menuDoneButton
         }
     }
@@ -1160,6 +1163,8 @@ struct SectionVerbSheet: View {
             laterClasses
         case .leftPartWay(let left):
             ChangeLeftPartWayStep(change: left)
+        case .versionsKept(let kept):
+            VersionsKeptStep(kept: kept)
         case .planned where model.planTable != nil:
             planTable
         case .planned where model.showsItsChangesAsRows:
@@ -1543,6 +1548,9 @@ struct SectionVerbSheet: View {
         if let left = model.leftPartWay {
             return left.title
         }
+        if let kept = model.versionsKept {
+            return kept.title
+        }
         if model.stage == .choosing, let domain = rollOverDomainShowing {
             return AssistWording.rollOverDomainTitle(domain: domain.domain)
         }
@@ -1567,6 +1575,8 @@ struct SectionVerbSheet: View {
                     settle(left, .everythingMade)
                 }
             )
+        } else if let kept = model.versionsKept {
+            VersionsKeptButtons(kept: kept, close: cancel)
         } else {
             stepButtons
         }

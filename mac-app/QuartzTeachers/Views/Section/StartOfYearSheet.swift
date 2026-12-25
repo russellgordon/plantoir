@@ -46,6 +46,10 @@ final class StartOfYearSheetModel {
         /// (#1068, drawing 26b), the plan behind the alert in the same way.
         case leftPartWay(ChangeLeftPartWay, StartOfYearPlan)
 
+        /// Put Everything Back or Finish has worked, and another program's
+        /// versions of several pages were kept (`VersionsKeptStep`).
+        case versionsKept(AnotherProgramChangedAPage)
+
         /// Put Everything Back or Finish has worked: the sheet closes.
         case settled
     }
@@ -93,7 +97,18 @@ final class StartOfYearSheetModel {
         }
     }
 
+    /// The versions the sheet is telling of, or nil at any other step.
+    var versionsKept: AnotherProgramChangedAPage? {
+        if case .versionsKept(let kept) = stage {
+            return kept
+        }
+        return nil
+    }
+
     var title: String {
+        if let versionsKept {
+            return versionsKept.title
+        }
         return StartOfYearWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
     }
 
@@ -211,6 +226,10 @@ final class StartOfYearSheetModel {
     }
 
     private func say(_ left: ChangeLeftPartWay, over plan: StartOfYearPlan) {
+        if let kept = left.anotherProgramsVersion, kept.isSaidInATable {
+            stage = .versionsKept(kept)
+            return
+        }
         stage = left.wasPutBackElsewhere ? .saveStopped(left.notMade, plan) : .leftPartWay(left, plan)
         stoppedChange = StoppedChange(left)
     }
@@ -326,6 +345,8 @@ struct StartOfYearSheet: View {
                     // scrolls inside itself, and a scroll inside a scroll is
                     // the shape every list here has refused.
                     planView(plan)
+                } else if let kept = model.versionsKept {
+                    VersionsKeptStep(kept: kept)
                 } else {
                     // As tall as what it says, from 200 to 460 pt, to open
                     // with — the size these stages always had — and every
@@ -349,7 +370,7 @@ struct StartOfYearSheet: View {
         // 560 wide and its content's height to open with, which is also the
         // smallest it can be made; no largest (#621).
         .frame(minWidth: StartOfYearSheet.width, idealWidth: StartOfYearSheet.width, maxWidth: .infinity)
-        .background(SheetGrowsToItsMinimum().accessibilityHidden(true))
+        .background(SheetGrowsToItsMinimum(fitsItsContent: model.versionsKept != nil).accessibilityHidden(true))
         .onAppear {
             model.load()
         }
@@ -390,7 +411,7 @@ struct StartOfYearSheet: View {
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .ready, .saveStopped, .backupStopped, .leftPartWay:
+        case .ready, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -623,6 +644,10 @@ struct StartOfYearSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .disabled(true)
+            case .versionsKept(let kept):
+                VersionsKeptButtons(kept: kept, close: {
+                    dismiss()
+                })
             case .done:
                 Button("Done") {
                     dismiss()

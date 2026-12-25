@@ -48,7 +48,8 @@ extension SectionDetailView {
     // MARK: - Computed properties
 
     /// This section's own change left part way, or nothing; and what there is
-    /// to say once a button here has worked, in an alert on the window.
+    /// to say once a button here has worked, on the window: an alert, or for
+    /// several pages a sheet with a table.
     var changeLeftPartWayNotice: some View {
         VStack(spacing: 0) {
             changeLeftPartWayBanner
@@ -59,6 +60,10 @@ extension SectionDetailView {
             showAnythingWaiting()
             showAVerbResultIfWaiting()
         }, tryAgain: {
+        })
+        .versionsKeptSheet($versionsKept, whenGone: {
+            showAnythingWaiting()
+            showAVerbResultIfWaiting()
         })
     }
 
@@ -88,7 +93,12 @@ extension SectionDetailView {
     // MARK: - Functions
 
     private func sayWhatWasKept(_ change: ChangeLeftPartWay?) {
-        if let kept = change?.anotherProgramsVersion {
+        guard let kept = change?.anotherProgramsVersion else {
+            return
+        }
+        if kept.isSaidInATable {
+            versionsKept = kept
+        } else {
             anotherProgramsChange = StoppedChange(kept)
         }
     }

@@ -58241,10 +58241,7 @@
         ],
         "afterAButton": "Put Everything Back or Finish has worked, in the message or on the banner, for any change, and one version of one page was kept: the title changedAtTheSameMoment, then Also kept, with no sentence between and no likely cause. The show button selects the version kept. The sheet closes with it. It is said by the button's own work alone, never by the app's own tries. When something else closed the step first and gave the version its name, the button says it all the same, once. A process that has gone leaves nothing to press: a recovery at a launch gives the version its name and says nothing. More than one version kept is ruling 224.G1's.",
         "severalVersionsKept": {
-          "note": "Ruling 224.G1 (2026-12-24, #1068). As afterAButton, when versions of two or more pages were kept: the title, with how many, the sentence, then a table of one column, a page to a row, each the kept page's own name as Obsidian shows it, in the order the Finder or File Explorer sorts them. No quotation marks and no likely cause. The show button selects them all; one that is gone by then is left out. When every one is gone there are no words yet: nothing opens. appliesOn: Windows has it; the Mac's half is owed (#1068, packet 224-C), and this mark goes with it.",
-          "appliesOn": [
-            "windows"
-          ],
+          "note": "Ruling 224.G1 (2026-12-24, #1068). As afterAButton, when versions of two or more pages were kept: the title, with how many, the sentence, then a table of one column, a page to a row, each the kept page's own name as Obsidian shows it, in the order the Finder or File Explorer sorts them. No quotation marks and no likely cause. The show button selects them all; one that is gone by then is left out. When every one is gone there are no words yet: nothing opens. It is a step of the sheet or dialog the button was pressed in, and from the banner a sheet or dialog of its own. It shows as many rows as whenPuttingBackFails.table.mostRowsShown before it scrolls.",
           "title": "Another program changed {count} pages at the same moment.",
           "sentence": "The pages as the other program saved them are kept beside yours.",
           "column": "Also kept",
