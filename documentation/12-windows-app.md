@@ -13192,6 +13192,26 @@ was all that kept a box apart from the words beside it. Tests:
 setting, and both kinds of folder through the real write) and
 `FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
 
+**The two choices on screen (#1070).** Course Settings' "Curriculum
+connections" is the last row of Content Structure.
+`CurriculumConnectionsSettingsView` draws it: WinUI's own `RadioButtons` in two
+columns, each button as wide as the picture under it, the line that says why
+they are greyed right under them, and two pictures only to look at (no press,
+nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
+(`CourseSettingsView.Connections.cs`), so drawing the form again loses nothing.
+- *What greys them* is `MayChoose`, *the line* is `WhyGreyed`
+  (`CourseActivity.WhyAWholeCourseChangeWaits`). Not `BusyReason`: that knows
+  nothing of a copy being saved, and names an assistant's open session, which
+  greys nothing here.
+- *The pictures* are `CurriculumConnectionExample`: the course's first three
+  expectations in the coverage map's order, read off the window's thread, again
+  when the form is drawn and when the window comes to the front.
+- *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
+  never over the form, which is away while Planning shows. A change left part
+  way says nothing yet: its title is owed (`connectionForms.owed`).
+Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
+and, in the window, `CurriculumConnectionsSettingsUiTests`.
+
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
 through the real `SectionAdder.AddSection`, every skeleton template against

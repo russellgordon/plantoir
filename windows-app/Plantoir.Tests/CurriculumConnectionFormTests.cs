@@ -229,7 +229,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryRewriteCaseBothWaysAndTwiceOver()
     {
         var cases = Forms["rewrite"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 47, $"rewrite.cases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 55, $"rewrite.cases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
             AssertBothWays(one!["name"]!.ToString(), one["listed"]!.ToString(), one["folded"]!.ToString());
     }
@@ -310,8 +310,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     /// <summary>
     /// Where the end is marked and where it is not (<c>rewrite.theMark</c>),
     /// as the rule written out in Python gives each: code is something the
-    /// website shows; words with no empty line above them are read as part of
-    /// the box; an end marker with nothing under it is the teacher's own; and
+    /// website shows; so are words straight under the box; an end marker with nothing under it is the teacher's own; and
     /// one that is there already ends his words too.
     /// </summary>
     [Fact]
@@ -320,7 +319,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
         const string box = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", heading = "## Curriculum connection\n\n![[A1.1]]\n";
         const string end = FolderScaffold.CurriculumBlockEnd + "\n", code = "\n```\nprint(1)\n```\n";
         AssertBothWays("code under a box", heading + end + code, box + code);
-        AssertRewritten("words straight under a box", heading + "Words.\n", Page(CurriculumConnectionForm.Listed, box + "Words.\n"));
+        AssertBothWays("words straight under a box", heading + end + "Words.\n", box + "Words.\n");
         AssertRewritten("an end marker with nothing under it", box + end, Page(CurriculumConnectionForm.Folded, heading + end));
         AssertRewritten("words with an end marker under them", heading + "\nWords.\n" + end,
             Page(CurriculumConnectionForm.Listed, box + "\nWords.\n" + end));

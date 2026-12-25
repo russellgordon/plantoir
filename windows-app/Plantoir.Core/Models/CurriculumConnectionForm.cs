@@ -268,12 +268,11 @@ public static class CurriculumConnectionForms
 
         /// <summary>
         /// Whether a connection that ends just before <paramref name="index"/>
-        /// needs its end marked (<c>rewrite.theMark</c>): an empty line, then
-        /// something the website shows, and no end marker that ends that.
+        /// needs its end marked (<c>rewrite.theMark</c>): something the website
+        /// shows, straight under it or lower down, and no end marker that ends that.
         /// </summary>
         internal bool NeedsTheMark(int index)
         {
-            if (index >= Lines.Length || !IsEmpty(Lines[index])) return false;
             bool isShown = false;
             for (; index < Lines.Length && !EndsAConnection(index); index++) isShown = isShown || IsShown(index);
             return isShown && !(index < Lines.Length && IsMarker(index, FolderScaffold.CurriculumBlockEnd));
@@ -283,13 +282,15 @@ public static class CurriculumConnectionForms
         /// Whether the line at <paramref name="end"/>, just past the connection
         /// under <paramref name="heading"/>, is the mark listing in full puts
         /// there: ended as the heading is, closing no start marker, and one it
-        /// would put there again.
+        /// would put there again. With a quote straight under it, it stays:
+        /// without it the quote would join the box.
         /// </summary>
         internal bool HoldsTheMark(int heading, int end) =>
             end < Lines.Length
             && Lines[end] == FolderScaffold.CurriculumBlockEnd + (Lines[heading].EndsWith('\r') ? "\r" : "")
             && IsMarker(end, FolderScaffold.CurriculumBlockEnd)
             && !IsUnderAnOpenStartMarker(heading)
+            && !(end + 1 < Lines.Length && Lines[end + 1].StartsWith('>'))
             && NeedsTheMark(end + 1);
 
         private bool IsUnderAnOpenStartMarker(int index)
