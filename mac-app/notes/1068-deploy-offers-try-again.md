@@ -36,6 +36,8 @@ HIG, read live 2026-12-25. Alerts: "Always use the title "Cancel" for a button t
 
 `DeployOffersTryAgainTests` (new: real sheet, the menu's real runner, real pages). `SaveThatStoppedTests`, `ChangeLeftPartWayTests` (contract cases), `DeployAsksAboutLaterClassesTests` (the window's lines), `ClubNounTests` (the count moved file). `ChangeLeftPartWayTests.testTheAnswerAtDeployShowsTheTable` read the old code's text and is gone; `testOnlySomeHiddenSaysTheClassesUnticked` runs it. Must-fail rows: `vm-tools/guest/225-k-mustfail.json` (15).
 
+Run on 2026-12-25, this Mac, Debug, 01:19 to 01:38: red first with seven of the rows applied at once (9 of 80 failed), then 389 tests in 25 classes with 0 failures, then the 15 rows one at a time, each red on its named test. The whole suite was not run, and no built app was driven by hand.
+
 ## For the owner
 
 1. One class unticked, with a page only it links to, left part way: "Only some of the classes you unticked were hidden." though one class was unticked (Hide Pages' own rule).
