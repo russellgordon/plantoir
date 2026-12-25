@@ -44,18 +44,18 @@ Roll Over hides a class only when no class date is left for it. That class goes 
 ## Steps
 
 1. In the sidebar, select the section.
-2. Choose {{menu:rollOverToANewYear}} from the menu bar. A sheet opens. Its first row gives the first and last class dates on file.
-3. Check those dates. When the last one has passed, the sheet says so:
+2. Choose {{menu:rollOverToANewYear}} from the menu bar. A {{sheet}} opens. Its first row gives the first and last class dates on file.
+3. Check those dates. When the last one has passed, the {{sheet}} says so:
    {{say:assist-wording#wording.menuRollOverDatesAreOld}}
-4. Answer the question about the website, when the sheet asks it:
+4. Answer the question about the website, when the {{sheet}} asks it:
    {{say:assist-wording#wording.rolloverWebsiteQuestion}}
    Nothing is chosen for you.
 
 {{picture:roll-over-1}}
-alt: The Roll Over sheet with the class dates on file and the two choices of website address, neither one chosen.
+alt: The Roll Over {{sheet}} with the class dates on file and the two choices of website address, neither one chosen.
 
 5. Press {{control:continueButton}}. It is greyed until you have answered.
-6. Say what happens to a custom domain, when the sheet asks. See the section below.
+6. Say what happens to a custom domain, when the {{sheet}} asks. See the section below.
 7. Read the last step. It shows every change before any is made.
 
 {{picture:roll-over-2}}
@@ -69,14 +69,14 @@ On every step but the first, {{control:rollOverBack}} returns you to the step be
 
 ## The website address
 
-The sheet asks about the address only when the section is on a website now.
+The {{sheet}} asks about the address only when the section is on a website now.
 
 - **{{control:rollOverNewAddress}}.** {{say:assist-wording#wording.menuRollOverNewWebsiteLine}} The new website is made the next time you deploy the section.
 - **{{control:rollOverSameAddress}}.** {{say:assist-wording#wording.menuRollOverKeepWebsiteLine}} A link a student saved keeps working when the new class can see that page too. Last year's students see the new class's pages there.
 
-On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}, labelled {{control:rollOverAddressWord}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only, at most 12, and keeps them in small letters. Under the box, the sheet shows the address students will open. A word the section has already used is marked at once, and you choose another.
+On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}, labelled {{control:rollOverAddressWord}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only, at most 12, and keeps them in small letters. Under the box, the {{sheet}} shows the address students will open. A word the section has already used is marked at once, and you choose another.
 
-The sheet does not ask in two cases, and says why:
+The {{sheet}} does not ask in two cases, and says why:
 
 - The section has never been deployed to a website, or is not on one now:
   {{say:assist-wording#wording.menuRollOverNotDeployedYet}}
@@ -87,7 +87,7 @@ See [Your site's address](page:site-address) for how an address is made.
 
 ## A custom domain
 
-This step comes only when you chose {{control:rollOverNewAddress}} and the section has a custom domain. The sheet's title asks what should happen to that domain.
+This step comes only when you chose {{control:rollOverNewAddress}} and the section has a custom domain. The {{sheet}}'s title asks what should happen to that domain.
 
 Plantoir uses a custom domain only in the links it makes. Your settings at Cloudflare or Netlify decide which website the domain opens. After you roll over, the domain still opens the old website until you change that there.
 
@@ -97,13 +97,13 @@ Choose one:
 - **{{control:rollOverDomainKeep}}.** Links to the new website use the same domain. After you deploy, point the domain at the new website in Cloudflare or Netlify.
 - **{{control:rollOverDomainChange}}.** A box opens. Type the new domain, which you then set up in Cloudflare or Netlify.
 
-A domain that cannot be used is marked, and the sheet says:
+A domain that cannot be used is marked, and the {{sheet}} says:
 
 {{say:assist-wording#wording.rollOverDomainNotPossible}}
 
 {{control:continueButton}} is greyed until the domain can be used.
 
-A section that deploys to both Cloudflare Pages and Netlify may have a custom domain at each. The sheet then asks about each in turn.
+A section that deploys to both Cloudflare Pages and Netlify may have a custom domain at each. The {{sheet}} then asks about each in turn.
 
 ## The last step
 
@@ -154,7 +154,7 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
 
 ## A club
 
-In a club, the menu is named Meetings and the sheet says meeting where this page says class. Everything else is the same.
+In a club, the menu is named Meetings and the {{sheet}} says meeting where this page says class. Everything else is the same.
 
 {{assistant}}
 ## With an assistant
@@ -166,7 +166,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 
 ## If it does not work
 
-- **The class dates sheet opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
+- **The class dates {{sheet}} opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
 
 {{mac}}
 - **An alert says the section was not rolled over.** Nothing was changed, and the sheet stays open behind the alert. The alert names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The alert then ends:
@@ -175,7 +175,7 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 {{/mac}}
 
 {{windows}}
-- **The sheet says the section was not rolled over.** Nothing was changed. The sheet names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The sheet then ends:
+- **The dialog says the section was not rolled over.** Nothing was changed. The dialog names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The dialog then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
 {{/windows}}

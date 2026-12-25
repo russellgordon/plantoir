@@ -17,7 +17,7 @@ keywords:
 - restore from archive
 - undo remove
 - delete archive
-description: A removed course or section is moved to Archived in the sidebar, not deleted. You can put it back, keep it for reference, or move it to the Trash.
+description: A removed course or section is moved to Archived in the sidebar, not deleted. You can put it back, keep it for reference, or delete it.
 ---
 Removing a course or a section does not delete it. Plantoir moves it to {{control:sidebarArchived}} in the sidebar, and you can put it back.
 

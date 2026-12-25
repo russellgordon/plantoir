@@ -153,6 +153,8 @@ every page, caption and alt text is written by Fable from a fact sheet
     where the word is allowed; leave the Windows half to Windows' writers.
     "macOS" and "MacBook" pass. Keywords are not read, and a label or
     sentence the app shows is a token, so it is never typed.
+    "Sheet" and "dialog" go the same way (ruling 222.17): write `{{sheet}}`
+    or `{{sheets}}`, a sheet on a Mac and a dialog on a PC (check 8).
 
 24. **A sentence with a `{placeholder}` (#1007).** Say what stands in it, after
     a `;`: `{{say:assist-wording#wording.scheduleReplaces ; moment = Monday,
@@ -293,6 +295,7 @@ horizontal rules and other quote blocks are refused with the file and line.
 | `{{key:<id>}}` | the shortcut | a menu id's key in the golden, or `controls.json` → `keys` |
 | `{{count:<name>}}` | a number | counted from `support/` by `helpbook/counts.py` |
 | `{{machine}}` | the reader's computer: "Mac" in the Mac book and the web copy, "PC" inside a `{{windows}}` run or on a Windows page | `helpbook/tokens.py` → `MACHINE_WORDS` |
+| `{{sheet}}`, `{{sheets}}` | what opens over the window: "sheet" / "sheets" in the Mac book and the web copy, "dialog" / "dialogs" inside a `{{windows}}` run or on a Windows page (ruling 222.17) | `helpbook/tokens.py` → `SHEET_WORDS` |
 | `{{picture:<scene>}}` + `alt:` line | a picture or its placeholder | the page's outline `sceneIds` and `scenes.json` |
 | `{{mac}}…{{/mac}}`, `{{windows}}…{{/windows}}` | a run for one platform | may not nest |
 | `{{assistant}}…{{/assistant}}` | lines that name an assistant: kept in the Mac book, left out of the web copy while `assistantOnTheWeb` is false | may not nest |
@@ -423,6 +426,15 @@ header.
    and questions, and `scenes.json`. Rejected: rewording every page to "this
    computer", which loses the word the app itself shows beside it ("A folder
    on this Mac").
+
+   **A sheet or a dialog** (`check_sheet_word`, ruling 222.17). A PC's Help
+   says dialog everywhere and a Mac's says sheet, from one text: a page
+   writes `{{sheet}}` (or `{{sheets}}`), also in a `description:` and an
+   `alt:` line, and never types either word. A `{{mac}}` run may say "sheet"
+   and a `{{windows}}` run "dialog"; the other word in a run is refused. A
+   sheet of another kind (a Google Sheet, a sheet of paper, a page's name)
+   is an exemption in `tone.json`: the exact phrase, its pages and the
+   reason. Read and not read as for `{{machine}}`.
 
 9. **A sentence named by its position carries a pin** (`pin_problem` in
    `helpbook/tokens.py`, #952). A `{{say:}}` token whose key path holds a

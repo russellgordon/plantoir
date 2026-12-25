@@ -31,19 +31,19 @@ A copy kept for reference is a record of a course as it is today. You can read i
 ## Keep a copy
 
 1. In the sidebar, select the course you teach.
-2. Choose {{menu:courseKeepACopyForReference}}. A sheet opens, titled with the course's name. It says the copy records the course as it is today, and that nothing in the course you teach changes.
+2. Choose {{menu:courseKeepACopyForReference}}. A {{sheet}} opens, titled with the course's name. It says the copy records the course as it is today, and that nothing in the course you teach changes.
 3. Choose the school year the course was taught in from the {{control:keepACopySheetSchoolYearPopUp}} pop-up. Choose {{control:referenceShelfSchoolYearOther}} when no year fits.
 4. Check the name in the {{control:keepACopySheetFolderNameField}} field. It is the name of the copy's folder, and Plantoir fills it in for you.
 
 {{picture:keep-for-reference-1}}
-alt: The Keep a Copy for Reference sheet, with the School year pop-up and the Keep a Copy button marked.
+alt: The Keep a Copy for Reference {{sheet}}, with the School year pop-up and the Keep a Copy button marked.
 
 5. Press {{control:keepACopySheetKeepACopyButton}}. The copy appears in the sidebar under {{control:referenceCourses}}, in the group for its school year.
 
 {{picture:keep-for-reference-2}}
 alt: The sidebar with Reference Courses, and the new copy in the group for its school year.
 
-If the course has Obsidian add-ons, the copy is made without them, and the sheet says so.
+If the course has Obsidian add-ons, the copy is made without them, and the {{sheet}} says so.
 
 ## Afterwards
 

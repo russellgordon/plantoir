@@ -23,11 +23,11 @@ The command is for reference courses only. It changes nothing about a course you
 ## Steps
 
 1. In the sidebar, select a course in {{control:referenceCourses}}.
-2. Choose {{menu:courseSetSchoolYear}}. A sheet opens and asks which school year the course was taught in.
+2. Choose {{menu:courseSetSchoolYear}}. A {{sheet}} opens and asks which school year the course was taught in.
 3. Choose the year from the {{control:setSchoolYearSheetSchoolYearPopUp}} pop-up. Choose {{control:referenceShelfSchoolYearOther}} when no year fits.
 
 {{picture:school-year-1}}
-alt: The sheet that asks which school year a reference course was taught in, with the School year pop-up and the Set School Year button marked.
+alt: The {{sheet}} that asks which school year a reference course was taught in, with the School year pop-up and the Set School Year button marked.
 
 4. Press {{control:setSchoolYearSheetSetSchoolYearButton}}. The course moves to the group for that year.
 
@@ -43,5 +43,5 @@ A school year is one way to arrange your reference courses. You can also make gr
 
 - **{{menu:courseSetSchoolYear}} is greyed.** No course kept for reference is selected. A group's own row is not a course. Select a course in {{control:referenceCourses}}.
 - **A sentence appears under the pop-up.** Another reference course with the same code is already filed in that year. Pick another year for this one.
-- **The sheet says the school year could not be saved.** Wait a moment and try again.
+- **The {{sheet}} says the school year could not be saved.** Wait a moment and try again.
 - **An alert says the school year could not be changed.** The change stopped part way and Plantoir could not finish it. Choose Put It Back to return to the year shown in the alert. Not Now leaves it, and Plantoir settles it the next time it opens.

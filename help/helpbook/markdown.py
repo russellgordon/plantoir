@@ -23,6 +23,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from .problems import Problems
+from .tokens import PLAIN_TOKEN_READ_AS, PLAIN_TOKENS
 
 # One line of source text with the line number it came from.
 Line = Tuple[int, str]
@@ -75,8 +76,9 @@ def check_inline_syntax(file: str, line: int, text: str, problems: Problems) -> 
         name: str = inside.split(":", 1)[0]
         if name in ("picture", "mac", "/mac", "windows", "/windows", "assistant", "/assistant"):
             problems.fail(file, line, "`{{" + inside + "}}` goes on a line of its own")
-        elif inside == "machine":
-            # The one token with no argument: the reader's computer (#898).
+        elif inside in PLAIN_TOKENS:
+            # The tokens with no argument: the reader's computer (#898), and
+            # the sheet or dialog (ruling 222.17).
             continue
         elif name not in INLINE_TOKENS or ":" not in inside:
             problems.fail(file, line, "unknown token `{{" + inside + "}}`")
@@ -525,9 +527,9 @@ def readable_inline(text: str) -> str:
     for kind, value in split_inline(text):
         if kind == "text":
             result.append(str(value))
-        elif kind == "token" and str(value).strip() == "machine":
+        elif kind == "token" and str(value).strip() in PLAIN_TOKENS:
             # Read as a word, so a sentence that ends on it still ends (#898).
-            result.append("computer")
+            result.append(PLAIN_TOKEN_READ_AS[str(value).strip()])
         elif kind in ("code", "token"):
             result.append(" ")
         elif kind == "link":

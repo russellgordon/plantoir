@@ -50,10 +50,10 @@ A token lets Plantoir deploy to your Netlify account. You add it once, in Planto
 
 1. Open a working folder, if none is open.
 2. Choose {{menu:settings}} and open the {{control:plantoirSettingsDeployingPane}} pane.
-3. In the {{control:deployTokensNetlifySection}} part, press {{control:deployTokensAddToken}}. A sheet opens. It lists the steps for making an access token on Netlify's website, and has a link named {{control:connectToNetlifySheetLink}}.
-4. Follow the sheet's steps in your browser. One of them is about the token's expiry, and it matters months later. Netlify's tokens start with an expiry of 7 days. Set a date after the end of your school year, or choose no expiry if Netlify offers it. Once a token has expired, deploys stop until you change it.
+3. In the {{control:deployTokensNetlifySection}} part, press {{control:deployTokensAddToken}}. A {{sheet}} opens. It lists the steps for making an access token on Netlify's website, and has a link named {{control:connectToNetlifySheetLink}}.
+4. Follow the {{sheet}}'s steps in your browser. One of them is about the token's expiry, and it matters months later. Netlify's tokens start with an expiry of 7 days. Set a date after the end of your school year, or choose no expiry if Netlify offers it. Once a token has expired, deploys stop until you change it.
 5. Netlify shows the token once. Copy it, and paste it into the {{control:connectToNetlifySheetTokenField}} field.
-6. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with Netlify. When Netlify accepts it, the token is saved securely on this {{machine}} and the sheet closes.
+6. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with Netlify. When Netlify accepts it, the token is saved securely on this {{machine}} and the {{sheet}} closes.
 
 The pane then says that Plantoir is connected to Netlify. [See, change or remove a deploy token](page:deploy-tokens) says how to look at the token later, and how to change it.
 
@@ -66,19 +66,19 @@ The pane then says that Plantoir is connected to Netlify. [See, change or remove
 ## Deploy for the first time
 
 1. Select the section and press {{control:deployButton}}.
-2. If a sheet titled {{control:teacherSurnameSheetTitle}} opens, type your surname in the {{control:teacherSurnameSheetSurnameField}} field, using letters only. Plantoir asks once, and uses the surname in the names of your class websites.
+2. If a {{sheet}} titled {{control:teacherSurnameSheetTitle}} opens, type your surname in the {{control:teacherSurnameSheetSurnameField}} field, using letters only. Plantoir asks once, and uses the surname in the names of your class websites.
 
 {{picture:netlify-1}}
-alt: The Teacher Surname sheet at a first deploy to Netlify, with the Surname field.
+alt: The Teacher Surname {{sheet}} at a first deploy to Netlify, with the Surname field.
 
-3. A sheet titled {{control:websiteAddressSheetTitle}} opens, with a suggested name already in the {{control:websiteAddressSheetAddressField}} field. Keep it or change it, and continue. If another Netlify site already has that name, a sheet titled {{control:websiteAddressTakenSheetTitle}} asks for a different one. [Your site's address](page:site-address) explains the name and both sheets.
+3. A {{sheet}} titled {{control:websiteAddressSheetTitle}} opens, with a suggested name already in the {{control:websiteAddressSheetAddressField}} field. Keep it or change it, and continue. If another Netlify site already has that name, a {{sheet}} titled {{control:websiteAddressTakenSheetTitle}} asks for a different one. [Your site's address](page:site-address) explains the name and both {{sheets}}.
 4. Wait while Plantoir makes the website and sends it. When it has finished, the window says that your website is live, and shows the address as a link. That address is the one to give your class.
 
 The questions always come in this order: your surname, then the name. Each section has a website of its own, so the first deploy of another section asks for that section's name. After that, a section's deploys ask nothing about the address. A deploy never asks for your token.
 
 ## Scheduled deploys
 
-A scheduled deploy uses the allowance like any other, and the sheet that schedules one carries a note about it. A section must be deployed to Netlify once by hand before a deploy can be scheduled. See [Schedule a deploy for later](page:schedule-deploy).
+A scheduled deploy uses the allowance like any other, and the {{sheet}} that schedules one carries a note about it. A section must be deployed to Netlify once by hand before a deploy can be scheduled. See [Schedule a deploy for later](page:schedule-deploy).
 
 ## If it does not work
 

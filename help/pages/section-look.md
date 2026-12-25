@@ -28,7 +28,7 @@ description: Change one section's header emoji, colour scheme, fonts and site ti
 ---
 Each section's website has a look of its own: an emoji, a colour scheme, fonts, and what its title says. You change it in the course's settings, under {{control:courseSettingsSectionSettingsPart}}.
 
-When a course is made, the {{control:newCourseOrClub}} sheet sets one look for every section. After that, each section can differ.
+When a course is made, the {{control:newCourseOrClub}} {{sheet}} sets one look for every section. After that, each section can differ.
 
 ## Steps
 

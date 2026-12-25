@@ -79,7 +79,7 @@ The section's {{control:problemsTab}} tab can put a front page back for you. See
 
 ## A folder Plantoir could not open
 
-A sheet says the section was not deployed, and names a folder of the course that Plantoir could not open. The website was left as it was.
+A {{sheet}} says the section was not deployed, and names a folder of the course that Plantoir could not open. The website was left as it was.
 
 {{mac}}
 Press {{control:folderNotOpenedShowInFinder}} in the sheet, which shows the folder in the Finder. Then do what the sheet says:

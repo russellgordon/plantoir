@@ -28,13 +28,13 @@ keywords:
 - already exists
 - keep both
 - replace
-description: What each part of the New Course or Club sheet asks, from the province and the course code to Create Course.
+description: What each part of the New Course or Club {{sheet}} asks, from the province and the course code to Create Course.
 ---
-A new course is made in one sheet, {{control:newCourseOrClub}}. This page goes down the sheet part by part and says what each one asks.
+A new course is made in one {{sheet}}, {{control:newCourseOrClub}}. This page goes down the {{sheet}} part by part and says what each one asks.
 
-## Open the sheet
+## Open the {{sheet}}
 
-1. Choose {{menu:newCourse}} ({{key:newCourse}}). The sheet opens.
+1. Choose {{menu:newCourse}} ({{key:newCourse}}). The {{sheet}} opens.
 
 At its top is an offer to add the example course. [Look around with the example course](page:example-course) covers it.
 
@@ -47,10 +47,10 @@ Fill in {{control:newCourseSheetBasicsPart}} first. Everything below it stays gr
 - **{{control:newCourseSheetCourseName}}**: for example Chemistry. For a code Plantoir knows, two buttons offer a short name and a formal one.
 - **{{control:newCourseSheetThisIsAClub}}**: see [Make a club](page:club).
 - **{{control:newCourseSheetTimetableSectionNumbers}}**: the numbers of the sections you teach, with commas between them, such as 1,3.
-- **{{control:newCourseSheetKeepThisCourseForReference}}**: shown for a code that has a ready-made course. With it turned on, the sheet has no {{control:newCourseSheetDeployingPart}} part, and its last button is {{control:newCourseSheetCreateReferenceCourseButton}}. See [Bring in last year's courses](page:import-for-reference).
+- **{{control:newCourseSheetKeepThisCourseForReference}}**: shown for a code that has a ready-made course. With it turned on, the {{sheet}} has no {{control:newCourseSheetDeployingPart}} part, and its last button is {{control:newCourseSheetCreateReferenceCourseButton}}. See [Bring in last year's courses](page:import-for-reference).
 
 {{picture:new-course-1}}
-alt: The New Course or Club sheet with Basics filled in: the province, the course code and the timetable section numbers.
+alt: The New Course or Club {{sheet}} with Basics filled in: the province, the course code and the timetable section numbers.
 
 ## Starting Content
 
@@ -92,7 +92,7 @@ The two switches for the map are {{control:includeTheCurriculumCoverageMap}} and
 
 ## Structure
 
-The sheet says of {{control:newCourseSheetStructurePart}} that the defaults are fine for most courses. When you take a ready-made course, the example content chooses this part.
+The {{sheet}} says of {{control:newCourseSheetStructurePart}} that the defaults are fine for most courses. When you take a ready-made course, the example content chooses this part.
 
 - **{{control:newCourseSheetFoldersAndFiles}}** folds down to four lists: the folders and files every section shares, and the folders and files each section has for itself. A fifth list, {{control:curriculumFolders}}, shows when the code has a folder of curriculum expectations to offer. See [Shared folders and section folders in Course Settings](page:course-folders).
 - **{{control:foldersWhoseWorkCountsForMarks}}** names the folders that hold marked work. See [The folders Plantoir treats specially](page:special-folders).
@@ -107,19 +107,19 @@ The sheet says of {{control:newCourseSheetStructurePart}} that the defaults are 
 What happens depends on the kind of course you are making.
 
 - **A course you teach.** Two courses you teach cannot have the same code. A sentence under the code field says so, and the course cannot be made until the code is changed. For a code that has a ready-made course, a line and a button under the sentence offer to keep the new course for reference instead.
-- **A course kept for reference.** It may have the same code as a course you teach. If its school year or group already holds a reference course with that code, the sheet says nothing while you fill it in. Plantoir asks when you press {{control:newCourseSheetCreateReferenceCourseButton}}.
+- **A course kept for reference.** It may have the same code as a course you teach. If its school year or group already holds a reference course with that code, the {{sheet}} says nothing while you fill it in. Plantoir asks when you press {{control:newCourseSheetCreateReferenceCourseButton}}.
 
 The question has three buttons:
 
 - {{control:replaceReferenceCourseQuestionKeepBothButton}} makes the new course beside the old one, with a number after its code.
-- {{control:replaceReferenceCourseQuestionStopButton}} makes nothing, and the sheet stays as you filled it in.
+- {{control:replaceReferenceCourseQuestionStopButton}} makes nothing, and the {{sheet}} stays as you filled it in.
 - {{control:replaceReferenceCourseQuestionReplaceButton}} puts the new course in place of the old one. Plantoir backs up the old one first.
 
 [Replace a reference course](page:replace-reference-course) covers the question in full.
 
 ## Create the course
 
-1. Press {{control:newCourseSheetCreateCourse}}. The sheet shows its progress while the course is made.
+1. Press {{control:newCourseSheetCreateCourse}}. The {{sheet}} shows its progress while the course is made.
 2. Press {{control:wizardClose}}. The course is now in the sidebar. It is open, with its sections under it, and its first section is selected. A course made for reference is in {{control:referenceCourses}}, and the course itself is selected.
 
 To take the new course away again, choose {{menu:editUndo}}.
