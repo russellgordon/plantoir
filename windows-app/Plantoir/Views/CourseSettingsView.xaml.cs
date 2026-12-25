@@ -902,7 +902,8 @@ public sealed partial class CourseSettingsView : UserControl
 
         // The rename, off the UI thread, and what came of it: whether it was
         // made, else the line the sheet says, or the message of its own a full
-        // disk and a page in use have (rulings 224.3 and 224.G5).
+        // disk, a page in use and a backup that could not be made have
+        // (rulings 224.3, 224.G5 and 225.2).
         async Task<(bool Renamed, string? Line, FactsQuestion? Stopped)> RenameNow()
         {
             string newWord = field.Text.Trim();

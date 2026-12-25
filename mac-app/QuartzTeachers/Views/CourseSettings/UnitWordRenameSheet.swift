@@ -29,6 +29,11 @@ struct UnitWordRenameSheet: View {
     /// Told the sentence to show once the sheet has closed on a success.
     let onRenamed: (String) -> Void
 
+    /// Saves the copy of the course made first. A test gives its own.
+    var backUp: @MainActor (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
+        return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+    }
+
     @Environment(\.dismiss) var dismiss
 
     @State var proposedWord: String = ""
@@ -36,8 +41,9 @@ struct UnitWordRenameSheet: View {
     @State var interruptedTarget: String? = nil
     @State var failure: String? = nil
 
-    /// The rename that changed nothing because a place could not be written
-    /// to: said in the system's alert over this sheet.
+    /// The rename that changed nothing because the backup could not be saved,
+    /// the disk is full or a place could not be written to: said in the
+    /// system's alert over this sheet.
     @State var stoppedChange: StoppedChange? = nil
 
     @State var isRenaming: Bool = false
@@ -170,7 +176,8 @@ struct UnitWordRenameSheet: View {
         .frame(width: 460)
         .interactiveDismissDisabled(isRenaming)
         .stoppedChangeAlert(stoppedChange, leave: {
-            dismiss()
+            // Cancel is of the message, not of the renaming: back to this
+            // sheet, with the word still in its box (ruling 225.3).
         }, tryAgain: {
             Task { @MainActor in
                 await performRename()
@@ -282,11 +289,10 @@ struct UnitWordRenameSheet: View {
         //    zip does since #351; the pruning after it comes back here.
         let backupURL: URL
         do {
-            backupURL = try await CourseArchiver.backUpCourse(
-                course, coursesDirectoryURL: coursesDirectoryURL, for: .beforeAnAction
-            )
+            backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
         } catch {
-            failure = error.localizedDescription
+            // Nothing changed, so what the sheet shows still holds.
+            stoppedChange = StoppedChange.unitWordNotRenamed(course: course.displayCode, backupStoppedBy: error)
             return
         }
 
@@ -303,9 +309,9 @@ struct UnitWordRenameSheet: View {
             // it. A refused step changed nothing.
             var changedTheCourse: Bool = false
             if let problem = error as? UnitWordRenameProblem {
-                if problem.theFolderCouldNotBeWritten {
+                if let reason = problem.nothingRenamedBecause {
                     // Nothing changed, so what the sheet shows still holds.
-                    stoppedChange = StoppedChange.unitWordNotRenamed()
+                    stoppedChange = StoppedChange.unitWordNotRenamed(because: reason)
                     return
                 }
                 changedTheCourse = problem.changedTheCourse

@@ -98,15 +98,16 @@ nonisolated enum UnitWordRenameWording {
     }
 
     /// Nothing was renamed, because a place could not be written to (ruling
-    /// 211.25E). The computer's own report goes in the activity record.
-    static func problemRecordNotWritten() -> String {
-        return notRenamedTitle + " " + notRenamedWhatToDo
-    }
-
-    /// The accepted sentence in two parts, as an alert says it: the title,
-    /// then the smaller text under it (ruling 219.1).
+    /// 211.25E; `problems.recordNotWritten`), in two parts, as an alert says
+    /// it: the title, then the smaller text under it (ruling 219.1). The
+    /// computer's own report goes in the activity record.
     static let notRenamedTitle: String = "Nothing was renamed, because the working folder could not be written to."
     static let notRenamedWhatToDo: String = "Check that it is available, then try again."
+
+    /// The same two parts when the disk is full, wherever it filled (ruling
+    /// 224.3; `problems.aFullDisk`).
+    static let diskIsFullTitle: String = "Nothing was renamed, because this Mac’s disk is full."
+    static let diskIsFullWhatToDo: String = "Make some room, then choose Try Again."
 
     /// Links the rename could not follow because their page could not be
     /// written. Said, because the teacher was shown a count and would
